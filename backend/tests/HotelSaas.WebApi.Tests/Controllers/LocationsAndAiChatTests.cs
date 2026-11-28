@@ -24,7 +24,6 @@ using HotelSaas.Application.Print.Queries.GetPrintableVoucher;
 using HotelSaas.Application.Print.Queries.GetPrintTemplateConfig;
 using HotelSaas.Application.Public.Commands.CreateGuestHold;
 using HotelSaas.Application.Public.DTOs;
-using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -93,6 +92,32 @@ public sealed class LocationsAndAiChatTests
             throw new NotImplementedException();
     }
 
+    /// <summary>Captures the signed-in staff scope passed to the authoritative membership lookup.</summary>
+    /// <param name="result">The simulated database membership decision.</param>
+    private sealed class CapturingMembershipLookup(MembershipLookupResult result) : IMembershipLookupService
+    {
+        /// <summary>Gets the most recent lookup arguments, if the controller performed a lookup.</summary>
+        public (Guid TenantId, Guid UserId, Guid? PropertyId)? Request { get; private set; }
+
+        /// <inheritdoc />
+        public Task<MembershipLookupResult> ResolveMembershipAsync(
+            Guid tenantId,
+            Guid userId,
+            Guid? targetPropertyId,
+            CancellationToken cancellationToken = default)
+        {
+            Request = (tenantId, userId, targetPropertyId);
+            return Task.FromResult(result);
+        }
+    }
+
+    /// <summary>Builds the controller with chat and concierge dispatched to the same handlers as production.</summary>
+    /// <param name="db">The fixture database with properties and room inventory.</param>
+    /// <param name="userCtx">The simulated current user and tenant context.</param>
+    /// <param name="innerSender">The sender for requests outside chat, concierge, and dynamic pricing.</param>
+    /// <param name="locationService">The optional location lookup fixture.</param>
+    /// <param name="dynamicPricingService">The optional dynamic pricing fixture.</param>
+    /// <returns>A controller for direct endpoint integration tests.</returns>
     private static AiController CreateAiController(
         IApplicationDbContext db,
         ICurrentUserContext userCtx,
@@ -101,14 +126,51 @@ public sealed class LocationsAndAiChatTests
         IDynamicPricingService? dynamicPricingService = null)
     {
         var locSvc = locationService ?? LocationService;
+        var concierge = new ProcessAiConciergeQueryHandler(db, userCtx, locationService: locSvc);
+        var chatSender = new CapturingSender(async (req, ct) => req is ProcessAiConciergeQuery query
+            ? await concierge.Handle(query, ct)
+            : await innerSender.Send(req, ct));
         var dispatcher = new CapturingSender(async (req, ct) => req switch
         {
             ProcessAiConciergeQuery q => await new ProcessAiConciergeQueryHandler(db, userCtx).Handle(q, ct),
             GetDynamicPricingRecommendationsQuery q => await new GetDynamicPricingRecommendationsQueryHandler(db, userCtx, dynamicPricingService).Handle(q, ct),
-            ProcessAiChatQuery q => await new ProcessAiChatQueryHandler(innerSender, locSvc).Handle(q, ct),
+            ProcessAiChatQuery q => await new ProcessAiChatQueryHandler(chatSender, locSvc).Handle(q, ct),
             _ => await innerSender.Send(req, ct)
         });
         return new AiController(dispatcher);
+    }
+
+    /// <summary>Creates a public property fixture with one eligible physical room.</summary>
+    /// <param name="property">The published property and owning tenant.</param>
+    /// <param name="price">The nightly base price recorded for the room type.</param>
+    /// <returns>A database fixture containing the property, room type, and sellable room.</returns>
+    private static AiFakeDbContext CreateBookableAiInventory(Property property, decimal price)
+    {
+        var roomType = new RoomType
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            Property = property,
+            Name = "Deluxe",
+            MaxOccupancy = 2,
+            BasePrice = price
+        };
+        var room = new Room
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            Property = property,
+            RoomTypeId = roomType.Id,
+            RoomType = roomType,
+            RoomNumber = "101"
+        };
+        property.RoomTypes.Add(roomType);
+        property.Rooms.Add(room);
+        roomType.Rooms.Add(room);
+
+        return new AiFakeDbContext(new[] { property }, new[] { roomType }, rooms: new[] { room });
     }
 
     private static PrintDocumentsController CreatePrintController(
@@ -296,6 +358,15 @@ public sealed class LocationsAndAiChatTests
     {
         public List<string> ExecutedExpressions { get; } = new();
 
+        /// <summary>Initializes the query sets used by the controller integration tests.</summary>
+        /// <param name="properties">Properties eligible for the fixture queries.</param>
+        /// <param name="roomTypes">Configured room types.</param>
+        /// <param name="reservations">Optional stays for availability and print tests.</param>
+        /// <param name="tenantContracts">Optional tenant contracts.</param>
+        /// <param name="printTemplateConfigs">Optional print configuration.</param>
+        /// <param name="invoices">Optional invoices.</param>
+        /// <param name="rooms">Optional physical room inventory.</param>
+        /// <param name="supportAccessGrants">Optional support access grants.</param>
         public AiFakeDbContext(
             IEnumerable<Property> properties,
             IEnumerable<RoomType> roomTypes,
@@ -313,6 +384,7 @@ public sealed class LocationsAndAiChatTests
             PrintTemplateConfigs = new TrackingAsyncDbSet<PrintTemplateConfig>(printTemplateConfigs ?? Array.Empty<PrintTemplateConfig>(), e => ExecutedExpressions.Add(e.ToString()));
             Invoices = new TrackingAsyncDbSet<Invoice>(invoices ?? Array.Empty<Invoice>(), e => ExecutedExpressions.Add(e.ToString()));
             Rooms = new TrackingAsyncDbSet<Room>(rooms ?? Array.Empty<Room>(), e => ExecutedExpressions.Add(e.ToString()));
+            RoomTypeRates = new TrackingAsyncDbSet<RoomTypeRate>(Array.Empty<RoomTypeRate>(), e => ExecutedExpressions.Add(e.ToString()));
             SupportAccessGrants = new TrackingAsyncDbSet<SupportAccessGrant>(supportAccessGrants ?? Array.Empty<SupportAccessGrant>(), e => ExecutedExpressions.Add(e.ToString()));
         }
 
@@ -333,7 +405,8 @@ public sealed class LocationsAndAiChatTests
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => throw new NotImplementedException();
-        public DbSet<RoomTypeRate> RoomTypeRates => throw new NotImplementedException();
+        /// <summary>Gets the fixture rates, which are empty when a test exercises the stored base price.</summary>
+        public DbSet<RoomTypeRate> RoomTypeRates { get; }
         public DbSet<RoomTypeRateAudit> RoomTypeRateAudits => throw new NotImplementedException();
         public DbSet<Invoice> Invoices { get; }
         public DbSet<InvoiceItem> InvoiceItems => throw new NotImplementedException();
@@ -412,32 +485,142 @@ public sealed class LocationsAndAiChatTests
         Assert.Empty(sender.SentRequests);
     }
 
+    /// <summary>Verifies that authenticated staff pass authoritative membership before dispatching a public chat action.</summary>
+    /// <param name="membershipRevoked">Whether live membership has been revoked.</param>
+    /// <param name="forgedTenantHeader">Whether the tenant header conflicts with the signed claim.</param>
+    /// <param name="expectedStatus">The expected HTTP status for the request.</param>
+    /// <returns>The asynchronous assertion task.</returns>
+    [Theory]
+    [InlineData(false, false, StatusCodes.Status200OK)]
+    [InlineData(true, false, StatusCodes.Status403Forbidden)]
+    [InlineData(false, true, StatusCodes.Status400BadRequest)]
+    public async Task AiController_Chat_OnlyDispatchesForVerifiedStaffScope(
+        bool membershipRevoked,
+        bool forgedTenantHeader,
+        int expectedStatus)
+    {
+        var tenantId = Guid.NewGuid();
+        var userId = Guid.NewGuid();
+        var propertyId = Guid.NewGuid();
+        var excludedPropertyId = Guid.NewGuid();
+        var propertyContext = new CurrentPropertyService();
+        var userContext = new CurrentUserContext(new CurrentTenantService(), propertyContext);
+        var membership = membershipRevoked
+            ? MembershipLookupResult.Failed(MembershipLookupStatus.MembershipRevoked, "Revoked")
+            : MembershipLookupResult.Succeeded(Guid.NewGuid(), StaffRole.Receptionist, propertyId, false,
+                new[] { excludedPropertyId }, PropertyStatus.Active);
+        var lookup = new CapturingMembershipLookup(membership);
+        var sender = new CapturingSender(_ => new AiChatResponse());
+        var controller = new AiController(sender, userContext, lookup, propertyContext)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                    {
+                        new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+                        new Claim("globalRole", nameof(GlobalUserRole.TenantStaff)),
+                        new Claim("tenantId", tenantId.ToString()),
+                        new Claim("pid", propertyId.ToString())
+                    }, "test"))
+                }
+            }
+        };
+        controller.Request.Headers["X-Tenant-Id"] = (forgedTenantHeader ? Guid.NewGuid() : tenantId).ToString();
+        controller.Request.Headers["X-Property-Id"] = propertyId.ToString();
+
+        var result = await controller.ProcessChatQuery(new AiChatRequest { Message = "Tìm phòng" }, CancellationToken.None);
+
+        var status = Assert.IsAssignableFrom<ObjectResult>(result).StatusCode;
+        Assert.Equal(expectedStatus, status);
+        if (forgedTenantHeader)
+        {
+            Assert.Null(lookup.Request);
+        }
+        else
+        {
+            Assert.Equal((tenantId, userId, (Guid?)propertyId), lookup.Request);
+        }
+
+        if (status == StatusCodes.Status200OK)
+        {
+            Assert.IsType<ProcessAiChatQuery>(Assert.Single(sender.SentRequests));
+            Assert.Equal(tenantId, userContext.TenantId);
+            Assert.Equal(propertyId, userContext.PropertyId);
+            Assert.Equal(userId, userContext.UserId);
+            Assert.Equal(excludedPropertyId, Assert.Single(propertyContext.ExcludedPropertyIds));
+        }
+        else
+        {
+            Assert.Empty(sender.SentRequests);
+            Assert.Null(userContext.TenantId);
+        }
+    }
+
+    /// <summary>Verifies that chat forwards sanitized preceding turns and handles history-only payloads.</summary>
+    /// <param name="hasExplicitMessage">Whether the current turn also appears in the message field.</param>
+    /// <returns>The asynchronous assertion task.</returns>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AiChat_ForwardsSanitizedHistoryWithoutDuplicatingLatestUserTurn(bool hasExplicitMessage)
+    {
+        const string latestMessage = "Vậy còn tối mai?";
+        var history = Enumerable.Range(0, 8)
+            .Select(i => new AiChatHistoryMessage { Role = "user", Content = $"Lượt {i}, email visitor@example.com" })
+            .Append(new AiChatHistoryMessage { Role = "user", Content = latestMessage })
+            .ToArray();
+        var card = new SuggestedRoomCardDto { PropertySlug = "grounded-hotel", RoomTypeId = Guid.NewGuid() };
+        var sender = new CapturingSender(_ => new AiConciergeResponse
+        {
+            SuggestedRooms = { card },
+            Reply = "Dữ liệu từ hệ thống.",
+            ModelUsed = "gemini-2.5-flash",
+            IsFallback = false
+        });
+        var handler = new ProcessAiChatQueryHandler(sender, LocationService);
+
+        var response = await handler.Handle(
+            new ProcessAiChatQuery(hasExplicitMessage ? latestMessage : null, history),
+            CancellationToken.None);
+
+        var forwarded = Assert.IsType<ProcessAiConciergeQuery>(Assert.Single(sender.SentRequests));
+        Assert.Equal(latestMessage, forwarded.Message);
+        Assert.NotNull(forwarded.History);
+        Assert.Equal(6, forwarded.History!.Count);
+        Assert.DoesNotContain(forwarded.History, turn => turn.Content == latestMessage);
+        Assert.All(forwarded.History, turn => Assert.DoesNotContain("visitor@example.com", turn.Content!, StringComparison.Ordinal));
+        Assert.Same(card, Assert.Single(response.RecommendedRooms));
+        Assert.Equal("gemini-2.5-flash", response.ModelUsed);
+        Assert.False(response.IsFallback);
+    }
+
+    /// <summary>Verifies that a near-me chat query links to a room's published property.</summary>
+    /// <returns>The asynchronous assertion task.</returns>
     [Fact]
     public async Task AiController_Chat_WithLocationAndQuery_ReturnsGroundedPropertiesAndMapsLinks()
     {
-        var prop = new PublicPropertyDto
+        var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };
+        var prop = new Property
         {
             Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Tenant = tenant,
             Name = "Saigon Luxe Boutique",
+            Slug = "saigon-luxe-boutique",
             City = "TP. Hồ Chí Minh",
-            ProvinceName = "TP. Hồ Chí Minh",
             Address = "10 Lê Lợi, Quận 1",
             Latitude = 10.7731,
             Longitude = 106.6988,
-            DistanceMeters = 120,
-            DistanceFormatted = "Cách 120m",
-            HourlyStartingPrice = 250000m,
-            OvernightStartingPrice = 950000m,
-            StartingPrice = 950000m
+            IsPublished = true,
+            Status = PropertyStatus.Active
         };
 
-        var sender = new CapturingSender(req =>
-            req is GetPublicPropertiesQuery ? new[] { prop } : null);
-
         var controller = CreateAiController(
-            new AiFakeDbContext(Array.Empty<Property>(), Array.Empty<RoomType>()),
+            CreateBookableAiInventory(prop, 950000m),
             CreateAnonymousUserContext(),
-            sender,
+            new CapturingSender(),
             LocationService);
 
         var result = await controller.ProcessChatQuery(
@@ -454,6 +637,11 @@ public sealed class LocationsAndAiChatTests
         Assert.Contains("Saigon Luxe Boutique", body.Text, StringComparison.Ordinal);
         Assert.Contains("Check-in", body.Text, StringComparison.Ordinal);
         Assert.Contains("Gần Chợ Bến Thành", body.Text, StringComparison.Ordinal);
+        Assert.True(body.IsFallback);
+        Assert.Equal("rule-fallback", body.ModelUsed);
+        var room = Assert.Single(body.RecommendedRooms);
+        Assert.Equal(prop.Slug, room.PropertySlug);
+        Assert.Equal(950000m, room.EstimatedPrice);
 
         var chunk = Assert.Single(body.GroundingChunks);
         Assert.NotNull(chunk.Maps);
@@ -461,19 +649,24 @@ public sealed class LocationsAndAiChatTests
         Assert.Equal("https://www.google.com/maps/search/?api=1&query=10.7731,106.6988", chunk.Maps.Uri);
     }
 
+    /// <summary>Verifies that concierge answers policy questions using the configured public property times.</summary>
+    /// <returns>The asynchronous assertion task.</returns>
     [Fact]
     public async Task AiController_ConciergePolicyInquiry_UsesConfiguredPropertyCheckInAndCheckOutTimes()
     {
+        var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };
         var prop = new Property
         {
             Id = Guid.NewGuid(),
-            TenantId = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Tenant = tenant,
             Name = "Custom Hours Boutique",
             Slug = "custom-hours-boutique",
             City = "Đà Nẵng",
             Address = "200 Võ Nguyên Giáp",
             CheckInTime = new TimeOnly(15, 30),
             CheckOutTime = new TimeOnly(11, 0),
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -497,25 +690,33 @@ public sealed class LocationsAndAiChatTests
         Assert.DoesNotContain("12:00", dto.Reply, StringComparison.Ordinal);
     }
 
+    /// <summary>Verifies that chat states check-in and check-out times only when a matching property has those times.</summary>
+    /// <returns>The asynchronous assertion task.</returns>
     [Fact]
-    public async Task AiController_Chat_UsesTopPropertyCheckInAndCheckOutTimes_AndFallsBackWhenEmpty()
+    public async Task AiController_Chat_UsesTopPropertyCheckInAndCheckOutTimes_AndOmitsTimesWhenEmpty()
     {
-        var prop = new PublicPropertyDto
+        var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };
+        var prop = new Property
         {
             Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Tenant = tenant,
             Name = "Early Checkout Villa",
-            City = "Đà Lạt",
-            ProvinceName = "Lâm Đồng",
+            Slug = "early-checkout-villa",
+            City = "Lâm Đồng",
             Address = "5 Trần Phú",
+            PropertyType = PropertyType.Villa,
+            TouristZoneSlug = "da-lat",
             CheckInTime = new TimeOnly(15, 0),
             CheckOutTime = new TimeOnly(11, 30),
-            StartingPrice = 1200000m
+            IsPublished = true,
+            Status = PropertyStatus.Active
         };
 
         var matchedController = CreateAiController(
-            new AiFakeDbContext(Array.Empty<Property>(), Array.Empty<RoomType>()),
+            CreateBookableAiInventory(prop, 1200000m),
             CreateAnonymousUserContext(),
-            new CapturingSender(req => req is GetPublicPropertiesQuery ? new[] { prop } : null),
+            new CapturingSender(),
             LocationService);
 
         var matchedOk = Assert.IsType<OkObjectResult>(await matchedController.ProcessChatQuery(
@@ -530,42 +731,38 @@ public sealed class LocationsAndAiChatTests
         var emptyController = CreateAiController(
             new AiFakeDbContext(Array.Empty<Property>(), Array.Empty<RoomType>()),
             CreateAnonymousUserContext(),
-            new CapturingSender(req => req is GetPublicPropertiesQuery ? Array.Empty<PublicPropertyDto>() : null),
+            new CapturingSender(),
             LocationService);
 
         var emptyOk = Assert.IsType<OkObjectResult>(await emptyController.ProcessChatQuery(
             new AiChatRequest { Message = "Tìm khách sạn" },
             CancellationToken.None));
         var emptyBody = Assert.IsType<AiChatResponse>(emptyOk.Value);
-        Assert.Contains("14:00", emptyBody.Text, StringComparison.Ordinal);
-        Assert.Contains("12:00", emptyBody.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("14:00", emptyBody.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("12:00", emptyBody.Text, StringComparison.Ordinal);
+        Assert.Empty(emptyBody.RecommendedRooms);
     }
 
+    /// <summary>Verifies that public concierge uses explicitly scoped inventory while pricing requires staff.</summary>
+    /// <returns>The asynchronous assertion task.</returns>
     [Fact]
     public async Task AiController_AnonymousConciergeAndPricing_ApplyIgnoreQueryFilters()
     {
-        var propId = Guid.NewGuid();
+        var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };
         var prop = new Property
         {
-            Id = propId,
-            TenantId = Guid.NewGuid(),
+            Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Tenant = tenant,
             Name = "Public Concierge Stay",
             Slug = "public-concierge-stay",
             City = "Đà Nẵng",
             Address = "100 Võ Nguyên Giáp",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
-        var rt = new RoomType
-        {
-            Id = Guid.NewGuid(),
-            TenantId = prop.TenantId,
-            PropertyId = propId,
-            Name = "Deluxe Sea View",
-            MaxOccupancy = 2,
-            BasePrice = 800000m
-        };
 
-        var db = new AiFakeDbContext(new[] { prop }, new[] { rt });
+        var db = CreateBookableAiInventory(prop, 800000m);
         var controller = CreateAiController(
             db,
             CreateAnonymousUserContext(),
@@ -585,7 +782,7 @@ public sealed class LocationsAndAiChatTests
 
         Assert.Contains(db.ExecutedExpressions, expr => expr.Contains("Property", StringComparison.Ordinal));
         Assert.Contains(db.ExecutedExpressions, expr => expr.Contains("RoomType", StringComparison.Ordinal));
-        Assert.Contains(db.ExecutedExpressions, expr => expr.Contains("Take(6)", StringComparison.Ordinal));
+        Assert.Contains(db.ExecutedExpressions, expr => expr.Contains("IsPublished", StringComparison.Ordinal));
     }
 
     [Fact]
