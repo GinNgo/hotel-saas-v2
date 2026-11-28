@@ -15,12 +15,15 @@ if (typeof document === 'undefined') {
 
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ExploreSearchPageComponent } from './explore-search.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { LocationService } from '../../core/services/location.service';
+import { AiService } from '../../core/services/ai.service';
+import { AiSmartSearchBarComponent } from '../../shared/components/ai-smart-search-bar/ai-smart-search-bar.component';
 import {
   LandmarkDto,
   PublicPropertyDto,
@@ -53,6 +56,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       name: 'Central Host Without Coords',
       slug: 'central-host-no-coords',
       propertyType: 'Hotel',
+      starRating: 3,
       addressLine: '10 Lê Lợi',
       wardName: 'Bến Thành',
       provinceCode: '79',
@@ -79,6 +83,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       name: 'An Lâm Saigon Luxury',
       slug: 'an-lam-saigon',
       propertyType: 'Resort',
+      starRating: 5,
       addressLine: '21 Nguyễn Văn Linh',
       wardName: 'Thảo Điền',
       provinceCode: '79',
@@ -158,6 +163,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       providers: [
         { provide: PublicBookingService, useValue: mockBookingService },
         { provide: LocationService, useValue: mockLocationService },
+        { provide: AiService, useValue: { smartSearch: vi.fn() } },
         { provide: Router, useValue: mockRouter },
         {
           provide: ActivatedRoute,
@@ -169,6 +175,71 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('adds Smart Search beside the booking filter and applies the emitted filters to the URL', () => {
+    queryParamsSubject.next({ page: '3', tenantSlug: 'riverside', promoCode: 'SUMMER20' });
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const host: HTMLElement = fixture.nativeElement;
+    expect(host.querySelector('app-booking-filter-bar')).not.toBeNull();
+
+    const smartSearch: AiSmartSearchBarComponent = fixture.debugElement
+      .query(By.directive(AiSmartSearchBarComponent)).componentInstance;
+    smartSearch.filtersApply.emit({
+      destinationKeyword: '',
+      provinceCode: '68',
+      touristZoneSlug: 'da-lat',
+      propertyTypes: ['Hotel', 'Resort'],
+      rentalType: 'Overnight',
+      checkInDate: '2099-10-20',
+      checkOutDate: '2099-10-22',
+      guests: 4,
+      minPrice: 300000,
+      maxPrice: 1000000,
+      maxDistanceMeters: 3000,
+    });
+
+    expect(mockRouter.navigate).toHaveBeenCalledExactlyOnceWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({
+        destinationKeyword: '',
+        provinceCode: '68',
+        touristZoneSlug: 'da-lat',
+        propertyTypes: 'Hotel,Resort',
+        rentalType: 'Overnight',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-22',
+        guests: 4,
+        minPrice: 300000,
+        maxPrice: 1000000,
+        maxDistanceMeters: 3000,
+        tenantSlug: 'riverside',
+        promoCode: 'SUMMER20',
+        page: 1,
+      }),
+    }));
+
+    smartSearch.filtersApply.emit({ checkInDate: '2099-10-22', checkOutDate: '2099-10-20' });
+    fixture.detectChanges();
+    expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Ngày trả phòng phải sau ngày nhận phòng');
+  });
+
+  it('hydrates a suggested star rating from the URL and clears it on sidebar reset', () => {
+    const getPropertiesPaged = vi.fn();
+    Object.assign(mockBookingService, { getPropertiesPaged });
+    queryParamsSubject.next({ minStarRating: '4' });
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(page.filteredProperties().map(property => property.propertyId)).toEqual(['prop-with-coords']);
+    expect(page.totalResultCount()).toBe(1);
+    expect(getPropertiesPaged).not.toHaveBeenCalled();
+
+    page.resetSidebarFilters();
+    expect(mockRouter.navigate).toHaveBeenLastCalledWith([], expect.objectContaining({
+      queryParams: expect.objectContaining({ minStarRating: null }),
+    }));
   });
 
   it('syncs queryParams, defaults sortBy to distance_asc when GPS coordinates are provided, and resolves GPS banner label', () => {

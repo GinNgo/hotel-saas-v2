@@ -133,20 +133,29 @@ export type SuggestedFilterChipDto =
       filterValue: RentalType;
     });
 
+/** Search and stay criteria extracted from a natural-language query. */
 export interface AiSmartExtractedFiltersDto {
   rentalType?: RentalType | number | null;
   destinationKeyword?: string | null;
+  destinationName?: string | null;
   provinceCode?: string | null;
+  district?: string | null;
   touristZoneSlug?: string | null;
   landmarkSlug?: string | null;
   landmarkName?: string | null;
   propertyTypes?: Array<PropertyType | number>;
   minGuests?: number | null;
+  minPrice?: number | null;
   maxPrice?: number | null;
+  /** Arrival date in the Vietnam business timezone (YYYY-MM-DD). */
+  checkIn?: string | null;
+  /** Departure date in the Vietnam business timezone (YYYY-MM-DD). */
+  checkOut?: string | null;
   maxDistanceMeters?: number | null;
   amenities?: string[];
 }
 
+/** Verified property results and suggestions for a public AI search. */
 export interface AiSmartSearchResponseDto {
   query: string;
   summaryMessage: string;
@@ -154,6 +163,8 @@ export interface AiSmartSearchResponseDto {
   suggestedFilterChips: SuggestedFilterChipDto[];
   properties: PublicPropertyDto[];
   totalResults: number;
+  modelUsed: string;
+  isFallback: boolean;
 }
 
 export interface PublicBookingSearchFilter {

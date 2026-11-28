@@ -2,8 +2,8 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, Router } from '@angular/router';
-import { of, Subject, throwError } from 'rxjs';
+import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PropertyDetailPageComponent } from './property-detail.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
@@ -43,6 +43,33 @@ describe('Authoritative property availability and quote', () => {
   it('does not offer rooms that cannot accommodate the requested guests', () => {
     service.getAvailability.mockReturnValue(of([{ ...room, maxGuests: 2 }]));
     expect(setup().rooms()).toEqual([]);
+  });
+
+  it('selects the deep-linked room and calculates its quote when availability arrives', () => {
+    const route = TestBed.inject(ActivatedRoute);
+    const queryParamMap = new BehaviorSubject(convertToParamMap({ ...route.snapshot.queryParams, roomTypeId: 'suite' }));
+    Object.defineProperty(route, 'queryParamMap', { value: queryParamMap });
+    const suite = { ...room, roomTypeId: 'suite' };
+    const availability = new Subject<PublicRoomTypeAvailabilityDto[]>();
+    service.getAvailability.mockReturnValue(availability);
+    service.calculateQuote.mockClear().mockReturnValue(of({ ...price, roomTypeId: 'suite' }));
+
+    const component = setup();
+    expect(component.selectedRoom()).toBeNull();
+    expect(service.calculateQuote).not.toHaveBeenCalled();
+
+    availability.next([room, suite]);
+    expect(component.selectedRoom()).toBe(suite);
+    expect(service.calculateQuote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+      propertySlug: 'hotel', roomTypeId: 'suite', rentalType: 3,
+    }));
+    expect(component.quote()?.roomTypeId).toBe('suite');
+
+    service.calculateQuote.mockClear();
+    service.getAvailability.mockReturnValue(of([room, { ...suite, roomTypeId: 'unavailable', availableRoomsCount: 0 }]));
+    queryParamMap.next(convertToParamMap({ ...route.snapshot.queryParams, roomTypeId: 'unavailable' }));
+    expect(component.selectedRoom()).toBeNull();
+    expect(service.calculateQuote).not.toHaveBeenCalled();
   });
   it('reports quote errors and never supplies a client estimated total', () => {
     service.calculateQuote.mockReturnValue(throwError(() => new Error('Offline')));

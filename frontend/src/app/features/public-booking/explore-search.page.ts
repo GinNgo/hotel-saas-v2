@@ -20,6 +20,10 @@ import {
 } from '../../core/utils/destination-suggestions.util';
 import { BookingFilterBarComponent } from './components/booking-filter-bar/booking-filter-bar.component';
 import {
+  AiSmartSearchBarComponent,
+  AiSmartSearchFilterSelection,
+} from '../../shared/components/ai-smart-search-bar/ai-smart-search-bar.component';
+import {
   ALL_PROPERTY_TYPES,
   BookingSortOption,
   DestinationSuggestionDto,
@@ -59,6 +63,7 @@ interface TenantBrandFacet {
     FormsModule,
     RouterLink,
     BookingFilterBarComponent,
+    AiSmartSearchBarComponent,
     LoadingSpinnerComponent,
     PaginationComponent,
     PhotoGalleryModalComponent,
@@ -103,6 +108,15 @@ interface TenantBrandFacet {
               (filterChange)="onFilterBarChange($event)"
             />
           </div>
+
+          <app-ai-smart-search-bar
+            [userLatitude]="searchFilter().userLatitude ?? null"
+            [userLongitude]="searchFilter().userLongitude ?? null"
+            (filtersApply)="onAiFiltersApply($event)"
+          />
+          @if (aiFilterError(); as message) {
+            <p role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ message }}</p>
+          }
         </div>
       </div>
 
@@ -997,6 +1011,8 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly liveLandmarks = signal<LandmarkDto[]>([]);
   readonly destinationSuggestions = signal<DestinationSuggestionDto[]>([]);
   readonly smartFilterChips = signal<SuggestedFilterChipDto[]>([]);
+  protected readonly aiFilterError = signal('');
+  private readonly minStarRating = signal<number | null>(null);
   readonly activeGeoLabel = signal<string | null>(null);
   readonly promoCode = signal<string | null>(null);
   readonly isMapLocating = signal<boolean>(false);
@@ -1223,6 +1239,7 @@ export class ExploreSearchPageComponent implements OnInit {
     const maxDist = this.maxDistanceMeters();
     const minP = this.minPrice();
     const maxP = this.maxPrice();
+    const minStars = this.minStarRating();
     const sort = this.sortBy();
 
     const list = raw.filter((prop) => {
@@ -1231,6 +1248,7 @@ export class ExploreSearchPageComponent implements OnInit {
       }
       if (tenantId && prop.tenantId !== tenantId) return false;
       if (!tenantId && filterTenantSlug && prop.tenantSlug !== filterTenantSlug) return false;
+      if (minStars !== null && (prop.starRating ?? 0) < minStars) return false;
       if (maxDist !== null && !prop.isExpandedNearbySuggestion) {
         const effectiveDist =
           prop.distanceMeters ??
@@ -1338,6 +1356,7 @@ export class ExploreSearchPageComponent implements OnInit {
         const hasCoords = userLat !== null && userLng !== null;
 
         const maxDistParam = nonNegative(params['maxDistanceMeters'] ?? params['maxDistance']);
+        const minStars = nonNegative(params['minStarRating']);
         let minP = nonNegative(params['minPrice']);
         let maxP = nonNegative(params['maxPrice']);
         if (minP !== null && maxP !== null && minP > maxP) {
@@ -1356,6 +1375,8 @@ export class ExploreSearchPageComponent implements OnInit {
         const resolvedPageSize = pageSizeParam && pageSizeParam >= 1 ? Math.floor(pageSizeParam) : 10;
 
         this.selectedTenantId.set(selectedTenantParam);
+        this.minStarRating.set(minStars !== null && minStars >= 1 && minStars <= 5 ? minStars : null);
+        this.aiFilterError.set('');
         this.maxDistanceMeters.set(maxDistParam);
         this.minPrice.set(minP);
         this.maxPrice.set(maxP);
@@ -1421,6 +1442,8 @@ export class ExploreSearchPageComponent implements OnInit {
 
     const isListPaged =
       this.viewMode() === 'list' &&
+      // The public properties API has no star filter. Filter the unpaged results before paginating.
+      this.minStarRating() === null &&
       typeof this.publicBookingService.getPropertiesPaged === 'function';
 
     const serviceFilter: PublicPropertiesFilter = {
@@ -1519,6 +1542,17 @@ export class ExploreSearchPageComponent implements OnInit {
     });
     this.currentPage.set(1);
     this.syncUrlQueryParams();
+  }
+
+  /** Applies AI suggestions through the same shareable URL as the booking filters. */
+  protected onAiFiltersApply(selection: AiSmartSearchFilterSelection): void {
+    try {
+      readPublicStay({ ...this.searchFilter(), ...selection });
+      this.aiFilterError.set('');
+      this.syncUrlQueryParams({ ...selection, page: 1 });
+    } catch (error) {
+      this.aiFilterError.set((error as Error).message);
+    }
   }
 
   selectTenantBrand(id: string | null): void {
@@ -1668,6 +1702,7 @@ export class ExploreSearchPageComponent implements OnInit {
 
   resetSidebarFilters(): void {
     this.selectedTenantId.set(null);
+    this.minStarRating.set(null);
     this.maxDistanceMeters.set(null);
     this.selectedPriceRangeKey.set('all');
     this.minPrice.set(null);
@@ -1728,7 +1763,7 @@ export class ExploreSearchPageComponent implements OnInit {
     this.syncUrlQueryParams();
   }
 
-  private syncUrlQueryParams(): void {
+  private syncUrlQueryParams(overrides: AiSmartSearchFilterSelection & { page?: number } = {}): void {
     const filter = this.searchFilter();
     this.router.navigate([], {
       relativeTo: this.route,
@@ -1741,8 +1776,10 @@ export class ExploreSearchPageComponent implements OnInit {
         sortBy: this.sortBy(),
         page: this.currentPage(),
         pageSize: this.pageSize(),
-        propertyTypes: filter.propertyTypes.join(','),
+        minStarRating: this.minStarRating(),
         promoCode: this.promoCode() || null,
+        ...overrides,
+        propertyTypes: (overrides.propertyTypes ?? filter.propertyTypes).join(','),
       },
     });
   }
