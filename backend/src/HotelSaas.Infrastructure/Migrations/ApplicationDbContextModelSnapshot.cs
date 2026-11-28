@@ -740,6 +740,9 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Property<Guid?>("PropertyId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("SepayApiKey")
+                        .HasColumnType("text");
+
                     b.Property<bool>("ShowVietQrCode")
                         .HasColumnType("boolean");
 
@@ -1120,8 +1123,9 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     b.Property<int>("PaymentMethodPreference")
-                        .HasDefaultValue(HotelSaas.Domain.Enums.PaymentMethodPreference.VNPay)
-                        .HasColumnType("integer");
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(3);
 
                     b.Property<decimal>("PointsDiscountAmount")
                         .HasColumnType("numeric");
@@ -2084,6 +2088,12 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Property<DateTime?>("EmailVerifiedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<int>("FailedLoginCount")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("FullName")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2093,6 +2103,10 @@ namespace HotelSaas.Infrastructure.Migrations
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("LockoutEndUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -2155,16 +2169,7 @@ namespace HotelSaas.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .HasConstraintName("FK_AuditLogs_Properties_PropertyId");
 
-                    b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
-                        .WithMany()
-                        .HasForeignKey("TenantId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired()
-                        .HasConstraintName("FK_AuditLogs_Tenants_TenantId");
-
                     b.Navigation("Property");
-
-                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>

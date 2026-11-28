@@ -1,4 +1,5 @@
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Options;
 using HotelSaas.Infrastructure.Persistence;
 using HotelSaas.Infrastructure.Persistence.Interceptors;
 using HotelSaas.Infrastructure.Services;
@@ -14,15 +15,16 @@ namespace HotelSaas.Infrastructure;
 public static class DependencyInjection
 {
     /// <summary>
-    /// Adds Infrastructure layer services including EF Core with Npgsql and tenant services.
+    /// Adds Infrastructure services, EF Core tenant services, and platform contract configuration.
     /// </summary>
     /// <param name="services">The service collection to configure.</param>
-    /// <param name="configuration">Application configuration for connection strings.</param>
+    /// <param name="configuration">Application configuration for database connectivity and platform legal details.</param>
     /// <returns>The configured service collection for chaining.</returns>
     public static IServiceCollection AddInfrastructure(
         this IServiceCollection services,
         IConfiguration configuration)
     {
+        services.Configure<PlatformLegalOptions>(configuration.GetSection(PlatformLegalOptions.SectionName));
         services.AddScoped<TenantPropertySaveChangesInterceptor>();
         services.AddScoped<AuditSaveChangesInterceptor>();
 

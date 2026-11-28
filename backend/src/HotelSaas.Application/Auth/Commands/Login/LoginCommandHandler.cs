@@ -13,10 +13,14 @@ namespace HotelSaas.Application.Auth.Commands.Login;
 /// Handles user login: verifies credentials, resolves valid context memberships independently of ambient scope
 /// for authenticated users without weakening business query filters, avoids implicitly selecting a branch
 /// when multiple branches exist, generates tokens, and persists the session.
+/// Blocks password verification during a temporary per-account lockout.
 /// Enforces Dual-Verification Policy (Soft-Gating for B2C Customer, Hard-Gating for Hotel Personnel).
 /// </summary>
 public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse>
 {
+    private const int FailedLoginLimit = 5;
+    private const int LockoutDurationMinutes = 15;
+
     private readonly IApplicationDbContext _context;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtService _jwtService;
@@ -40,7 +44,12 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
         _currentUserContext = currentUserContext;
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Checks lockout before verifying the password and clears failed attempts when a session is persisted.
+    /// </summary>
+    /// <param name="request">The password sign-in request.</param>
+    /// <param name="cancellationToken">A token to cancel database operations.</param>
+    /// <returns>The authenticated session and available memberships.</returns>
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
         var safeEmail = request.Email?.Trim() ?? string.Empty;
@@ -59,8 +68,11 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             throw new UnauthorizedAccessException("Email hoặc mật khẩu không đúng.");
         }
 
+        await RejectLockedAccountAsync(user, safeEmail, cancellationToken);
+
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
+            await PersistFailedPasswordAttemptAsync(user, safeEmail, cancellationToken);
             await RecordFailedLoginAsync(
                 user,
                 safeEmail,
@@ -202,6 +214,12 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             ExpiresAtUtc = DateTime.UtcNow.AddDays(_jwtService.GetRefreshTokenExpirationDays())
         };
 
+        if (user.FailedLoginCount > 0 || user.LockoutEndUtc.HasValue)
+        {
+            user.FailedLoginCount = 0;
+            user.LockoutEndUtc = null;
+        }
+
         _context.RefreshTokens.Add(refreshTokenEntity);
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -216,6 +234,63 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             user.EmailVerifiedAtUtc.HasValue);
 
         return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, validMemberships);
+    }
+
+    /// <summary>
+    /// Rejects an active lockout without verifying credentials or extending its deadline.
+    /// </summary>
+    /// <param name="user">The active account being authenticated.</param>
+    /// <param name="email">The normalized login email for audit.</param>
+    /// <param name="cancellationToken">A token to cancel audit persistence.</param>
+    /// <returns>A task that completes normally only when the account is not locked.</returns>
+    private async Task RejectLockedAccountAsync(User user, string email, CancellationToken cancellationToken)
+    {
+        var now = DateTime.UtcNow;
+        if (user.LockoutEndUtc is not { } lockoutEnd || lockoutEnd <= now)
+        {
+            return;
+        }
+
+        var remainingMinutes = (int)Math.Ceiling((lockoutEnd - now).TotalMinutes);
+        await RecordFailedLoginAsync(user, email, reason: "AccountLocked", cancellationToken);
+        throw new UnauthorizedAccessException($"Tài khoản đang tạm khóa. Vui lòng thử lại sau {remainingMinutes} phút.");
+    }
+
+    /// <summary>
+    /// Saves failures independently of best-effort audit logging and retries conflicting writes so parallel guesses are counted.
+    /// </summary>
+    /// <param name="user">The tracked account whose password failed verification.</param>
+    /// <param name="email">The normalized login email for audit if a concurrent attempt already locked the account.</param>
+    /// <param name="cancellationToken">A token to cancel persistence or conflict recovery.</param>
+    /// <returns>A task that completes once the failed attempt is saved.</returns>
+    private async Task PersistFailedPasswordAttemptAsync(User user, string email, CancellationToken cancellationToken)
+    {
+        while (true)
+        {
+            user.FailedLoginCount++;
+            if (user.FailedLoginCount >= FailedLoginLimit)
+            {
+                user.LockoutEndUtc = DateTime.UtcNow.AddMinutes(LockoutDurationMinutes);
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync(cancellationToken);
+                return;
+            }
+            catch (DbUpdateConcurrencyException exception) when (
+                exception.Entries.Count == 1 && ReferenceEquals(exception.Entries[0].Entity, user))
+            {
+                var entry = exception.Entries[0];
+                await entry.ReloadAsync(cancellationToken);
+                if (entry.State == EntityState.Detached || !user.IsActive)
+                {
+                    throw new UnauthorizedAccessException("Email hoặc mật khẩu không đúng.");
+                }
+
+                await RejectLockedAccountAsync(user, email, cancellationToken);
+            }
+        }
     }
 
     private async Task RecordFailedLoginAsync(
