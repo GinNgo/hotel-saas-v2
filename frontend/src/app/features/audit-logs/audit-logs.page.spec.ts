@@ -130,6 +130,7 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
       activePropertyId: vi.fn().mockReturnValue('22222222-2222-2222-2222-222222222222'),
       activePropertyCode: vi.fn().mockReturnValue('DL-01'),
       activeRoleName: vi.fn().mockReturnValue('Owner'),
+      hasPermission: vi.fn((code: string, action: number) => code === 'AUDIT_LOGS' && action === 1),
       memberships: [
         {
           tenantId: '11111111-1111-1111-1111-111111111111',
@@ -188,6 +189,7 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
       tenantId: '11111111-1111-1111-1111-111111111111'
     };
     mockAuthService.activeRoleName.mockReturnValue('Receptionist');
+    mockAuthService.hasPermission.mockReturnValue(false);
     mockAuthService.memberships = [
       {
         tenantId: '11111111-1111-1111-1111-111111111111',
@@ -532,7 +534,7 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     };
     const ownerAuth = {
       ...mockAuthService,
-      hasPermission: vi.fn((code: string, action: number) => code === 'PROPERTIES' && action === 1)
+      hasPermission: vi.fn((code: string, action: number) => (code === 'PROPERTIES' || code === 'AUDIT_LOGS') && action === 1)
     };
 
     await TestBed.configureTestingModule({
@@ -622,6 +624,65 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     expect(grafanaLink?.getAttribute('target')).toBe('_blank');
     expect(grafanaLink?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(el.textContent).toContain('Tập đoàn LuxeStay Holdings');
+  });
+
+  it('23. should authorize a Custom Role user holding AUDIT_LOGS:1 bitmask permission', () => {
+    mockAuthService.currentUser = {
+      id: 'custom-auditor-id',
+      email: 'auditor@luxestay.vn',
+      fullName: 'Kiểm toán Nội bộ',
+      globalRole: 'TenantStaff',
+      tenantId: '11111111-1111-1111-1111-111111111111'
+    };
+    mockAuthService.activeRoleName.mockReturnValue('Custom Audit Reader');
+    mockAuthService.hasPermission.mockImplementation((code: string, action: number) => code === 'AUDIT_LOGS' && action === 1);
+    mockAuthService.memberships = [
+      {
+        tenantId: '11111111-1111-1111-1111-111111111111',
+        propertyId: '22222222-2222-2222-2222-222222222222',
+        staffRole: 'Custom Audit Reader'
+      }
+    ];
+
+    fixture = TestBed.createComponent(AuditLogsPage);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.isAuthorized()).toBe(true);
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenCalled();
+  });
+
+  it('24. should block a former Owner/Manager switched to a branch lacking AUDIT_LOGS:1', () => {
+    mockAuthService.currentUser = {
+      id: 'multi-branch-user',
+      email: 'manager.a@luxestay.vn',
+      fullName: 'Quản lý Chi nhánh A',
+      globalRole: 'TenantStaff',
+      tenantId: '11111111-1111-1111-1111-111111111111'
+    };
+    mockAuthService.activePropertyId.mockReturnValue('99999999-9999-9999-9999-999999999999');
+    mockAuthService.activeRoleName.mockReturnValue('Receptionist');
+    mockAuthService.hasPermission.mockReturnValue(false);
+    mockAuthService.memberships = [
+      {
+        tenantId: '11111111-1111-1111-1111-111111111111',
+        propertyId: '22222222-2222-2222-2222-222222222222',
+        staffRole: 'Manager'
+      },
+      {
+        tenantId: '11111111-1111-1111-1111-111111111111',
+        propertyId: '99999999-9999-9999-9999-999999999999',
+        staffRole: 'Receptionist'
+      }
+    ];
+
+    fixture = TestBed.createComponent(AuditLogsPage);
+    component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    expect(component.isAuthorized()).toBe(false);
+    expect(mockAuditLogService.getAuditLogs).not.toHaveBeenCalled();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Hạn chế quyền truy cập');
   });
 });
 

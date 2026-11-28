@@ -102,7 +102,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
         </button>
       </app-page-header>
 
-      <!-- 2. PHÂN QUYỀN: BẢO VỆ CHỈ OWNER / MANAGER -->
+      <!-- 2. PHÂN QUYỀN: YÊU CẦU QUYỀN AUDIT_LOGS:READ HOẶC PLATFORM SUPERADMIN -->
       @if (!isAuthorized()) {
         <div role="alert" class="p-6 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 shadow-2xs space-y-2">
           <div class="flex items-center gap-3">
@@ -110,7 +110,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             <h2 class="text-sm font-bold uppercase tracking-wider">Hạn chế quyền truy cập</h2>
           </div>
           <p class="text-xs sm:text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
-            Chức năng Nhật ký kiểm toán chỉ dành riêng cho Chủ khách sạn (Owner) và Quản lý (Manager). Tài khoản của bạn không có quyền xem lịch sử kiểm toán.
+            Chức năng Nhật ký kiểm toán chỉ dành cho tài khoản được cấp quyền xem Nhật ký kiểm toán (AUDIT_LOGS:Read) hoặc Quản trị viên nền tảng. Tài khoản hiện tại không có quyền xem lịch sử kiểm toán.
           </p>
         </div>
       } @else {
@@ -939,19 +939,36 @@ export class AuditLogsPage implements OnInit {
   searchKeyword = '';
 
   /**
-   * Kiểm tra quyền: Chỉ cho phép Owner và Manager truy cập.
+   * Kiểm tra quyền truy cập màn hình Nhật ký kiểm toán dựa trên phạm vi tài khoản và bitmask RBAC hiện hành.
+   *
+   * Lý do bảo mật & đồng bộ kiến trúc:
+   * - SuperAdmin / PlatformAdmin được phép truy cập bằng luồng platform audit riêng (`AuditLogsController`).
+   * - Với người dùng thuộc Tenant/Chi nhánh, quyền truy cập phải khớp tuyệt đối bitmask `AUDIT_LOGS:Read` (`1`)
+   *   trong JWT hiện hành giống `permissionGuard` và API `GET /api/audit-logs`, tuyệt đối không dựa vào
+   *   tên vai trò (`Owner`/`Manager`) hay danh sách `memberships` của chi nhánh khác để tránh rò rỉ quyền khi
+   *   chuyển chi nhánh hoặc chặn nhầm Custom Role đã được cấp quyền `AUDIT_LOGS:1`.
+   *
+   * @returns `true` nếu phiên đăng nhập hiện tại được phép xem nhật ký kiểm toán, ngược lại `false`.
    */
   readonly isAuthorized = computed(() => {
     const user = this.authService.currentUser;
-    if (!user) return false;
-    const globalRole = user.globalRole;
-    if (globalRole === 'Owner' || globalRole === 'SuperAdmin' || globalRole === 'PlatformAdmin') return true;
+    if (!user) {
+      return false;
+    }
 
-    const activeRole = this.authService.activeRoleName();
-    if (activeRole === 'Owner' || activeRole === 'Manager') return true;
+    // Theo dõi tín hiệu đổi chi nhánh/vai trò để OnPush tự tính lại khi người dùng chuyển ngữ cảnh.
+    this.authService.activePropertyId();
+    this.authService.activeRoleName();
 
-    const memberships = this.authService.memberships;
-    return memberships.some(m => m.staffRole === 'Owner' || m.staffRole === 'Manager');
+    if (user.globalRole === 'SuperAdmin' || user.globalRole === 'PlatformAdmin') {
+      return true;
+    }
+
+    if (typeof this.authService.hasPermission !== 'function') {
+      return false;
+    }
+
+    return this.authService.hasPermission('AUDIT_LOGS', 1);
   });
 
   private hasInitialLoaded = false;

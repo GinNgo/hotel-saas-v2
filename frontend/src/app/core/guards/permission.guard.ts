@@ -4,8 +4,11 @@ import { TokenStorageService } from '../services/token-storage.service';
 import { NotificationService } from '../services/notification.service';
 
 /**
- * Chặn route nếu không đủ quyền.
- * Dùng: canActivate: [permissionGuard], data: { permission: 'ROOMS', action: 1 }
+ * Enforces the action mask configured in route data. SuperAdmin can enter the shared audit page
+ * because it uses the separate platform audit API for that role. Tenant audit list and detail
+ * require the dedicated AUDIT_LOGS grant, so the guard uses the same bitmask as the API.
+ * @param route Route snapshot containing the required permission code and action mask.
+ * @returns Whether navigation may proceed. Denied navigation is redirected to the forbidden page.
  */
 export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) => {
   const tokenStorage = inject(TokenStorageService);
@@ -24,12 +27,8 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
     return false;
   }
 
-  const hasAccess =
-    permission === 'AUDIT_LOGS'
-      ? isSuperAdmin ||
-        tokenStorage.hasPermission('AUDIT_LOGS', action) ||
-        tokenStorage.hasPermission('SETTINGS', action)
-      : tokenStorage.hasPermission(permission, action);
+  const canReadPlatformAudit = isSuperAdmin && permission === 'AUDIT_LOGS';
+  const hasAccess = canReadPlatformAudit || tokenStorage.hasPermission(permission, action);
 
   if (hasAccess) {
     return true;

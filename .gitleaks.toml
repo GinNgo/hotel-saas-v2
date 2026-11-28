@@ -1,15 +1,67 @@
 [extend]
 useDefault = true
 
-[allowlist]
-description = "Allowlist documentation samples, unit tests, local scripts, public Firebase Web client config, and UI sessionStorage keys"
-paths = [
-    '''docs/''',
-    '''backend/tests/''',
-    '''scripts/''',
-    '''^frontend/src/environments/environment\.ts$''',
-    '''^frontend/src/environments/environment\.development\.ts$'''
-]
+[[rules]]
+id = "gcp-api-key"
+
+[[rules.allowlists]]
+description = "Public Firebase Web apiKey in the Angular client environments"
+condition = "AND"
+paths = ['''^frontend/src/environments/environment(\.development)?\.ts$''']
+regexTarget = "line"
+regexes = ['''^\s*apiKey:\s*['"]AIza[\w-]{35}['"],\s*$''']
+
+[[rules]]
+id = "generic-api-key"
+
+[[rules.allowlists]]
+description = "Public Firebase Web apiKey also matches the generic API key rule"
+condition = "AND"
+paths = ['''^frontend/src/environments/environment(\.development)?\.ts$''']
+regexTarget = "line"
+regexes = ['''^\s*apiKey:\s*['"]AIza[\w-]{35}['"],\s*$''']
+
+[[rules.allowlists]]
+description = "Non-secret browser sessionStorage key"
+condition = "AND"
+paths = ['''^frontend/src/app/core/services/system-banner\.service\.ts$''']
+regexes = ['''^hotelsaas_dismissed_banners_v1$''']
+
+[[rules.allowlists]]
+description = "Historical localhost image proxy key removed in commit 3efac2c"
+condition = "AND"
+commits = ["4acf37263e15025b43ae894deea337980f18b8e1"]
+paths = ['''^scripts/generate_image\.ps1$''']
+
+[[rules.allowlists]]
+description = "Truncated JWT placeholder in the API response example"
+condition = "AND"
+paths = ['''^docs/sdd/06-api-design\.md$''']
 regexes = [
-    '''hotelsaas_dismissed_banners_v1'''
+    '''^eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9\.\.\.$'''
+]
+
+[[rules.allowlists]]
+description = "Named test files containing synthetic lookup tokens, idempotency keys, and webhook secrets"
+paths = [
+    '''^backend/tests/HotelSaas\.Application\.Tests/GuestHoldRescheduleAndSmartLockTests\.cs$''',
+    '''^backend/tests/HotelSaas\.Application\.Tests/Payments/SepayWebhookTests\.cs$''',
+    '''^backend/tests/HotelSaas\.Application\.Tests/Print/GetPrintableInvoiceTests\.cs$''',
+    '''^backend/tests/HotelSaas\.Application\.Tests/Promotions/PromotionAndRateSplittingTests\.cs$''',
+    '''^backend/tests/HotelSaas\.Application\.Tests/Public/P5_GuestBookingTests\.cs$''',
+    '''^backend/tests/HotelSaas\.WebApi\.Tests/BookingHttpPipelineTests\.cs$''',
+    '''^backend/tests/HotelSaas\.WebApi\.Tests/ObservabilityControlTests\.cs$''',
+    '''^backend/tests/HotelSaas\.WebApi\.Tests/P5_GuestBookingHttpPipelineTests\.cs$''',
+    '''^backend/tests/HotelSaas\.WebApi\.Tests/Security/CrossBranchSecurityE2ETests\.cs$''',
+    '''^backend/tests/HotelSaas\.WebApi\.Tests/StayLifecycleHttpPipelineTests\.cs$'''
+]
+
+[[rules]]
+id = "jwt"
+
+[[rules.allowlists]]
+description = "Synthetic JWT used to test audit redaction"
+paths = [
+    '''^backend/tests/HotelSaas\.Application\.Tests/Audit/T03A_AuditLoggingTests\.cs$''',
+    '''^backend/tests/HotelSaas\.Application\.Tests/Audit/T03B_AuditLogQueryTests\.cs$'''
 ]

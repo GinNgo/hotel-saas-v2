@@ -121,9 +121,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         <!-- Navigation Menu -->
         <nav aria-label="Menu quản trị" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto">
           @if (!isSuperAdmin()) {
-            <!-- Active Modules Group (Tenant PMS) -->
+            <!-- Nhóm 1: Vận hành hằng ngày (Tenant PMS) -->
             <div class="space-y-1">
-              <div class="px-3 pb-2 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Nghiệp vụ hoạt động</div>
+              <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Vận hành hằng ngày</div>
 
               <a
                 routerLink="/dashboard"
@@ -136,16 +136,15 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 <span>Tổng quan</span>
               </a>
 
-              @if (hasPropertiesPermission()) {
+              @if (hasReservationsPermission()) {
                 <a
-                  routerLink="/properties"
+                  routerLink="/reservations"
                   routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
                   (click)="onNavItemClick()"
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
-                  <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Cơ sở & Chi nhánh</span>
-                  <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">HQ</span>
+                  <i class="pi pi-calendar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                  <span>Đặt phòng</span>
                 </a>
               }
 
@@ -161,18 +160,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 </a>
               }
 
-              @if (hasRoomTypesPermission()) {
-                <a
-                  routerLink="/room-types"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-tags text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Loại phòng</span>
-                </a>
-              }
-
               @if (hasHousekeepingPermission()) {
                 <a
                   routerLink="/housekeeping"
@@ -182,42 +169,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 >
                   <i class="pi pi-sparkles text-base text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
                   <span>Buồng phòng</span>
-                </a>
-              }
-
-              @if (hasPoliciesPermission()) {
-                <a
-                  routerLink="/policies"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-sliders-h text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Chính sách & Mẫu in</span>
-                </a>
-              }
-
-              @if (hasRatesPermission()) {
-                <a
-                  routerLink="/rates"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-dollar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Bảng giá phòng</span>
-                </a>
-              }
-
-              @if (hasReservationsPermission()) {
-                <a
-                  routerLink="/reservations"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-calendar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Đặt phòng</span>
                 </a>
               }
 
@@ -232,112 +183,183 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   <span>Thu ngân & Giao dịch</span>
                 </a>
               }
-
-              @if (hasReportsPermission()) {
-                <a
-                  routerLink="/reports"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-chart-bar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Báo cáo & Thống kê</span>
-                </a>
-              }
-
-              @if (hasSubscriptionsPermission()) {
-                <a
-                  routerLink="/subscriptions"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Gói cước SaaS</span>
-                </a>
-              }
-
-              @if (hasGuestsPermission()) {
-                <a
-                  routerLink="/guests"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-id-card text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Khách hàng (CRM)</span>
-                </a>
-              }
-
-              @if (hasPromotionsPermission()) {
-                <a
-                  routerLink="/promotions"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-ticket text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Khuyến mãi &amp; Voucher</span>
-                </a>
-              }
-
-              @if (hasReviewsPermission()) {
-                <a
-                  routerLink="/reviews"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-star text-base text-amber-500" aria-hidden="true"></i>
-                  <span>Đánh giá khách hàng</span>
-                </a>
-              }
-
-              @if (isOwnerOrManager()) {
-                <a
-                  routerLink="/staff"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                  <span>Nhân sự & Phân quyền</span>
-                  <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">RBAC</span>
-                </a>
-
-                <a
-                  routerLink="/roles"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-shield text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                  <span>Quản lý Vai trò</span>
-                  <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Roles</span>
-                </a>
-
-                <a
-                  routerLink="/audit-logs"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-history text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Nhật ký kiểm toán</span>
-                  <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">Audit</span>
-                </a>
-
-                <a
-                  routerLink="/support-grants"
-                  routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
-                  (click)="onNavItemClick()"
-                  class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                >
-                  <i class="pi pi-key text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                  <span>Ủy quyền hỗ trợ</span>
-                </a>
-              }
             </div>
+
+            <!-- Nhóm 2: Thiết lập cơ sở -->
+            @if (hasPropertiesPermission() || hasRoomTypesPermission()) {
+              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Thiết lập cơ sở</div>
+
+                @if (hasPropertiesPermission()) {
+                  <a
+                    routerLink="/properties"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Cơ sở & Chi nhánh</span>
+                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">HQ</span>
+                  </a>
+                }
+
+                @if (hasRoomTypesPermission()) {
+                  <a
+                    routerLink="/room-types"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-tags text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Loại phòng</span>
+                  </a>
+                }
+
+                @if (hasRoomTypesPermission()) {
+                  <a
+                    routerLink="/rates"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-dollar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Bảng giá phòng</span>
+                  </a>
+                }
+
+                @if (hasPropertiesPermission()) {
+                  <a
+                    routerLink="/policies"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-sliders-h text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Chính sách & Mẫu in</span>
+                  </a>
+                }
+              </div>
+            }
+
+            <!-- Nhóm 3: Kinh doanh & Khách hàng -->
+            @if (hasGuestsPermission() || hasPromotionsPermission() || hasReviewsPermission() || hasReportsPermission()) {
+              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Kinh doanh & Khách hàng</div>
+
+                @if (hasGuestsPermission()) {
+                  <a
+                    routerLink="/guests"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-id-card text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Khách hàng (CRM)</span>
+                  </a>
+                }
+
+                @if (hasPromotionsPermission()) {
+                  <a
+                    routerLink="/promotions"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-ticket text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Khuyến mãi &amp; Voucher</span>
+                  </a>
+                }
+
+                @if (hasReviewsPermission()) {
+                  <a
+                    routerLink="/reviews"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-star text-base text-amber-500" aria-hidden="true"></i>
+                    <span>Đánh giá khách hàng</span>
+                  </a>
+                }
+
+                @if (hasReportsPermission()) {
+                  <a
+                    routerLink="/reports"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-chart-bar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Báo cáo & Thống kê</span>
+                  </a>
+                }
+              </div>
+            }
+
+            <!-- Nhóm 4: Quản trị & Bảo mật -->
+            @if (hasStaffPermission() || hasRolesPermission() || hasSubscriptionsPermission() || hasAuditLogsPermission()) {
+              <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Quản trị & Bảo mật</div>
+
+                @if (hasStaffPermission()) {
+                  <a
+                    routerLink="/staff"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
+                    <span>Nhân sự & Phân quyền</span>
+                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">RBAC</span>
+                  </a>
+                } @else if (hasRolesPermission()) {
+                  <a
+                    routerLink="/roles"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    ariaCurrentWhenActive="page"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
+                    <span>Phân quyền</span>
+                  </a>
+                }
+
+                @if (hasSubscriptionsPermission()) {
+                  <a
+                    routerLink="/subscriptions"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Gói cước SaaS</span>
+                  </a>
+                  <a
+                    routerLink="/support-grants"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-key text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
+                    <span>Ủy quyền hỗ trợ</span>
+                  </a>
+                }
+
+                @if (hasAuditLogsPermission()) {
+                  <a
+                    routerLink="/audit-logs"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-history text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>Nhật ký kiểm toán</span>
+                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">Audit</span>
+                  </a>
+                }
+              </div>
+            }
           }
 
           @if (isSuperAdmin()) {
@@ -634,6 +656,90 @@ export class AdminLayoutComponent {
   });
   readonly isSuperAdmin = computed(() => this.currentUser()?.globalRole === 'SuperAdmin');
 
+  /**
+   * Supplies the decision for both property and policy links, whose routes require PROPERTIES:1.
+   * @returns Whether the active token grants property read access.
+   */
+  readonly hasPropertiesPermission = computed(() => this.hasSidebarReadPermission('PROPERTIES'));
+
+  /**
+   * Mirrors the ROOMS:1 requirement on the rooms route.
+   * @returns Whether the active token grants room read access.
+   */
+  readonly hasRoomsPermission = computed(() => this.hasSidebarReadPermission('ROOMS'));
+
+  /**
+   * Supplies the shared ROOM_TYPES:1 decision for the room types and rates routes.
+   * @returns Whether the active token grants room type read access.
+   */
+  readonly hasRoomTypesPermission = computed(() => this.hasSidebarReadPermission('ROOM_TYPES'));
+
+  /**
+   * Applies the housekeeping route's dedicated permission to avoid showing it to rooms-only staff.
+   * @returns Whether the active token grants HOUSEKEEPING:1.
+   */
+  readonly hasHousekeepingPermission = computed(() => this.hasSidebarReadPermission('HOUSEKEEPING'));
+
+  /**
+   * Mirrors the RESERVATIONS:1 requirement on the reservations route.
+   * @returns Whether the active token grants reservation read access.
+   */
+  readonly hasReservationsPermission = computed(() => this.hasSidebarReadPermission('RESERVATIONS'));
+
+  /**
+   * Mirrors the PAYMENTS:1 requirement on the cashier route.
+   * @returns Whether the active token grants payment read access.
+   */
+  readonly hasPaymentsPermission = computed(() => this.hasSidebarReadPermission('PAYMENTS'));
+
+  /**
+   * Mirrors the GUESTS:1 requirement on the guest management route.
+   * @returns Whether the active token grants guest read access.
+   */
+  readonly hasGuestsPermission = computed(() => this.hasSidebarReadPermission('GUESTS'));
+
+  /**
+   * Mirrors the REPORTS:1 requirement on the reporting route.
+   * @returns Whether the active token grants report read access.
+   */
+  readonly hasReportsPermission = computed(() => this.hasSidebarReadPermission('REPORTS'));
+
+  /**
+   * Supplies the SUBSCRIPTIONS:1 decision shared by subscriptions and delegated support.
+   * @returns Whether the active token grants subscription read access.
+   */
+  readonly hasSubscriptionsPermission = computed(() => this.hasSidebarReadPermission('SUBSCRIPTIONS'));
+
+  /**
+   * Mirrors the PROMOTIONS:1 requirement on the promotions route.
+   * @returns Whether the active token grants promotion read access.
+   */
+  readonly hasPromotionsPermission = computed(() => this.hasSidebarReadPermission('PROMOTIONS'));
+
+  /**
+   * Mirrors the REVIEWS:1 requirement on the reviews route.
+   * @returns Whether the active token grants review read access.
+   */
+  readonly hasReviewsPermission = computed(() => this.hasSidebarReadPermission('REVIEWS'));
+
+  /**
+   * Uses STAFF:1 to restrict staff navigation to the active context's grant.
+   * @returns Whether the active token grants staff read access.
+   */
+  readonly hasStaffPermission = computed(() => this.hasSidebarReadPermission('STAFF'));
+
+  /**
+   * Uses ROLES:1 to provide a direct role management entry for users without access to Staff.
+   * @returns Whether the active token grants role read access.
+   */
+  readonly hasRolesPermission = computed(() => this.hasSidebarReadPermission('ROLES'));
+
+  /**
+   * Mirrors the dedicated grant required by the tenant audit route and its list/detail API.
+   * @returns Whether the active token grants AUDIT_LOGS:1.
+   */
+  readonly hasAuditLogsPermission = computed(() => this.hasSidebarReadPermission('AUDIT_LOGS'));
+
   isMobileSidebarOpen = signal(false);
   showBranchDialog = signal(false);
 
@@ -663,66 +769,23 @@ export class AdminLayoutComponent {
     return this.currentUser()?.tenantId || this.memberships()[0]?.tenantId || null;
   }
 
-  hasPropertiesPermission(): boolean {
-    return this.authService.isTenantWide || this.authService.hasPermission('PROPERTIES', 1);
-  }
+  /**
+   * Tracks changes to the signed-in user, property and active role for OnPush navigation.
+   * The current token's bitmask is the grant source because memberships may belong to other branches.
+   * @param functionCode Permission function code configured on the corresponding route.
+   * @returns Whether the active token grants the route's read action (bit 1).
+   */
+  private hasSidebarReadPermission(functionCode: string): boolean {
+    const currentUser = this.currentUser();
 
-  hasRoomsPermission(): boolean {
-    return this.authService.hasPermission('ROOMS', 1);
-  }
+    // Track context changes even when the user object is unchanged. The active JWT grants access.
+    this.authService.activePropertyId();
+    this.authService.activeRoleName();
 
-  hasRoomTypesPermission(): boolean {
-    return this.authService.hasPermission('ROOM_TYPES', 1);
-  }
-
-  hasRatesPermission(): boolean {
-    return this.authService.hasPermission('ROOM_TYPES', 1);
-  }
-
-  hasHousekeepingPermission(): boolean {
-    return this.authService.hasPermission('HOUSEKEEPING', 1) || this.authService.hasPermission('ROOMS', 1);
-  }
-
-  hasPoliciesPermission(): boolean {
-    return this.authService.hasPermission('PROPERTIES', 1);
-  }
-
-  hasReservationsPermission(): boolean {
-    return this.authService.hasPermission('RESERVATIONS', 1);
-  }
-
-  hasPaymentsPermission(): boolean {
-    return this.authService.hasPermission('PAYMENTS', 1);
-  }
-
-  hasGuestsPermission(): boolean {
-    return this.authService.hasPermission('GUESTS', 1);
-  }
-
-  hasReportsPermission(): boolean {
-    return this.authService.hasPermission('REPORTS', 1);
-  }
-
-  hasSubscriptionsPermission(): boolean {
-    return this.authService.hasPermission('SUBSCRIPTIONS', 1);
-  }
-
-  hasPromotionsPermission(): boolean {
-    return this.authService.hasPermission('PROMOTIONS', 1);
-  }
-
-  hasReviewsPermission(): boolean {
-    return this.authService.hasPermission('REVIEWS', 1);
-  }
-
-  isOwnerOrManager(): boolean {
-    const user = this.currentUser();
-    if (!user) return false;
-    if (user.globalRole === 'Owner') return true;
-    const activeRole = this.authService.activeRoleName();
-    if (activeRole === 'Owner' || activeRole === 'Manager') return true;
-    if (this.authService.hasPermission('STAFF', 1) || this.authService.hasPermission('ROLES', 1)) return true;
-    return this.memberships().some(m => m.staffRole === 'Owner' || m.staffRole === 'Manager');
+    if (!currentUser) {
+      return false;
+    }
+    return this.authService.hasPermission(functionCode, 1);
   }
 
   toggleMobileSidebar(): void {

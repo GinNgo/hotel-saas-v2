@@ -1,4 +1,5 @@
 using System;
+using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Ai.Commands.ApplyDynamicPricing;
@@ -9,10 +10,12 @@ using HotelSaas.Application.Ai.Queries.ProcessAiChat;
 using HotelSaas.Application.Ai.Queries.ProcessAiConcierge;
 using HotelSaas.Application.Ai.Queries.ProcessAiSmartSearch;
 using HotelSaas.Application.Common.Exceptions;
+using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Pricing.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.RoomTypes.DTOs;
+using HotelSaas.Domain.Enums;
 using HotelSaas.WebApi.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -23,9 +26,9 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace HotelSaas.WebApi.Controllers;
 
 /// <summary>
-/// AI Concierge service providing 24/7 intelligent hospitality assistant,
-/// Vietnamese semantic room search, dynamic filter chips, and dynamic pricing advice.
+/// Exposes grounded hospitality assistance, public room discovery, and staff pricing tools.
 /// </summary>
+/// <remarks>Public AI routes share rate limiting. The application layer enforces inventory visibility.</remarks>
 [ApiController]
 [Route("api/ai")]
 [Produces("application/json")]
@@ -33,21 +36,47 @@ namespace HotelSaas.WebApi.Controllers;
 public sealed class AiController : ControllerBase
 {
     private readonly ISender _mediator;
+    private readonly ICurrentUserContext? _currentUser;
+    private readonly IMembershipLookupService? _membershipLookup;
+    private readonly ICurrentPropertyService? _currentProperty;
 
-    public AiController(ISender mediator)
+    /// <summary>Creates the controller with its application query and command dispatcher.</summary>
+    /// <param name="mediator">Dispatches AI queries and staff commands.</param>
+    /// <param name="currentUser">The current user context used by the AI handlers.</param>
+    /// <param name="membershipLookup">Resolves authoritative staff membership for the signed-in user.</param>
+    /// <param name="currentProperty">The current property scope used by data filters.</param>
+    public AiController(
+        ISender mediator,
+        ICurrentUserContext? currentUser = null,
+        IMembershipLookupService? membershipLookup = null,
+        ICurrentPropertyService? currentProperty = null)
     {
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
+        _currentUser = currentUser;
+        _membershipLookup = membershipLookup;
+        _currentProperty = currentProperty;
     }
 
     /// <summary>
-    /// Processes guest or customer queries via AI Concierge, returning natural Vietnamese advice and matching room cards.
+    /// Answers a guest or staff question using property policies and eligible inventory.
     /// </summary>
+    /// <param name="request">The question and optional property slug.</param>
+    /// <param name="cancellationToken">Cancels processing when the client disconnects.</param>
+    /// <returns>The grounded reply, room cards, extracted criteria, and generation metadata.</returns>
+    /// <remarks>The handler applies the same visibility rules whether Gemini is available or fallback is used.</remarks>
     [HttpPost("concierge")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AiConciergeResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ProcessConciergeQuery([FromBody] AiConciergeRequest request, CancellationToken cancellationToken)
     {
+        if (await EnsureConciergeScopeAsync(cancellationToken) is { } scopeError)
+        {
+            return scopeError;
+        }
+
         try
         {
             var response = await _mediator.Send(
@@ -180,9 +209,11 @@ public sealed class AiController : ControllerBase
     }
 
     /// <summary>
-    /// AI Smart Search endpoint: parses natural Vietnamese query, maps to landmarks/provinces/rentals,
-    /// queries authoritative database properties (zero-hallucination), and returns dynamic suggested filter chips.
+    /// Searches public properties using criteria extracted from a Vietnamese query.
     /// </summary>
+    /// <param name="request">The search query and optional location coordinates.</param>
+    /// <param name="cancellationToken">Cancels processing when the client disconnects.</param>
+    /// <returns>Matching published properties, extracted criteria, and suggested filter chips.</returns>
     [HttpPost("smart-search")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AiSmartSearchResponseDto), StatusCodes.Status200OK)]
@@ -203,16 +234,27 @@ public sealed class AiController : ControllerBase
     }
 
     /// <summary>
-    /// Conversational AI Concierge endpoint grounded in real active properties, prices, and Google Maps links.
+    /// Processes a conversation turn using recent context and current inventory.
     /// </summary>
+    /// <param name="request">The question, optional history, and optional coordinates.</param>
+    /// <param name="cancellationToken">Cancels processing when the client disconnects.</param>
+    /// <returns>The grounded answer, matching room cards, map links, and generation metadata.</returns>
+    /// <remarks>The handler limits and sanitizes user input before processing it.</remarks>
     [HttpPost("chat")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(AiChatResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> ProcessChatQuery(
         [FromBody] AiChatRequest? request,
         CancellationToken cancellationToken)
     {
+        if (await EnsureConciergeScopeAsync(cancellationToken) is { } scopeError)
+        {
+            return scopeError;
+        }
+
         try
         {
             var response = await _mediator.Send(
@@ -224,6 +266,108 @@ public sealed class AiController : ControllerBase
         {
             return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
         }
+    }
+
+    /// <summary>Establishes a verified staff scope for the concierge endpoints that allow guests.</summary>
+    /// <param name="cancellationToken">Cancels the membership lookup when the client disconnects.</param>
+    /// <returns>An HTTP error for an invalid staff scope, otherwise a value allowing the request to proceed.</returns>
+    /// <remarks>Public endpoints skip the standard tenant middleware. Signed-in staff must pass a live membership
+    /// check on these routes before the handlers see tenant data.</remarks>
+    private async Task<IActionResult?> EnsureConciergeScopeAsync(CancellationToken cancellationToken)
+    {
+        var principal = HttpContext?.User;
+        if (principal?.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        if (!Enum.TryParse<GlobalUserRole>(principal.FindFirst("globalRole")?.Value, ignoreCase: true, out var role))
+        {
+            return Unauthorized(ApiResponse.Fail("ERR_UNAUTHORIZED", "Token danh tính không hợp lệ."));
+        }
+
+        if (role == GlobalUserRole.Customer)
+        {
+            return null;
+        }
+
+        if (role != GlobalUserRole.TenantStaff || _currentUser is null || _membershipLookup is null || _currentProperty is null)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("ERR_FORBIDDEN", "Yêu cầu quyền nhân sự hợp lệ."));
+        }
+
+        if (!TryReadScopeClaim(principal, ClaimTypes.NameIdentifier, "sub", out var userId) || !userId.HasValue
+            || !TryReadScopeClaim(principal, "tenantId", "tid", out var tenantId) || !tenantId.HasValue
+            || !TryReadScopeClaim(principal, "propertyId", "pid", out var tokenPropertyId))
+        {
+            return Unauthorized(ApiResponse.Fail("ERR_TENANT_REQUIRED", "Token không chứa ngữ cảnh doanh nghiệp hợp lệ."));
+        }
+
+        var headers = Request.Headers;
+        if (headers.TryGetValue("X-Tenant-Id", out var tenantHeader)
+            && (!Guid.TryParse(tenantHeader.ToString(), out var headerTenantId) || headerTenantId != tenantId))
+        {
+            return BadRequest(ApiResponse.Fail("ERR_CONTEXT_MISMATCH", "Doanh nghiệp trong yêu cầu không khớp với token."));
+        }
+
+        Guid? headerPropertyId = null;
+        if (headers.TryGetValue("X-Property-Id", out var propertyHeader))
+        {
+            if (!Guid.TryParse(propertyHeader.ToString(), out var parsedPropertyId) || parsedPropertyId == Guid.Empty)
+            {
+                return BadRequest(ApiResponse.Fail("ERR_CONTEXT_MISMATCH", "Chi nhánh trong yêu cầu không hợp lệ."));
+            }
+
+            if (tokenPropertyId.HasValue && tokenPropertyId != parsedPropertyId
+                && !string.Equals(principal.FindFirst("scope")?.Value, "TenantWide", StringComparison.OrdinalIgnoreCase))
+            {
+                return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("ERR_PROPERTY_FORBIDDEN", "Bạn không có quyền đổi chi nhánh."));
+            }
+
+            headerPropertyId = parsedPropertyId;
+        }
+
+        var membership = await _membershipLookup.ResolveMembershipAsync(
+            tenantId.Value, userId.Value, headerPropertyId ?? tokenPropertyId, cancellationToken);
+        if (membership.Status != MembershipLookupStatus.Success)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail("ERR_FORBIDDEN", "Yêu cầu quyền nhân sự hợp lệ."));
+        }
+
+        _currentProperty.HeaderPropertyId = headerPropertyId;
+        _currentProperty.TokenPropertyId = tokenPropertyId;
+        _currentProperty.ExcludedPropertyIds = membership.ExcludedPropertyIds;
+        _currentUser.SetUser(userId.Value, string.Empty, role);
+        _currentUser.SetMembershipContext(
+            tenantId.Value, TenantStatus.Active, membership.PropertyId, membership.PropertyStatus,
+            membership.StaffRole, membership.RoleId, membership.IsTenantWide);
+        return null;
+    }
+
+    /// <summary>Reads a signed scope identifier and enforces agreement between supported claim names.</summary>
+    /// <param name="principal">The authenticated request principal.</param>
+    /// <param name="claimType">The primary claim name.</param>
+    /// <param name="alias">The alternative claim name accepted by the existing authentication scheme.</param>
+    /// <param name="value">The verified identifier, or null when both claim names are absent.</param>
+    /// <returns>Whether any supplied claim names identify the same non-empty GUID.</returns>
+    private static bool TryReadScopeClaim(ClaimsPrincipal principal, string claimType, string alias, out Guid? value)
+    {
+        var primary = principal.FindFirst(claimType)?.Value;
+        var alternative = principal.FindFirst(alias)?.Value;
+        value = null;
+        if (primary is null && alternative is null)
+        {
+            return true;
+        }
+
+        if (!Guid.TryParse(primary ?? alternative, out var id) || id == Guid.Empty
+            || (alternative != null && (!Guid.TryParse(alternative, out var alternateId) || alternateId != id)))
+        {
+            return false;
+        }
+
+        value = id;
+        return true;
     }
 
     private static (string Code, string Message) ParseUnauthorized(string message, string defaultCode)

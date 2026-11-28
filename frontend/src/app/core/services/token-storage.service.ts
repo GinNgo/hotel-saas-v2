@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal, untracked } from '@angular/core';
 import { jwtDecode } from 'jwt-decode';
 import { UserMembershipDto } from '../models/auth.model';
 
@@ -25,6 +25,7 @@ export class TokenStorageService {
   private readonly ACTIVE_PROPERTY_CODE_KEY = 'hotel_saas_active_property_code';
   private readonly MEMBERSHIPS_KEY = 'hotel_saas_memberships';
   private readonly CONTEXT_MODE_KEY = 'hotelsaas_context_mode';
+  private readonly tokenRevision = signal(0);
 
   getAccessToken(): string | null {
     return localStorage.getItem(this.ACCESS_TOKEN_KEY);
@@ -34,11 +35,24 @@ export class TokenStorageService {
     return localStorage.getItem(this.REFRESH_TOKEN_KEY);
   }
 
+  /**
+   * Persists the active token pair and invalidates reactive permission checks. A refreshed token
+   * can change the granted actions without changing the current user, property, or role name.
+   * @param accessToken Access token holding the currently granted permissions.
+   * @param refreshToken Refresh token paired with the access token.
+   * @returns Nothing.
+   */
   setTokens(accessToken: string, refreshToken: string): void {
     localStorage.setItem(this.ACCESS_TOKEN_KEY, accessToken);
     localStorage.setItem(this.REFRESH_TOKEN_KEY, refreshToken);
+    this.tokenRevision.set(untracked(this.tokenRevision) + 1);
   }
 
+  /**
+   * Clears stored session and property context, then invalidates reactive permission checks so
+   * views stop using grants from the cleared session.
+   * @returns Nothing.
+   */
   clearTokens(): void {
     localStorage.removeItem(this.ACCESS_TOKEN_KEY);
     localStorage.removeItem(this.REFRESH_TOKEN_KEY);
@@ -47,6 +61,7 @@ export class TokenStorageService {
     localStorage.removeItem(this.ACTIVE_PROPERTY_CODE_KEY);
     localStorage.removeItem(this.MEMBERSHIPS_KEY);
     localStorage.removeItem(this.CONTEXT_MODE_KEY);
+    this.tokenRevision.set(untracked(this.tokenRevision) + 1);
   }
 
   getContextMode(): 'hq' | 'branch' | null {
@@ -133,24 +148,74 @@ export class TokenStorageService {
     }
   }
 
+  /**
+   * Returns the stored token's permission entries for callers that need to inspect the claims.
+   * Authorization decisions use hasPermission to enforce tenant and platform role boundaries.
+   * @returns The decoded permission entries, or an empty array for an unreadable claim.
+   */
   getUserPermissions(): string[] {
+    return this.parsePermissionClaim(this.getDecodedToken()?.permissions);
+  }
+
+  /**
+   * Evaluates the active token's tenant permission bitmask. SuperAdmin is authorized separately
+   * by platformAdminGuard and the shared audit route's platform exception. This keeps platform
+   * sessions out of PMS features even if their token carries tenant permission entries.
+   * @param functionCode Tenant feature whose permissions are being checked.
+   * @param action Required action bits for that feature.
+   * @returns Whether the token grants every required action bit for the tenant feature.
+   */
+  hasPermission(functionCode: string, action: number): boolean {
+    // Keep localStorage authoritative while invalidating computed grants after in-app token updates.
+    this.tokenRevision();
     const decoded = this.getDecodedToken();
-    if (!decoded?.permissions) return [];
+    if (!decoded || decoded.globalRole === 'SuperAdmin') {
+      return false;
+    }
+
+    const permissions = this.parsePermissionClaim(decoded.permissions);
+    for (const permission of permissions) {
+      const [grantedFunctionCode, grantedActionMask] = permission.split(':');
+      if (grantedFunctionCode !== functionCode) {
+        continue;
+      }
+
+      const grantedActions = Number.parseInt(grantedActionMask, 10);
+      if ((grantedActions & action) === action) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Reads the JSON permission claim as a list of strings so malformed data cannot break a route
+   * check or the sidebar while they evaluate the current token.
+   * @param claim JSON permission claim from the decoded access token, when present.
+   * @returns The declared entries, or an empty array if the claim is absent or malformed.
+   */
+  private parsePermissionClaim(claim: string | undefined): string[] {
+    if (!claim) {
+      return [];
+    }
+
     try {
-      return JSON.parse(decoded.permissions);
+      const entries: unknown = JSON.parse(claim);
+      if (!Array.isArray(entries)) {
+        return [];
+      }
+
+      const permissions: string[] = [];
+      for (const entry of entries) {
+        if (typeof entry !== 'string') {
+          return [];
+        }
+        permissions.push(entry);
+      }
+      return permissions;
     } catch {
       return [];
     }
-  }
-
-  hasPermission(functionCode: string, action: number): boolean {
-    const decoded = this.getDecodedToken();
-    if (decoded?.globalRole === 'SuperAdmin') return true;
-
-    const permissions = this.getUserPermissions();
-    return permissions.some(p => {
-      const [code, mask] = p.split(':');
-      return code === functionCode && (parseInt(mask, 10) & action) === action;
-    });
   }
 }

@@ -4,12 +4,24 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 import {
+  AiChatLocation,
+  AiChatMessage,
+  AiChatRequest,
+  AiChatResponse,
   AiConciergeRequest,
   AiConciergeResponse,
   AiUsageStatusDto
 } from '../models/ai.model';
 import { AiSmartSearchResponseDto } from '../models/public-booking.model';
 import { RoomTypeRateDto } from '../models/rate.model';
+
+const CHAT_MESSAGE_LIMIT = 500;
+const CHAT_HISTORY_LIMIT = 6;
+
+/** Bounds a turn without leaving an unmatched high surrogate at the end. */
+function limitChatContent(content: string): string {
+  return content.trim().slice(0, CHAT_MESSAGE_LIMIT).replace(/[\uD800-\uDBFF]$/u, '');
+}
 
 export interface RoomTypePricingRecommendationDto {
   roomTypeId: string;
@@ -58,6 +70,31 @@ export class AiService {
   askConcierge(message: string, propertySlug?: string): Observable<AiConciergeResponse> {
     const body: AiConciergeRequest = { message, propertySlug };
     return this.http.post<AiConciergeResponse | { data: AiConciergeResponse }>(`${this.apiUrl}/concierge`, body).pipe(
+      map(res => ('data' in res ? res.data : res))
+    );
+  }
+
+  /**
+   * Sends the latest chat turn with up to six prior turns of at most 500 characters each.
+   * @param message The guest's latest message.
+   * @param history Prior turns in chronological order.
+   * @param location Optional guest coordinates.
+   * @returns The grounded reply. HTTP errors propagate so the caller can retry.
+   */
+  sendChatMessage(
+    message: string,
+    history: readonly AiChatMessage[] = [],
+    location?: AiChatLocation
+  ): Observable<AiChatResponse> {
+    const body: AiChatRequest = {
+      message: limitChatContent(message),
+      messages: history.slice(-CHAT_HISTORY_LIMIT).map(({ role, content }) => ({
+        role,
+        content: limitChatContent(content)
+      })),
+      location
+    };
+    return this.http.post<AiChatResponse | { data: AiChatResponse }>(`${this.apiUrl}/chat`, body).pipe(
       map(res => ('data' in res ? res.data : res))
     );
   }

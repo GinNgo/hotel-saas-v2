@@ -230,6 +230,24 @@ if [ -n "${SMTP_PASSWORD:-}" ]; then
 fi
 echo "✔ Synced ${SYNCED_COUNT} SePay/SMTP environment variable(s) into VPS .env."
 
+# Sync optional Gemini AI runtime configuration without overwriting an existing VPS key when secret is unset
+if [ -n "${GEMINI_API_KEY:-}" ]; then
+  upsert_env_value GEMINI_API_KEY "${GEMINI_API_KEY}" .env
+  echo "✔ Updated GEMINI_API_KEY in VPS .env (value redacted)."
+fi
+if [ -n "${GEMINI_MODEL:-}" ]; then
+  upsert_env_value GEMINI_MODEL "${GEMINI_MODEL}" .env
+fi
+EFFECTIVE_GEMINI_KEY="$(read_env_value GEMINI_API_KEY .env)"
+export GEMINI_API_KEY="${EFFECTIVE_GEMINI_KEY}"
+EFFECTIVE_GEMINI_MODEL="$(read_env_value GEMINI_MODEL .env)"
+export GEMINI_MODEL="${EFFECTIVE_GEMINI_MODEL:-gemini-2.5-flash}"
+if [ -n "${EFFECTIVE_GEMINI_KEY}" ]; then
+  echo "✔ Gemini AI key configured in VPS .env (model=${GEMINI_MODEL})."
+else
+  echo "ℹ️ GEMINI_API_KEY not set in VPS .env; AI endpoints will run in rule-fallback mode."
+fi
+
 EFFECTIVE_METRICS_KEY="${METRICS_API_KEY:-$(read_env_value METRICS_API_KEY .env)}"
 if [ -z "${EFFECTIVE_METRICS_KEY}" ]; then
   EFFECTIVE_METRICS_KEY="$(openssl rand -hex 24)"

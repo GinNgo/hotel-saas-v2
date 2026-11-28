@@ -1,199 +1,146 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
-using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Ai.Common;
 using HotelSaas.Application.Ai.DTOs;
+using HotelSaas.Application.Ai.Queries.ProcessAiConcierge;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
-using HotelSaas.Application.Common.Utils;
-using HotelSaas.Application.Public.DTOs;
-using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using MediatR;
 
 namespace HotelSaas.Application.Ai.Queries.ProcessAiChat;
 
+/// <summary>
+/// Adapts conversational requests to the shared concierge pipeline and attaches verified map links.
+/// </summary>
 public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQuery, AiChatResponse>
 {
     private readonly ISender _mediator;
     private readonly ILocationLookupService _locationService;
 
+    /// <summary>Creates the chat query handler.</summary>
+    /// <param name="mediator">Dispatches requests through the concierge pipeline.</param>
+    /// <param name="locationService">Resolves location labels and known landmarks.</param>
     public ProcessAiChatQueryHandler(ISender mediator, ILocationLookupService locationService)
     {
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
         _locationService = locationService ?? throw new ArgumentNullException(nameof(locationService));
     }
 
+    /// <summary>Processes the latest user turn with the relevant recent conversation.</summary>
+    /// <param name="request">The current turn, optional preceding messages, and optional coordinates.</param>
+    /// <param name="cancellationToken">Cancels the operation when the caller disconnects.</param>
+    /// <returns>A grounded reply, room recommendations, map links, and generation metadata.</returns>
+    /// <remarks>All room and policy data comes from the scoped concierge query. Map links are created locally.</remarks>
     public async Task<AiChatResponse> Handle(ProcessAiChatQuery request, CancellationToken cancellationToken)
     {
-        var rawMessage = !string.IsNullOrWhiteSpace(request.Message)
-            ? request.Message.Trim()
-            : request.Messages?
-                .LastOrDefault(m => string.Equals(m.Role, "user", StringComparison.OrdinalIgnoreCase) && !string.IsNullOrWhiteSpace(m.Content))
-                ?.Content?.Trim();
-
-        if (string.IsNullOrWhiteSpace(rawMessage))
+        var (message, history) = ReadConversation(request);
+        if (string.IsNullOrWhiteSpace(message))
         {
             throw new BadRequestException("ERR_EMPTY_MESSAGE", "Nội dung câu hỏi không được để trống.");
         }
 
-        var normQuery = VietnameseTextNormalizer.Normalize(rawMessage);
-        var extracted = AiHelper.ExtractSmartSearchCriteria(_locationService, rawMessage, normQuery);
-
-        var hasValidLocation = request.Location != null &&
-                               double.IsFinite(request.Location.Latitude) &&
-                               request.Location.Latitude >= -90.0 &&
-                               request.Location.Latitude <= 90.0 &&
-                               double.IsFinite(request.Location.Longitude) &&
-                               request.Location.Longitude >= -180.0 &&
-                               request.Location.Longitude <= 180.0;
-
-        ReverseGeocodeResultDto? geoContext = hasValidLocation
-            ? _locationService.ReverseGeocode(request.Location!.Latitude, request.Location.Longitude)
+        var location = request.Location is { Latitude: >= -90 and <= 90, Longitude: >= -180 and <= 180 }
+            ? request.Location
             : null;
 
-        var hasStructuredPlace = !string.IsNullOrWhiteSpace(extracted.LandmarkSlug) ||
-                                 !string.IsNullOrWhiteSpace(extracted.TouristZoneSlug) ||
-                                 !string.IsNullOrWhiteSpace(extracted.ProvinceCode);
-
-        var effectiveDestination = hasStructuredPlace
-            ? extracted.DestinationKeyword
-            : (hasValidLocation ? null : extracted.DestinationKeyword);
-
-        var properties = await _mediator.Send(
-            new GetPublicPropertiesQuery(
-                Search: null,
-                DestinationKeyword: effectiveDestination,
-                PropertyTypes: extracted.PropertyTypes.Count > 0 ? extracted.PropertyTypes : null,
-                RentalType: extracted.RentalType,
-                TouristZoneSlug: string.IsNullOrWhiteSpace(extracted.LandmarkSlug) ? extracted.TouristZoneSlug : null,
-                LandmarkSlug: extracted.LandmarkSlug,
-                MaxDistanceKm: null,
-                MaxDistanceMeters: extracted.MaxDistanceMeters ?? (hasValidLocation && !hasStructuredPlace ? 15000.0 : null),
-                UserLatitude: hasValidLocation ? request.Location!.Latitude : null,
-                UserLongitude: hasValidLocation ? request.Location!.Longitude : null,
-                ProvinceCode: extracted.ProvinceCode),
+        var result = await _mediator.Send(
+            new ProcessAiConciergeQuery(message, History: history, Location: location),
             cancellationToken);
 
-        if (properties.Count == 0 && !hasStructuredPlace && !string.IsNullOrWhiteSpace(effectiveDestination))
-        {
-            properties = await _mediator.Send(
-                new GetPublicPropertiesQuery(
-                    PropertyTypes: extracted.PropertyTypes.Count > 0 ? extracted.PropertyTypes : null,
-                    RentalType: extracted.RentalType,
-                    UserLatitude: hasValidLocation ? request.Location!.Latitude : null,
-                    UserLongitude: hasValidLocation ? request.Location!.Longitude : null),
-                cancellationToken);
-        }
+        var label = location is null ? null : _locationService.ReverseGeocode(location.Latitude, location.Longitude)?.DisplayLabel;
+        var text = string.IsNullOrWhiteSpace(label)
+            ? result.Reply
+            : $"Hệ thống ghi nhận vị trí của Quý khách tại {label}. {result.Reply}";
 
-        if (extracted.MaxPrice.HasValue && extracted.MaxPrice.Value > 0)
-        {
-            var priceFiltered = properties
-                .Where(p => !p.StartingPrice.HasValue || p.StartingPrice.Value <= extracted.MaxPrice.Value)
-                .ToList();
-            if (priceFiltered.Count > 0)
-            {
-                properties = priceFiltered;
-            }
-        }
-
-        var topProperties = properties.Take(3).ToList();
-        var groundingChunks = new List<AiChatGroundingChunk>();
-
-        foreach (var prop in topProperties)
-        {
-            var mapUri = prop.Latitude.HasValue && prop.Longitude.HasValue
-                ? $"https://www.google.com/maps/search/?api=1&query={prop.Latitude.Value.ToString(CultureInfo.InvariantCulture)},{prop.Longitude.Value.ToString(CultureInfo.InvariantCulture)}"
-                : $"https://www.google.com/maps/search/?api=1&query={Uri.EscapeDataString($"{prop.Name}, {prop.Address}, {prop.City}")}";
-
-            var title = string.IsNullOrWhiteSpace(prop.DistanceFormatted)
-                ? prop.Name
-                : $"{prop.Name} ({prop.DistanceFormatted})";
-
-            groundingChunks.Add(new AiChatGroundingChunk
-            {
-                Maps = new AiChatMapsChunk
-                {
-                    Title = title,
-                    Uri = mapUri
-                }
-            });
-        }
-
-        if (groundingChunks.Count == 0 && !string.IsNullOrWhiteSpace(extracted.LandmarkSlug))
-        {
-            var lm = _locationService.GetLandmarkBySlug(extracted.LandmarkSlug);
-            if (lm != null)
-            {
-                groundingChunks.Add(new AiChatGroundingChunk
-                {
-                    Maps = new AiChatMapsChunk
-                    {
-                        Title = lm.Name,
-                        Uri = $"https://www.google.com/maps/search/?api=1&query={lm.Latitude.ToString(CultureInfo.InvariantCulture)},{lm.Longitude.ToString(CultureInfo.InvariantCulture)}"
-                    }
-                });
-            }
-        }
-
-        var text = BuildChatResponseText(rawMessage, geoContext, topProperties);
         return new AiChatResponse
         {
             Text = text,
-            GroundingChunks = groundingChunks
+            GroundingChunks = BuildMapLinks(result),
+            RecommendedRooms = result.RecommendedRooms,
+            ExtractedFilters = result.ExtractedFilters,
+            ModelUsed = result.ModelUsed,
+            IsFallback = result.IsFallback
         };
     }
 
-    private static string BuildChatResponseText(
-        string rawMessage,
-        ReverseGeocodeResultDto? geoContext,
-        IReadOnlyList<PublicPropertyDto> topProperties)
+    /// <summary>Selects the latest user turn and retains only earlier, sanitized context.</summary>
+    /// <param name="request">A request with a standalone message or a history ending with the latest user message.</param>
+    /// <returns>The current message and the preceding conversation after applying the privacy limits.</returns>
+    private static (string Message, IReadOnlyList<AiChatHistoryMessage> History) ReadConversation(ProcessAiChatQuery request)
     {
-        var sb = new StringBuilder();
-        sb.Append("Dạ chào Quý khách! ");
-
-        if (geoContext != null && !string.IsNullOrWhiteSpace(geoContext.DisplayLabel))
+        var message = AiHelper.SanitizePrompt(request.Message);
+        if (request.Messages is not { Count: > 0 } messages)
         {
-            sb.Append($"Hệ thống ghi nhận vị trí của Quý khách tại {geoContext.DisplayLabel}. ");
+            return (message, Array.Empty<AiChatHistoryMessage>());
         }
 
-        if (topProperties.Count > 0)
+        var historyCount = messages.Count;
+        if (string.IsNullOrWhiteSpace(message))
         {
-            sb.Append($"Dựa trên dữ liệu cơ sở đang mở bán cho \"{rawMessage}\", em gợi ý {topProperties.Count} lựa chọn phù hợp nhất:\n");
-            for (var i = 0; i < topProperties.Count; i++)
+            for (var i = messages.Count - 1; i >= 0; i--)
             {
-                var prop = topProperties[i];
-                var area = prop.ProvinceName ?? prop.City;
-                var distanceNote = !string.IsNullOrWhiteSpace(prop.DistanceFormatted) ? $" - {prop.DistanceFormatted}" : "";
-                var dailyPrice = prop.OvernightStartingPrice ?? prop.DailyStartingPrice ?? prop.StartingPrice;
-                var priceParts = new List<string>();
-                if (dailyPrice.HasValue && dailyPrice.Value > 0)
+                var turn = messages[i];
+                if (string.Equals(turn?.Role?.Trim(), "user", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(turn?.Content))
                 {
-                    priceParts.Add($"từ {dailyPrice.Value:N0}đ/đêm");
+                    message = AiHelper.SanitizePrompt(turn.Content);
+                    historyCount = i;
+                    break;
                 }
-                if (prop.HourlyStartingPrice.HasValue && prop.HourlyStartingPrice.Value > 0)
-                {
-                    priceParts.Add($"từ {prop.HourlyStartingPrice.Value:N0}đ/giờ");
-                }
-                var priceNote = priceParts.Count > 0 ? $" ({string.Join(", ", priceParts)})" : "";
-                sb.Append($"{i + 1}. {prop.Name} — {area}{distanceNote}{priceNote}.\n");
             }
         }
-        else
+        else if (messages[^1] is { } last
+                 && string.Equals(last.Role?.Trim(), "user", StringComparison.OrdinalIgnoreCase)
+                 && string.Equals(AiHelper.SanitizePrompt(last.Content), message, StringComparison.Ordinal))
         {
-            sb.Append("Hiện tại chưa có cơ sở lưu trú đang hoạt động khớp hoàn toàn tiêu chí trên. Quý khách vui lòng mở rộng khu vực hoặc thay đổi bộ lọc ngày/giá nhé.\n");
+            historyCount--;
         }
 
-        // T025: Use matched top property's configured CheckInTime / CheckOutTime; fallback 14:00 / 12:00 only if unavailable
-        var leadProp = topProperties.Count > 0 ? topProperties[0] : null;
-        var hasConfiguredTimes = leadProp != null && (leadProp.CheckInTime != default || leadProp.CheckOutTime != default);
-        var checkInStr = hasConfiguredTimes ? leadProp!.CheckInTime.ToString("HH:mm") : "14:00";
-        var checkOutStr = hasConfiguredTimes ? leadProp!.CheckOutTime.ToString("HH:mm") : "12:00";
-
-        sb.Append($"Chính sách nhận phòng tiêu chuẩn (Check-in) từ {checkInStr} và trả phòng (Check-out) trước {checkOutStr} hôm sau.");
-        return sb.ToString();
+        return (message, AiHelper.SanitizeHistory(messages.Take(historyCount)));
     }
+
+    /// <summary>Builds up to three map links from grounded properties, or a link to the known landmark.</summary>
+    /// <param name="result">The scoped concierge result and its resolved search criteria.</param>
+    /// <returns>Map links with display titles and safe Google Maps search URIs.</returns>
+    private List<AiChatGroundingChunk> BuildMapLinks(AiConciergeResponse result)
+    {
+        var links = result.RecommendedRooms
+            .DistinctBy(room => room.PropertySlug)
+            .Take(3)
+            .Select(room =>
+            {
+                var query = room is { Latitude: >= -90 and <= 90, Longitude: >= -180 and <= 180 }
+                    ? FormattableString.Invariant($"{room.Latitude},{room.Longitude}")
+                    : Uri.EscapeDataString($"{room.PropertyName}, {room.Address}, {room.City}");
+                var title = string.IsNullOrWhiteSpace(room.DistanceFormatted)
+                    ? room.PropertyName
+                    : $"{room.PropertyName} ({room.DistanceFormatted})";
+                return MapLink(title, query);
+            })
+            .ToList();
+
+        if (links.Count == 0 && result.ExtractedFilters.LandmarkSlug is { } slug
+                             && _locationService.GetLandmarkBySlug(slug) is { } landmark)
+        {
+            links.Add(MapLink(landmark.Name, FormattableString.Invariant($"{landmark.Latitude},{landmark.Longitude}")));
+        }
+
+        return links;
+    }
+
+    /// <summary>Creates a Google Maps search link from one validated or URI-escaped query value.</summary>
+    /// <param name="title">The public property or landmark name.</param>
+    /// <param name="query">Coordinates in invariant format or escaped address text.</param>
+    /// <returns>A single grounded map link.</returns>
+    private static AiChatGroundingChunk MapLink(string title, string query) => new()
+    {
+        Maps = new AiChatMapsChunk
+        {
+            Title = title,
+            Uri = $"https://www.google.com/maps/search/?api=1&query={query}"
+        }
+    };
 }

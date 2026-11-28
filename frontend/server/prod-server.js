@@ -4,7 +4,6 @@ const net = require('node:net');
 const tls = require('node:tls');
 const fs = require('node:fs');
 const path = require('node:path');
-const { handleChat } = require('./ai-chat-handler.js');
 
 // Nginx in the container listens on port 8080 and reverse-proxies to localhost:3000.
 // When Cloud Run sets PORT=8080 for Nginx, the Node app must bind to port 3000.
@@ -111,19 +110,13 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 2. Built-in AI Concierge endpoint
-  if (pathname.startsWith('/api/ai/chat')) {
-    handleChat(req, res);
-    return;
-  }
-
-  // 3. Proxy /api/* and /hubs/* to upstream Hotel SaaS backend
+  // 2. Proxy /api/* and /hubs/* to upstream Hotel SaaS backend
   if (pathname.startsWith('/api/') || pathname.startsWith('/hubs/')) {
     proxyToBackend(req, res);
     return;
   }
 
-  // 4. Serve compiled Angular static files & SPA fallback
+  // 3. Serve compiled Angular static files & SPA fallback
   const staticRoot = resolveStaticRoot();
   const safePath = path.normalize(decodeURIComponent(pathname)).replace(/^(\.\.(\/|\\|$))+/, '');
   let filePath = path.join(staticRoot, safePath);

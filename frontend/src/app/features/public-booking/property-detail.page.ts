@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnIni
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DatePicker } from 'primeng/datepicker';
-import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, of } from 'rxjs';
@@ -1002,6 +1002,7 @@ export class PropertyDetailPageComponent implements OnInit {
 
   private generation = 0;
   private quoteGeneration = 0;
+  private requestedRoomTypeId: string | null = null;
 
   supportedModes(): RentalType[] {
     const property = this.property();
@@ -1065,12 +1066,12 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    const queryParams$ = this.route.queryParams ?? of(this.route.snapshot?.queryParams ?? {});
-    combineLatest([this.route.paramMap, queryParams$])
+    const queryParamMap$ = this.route.queryParamMap ?? of(convertToParamMap(this.route.snapshot.queryParams));
+    combineLatest([this.route.paramMap, queryParamMap$])
       .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe(([, qp]) => {
-        const rawPromo = qp?.['promoCode'] ?? this.route.snapshot?.queryParams?.['promoCode'];
-        this.promoCode.set(typeof rawPromo === 'string' ? rawPromo.trim() : '');
+      .subscribe(([, params]) => {
+        this.promoCode.set(params.get('promoCode')?.trim() ?? '');
+        this.requestedRoomTypeId = params.get('roomTypeId');
         this.refresh();
       });
   }
@@ -1175,9 +1176,13 @@ export class PropertyDetailPageComponent implements OnInit {
       this.service.getAvailability(property.slug, interval).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: rooms => {
           if (generation !== this.generation) return;
-          this.rooms.set(rooms.filter(room => room.availableRoomsCount > 0 && (room.maxGuests || room.maxOccupancy || 0) >= stay.guests));
+          const availableRooms = rooms.filter(room => room.availableRoomsCount > 0 && (room.maxGuests || room.maxOccupancy || 0) >= stay.guests);
+          this.rooms.set(availableRooms);
           this.availabilityLoading.set(false);
           this.availabilityChecked.set(true);
+          // A deep link can select only a room that passed the current availability checks.
+          const requestedRoom = availableRooms.find(room => room.roomTypeId === this.requestedRoomTypeId);
+          if (requestedRoom) this.selectRoom(requestedRoom);
         },
         error: () => {
           if (generation !== this.generation) return;

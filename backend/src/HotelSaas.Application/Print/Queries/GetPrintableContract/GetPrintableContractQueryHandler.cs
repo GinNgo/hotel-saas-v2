@@ -4,24 +4,46 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Options;
 using HotelSaas.Application.Print.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace HotelSaas.Application.Print.Queries.GetPrintableContract;
 
+/// <summary>
+/// Builds printable SaaS contracts for authorized users using the configured platform legal identity.
+/// </summary>
 public sealed class GetPrintableContractQueryHandler : IRequestHandler<GetPrintableContractQuery, PrintableContractDto>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserContext _currentUser;
+    private readonly PlatformLegalOptions _platformLegal;
 
-    public GetPrintableContractQueryHandler(IApplicationDbContext context, ICurrentUserContext currentUser)
+    /// <summary>
+    /// Creates a contract handler that can preserve the existing template when no options are provided.
+    /// </summary>
+    /// <param name="context">The database context used to read the contract and tenant data.</param>
+    /// <param name="currentUser">The verified user context used to authorize access.</param>
+    /// <param name="legalOptions">Optional overrides for the platform party's legal details.</param>
+    public GetPrintableContractQueryHandler(
+        IApplicationDbContext context,
+        ICurrentUserContext currentUser,
+        IOptions<PlatformLegalOptions>? legalOptions = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
+        _platformLegal = legalOptions?.Value ?? new PlatformLegalOptions();
     }
 
+    /// <summary>
+    /// Authorizes access to the requested contract and maps its platform party from configuration.
+    /// </summary>
+    /// <param name="request">The query identifying the contract to print.</param>
+    /// <param name="cancellationToken">A token to cancel database reads.</param>
+    /// <returns>The printable contract with platform and tenant details.</returns>
     public async Task<PrintableContractDto> Handle(GetPrintableContractQuery request, CancellationToken cancellationToken)
     {
         var contract = await _context.TenantContracts
@@ -91,11 +113,11 @@ public sealed class GetPrintableContractQueryHandler : IRequestHandler<GetPrinta
             IsSigned = isSigned,
             StartDate = contract.StartDate,
             EndDate = contract.EndDate,
-            PlatformCompanyName = "CÔNG TY CỔ PHẦN CÔNG NGHỆ NỀN TẢNG KHÁCH SẠN HOTEL SAAS VIỆT NAM",
-            PlatformAddress = "Tầng 18, Tòa nhà Innovation Hub, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh",
-            PlatformTaxCode = "0318889999",
-            PlatformHotline = "1900 8899",
-            PlatformRepresentative = "Đại diện Pháp luật Nền tảng Hotel SaaS",
+            PlatformCompanyName = _platformLegal.CompanyName,
+            PlatformAddress = _platformLegal.Address,
+            PlatformTaxCode = _platformLegal.TaxCode,
+            PlatformHotline = _platformLegal.Hotline,
+            PlatformRepresentative = _platformLegal.Representative,
             TenantCompanyName = contract.Tenant?.Name ?? "Doanh Nghiệp Đối Tác",
             TenantCode = contract.Tenant?.Code ?? "TENANT",
             TenantRepresentative = contract.RepresentativeName,

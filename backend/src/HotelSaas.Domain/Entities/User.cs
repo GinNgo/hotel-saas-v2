@@ -24,6 +24,16 @@ public class User : BaseEntity
     public string PasswordHash { get; set; } = string.Empty;
 
     /// <summary>
+    /// Number of consecutive incorrect password attempts, cleared after successful sign-in.
+    /// </summary>
+    public int FailedLoginCount { get; set; }
+
+    /// <summary>
+    /// UTC deadline before which password sign-in is blocked, or null when no lockout has been set.
+    /// </summary>
+    public DateTime? LockoutEndUtc { get; set; }
+
+    /// <summary>
     /// Full display name of the user.
     /// </summary>
     public string FullName { get; set; } = string.Empty;

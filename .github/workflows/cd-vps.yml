@@ -155,12 +155,14 @@ jobs:
           SEPAY_PLATFORM_ACCOUNT_HOLDER: ${{ secrets.SEPAY_PLATFORM_ACCOUNT_HOLDER }}
           SMTP_USERNAME: ${{ secrets.SMTP_USERNAME }}
           SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
-          envs: IMAGE_TAG,GHCR_USERNAME,GHCR_TOKEN,SEPAY_API_KEY,SEPAY_PLATFORM_BANK_NAME,SEPAY_PLATFORM_ACCOUNT,SEPAY_PLATFORM_ACCOUNT_HOLDER,SMTP_USERNAME,SMTP_PASSWORD
+          envs: IMAGE_TAG,GHCR_USERNAME,GHCR_TOKEN,SEPAY_API_KEY,SEPAY_PLATFORM_BANK_NAME,SEPAY_PLATFORM_ACCOUNT,SEPAY_PLATFORM_ACCOUNT_HOLDER,SMTP_USERNAME,SMTP_PASSWORD,GEMINI_API_KEY,GEMINI_MODEL
           script_stop: true
           script: |
             set -euo pipefail

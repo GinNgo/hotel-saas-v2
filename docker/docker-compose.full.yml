@@ -60,6 +60,8 @@ services:
       JwtSettings__Audience: "HotelSaasClient"
       JwtSettings__AccessTokenExpirationMinutes: "120"
       Metrics__ApiKey: "${METRICS_API_KEY:-}"
+      Gemini__ApiKey: "${GEMINI_API_KEY:-}"
+      Gemini__Model: "${GEMINI_MODEL:-gemini-2.5-flash}"
       AllowCloudDevSeed: "false"
     ports:
       - "5000:5000"
