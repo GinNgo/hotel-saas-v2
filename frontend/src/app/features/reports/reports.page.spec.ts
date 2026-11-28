@@ -1,13 +1,20 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportsPage } from './reports.page';
 import { ReportService } from '../../core/services/report.service';
+import { InvoiceService } from '../../core/services/invoice.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
-import { GroupAnalyticsDto, PmsKpiDto, RevenueSummaryDto } from '../../core/models/report.model';
+import {
+  AiRevenueSummaryDto,
+  GroupAnalyticsDto,
+  PmsKpiDto,
+  RevenueSummaryDto
+} from '../../core/models/report.model';
 
 describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => {
   let fixture: ComponentFixture<ReportsPage>;
@@ -17,10 +24,18 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     getGroupAnalytics: ReturnType<typeof vi.fn>;
     getPmsKpi: ReturnType<typeof vi.fn>;
     getRevenueSummary: ReturnType<typeof vi.fn>;
+    getAiRevenueSummary: ReturnType<typeof vi.fn>;
     getRoomTypes: ReturnType<typeof vi.fn>;
     exportCsv: ReturnType<typeof vi.fn>;
     exportExcel: ReturnType<typeof vi.fn>;
     exportPdf: ReturnType<typeof vi.fn>;
+  };
+
+  let mockInvoiceService: {
+    getInvoices: ReturnType<typeof vi.fn>;
+    getMonthlyArSummary: ReturnType<typeof vi.fn>;
+    getInvoiceById: ReturnType<typeof vi.fn>;
+    downloadInvoicePdf: ReturnType<typeof vi.fn>;
   };
 
   let mockAlertService: {
@@ -155,6 +170,40 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     ]
   };
 
+  const sampleAiSummary: AiRevenueSummaryDto = {
+    summary: 'Doanh thu kỳ này đạt 880.000.000 ₫, tăng 12,5% so với kỳ trước liền kề.',
+    highlights: ['Công suất bình quân đạt 73,3%, tăng 4,2 điểm phần trăm.'],
+    recommendations: ['Duy trì giá bán cuối tuần cho hạng phòng Deluxe.'],
+    metrics: {
+      revenue: 880000000,
+      occupancy: 73.3,
+      adr: 800000,
+      revPar: 586667,
+      bookings: 550,
+      cancellationRate: 3.5
+    },
+    comparison: {
+      previousPeriod: {
+        revenue: 782222222,
+        occupancy: 69.1,
+        adr: 775000,
+        revPar: 535525,
+        bookings: 495,
+        cancellationRate: 4.1
+      },
+      percentageChange: {
+        revenue: 12.5,
+        occupancy: 6.1,
+        adr: 3.2,
+        revPar: 9.6,
+        bookings: 11.1,
+        cancellationRate: -14.6
+      }
+    },
+    modelUsed: 'rule-fallback',
+    isFallback: true
+  };
+
   beforeEach(() => {
     TestBed.resetTestingModule();
 
@@ -162,10 +211,39 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
       getGroupAnalytics: vi.fn().mockReturnValue(of(sampleGroupAnalytics)),
       getPmsKpi: vi.fn().mockReturnValue(of(samplePmsKpi)),
       getRevenueSummary: vi.fn().mockReturnValue(of(sampleRevenueSummary)),
+      getAiRevenueSummary: vi.fn().mockReturnValue(of(sampleAiSummary)),
       getRoomTypes: vi.fn().mockReturnValue(of([])),
       exportCsv: vi.fn().mockReturnValue(of(new Blob(['test-csv'], { type: 'text/csv' }))),
       exportExcel: vi.fn().mockReturnValue(of(new Blob(['test-xlsx']))),
       exportPdf: vi.fn().mockReturnValue(of(new Blob(['test-pdf'])))
+    };
+
+    mockInvoiceService = {
+      getInvoices: vi.fn().mockReturnValue(
+        of({
+          items: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 10,
+          totalPages: 0,
+          hasPreviousPage: false,
+          hasNextPage: false
+        })
+      ),
+      getMonthlyArSummary: vi.fn().mockReturnValue(
+        of({
+          year: 2026,
+          month: 11,
+          totalInvoicedAmount: 0,
+          totalCollectedAmount: 0,
+          totalOutstandingBalance: 0,
+          unpaidInvoicesCount: 0,
+          issuedInvoicesCount: 0,
+          voidedInvoicesCount: 0
+        })
+      ),
+      getInvoiceById: vi.fn(),
+      downloadInvoicePdf: vi.fn()
     };
 
     mockAlertService = {
@@ -184,7 +262,9 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     TestBed.configureTestingModule({
       imports: [ReportsPage],
       providers: [
+        provideRouter([]),
         { provide: ReportService, useValue: mockReportService },
+        { provide: InvoiceService, useValue: mockInvoiceService },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService }
       ]
@@ -376,5 +456,45 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     scopedComponent.switchTab('group');
     expect(scopedComponent.activeTab()).toBe('group');
     expect(mockReportService.getGroupAnalytics).toHaveBeenCalled();
+  });
+
+  it('11. should render AI period comparison summary and handle independent AI retry on error', () => {
+    fixture.detectChanges();
+
+    expect(mockReportService.getAiRevenueSummary).toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Tóm tắt phân tích báo cáo (AI)');
+    expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.summary);
+    expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.highlights[0]);
+    expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.recommendations[0]);
+
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(throwError(() => new Error('AI unavailable')));
+    component.loadAiSummary();
+    fixture.detectChanges();
+
+    expect(component.aiSummary()).toBeNull();
+    expect(component.aiSummaryError()).toContain('Không thể tải phân tích');
+
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(of(sampleAiSummary));
+    component.loadAiSummary();
+    fixture.detectChanges();
+
+    expect(component.aiSummaryError()).toBeNull();
+    expect(component.aiSummary()).toEqual(sampleAiSummary);
+  });
+
+  it('12. should switch to "invoices" tab, render InvoiceLedgerComponent, and skip KPI queries', () => {
+    fixture.detectChanges();
+    mockReportService.getGroupAnalytics.mockClear();
+    mockReportService.getPmsKpi.mockClear();
+
+    component.switchTab('invoices');
+    fixture.detectChanges();
+
+    expect(component.activeTab()).toBe('invoices');
+    expect(mockReportService.getGroupAnalytics).not.toHaveBeenCalled();
+    expect(mockReportService.getPmsKpi).not.toHaveBeenCalled();
+    expect(mockInvoiceService.getInvoices).toHaveBeenCalled();
+    expect(mockInvoiceService.getMonthlyArSummary).toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('app-invoice-ledger')).not.toBeNull();
   });
 });

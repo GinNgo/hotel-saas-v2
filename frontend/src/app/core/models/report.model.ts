@@ -9,6 +9,33 @@ export interface RevenueSummaryDto {
   dailySeries: DailyRevenuePointDto[];
 }
 
+/** Recorded PMS metrics for a single report period. */
+export interface AiRevenueMetricsDto {
+  revenue: number;
+  occupancy: number;
+  adr: number;
+  revPar: number;
+  bookings: number;
+  cancellationRate: number;
+}
+
+/** Previous values and percentage changes, with null indicating no comparison baseline. */
+export interface AiRevenueComparisonDto {
+  previousPeriod: AiRevenueMetricsDto;
+  percentageChange: { [Metric in keyof AiRevenueMetricsDto]: number | null };
+}
+
+/** Vietnamese analysis generated from report-period data. */
+export interface AiRevenueSummaryDto {
+  summary: string;
+  highlights: string[];
+  recommendations: string[];
+  metrics: AiRevenueMetricsDto;
+  comparison: AiRevenueComparisonDto;
+  modelUsed: string;
+  isFallback: boolean;
+}
+
 export interface PaymentMethodBreakdownDto {
   method: string;
   amount: number;
