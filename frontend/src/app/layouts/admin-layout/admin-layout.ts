@@ -186,7 +186,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             </div>
 
             <!-- Nhóm 2: Thiết lập cơ sở -->
-            @if (hasPropertiesPermission() || hasRoomTypesPermission() || hasRatesPermission() || hasPoliciesPermission()) {
+            @if (hasPropertiesPermission() || hasRoomTypesPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
                 <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Thiết lập cơ sở</div>
 
@@ -215,7 +215,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   </a>
                 }
 
-                @if (hasRatesPermission()) {
+                @if (hasRoomTypesPermission()) {
                   <a
                     routerLink="/rates"
                     routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -227,7 +227,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   </a>
                 }
 
-                @if (hasPoliciesPermission()) {
+                @if (hasPropertiesPermission()) {
                   <a
                     routerLink="/policies"
                     routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -297,11 +297,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             }
 
             <!-- Nhóm 4: Quản trị & Bảo mật -->
-            @if (isOwnerOrManager() || hasSubscriptionsPermission()) {
+            @if (hasStaffPermission() || hasRolesPermission() || hasSubscriptionsPermission() || hasAuditLogsPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
                 <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Quản trị & Bảo mật</div>
 
-                @if (isOwnerOrManager()) {
+                @if (hasStaffPermission()) {
                   <a
                     routerLink="/staff"
                     routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -311,6 +311,17 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
                     <span>Nhân sự & Phân quyền</span>
                     <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">RBAC</span>
+                  </a>
+                } @else if (hasRolesPermission()) {
+                  <a
+                    routerLink="/roles"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    ariaCurrentWhenActive="page"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
+                    <span>Phân quyền</span>
                   </a>
                 }
 
@@ -324,9 +335,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>Gói cước SaaS</span>
                   </a>
-                }
-
-                @if (isOwnerOrManager()) {
                   <a
                     routerLink="/support-grants"
                     routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -336,7 +344,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     <i class="pi pi-key text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
                     <span>Ủy quyền hỗ trợ</span>
                   </a>
+                }
 
+                @if (hasAuditLogsPermission()) {
                   <a
                     routerLink="/audit-logs"
                     routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
@@ -646,6 +656,90 @@ export class AdminLayoutComponent {
   });
   readonly isSuperAdmin = computed(() => this.currentUser()?.globalRole === 'SuperAdmin');
 
+  /**
+   * Supplies the decision for both property and policy links, whose routes require PROPERTIES:1.
+   * @returns Whether the active token grants property read access.
+   */
+  readonly hasPropertiesPermission = computed(() => this.hasSidebarReadPermission('PROPERTIES'));
+
+  /**
+   * Mirrors the ROOMS:1 requirement on the rooms route.
+   * @returns Whether the active token grants room read access.
+   */
+  readonly hasRoomsPermission = computed(() => this.hasSidebarReadPermission('ROOMS'));
+
+  /**
+   * Supplies the shared ROOM_TYPES:1 decision for the room types and rates routes.
+   * @returns Whether the active token grants room type read access.
+   */
+  readonly hasRoomTypesPermission = computed(() => this.hasSidebarReadPermission('ROOM_TYPES'));
+
+  /**
+   * Applies the housekeeping route's dedicated permission to avoid showing it to rooms-only staff.
+   * @returns Whether the active token grants HOUSEKEEPING:1.
+   */
+  readonly hasHousekeepingPermission = computed(() => this.hasSidebarReadPermission('HOUSEKEEPING'));
+
+  /**
+   * Mirrors the RESERVATIONS:1 requirement on the reservations route.
+   * @returns Whether the active token grants reservation read access.
+   */
+  readonly hasReservationsPermission = computed(() => this.hasSidebarReadPermission('RESERVATIONS'));
+
+  /**
+   * Mirrors the PAYMENTS:1 requirement on the cashier route.
+   * @returns Whether the active token grants payment read access.
+   */
+  readonly hasPaymentsPermission = computed(() => this.hasSidebarReadPermission('PAYMENTS'));
+
+  /**
+   * Mirrors the GUESTS:1 requirement on the guest management route.
+   * @returns Whether the active token grants guest read access.
+   */
+  readonly hasGuestsPermission = computed(() => this.hasSidebarReadPermission('GUESTS'));
+
+  /**
+   * Mirrors the REPORTS:1 requirement on the reporting route.
+   * @returns Whether the active token grants report read access.
+   */
+  readonly hasReportsPermission = computed(() => this.hasSidebarReadPermission('REPORTS'));
+
+  /**
+   * Supplies the SUBSCRIPTIONS:1 decision shared by subscriptions and delegated support.
+   * @returns Whether the active token grants subscription read access.
+   */
+  readonly hasSubscriptionsPermission = computed(() => this.hasSidebarReadPermission('SUBSCRIPTIONS'));
+
+  /**
+   * Mirrors the PROMOTIONS:1 requirement on the promotions route.
+   * @returns Whether the active token grants promotion read access.
+   */
+  readonly hasPromotionsPermission = computed(() => this.hasSidebarReadPermission('PROMOTIONS'));
+
+  /**
+   * Mirrors the REVIEWS:1 requirement on the reviews route.
+   * @returns Whether the active token grants review read access.
+   */
+  readonly hasReviewsPermission = computed(() => this.hasSidebarReadPermission('REVIEWS'));
+
+  /**
+   * Uses STAFF:1 to restrict staff navigation to the active context's grant.
+   * @returns Whether the active token grants staff read access.
+   */
+  readonly hasStaffPermission = computed(() => this.hasSidebarReadPermission('STAFF'));
+
+  /**
+   * Uses ROLES:1 to provide a direct role management entry for users without access to Staff.
+   * @returns Whether the active token grants role read access.
+   */
+  readonly hasRolesPermission = computed(() => this.hasSidebarReadPermission('ROLES'));
+
+  /**
+   * Mirrors the dedicated grant required by the tenant audit route and its list/detail API.
+   * @returns Whether the active token grants AUDIT_LOGS:1.
+   */
+  readonly hasAuditLogsPermission = computed(() => this.hasSidebarReadPermission('AUDIT_LOGS'));
+
   isMobileSidebarOpen = signal(false);
   showBranchDialog = signal(false);
 
@@ -675,66 +769,23 @@ export class AdminLayoutComponent {
     return this.currentUser()?.tenantId || this.memberships()[0]?.tenantId || null;
   }
 
-  hasPropertiesPermission(): boolean {
-    return this.authService.isTenantWide || this.authService.hasPermission('PROPERTIES', 1);
-  }
+  /**
+   * Tracks changes to the signed-in user, property and active role for OnPush navigation.
+   * The current token's bitmask is the grant source because memberships may belong to other branches.
+   * @param functionCode Permission function code configured on the corresponding route.
+   * @returns Whether the active token grants the route's read action (bit 1).
+   */
+  private hasSidebarReadPermission(functionCode: string): boolean {
+    const currentUser = this.currentUser();
 
-  hasRoomsPermission(): boolean {
-    return this.authService.hasPermission('ROOMS', 1);
-  }
+    // Track context changes even when the user object is unchanged. The active JWT grants access.
+    this.authService.activePropertyId();
+    this.authService.activeRoleName();
 
-  hasRoomTypesPermission(): boolean {
-    return this.authService.hasPermission('ROOM_TYPES', 1);
-  }
-
-  hasRatesPermission(): boolean {
-    return this.authService.hasPermission('ROOM_TYPES', 1);
-  }
-
-  hasHousekeepingPermission(): boolean {
-    return this.authService.hasPermission('HOUSEKEEPING', 1) || this.authService.hasPermission('ROOMS', 1);
-  }
-
-  hasPoliciesPermission(): boolean {
-    return this.authService.hasPermission('PROPERTIES', 1);
-  }
-
-  hasReservationsPermission(): boolean {
-    return this.authService.hasPermission('RESERVATIONS', 1);
-  }
-
-  hasPaymentsPermission(): boolean {
-    return this.authService.hasPermission('PAYMENTS', 1);
-  }
-
-  hasGuestsPermission(): boolean {
-    return this.authService.hasPermission('GUESTS', 1);
-  }
-
-  hasReportsPermission(): boolean {
-    return this.authService.hasPermission('REPORTS', 1);
-  }
-
-  hasSubscriptionsPermission(): boolean {
-    return this.authService.hasPermission('SUBSCRIPTIONS', 1);
-  }
-
-  hasPromotionsPermission(): boolean {
-    return this.authService.hasPermission('PROMOTIONS', 1);
-  }
-
-  hasReviewsPermission(): boolean {
-    return this.authService.hasPermission('REVIEWS', 1);
-  }
-
-  isOwnerOrManager(): boolean {
-    const user = this.currentUser();
-    if (!user) return false;
-    if (user.globalRole === 'Owner') return true;
-    const activeRole = this.authService.activeRoleName();
-    if (activeRole === 'Owner' || activeRole === 'Manager') return true;
-    if (this.authService.hasPermission('STAFF', 1) || this.authService.hasPermission('ROLES', 1)) return true;
-    return this.memberships().some(m => m.staffRole === 'Owner' || m.staffRole === 'Manager');
+    if (!currentUser) {
+      return false;
+    }
+    return this.authService.hasPermission(functionCode, 1);
   }
 
   toggleMobileSidebar(): void {

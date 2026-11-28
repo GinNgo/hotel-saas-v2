@@ -33,6 +33,30 @@ describe('Marketplace guest header', () => {
 
   afterEach(() => TestBed.resetTestingModule());
 
+  /**
+   * Verifies the sticky header layers both navigation surfaces above booking content.
+   * The solid theme surfaces keep navigation readable as guests scroll past cards and text.
+   * @returns No value. The assertions check the rendered header and utility bar classes.
+   */
+  it('uses opaque surfaces above scrolling booking content', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const header = element.querySelector('header');
+    const utilityBar = header?.firstElementChild;
+
+    expect(header?.classList).toContain('sticky');
+    expect(header?.classList).toContain('top-0');
+    expect(header?.classList).toContain('z-40');
+    expect(header?.classList).toContain('shadow-sm');
+    expect(header?.classList).toContain('bg-[var(--surface-card)]');
+    expect(header?.className).not.toContain('bg-[var(--surface-card)]/');
+    expect(header?.className).not.toContain('backdrop-blur');
+    expect(utilityBar?.classList).toContain('bg-[var(--surface-subtle)]');
+    expect(utilityBar?.className).not.toContain('bg-[var(--surface-subtle)]/');
+    expect(utilityBar?.className).not.toContain('backdrop-blur');
+  });
+
   it('keeps marketplace identity and guest sign-in without a global hold promise', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();

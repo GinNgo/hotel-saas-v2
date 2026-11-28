@@ -1,0 +1,364 @@
+import '@angular/compiler';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { Component, input, output, signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { provideRouter, Router, Routes } from '@angular/router';
+import { JSDOM } from 'jsdom';
+import { firstValueFrom } from 'rxjs';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { routes } from '../../app.routes';
+import { authGuard } from '../../core/guards/auth.guard';
+import { UserMembershipDto } from '../../core/models/auth.model';
+import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { ThemeService } from '../../core/services/theme.service';
+import { JwtPayload, TokenStorageService } from '../../core/services/token-storage.service';
+import { ContextSelectorDialogComponent } from '../../features/auth/context-selector/context-selector.dialog';
+import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
+import { AdminLayoutComponent } from './admin-layout';
+
+if (typeof document === 'undefined') {
+  const browser = new JSDOM('<html><body></body></html>', { url: 'http://localhost' });
+  Object.assign(globalThis, {
+    window: browser.window,
+    document: browser.window.document,
+    HTMLElement: browser.window.HTMLElement,
+    Node: browser.window.Node,
+    Event: browser.window.Event,
+    CustomEvent: browser.window.CustomEvent,
+    EventTarget: browser.window.EventTarget,
+  });
+}
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {
+  // The Angular test builder may already have initialized the environment.
+}
+
+@Component({ standalone: true, template: '' })
+class GuardedPageStub {}
+
+@Component({ selector: 'app-system-banner-bar', standalone: true, template: '' })
+class SystemBannerStub {}
+
+@Component({ selector: 'app-context-selector-dialog', standalone: true, template: '' })
+class ContextSelectorStub {
+  readonly visible = input(false);
+  readonly requireSelection = input(false);
+  readonly visibleChange = output<boolean>();
+  readonly contextSwitched = output<UserMembershipDto>();
+}
+
+/**
+ * Uses the canonical routes' real guards and permission data so sidebar expectations stay
+ * coupled to route access without constructing unrelated feature pages.
+ * @returns Routes for exercising the PMS and platform access decisions in isolation.
+ */
+function guardedAdminRoutes(): Routes {
+  const adminRoute = routes.find(route => route.path === '' && route.canActivate?.includes(authGuard));
+  if (!adminRoute?.children) {
+    throw new Error('The canonical admin route must declare its guarded children.');
+  }
+  return [
+    {
+      path: '',
+      canActivate: adminRoute.canActivate,
+      children: adminRoute.children
+        .filter(route => route.canActivate?.length)
+        .map(route => ({
+          path: route.path,
+          canActivate: route.canActivate,
+          data: route.data,
+          component: GuardedPageStub,
+        })),
+    },
+    { path: 'forbidden', component: GuardedPageStub },
+  ];
+}
+
+/**
+ * Supplies a valid-shaped local token for the real decoder and bitmask checks.
+ * @param claims Role, context, and permissions for the scenario under test.
+ * @returns A synthetic token used only by the client test fixture.
+ */
+function testAccessToken(claims: Partial<JwtPayload>): string {
+  const payload: JwtPayload = {
+    sub: 'staff-1',
+    email: 'staff@example.test',
+    fullName: 'Test Staff',
+    globalRole: 'TenantStaff',
+    tenantId: 'tenant-1',
+    exp: Math.floor(Date.now() / 1000) + 3600,
+    ...claims,
+  };
+  const encodedPayload = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  return `eyJhbGciOiJub25lIn0.${encodedPayload}.`;
+}
+
+/**
+ * Builds representative branch memberships, including memberships outside the active context,
+ * so tests can distinguish token grants from roles displayed in the context selector.
+ * @param propertyId Property ID for the membership, or null for the tenant-wide membership.
+ * @param roleName Display name of the membership role.
+ * @returns A membership in the test tenant.
+ */
+function membership(propertyId: string | null, roleName: string): UserMembershipDto {
+  return {
+    id: `membership-${propertyId ?? 'hq'}`,
+    tenantId: 'tenant-1',
+    tenantName: 'Test Hotel',
+    tenantCode: 'test-hotel',
+    propertyId,
+    propertyName: propertyId,
+    propertyCode: propertyId,
+    staffRole: roleName,
+    roleName,
+    isTenantWide: propertyId === null,
+  };
+}
+
+describe('Admin sidebar permission boundaries', () => {
+  let tokenStorage: TokenStorageService;
+
+  /**
+   * Creates isolated browser storage and suppresses notification effects so authorization runs
+   * through the real auth service, token decoder, and route guards.
+   * @returns Nothing.
+   */
+  beforeEach(() => {
+    vi.stubGlobal('localStorage', window.localStorage);
+    TestBed.configureTestingModule({
+      imports: [AdminLayoutComponent],
+      providers: [
+        provideRouter(guardedAdminRoutes()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        { provide: ThemeService, useValue: { isDark: signal(false) } },
+        {
+          provide: NotificationService,
+          useValue: {
+            enableRealtimeNotifications: vi.fn(),
+            syncContext: vi.fn(),
+            notifications: signal([]),
+            loading: signal(false),
+            errorMessage: signal(null),
+            canMarkAsRead: signal(false),
+            error: vi.fn(),
+          },
+        },
+      ],
+    }).overrideComponent(AdminLayoutComponent, {
+      remove: { imports: [ContextSelectorDialogComponent, SystemBannerBarComponent] },
+      add: { imports: [ContextSelectorStub, SystemBannerStub] },
+    });
+    tokenStorage = TestBed.inject(TokenStorageService);
+  });
+
+  /**
+   * Removes session data and resets Angular providers so a test cannot inherit a prior grant.
+   * @returns Nothing.
+   */
+  afterEach(() => {
+    tokenStorage?.clearTokens();
+    TestBed.resetTestingModule();
+    vi.unstubAllGlobals();
+  });
+
+  /**
+   * Starts an authenticated layout using the same persisted state as a normal page load.
+   * @param claims Role, context, and permissions for the initial token.
+   * @param memberships Memberships stored as part of the signed-in session.
+   * @returns The live fixture with automatic OnPush change detection enabled.
+   */
+  function renderMenu(
+    claims: Partial<JwtPayload>,
+    memberships: UserMembershipDto[],
+  ): ComponentFixture<AdminLayoutComponent> {
+    tokenStorage.setMemberships(memberships);
+    tokenStorage.setTokens(testAccessToken(claims), 'test-refresh');
+    if (claims.propertyId) {
+      tokenStorage.setActiveProperty(claims.propertyId, claims.propertyId, claims.propertyId);
+    } else {
+      tokenStorage.setContextMode('hq');
+    }
+
+    const fixture = TestBed.createComponent(AdminLayoutComponent);
+    fixture.autoDetectChanges();
+    return fixture;
+  }
+
+  /**
+   * Checks the actual navigation anchors so a computed decision must also reach the OnPush view.
+   * @param fixture Rendered admin layout.
+   * @param visible Paths with a permitted sidebar entry.
+   * @param hidden Paths whose entries must be absent for the active session.
+   * @returns Nothing.
+   */
+  function expectMenuLinks(
+    fixture: ComponentFixture<AdminLayoutComponent>,
+    visible: string[],
+    hidden: string[],
+  ): void {
+    const layout: HTMLElement = fixture.nativeElement;
+    const links = layout.querySelectorAll<HTMLAnchorElement>('#admin-sidebar-nav nav a[href]');
+    const paths = Array.from(links, link => link.getAttribute('href'));
+    for (const path of visible) {
+      expect(paths).toContain(path);
+    }
+    for (const path of hidden) {
+      expect(paths).not.toContain(path);
+    }
+  }
+
+  /**
+   * Verifies direct URL navigation applies the same policy as the sidebar.
+   * @param fixture Live fixture used to wait for any guard redirect.
+   * @param path Canonical route to request.
+   * @param destination Final URL expected from the actual guards.
+   * @returns A promise that resolves after the final URL has been checked.
+   */
+  async function expectRoute(
+    fixture: ComponentFixture<AdminLayoutComponent>,
+    path: string,
+    destination: string = path,
+  ): Promise<void> {
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl(path);
+    await fixture.whenStable();
+    expect(router.url).toBe(destination);
+  }
+
+  /** @returns Nothing. Proves Owner access follows the active HQ token's read masks. */
+  it('renders Owner links from the tenant-wide token permissions', () => {
+    const fixture = renderMenu({
+      scope: 'TenantWide',
+      permissions: '["PROPERTIES:3","ROOM_TYPES:1","STAFF:1","ROLES:1","AUDIT_LOGS:1","SUBSCRIPTIONS:1","HOUSEKEEPING:1"]',
+    }, [membership(null, 'Owner')]);
+
+    expectMenuLinks(fixture, [
+      '/properties', '/policies', '/room-types', '/rates', '/staff',
+      '/audit-logs', '/subscriptions', '/support-grants', '/housekeeping',
+    ], ['/roles', '/plans']);
+  });
+
+  /** @returns Nothing. Guards against HQ scope and role names bypassing missing read bits. */
+  it('hides protected links from a tenant-wide user with no matching read grants', () => {
+    const fixture = renderMenu({
+      scope: 'TenantWide',
+      permissions: '["PROPERTIES:2","STAFF:2","SETTINGS:1"]',
+    }, [membership(null, 'Owner')]);
+
+    expectMenuLinks(fixture, ['/dashboard'], [
+      '/properties', '/policies', '/staff', '/roles', '/support-grants', '/audit-logs',
+    ]);
+  });
+
+  /** @returns A promise verifying a branch switch revokes the former Manager's sidebar access. */
+  it('updates the mounted sidebar from Manager at A to Receptionist at B', async () => {
+    const fixture = renderMenu({
+      propertyId: 'branch-a',
+      permissions: '["STAFF:1","SUBSCRIPTIONS:1","AUDIT_LOGS:1","HOUSEKEEPING:1"]',
+    }, [membership('branch-a', 'Manager'), membership('branch-b', 'Receptionist')]);
+    const auth = TestBed.inject(AuthService);
+    const http = TestBed.inject(HttpTestingController);
+    const initialUser = auth.currentUser;
+    expectMenuLinks(fixture, ['/staff', '/support-grants', '/audit-logs', '/housekeeping'], ['/rooms']);
+
+    const switching = firstValueFrom(auth.switchContext('branch-b'));
+    http.expectOne(request => request.method === 'POST' && request.url.endsWith('/auth/switch-context'))
+      .flush({
+        accessToken: testAccessToken({ propertyId: 'branch-b', permissions: '["ROOMS:1"]' }),
+        refreshToken: 'test-refresh',
+        currentContext: { tenantId: 'tenant-1', propertyId: 'branch-b', scope: 'Property', roleName: 'Receptionist' },
+      });
+    await switching;
+    await fixture.whenStable();
+
+    expect(auth.currentUser).toBe(initialUser);
+    expect(auth.activePropertyId()).toBe('branch-b');
+    expect(auth.activeRoleName()).toBe('Receptionist');
+    expect(auth.memberships.map(entry => entry.staffRole)).toContain('Manager');
+    expectMenuLinks(fixture, ['/rooms'], ['/staff', '/support-grants', '/audit-logs', '/housekeeping']);
+    await expectRoute(fixture, '/staff', '/forbidden');
+  });
+
+  /** @returns A promise verifying that a role-only grant exposes its own guarded destination. */
+  it('provides the roles fallback to a custom role with ROLES:1 only', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROLES:1"]' }, [
+      membership('branch-a', 'Role Auditor'),
+    ]);
+
+    expectMenuLinks(fixture, ['/roles'], ['/staff', '/support-grants', '/audit-logs']);
+    await expectRoute(fixture, '/roles');
+  });
+
+  /** @returns A promise verifying that tenant audit access has its own route and sidebar policy. */
+  it('shows only the audit entry among governance links for AUDIT_LOGS:1 only', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["AUDIT_LOGS:1"]' }, [
+      membership('branch-a', 'Audit Reader'),
+    ]);
+
+    expectMenuLinks(fixture, ['/audit-logs'], ['/staff', '/roles', '/subscriptions', '/support-grants']);
+    await expectRoute(fixture, '/audit-logs');
+  });
+
+  /** @returns A promise verifying the tenant audit API's dedicated grant is required for navigation. */
+  it('denies the audit route to a custom role with SETTINGS:1 only', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["SETTINGS:1"]' }, [
+      membership('branch-a', 'Settings Reader'),
+    ]);
+
+    expectMenuLinks(fixture, ['/dashboard'], ['/audit-logs']);
+    await expectRoute(fixture, '/audit-logs', '/forbidden');
+  });
+
+  /** @returns A promise verifying ROOMS:1 does not satisfy the dedicated housekeeping guard. */
+  it('keeps housekeeping out of a Receptionist menu with ROOMS:1 only', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1"]' }, [
+      membership('branch-a', 'Receptionist'),
+    ]);
+
+    expectMenuLinks(fixture, ['/rooms'], ['/housekeeping']);
+    await expectRoute(fixture, '/rooms');
+    await expectRoute(fixture, '/housekeeping', '/forbidden');
+  });
+
+  /** @returns A promise verifying that new grants refresh an unchanged OnPush user context. */
+  it('updates the menu after token replacement in the same role and property', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1"]' }, [
+      membership('branch-a', 'Receptionist'),
+    ]);
+    expectMenuLinks(fixture, ['/rooms'], ['/staff', '/support-grants']);
+
+    tokenStorage.setTokens(
+      testAccessToken({ propertyId: 'branch-a', permissions: '["SUBSCRIPTIONS:1"]' }),
+      'test-refresh',
+    );
+    await fixture.whenStable();
+
+    expectMenuLinks(fixture, ['/subscriptions', '/support-grants'], ['/rooms', '/staff', '/audit-logs']);
+    await expectRoute(fixture, '/support-grants');
+  });
+
+  /** @returns A promise verifying SuperAdmin audit and platform access stay independent of tenant bits. */
+  it('preserves SuperAdmin governance routes and rejects tenant permissions', async () => {
+    const fixture = renderMenu({
+      globalRole: 'SuperAdmin',
+      tenantId: undefined,
+      permissions: '["STAFF:1","ROOMS:1","HOUSEKEEPING:1","SUBSCRIPTIONS:1"]',
+    }, []);
+    const layout: HTMLElement = fixture.nativeElement;
+
+    expect(layout.querySelector('[data-shell="governance"]')).not.toBeNull();
+    expectMenuLinks(fixture, ['/plans', '/platform-users', '/audit-logs'], [
+      '/staff', '/roles', '/rooms', '/housekeeping', '/subscriptions', '/support-grants',
+    ]);
+    expect(tokenStorage.hasPermission('STAFF', 1)).toBe(false);
+    await expectRoute(fixture, '/plans');
+    await expectRoute(fixture, '/audit-logs');
+    await expectRoute(fixture, '/staff', '/forbidden');
+  });
+});

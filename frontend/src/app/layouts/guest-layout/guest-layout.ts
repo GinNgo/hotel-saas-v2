@@ -33,9 +33,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
     <div [attr.data-shell]="'marketplace'" class="min-h-screen overflow-x-clip flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)] font-sans transition-colors duration-200">
       <a href="#booking-content" class="skip-link">Đến nội dung chính</a>
       <!-- 2. LIGHT/DARK LUXURY ARCHITECTURAL HEADER -->
-      <header class="bg-[var(--surface-card)]/95 text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-30 shadow-xs backdrop-blur-md transition-colors duration-200">
+      <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Top Micro Utility Bar -->
-        <div class="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80">
+        <div class="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
             <div class="flex items-center gap-4">
               <span class="inline-flex items-center gap-1.5 hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap">
