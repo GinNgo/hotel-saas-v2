@@ -1447,7 +1447,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   private readonly paymentService = inject(PaymentService);
   readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
-  private readonly invoicePrintModal = inject(InvoicePrintModalService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
@@ -2233,7 +2233,11 @@ export class RoomsPage implements OnInit, OnDestroy {
     event.preventDefault();
     if (!reservationId) return;
     this.closeFolioModal();
-    this.invoicePrintModal.open(reservationId);
+    if (this.invoicePrintModal) {
+      this.invoicePrintModal.open(reservationId);
+    } else if (this.router) {
+      void this.router.navigate(['/print/invoice', reservationId]);
+    }
   }
 
   addQuickMinibarItem(item: QuickMinibarCatalogItem): void {

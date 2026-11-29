@@ -2644,7 +2644,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private readonly paymentService = inject(PaymentService);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
-  private readonly invoicePrintModal = inject(InvoicePrintModalService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -3904,7 +3904,11 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   openPrintInvoice(reservationId: string): void {
     if (!reservationId) return;
-    this.invoicePrintModal.open(reservationId);
+    if (this.invoicePrintModal) {
+      this.invoicePrintModal.open(reservationId);
+    } else if (this.router) {
+      void this.router.navigate(['/print/invoice', reservationId]);
+    }
   }
 
   openNoShowModal(res: ReservationDto | ReservationDetailDto): void {

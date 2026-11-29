@@ -538,7 +538,7 @@ import {
 })
 export class InvoiceLedgerComponent {
   private readonly invoiceService = inject(InvoiceService);
-  private readonly invoicePrintModal = inject(InvoicePrintModalService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -768,7 +768,7 @@ export class InvoiceLedgerComponent {
   /** Opens the in-app A4 invoice preview modal directly from the ledger drawer. */
   openPrintPreview(detail: InvoiceDetailDto): void {
     this.closeDetailDrawer();
-    this.invoicePrintModal.open(detail.reservationId, {
+    this.invoicePrintModal?.open(detail.reservationId, {
       invoiceId: detail.id,
       email: detail.buyerEmail,
       propertyId: this.propertyId()

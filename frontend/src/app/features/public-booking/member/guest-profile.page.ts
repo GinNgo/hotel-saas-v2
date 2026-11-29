@@ -1162,7 +1162,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 export class GuestProfilePageComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly guestAccountService = inject(GuestAccountService);
-  private readonly invoicePrintModal = inject(InvoicePrintModalService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   private readonly alert = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly socialAuth = inject(SocialAuthService, { optional: true });
@@ -1200,7 +1200,7 @@ export class GuestProfilePageComponent implements OnInit {
 
   openInvoicePrintModal(targetId: string, invoiceId?: string): void {
     if (!targetId) return;
-    this.invoicePrintModal.open(targetId, {
+    this.invoicePrintModal?.open(targetId, {
       invoiceId: invoiceId ?? null,
       email: this.user()?.email ?? null
     });

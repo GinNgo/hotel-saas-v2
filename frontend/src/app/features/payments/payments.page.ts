@@ -1535,7 +1535,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
-  private readonly invoicePrintModal = inject(InvoicePrintModalService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   readonly showVnpay = environment.enableVnpay;
   private lastProcessedPaymentNotifId: string | null = null;
 
@@ -2736,7 +2736,11 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   openPrintInvoice(reservationId: string): void {
     if (!reservationId) return;
-    this.invoicePrintModal.open(reservationId);
+    if (this.invoicePrintModal) {
+      this.invoicePrintModal.open(reservationId);
+    } else if (this.router) {
+      void this.router.navigate(['/print/invoice', reservationId]);
+    }
   }
 
   closeReceiptModal(): void {
