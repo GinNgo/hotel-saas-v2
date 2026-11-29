@@ -23,7 +23,8 @@ public sealed record SimulateSepayWebhookCommand(
     decimal? Amount,
     string? ReferenceCode,
     string? ConfiguredPlatformBankName,
-    string? ConfiguredPlatformAccountNumber
+    string? ConfiguredPlatformAccountNumber,
+    decimal? OverrideRequiredAmountVnd = null
 ) : IRequest<ProcessSepayWebhookResult>;
 
 public sealed class SimulateSepayWebhookCommandHandler
@@ -110,6 +111,10 @@ public sealed class SimulateSepayWebhookCommandHandler
 
                     var remaining = required - existingPaid;
                     effectiveAmount = remaining > 0m ? remaining : reservation.TotalAmount;
+                    if (request.OverrideRequiredAmountVnd is > 0m)
+                    {
+                        effectiveAmount = Math.Min(effectiveAmount, request.OverrideRequiredAmountVnd.Value);
+                    }
                 }
             }
 
@@ -126,7 +131,8 @@ public sealed class SimulateSepayWebhookCommandHandler
                 TransferAmount: effectiveAmount,
                 Accumulated: null,
                 ReferenceCode: referenceCode,
-                ExpectedPlatformAccountNumber: request.ConfiguredPlatformAccountNumber);
+                ExpectedPlatformAccountNumber: request.ConfiguredPlatformAccountNumber,
+                OverrideRequiredAmountVnd: request.OverrideRequiredAmountVnd);
 
             return await _sender.Send(webhookCmd, cancellationToken);
         }
@@ -169,6 +175,10 @@ public sealed class SimulateSepayWebhookCommandHandler
             var effectiveAmount = request.Amount is > 0m
                 ? request.Amount.Value
                 : (subPayment?.Amount ?? 0m);
+            if (request.Amount is not > 0m && request.OverrideRequiredAmountVnd is > 0m && effectiveAmount > 0m)
+            {
+                effectiveAmount = Math.Min(effectiveAmount, request.OverrideRequiredAmountVnd.Value);
+            }
             var accountNumber = !string.IsNullOrWhiteSpace(request.ConfiguredPlatformAccountNumber)
                 ? request.ConfiguredPlatformAccountNumber.Trim()
                 : "0999888777";
@@ -189,7 +199,8 @@ public sealed class SimulateSepayWebhookCommandHandler
                 TransferAmount: effectiveAmount,
                 Accumulated: null,
                 ReferenceCode: referenceCode,
-                ExpectedPlatformAccountNumber: request.ConfiguredPlatformAccountNumber);
+                ExpectedPlatformAccountNumber: request.ConfiguredPlatformAccountNumber,
+                OverrideRequiredAmountVnd: request.OverrideRequiredAmountVnd);
 
             return await _sender.Send(webhookCmd, cancellationToken);
         }

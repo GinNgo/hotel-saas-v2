@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using HotelSaas.Application.Common.Interfaces;
 using MailKit.Net.Smtp;
@@ -176,12 +177,83 @@ public sealed class GmailSmtpEmailService : IEmailService
         return await SendMimeMessageAsync(targetEmail, staffName, subject, htmlBody, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<bool> SendInvoiceEmailAsync(
+        string targetEmail,
+        string recipientName,
+        string invoiceNumber,
+        string confirmationCode,
+        string propertyName,
+        decimal grandTotal,
+        decimal paidAmount,
+        decimal balance,
+        byte[]? pdfAttachment = null,
+        string? pdfFileName = null,
+        CancellationToken cancellationToken = default)
+    {
+        var culture = CultureInfo.GetCultureInfo("vi-VN");
+        var safeRecipient = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(recipientName) ? "Quý khách" : recipientName.Trim());
+        var safeInvoiceNo = WebUtility.HtmlEncode(invoiceNumber);
+        var safeConfCode = WebUtility.HtmlEncode(confirmationCode);
+        var safeProperty = WebUtility.HtmlEncode(string.IsNullOrWhiteSpace(propertyName) ? "LuxeStay Hospitality" : propertyName.Trim());
+        var formattedTotal = string.Format(culture, "{0:N0} ₫", grandTotal);
+        var formattedPaid = string.Format(culture, "{0:N0} ₫", paidAmount);
+        var formattedBalance = string.Format(culture, "{0:N0} ₫", balance);
+        var subject = $"Hóa đơn điện tử {invoiceNumber} ({confirmationCode}) - {propertyName}";
+        var attachmentNote = pdfAttachment is { Length: > 0 }
+            ? "<p style=\"line-height:1.6;color:#334155\">Bản PDF chi tiết hóa đơn đã được đính kèm ngay trong email này.</p>"
+            : string.Empty;
+
+        var htmlBody = $"""
+        <!doctype html>
+        <html lang="vi">
+          <body style="margin:0;background:#f8fafc;font-family:Arial,sans-serif;color:#0f172a">
+            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:36px 14px;background:#f8fafc">
+              <tr><td align="center">
+                <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:620px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden">
+                  <tr><td style="padding:18px 28px;background:#0f172a;color:#ffffff;font-size:14px;font-weight:700">{safeProperty} · Hóa đơn thanh toán</td></tr>
+                  <tr><td style="padding:28px">
+                    <p>Xin chào <strong>{safeRecipient}</strong>,</p>
+                    <p style="line-height:1.6;color:#334155">Cảm ơn Quý khách đã sử dụng dịch vụ lưu trú. Thông tin chứng từ hóa đơn <strong>{safeInvoiceNo}</strong> (Mã đặt phòng: <strong>{safeConfCode}</strong>):</p>
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="8" style="margin:18px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:13px">
+                      <tr><td style="color:#64748b">Tổng thanh toán</td><td align="right" style="font-weight:700;color:#0f172a">{formattedTotal}</td></tr>
+                      <tr><td style="color:#64748b">Đã thanh toán</td><td align="right" style="font-weight:700;color:#059669">{formattedPaid}</td></tr>
+                      <tr><td style="color:#64748b">Còn lại</td><td align="right" style="font-weight:700;color:#b45309">{formattedBalance}</td></tr>
+                    </table>
+                    {attachmentNote}
+                    <p style="font-size:12px;color:#64748b;margin-top:20px">Trân trọng,<br/>{safeProperty}</p>
+                  </td></tr>
+                </table>
+              </td></tr>
+            </table>
+          </body>
+        </html>
+        """;
+
+        var resolvedFileName = string.IsNullOrWhiteSpace(pdfFileName)
+            ? $"{invoiceNumber}.pdf"
+            : pdfFileName.Trim();
+
+        return await SendMimeMessageAsync(
+            targetEmail,
+            recipientName,
+            subject,
+            htmlBody,
+            cancellationToken,
+            pdfAttachment,
+            resolvedFileName,
+            "application/pdf");
+    }
+
     private async Task<bool> SendMimeMessageAsync(
         string targetEmail,
         string customerName,
         string subject,
         string htmlBody,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        byte[]? attachmentBytes = null,
+        string? attachmentFileName = null,
+        string? attachmentMimeType = null)
     {
         var isEnabled = _configuration.GetValue("Smtp:Enabled", true);
         if (!isEnabled || string.IsNullOrWhiteSpace(targetEmail))
@@ -213,6 +285,13 @@ public sealed class GmailSmtpEmailService : IEmailService
             {
                 HtmlBody = htmlBody
             };
+            if (attachmentBytes is { Length: > 0 })
+            {
+                bodyBuilder.Attachments.Add(
+                    string.IsNullOrWhiteSpace(attachmentFileName) ? "invoice.pdf" : attachmentFileName,
+                    attachmentBytes,
+                    ContentType.Parse(string.IsNullOrWhiteSpace(attachmentMimeType) ? "application/pdf" : attachmentMimeType));
+            }
             message.Body = bodyBuilder.ToMessageBody();
 
             using var client = new SmtpClient();

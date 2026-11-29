@@ -26,6 +26,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { PaymentService, GetPaymentsFilter } from '../../core/services/payment.service';
 import { ReservationService } from '../../core/services/reservation.service';
+import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
 import { ReservationDto } from '../../core/models/reservation.model';
 import { environment } from '../../../environments/environment';
 import {
@@ -1534,6 +1535,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   readonly showVnpay = environment.enableVnpay;
   private lastProcessedPaymentNotifId: string | null = null;
 
@@ -2734,10 +2736,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   openPrintInvoice(reservationId: string): void {
     if (!reservationId) return;
-    if (this.router) {
+    if (this.invoicePrintModal) {
+      this.invoicePrintModal.open(reservationId);
+    } else if (this.router) {
       void this.router.navigate(['/print/invoice', reservationId]);
-    } else if (typeof window !== 'undefined') {
-      window.open(`/print/invoice/${reservationId}`, '_blank');
     }
   }
 

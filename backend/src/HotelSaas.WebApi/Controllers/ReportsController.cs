@@ -8,6 +8,7 @@ using HotelSaas.Application.Reports.Queries.ExportReportCsv;
 using HotelSaas.Application.Reports.Queries.ExportReportExcel;
 using HotelSaas.Application.Reports.Queries.ExportReportPdf;
 using HotelSaas.Application.Reports.Queries.ExportReservationInvoicePdf;
+using HotelSaas.Application.Reports.Queries.GetAiRevenueSummary;
 using HotelSaas.Application.Reports.Queries.GetGroupAnalytics;
 using HotelSaas.Application.Reports.Queries.GetPmsKpi;
 using HotelSaas.Application.Reports.Queries.GetReportRoomTypes;
@@ -70,6 +71,34 @@ public sealed class ReportsController : ControllerBase
         {
             var result = await _mediator.Send(
                 new GetRevenueSummaryQuery(fromDate, toDate, propertyId, roomTypeId),
+                cancellationToken);
+            return Ok(result);
+        }
+        catch (BadRequestException ex)
+        {
+            return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
+        }
+    }
+
+    /// <summary>
+    /// Analyzes scoped revenue and hospitality KPIs against the previous period of equal length.
+    /// </summary>
+    [HttpGet("ai-summary")]
+    [RequirePermission("REPORTS", 1)]
+    [ProducesResponseType(typeof(AiRevenueSummaryDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetAiRevenueSummary(
+        [FromQuery] DateOnly? fromDate,
+        [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? propertyId,
+        [FromQuery] Guid? roomTypeId,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _mediator.Send(
+                new GetAiRevenueSummaryQuery(fromDate, toDate, propertyId, roomTypeId),
                 cancellationToken);
             return Ok(result);
         }

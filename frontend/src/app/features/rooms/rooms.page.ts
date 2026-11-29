@@ -8,6 +8,7 @@ import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-tim
 import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, FormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
+import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { PaymentService } from '../../core/services/payment.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -1446,6 +1447,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   private readonly paymentService = inject(PaymentService);
   readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
@@ -2231,10 +2233,10 @@ export class RoomsPage implements OnInit, OnDestroy {
     event.preventDefault();
     if (!reservationId) return;
     this.closeFolioModal();
-    if (this.router) {
+    if (this.invoicePrintModal) {
+      this.invoicePrintModal.open(reservationId);
+    } else if (this.router) {
       void this.router.navigate(['/print/invoice', reservationId]);
-    } else if (typeof window !== 'undefined') {
-      window.open(`/print/invoice/${reservationId}`, '_blank');
     }
   }
 

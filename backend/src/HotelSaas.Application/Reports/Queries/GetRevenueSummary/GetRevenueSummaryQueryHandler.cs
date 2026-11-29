@@ -7,23 +7,31 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reports.DTOs;
+using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Reports.Queries.GetRevenueSummary;
 
+/// <summary>
+/// Aggregates reservation revenue and completed payments within the report scope.
+/// </summary>
 public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSummaryQuery, RevenueSummaryDto>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserContext _currentUser;
 
+    /// <summary>Initializes the handler with the database and authenticated user context.</summary>
+    /// <param name="context">The application database context.</param>
+    /// <param name="currentUser">The authenticated user's report scope.</param>
     public GetRevenueSummaryQueryHandler(IApplicationDbContext context, ICurrentUserContext currentUser)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
     }
 
+    /// <inheritdoc />
     public async Task<RevenueSummaryDto> Handle(GetRevenueSummaryQuery request, CancellationToken cancellationToken)
     {
         var tenantId = ReportScopeHelper.EnsureTenantId(_currentUser, "Yêu cầu ngữ cảnh khách sạn / doanh nghiệp hợp lệ.");
@@ -67,12 +75,10 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             reservationsQuery = reservationsQuery.Where(reservation => roomIds.Contains(reservation.RoomId));
         }
 
-        var reservations = await reservationsQuery
-            .Select(r => new { r.CheckInDate, r.CheckOutDate, r.TotalAmount })
-            .ToListAsync(cancellationToken);
+        var stays = await GroupStayTotals(reservationsQuery).ToListAsync(cancellationToken);
 
-        var totalRevenue = reservations.Sum(r => r.TotalAmount);
-        var totalBookings = reservations.Count;
+        var totalRevenue = stays.Sum(stay => stay.Revenue);
+        var totalBookings = stays.Sum(stay => stay.Bookings);
 
         var paymentsQuery = _context.Payments
             .IgnoreQueryFilters()
@@ -93,16 +99,7 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             paymentsQuery = paymentsQuery.Where(payment => reservationIds.Contains(payment.ReservationId));
         }
 
-        var completedPayments = await paymentsQuery
-            .Select(p => new { p.Method, p.Amount, p.TransactionRef })
-            .ToListAsync(cancellationToken);
-
-        var paymentTotals = completedPayments
-            .Where(p => p.TransactionRef == null ||
-                        !p.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase))
-            .GroupBy(p => p.Method)
-            .Select(group => new { Method = group.Key, Amount = group.Sum(p => p.Amount), Count = group.Count() })
-            .ToList();
+        var paymentTotals = await GroupPaymentTotals(paymentsQuery).ToListAsync(cancellationToken);
 
         decimal paymentAmount(PaymentMethod method) => paymentTotals.FirstOrDefault(p => p.Method == method)?.Amount ?? 0m;
         int paymentCount(PaymentMethod method) => paymentTotals.FirstOrDefault(p => p.Method == method)?.Count ?? 0;
@@ -116,24 +113,29 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
         };
 
         var dailySeries = new List<DailyRevenuePointDto>();
-        for (var d = effectiveFrom; d <= effectiveTo; d = d.AddDays(1))
+        for (var dayNumber = effectiveFrom.DayNumber; dayNumber <= effectiveTo.DayNumber; dayNumber++)
         {
-            var dayRes = reservations
-                .Where(r => (r.CheckInDate == r.CheckOutDate && r.CheckInDate == d) ||
-                            (r.CheckInDate <= d && r.CheckOutDate > d))
-                .ToList();
-            var dayRev = dayRes.Sum(r =>
+            cancellationToken.ThrowIfCancellationRequested();
+            var day = DateOnly.FromDayNumber(dayNumber);
+            var dayRevenue = 0m;
+            var dayBookings = 0;
+            foreach (var stay in stays)
             {
-                var nights = Math.Max(1, r.CheckOutDate.DayNumber - r.CheckInDate.DayNumber);
-                return r.TotalAmount / nights;
-            });
+                if ((stay.CheckInDate == day && stay.CheckOutDate == day) ||
+                    (stay.CheckInDate <= day && stay.CheckOutDate > day))
+                {
+                    var nights = Math.Max(1, stay.CheckOutDate.DayNumber - stay.CheckInDate.DayNumber);
+                    dayRevenue += stay.Revenue / nights;
+                    dayBookings += stay.Bookings;
+                }
+            }
 
             dailySeries.Add(new DailyRevenuePointDto
             {
-                Date = d.ToString("yyyy-MM-dd"),
-                DisplayDate = d.ToString("dd/MM"),
-                Revenue = Math.Round(dayRev, 0),
-                BookingsCount = dayRes.Count
+                Date = day.ToString("yyyy-MM-dd"),
+                DisplayDate = day.ToString("dd/MM"),
+                Revenue = Math.Round(dayRevenue, 0),
+                BookingsCount = dayBookings
             });
         }
 
@@ -149,4 +151,25 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             DailySeries = dailySeries
         };
     }
+
+    /// <summary>Aggregates scoped reservations sharing the same stay dates.</summary>
+    internal static IQueryable<StayTotal> GroupStayTotals(IQueryable<Reservation> reservations) => reservations
+        .GroupBy(r => new { r.CheckInDate, r.CheckOutDate })
+        .Select(group => new StayTotal(
+            group.Key.CheckInDate,
+            group.Key.CheckOutDate,
+            group.Sum(r => r.TotalAmount),
+            group.Count()));
+
+    /// <summary>Aggregates scoped payments by method after removing refund transactions.</summary>
+    internal static IQueryable<PaymentTotal> GroupPaymentTotals(IQueryable<Payment> payments) => payments
+        .Where(p => p.TransactionRef == null || !p.TransactionRef.ToUpper().Contains("REFUND"))
+        .GroupBy(p => p.Method)
+        .Select(group => new PaymentTotal(group.Key, group.Sum(p => p.Amount), group.Count()));
+
+    /// <summary>Database totals for a check-in and check-out date pair.</summary>
+    internal sealed record StayTotal(DateOnly CheckInDate, DateOnly CheckOutDate, decimal Revenue, int Bookings);
+
+    /// <summary>Database totals for a single payment method.</summary>
+    internal sealed record PaymentTotal(PaymentMethod Method, decimal Amount, int Count);
 }

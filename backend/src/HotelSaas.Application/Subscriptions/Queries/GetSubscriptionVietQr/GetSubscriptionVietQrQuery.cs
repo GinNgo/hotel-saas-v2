@@ -180,7 +180,7 @@ public sealed class GetSubscriptionVietQrQueryHandler
             PaymentId: payment.Id,
             TransactionRef: payment.TransactionRef ?? normalizedRef,
             TransferContent: qr.Description,
-            Amount: payment.Amount,
+            Amount: qr.Amount,
             BankName: qr.BankName,
             BankBin: qr.BankBin,
             BankAccountNumber: qr.AccountNumber,

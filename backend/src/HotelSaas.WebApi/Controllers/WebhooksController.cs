@@ -141,7 +141,8 @@ public sealed class WebhooksController : ControllerBase
             RoutePropertyId: propertyId,
             ProvidedHmacSignature: hasHmacSignature ? providedHmacSig : null,
             HmacTimestamp: hmacTimestamp,
-            RawPayloadBody: rawBody);
+            RawPayloadBody: rawBody,
+            OverrideRequiredAmountVnd: ResolveSepayOverrideAmountVnd());
 
         try
         {
@@ -188,10 +189,23 @@ public sealed class WebhooksController : ControllerBase
             Amount: request.Amount,
             ReferenceCode: request.ReferenceCode,
             ConfiguredPlatformBankName: _configuration["Payment:Sepay:PlatformBankName"],
-            ConfiguredPlatformAccountNumber: ResolveExpectedPlatformAccountNumber());
+            ConfiguredPlatformAccountNumber: ResolveExpectedPlatformAccountNumber(),
+            OverrideRequiredAmountVnd: ResolveSepayOverrideAmountVnd());
 
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(new SepayWebhookHttpResponse(true, result.Status, result.Message));
+    }
+
+    private decimal? ResolveSepayOverrideAmountVnd()
+    {
+        var raw = _configuration["Payment:Sepay:OverrideAmountVnd"];
+        return decimal.TryParse(
+            raw,
+            System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.InvariantCulture,
+            out var value) && value > 0m
+            ? value
+            : null;
     }
 
     private string? ResolveExpectedPlatformAccountNumber()
