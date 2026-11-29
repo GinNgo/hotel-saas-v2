@@ -12,6 +12,7 @@ services:
       - Payment__Sepay__PlatformAccountHolder=${SEPAY_PLATFORM_ACCOUNT_HOLDER:-}
       - Payment__Sepay__ExpectedPlatformAccountNumber=${SEPAY_PLATFORM_ACCOUNT:-}
       - Payment__Sepay__UseSepayQrImage=true
+      - Payment__Sepay__OverrideAmountVnd=${SEPAY_OVERRIDE_AMOUNT_VND:-2000}
       - Smtp__Enabled=${SMTP_ENABLED:-true}
       - Smtp__Host=${SMTP_HOST:-smtp.gmail.com}
       - Smtp__Port=${SMTP_PORT:-587}

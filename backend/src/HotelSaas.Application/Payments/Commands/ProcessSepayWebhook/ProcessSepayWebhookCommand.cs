@@ -53,7 +53,8 @@ public sealed record ProcessSepayWebhookCommand(
     Guid? RoutePropertyId = null,
     string? ProvidedHmacSignature = null,
     string? HmacTimestamp = null,
-    string? RawPayloadBody = null
+    string? RawPayloadBody = null,
+    decimal? OverrideRequiredAmountVnd = null
 ) : IRequest<ProcessSepayWebhookResult>;
 
 public sealed class ProcessSepayWebhookCommandHandler
@@ -417,15 +418,18 @@ public sealed class ProcessSepayWebhookCommandHandler
         var requiredAmount = snapshot?.DepositRequired is > 0m
             ? snapshot.DepositRequired.Value
             : reservation.TotalAmount;
+        var effectiveRequiredAmount = request.OverrideRequiredAmountVnd is > 0m
+            ? Math.Min(requiredAmount, request.OverrideRequiredAmountVnd.Value)
+            : requiredAmount;
 
-        if (totalPaid < requiredAmount - RoundingToleranceVnd)
+        if (totalPaid < effectiveRequiredAmount - RoundingToleranceVnd)
         {
             await _context.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);
 
             return new ProcessSepayWebhookResult(
                 "partial",
-                $"Partial transfer of {request.TransferAmount:N0} VND recorded ({totalPaid:N0}/{requiredAmount:N0} VND required).",
+                $"Partial transfer of {request.TransferAmount:N0} VND recorded ({totalPaid:N0}/{effectiveRequiredAmount:N0} VND required).",
                 PaymentId: payment.Id,
                 ReservationId: reservation.Id);
         }
@@ -596,19 +600,23 @@ public sealed class ProcessSepayWebhookCommandHandler
                 SubscriptionPaymentId: payment.Id);
         }
 
-        if (request.TransferAmount < payment.Amount - RoundingToleranceVnd)
+        var effectiveRequiredAmount = request.OverrideRequiredAmountVnd is > 0m
+            ? Math.Min(payment.Amount, request.OverrideRequiredAmountVnd.Value)
+            : payment.Amount;
+
+        if (request.TransferAmount < effectiveRequiredAmount - RoundingToleranceVnd)
         {
             _logger?.LogWarning(
                 "SePay webhook {SepayId} partial amount {Amount} VND for subscription payment {PaymentId} requiring {Required} VND.",
                 request.Id,
                 request.TransferAmount,
                 payment.Id,
-                payment.Amount);
+                effectiveRequiredAmount);
 
             await tx.CommitAsync(cancellationToken);
             return new ProcessSepayWebhookResult(
                 "partial",
-                $"Transfer amount ({request.TransferAmount:N0} VND) is below required subscription amount ({payment.Amount:N0} VND).",
+                $"Transfer amount ({request.TransferAmount:N0} VND) is below required subscription amount ({effectiveRequiredAmount:N0} VND).",
                 SubscriptionPaymentId: payment.Id);
         }
 

@@ -159,5 +159,42 @@ public sealed class VietQrServiceTests
 
         // Assert
         Assert.StartsWith("https://img.vietqr.io/image/970422-0987654321-compact2.png", result.QrImageUrl);
+        Assert.Equal(500000L, result.Amount);
+    }
+
+    [Theory]
+    [InlineData("2000", 500000, 2000L)]
+    [InlineData("2000", 1500, 1500L)]
+    [InlineData("0", 500000, 500000L)]
+    [InlineData(null, 500000, 500000L)]
+    public void GenerateDynamicQr_WhenOverrideAmountVndConfigured_CapsPositiveAmountOnlyWhenOverridePositive(
+        string? overrideConfigValue,
+        decimal payloadAmount,
+        long expectedQrAmount)
+    {
+        // Arrange
+        var config = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Payment:Sepay:UseSepayQrImage"] = "true",
+                ["Payment:Sepay:OverrideAmountVnd"] = overrideConfigValue
+            })
+            .Build();
+        var service = new VietQrService(config);
+        var payload = new VietQrPayload(
+            BankBin: "970422",
+            AccountNumber: "0987654321",
+            AccountName: "KHACH SAN SAIGON",
+            Amount: payloadAmount,
+            Description: "DATPHONG RESOVERRIDE",
+            ConfirmationCode: "RES-OVERRIDE");
+
+        // Act
+        var result = service.GenerateDynamicQr(payload);
+
+        // Assert
+        Assert.Equal(expectedQrAmount, result.Amount);
+        Assert.Contains($"amount={expectedQrAmount}&", result.QrImageUrl, StringComparison.Ordinal);
+        Assert.Contains($"amount={expectedQrAmount}&", result.QuickPayDeepLink, StringComparison.Ordinal);
     }
 }

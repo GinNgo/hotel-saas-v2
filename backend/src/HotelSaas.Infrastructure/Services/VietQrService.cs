@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -63,10 +64,18 @@ public sealed class VietQrService : IVietQrService
     private static readonly Regex MultiSpaceRegex = new(@"\s+", RegexOptions.Compiled);
 
     private readonly bool _useSepayQrImage;
+    private readonly decimal _overrideAmountVnd;
 
     public VietQrService(IConfiguration? configuration = null)
     {
         _useSepayQrImage = bool.TryParse(configuration?["Payment:Sepay:UseSepayQrImage"], out var useSepay) && useSepay;
+        _overrideAmountVnd = decimal.TryParse(
+            configuration?["Payment:Sepay:OverrideAmountVnd"],
+            NumberStyles.Number,
+            CultureInfo.InvariantCulture,
+            out var overrideAmount) && overrideAmount > 0m
+            ? overrideAmount
+            : 0m;
     }
 
     public VietQrResult GenerateDynamicQr(VietQrPayload payload)
@@ -134,7 +143,10 @@ public sealed class VietQrService : IVietQrService
             normalizedDesc = normalizedDesc[..25].Trim();
         }
 
-        long roundedAmount = (long)Math.Max(0, Math.Round(payload.Amount, 0, MidpointRounding.AwayFromZero));
+        var effectiveAmount = _overrideAmountVnd > 0m && payload.Amount > 0m
+            ? Math.Min(payload.Amount, _overrideAmountVnd)
+            : payload.Amount;
+        long roundedAmount = (long)Math.Max(0, Math.Round(effectiveAmount, 0, MidpointRounding.AwayFromZero));
 
         var encodedDesc = WebUtility.UrlEncode(normalizedDesc);
         var encodedName = WebUtility.UrlEncode(accountName);

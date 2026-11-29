@@ -1038,6 +1038,201 @@ public sealed class SepayWebhookTests
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
     }
 
+    [Fact]
+    public async Task ProcessSepayWebhook_WhenOverrideRequiredAmountVndSet_ConfirmsReservationAtMinimumAndKeepsBelowPartial()
+    {
+        var db = new SepayFakeDbContext();
+        var (_, property, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-OVR001",
+            totalAmount: 500_000m,
+            depositRequired: 500_000m,
+            bankAccount: "33958647");
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        // 1,000 VND < 2,000 VND override threshold -> stays partial
+        var partialResult = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 98001,
+            Gateway: "MBBank",
+            TransactionDate: "2026-11-29 07:00:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESOVR001",
+            Content: "DATPHONG RESOVR001",
+            TransferType: "in",
+            Description: "Partial test transfer",
+            TransferAmount: 1_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-OVR-1",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("partial", partialResult.Status);
+        Assert.Equal(ReservationStatus.PendingPayment, reservation.Status);
+
+        // Additional 1,000 VND reaches 2,000 VND override threshold -> confirms reservation
+        var confirmedResult = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 98002,
+            Gateway: "MBBank",
+            TransactionDate: "2026-11-29 07:01:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESOVR001",
+            Content: "DATPHONG RESOVR001",
+            TransferType: "in",
+            Description: "Completion transfer",
+            TransferAmount: 1_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-OVR-2",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("confirmed", confirmedResult.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        Assert.Equal(2, db.PaymentList.Count);
+        Assert.Equal(property.Id, db.PaymentList[0].PropertyId);
+    }
+
+    [Fact]
+    public async Task ProcessSepayWebhook_And_GetSubscriptionVietQr_WhenOverrideAmountConfigured_ConfirmsAndDisplays2000()
+    {
+        var db = new SepayFakeDbContext();
+        var tenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Code = "T-SUB-OVR",
+            Name = "Override Test Hotel",
+            Slug = "override-test-hotel",
+            SubscriptionTier = SubscriptionTier.Basic
+        };
+        db.TenantList.Add(tenant);
+
+        var subscription = new Subscription
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            Tier = SubscriptionTier.Basic,
+            BillingCycle = BillingCycle.Monthly,
+            Status = SubscriptionStatus.Active,
+            PricePerCycle = 1_990_000m,
+            Currency = "VND",
+            CurrentPeriodStartUtc = DateTime.UtcNow.AddDays(-5),
+            CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(25)
+        };
+        db.SubscriptionList.Add(subscription);
+
+        var subPayment = new SubscriptionPayment
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            SubscriptionId = subscription.Id,
+            Amount = 1_990_000m,
+            Method = PaymentMethod.BankTransfer,
+            Status = PaymentStatus.Pending,
+            TransactionRef = "SUB_2_1_OVR2000",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        db.SubscriptionPaymentList.Add(subPayment);
+
+        var tenantSvc = new CurrentTenantService { TenantId = tenant.Id };
+        var propSvc = new CurrentPropertyService();
+        var userCtx = new CurrentUserContext(tenantSvc, propSvc);
+        userCtx.SetUser(Guid.NewGuid(), "owner@hotel.vn", GlobalUserRole.TenantStaff);
+        userCtx.SetMembershipContext(tenant.Id, TenantStatus.Active, null, null, StaffRole.Owner, null, isTenantWide: true);
+
+        var sepayOverrideConfig = BuildConfig(new Dictionary<string, string?>
+        {
+            ["Payment:Sepay:UseSepayQrImage"] = "true",
+            ["Payment:Sepay:OverrideAmountVnd"] = "2000"
+        });
+        var queryHandler = new GetSubscriptionVietQrQueryHandler(db, tenantSvc, userCtx, new VietQrService(sepayOverrideConfig));
+        var qrDto = await queryHandler.Handle(new GetSubscriptionVietQrQuery(
+            PaymentId: subPayment.Id,
+            PlatformBankName: "MBBank",
+            PlatformAccountNumber: "0999888777",
+            PlatformAccountHolder: "HOTEL SAAS PLATFORM"), CancellationToken.None);
+
+        Assert.Equal(2_000m, qrDto.Amount);
+        Assert.Contains("amount=2000&", qrDto.QrImageUrl, StringComparison.Ordinal);
+
+        var webhookHandler = new ProcessSepayWebhookCommandHandler(db, tenantSvc, propSvc);
+        var result = await webhookHandler.Handle(new ProcessSepayWebhookCommand(
+            Id: 98010,
+            Gateway: "MBBank",
+            TransactionDate: "2026-11-29 07:05:00",
+            AccountNumber: "0999888777",
+            SubAccount: null,
+            Code: "SUB21OVR2000",
+            Content: "NANGCAP SUB21OVR2000",
+            TransferType: "in",
+            Description: "Upgrade min transfer",
+            TransferAmount: 2_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-SUB-OVR",
+            ExpectedPlatformAccountNumber: "0999888777",
+            RequireBankAccountMatch: true,
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("confirmed", result.Status);
+        Assert.Equal(PaymentStatus.Completed, subPayment.Status);
+        Assert.Equal(SubscriptionTier.Pro, subscription.Tier);
+    }
+
+    [Fact]
+    public async Task WebhooksController_HandleSepayWebhook_ForwardsOverrideAmountVndFromConfiguration()
+    {
+        var db = new SepayFakeDbContext();
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-CTRL02",
+            totalAmount: 750_000m,
+            depositRequired: 750_000m,
+            bankAccount: "33958647");
+
+        ProcessSepayWebhookCommand? captured = null;
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+        var sender = new DelegateSender((req, ct) =>
+        {
+            if (req is ProcessSepayWebhookCommand cmd)
+            {
+                captured = cmd;
+                return WrapResult(handler.Handle(cmd, ct));
+            }
+            throw new NotSupportedException();
+        });
+
+        var config = BuildConfig(new Dictionary<string, string?>
+        {
+            ["Payment:Sepay:ApiKey"] = TestSepayApiKey,
+            ["Payment:Sepay:OverrideAmountVnd"] = "2000"
+        });
+
+        var controller = CreateWebhooksController(
+            sender,
+            config,
+            new StubHostEnvironment(Environments.Staging),
+            authorizationHeader: $"Apikey {TestSepayApiKey}");
+
+        var actionResult = await controller.HandleSepayWebhook(new SepayWebhookPayload
+        {
+            Id = 98020,
+            Gateway = "MBBank",
+            TransactionDate = "2026-11-29 07:10:00",
+            AccountNumber = "33958647",
+            Code = "RESCTRL02",
+            Content = "DATPHONG RESCTRL02",
+            TransferType = "in",
+            TransferAmount = 2_000m,
+            ReferenceCode = "FT-CTRL-2000"
+        }, CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(actionResult);
+        var response = Assert.IsType<SepayWebhookHttpResponse>(ok.Value);
+        Assert.Equal("confirmed", response.Status);
+        Assert.NotNull(captured);
+        Assert.Equal(2_000m, captured!.OverrideRequiredAmountVnd);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+    }
+
     // ── Test Helpers & Fakes ─────────────────────────────────────────────────
 
     private static IConfiguration BuildConfig(Dictionary<string, string?> values) =>
