@@ -1,6 +1,7 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Invoices.Commands.IssueOfficialInvoice;
+using HotelSaas.Application.Invoices.Commands.SendInvoiceEmail;
 using HotelSaas.Application.Invoices.DTOs;
 using HotelSaas.Application.Invoices.Queries.GetInvoiceById;
 using HotelSaas.Application.Invoices.Queries.GetInvoices;
@@ -168,6 +169,46 @@ public sealed class InvoicesController(ISender mediator) : ControllerBase
             return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail(ex.ErrorCode, ex.Message));
         }
     }
+
+    /// <summary>
+    /// Sends or resends an invoice email (with PDF attachment when available) for an authorized staff member or booking owner.
+    /// </summary>
+    [HttpPost("send-email")]
+    [ProducesResponseType(typeof(ApiResponse<SendInvoiceEmailResultDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> SendInvoiceEmail(
+        [FromBody] SendInvoiceEmailRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (request is null)
+        {
+            return BadRequest(ApiResponse.Fail("ERR_INVALID_REQUEST", "Yêu cầu gửi email hóa đơn không hợp lệ."));
+        }
+
+        try
+        {
+            var result = await _mediator.Send(new SendInvoiceEmailCommand(
+                request.InvoiceId,
+                request.ReservationId,
+                request.RecipientEmail,
+                request.PropertyId), cancellationToken);
+            return Ok(ApiResponse.Ok(result, result.Message));
+        }
+        catch (BadRequestException ex)
+        {
+            return BadRequest(ApiResponse.Fail(ex.ErrorCode, ex.Message));
+        }
+        catch (NotFoundException ex)
+        {
+            return NotFound(ApiResponse.Fail(ex.ErrorCode, ex.Message));
+        }
+        catch (ForbiddenException ex)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, ApiResponse.Fail(ex.ErrorCode, ex.Message));
+        }
+    }
 }
 
 /// <summary>
@@ -188,3 +229,12 @@ public sealed record IssueOfficialInvoiceRequest(
     string? BuyerAddress = null,
     string? BuyerEmail = null,
     string? Notes = null);
+
+/// <summary>
+/// HTTP payload accepted by <see cref="InvoicesController.SendInvoiceEmail"/>.
+/// </summary>
+public sealed record SendInvoiceEmailRequest(
+    Guid? InvoiceId = null,
+    Guid? ReservationId = null,
+    string? RecipientEmail = null,
+    Guid? PropertyId = null);

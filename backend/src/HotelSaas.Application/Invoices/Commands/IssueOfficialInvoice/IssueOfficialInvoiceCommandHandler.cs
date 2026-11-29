@@ -6,6 +6,7 @@ using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace HotelSaas.Application.Invoices.Commands.IssueOfficialInvoice;
 
@@ -15,7 +16,10 @@ namespace HotelSaas.Application.Invoices.Commands.IssueOfficialInvoice;
 /// </summary>
 public sealed class IssueOfficialInvoiceCommandHandler(
     IApplicationDbContext context,
-    ICurrentUserContext currentUser) : IRequestHandler<IssueOfficialInvoiceCommand, InvoiceDetailDto>
+    ICurrentUserContext currentUser,
+    IEmailService? emailService = null,
+    IReportExportService? reportExportService = null,
+    ILogger<IssueOfficialInvoiceCommandHandler>? logger = null) : IRequestHandler<IssueOfficialInvoiceCommand, InvoiceDetailDto>
 {
     /// <summary>
     /// Issues an official invoice for a non-cancelled, non-no-show reservation inside the verified scope.
@@ -127,6 +131,8 @@ public sealed class IssueOfficialInvoiceCommandHandler(
         context.Invoices.Add(invoice);
         await context.SaveChangesAsync(cancellationToken);
 
+        await TryDispatchIssuedInvoiceEmailAsync(invoice, reservation, cancellationToken);
+
         var payments = await InvoiceLedgerScope
             .TransactionDetails(scope.Payments(context).Where(p => p.ReservationId == reservation.Id))
             .ToListAsync(cancellationToken);
@@ -167,6 +173,50 @@ public sealed class IssueOfficialInvoiceCommandHandler(
             },
             Payments = payments
         };
+    }
+
+    private async Task TryDispatchIssuedInvoiceEmailAsync(
+        Invoice invoice,
+        Reservation reservation,
+        CancellationToken cancellationToken)
+    {
+        var recipientEmail = TrimOrNull(invoice.BuyerEmail) ?? TrimOrNull(invoice.GuestEmail);
+        if (emailService is null || string.IsNullOrWhiteSpace(recipientEmail))
+        {
+            return;
+        }
+
+        try
+        {
+            byte[]? pdfBytes = null;
+            if (reportExportService is not null)
+            {
+                pdfBytes = await reportExportService.ExportInvoicePdfAsync(reservation.Id, cancellationToken);
+            }
+
+            var recipientName = TrimOrNull(invoice.BuyerCompanyName) ?? invoice.GuestName;
+            await emailService.SendInvoiceEmailAsync(
+                targetEmail: recipientEmail,
+                recipientName: recipientName,
+                invoiceNumber: invoice.InvoiceNumber,
+                confirmationCode: reservation.ConfirmationCode,
+                propertyName: invoice.PropertyName,
+                grandTotal: invoice.GrandTotal,
+                paidAmount: invoice.PaidAmount,
+                balance: invoice.Balance,
+                pdfAttachment: pdfBytes,
+                pdfFileName: $"{invoice.InvoiceNumber}.pdf",
+                cancellationToken: cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            // Fail-safe: SMTP/PDF errors never roll back or fail official invoice issuance.
+            logger?.LogWarning(
+                ex,
+                "Failed to auto-dispatch email for official invoice {InvoiceNumber} to {RecipientEmail}.",
+                invoice.InvoiceNumber,
+                recipientEmail);
+        }
     }
 
     private static string? TrimOrNull(string? value) =>

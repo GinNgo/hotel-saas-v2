@@ -1,20 +1,10 @@
-import {
-  ChangeDetectionStrategy,
-  Component,
-  DestroyRef,
-  computed,
-  effect,
-  inject,
-  input,
-  signal,
-  untracked
-} from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { forkJoin } from 'rxjs';
 import { AlertService } from '../../../../core/services/alert.service';
+import { InvoicePrintModalService } from '../../../../core/services/invoice-print-modal.service';
 import { InvoiceService } from '../../../../core/services/invoice.service';
 import {
   InvoiceDetailDto,
@@ -41,7 +31,6 @@ import {
   imports: [
     CommonModule,
     FormsModule,
-    RouterLink,
     VndCurrencyPipe,
     BusinessDateTimePipe,
     PaginationComponent,
@@ -509,15 +498,27 @@ import {
 
             @if (selectedInvoice(); as detail) {
               <div class="px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/40 flex flex-wrap items-center justify-end gap-2.5">
-                <a
-                  [routerLink]="['/print/invoice', detail.reservationId]"
-                  target="_blank"
-                  rel="noopener"
-                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                <button
+                  type="button"
+                  (click)="quickSendEmail(detail)"
+                  [disabled]="sendingEmailInvoiceId() === detail.id"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/50 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 cursor-pointer disabled:opacity-50"
+                >
+                  @if (sendingEmailInvoiceId() === detail.id) {
+                    <i class="pi pi-spin pi-spinner" aria-hidden="true"></i>
+                  } @else {
+                    <i class="pi pi-envelope" aria-hidden="true"></i>
+                  }
+                  Gửi Email
+                </button>
+                <button
+                  type="button"
+                  (click)="openPrintPreview(detail)"
+                  class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   <i class="pi pi-print" aria-hidden="true"></i>
-                  Mở bản in
-                </a>
+                  Xem bản in
+                </button>
                 <button
                   type="button"
                   (click)="downloadPdf(detail.reservationId, detail.invoiceNumber)"
@@ -537,6 +538,7 @@ import {
 })
 export class InvoiceLedgerComponent {
   private readonly invoiceService = inject(InvoiceService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService);
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -570,6 +572,7 @@ export class InvoiceLedgerComponent {
   readonly isLoadingDetail = signal(false);
   readonly detailError = signal<string | null>(null);
   readonly downloadingReservationId = signal<string | null>(null);
+  readonly sendingEmailInvoiceId = signal<string | null>(null);
 
   readonly selectedMonthValue = computed(
     () => `${this.selectedYear()}-${String(this.selectedMonth()).padStart(2, '0')}`
@@ -760,6 +763,48 @@ export class InvoiceLedgerComponent {
     this.selectedInvoiceId.set(null);
     this.selectedInvoice.set(null);
     this.detailError.set(null);
+  }
+
+  /** Opens the in-app A4 invoice preview modal directly from the ledger drawer. */
+  openPrintPreview(detail: InvoiceDetailDto): void {
+    this.closeDetailDrawer();
+    this.invoicePrintModal.open(detail.reservationId, {
+      invoiceId: detail.id,
+      email: detail.buyerEmail,
+      propertyId: this.propertyId()
+    });
+  }
+
+  /** Quickly dispatches an email copy with PDF attachment; opens modal composer if no default email is set. */
+  quickSendEmail(detail: InvoiceDetailDto): void {
+    if (!detail.buyerEmail?.trim()) {
+      this.openPrintPreview(detail);
+      return;
+    }
+
+    this.sendingEmailInvoiceId.set(detail.id);
+    this.invoiceService
+      .sendInvoiceEmail({
+        invoiceId: detail.id,
+        reservationId: detail.reservationId,
+        recipientEmail: detail.buyerEmail,
+        propertyId: this.propertyId()
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.sendingEmailInvoiceId.set(null);
+          if (res.sent) {
+            this.alertService.toastSuccess(res.message, 'Đã gửi email hóa đơn');
+          } else {
+            this.alertService.toastWarning(res.message, 'Chưa thể gửi email SMTP');
+          }
+        },
+        error: () => {
+          this.sendingEmailInvoiceId.set(null);
+          this.alertService.toastError('Không thể gửi email hóa đơn lúc này.', 'Lỗi gửi email');
+        }
+      });
   }
 
   /** Downloads the invoice PDF blob via InvoiceService and triggers a safe browser download. */

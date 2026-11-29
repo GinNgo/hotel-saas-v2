@@ -5,21 +5,23 @@ import { ConfirmDialog } from 'primeng/confirmdialog';
 import { AuthService } from './core/services/auth.service';
 import { ThemeService } from './core/services/theme.service';
 import { LoadingOverlayComponent } from './shared/components/loading-overlay/loading-overlay.component';
+import { InvoicePrintModalComponent } from './shared/components/invoice-print-modal/invoice-print-modal.component';
 
 /**
  * Root Component của ứng dụng Hotel SaaS.
- * Bao gồm Toast, ConfirmDialog, ThemeService và Centralized Loading Overlay toàn cục.
+ * Bao gồm Toast, ConfirmDialog, ThemeService, Centralized Loading Overlay và Modal In Hóa đơn toàn cục.
  */
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [RouterOutlet, Toast, ConfirmDialog, LoadingOverlayComponent],
+  imports: [RouterOutlet, Toast, ConfirmDialog, LoadingOverlayComponent, InvoicePrintModalComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <app-loading-overlay />
     <p-toast position="top-right" />
     <p-confirmdialog />
     <router-outlet />
+    <app-invoice-print-modal />
   `
 })
 export class App implements OnInit {

@@ -23,6 +23,23 @@ export interface IssueOfficialInvoiceRequest {
   notes?: string | null;
 }
 
+/** Payload for sending or resending an invoice summary email with PDF attachment. */
+export interface SendInvoiceEmailRequest {
+  invoiceId?: string | null;
+  reservationId?: string | null;
+  recipientEmail?: string | null;
+  propertyId?: string | null;
+}
+
+/** Outcome returned by the invoice email dispatch endpoint. */
+export interface SendInvoiceEmailResultDto {
+  sent: boolean;
+  recipientEmail: string;
+  invoiceNumber: string;
+  hasPdfAttachment: boolean;
+  message: string;
+}
+
 /** Financial values and reservation identifiers shown in the ledger. */
 export interface InvoiceListItemDto {
   id: string;

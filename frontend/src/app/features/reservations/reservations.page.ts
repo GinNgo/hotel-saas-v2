@@ -26,6 +26,7 @@ import { Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { BusinessDatePipe, VndCurrencyPipe } from '../../shared';
 import { ReservationService } from '../../core/services/reservation.service';
+import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -2643,6 +2644,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private readonly paymentService = inject(PaymentService);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService);
   private readonly fb = inject(FormBuilder);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
@@ -3902,11 +3904,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   openPrintInvoice(reservationId: string): void {
     if (!reservationId) return;
-    if (this.router) {
-      void this.router.navigate(['/print/invoice', reservationId]);
-    } else if (typeof window !== 'undefined') {
-      window.open(`/print/invoice/${reservationId}`, '_blank');
-    }
+    this.invoicePrintModal.open(reservationId);
   }
 
   openNoShowModal(res: ReservationDto | ReservationDetailDto): void {

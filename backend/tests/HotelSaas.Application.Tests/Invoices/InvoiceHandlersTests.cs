@@ -8,6 +8,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Invoices.Commands.IssueOfficialInvoice;
+using HotelSaas.Application.Invoices.Commands.SendInvoiceEmail;
 using HotelSaas.Application.Invoices.Queries.GetInvoiceById;
 using HotelSaas.Application.Invoices.Queries.GetInvoices;
 using HotelSaas.Application.Invoices.Queries.GetMonthlyArSummary;
@@ -586,5 +587,216 @@ public sealed class InvoiceHandlersTests
         var badEx = await Assert.ThrowsAsync<BadRequestException>(() =>
             handler.Handle(new IssueOfficialInvoiceCommand(ReservationId: cancelledResId), CancellationToken.None));
         Assert.Equal("ERR_INVOICE_RESERVATION_INELIGIBLE", badEx.ErrorCode);
+    }
+
+    private sealed class RecordingEmailService : IEmailService
+    {
+        public bool ThrowOnSend { get; set; }
+        public bool SendResult { get; set; } = true;
+        public string? LastTargetEmail { get; private set; }
+        public string? LastRecipientName { get; private set; }
+        public string? LastInvoiceNumber { get; private set; }
+        public byte[]? LastPdfAttachment { get; private set; }
+        public int Calls { get; private set; }
+
+        public Task<bool> SendVerificationEmailAsync(string targetEmail, string customerName, string verificationUrl, long expiresInMinutes = 30, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public Task<bool> SendWelcomeEmailAsync(string targetEmail, string customerName, CancellationToken cancellationToken = default) =>
+            Task.FromResult(true);
+
+        public Task<bool> SendInvoiceEmailAsync(
+            string targetEmail,
+            string recipientName,
+            string invoiceNumber,
+            string confirmationCode,
+            string propertyName,
+            decimal grandTotal,
+            decimal paidAmount,
+            decimal balance,
+            byte[]? pdfAttachment = null,
+            string? pdfFileName = null,
+            CancellationToken cancellationToken = default)
+        {
+            Calls++;
+            if (ThrowOnSend)
+            {
+                throw new InvalidOperationException("Simulated SMTP outage");
+            }
+
+            LastTargetEmail = targetEmail;
+            LastRecipientName = recipientName;
+            LastInvoiceNumber = invoiceNumber;
+            LastPdfAttachment = pdfAttachment;
+            return Task.FromResult(SendResult);
+        }
+    }
+
+    private sealed class FakeReportExportService : IReportExportService
+    {
+        public byte[] PdfBytes { get; init; } = "%PDF-1.4\nFAKE"u8.ToArray();
+
+        public Task<byte[]> ExportReservationsExcelAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, CancellationToken cancellationToken) =>
+            Task.FromResult(Array.Empty<byte>());
+
+        public Task<byte[]> ExportRevenuePdfAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, CancellationToken cancellationToken) =>
+            Task.FromResult(Array.Empty<byte>());
+
+        public Task<byte[]?> ExportInvoicePdfAsync(Guid reservationId, CancellationToken cancellationToken) =>
+            Task.FromResult<byte[]?>(PdfBytes);
+    }
+
+    [Fact]
+    public async Task IssueOfficialInvoice_AutoSendsPdfEmailToBuyerOrGuest_AndRemainsFailSafeOnSmtpError()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchId = Guid.NewGuid();
+        var prop = new Property { Id = branchId, TenantId = tenantId, Name = "LuxeStay Saigon" };
+        var resBuyerId = Guid.NewGuid();
+        var resGuestFallbackId = Guid.NewGuid();
+
+        var db = new FakeInvoiceDbContext();
+        db.PropertiesSet.Add(prop);
+        db.ReservationsSet.AddRange(
+            new Reservation
+            {
+                Id = resBuyerId,
+                TenantId = tenantId,
+                PropertyId = branchId,
+                Property = prop,
+                ConfirmationCode = "LUX101",
+                GuestName = "Tran Mai",
+                GuestEmail = "mai@guest.vn",
+                TotalAmount = 1_800_000m,
+                Status = ReservationStatus.CheckedOut
+            },
+            new Reservation
+            {
+                Id = resGuestFallbackId,
+                TenantId = tenantId,
+                PropertyId = branchId,
+                Property = prop,
+                ConfirmationCode = "LUX102",
+                GuestName = "Le Nam",
+                GuestEmail = "nam@guest.vn",
+                TotalAmount = 1_200_000m,
+                Status = ReservationStatus.CheckedOut
+            });
+
+        var emailSvc = new RecordingEmailService();
+        var pdfSvc = new FakeReportExportService();
+        var handler = new IssueOfficialInvoiceCommandHandler(
+            db,
+            new FakeCurrentUserContext { TenantId = tenantId, PropertyId = branchId, IsTenantWide = false },
+            emailSvc,
+            pdfSvc);
+
+        // 1. Prefers BuyerEmail over GuestEmail and attaches PDF
+        var issuedWithVat = await handler.Handle(
+            new IssueOfficialInvoiceCommand(
+                ReservationId: resBuyerId,
+                BuyerCompanyName: "Cong Ty Hoa Sen",
+                BuyerEmail: "vat@hoasen.vn"),
+            CancellationToken.None);
+
+        Assert.Equal(1, emailSvc.Calls);
+        Assert.Equal("vat@hoasen.vn", emailSvc.LastTargetEmail);
+        Assert.Equal(issuedWithVat.InvoiceNumber, emailSvc.LastInvoiceNumber);
+        Assert.NotNull(emailSvc.LastPdfAttachment);
+
+        // 2. Falls back to GuestEmail and does NOT fail invoice issuance when SMTP throws
+        emailSvc.ThrowOnSend = true;
+        var issuedFallback = await handler.Handle(
+            new IssueOfficialInvoiceCommand(ReservationId: resGuestFallbackId),
+            CancellationToken.None);
+
+        Assert.Equal(InvoiceStatus.Issued, issuedFallback.Status);
+        Assert.Equal(2, emailSvc.Calls);
+    }
+
+    [Fact]
+    public async Task SendInvoiceEmail_EnforcesStaffBranchAndCustomerOwnership_ValidatesEmail_AndAttachesPdf()
+    {
+        var tenantId = Guid.NewGuid();
+        var branchAId = Guid.NewGuid();
+        var branchBId = Guid.NewGuid();
+        var customerUserId = Guid.NewGuid();
+        var propA = new Property { Id = branchAId, TenantId = tenantId, Name = "Branch A" };
+        var resAId = Guid.NewGuid();
+        var resBId = Guid.NewGuid();
+
+        var db = new FakeInvoiceDbContext();
+        db.PropertiesSet.Add(propA);
+        db.ReservationsSet.AddRange(
+            new Reservation
+            {
+                Id = resAId,
+                TenantId = tenantId,
+                PropertyId = branchAId,
+                Property = propA,
+                GuestUserId = customerUserId,
+                ConfirmationCode = "RES-OWN1",
+                GuestName = "Customer One",
+                GuestEmail = "owner@guest.vn",
+                TotalAmount = 1_500_000m
+            },
+            new Reservation
+            {
+                Id = resBId,
+                TenantId = tenantId,
+                PropertyId = branchBId,
+                ConfirmationCode = "RES-OTH2",
+                GuestName = "Other Guest",
+                GuestEmail = "other@guest.vn",
+                TotalAmount = 900_000m
+            });
+
+        var emailSvc = new RecordingEmailService();
+        var pdfSvc = new FakeReportExportService();
+
+        // 1. Staff within Branch A sends custom override email
+        var staffHandler = new SendInvoiceEmailCommandHandler(
+            db,
+            new FakeCurrentUserContext { TenantId = tenantId, PropertyId = branchAId, IsTenantWide = false },
+            emailSvc,
+            pdfSvc);
+
+        var staffResult = await staffHandler.Handle(
+            new SendInvoiceEmailCommand(ReservationId: resAId, RecipientEmail: "custom@corp.vn"),
+            CancellationToken.None);
+
+        Assert.True(staffResult.Sent);
+        Assert.True(staffResult.HasPdfAttachment);
+        Assert.Equal("custom@corp.vn", staffResult.RecipientEmail);
+        Assert.Equal("FOLIO-RES-OWN1", staffResult.InvoiceNumber);
+
+        // 2. Branch A staff CANNOT send invoice belonging to Branch B
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            staffHandler.Handle(new SendInvoiceEmailCommand(ReservationId: resBId), CancellationToken.None));
+
+        // 3. Invalid email fails cleanly with BadRequestException
+        var emailEx = await Assert.ThrowsAsync<BadRequestException>(() =>
+            staffHandler.Handle(new SendInvoiceEmailCommand(ReservationId: resAId, RecipientEmail: "not-an-email"), CancellationToken.None));
+        Assert.Equal("ERR_INVALID_EMAIL", emailEx.ErrorCode);
+
+        // 4. Customer can send their own reservation invoice, blocked on another customer's reservation
+        var customerCtx = new FakeCurrentUserContext
+        {
+            UserId = customerUserId,
+            Email = "owner@guest.vn",
+            GlobalRole = GlobalUserRole.Customer,
+            TenantId = null,
+            PropertyId = null
+        };
+        var customerHandler = new SendInvoiceEmailCommandHandler(db, customerCtx, emailSvc, pdfSvc);
+
+        var customerResult = await customerHandler.Handle(
+            new SendInvoiceEmailCommand(ReservationId: resAId),
+            CancellationToken.None);
+        Assert.True(customerResult.Sent);
+        Assert.Equal("owner@guest.vn", customerResult.RecipientEmail);
+
+        await Assert.ThrowsAsync<ForbiddenException>(() =>
+            customerHandler.Handle(new SendInvoiceEmailCommand(ReservationId: resBId), CancellationToken.None));
     }
 }

@@ -14,6 +14,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { AuthService } from '../../../core/services/auth.service';
 import { GuestAccountService } from '../../../core/services/guest-account.service';
+import { InvoicePrintModalService } from '../../../core/services/invoice-print-modal.service';
 import { AlertService } from '../../../core/services/alert.service';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
 import { PublicBookingService } from '../../../core/services/public-booking.service';
@@ -643,13 +644,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           >
                             Xem chi tiết
                           </button>
-                          <a
-                            [routerLink]="['/print/invoice', inv.reservationId || inv.invoiceId]"
-                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-100"
+                          <button
+                            type="button"
+                            (click)="openInvoicePrintModal(inv.reservationId || inv.invoiceId, inv.invoiceId)"
+                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
                           >
                             <i class="pi pi-print text-[11px]"></i>
                             <span>In hóa đơn</span>
-                          </a>
+                          </button>
                         </div>
                       </div>
                     }
@@ -1142,14 +1144,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               >
                 Đóng
               </button>
-              <a
-                [routerLink]="['/print/invoice', inv.reservationId || inv.invoiceId]"
-                (click)="selectedInvoicePrint.set(null)"
-                class="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold"
+              <button
+                type="button"
+                (click)="openInvoicePrintModalFromPreview(inv.reservationId || inv.invoiceId, inv.invoiceId)"
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
               >
                 <i class="pi pi-print text-xs"></i>
                 <span>In hóa đơn chính thức</span>
-              </a>
+              </button>
             </div>
           </div>
         </div>
@@ -1160,6 +1162,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 export class GuestProfilePageComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly guestAccountService = inject(GuestAccountService);
+  private readonly invoicePrintModal = inject(InvoicePrintModalService);
   private readonly alert = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly socialAuth = inject(SocialAuthService, { optional: true });
@@ -1193,6 +1196,19 @@ export class GuestProfilePageComponent implements OnInit {
 
   onAvatarImgError(_event: Event): void {
     this.currentAvatarUrl.set('');
+  }
+
+  openInvoicePrintModal(targetId: string, invoiceId?: string): void {
+    if (!targetId) return;
+    this.invoicePrintModal.open(targetId, {
+      invoiceId: invoiceId ?? null,
+      email: this.user()?.email ?? null
+    });
+  }
+
+  openInvoicePrintModalFromPreview(targetId: string, invoiceId?: string): void {
+    this.selectedInvoicePrint.set(null);
+    this.openInvoicePrintModal(targetId, invoiceId);
   }
 
   clearAvatarUrl(): void {

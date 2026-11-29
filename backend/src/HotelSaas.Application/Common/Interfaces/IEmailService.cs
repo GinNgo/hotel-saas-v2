@@ -44,4 +44,21 @@ public interface IEmailService
         long expiresInMinutes = 1440,
         CancellationToken cancellationToken = default)
         => Task.FromResult(false);
+
+    /// <summary>
+    /// Sends an official invoice summary email with an optional PDF attachment.
+    /// </summary>
+    Task<bool> SendInvoiceEmailAsync(
+        string targetEmail,
+        string recipientName,
+        string invoiceNumber,
+        string confirmationCode,
+        string propertyName,
+        decimal grandTotal,
+        decimal paidAmount,
+        decimal balance,
+        byte[]? pdfAttachment = null,
+        string? pdfFileName = null,
+        CancellationToken cancellationToken = default)
+        => Task.FromResult(false);
 }

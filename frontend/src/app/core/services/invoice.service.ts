@@ -8,7 +8,9 @@ import {
   InvoiceFilters,
   InvoiceListItemDto,
   IssueOfficialInvoiceRequest,
-  MonthlyArSummaryDto
+  MonthlyArSummaryDto,
+  SendInvoiceEmailRequest,
+  SendInvoiceEmailResultDto
 } from '../models/invoice.model';
 
 /** Retrieves invoices and accounts receivable data using the verified tenant/property scope. */
@@ -57,6 +59,13 @@ export class InvoiceService {
   issueOfficialInvoice(request: IssueOfficialInvoiceRequest): Observable<InvoiceDetailDto> {
     return this.http
       .post<ApiResponse<InvoiceDetailDto>>(`${this.apiUrl}/issue`, request)
+      .pipe(map(requireInvoiceData));
+  }
+
+  /** Dispatches an invoice summary email with an attached PDF to the specified or default recipient. */
+  sendInvoiceEmail(request: SendInvoiceEmailRequest): Observable<SendInvoiceEmailResultDto> {
+    return this.http
+      .post<ApiResponse<SendInvoiceEmailResultDto>>(`${this.apiUrl}/send-email`, request)
       .pipe(map(requireInvoiceData));
   }
 
