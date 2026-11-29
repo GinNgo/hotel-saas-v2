@@ -64,9 +64,10 @@ public sealed class StaffController : ControllerBase
 
     /// <summary>
     /// Lấy danh sách tóm tắt các vai trò RBAC có sẵn trong hệ thống và tổ chức.
+    /// Cho phép người có quyền ROLES:Read hoặc STAFF:Read (phục vụ dropdown gán vai trò nhân sự).
     /// </summary>
     [HttpGet("roles")]
-    [RequirePermission("STAFF", 1)]
+    [RequireAnyPermission("ROLES", PermissionAction.Read, "STAFF", PermissionAction.Read)]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<AccessRoleDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStaffRoles(CancellationToken cancellationToken = default)
     {
@@ -78,7 +79,7 @@ public sealed class StaffController : ControllerBase
     /// Lấy danh sách các chức năng quyền hệ thống hỗ trợ ma trận CRUD.
     /// </summary>
     [HttpGet("permissions/functions")]
-    [RequirePermission("STAFF", 1)]
+    [RequirePermission("ROLES", PermissionAction.Read)]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<PermissionFunctionDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPermissionFunctions(CancellationToken cancellationToken = default)
     {
@@ -90,7 +91,7 @@ public sealed class StaffController : ControllerBase
     /// Lấy danh sách chi tiết các vai trò kèm ma trận quyền CRUD từng chức năng.
     /// </summary>
     [HttpGet("roles/detailed")]
-    [RequirePermission("STAFF", 1)]
+    [RequirePermission("ROLES", PermissionAction.Read)]
     [ProducesResponseType(typeof(ApiResponse<IReadOnlyList<RoleDetailDto>>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetRolesWithPermissions(CancellationToken cancellationToken = default)
     {
@@ -102,7 +103,7 @@ public sealed class StaffController : ControllerBase
     /// Tạo chức vụ mới cho tổ chức và cấu hình cấp quyền CRUD.
     /// </summary>
     [HttpPost("roles")]
-    [RequirePermission("STAFF", 2)]
+    [RequirePermission("ROLES", PermissionAction.Create)]
     [ProducesResponseType(typeof(ApiResponse<RoleDetailDto>), StatusCodes.Status201Created)]
     public async Task<IActionResult> CreateRole(
         [FromBody] CreateRoleCommand command,
@@ -116,7 +117,7 @@ public sealed class StaffController : ControllerBase
     /// Cập nhật thông tin chức vụ và cấu hình quyền CRUD.
     /// </summary>
     [HttpPut("roles/{id:guid}")]
-    [RequirePermission("STAFF", 4)]
+    [RequirePermission("ROLES", PermissionAction.Update)]
     [ProducesResponseType(typeof(ApiResponse<RoleDetailDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateRole(
         [FromRoute] Guid id,
@@ -136,7 +137,7 @@ public sealed class StaffController : ControllerBase
     /// Xóa chức vụ tùy biến khỏi tổ chức.
     /// </summary>
     [HttpDelete("roles/{id:guid}")]
-    [RequirePermission("STAFF", 8)]
+    [RequirePermission("ROLES", PermissionAction.Delete)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> DeleteRole(
         [FromRoute] Guid id,

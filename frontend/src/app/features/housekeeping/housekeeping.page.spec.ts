@@ -7,6 +7,8 @@ import { RoomService } from '../../core/services/room.service';
 import { HousekeepingService } from '../../core/services/housekeeping.service';
 import { AlertService } from '../../core/services/alert.service';
 import { AuthService } from '../../core/services/auth.service';
+import { NotificationService } from '../../core/services/notification.service';
+import { NotificationItem, RealtimeConnectionState } from '../../shared/components/notification-bell/notification-bell.model';
 import { RoomDto } from '../../core/models/room.model';
 import { RoomStatus } from '../../core/models/enums';
 import { HousekeepingPriority, HousekeepingTaskDto, HousekeepingTaskStatus } from '../../core/models/housekeeping.model';
@@ -722,6 +724,170 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
     it('formats VND currency uniformly using VndCurrencyPipe', () => {
       const comp = createComponent();
       expect(comp.formatCurrency(1200000)).toBe('1.200.000 ₫');
+    });
+  });
+
+  describe('HousekeepingPage SignalR Realtime & Fallback Polling (Week 08 T02)', () => {
+    function createRealtimeContext() {
+      const notifications = {
+        connectionState: signal<RealtimeConnectionState>('disconnected'),
+        activePropertyId: signal<string | null>('prop-1'),
+        activeTenantId: signal<string | null>('tenant-1'),
+        notifications: signal<readonly NotificationItem[]>([])
+      };
+
+      const injector = Injector.create({
+        providers: [
+          { provide: RoomService, useValue: mockRoomService },
+          { provide: AlertService, useValue: mockAlertService },
+          { provide: AuthService, useValue: mockAuthService },
+          { provide: NotificationService, useValue: notifications }
+        ]
+      });
+
+      const comp = runInInjectionContext(injector, () => new HousekeepingPage());
+      const loadRoomsSpy = vi.spyOn(comp, 'loadRooms').mockImplementation(() => {});
+      const loadTasksSpy = vi.spyOn(comp, 'loadTasks').mockImplementation(() => {});
+      const pollSpy = vi.spyOn(comp, 'pollServerSync').mockImplementation(() => {});
+
+      return { comp, notifications, loadRoomsSpy, loadTasksSpy, pollSpy };
+    }
+
+    it('1-2. receives mapped ReceiveHousekeepingAlert / ReceiveReservationStatusUpdated events, refreshes data, and filters out other branches/tenants', () => {
+      const { comp, notifications, loadRoomsSpy, loadTasksSpy } = createRealtimeContext();
+      notifications.connectionState.set('connected');
+      comp.syncRealtime();
+      loadRoomsSpy.mockClear();
+      loadTasksSpy.mockClear();
+
+      const baseEvent: NotificationItem = {
+        id: 'evt-hk-1',
+        tenantId: 'tenant-1',
+        propertyId: 'prop-1',
+        type: 'RoomNeedsCleaning',
+        title: 'Phòng 201 cần dọn',
+        message: 'Khách vừa trả phòng',
+        createdAtUtc: new Date().toISOString(),
+        isRead: false
+      };
+
+      // Cross-property & cross-tenant events must be ignored (no data leak / no spurious refresh)
+      notifications.notifications.set([
+        { ...baseEvent, id: 'evt-other-branch', propertyId: 'prop-2' },
+        { ...baseEvent, id: 'evt-other-tenant', tenantId: 'tenant-2' }
+      ]);
+      comp.syncRealtime();
+      expect(loadRoomsSpy).not.toHaveBeenCalled();
+      expect(loadTasksSpy).not.toHaveBeenCalled();
+
+      // Valid housekeeping alert triggers refresh once
+      notifications.notifications.set([baseEvent]);
+      comp.syncRealtime();
+      expect(loadRoomsSpy).toHaveBeenCalledTimes(1);
+      expect(loadTasksSpy).toHaveBeenCalledTimes(1);
+
+      // Marking same notification as read does not trigger duplicate refresh
+      notifications.notifications.set([{ ...baseEvent, isRead: true }]);
+      comp.syncRealtime();
+      expect(loadRoomsSpy).toHaveBeenCalledTimes(1);
+
+      // Reservation status update (NewReservation / ReservationCancelled) triggers refresh
+      notifications.notifications.set([
+        { ...baseEvent, id: 'evt-res-2', type: 'ReservationCancelled' },
+        baseEvent
+      ]);
+      comp.syncRealtime();
+      expect(loadRoomsSpy).toHaveBeenCalledTimes(2);
+      expect(loadTasksSpy).toHaveBeenCalledTimes(2);
+
+      comp.ngOnDestroy();
+    });
+
+    it('3-6. disables 10s polling when connected, enables fallback when disconnected without duplicate intervals, syncs on reconnect, and cleans up on destroy', () => {
+      vi.useFakeTimers();
+      try {
+        const { comp, notifications, loadRoomsSpy, loadTasksSpy, pollSpy } = createRealtimeContext();
+
+        // Disconnected -> fallback 10s polling enabled (calling syncRealtime twice must not stack timers)
+        comp.syncRealtime();
+        comp.syncRealtime();
+        vi.advanceTimersByTime(10_000);
+        expect(pollSpy).toHaveBeenCalledTimes(1);
+
+        // Connected (Reconnected) -> stops polling and immediately syncs rooms & tasks
+        loadRoomsSpy.mockClear();
+        loadTasksSpy.mockClear();
+        notifications.connectionState.set('connected');
+        comp.syncRealtime();
+        expect(loadRoomsSpy).toHaveBeenCalledTimes(1);
+        expect(loadTasksSpy).toHaveBeenCalledTimes(1);
+
+        vi.advanceTimersByTime(30_000);
+        expect(pollSpy).toHaveBeenCalledTimes(1);
+
+        // Disconnected again -> resumes 10s fallback polling
+        notifications.connectionState.set('disconnected');
+        comp.syncRealtime();
+        vi.advanceTimersByTime(10_000);
+        expect(pollSpy).toHaveBeenCalledTimes(2);
+
+        // Destroy -> cleans up interval and prevents further polling ticks
+        comp.ngOnDestroy();
+        vi.advanceTimersByTime(30_000);
+        expect(pollSpy).toHaveBeenCalledTimes(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('7. ignores stale events on branch context switch and prevents duplicate intervals on repeated startAutoSync', () => {
+      vi.useFakeTimers();
+      try {
+        const { comp, notifications, loadRoomsSpy, loadTasksSpy, pollSpy } = createRealtimeContext();
+
+        // Repeated startAutoSync calls must replace previous timer instead of stacking intervals
+        comp.startAutoSync(10_000);
+        comp.startAutoSync(10_000);
+        vi.advanceTimersByTime(10_000);
+        expect(pollSpy).toHaveBeenCalledTimes(1);
+
+        // Connected on prop-1 with existing event
+        notifications.connectionState.set('connected');
+        comp.syncRealtime();
+        loadRoomsSpy.mockClear();
+        loadTasksSpy.mockClear();
+
+        // Switch context to prop-2 where old notifications are already present -> contextChanged suppresses spurious event reload
+        (comp as unknown as { authService: { activePropertyId: ReturnType<typeof signal<string | null>> } }).authService.activePropertyId.set('prop-2');
+        notifications.activePropertyId.set('prop-2');
+        const staleEvt = {
+          id: 'stale-prop2-evt',
+          type: 'RoomNeedsCleaning' as const,
+          title: 'Stale room alert',
+          message: 'Room 201 dirty',
+          createdAtUtc: '2026-11-29T00:00:00Z',
+          tenantId: 'tenant-1',
+          propertyId: 'prop-2',
+          isRead: false
+        };
+        notifications.notifications.set([staleEvt]);
+        comp.syncRealtime();
+        expect(loadRoomsSpy).not.toHaveBeenCalled();
+        expect(loadTasksSpy).not.toHaveBeenCalled();
+
+        // Subsequent brand-new event in prop-2 DOES trigger reload
+        notifications.notifications.set([
+          { ...staleEvt, id: 'fresh-prop2-evt', title: 'Fresh room alert' },
+          staleEvt
+        ]);
+        comp.syncRealtime();
+        expect(loadRoomsSpy).toHaveBeenCalledTimes(1);
+        expect(loadTasksSpy).toHaveBeenCalledTimes(1);
+
+        comp.ngOnDestroy();
+      } finally {
+        vi.useRealTimers();
+      }
     });
   });
 });

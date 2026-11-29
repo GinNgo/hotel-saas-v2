@@ -44,7 +44,7 @@ public sealed class GetMonthlyArSummaryQueryHandler(
             .Where(row => row.Invoice.IssuedAtUtc >= startUtc && row.Invoice.IssuedAtUtc < endUtc);
 
         var grouped = await InvoiceLedgerScope
-            .WithCollections(monthlyRows, scope.Payments(context))
+            .WithCollectionRows(monthlyRows, scope.Payments(context))
             .GroupBy(item => item.Status)
             .Select(group => new
             {

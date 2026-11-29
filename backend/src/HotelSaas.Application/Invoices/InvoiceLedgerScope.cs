@@ -126,7 +126,11 @@ internal readonly record struct InvoiceLedgerScope(
                join reservation in Reservations(context).AsNoTracking()
                    on invoice.ReservationId equals reservation.Id
                where invoice.TenantId == tenantId
-               select new InvoiceLedgerRow(invoice, reservation);
+               select new InvoiceLedgerRow
+               {
+                   Invoice = invoice,
+                   Reservation = reservation
+               };
     }
 
     /// <summary>
@@ -137,9 +141,10 @@ internal readonly record struct InvoiceLedgerScope(
             (payment.TransactionRef == null || !payment.TransactionRef.ToUpper().Contains("REFUND")));
 
     /// <summary>
-    /// Projects invoice ledger rows joined with completed reservation collections to compute live balance.
+    /// Projects invoice ledger rows joined with completed reservation collections using EF-translatable
+    /// member-init expressions so PostgreSQL can filter, sort, paginate, and aggregate in SQL.
     /// </summary>
-    public static IQueryable<InvoiceListItemDto> WithCollections(
+    public static IQueryable<InvoiceCollectionRow> WithCollectionRows(
         IQueryable<InvoiceLedgerRow> rows,
         IQueryable<Payment> payments)
     {
@@ -158,19 +163,41 @@ internal readonly record struct InvoiceLedgerScope(
                let balance = row.Invoice.Status == InvoiceStatus.Issued && collectedAmount != null
                    ? (row.Invoice.GrandTotal > paid ? row.Invoice.GrandTotal - paid : 0m)
                    : row.Invoice.Balance
-               select new InvoiceListItemDto(
-                   row.Invoice.Id,
-                   row.Invoice.ReservationId,
-                   row.Reservation.PropertyId,
-                   row.Invoice.InvoiceNumber,
-                   row.Invoice.GuestName,
-                   row.Reservation.ConfirmationCode,
-                   row.Invoice.Status,
-                   row.Invoice.IssuedAtUtc,
-                   row.Invoice.GrandTotal,
-                   paid,
-                   balance);
+               select new InvoiceCollectionRow
+               {
+                   Id = row.Invoice.Id,
+                   ReservationId = row.Invoice.ReservationId,
+                   PropertyId = row.Reservation.PropertyId,
+                   InvoiceNumber = row.Invoice.InvoiceNumber,
+                   GuestName = row.Invoice.GuestName,
+                   ConfirmationCode = row.Reservation.ConfirmationCode,
+                   Status = row.Invoice.Status,
+                   IssuedAtUtc = row.Invoice.IssuedAtUtc,
+                   GrandTotal = row.Invoice.GrandTotal,
+                   PaidAmount = paid,
+                   Balance = balance
+               };
     }
+
+    /// <summary>
+    /// Projects invoice ledger rows joined with completed reservation collections into API DTOs.
+    /// </summary>
+    public static IQueryable<InvoiceListItemDto> WithCollections(
+        IQueryable<InvoiceLedgerRow> rows,
+        IQueryable<Payment> payments) =>
+        WithCollectionRows(rows, payments)
+            .Select(item => new InvoiceListItemDto(
+                item.Id,
+                item.ReservationId,
+                item.PropertyId,
+                item.InvoiceNumber,
+                item.GuestName,
+                item.ConfirmationCode,
+                item.Status,
+                item.IssuedAtUtc,
+                item.GrandTotal,
+                item.PaidAmount,
+                item.Balance));
 
     /// <summary>
     /// Projects chronological payment details for an invoice detail response.
@@ -196,6 +223,28 @@ internal readonly record struct InvoiceLedgerScope(
 }
 
 /// <summary>
-/// Paired invoice and scoped reservation row used before projecting ledger balances.
+/// Paired invoice and scoped reservation row using property initializers for EF Core SQL translation.
 /// </summary>
-internal sealed record InvoiceLedgerRow(Invoice Invoice, Reservation Reservation);
+internal sealed class InvoiceLedgerRow
+{
+    public Invoice Invoice { get; init; } = null!;
+    public Reservation Reservation { get; init; } = null!;
+}
+
+/// <summary>
+/// Intermediate SQL-translatable invoice collection projection before DTO materialization or SQL GROUP BY.
+/// </summary>
+internal sealed class InvoiceCollectionRow
+{
+    public Guid Id { get; init; }
+    public Guid ReservationId { get; init; }
+    public Guid PropertyId { get; init; }
+    public string InvoiceNumber { get; init; } = string.Empty;
+    public string GuestName { get; init; } = string.Empty;
+    public string ConfirmationCode { get; init; } = string.Empty;
+    public InvoiceStatus Status { get; init; }
+    public DateTime IssuedAtUtc { get; init; }
+    public decimal GrandTotal { get; init; }
+    public decimal PaidAmount { get; init; }
+    public decimal Balance { get; init; }
+}
