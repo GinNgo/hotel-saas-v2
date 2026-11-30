@@ -184,6 +184,7 @@ export interface PublicBookingSearchFilter {
   maxDistanceMeters: number | null;
   userLatitude?: number | null;
   userLongitude?: number | null;
+  gpsAccuracyMeters?: number | null;
   minPrice: number | null;
   maxPrice: number | null;
   sortBy: BookingSortOption;
