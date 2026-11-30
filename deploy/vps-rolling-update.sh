@@ -74,7 +74,7 @@ upsert_env_value() {
 sync_metrics_key_file() {
   local key_file="$1"
   local key_value="$2"
-  local key_di
+  local key_dir
   key_dir="$(dirname "${key_file}")"
 
   if can_write_dir "${key_dir}"; then
