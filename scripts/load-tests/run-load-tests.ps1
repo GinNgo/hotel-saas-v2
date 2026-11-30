@@ -1,8 +1,8 @@
 ﻿<#
 .SYNOPSIS
-    Hotel SaaS Platform v2 — Windows PowerShell Load Test Runner (SignalR Hub & VNPay)
+    Hotel SaaS Platform v2 — Windows PowerShell Load Test Runner (SignalR Hub, VNPay & Public Search)
 .DESCRIPTION
-    Executes k6 SignalR NotificationHub and VNPay Checkout/IPN load tests for a target
+    Executes k6 SignalR NotificationHub, VNPay Checkout/IPN and Public OTA Search load tests for a target
     tier (smoke | load | stress) and exports summary JSON reports to docs/reports/load-tests/.
 #>
 [CmdletBinding()]
@@ -65,6 +65,7 @@ New-Item -ItemType Directory -Force -Path $ReportDir | Out-Null
 
 $signalrSummaryPath = Join-Path $ReportDir "signalr-summary-$Profile.json"
 $vnpaySummaryPath = Join-Path $ReportDir "vnpay-summary-$Profile.json"
+$publicSearchSummaryPath = Join-Path $ReportDir "public-search-summary-$Profile.json"
 
 Write-Host "=================================================================="
 Write-Host (" Hotel SaaS v2 Load Test Suite — Profile: {0}" -f $Profile.ToUpperInvariant())
@@ -89,7 +90,7 @@ if (-not [string]::IsNullOrWhiteSpace($ReservationCode))     { $commonEnvArgs +=
 if (-not [string]::IsNullOrWhiteSpace($LookupToken))         { $commonEnvArgs += @('-e', "LOOKUP_TOKEN=$LookupToken") }
 if (-not [string]::IsNullOrWhiteSpace($AmountVnd))           { $commonEnvArgs += @('-e', "AMOUNT_VND=$AmountVnd") }
 
-Write-Host "[1/2] Running SignalR NotificationHub WebSocket & Multi-Branch Isolation Load Test..."
+Write-Host "[1/3] Running SignalR NotificationHub WebSocket & Multi-Branch Isolation Load Test..."
 & $k6Exe run @commonEnvArgs --summary-export $signalrSummaryPath 'scripts/load-tests/signalr-hub.k6.js'
 $signalrExit = $LASTEXITCODE
 Protect-SummaryReport -SummaryPath $signalrSummaryPath
@@ -97,12 +98,20 @@ if ($signalrExit -ne 0) {
     throw "SignalR k6 load test failed with exit code $signalrExit."
 }
 
-Write-Host "[2/2] Running VNPay Checkout & IPN Concurrency Storm Load Test..."
+Write-Host "[2/3] Running VNPay Checkout & IPN Concurrency Storm Load Test..."
 & $k6Exe run @commonEnvArgs --summary-export $vnpaySummaryPath 'scripts/load-tests/vnpay-checkout-ipn.k6.js'
 $vnpayExit = $LASTEXITCODE
 Protect-SummaryReport -SummaryPath $vnpaySummaryPath
 if ($vnpayExit -ne 0) {
     throw "VNPay k6 load test failed with exit code $vnpayExit."
+}
+
+Write-Host "[3/3] Running Public OTA Search (34 provinces) Load Test..."
+& $k6Exe run @commonEnvArgs --summary-export $publicSearchSummaryPath 'scripts/load-tests/public-search.k6.js'
+$publicSearchExit = $LASTEXITCODE
+Protect-SummaryReport -SummaryPath $publicSearchSummaryPath
+if ($publicSearchExit -ne 0) {
+    throw "Public search k6 load test failed with exit code $publicSearchExit."
 }
 
 Write-Host "Load test suite completed. Reports saved to $ReportDir/"
