@@ -91,7 +91,7 @@ sync_metrics_key_file() {
 LAST_CADDY_BACKUP=""
 LAST_CADDY_MODE=""
 
-patch_caddyfile_geolocation() {
+patch_caddyfile_luxustay() {
   local f="$1"
   LAST_CADDY_BACKUP=""
   LAST_CADDY_MODE=""
@@ -102,7 +102,27 @@ patch_caddyfile_geolocation() {
   if ! read_file_safe "${f}" | grep -q 'luxustay\.duckdns\.org'; then
     return 1
   fi
-  if ! read_file_safe "${f}" | grep -qi 'geolocation=()'; then
+
+  local need_geo=0 need_block=0
+  if read_file_safe "${f}" | grep -qi 'geolocation=()'; then
+    need_geo=1
+  fi
+  if ! read_file_safe "${f}" | awk '
+    /luxustay\.duckdns\.org/ && /\{/ { in_lux=1; depth=0 }
+    in_lux {
+      line=$0
+      if (line ~ /@blocked_internal/ || (line ~ /\/metrics/ && line ~ /\/swagger/)) { found=1 }
+      o=gsub(/\{/, "{", line)
+      c=gsub(/\}/, "}", line)
+      depth += o - c
+      if (depth <= 0) { in_lux=0 }
+    }
+    END { exit(found ? 0 : 1) }
+  '; then
+    need_block=1
+  fi
+
+  if [ "${need_geo}" -eq 0 ] && [ "${need_block}" -eq 0 ]; then
     return 1
   fi
 
@@ -119,7 +139,18 @@ patch_caddyfile_geolocation() {
   fi
 
   tmp="$(mktemp)"
-  read_file_safe "${f}" | sed -E 's/geolocation=\(\)/geolocation=(self)/g' > "${tmp}"
+  read_file_safe "${f}" | awk -v inject_block="${need_block}" '
+    BEGIN { in_lux=0; depth=0; injected=0 }
+    {
+      gsub(/[Gg][Ee][Oo][Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]=\(\)/, "geolocation=(self)")
+      print $0
+      if (inject_block == 1 && !injected && $0 ~ /luxustay\.duckdns\.org/ && $0 ~ /\{/) {
+        print "    @blocked_internal path /metrics /metrics/* /swagger*"
+        print "    respond @blocked_internal 403"
+        injected=1
+      }
+    }
+  ' > "${tmp}"
 
   if [ -w "${f}" ] && can_write_dir "${backup_dir}"; then
     cp -p "${f}" "${backup_file}"
@@ -309,7 +340,7 @@ if [ -f docker/docker-compose.observability.yml ]; then
   fi
 fi
 
-echo "[5/6] Auto-discovering Caddy & patching Permissions-Policy geolocation=(self) for luxustay.duckdns.org..."
+echo "[5/6] Auto-discovering Caddy & patching geolocation=(self) + /metrics,/swagger 403 block for luxustay.duckdns.org..."
 CADDY_HANDLED=0
 
 CADDY_CONTAINER="$(docker ps --format '{{.Names}}\t{{.Image}}' | awk 'tolower($1) ~ /caddy/ || tolower($2) ~ /caddy/ {print $1; exit}' || true)"
@@ -336,9 +367,9 @@ if [ -n "${CADDY_CONTAINER}" ]; then
   if [ "${#CANDIDATE_FILES[@]}" -gt 0 ]; then
     for f in "${CANDIDATE_FILES[@]}"; do
       if read_file_safe "${f}" | grep -q 'luxustay\.duckdns\.org'; then
-        if patch_caddyfile_geolocation "${f}"; then
+        if patch_caddyfile_luxustay "${f}"; then
           PATCHED_RECORDS+=("${f}|${LAST_CADDY_BACKUP}|${LAST_CADDY_MODE}")
-          echo "✔ Patched geolocation=(self) in ${f} (backup: ${LAST_CADDY_BACKUP})"
+          echo "✔ Patched luxustay.duckdns.org Caddy rules (geolocation + 403 /metrics,/swagger) in ${f} (backup: ${LAST_CADDY_BACKUP})"
         fi
       fi
     done
@@ -363,7 +394,7 @@ fi
 if [ -f /etc/caddy/Caddyfile ] || sudo test -f /etc/caddy/Caddyfile 2>/dev/null; then
   CADDY_HANDLED=1
   echo "✔ Found host Caddyfile: /etc/caddy/Caddyfile"
-  if patch_caddyfile_geolocation "/etc/caddy/Caddyfile"; then
+  if patch_caddyfile_luxustay "/etc/caddy/Caddyfile"; then
     HOST_CADDY_BACKUP="${LAST_CADDY_BACKUP}"
     HOST_CADDY_MODE="${LAST_CADDY_MODE}"
     if command -v caddy >/dev/null 2>&1; then
@@ -375,10 +406,10 @@ if [ -f /etc/caddy/Caddyfile ] || sudo test -f /etc/caddy/Caddyfile 2>/dev/null;
     fi
     if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet caddy 2>/dev/null; then
       run_privileged systemctl reload caddy
-      echo "✔ Patched geolocation=(self) in /etc/caddy/Caddyfile and reloaded systemd caddy."
+      echo "✔ Patched luxustay.duckdns.org Caddy rules in /etc/caddy/Caddyfile and reloaded systemd caddy."
     elif command -v caddy >/dev/null 2>&1; then
       run_privileged caddy reload --config /etc/caddy/Caddyfile
-      echo "✔ Patched geolocation=(self) in /etc/caddy/Caddyfile and reloaded host caddy."
+      echo "✔ Patched luxustay.duckdns.org Caddy rules in /etc/caddy/Caddyfile and reloaded host caddy."
     fi
   fi
 fi
@@ -440,4 +471,13 @@ else
   echo "⚠️ Could not parse a property ID for live VietQR smoke probe."
 fi
 
-echo "✅ Hotel SaaS Platform deployment verified (/health & /health/ready == 200, VietQR & geolocation verified)!"
+METRICS_ROOT_CODE="$(curl -sk -o /dev/null -w "%{http_code}" https://luxustay.duckdns.org/metrics || echo "000")"
+SWAGGER_ROOT_CODE="$(curl -sk -o /dev/null -w "%{http_code}" https://luxustay.duckdns.org/swagger || echo "000")"
+echo "✔ Live internal block check: /metrics=${METRICS_ROOT_CODE}, /swagger=${SWAGGER_ROOT_CODE}"
+if [ "${METRICS_ROOT_CODE}" != "403" ] || [ "${SWAGGER_ROOT_CODE}" != "403" ]; then
+  echo "❌ Live /metrics or /swagger did not return HTTP 403 (got metrics=${METRICS_ROOT_CODE}, swagger=${SWAGGER_ROOT_CODE})!" >&2
+  docker ps --format '{{.Names}} ({{.Image}})' >&2 || true
+  exit 1
+fi
+
+echo "✅ Hotel SaaS Platform deployment verified (/health & /health/ready == 200, /metrics & /swagger == 403, VietQR & geolocation verified)!"

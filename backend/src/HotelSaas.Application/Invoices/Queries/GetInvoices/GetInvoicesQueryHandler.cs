@@ -60,17 +60,31 @@ public sealed class GetInvoicesQueryHandler(
                 row.Reservation.ConfirmationCode.ToUpper().Contains(term));
         }
 
-        var ordered = ledger
+        var totalCount = await ledger.CountAsync(cancellationToken);
+        var pagedRows = ledger
             .OrderByDescending(row => row.Invoice.IssuedAtUtc)
-            .ThenBy(row => row.Invoice.Id);
+            .ThenBy(row => row.Invoice.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize);
 
-        var totalCount = await ordered.CountAsync(cancellationToken);
         var items = totalCount == 0
             ? []
             : await InvoiceLedgerScope
-                .WithCollections(ordered, scope.Payments(context))
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
+                .WithCollectionRows(pagedRows, scope.Payments(context))
+                .OrderByDescending(item => item.IssuedAtUtc)
+                .ThenBy(item => item.Id)
+                .Select(item => new InvoiceListItemDto(
+                    item.Id,
+                    item.ReservationId,
+                    item.PropertyId,
+                    item.InvoiceNumber,
+                    item.GuestName,
+                    item.ConfirmationCode,
+                    item.Status,
+                    item.IssuedAtUtc,
+                    item.GrandTotal,
+                    item.PaidAmount,
+                    item.Balance))
                 .ToListAsync(cancellationToken);
 
         return new PagedResult<InvoiceListItemDto>(items, totalCount, page, pageSize);

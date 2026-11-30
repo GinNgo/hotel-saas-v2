@@ -1,0 +1,356 @@
+================================================================================
+PHAN CONG NHIEM VU VA BO PROMPT THUC THI TUAN 09 (DONG BO W8, GUESTPROFILE / CASHIERSHIFT / SMARTLOCK, SONG NGU VI/EN, CHART.JS & AI PRICING, K6 STAGING & PLAYWRIGHT W9)
+DE TAI 578: HOTEL SAAS PLATFORM V2 (.NET 10 + ANGULAR 22 + POSTGRESQL 17)
+Truong DH Su pham Ky thuat TP.HCM (HCMUTE) - Khoa CNTT - Bo mon CNPM
+GVHD: ThS. Huynh Xuan Phung (phunghx@hcmute.edu.vn)
+Moi truong Staging: https://luxustay.duckdns.org/
+Baseline Git co so: develop @ 62dbd29 (DA MERGE Tan W8 965439e, 0 conflicts) | origin/main @ d0738a5 (PR #41 & PR #42 DA MERGE)
+================================================================================
+
+LUU Y BAT BUOC TRUOC KHI BAT DAU TUAN 09:
+--------------------------------------------------------------------------------
+1. BUOC 0 (NHOM TRUONG AN HOAN TAT TRUOC KHI NGUYEN VA TAN CAT NHANH):
+   - Nhanh develop @ 62dbd29 DA MERGE xong PR #41, PR #42 va nhanh Tan Tuan 08
+     (965439e, 0 xung dot; pass 994/994 backend tests & 849/849 frontend tests).
+   - Phan Buoc 0 con lai cho Nhom truong An truoc khi ca nhom re nhanh Buoc 1:
+     (a) Dong bo develop -> main khi can len Staging; cau hinh GEMINI_API_KEY that
+         trong /opt/hotel-saas/.env tren VPS Staging de chay modelUsed="gemini-2.5-flash"
+         (KHONG commit secret vao Git), va an cac co so du lieu test k6 cu
+         (K6 SignalR Branch*, K6 VNPay Hotel*).
+     (b) Tao 4 Entity (GuestProfile, CashierShift, SmartLockDevice,
+         SmartLockAccessLog), cap nhat IApplicationDbContext/ApplicationDbContext,
+         tao 1 EF Migration duy nhat AddGuestProfileCashierShiftAndSmartLock, va tao
+         bo khung core/i18n/ (co san khung rong catalog-reports.{vi,en}.ts cho
+         Nguyen va operations.{vi,en}.ts cho Tan) roi merge PR Buoc 0 vao develop.
+
+2. KHONG LAM LAI CAC PHAN DA HOAN THANH TAI TUAN 08 (KHONG DUOC CODE LAI):
+   - PR #41 (An): BR-SEC03 lockout (20261128191212_AddUserLockoutFields),
+     PlatformLegalOptions, AuditLogsController RBAC, authGuard /booking/profile,
+     CI CVE scan + thu hep .gitleaks.toml, Gemini 2.5 Flash 3-Stage Grounding,
+     Clickable Room Cards, AiSmartSearchBar, don proxy 3099 & ai-chat-handler.js.
+   - PR #42 (An + GAP-05): InvoicesController, Application/Invoices/**, SQL
+     GetRevenueSummaryQueryHandler, GET /api/reports/ai-summary,
+     InvoiceLedgerComponent, SePay minimum 2.000 VND (OverrideAmountVnd),
+     SendInvoiceEmailAsync PDF + POST /api/invoices/send-email, Global A4 Print
+     Preview Modal (<app-invoice-print-modal>) tren 5 man hinh.
+   - Nhanh Tan W8 (965439e, merge o Buoc 0): Playwright E2E 10 luong cot loi,
+     housekeeping.page.ts SignalR push, RbacPermissionMatrixE2ETests.cs (746 dong),
+     Guest CRM khong SDT + VIP/Blacklist JSON, InvoiceLedgerScope SQL fix.
+
+3. QUY TAC ZERO-CONFLICT & BAO MAT SECRET (TUAN 09 - BUOC 1):
+   - Sang Buoc 1 (3 nhanh song song), KHONG AI SUA Program.cs, ApplicationDbContext.cs,
+     IApplicationDbContext.cs, Domain/Entities/**, Migrations/**,
+     frontend/package.json, frontend/package-lock.json hay app.routes.ts.
+   - Moi thanh vien chi sua cap file tu dien i18n cua rieng minh:
+     * An: core.vi.ts / core.en.ts
+     * Nguyen: catalog-reports.vi.ts / catalog-reports.en.ts
+     * Tan: operations.vi.ts / operations.en.ts
+   - Moi thanh vien giu chuan 100% ChangeDetectionStrategy.OnPush va 0 kieu `any`.
+   - TUYET DOI KHONG commit plaintext API key, secret hay chuoi ket noi vao Git.
+
+QUY TRINH GIT & KIEM THU CHUNG TRUOC KHI MO PR:
+--------------------------------------------------------------------------------
+git status
+git checkout develop && git fetch origin && git pull origin develop
+git checkout -b <ten-nhanh-cua-ban>
+
+# Kiem tra chat luong truoc khi push:
+dotnet build backend/HotelSaas.slnx --verbosity minimal
+dotnet test backend/HotelSaas.slnx --no-build
+npm --prefix frontend run build
+npm --prefix frontend test -- --watch=false
+
+
+================================================================================
+PHAN 1: NGO VO TUAN AN (24TX810001 - GinNgo)
+BUOC 0 FOUNDATION (MERGE TAN W8 + MIGRATION + CORE I18N) & BUOC 1 (I18N + CI + SDD)
+================================================================================
+- Nhanh Buoc 0: chore/week9-foundation (lam truoc va merge vao develop/main)
+- Nhanh Buoc 1: feature/an-week9-i18n-ci-sdd (re tu develop sau Buoc 0)
+- File bao cao ca nhan can nop:
+  docs/reports/BAO-CAO-TUAN-9-NGO-VO-TUAN-AN-24TX810001.md (tao moi)
+
+ALLOWED FILES - BUOC 0 (Tren nhanh chore/week9-foundation, merge truoc Buoc 1; merge Tan W8 965439e DA XONG tai develop @ 62dbd29):
+- backend/src/HotelSaas.Domain/Entities/{GuestProfile,CashierShift,SmartLockDevice,SmartLockAccessLog}.cs (tao moi)
+- backend/src/HotelSaas.Application/Common/Interfaces/IApplicationDbContext.cs
+- backend/src/HotelSaas.Infrastructure/Persistence/ApplicationDbContext.cs
+- backend/src/HotelSaas.Infrastructure/Persistence/Configurations/{GuestProfile,CashierShift,SmartLockDevice,SmartLockAccessLog}Configuration.cs (tao moi)
+- backend/src/HotelSaas.Infrastructure/Migrations/** (1 migration: AddGuestProfileCashierShiftAndSmartLock)
+- frontend/src/app/core/i18n/{i18n.types.ts,i18n.service.ts,translate.pipe.ts,index.ts,core.vi.ts,core.en.ts,catalog-reports.vi.ts,catalog-reports.en.ts,operations.vi.ts,operations.en.ts} (tao moi)
+
+ALLOWED FILES - BUOC 1 (Tren nhanh feature/an-week9-i18n-ci-sdd, 0% giao nhau voi Nguyen/Tan):
+- .github/workflows/**
+- frontend/src/styles.css
+- frontend/src/app/core/i18n/core.vi.ts
+- frontend/src/app/core/i18n/core.en.ts
+- frontend/src/app/core/i18n/i18n.service.spec.ts (tao moi)
+- frontend/src/app/shared/components/language-switcher/** (tao moi)
+- frontend/src/app/shared/components/page-header/**
+- frontend/src/app/shared/components/status-badge/**
+- frontend/src/app/layouts/**
+- frontend/src/app/features/auth/**
+- frontend/src/app/features/platform-users/**
+- frontend/src/app/features/platform-tenants/**
+- frontend/src/app/features/audit-logs/**
+- frontend/src/app/features/ops-readiness/**
+- frontend/src/app/features/admin-banners/**
+- frontend/src/app/features/admin-contracts/**
+- frontend/src/app/features/admin-plans/**
+- docs/sdd/01-erd.md
+- docs/sdd/06-api-design.md
+- docs/sdd/08-deployment-diagram.md
+- docs/reports/BAO-CAO-TUAN-9-NGO-VO-TUAN-AN-24TX810001.md (tao moi)
+
+FORBIDDEN FILES - BUOC 1:
+- Khong sua Program.cs, ApplicationDbContext.cs, Migrations/**, IApplicationDbContext.cs,
+  Domain/Entities/**, core/i18n/{catalog-reports,operations}.*.ts,
+  features/{rooms,room-types,rates,promotions,reports,dashboard,payments,housekeeping,guests,reservations,public-booking}/**,
+  Application/{CashierShifts,Guests,SmartLocks,Rates,Reports,Invoices}/**,
+  Controllers/{CashierShifts,Guests,SmartLocks,Rooms,Reports,Payments}Controller.cs,
+  scripts/load-tests/**, frontend/e2e/** va moi file trong ALLOWED FILES cua Nguyen/Tan.
+
+[PROMPT COPY-PASTE CHO AN - BUOC 0 (CHAY TRUOC TREN chore/week9-foundation)]:
+--------------------------------------------------------------------------------
+Toi la Ngo Vo Tuan An (nhom truong). Hay thuc hien BUOC 0 de chot nen tang DB
+va i18n cho ca nhom truoc khi Nguyen va Tan cat nhanh Tuan 09:
+
+1. Dong bo Staging & Lam sach du lieu test k6 (Merge Tan W8 965439e DA XONG tai 62dbd29):
+   - Mo PR dong bo develop -> main khi san sang len Staging.
+   - Cau hinh GEMINI_API_KEY that trong /opt/hotel-saas/.env tren VPS Staging
+     (tuyet doi khong commit key vao Git) va xac nhan POST /api/ai/smart-search
+     tra modelUsed="gemini-2.5-flash". An cac co so test k6 cu khoi public B2C.
+
+2. Tao 4 Domain Entities + 1 EF Migration duy nhat Tuan 09:
+   - Tao GuestProfile.cs (ITenantScopedEntity: FullName, NormalizedPhone,
+     NormalizedEmail, IdNumber, IdType, Nationality, DateOfBirth, IsVip,
+     IsBlacklisted, Notes, TotalStays, TotalSpentVnd, LastStayAtUtc).
+   - Tao CashierShift.cs (ITenantScopedEntity + IPropertyScopedEntity:
+     CashierUserId, CashierName, ShiftCode, OpenedAtUtc, ClosedAtUtc,
+     OpeningFloatVnd, ExpectedCashVnd, ActualCountedCashVnd, VarianceVnd,
+     CashRevenueVnd, TransferRevenueVnd, RefundPayoutVnd, Status, HandoverNotes).
+   - Tao SmartLockDevice.cs va SmartLockAccessLog.cs (ITenantScopedEntity +
+     IPropertyScopedEntity; log chi luu MaskedPin nhu "**1234", khong plaintext).
+   - Them Fluent configurations + Global Query Filters trong ApplicationDbContext.cs
+     & IApplicationDbContext.cs; tao 1 migration AddGuestProfileCashierShiftAndSmartLock.
+
+3. Tao bo khung frontend/src/app/core/i18n/:
+   - Tao i18n.types.ts, i18n.service.ts (Angular Signals + localStorage
+     hotelsaas_locale), translate.pipe.ts (pipe | t), core.{vi,en}.ts,
+     va tao san khung rong catalog-reports.{vi,en}.ts (cho Nguyen) +
+     operations.{vi,en}.ts (cho Tan) gop san trong core/i18n/index.ts.
+   - Merge PR Buoc 0 vao develop de Nguyen va Tan bat dau Buoc 1.
+--------------------------------------------------------------------------------
+
+[PROMPT COPY-PASTE CHO AN - BUOC 1 (CHAY TREN feature/an-week9-i18n-ci-sdd)]:
+--------------------------------------------------------------------------------
+Toi la Ngo Vo Tuan An (nhanh feature/an-week9-i18n-ci-sdd, cat tu develop sau
+Buoc 0). Hay thuc hien cac nhiem vu sau va CHI SUA CAC FILE TRONG ALLOWED FILES - BUOC 1:
+
+1. Hoan thien Song ngu VI/EN cho Core, Layouts, Auth & Platform Admin:
+   - Bo sung day du key dich vao core.vi.ts va core.en.ts; tao component
+     <app-language-switcher> trong shared/components/language-switcher/ (OnPush)
+     va gan len header trong layouts/** (PMS & B2C).
+   - Dich toan bo layouts/**, features/auth/**, platform-users/**, platform-tenants/**,
+     audit-logs/**, ops-readiness/**, admin-{banners,contracts,plans}/**.
+   - Viet i18n.service.spec.ts kiem tra doi language vi<->en, tham so dong va
+     100% key parity giua VI va EN cho ca 3 module tu dien.
+
+2. CI Playwright Gate & Dark/Light CSS Tokens:
+   - Them job/workflow chay Playwright E2E (.github/workflows/**) co luu HTML
+     report/trace artifact khi fail.
+   - Ra soat CSS tokens Dark/Light mode trong frontend/src/styles.css va
+     shared/components/{page-header,status-badge}/** dam bao du do tuong phan.
+
+3. Dong bo SDD voi Code Thuc te & Ghi Bao cao Ca nhan:
+   - Cap nhat docs/sdd/{01-erd,06-api-design,08-deployment-diagram}.md khop
+     toan bo 38 Entities va 31+ WebApi Controllers hien hanh.
+   - Chay build/test va ghi bao cao vao docs/reports/BAO-CAO-TUAN-9-NGO-VO-TUAN-AN-24TX810001.md:
+     * dotnet build backend/HotelSaas.slnx --verbosity minimal
+     * dotnet test backend/HotelSaas.slnx --no-build --filter "FullyQualifiedName~Migration|FullyQualifiedName~Audit|FullyQualifiedName~Auth"
+     * npm --prefix frontend run build
+     * npm --prefix frontend test -- --watch=false --include="src/app/core/i18n/**/*.spec.ts" --include="src/app/features/{auth,audit-logs,platform-users,platform-tenants,ops-readiness}/**/*.spec.ts"
+--------------------------------------------------------------------------------
+
+
+================================================================================
+PHAN 2: NGUYEN KHOI NGUYEN (24TX810011 - khoinguyen1310)
+K6 STAGING LOAD/STRESS, CHART.JS, AI DYNAMIC PRICING UI, WCAG AA & CATALOG I18N
+================================================================================
+- Nhanh Git: feature/nguyen-week9-k6-staging-charts-a11y
+  (CAT TU develop SAU KHI AN HOAN TAT BUOC 0)
+- File bao cao ca nhan can nop:
+  docs/reports/BAO-CAO-TUAN-9-NGUYEN-KHOI-NGUYEN-24TX810011.md (tao moi)
+
+ALLOWED FILES (Chi duoc phep sua/tao cac file nay):
+- scripts/load-tests/** (bao gom tao moi public-search.k6.js)
+- docs/reports/load-tests/**
+- frontend/src/app/core/i18n/catalog-reports.vi.ts
+- frontend/src/app/core/i18n/catalog-reports.en.ts
+- frontend/src/app/shared/components/revenue-charts/** (tao moi)
+- frontend/src/app/core/models/rate.model.ts
+- frontend/src/app/core/services/rate.service.ts
+- frontend/src/app/core/services/rate.service.spec.ts
+- frontend/src/app/core/models/report.model.ts
+- frontend/src/app/core/services/report.service.ts
+- frontend/src/app/features/reports/**
+- frontend/src/app/features/dashboard/**
+- frontend/src/app/features/rates/**
+- frontend/src/app/features/room-types/**
+- frontend/src/app/features/promotions/**
+- docs/reports/BAO-CAO-TUAN-9-NGUYEN-KHOI-NGUYEN-24TX810011.md (tao moi)
+
+FORBIDDEN FILES:
+- Khong sua Program.cs, ApplicationDbContext.cs, Migrations/**, IApplicationDbContext.cs,
+  Domain/Entities/**, .github/workflows/**, frontend/package.json,
+  frontend/package-lock.json, frontend/src/styles.css, frontend/playwright.config.ts,
+  frontend/e2e/**, core/i18n/{core,operations}.*.ts,
+  features/{auth,platform-*,audit-logs,ops-readiness,admin-*,rooms,payments,housekeeping,guests,reservations,public-booking}/**,
+  backend/src/HotelSaas.WebApi/Controllers/**, backend/src/HotelSaas.Application/**
+  va moi file trong ALLOWED FILES cua An/Tan.
+
+[PROMPT COPY-PASTE CHO NGUYEN - CHAY TREN feature/nguyen-week9-k6-staging-charts-a11y]:
+--------------------------------------------------------------------------------
+Toi la Nguyen Khoi Nguyen (nhanh feature/nguyen-week9-k6-staging-charts-a11y,
+cat tu origin/develop SAU KHI An da merge Buoc 0). Hay thuc hien cac nhiem vu
+sau va CHI SUA CAC FILE TRONG ALLOWED FILES (khong cai them npm package,
+giu 100% OnPush va 0 `any`):
+
+1. Hoan thanh public-search.k6.js & Chay k6 Load/Stress len Staging + Nghiem thu PDF QR / Email / VietQR 2k:
+   - Tao scripts/load-tests/public-search.k6.js kiem thu 34 tinh (/api/locations/provinces,
+     /api/public/properties, /api/ai/smart-search) ho tro smoke/load/stress, cap nhat
+     run-load-tests.sh & run-load-tests.ps1.
+   - Chay that TEST_TIER=load (50 VUs) va TEST_TIER=stress (100 VUs) nham vao
+     https://luxustay.duckdns.org/; xuat JSON da che token & cap nhat bang doi chieu
+     Before/After trong docs/reports/load-tests/BENCHMARK-SIGNALR-VNPAY-REPORT.md.
+   - Kiem chung thuc te tren Staging: PDF hoa don QRCoder, gui Email PDF dinh kem
+     (POST /api/invoices/send-email), va giao dich VietQR 2.000 VND + doi soat
+     webhook SePay HMAC-SHA256 / Apikey; ghi bang chung vao bao cao ca nhan.
+
+2. Nang cap Chart.js cho Reports & Dashboard:
+   - Dung thu vien chart.js da co san trong package.json de tao standalone
+     component frontend/src/app/shared/components/revenue-charts/ (OnPush,
+     DestroyRef cleanup, dark/light aware, tooltip VND): bieu do Cot+Duong
+     (Doanh thu vs Occupancy %) va Doughnut (Co cau thanh toan/nguon don).
+   - Tich hop vao features/reports/** va features/dashboard/** dung 100% du lieu
+     that tu SQL GetRevenueSummary / GetGroupAnalytics; viet unit tests cho
+     revenue-charts va cap nhat reports/dashboard spec.
+
+3. Giao dien AI Goi y Gia dong 1 cham (Dynamic Pricing UI):
+   - Ket noi rate.service.ts & rate.model.ts toi 2 endpoint co san trong AiController:
+     GET /api/ai/dynamic-pricing/recommendations va POST /api/ai/dynamic-pricing/apply.
+   - Hien thi bang de xuat gia theo ngay/hang phong + % chenh lech + hop thoai
+     xac nhan ap dung 1 cham tren features/rates/**; cap nhat rate.service.spec.ts
+     va rates.page.spec.ts.
+
+4. Kiem toan WCAG 2.1 AA & Tu dien i18n Catalog/Reports:
+   - Dien day du cap khoa doi xung VI/EN trong catalog-reports.vi.ts va
+     catalog-reports.en.ts; ap dung | t cho reports, dashboard, rates, room-types,
+     promotions; kiem tra contrast >= 4.5:1, aria-label va keyboard navigation.
+   - Chay kiem tra va ghi bao cao ca nhan vao
+     docs/reports/BAO-CAO-TUAN-9-NGUYEN-KHOI-NGUYEN-24TX810011.md:
+     * npm --prefix frontend run build
+     * npm --prefix frontend test -- --watch=false --include="src/app/shared/components/revenue-charts/**/*.spec.ts" --include="src/app/core/services/rate.service.spec.ts" --include="src/app/features/{reports,dashboard,rates,room-types,promotions}/**/*.spec.ts"
+     * TEST_TIER=load BASE_URL=https://luxustay.duckdns.org bash scripts/load-tests/run-load-tests.sh
+     * TEST_TIER=stress BASE_URL=https://luxustay.duckdns.org bash scripts/load-tests/run-load-tests.sh
+--------------------------------------------------------------------------------
+
+
+================================================================================
+PHAN 3: TRAN TRONG TAN (24TX810025 - trantrongtan096)
+CASHIERSHIFT, GUESTPROFILE DB CRM, SMARTLOCKDEVICE CAP PHONG & PLAYWRIGHT W9
+================================================================================
+- Nhanh Git: feature/tan-week9-shift-guestprofile-smartlock
+  (CAT TU develop SAU KHI AN HOAN TAT BUOC 0 VA MERGE 965439e)
+- File bao cao ca nhan can nop:
+  docs/reports/BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md (tao moi)
+
+ALLOWED FILES (Chi duoc phep sua/tao cac file nay):
+- backend/src/HotelSaas.Application/CashierShifts/** (tao moi)
+- backend/src/HotelSaas.WebApi/Controllers/CashierShiftsController.cs (tao moi)
+- backend/src/HotelSaas.Application/Guests/**
+- backend/src/HotelSaas.WebApi/Controllers/GuestsController.cs
+- backend/src/HotelSaas.Application/SmartLocks/** (tao moi)
+- backend/src/HotelSaas.Application/Reservations/Commands/RegenerateSmartLockPin/**
+- backend/src/HotelSaas.Application/Reservations/Commands/RevokeSmartLockPin/**
+- backend/src/HotelSaas.WebApi/Controllers/SmartLocksController.cs (tao moi)
+- backend/tests/HotelSaas.Application.Tests/CashierShifts/** (tao moi)
+- backend/tests/HotelSaas.Application.Tests/Guest/**
+- backend/tests/HotelSaas.Application.Tests/SmartLocks/** (tao moi)
+- backend/tests/HotelSaas.WebApi.Tests/Security/**
+- frontend/src/app/core/i18n/operations.vi.ts
+- frontend/src/app/core/i18n/operations.en.ts
+- frontend/src/app/core/models/cashier-shift.model.ts (tao moi)
+- frontend/src/app/core/services/cashier-shift.service.ts (tao moi)
+- frontend/src/app/core/models/guest.model.ts
+- frontend/src/app/core/services/guest.service.ts
+- frontend/src/app/core/models/smart-lock.model.ts (tao moi)
+- frontend/src/app/core/services/smart-lock.service.ts (tao moi)
+- frontend/src/app/features/payments/**
+- frontend/src/app/features/guests/**
+- frontend/src/app/features/rooms/**
+- frontend/src/app/features/housekeeping/**
+- frontend/src/app/features/reservations/**
+- frontend/src/app/features/public-booking/**
+- frontend/e2e/week9-operations.spec.ts (tao moi)
+- frontend/e2e/support.ts
+- docs/reports/BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md (tao moi)
+
+FORBIDDEN FILES:
+- Khong sua Program.cs, ApplicationDbContext.cs, Migrations/**, IApplicationDbContext.cs,
+  Domain/Entities/**, .github/workflows/**, frontend/package.json,
+  frontend/package-lock.json, frontend/src/styles.css, frontend/playwright.config.ts,
+  core/i18n/{core,catalog-reports}.*.ts,
+  shared/components/{revenue-charts,language-switcher,page-header,status-badge}/**,
+  features/{auth,platform-*,audit-logs,ops-readiness,admin-*,reports,dashboard,rates,room-types,promotions}/**,
+  scripts/load-tests/**, docs/reports/load-tests/**, docs/sdd/**
+  va moi file trong ALLOWED FILES cua An/Nguyen.
+
+[PROMPT COPY-PASTE CHO TAN - CHAY TREN feature/tan-week9-shift-guestprofile-smartlock]:
+--------------------------------------------------------------------------------
+Toi la Tran Trong Tan (nhanh feature/tan-week9-shift-guestprofile-smartlock,
+cat tu origin/develop SAU KHI An da merge Buoc 0). Hay thuc hien cac nhiem vu
+sau va CHI SUA CAC FILE TRONG ALLOWED FILES (KHONG sua ApplicationDbContext hay
+tao EF Migration vi da co san tu Buoc 0; giu 100% OnPush va 0 `any`):
+
+1. Phan he Ca Thu ngan (CashierShift):
+   - Viet CQRS + FluentValidation trong Application/CashierShifts/ va
+     CashierShiftsController.cs ([RequirePermission("PAYMENTS", ...)]):
+     OpenCashierShiftCommand (chong mo 2 ca Open cung luc), CloseCashierShiftCommand
+     (tong hop CashRevenue/TransferRevenue/RefundPayout tu Payments, tinh
+     ExpectedCashVnd & VarianceVnd, ghi AuditLog), GetCurrentCashierShiftQuery,
+     GetCashierShiftHistoryQuery; viet unit tests trong Application.Tests/CashierShifts/.
+   - Tao cashier-shift.{model,service}.ts va tich hop panel Mo/Dong ca & doi soat
+     ket tien vao frontend/src/app/features/payments/** (kem spec).
+
+2. Nang cap Guest CRM len bang GuestProfile DB:
+   - Cap nhat Application/Guests/** va GuestsController.cs doc/ghi truc tiep tren
+     DbSet GuestProfiles (luu IdNumber CCCD/Passport, IdType, Nationality,
+     DateOfBirth, IsVip, IsBlacklisted, Notes) dong thoi giu fallback doc du lieu
+     Reservation cu chua backfill; cap nhat guest.{model,service}.ts,
+     features/guests/** va unit tests Guest/.
+
+3. Quan tri Thiet bi SmartLockDevice & AccessLog cap phong:
+   - Viet CQRS + SmartLocksController.cs ([RequirePermission("ROOMS", ...)]) cho
+     UpsertSmartLockDevice, GetSmartLockDevices, GetSmartLockAccessLogs (chi tra
+     MaskedPin, cam lo plaintext PIN) va TriggerSmartLockTest.
+   - Cap nhat RegenerateSmartLockPinCommandHandler & RevokeSmartLockPinCommandHandler
+     de tu dong ghi SmartLockAccessLog khi doi/thu hoi PIN.
+   - Tao smart-lock.{model,service}.ts, gan panel SmartLock + nhat ky vao
+     features/rooms/** (giu nguyen nut Print/Invoice Modal da co) va viet test
+     SmartLocks/.
+
+4. Playwright E2E Tuan 09 (+5 kich ban), Mobile 375px & Operations i18n:
+   - Viet frontend/e2e/week9-operations.spec.ts cho 5 kich ban: (1) Mo/Dong ca
+     thu ngan, (2) GuestProfile CCCD/VIP/Blacklist reload ben vung, (3) SmartLock
+     admin + MaskedPin log tai /rooms, (4) Modal Xem truoc In A4 + nut Gui Email
+     hoa don, (5) Viewport Mobile 375x812 khong tran ngang tren housekeeping/rooms/payments.
+   - Dien day du cap khoa doi xung VI/EN trong operations.vi.ts va operations.en.ts;
+     ap dung | t cho housekeeping, guests, payments, rooms, reservations, public-booking.
+   - Chay kiem tra va ghi bao cao ca nhan vao
+     docs/reports/BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md:
+     * dotnet build backend/HotelSaas.slnx --verbosity minimal
+     * dotnet test backend/HotelSaas.slnx --no-build --filter "FullyQualifiedName~CashierShift|FullyQualifiedName~Guest|FullyQualifiedName~SmartLock|FullyQualifiedName~RbacPermissionMatrix|FullyQualifiedName~CrossBranchSecurity"
+     * npm --prefix frontend run build
+     * npm --prefix frontend test -- --watch=false --include="src/app/features/{payments,guests,rooms,housekeeping,reservations,public-booking}/**/*.spec.ts"
+     * npx --prefix frontend playwright test frontend/e2e/week9-operations.spec.ts
+--------------------------------------------------------------------------------

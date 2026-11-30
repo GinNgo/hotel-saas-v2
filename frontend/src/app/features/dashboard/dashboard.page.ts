@@ -1541,21 +1541,20 @@ export class DashboardPage implements OnInit {
     }
 
     const propId = this.authService.activePropertyId();
-    if (
-      propId &&
-      (this.authService.hasPermission('AUDIT_LOGS', 1) ||
-        this.authService.hasPermission('SETTINGS', 1))
-    ) {
+    if (propId && this.authService.hasPermission('AUDIT_LOGS', 1)) {
       this.auditLogService
         .getAuditLogs({ propertyId: propId, page: 1, pageSize: 6 })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: res => {
+            if (this.authService.activePropertyId() !== propId) return;
             const items = res?.data?.items || [];
             this.chainAuditLogs.set(items);
           },
           error: () => {}
         });
+    } else {
+      this.chainAuditLogs.set([]);
     }
   }
 
@@ -1568,18 +1567,31 @@ export class DashboardPage implements OnInit {
   loadRoomsData(): void {
     const propId = this.authService.activePropertyId();
     if (!propId) {
+      this.propertySummary.set(null);
+      this.rooms.set([]);
       this.loading.set(false);
       return;
     }
-    this.loading.set(true);
+    const canReadDashboard = this.authService.hasPermission('DASHBOARD', 1);
+    const canReadRooms = this.authService.hasPermission('ROOMS', 1);
     this.error.set(null);
 
-    if (this.platformGovernanceService) {
+    if (!canReadDashboard && !canReadRooms) {
+      this.propertySummary.set(null);
+      this.rooms.set([]);
+      this.loading.set(false);
+      return;
+    }
+
+    this.loading.set(true);
+
+    if (this.platformGovernanceService && canReadDashboard) {
       this.platformGovernanceService
         .getDashboardSummary(propId)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: summary => {
+            if (this.authService.activePropertyId() !== propId) return;
             this.propertySummary.set(summary);
             this.totalRooms.set(summary.totalRooms);
             this.cleanRooms.set(summary.cleanRooms);
@@ -1591,36 +1603,46 @@ export class DashboardPage implements OnInit {
             this.loading.set(false);
           },
           error: () => {
+            if (this.authService.activePropertyId() !== propId) return;
             this.propertySummary.set(null);
           }
         });
+    } else {
+      this.propertySummary.set(null);
     }
 
-    this.roomService
-      .getRooms({ page: 1, pageSize: 12 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.loading.set(false);
-          const items = res.items || [];
-          this.rooms.set(items);
-          if (!this.propertySummary()) {
-            const metrics = computePropertyRoomMetrics(items);
-            this.totalRooms.set(res.totalCount ?? metrics.totalRooms);
-            this.cleanRooms.set(metrics.cleanRooms);
-            this.occupiedRooms.set(metrics.occupiedRooms);
-            this.dirtyRooms.set(metrics.dirtyRooms);
-            this.cleaningRooms.set(metrics.cleaningRooms);
-            this.oosRooms.set(metrics.oosRooms);
+    if (canReadRooms) {
+      this.roomService
+        .getRooms({ page: 1, pageSize: 12 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: res => {
+            if (this.authService.activePropertyId() !== propId) return;
+            this.loading.set(false);
+            const items = res.items || [];
+            this.rooms.set(items);
+            if (!this.propertySummary()) {
+              const metrics = computePropertyRoomMetrics(items);
+              this.totalRooms.set(res.totalCount ?? metrics.totalRooms);
+              this.cleanRooms.set(metrics.cleanRooms);
+              this.occupiedRooms.set(metrics.occupiedRooms);
+              this.dirtyRooms.set(metrics.dirtyRooms);
+              this.cleaningRooms.set(metrics.cleaningRooms);
+              this.oosRooms.set(metrics.oosRooms);
+            }
+          },
+          error: err => {
+            if (this.authService.activePropertyId() !== propId) return;
+            this.loading.set(false);
+            if (!this.propertySummary()) {
+              this.error.set(err?.error?.message || 'Không thể tải dữ liệu phòng. Vui lòng thử lại.');
+            }
           }
-        },
-        error: err => {
-          this.loading.set(false);
-          if (!this.propertySummary()) {
-            this.error.set(err?.error?.message || 'Không thể tải dữ liệu phòng. Vui lòng thử lại.');
-          }
-        }
-      });
+        });
+    } else {
+      this.rooms.set([]);
+      this.loading.set(false);
+    }
   }
 
   loadOperationalMetrics(): void {
@@ -1629,37 +1651,61 @@ export class DashboardPage implements OnInit {
       this.recentReservations.set([]);
       this.totalReservationsCount.set(0);
       this.paymentSummary.set(null);
+      this.loadingOperational.set(false);
       return;
     }
 
-    this.loadingOperational.set(true);
-    this.reservationService
-      .getReservations({ propertyId: propId, page: 1, pageSize: 6 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: res => {
-          this.recentReservations.set(res.items || []);
-          if (!this.propertySummary()) {
-            this.totalReservationsCount.set(res.totalCount ?? (res.items?.length || 0));
-          }
-          this.loadingOperational.set(false);
-        },
-        error: () => {
-          this.loadingOperational.set(false);
-        }
-      });
+    const canReadReservations = this.authService.hasPermission('RESERVATIONS', 1);
+    const canReadPayments = this.authService.hasPermission('PAYMENTS', 1);
 
-    this.paymentService
-      .getPaymentSummary(propId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: summary => {
-          this.paymentSummary.set(summary);
-        },
-        error: () => {
-          this.paymentSummary.set(null);
-        }
-      });
+    if (canReadReservations) {
+      this.loadingOperational.set(true);
+      this.reservationService
+        .getReservations({ propertyId: propId, page: 1, pageSize: 6 })
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: res => {
+            if (this.authService.activePropertyId() !== propId || !this.authService.hasPermission('RESERVATIONS', 1)) {
+              return;
+            }
+            this.recentReservations.set(res.items || []);
+            if (!this.propertySummary()) {
+              this.totalReservationsCount.set(res.totalCount ?? (res.items?.length || 0));
+            }
+            this.loadingOperational.set(false);
+          },
+          error: () => {
+            if (this.authService.activePropertyId() !== propId) return;
+            this.loadingOperational.set(false);
+          }
+        });
+    } else {
+      this.recentReservations.set([]);
+      if (!this.propertySummary()) {
+        this.totalReservationsCount.set(0);
+      }
+      this.loadingOperational.set(false);
+    }
+
+    if (canReadPayments) {
+      this.paymentService
+        .getPaymentSummary(propId)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: summary => {
+            if (this.authService.activePropertyId() !== propId || !this.authService.hasPermission('PAYMENTS', 1)) {
+              return;
+            }
+            this.paymentSummary.set(summary);
+          },
+          error: () => {
+            if (this.authService.activePropertyId() !== propId) return;
+            this.paymentSummary.set(null);
+          }
+        });
+    } else {
+      this.paymentSummary.set(null);
+    }
   }
 
   getStatusLabel(status: RoomStatus): string {
