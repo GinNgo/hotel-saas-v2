@@ -232,7 +232,8 @@ export class NotificationService {
     const monitorTransport = new LivePropertyMonitorTransport(
       this.http,
       (payload, options) => this.receiveRealtimeNotification(payload, options),
-      msg => this.errorMessage.set(msg)
+      msg => this.errorMessage.set(msg),
+      functionCode => this.canReadFunction(functionCode)
     );
     this.registerTransport(monitorTransport);
   }
@@ -928,13 +929,27 @@ export class NotificationService {
     if (typeof sessionStorage !== 'undefined') clearIn(sessionStorage);
   }
 
+  private canReadFunction(functionCode: string): boolean {
+    if (!this.tokenStorage) {
+      return false;
+    }
+    return this.tokenStorage.hasPermission(functionCode, 1);
+  }
+
   /**
    * Đồng bộ ngầm danh sách đơn đặt phòng và phòng cần dọn mới nhất của chi nhánh khi khởi tạo / F5
    * để đảm bảo kể cả khi mở trình duyệt mới hoặc sau khi F5, chuông thông báo vẫn hiển thị đầy đủ
    * các sự kiện quan trọng gần nhất của chi nhánh mà không bị trống rỗng.
+   * Áp dụng permission-gating fail-closed để không gửi request 403 khi tài khoản thiếu quyền đọc.
    */
   private async hydrateInitialBranchSnapshot(tenantId: string, propertyId: string): Promise<void> {
     if (!this.http || !tenantId || !propertyId) return;
+
+    const canReadReservations = this.canReadFunction('RESERVATIONS');
+    const canReadRooms = this.canReadFunction('ROOMS');
+    if (!canReadReservations && !canReadRooms) {
+      return;
+    }
 
     try {
       const resParams = new HttpParams()
@@ -946,16 +961,20 @@ export class NotificationService {
         .set('pageSize', '50');
 
       const [resResponse, roomResponse] = await Promise.all([
-        firstValueFrom(
-          this.http.get<Record<string, unknown>>(`${environment.apiUrl}/reservations`, {
-            params: resParams
-          })
-        ).catch(() => null),
-        firstValueFrom(
-          this.http.get<Record<string, unknown>>(`${environment.apiUrl}/rooms`, {
-            params: roomParams
-          })
-        ).catch(() => null)
+        canReadReservations
+          ? firstValueFrom(
+              this.http.get<Record<string, unknown>>(`${environment.apiUrl}/reservations`, {
+                params: resParams
+              })
+            ).catch(() => null)
+          : Promise.resolve(null),
+        canReadRooms
+          ? firstValueFrom(
+              this.http.get<Record<string, unknown>>(`${environment.apiUrl}/rooms`, {
+                params: roomParams
+              })
+            ).catch(() => null)
+          : Promise.resolve(null)
       ]);
 
       // Kiểm tra ngữ cảnh vẫn còn khớp sau khi await
@@ -1171,7 +1190,8 @@ export class LivePropertyMonitorTransport implements RealtimeNotificationTranspo
       payload: RealtimeNotificationContractDto,
       options?: ReceiveNotificationOptions
     ) => boolean,
-    private readonly onErrorChange?: (message: string | null) => void
+    private readonly onErrorChange?: (message: string | null) => void,
+    private readonly canReadPermission?: (functionCode: string) => boolean
   ) {}
 
   async connect(context: { tenantId: string; propertyId: string; accessToken: string }): Promise<void> {
@@ -1298,13 +1318,23 @@ export class LivePropertyMonitorTransport implements RealtimeNotificationTranspo
         .set('page', '1')
         .set('pageSize', '50');
 
+      const canReadReservations = this.canReadPermission ? this.canReadPermission('RESERVATIONS') : true;
+      const canReadRooms = this.canReadPermission ? this.canReadPermission('ROOMS') : true;
+      if (!canReadReservations && !canReadRooms) {
+        return;
+      }
+
       let resResponse: Record<string, unknown> | null = null;
       let roomResponse: Record<string, unknown> | null = null;
 
       try {
         const [res, room] = await Promise.all([
-          firstValueFrom(this.http.get<Record<string, unknown>>(`${environment.apiUrl}/reservations`, { params: resParams })),
-          firstValueFrom(this.http.get<Record<string, unknown>>(`${environment.apiUrl}/rooms`, { params: roomParams }))
+          canReadReservations
+            ? firstValueFrom(this.http.get<Record<string, unknown>>(`${environment.apiUrl}/reservations`, { params: resParams }))
+            : Promise.resolve(null),
+          canReadRooms
+            ? firstValueFrom(this.http.get<Record<string, unknown>>(`${environment.apiUrl}/rooms`, { params: roomParams }))
+            : Promise.resolve(null)
         ]);
         resResponse = res;
         roomResponse = room;
