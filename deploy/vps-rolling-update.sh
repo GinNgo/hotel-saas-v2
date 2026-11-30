@@ -111,7 +111,7 @@ patch_caddyfile_luxustay() {
     /luxustay\.duckdns\.org/ && /\{/ { in_lux=1; depth=0 }
     in_lux {
       line=$0
-      if (line ~ /@blocked_internal/ || (line ~ /\/metrics/ && line ~ /\/swagger/)) { found=1 }
+      if (line ~ /handle[[:space:]]+@blocked(_internal)?/) { found=1 }
       o=gsub(/\{/, "{", line)
       c=gsub(/\}/, "}", line)
       depth += o - c
@@ -140,13 +140,18 @@ patch_caddyfile_luxustay() {
 
   tmp="$(mktemp)"
   read_file_safe "${f}" | awk -v inject_block="${need_block}" '
-    BEGIN { in_lux=0; depth=0; injected=0 }
+    BEGIN { injected=0 }
     {
+      if (inject_block == 1 && ($0 ~ /^[[:space:]]*@blocked_internal[[:space:]]+path \/metrics/ || $0 ~ /^[[:space:]]*respond[[:space:]]+@blocked_internal[[:space:]]+403/)) {
+        next
+      }
       gsub(/[Gg][Ee][Oo][Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]=\(\)/, "geolocation=(self)")
       print $0
       if (inject_block == 1 && !injected && $0 ~ /luxustay\.duckdns\.org/ && $0 ~ /\{/) {
         print "    @blocked_internal path /metrics /metrics/* /swagger*"
-        print "    respond @blocked_internal 403"
+        print "    handle @blocked_internal {"
+        print "        respond 403"
+        print "    }"
         injected=1
       }
     }
@@ -477,6 +482,9 @@ echo "✔ Live internal block check: /metrics=${METRICS_ROOT_CODE}, /swagger=${S
 if [ "${METRICS_ROOT_CODE}" != "403" ] || [ "${SWAGGER_ROOT_CODE}" != "403" ]; then
   echo "❌ Live /metrics or /swagger did not return HTTP 403 (got metrics=${METRICS_ROOT_CODE}, swagger=${SWAGGER_ROOT_CODE})!" >&2
   docker ps --format '{{.Names}} ({{.Image}})' >&2 || true
+  if [ -n "${CADDY_CONTAINER:-}" ]; then
+    docker exec "${CADDY_CONTAINER}" caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile 2>/dev/null | grep -nE 'luxustay|metrics|swagger|respond|403|reverse_proxy' | head -n 40 >&2 || true
+  fi
   exit 1
 fi
 
