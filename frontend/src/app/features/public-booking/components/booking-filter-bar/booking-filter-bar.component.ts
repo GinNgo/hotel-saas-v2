@@ -562,6 +562,7 @@ export class BookingFilterBarComponent {
   readonly showSuggestionsDropdown = signal<boolean>(false);
   readonly isLocating = signal<boolean>(false);
   readonly userCoords = signal<{ lat: number; lng: number } | null>(null);
+  readonly gpsAccuracyMeters = signal<number | null>(null);
 
   // --- COMPUTED SIGNALS ---
   readonly nightCount = computed<number>(() => {
@@ -707,6 +708,11 @@ export class BookingFilterBarComponent {
       this.userCoords.set(
         hasCoords ? { lat: init.userLatitude!, lng: init.userLongitude! } : null
       );
+      if (!hasCoords) {
+        this.gpsAccuracyMeters.set(null);
+      } else if (init.gpsAccuracyMeters !== undefined) {
+        this.gpsAccuracyMeters.set(init.gpsAccuracyMeters ?? null);
+      }
       if (init.destinationKeyword !== undefined) {
         if (hasCoords && !init.destinationKeyword) {
           this.destinationKeyword.set(this.gpsDisplayLabel() || 'Gần vị trí của tôi');
@@ -760,6 +766,7 @@ export class BookingFilterBarComponent {
   onDestinationInput(value: string): void {
     this.activeSuggestion.set(-1);
     this.userCoords.set(null);
+    this.gpsAccuracyMeters.set(null);
     this.gpsDisplayLabel.set('');
     this.destinationKeyword.set(value);
     this.selectedProvinceCode.set(null);
@@ -770,6 +777,7 @@ export class BookingFilterBarComponent {
 
   clearDestination(): void {
     this.userCoords.set(null);
+    this.gpsAccuracyMeters.set(null);
     this.gpsDisplayLabel.set('');
     this.activeSuggestion.set(-1);
     this.destinationKeyword.set('');
@@ -851,6 +859,7 @@ export class BookingFilterBarComponent {
   selectRecentSearch(item: RecentSearchItem): void {
     this.destinationKeyword.set(item.keyword);
     this.userCoords.set(null);
+    this.gpsAccuracyMeters.set(null);
     this.gpsDisplayLabel.set('');
     this.showSuggestionsDropdown.set(false);
     const suggestionType = item.type && item.type !== 'Keyword' ? item.type : undefined;
@@ -877,6 +886,7 @@ export class BookingFilterBarComponent {
   }
 
   selectSuggestion(item: DestinationSuggestionDto): void {
+    this.gpsAccuracyMeters.set(null);
     if (item.latitude != null && item.longitude != null) {
       this.userCoords.set({ lat: item.latitude, lng: item.longitude });
     } else {
@@ -900,6 +910,7 @@ export class BookingFilterBarComponent {
     latitude?: number;
     longitude?: number;
   }): void {
+    this.gpsAccuracyMeters.set(null);
     if (spot.latitude != null && spot.longitude != null) {
       this.userCoords.set({ lat: spot.latitude, lng: spot.longitude });
     } else {
@@ -968,10 +979,12 @@ export class BookingFilterBarComponent {
     const onSuccess = (pos: GeolocationPosition): void => {
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
+      const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
       const defaultLabel = 'Gần vị trí của tôi';
 
       this.isLocating.set(false);
       this.userCoords.set({ lat, lng });
+      this.gpsAccuracyMeters.set(acc);
       this.gpsDisplayLabel.set(defaultLabel);
       this.destinationKeyword.set(defaultLabel);
       this.selectedProvinceCode.set(null);
@@ -1019,13 +1032,13 @@ export class BookingFilterBarComponent {
           navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
             enableHighAccuracy: false,
             timeout: 8000,
-            maximumAge: 300000,
+            maximumAge: 60000,
           });
           return;
         }
         onFinalError(stage1Err);
       },
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }
 
@@ -1058,6 +1071,7 @@ export class BookingFilterBarComponent {
       maxDistanceMeters: null,
       userLatitude: this.userCoords()?.lat ?? null,
       userLongitude: this.userCoords()?.lng ?? null,
+      gpsAccuracyMeters: this.gpsAccuracyMeters(),
       minPrice: null,
       maxPrice: null,
       sortBy: this.userCoords() ? 'distance_asc' : 'recommended',

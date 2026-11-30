@@ -391,7 +391,7 @@ interface TenantBrandFacet {
               </div>
             }
 
-            @if (searchFilter().userLatitude != null && searchFilter().userLongitude != null) {
+            @if (hasActiveGps()) {
               <div
                 data-testid="active-gps-banner"
                 class="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
@@ -400,13 +400,31 @@ interface TenantBrandFacet {
                   <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
                     <i class="pi pi-compass text-sm"></i>
                   </span>
-                  <div class="min-w-0">
+                  <div class="min-w-0 space-y-0.5">
                     <p class="text-xs font-bold text-indigo-950 truncate">
                       {{ activeGeoLabel() || 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn' }}
                     </p>
-                    <p class="text-[11px] text-indigo-700">
-                      Ưu tiên sắp xếp theo khoảng cách gần nhất
-                    </p>
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-700">
+                      <span>Khoảng cách đo theo đường chim bay · ưu tiên gần nhất</span>
+                      @if (gpsAccuracyMeters() !== null) {
+                        @if (gpsAccuracyMeters()! > 500) {
+                          <span
+                            data-testid="gps-accuracy-warning"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300 font-semibold"
+                          >
+                            Định vị qua Wi-Fi/IP (sai số ~±{{ (gpsAccuracyMeters()! / 1000).toFixed(1) }}km) — nên chọn trực tiếp quận/tỉnh nếu vị trí bị lệch
+                          </span>
+                        } @else if (gpsAccuracyMeters()! <= 150) {
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 font-semibold tabular-nums">
+                            GPS chính xác ~±{{ gpsAccuracyMeters() }}m
+                          </span>
+                        } @else {
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-indigo-800 border border-indigo-200 font-semibold tabular-nums">
+                            Độ chính xác ~±{{ gpsAccuracyMeters() }}m
+                          </span>
+                        }
+                      }
+                    </div>
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center gap-1.5">
@@ -433,8 +451,16 @@ interface TenantBrandFacet {
                   }
                   <button
                     type="button"
+                    (click)="locateNearbyOnMap()"
+                    [disabled]="isMapLocating()"
+                    class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {{ isMapLocating() ? 'Đang định vị...' : 'Định vị lại' }}
+                  </button>
+                  <button
+                    type="button"
                     (click)="clearGpsLocation()"
-                    class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer ml-1"
+                    class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-colors cursor-pointer"
                   >
                     Tắt định vị GPS
                   </button>
@@ -447,10 +473,21 @@ interface TenantBrandFacet {
               class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
             >
               <div class="flex flex-wrap items-center gap-3">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-bold text-slate-800 tabular-nums">
-                    {{ totalResultCount() }} cơ sở lưu trú
-                  </span>
+                <div class="flex flex-wrap items-center gap-2">
+                  @if (hasStrictRadiusFilter()) {
+                    <span class="text-sm font-bold text-slate-800 tabular-nums" data-testid="strict-radius-count">
+                      {{ directFilteredProperties().length }} cơ sở lưu trú trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
+                    </span>
+                    @if (expandedNearbyProperties().length > 0) {
+                      <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
+                        +{{ expandedNearbyProperties().length }} gợi ý ngoài bán kính
+                      </span>
+                    }
+                  } @else {
+                    <span class="text-sm font-bold text-slate-800 tabular-nums">
+                      {{ totalResultCount() }} cơ sở lưu trú
+                    </span>
+                  }
                   <span class="text-xs text-slate-400">|</span>
                   <span class="text-xs text-slate-500">
                     Chế độ: <strong class="text-indigo-600">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
@@ -545,10 +582,43 @@ interface TenantBrandFacet {
                 </button>
               </div>
             } @else {
-              @if (viewMode() === 'list') {
-                <!-- DANH SÁCH THẺ KHÁCH SẠN (CARDS) -->
-                <div class="space-y-4">
-                  @for (property of paginatedProperties(); track property.propertyId) {
+              <ng-template #strictRadiusNoticeTemplate>
+                @if (hasStrictRadiusFilter() && directFilteredProperties().length === 0) {
+                  <div
+                    data-testid="strict-radius-empty-notice"
+                    class="rounded-2xl bg-amber-50/90 border border-amber-200 p-4 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div class="space-y-0.5">
+                      <p class="text-xs font-bold text-amber-950">
+                        Không có cơ sở lưu trú nào trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
+                      </p>
+                      <p class="text-[11px] text-amber-800">
+                        Bạn có thể nới rộng bán kính tìm kiếm hoặc xem các gợi ý lân cận gần nhất bên dưới.
+                      </p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      @if (maxDistanceMeters()! < 10000) {
+                        <button
+                          type="button"
+                          (click)="setMaxDistance(10000)"
+                          class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-bold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition-colors"
+                        >
+                          Mở rộng &lt; 10km
+                        </button>
+                      }
+                      <button
+                        type="button"
+                        (click)="setMaxDistance(null)"
+                        class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 cursor-pointer transition-colors"
+                      >
+                        Xem tất cả quanh đây
+                      </button>
+                    </div>
+                  </div>
+                }
+              </ng-template>
+
+              <ng-template #propertyListCard let-property>
                     <article
                       class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md hover:border-indigo-200 transition-all flex flex-col md:flex-row group"
                     >
@@ -642,7 +712,7 @@ interface TenantBrandFacet {
                             @if (property.isExpandedNearbySuggestion) {
                               <span
                                 data-testid="expanded-nearby-badge"
-                                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200"
+                                class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200"
                               >
                                 Gợi ý mở rộng lân cận
                               </span>
@@ -707,6 +777,36 @@ interface TenantBrandFacet {
                         </div>
                       </div>
                     </article>
+              </ng-template>
+
+              @if (viewMode() === 'list') {
+                <!-- DANH SÁCH THẺ KHÁCH SẠN (CARDS) -->
+                <div class="space-y-4">
+                  <ng-container *ngTemplateOutlet="strictRadiusNoticeTemplate" />
+
+                  @for (property of directPaginatedProperties(); track property.propertyId) {
+                    <ng-container *ngTemplateOutlet="propertyListCard; context: { $implicit: property }" />
+                  }
+
+                  @if (expandedPaginatedProperties().length > 0) {
+                    <div
+                      data-testid="expanded-nearby-section-header"
+                      class="pt-2 pb-1 flex items-center gap-2 text-xs font-bold text-amber-900"
+                    >
+                      <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 inline-flex items-center gap-1.5">
+                        <i class="pi pi-compass text-amber-700"></i>
+                        @if (hasStrictRadiusFilter()) {
+                          <span>Gợi ý gần nhất ngoài bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }} cơ sở)</span>
+                        } @else {
+                          <span>Gợi ý lân cận gần nhất ({{ expandedNearbyProperties().length }} cơ sở)</span>
+                        }
+                      </span>
+                      <div class="flex-1 h-px bg-amber-200/70"></div>
+                    </div>
+
+                    @for (property of expandedPaginatedProperties(); track property.propertyId) {
+                      <ng-container *ngTemplateOutlet="propertyListCard; context: { $implicit: property }" />
+                    }
                   }
                 </div>
 
@@ -730,7 +830,7 @@ interface TenantBrandFacet {
                 >
                   <!-- Cột danh sách cơ sở cuộn (5 cols) -->
                   <div class="lg:col-span-5 min-w-0 space-y-3 max-h-[700px] overflow-y-auto pr-1">
-                    @for (property of filteredProperties(); track property.propertyId) {
+                    <ng-template #propertyMapCard let-property>
                       <button
                         type="button"
                         (click)="selectPropertyForMap(property)"
@@ -805,6 +905,33 @@ interface TenantBrandFacet {
                           </div>
                         </div>
                       </button>
+                    </ng-template>
+
+                    <ng-container *ngTemplateOutlet="strictRadiusNoticeTemplate" />
+
+                    @for (property of directFilteredProperties(); track property.propertyId) {
+                      <ng-container *ngTemplateOutlet="propertyMapCard; context: { $implicit: property }" />
+                    }
+
+                    @if (expandedNearbyProperties().length > 0) {
+                      <div
+                        data-testid="expanded-nearby-section-header"
+                        class="pt-1 pb-0.5 flex items-center gap-2 text-[11px] font-bold text-amber-900"
+                      >
+                        <span class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 inline-flex items-center gap-1">
+                          <i class="pi pi-compass text-amber-700 text-[10px]"></i>
+                          @if (hasStrictRadiusFilter()) {
+                            <span>Gợi ý ngoài bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }})</span>
+                          } @else {
+                            <span>Gợi ý lân cận ({{ expandedNearbyProperties().length }})</span>
+                          }
+                        </span>
+                        <div class="flex-1 h-px bg-amber-200/70"></div>
+                      </div>
+
+                      @for (property of expandedNearbyProperties(); track property.propertyId) {
+                        <ng-container *ngTemplateOutlet="propertyMapCard; context: { $implicit: property }" />
+                      }
                     }
                   </div>
 
@@ -1014,6 +1141,7 @@ export class ExploreSearchPageComponent implements OnInit {
   protected readonly aiFilterError = signal('');
   private readonly minStarRating = signal<number | null>(null);
   readonly activeGeoLabel = signal<string | null>(null);
+  readonly gpsAccuracyMeters = signal<number | null>(null);
   readonly promoCode = signal<string | null>(null);
   readonly isMapLocating = signal<boolean>(false);
   readonly mapGeoError = signal<string | null>(null);
@@ -1284,6 +1412,20 @@ export class ExploreSearchPageComponent implements OnInit {
     });
   });
 
+  readonly hasActiveGps = computed<boolean>(
+    () => this.searchFilter().userLatitude != null && this.searchFilter().userLongitude != null
+  );
+
+  readonly hasStrictRadiusFilter = computed<boolean>(() => this.maxDistanceMeters() !== null);
+
+  readonly directFilteredProperties = computed<PublicPropertyDto[]>(() =>
+    this.filteredProperties().filter((p) => !p.isExpandedNearbySuggestion)
+  );
+
+  readonly expandedNearbyProperties = computed<PublicPropertyDto[]>(() =>
+    this.filteredProperties().filter((p) => p.isExpandedNearbySuggestion === true)
+  );
+
   readonly totalResultCount = computed<number>(() => {
     const serverTotal = this.serverTotalCount();
     if (this.usedServerPagination() && serverTotal !== null) {
@@ -1303,6 +1445,18 @@ export class ExploreSearchPageComponent implements OnInit {
     const start = (this.currentPage() - 1) * this.pageSize();
     return this.filteredProperties().slice(start, start + this.pageSize());
   });
+
+  readonly directPaginatedProperties = computed<PublicPropertyDto[]>(() =>
+    this.paginatedProperties().filter((p) => !p.isExpandedNearbySuggestion)
+  );
+
+  readonly expandedPaginatedProperties = computed<PublicPropertyDto[]>(() =>
+    this.paginatedProperties().filter((p) => p.isExpandedNearbySuggestion === true)
+  );
+
+  formatRadiusLabel(meters: number): string {
+    return meters < 1000 ? `< ${meters}m` : `< ${Math.round((meters / 1000) * 10) / 10}km`;
+  }
 
   ngOnInit(): void {
     this.seedDefaultDestinationSuggestions();
@@ -1528,6 +1682,11 @@ export class ExploreSearchPageComponent implements OnInit {
 
   onFilterBarChange(filter: PublicBookingSearchFilter): void {
     const hasCoords = filter.userLatitude != null && filter.userLongitude != null;
+    if (!hasCoords) {
+      this.gpsAccuracyMeters.set(null);
+    } else if (filter.gpsAccuracyMeters !== undefined) {
+      this.gpsAccuracyMeters.set(filter.gpsAccuracyMeters ?? null);
+    }
     const nextSort: BookingSortOption = hasCoords
       ? (filter.sortBy === 'recommended' ? 'distance_asc' : filter.sortBy)
       : (this.sortBy() === 'distance_asc' ? 'recommended' : this.sortBy());
@@ -1631,6 +1790,7 @@ export class ExploreSearchPageComponent implements OnInit {
 
   clearGpsLocation(): void {
     this.activeGeoLabel.set(null);
+    this.gpsAccuracyMeters.set(null);
     this.maxDistanceMeters.set(null);
     const nextSort: BookingSortOption = this.sortBy() === 'distance_asc' ? 'recommended' : this.sortBy();
     this.sortBy.set(nextSort);
@@ -1658,6 +1818,8 @@ export class ExploreSearchPageComponent implements OnInit {
       this.isMapLocating.set(false);
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
+      const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
+      this.gpsAccuracyMeters.set(acc);
       this.sortBy.set('distance_asc');
       this.searchFilter.update((f) => ({
         ...f,
@@ -1690,13 +1852,13 @@ export class ExploreSearchPageComponent implements OnInit {
           navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
             enableHighAccuracy: false,
             timeout: 8000,
-            maximumAge: 300000,
+            maximumAge: 60000,
           });
           return;
         }
         onFinalError(stage1Err);
       },
-      { enableHighAccuracy: true, timeout: 5000, maximumAge: 60000 }
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }
 

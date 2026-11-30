@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Reflection;
 using System.Text.Json;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using HotelSaas.WebApi.Authorization;
@@ -532,7 +533,8 @@ public sealed class RbacPermissionMatrixE2ETests
         {
             var ownerAUserId = Guid.NewGuid();
             var branchAStaffId = Guid.NewGuid();
-            var nowUtc = DateTime.UtcNow;
+            var vietnamNow = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, ReservationTimeHelper.GetVietnamTimeZone());
+            var nowUtc = new DateTime(vietnamNow.Year, vietnamNow.Month, 15, 5, 0, 0, DateTimeKind.Utc);
             var invAId = Guid.NewGuid();
             var invBId = Guid.NewGuid();
             var invVoidId = Guid.NewGuid();
@@ -711,7 +713,7 @@ public sealed class RbacPermissionMatrixE2ETests
             }
 
             // 4. GET /api/invoices/ar-summary translates SQL GROUP BY on PostgreSQL and computes exact totals
-            using (var arReq = new HttpRequestMessage(HttpMethod.Get, $"/api/invoices/ar-summary?year={nowUtc.Year}&month={nowUtc.Month}"))
+            using (var arReq = new HttpRequestMessage(HttpMethod.Get, $"/api/invoices/ar-summary?year={vietnamNow.Year}&month={vietnamNow.Month}"))
             {
                 arReq.Headers.Authorization = new AuthenticationHeaderValue("Bearer", ownerHqToken);
                 using var arResp = await client.SendAsync(arReq);

@@ -482,4 +482,91 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       }
     }
   });
+
+  it('shows strict 0-in-radius count, empty notice with 1-click expand, and separate nearby section when < 1km has only expanded suggestions', () => {
+    queryParamsSubject.next({
+      userLatitude: '10.7725',
+      userLongitude: '106.6980',
+      maxDistanceMeters: '1000',
+    });
+
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const comp = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+
+    // Force properties to only contain expanded suggestions outside 1km
+    comp.properties.set([
+      {
+        ...sampleProperties[1],
+        propertyId: 'prop-far-expanded',
+        distanceMeters: 6800,
+        distanceFormatted: 'Cách 6.8km',
+        isExpandedNearbySuggestion: true,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const strictCount = el.querySelector('[data-testid="strict-radius-count"]');
+    expect(strictCount?.textContent).toContain('0 cơ sở lưu trú trong bán kính < 1km');
+
+    const emptyNotice = el.querySelector('[data-testid="strict-radius-empty-notice"]');
+    expect(emptyNotice).not.toBeNull();
+    expect(emptyNotice?.textContent).toContain('Không có cơ sở lưu trú nào trong bán kính < 1km');
+
+    const sectionHeader = el.querySelector('[data-testid="expanded-nearby-section-header"]');
+    expect(sectionHeader?.textContent).toContain('Gợi ý gần nhất ngoài bán kính < 1km (1 cơ sở)');
+
+    const expand10KmBtn = Array.from(emptyNotice!.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('10km')
+    );
+    expect(expand10KmBtn).toBeDefined();
+    expand10KmBtn!.click();
+    expect(comp.maxDistanceMeters()).toBe(10000);
+  });
+
+  it('requests fresh high-accuracy GPS (maximumAge: 0) and renders accuracy warning when browser reports Wi-Fi/IP coarse fix (>500m)', () => {
+    const originalGeolocation = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    const getCurrentPosition = vi.fn((success: PositionCallback) => {
+      success({
+        coords: {
+          latitude: 10.7725,
+          longitude: 106.698,
+          accuracy: 2400,
+        } as GeolocationCoordinates,
+        timestamp: Date.now(),
+      } as GeolocationPosition);
+    });
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition },
+    });
+
+    try {
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      comp.locateNearbyOnMap();
+      fixture.detectChanges();
+
+      expect(getCurrentPosition).toHaveBeenCalledWith(
+        expect.any(Function),
+        expect.any(Function),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      );
+      expect(comp.gpsAccuracyMeters()).toBe(2400);
+
+      const warningEl = el.querySelector('[data-testid="gps-accuracy-warning"]');
+      expect(warningEl).not.toBeNull();
+      expect(warningEl?.textContent).toContain('±2.4km');
+    } finally {
+      if (originalGeolocation) {
+        Object.defineProperty(navigator, 'geolocation', originalGeolocation);
+      } else {
+        Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
+      }
+    }
+  });
 });

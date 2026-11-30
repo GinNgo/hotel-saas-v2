@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# Hotel SaaS Platform v2 — Automated Load Test Runner (SignalR Hub & VNPay)
+# Hotel SaaS Platform v2 — Automated Load Test Runner (SignalR Hub, VNPay & Public Search)
 # ============================================================================
 set -euo pipefail
 
@@ -56,7 +56,7 @@ redact_summary_tokens() {
   mv "$tmp_file" "$summary_file"
 }
 
-echo "[1/2] Running SignalR NotificationHub WebSocket & Multi-Branch Isolation Load Test..."
+echo "[1/3] Running SignalR NotificationHub WebSocket & Multi-Branch Isolation Load Test..."
 set +e
 if [ "${K6_CMD[0]}" = docker ]; then
   K6_RUN_PREFIX=("${K6_CMD[@]}" "${K6_DOCKER_ENV_ARGS[@]}" run)
@@ -74,7 +74,7 @@ if [ "$SIGNALR_EXIT" -ne 0 ]; then
   exit "$SIGNALR_EXIT"
 fi
 
-echo "[2/2] Running VNPay Checkout & IPN Concurrency Storm Load Test..."
+echo "[2/3] Running VNPay Checkout & IPN Concurrency Storm Load Test..."
 set +e
 "${K6_RUN_PREFIX[@]}" \
   --summary-export="${REPORT_DIR}/vnpay-summary-${PROFILE}.json" \
@@ -84,6 +84,18 @@ set -e
 redact_summary_tokens "${REPORT_DIR}/vnpay-summary-${PROFILE}.json"
 if [ "$VNPAY_EXIT" -ne 0 ]; then
   exit "$VNPAY_EXIT"
+fi
+
+echo "[3/3] Running Public OTA Search (34 provinces) Load Test..."
+set +e
+"${K6_RUN_PREFIX[@]}" \
+  --summary-export="${REPORT_DIR}/public-search-summary-${PROFILE}.json" \
+  scripts/load-tests/public-search.k6.js
+PUBLIC_SEARCH_EXIT=$?
+set -e
+redact_summary_tokens "${REPORT_DIR}/public-search-summary-${PROFILE}.json"
+if [ "$PUBLIC_SEARCH_EXIT" -ne 0 ]; then
+  exit "$PUBLIC_SEARCH_EXIT"
 fi
 
 echo "Load test suite completed. Reports saved to ${REPORT_DIR}/"
