@@ -13,13 +13,6 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
       <!-- Header Section with Title, Slogan & Region Filter Tabs -->
       <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4 border-b border-slate-200/80 pb-4">
         <div>
-          <div class="flex items-center gap-2 mb-1.5">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-slate-100 text-slate-700 border border-slate-200">
-              <i class="pi pi-compass text-[10px] text-[var(--brand-primary)]"></i>
-              Bản Đồ Nghỉ Dưỡng Việt Nam
-            </span>
-            <span class="text-xs text-slate-500 font-medium">34 Tỉnh Thành Trọng Điểm</span>
-          </div>
           <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight font-display">
             Khám Phá Địa Danh &amp; Resort Nghỉ Dưỡng
           </h2>

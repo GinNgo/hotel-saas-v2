@@ -22,6 +22,8 @@ import {
   formatDedupedAddress,
   formatMapPriceLabel,
   getEffectiveDistanceMeters,
+  isSyntheticLoadTestListing,
+  normalizePublicDisplayName,
   resolvePropertyCoordinates,
   spreadApproximateCoordinate,
 } from './public-booking-display.util';
@@ -121,11 +123,26 @@ interface TenantBrandFacet {
             />
           </div>
 
-          <app-ai-smart-search-bar
-            [userLatitude]="searchFilter().userLatitude ?? null"
-            [userLongitude]="searchFilter().userLongitude ?? null"
-            (filtersApply)="onAiFiltersApply($event)"
-          />
+          <details
+            [open]="!!aiFilterError()"
+            data-testid="ai-search-disclosure"
+            class="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/70 px-4 py-2.5"
+          >
+            <summary class="flex min-h-9 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)]">
+              <span class="inline-flex items-center gap-2">
+                <i class="pi pi-sparkles text-[var(--brand-primary)]" aria-hidden="true"></i>
+                <span>Tìm nhanh bằng câu tiếng Việt với Trợ lý AI</span>
+              </span>
+              <i class="pi pi-chevron-down text-[11px] transition-transform group-open:rotate-180" aria-hidden="true"></i>
+            </summary>
+            <div class="pt-3">
+              <app-ai-smart-search-bar
+                [userLatitude]="searchFilter().userLatitude ?? null"
+                [userLongitude]="searchFilter().userLongitude ?? null"
+                (filtersApply)="onAiFiltersApply($event)"
+              />
+            </div>
+          </details>
           @if (aiFilterError(); as message) {
             <p role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ message }}</p>
           }
@@ -208,7 +225,7 @@ interface TenantBrandFacet {
                         name="tenantBrand"
                         [checked]="selectedTenantId() === null"
                         (change)="selectTenantBrand(null)"
-                        class="text-indigo-600 focus:ring-indigo-500"
+                        class="text-teal-700 focus:ring-[var(--focus-ring)]"
                       />
                       <span>Tất cả chuỗi</span>
                     </span>
@@ -222,7 +239,7 @@ interface TenantBrandFacet {
                           name="tenantBrand"
                           [checked]="selectedTenantId() === tenant.tenantId"
                           (change)="selectTenantBrand(tenant.tenantId)"
-                          class="text-indigo-600 focus:ring-indigo-500"
+                          class="text-teal-700 focus:ring-[var(--focus-ring)]"
                         />
                         <span class="truncate max-w-[140px]">{{ tenant.tenantBrandName }}</span>
                       </span>
@@ -246,7 +263,7 @@ interface TenantBrandFacet {
                         type="checkbox"
                         [checked]="isPropertyTypeSelected(type.value)"
                         (change)="togglePropertyType(type.value)"
-                        class="rounded text-indigo-600 focus:ring-indigo-500"
+                        class="rounded text-teal-700 focus:ring-[var(--focus-ring)]"
                       />
                       <span>{{ type.label }}</span>
                     </span>
@@ -360,7 +377,7 @@ interface TenantBrandFacet {
                   data-testid="sidebar-locate-gps-btn"
                   (click)="locateNearbyOnMap()"
                   [disabled]="isMapLocating()"
-                  class="mt-2.5 w-full min-h-11 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+                  class="mt-2.5 w-full min-h-11 px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'"></i>
                   <span>{{ isMapLocating() ? 'Đang định vị...' : 'Định vị GPS gần tôi' }}</span>
@@ -412,17 +429,17 @@ interface TenantBrandFacet {
             @if (hasActiveGps()) {
               <div
                 data-testid="active-gps-banner"
-                class="bg-indigo-50/90 border border-indigo-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
+                class="bg-teal-50/90 border border-teal-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
               >
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-8 h-8 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <span class="w-8 h-8 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center shrink-0">
                     <i class="pi pi-compass text-sm"></i>
                   </span>
                   <div class="min-w-0 space-y-0.5">
-                    <p class="text-xs font-bold text-indigo-950 truncate">
+                    <p class="text-xs font-bold text-teal-950 truncate">
                       {{ activeGeoLabel() || 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn' }}
                     </p>
-                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-indigo-700">
+                    <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-teal-800">
                       <span>Khoảng cách đo theo đường chim bay · ưu tiên gần nhất</span>
                       @if (gpsAccuracyMeters() !== null) {
                         @if (gpsAccuracyMeters()! > 500) {
@@ -437,7 +454,7 @@ interface TenantBrandFacet {
                             GPS chính xác ~±{{ gpsAccuracyMeters() }}m
                           </span>
                         } @else {
-                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-indigo-800 border border-indigo-200 font-semibold tabular-nums">
+                          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white text-teal-800 border border-teal-200 font-semibold tabular-nums">
                             Độ chính xác ~±{{ gpsAccuracyMeters() }}m
                           </span>
                         }
@@ -457,12 +474,12 @@ interface TenantBrandFacet {
                       type="button"
                       (click)="setMaxDistance(distOpt.value)"
                       class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer"
-                      [class.bg-indigo-600]="maxDistanceMeters() === distOpt.value"
-                      [class.text-white]="maxDistanceMeters() === distOpt.value"
-                      [class.border-indigo-600]="maxDistanceMeters() === distOpt.value"
+                      [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === distOpt.value"
+                      [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === distOpt.value"
+                      [class.border-[var(--brand-primary)]]="maxDistanceMeters() === distOpt.value"
                       [class.bg-white]="maxDistanceMeters() !== distOpt.value"
-                      [class.text-indigo-800]="maxDistanceMeters() !== distOpt.value"
-                      [class.border-indigo-200]="maxDistanceMeters() !== distOpt.value"
+                      [class.text-teal-800]="maxDistanceMeters() !== distOpt.value"
+                      [class.border-teal-200]="maxDistanceMeters() !== distOpt.value"
                     >
                       {{ distOpt.label }}
                     </button>
@@ -471,7 +488,7 @@ interface TenantBrandFacet {
                     type="button"
                     (click)="locateNearbyOnMap()"
                     [disabled]="isMapLocating()"
-                    class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-indigo-100 text-indigo-800 border border-indigo-200 transition-colors cursor-pointer disabled:opacity-50"
+                    class="min-h-11 px-3 py-1.5 rounded-lg text-[11px] font-semibold bg-white hover:bg-teal-100 text-teal-800 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
                   >
                     {{ isMapLocating() ? 'Đang định vị...' : 'Định vị lại' }}
                   </button>
@@ -496,6 +513,21 @@ interface TenantBrandFacet {
                     <span class="text-sm font-bold text-slate-800 tabular-nums" data-testid="strict-radius-count">
                       {{ directFilteredProperties().length }} cơ sở lưu trú trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
                     </span>
+                    @if (!hasActiveGps() && !searchFilter().landmarkSlug) {
+                      <span
+                        data-testid="radius-landmark-fallback-badge"
+                        class="inline-flex items-center gap-1.5 text-[11px] font-medium px-2.5 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200"
+                      >
+                        <span>Tính từ địa danh gần nhất</span>
+                        <button
+                          type="button"
+                          (click)="locateNearbyOnMap()"
+                          class="font-bold underline hover:text-teal-950 cursor-pointer"
+                        >
+                          Bật GPS của tôi
+                        </button>
+                      </span>
+                    }
                     @if (expandedNearbyProperties().length > 0) {
                       <span class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 tabular-nums">
                         +{{ expandedNearbyProperties().length }} gợi ý ngoài bán kính
@@ -508,7 +540,7 @@ interface TenantBrandFacet {
                   }
                   <span class="hidden sm:inline text-xs text-slate-400" aria-hidden="true">|</span>
                   <span class="text-xs text-slate-500">
-                    Chế độ: <strong class="text-indigo-600">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
+                    Chế độ: <strong class="text-[var(--brand-primary)]">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
                   </span>
                 </div>
 
@@ -551,7 +583,7 @@ interface TenantBrandFacet {
                   id="sortBySelect"
                   [ngModel]="sortBy()"
                   (ngModelChange)="onSortChange($event)"
-                  class="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-2xs"
+                  class="text-xs font-semibold text-slate-800 bg-white border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer shadow-2xs"
                 >
                   <option value="recommended">Gợi ý hàng đầu</option>
                   <option value="price_asc">Giá: Thấp đến Cao</option>
@@ -577,14 +609,14 @@ interface TenantBrandFacet {
                 <button
                   type="button"
                   (click)="loadPublicProperties()"
-                  class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 cursor-pointer"
+                  class="px-4 py-2 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] cursor-pointer"
                 >
                   Tải lại
                 </button>
               </div>
             } @else if (filteredProperties().length === 0) {
               <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-4">
-                <div class="w-16 h-16 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto text-2xl">
+                <div class="w-16 h-16 rounded-full bg-teal-50 text-[var(--brand-primary)] flex items-center justify-center mx-auto text-2xl">
                   <i class="pi pi-building text-2xl"></i>
                 </div>
                 <h3 class="text-base font-bold text-slate-800">Chưa tìm thấy cơ sở phù hợp</h3>
@@ -594,7 +626,7 @@ interface TenantBrandFacet {
                 <button
                   type="button"
                   (click)="resetSidebarFilters()"
-                  class="min-h-11 px-4 py-2.5 bg-indigo-600 text-white text-xs font-bold rounded-xl hover:bg-indigo-700 transition-colors cursor-pointer"
+                  class="min-h-11 px-4 py-2.5 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] transition-colors cursor-pointer"
                 >
                   Xóa bộ lọc &amp; Xem tất cả
                 </button>
@@ -638,7 +670,7 @@ interface TenantBrandFacet {
 
               <ng-template #propertyListCard let-property>
                     <article
-                      class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md hover:border-indigo-200 transition-all flex flex-col md:flex-row group"
+                      class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs hover:shadow-md hover:border-teal-200 transition-all flex flex-col md:flex-row group"
                     >
                       <!-- Ảnh đại diện -->
                       <div class="relative md:w-72 h-52 md:h-auto shrink-0 overflow-hidden bg-slate-100">
@@ -893,7 +925,7 @@ interface TenantBrandFacet {
                                 @if (property.distanceFormatted || property.distanceMeters != null) {
                                   <span
                                     data-testid="map-property-distance-badge"
-                                    class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200 tabular-nums"
+                                    class="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-teal-50 text-teal-800 border border-teal-200 tabular-nums"
                                   >
                                     <i class="pi pi-map-marker text-[9px]"></i>
                                     <span>{{ property.distanceFormatted || ('Cách ' + formatDistance(property.distanceMeters)) }}</span>
@@ -967,7 +999,7 @@ interface TenantBrandFacet {
                             type="button"
                             (click)="locateNearbyOnMap()"
                             [disabled]="isMapLocating()"
-                            class="min-h-11 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                            class="min-h-11 px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                           >
                             <i class="pi text-[10px]" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'"></i>
                             <span>{{ isMapLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
@@ -1582,7 +1614,9 @@ export class ExploreSearchPageComponent implements OnInit {
       .subscribe({
         next: ({ items, totalCount, serverPaged }) => {
           this.isLoading.set(false);
-          const mapped: PublicPropertyDto[] = (items || []).map((p) => {
+          const mapped: PublicPropertyDto[] = (items || [])
+            .filter((p) => !isSyntheticLoadTestListing(p))
+            .map((p) => {
             let price = p.dailyStartingPrice ?? p.startingPriceForSelectedMode ?? p.startingPrice ?? 0;
             if (filter.rentalType === 'Hourly') price = p.hourlyStartingPrice ?? price;
             if (filter.rentalType === 'Overnight') price = p.overnightStartingPrice ?? price;
@@ -1590,7 +1624,8 @@ export class ExploreSearchPageComponent implements OnInit {
             const resolvedThumb = resolvePropertyThumbnail(
               p.name,
               `${p.addressLine || p.address || ''} ${p.provinceName || p.city || ''} ${p.touristZoneName || ''}`,
-              p.thumbnailUrl || p.imageUrl
+              p.thumbnailUrl || p.imageUrl,
+              p.propertyType
             );
             const verifiedGallery = (p.galleryUrls ?? []).filter(
               url => typeof url === 'string' && url.trim().length > 0 && !url.toLowerCase().includes('images.unsplash.com')
@@ -1598,6 +1633,8 @@ export class ExploreSearchPageComponent implements OnInit {
 
             return {
               ...p,
+              name: normalizePublicDisplayName(p.name),
+              tenantBrandName: normalizePublicDisplayName(p.tenantBrandName),
               propertyId: p.propertyId || p.id || '',
               nearbyLandmarks: p.nearbyLandmarks ?? [],
               allowedRentalTypes: p.allowedRentalTypes ?? [],

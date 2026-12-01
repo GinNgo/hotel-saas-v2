@@ -66,7 +66,7 @@ type QuoteWithPromo = QuoteDto & {
               [ngClass]="{
                 'bg-rose-50 text-rose-600 border border-rose-100': t.type === 'error',
                 'bg-amber-50 text-amber-700 border border-amber-100': t.type === 'warning',
-                'bg-indigo-50 text-indigo-600 border border-indigo-100': t.type === 'info'
+                'bg-teal-50 text-teal-700 border border-teal-100': t.type === 'info'
               }"
             >
               <i
@@ -113,7 +113,7 @@ type QuoteWithPromo = QuoteDto & {
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <a
             routerLink="/booking"
-            class="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-indigo-600 transition-colors bg-white px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs"
+            class="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-700 transition-colors bg-white px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs"
           >
             <i class="pi pi-arrow-left text-[11px]"></i>
             <span>Quay lại danh sách chỗ nghỉ</span>
@@ -158,7 +158,7 @@ type QuoteWithPromo = QuoteDto & {
 
         @if (!booking() && loading() && (!quote() || activeRouteToken)) {
           <div role="status" class="bg-white rounded-2xl p-8 border border-slate-200 text-center flex flex-col items-center justify-center gap-3">
-            <i class="pi pi-spin pi-spinner text-2xl text-indigo-600"></i>
+            <i class="pi pi-spin pi-spinner text-2xl text-teal-700"></i>
             <p class="text-sm font-medium text-slate-600">
               {{ activeRouteToken ? 'Đang tải thông tin giữ phòng…' : 'Đang đối soát giá và tình trạng phòng thời gian thực…' }}
             </p>
@@ -210,7 +210,7 @@ type QuoteWithPromo = QuoteDto & {
                         </span>
                       }
                       @if (isHoldExtended() && !isHoldExpired()) {
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
                           <i class="pi pi-history text-[10px]"></i> Đã gia hạn (+5 phút)
                         </span>
                       }
@@ -267,7 +267,7 @@ type QuoteWithPromo = QuoteDto & {
                         }
                       </button>
                     } @else if (isHoldExtended()) {
-                      <span class="text-xs font-bold text-indigo-700 bg-white px-3 py-1.5 rounded-xl border border-indigo-200">
+                      <span class="text-xs font-bold text-teal-700 bg-white px-3 py-1.5 rounded-xl border border-teal-200">
                         <i class="pi pi-check text-[11px] mr-1"></i>Đã sử dụng 1/1 lượt gia hạn
                       </span>
                     }
@@ -292,8 +292,8 @@ type QuoteWithPromo = QuoteDto & {
             <div class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border-2 border-stone-300 space-y-2.5">
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center gap-2">
-                  <i class="pi pi-key text-indigo-600 text-xs"></i>
-                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-900/80">Mã tra cứu giữ phòng (Lookup Token)</span>
+                  <i class="pi pi-key text-teal-700 text-xs"></i>
+                  <span class="text-xs font-bold uppercase tracking-wider text-teal-900/80">Mã tra cứu giữ phòng (Lookup Token)</span>
                 </div>
                 @if (isCopied()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
@@ -303,15 +303,15 @@ type QuoteWithPromo = QuoteDto & {
               </div>
 
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div class="flex-1 min-w-0 bg-white px-3.5 py-2.5 rounded-xl border border-indigo-200 shadow-2xs">
-                  <span class="font-mono text-xs sm:text-sm font-bold text-indigo-950 break-all select-all block leading-relaxed">
+                <div class="flex-1 min-w-0 bg-white px-3.5 py-2.5 rounded-xl border border-teal-200 shadow-2xs">
+                  <span class="font-mono text-xs sm:text-sm font-bold text-teal-950 break-all select-all block leading-relaxed">
                     {{ detail.lookupToken }}
                   </span>
                 </div>
                 <button
                   type="button"
                   (click)="copyToken(detail.lookupToken)"
-                  class="min-h-11 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                  class="min-h-11 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   title="Sao chép mã tra cứu"
                   aria-label="Sao chép mã tra cứu"
                 >
@@ -337,7 +337,7 @@ type QuoteWithPromo = QuoteDto & {
               </div>
               <div class="sm:col-span-2">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Thời gian lưu trú</span>
-                <span class="text-xs sm:text-sm font-bold text-indigo-900 tabular-nums inline-flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs sm:text-sm font-bold text-teal-900 tabular-nums inline-flex items-center gap-1.5 flex-wrap">
                   <span>{{ detail.startAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
                   <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
                   <span>{{ detail.endAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
@@ -348,7 +348,7 @@ type QuoteWithPromo = QuoteDto & {
             <!-- Tổng tiền & Cọc yêu cầu -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between p-5 rounded-2xl bg-[var(--surface-card)] border-2 border-stone-300 gap-4">
               <div>
-                <div class="text-xs text-indigo-900 font-medium">Tổng tiền lưu trú dự tính</div>
+                <div class="text-xs text-teal-900 font-medium">Tổng tiền lưu trú dự tính</div>
                 <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-slate-900 tabular-nums">{{ detail.totalAmount | vndCurrency }}</div>
                 @if (detail.promoCode) {
                   <div class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold tabular-nums">
@@ -401,7 +401,7 @@ type QuoteWithPromo = QuoteDto & {
               class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border-2 border-stone-300 shadow-md space-y-6"
             >
               <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-sm">
+                <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm">
                   <i class="pi pi-user"></i>
                 </div>
                 <div>
@@ -432,7 +432,7 @@ type QuoteWithPromo = QuoteDto & {
 
                 <app-form-field #phoneField controlId="hold-phone" label="Số điện thoại nhận tin nhắn &amp; OTP giữ phòng" [required]="true" [error]="fieldError('phone', phoneControl.touched)">
                   <div
-                    class="flex rounded-xl border border-slate-300 focus-within:ring-2 focus-within:ring-indigo-500/20 focus-within:border-indigo-500 overflow-hidden bg-white"
+                    class="flex rounded-xl border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/20 focus-within:border-teal-600 overflow-hidden bg-white"
                     [class.!border-rose-300]="fieldError('phone', phoneControl.touched)"
                     [class.!bg-rose-50/20]="fieldError('phone', phoneControl.touched)"
                   >
@@ -481,7 +481,7 @@ type QuoteWithPromo = QuoteDto & {
                         type="button"
                         (click)="openPhoneVerifyModal()"
                         [disabled]="isSubmitting() || loading()"
-                        class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 transition-colors cursor-pointer disabled:opacity-50"
+                        class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
                       >
                         <i class="pi pi-mobile text-[11px] mr-1"></i>
                         <span>Xác thực SĐT (OTP)</span>
@@ -526,7 +526,7 @@ type QuoteWithPromo = QuoteDto & {
                     (ngModelChange)="specialRequests.set($event); markUserInputDirty()"
                     [disabled]="isSubmitting() || loading()"
                     placeholder="Ví dụ: Nhận phòng trễ sau 21:00, phòng tầng cao yên tĩnh, chuẩn bị thêm gối..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all resize-y"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 transition-all resize-y"
                   ></textarea>
                 </div>
               </div>
@@ -574,7 +574,7 @@ type QuoteWithPromo = QuoteDto & {
               </section>
 
               <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500 flex items-center gap-2.5">
-                <i class="pi pi-info-circle text-indigo-600 text-sm shrink-0"></i>
+                <i class="pi pi-info-circle text-teal-700 text-sm shrink-0"></i>
                 <span>Máy chủ giữ phòng tạm trong 15 phút. Phòng chỉ được xác nhận sau khi tiền cọc được ghi nhận.</span>
               </div>
 
@@ -775,7 +775,7 @@ type QuoteWithPromo = QuoteDto & {
                               [ngModel]="useLoyaltyPoints()"
                               (ngModelChange)="toggleUseLoyaltyPoints($event)"
                               [disabled]="isSubmitting() || loading()"
-                              class="w-4 h-4 rounded border-amber-400 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                              class="w-4 h-4 rounded border-amber-400 text-teal-700 focus:ring-teal-600 cursor-pointer"
                             />
                             <span>Dùng điểm thưởng thành viên</span>
                           </label>
@@ -794,7 +794,7 @@ type QuoteWithPromo = QuoteDto & {
                                 [max]="maxRedeemablePoints()"
                                 [ngModel]="effectivePointsToRedeem()"
                                 (ngModelChange)="onPointsToRedeemChange($event)"
-                                class="flex-1 accent-indigo-600 cursor-pointer"
+                                class="flex-1 accent-teal-700 cursor-pointer"
                               />
                               <input
                                 id="hold-points-input"
@@ -2055,7 +2055,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       case 'Cancelled':
         return 'bg-rose-50 text-rose-800 border-rose-200';
       default:
-        return 'bg-indigo-50 text-indigo-700 border-indigo-100';
+        return 'bg-teal-50 text-teal-700 border-teal-100';
     }
   }
 

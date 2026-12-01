@@ -23,9 +23,6 @@ export interface TravelLifestyle {
     <section class="mt-14 mb-14" aria-label="Khám phá theo phong cách nghỉ dưỡng">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
         <div>
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold uppercase tracking-wider mb-2">
-            <i class="pi pi-compass text-[var(--brand-primary)]"></i> Danh Mục Lưu Trú
-          </span>
           <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
             Khám Phá Theo Loại Hình Lưu Trú
           </h2>
@@ -102,8 +99,8 @@ export class CuratedBentoGridComponent {
       title: 'Homestay Bản Địa',
       tagline: 'Không gian lưu trú gần gũi, dễ dàng kiểm tra phòng trống và giữ chỗ trực tuyến.',
       badge: 'Homestay',
-      badgeColor: 'bg-indigo-600/90',
-      cardGradient: 'bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-900',
+      badgeColor: 'bg-teal-700/90',
+      cardGradient: 'bg-gradient-to-br from-teal-950 via-slate-900 to-teal-900',
       icon: 'pi-home',
       filterType: 'Homestay',
       destinationHint: 'Đà Lạt, Sa Pa, Hội An',

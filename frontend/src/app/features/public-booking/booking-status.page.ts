@@ -40,9 +40,9 @@ export interface StatusErrorState {
 
         <!-- 1. BREADCRUMB -->
         <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500 print:hidden">
-          <a routerLink="/booking" class="hover:text-indigo-600 transition-colors">Trang chủ</a>
+          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
           <span>/</span>
-          <a routerLink="/booking/lookup" class="hover:text-indigo-600 transition-colors">Tra cứu</a>
+          <a routerLink="/booking/lookup" class="hover:text-teal-700 transition-colors">Tra cứu</a>
           <span>/</span>
           <span class="text-slate-800 font-semibold truncate">Trạng thái đặt phòng</span>
         </nav>
@@ -52,7 +52,7 @@ export interface StatusErrorState {
           <section class="bg-white rounded-3xl border-2 border-stone-300 p-6 sm:p-8 shadow-md space-y-4 print:hidden">
             <div class="space-y-1">
               <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-                <i class="pi pi-ticket text-indigo-600"></i>
+                <i class="pi pi-ticket text-teal-700"></i>
                 <span>Theo dõi trạng thái đơn đặt phòng</span>
               </h1>
               <p class="text-xs text-slate-500 leading-relaxed">
@@ -73,7 +73,7 @@ export interface StatusErrorState {
                     name="searchToken"
                     (input)="clearTokenError()"
                     placeholder="Nhập mã tra cứu được cung cấp khi giữ phòng"
-                    class="flex-1 px-4 py-2.5 rounded-xl border font-mono text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white focus:outline-indigo-500 transition-all"
+                    class="flex-1 px-4 py-2.5 rounded-xl border font-mono text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white focus:outline-teal-600 transition-all"
                     [ngClass]="{ 'border-rose-300 bg-rose-50/20 ring-1 ring-rose-200': tokenError() }"
                     autocomplete="off"
                     required
@@ -81,7 +81,7 @@ export interface StatusErrorState {
                   <button
                     type="submit"
                     [disabled]="!searchToken.trim()"
-                    class="min-h-11 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-2"
+                    class="min-h-11 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 active:bg-teal-900 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-2"
                   >
                     <i class="pi pi-search text-xs"></i>
                     <span>Tra cứu ngay</span>
@@ -140,7 +140,7 @@ export interface StatusErrorState {
         <!-- LOADING INDICATOR -->
         @if (isSearching()) {
           <div role="status" class="bg-white rounded-3xl border border-slate-200 p-12 text-center shadow-xs">
-            <div class="animate-spin w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto mb-3"></div>
+            <div class="animate-spin w-8 h-8 border-4 border-teal-700 border-t-transparent rounded-full mx-auto mb-3"></div>
             <p class="text-xs font-semibold text-slate-600">Đang đối soát trạng thái đơn đặt phòng thời gian thực...</p>
           </div>
         }
@@ -235,7 +235,7 @@ export interface StatusErrorState {
                     rel="noopener noreferrer"
                     class="min-h-11 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
                   >
-                    <i class="pi pi-directions text-xs text-indigo-600"></i>
+                    <i class="pi pi-directions text-xs text-teal-700"></i>
                     <span>Chỉ đường</span>
                   </a>
                 }
@@ -284,7 +284,7 @@ export interface StatusErrorState {
                         </span>
                       }
                       @if (isHoldExtended() && !isHoldExpired()) {
-                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-100 text-teal-800 border border-teal-200">
                           <i class="pi pi-history text-[11px]"></i>
                           <span>Đã gia hạn (+5 phút)</span>
                         </span>
@@ -387,7 +387,7 @@ export interface StatusErrorState {
                             }
                           </button>
                         } @else if (isHoldExtended()) {
-                          <span class="text-xs font-bold text-indigo-700 bg-white px-3 py-1.5 rounded-xl border border-indigo-200">
+                          <span class="text-xs font-bold text-teal-700 bg-white px-3 py-1.5 rounded-xl border border-teal-200">
                             <i class="pi pi-check text-[11px] mr-1"></i>Đã sử dụng 1/1 lượt gia hạn
                           </span>
                         }
@@ -596,7 +596,7 @@ export interface StatusErrorState {
                 <div class="pt-2 flex flex-wrap items-center gap-3">
                   <a
                     routerLink="/booking"
-                    class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-2xs"
+                    class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold transition-colors shadow-2xs"
                   >
                     <i class="pi pi-search text-xs"></i>
                     <span>Tìm và đặt phòng khác</span>
@@ -751,10 +751,10 @@ export interface StatusErrorState {
                     }
 
                     @if (existing?.ownerReply) {
-                      <div class="p-4 rounded-xl bg-white border border-indigo-200/90 shadow-2xs space-y-1.5">
+                      <div class="p-4 rounded-xl bg-white border border-teal-200/90 shadow-2xs space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-                          <span class="font-bold text-indigo-900 flex items-center gap-1.5">
-                            <i class="pi pi-reply text-indigo-600"></i>
+                          <span class="font-bold text-teal-900 flex items-center gap-1.5">
+                            <i class="pi pi-reply text-teal-700"></i>
                             <span>Phản hồi từ cơ sở lưu trú</span>
                           </span>
                           @if (existing?.repliedAtUtc) {
@@ -913,7 +913,7 @@ export interface StatusErrorState {
                         [ngModel]="reviewComment()"
                         (ngModelChange)="reviewComment.set($event)"
                         placeholder="Hãy chia sẻ điều bạn ưng ý nhất hoặc góp ý chân thành để cơ sở cải thiện tốt hơn..."
-                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white focus:outline-indigo-500 transition-all resize-y"
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 bg-slate-50 focus:bg-white focus:outline-teal-600 transition-all resize-y"
                       ></textarea>
                     </div>
 
@@ -931,7 +931,7 @@ export interface StatusErrorState {
                         type="button"
                         (click)="submitGuestReview()"
                         [disabled]="reviewSubmitting()"
-                        class="min-h-[44px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer flex items-center gap-2"
+                        class="min-h-[44px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white bg-teal-700 hover:bg-teal-800 active:bg-teal-900 disabled:opacity-50 disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer flex items-center gap-2"
                       >
                         @if (reviewSubmitting()) {
                           <i class="pi pi-spin pi-spinner text-xs"></i>
@@ -949,7 +949,7 @@ export interface StatusErrorState {
 
             <!-- C. KHÓA PHÒNG ĐIỆN TỬ SMART LOCK PIN (HIỂN THỊ KHI CONFIRMED HOẶC CHECKEDIN & CÓ PIN THẬT ACTIVE - ẨN KHI CHƯA XÁC NHẬN & KHI IN) -->
             @if ((detail.status === 'Confirmed' || detail.status === 'CheckedIn') && detail.smartLockPin && detail.smartLockStatus === 'Active') {
-              <div class="mx-6 sm:mx-8 mb-6 p-6 sm:p-7 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950 text-white rounded-2xl sm:rounded-3xl border border-slate-800 shadow-inner relative overflow-hidden print:hidden">
+              <div class="mx-6 sm:mx-8 mb-6 p-6 sm:p-7 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 text-white rounded-2xl sm:rounded-3xl border border-slate-800 shadow-inner relative overflow-hidden print:hidden">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
                   <div class="space-y-2">
                     <div class="flex items-center gap-2">
@@ -1009,7 +1009,7 @@ export interface StatusErrorState {
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <span class="text-slate-500">Hình thức thuê:</span>
-                    <span class="font-bold text-indigo-700">{{ getRentalTypeLabel(detail.rentalType) }}</span>
+                    <span class="font-bold text-teal-700">{{ getRentalTypeLabel(detail.rentalType) }}</span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-slate-100">
                     <span class="text-slate-500">Nhận phòng (Check-in):</span>
@@ -1086,7 +1086,7 @@ export interface StatusErrorState {
                       </div>
                     }
 
-                    <div class="flex justify-between items-center text-indigo-700 font-black text-sm pt-2.5 border-t border-slate-100">
+                    <div class="flex justify-between items-center text-teal-700 font-black text-sm pt-2.5 border-t border-slate-100">
                       <span>Tổng còn phải thanh toán:</span>
                       <span class="font-mono text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
                     </div>
@@ -1112,7 +1112,7 @@ export interface StatusErrorState {
                         <div class="p-5 sm:p-6 rounded-3xl bg-[var(--surface-card)] border-2 border-stone-300 shadow-md space-y-5">
                           <div class="flex items-center justify-between pb-3 border-b border-slate-200">
                             <div class="flex items-center gap-2.5">
-                              <div class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-sm">
+                              <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm">
                                 <i class="pi pi-credit-card"></i>
                               </div>
                               <div>
@@ -1292,7 +1292,7 @@ export interface StatusErrorState {
                   <button
                     type="button"
                     (click)="openRescheduleModal()"
-                    class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-700 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
+                    class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold border border-teal-200 bg-white hover:bg-teal-50 text-teal-700 transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
                   >
                     <i class="pi pi-calendar text-xs"></i>
                     <span>Đổi lịch lưu trú</span>
@@ -1322,7 +1322,7 @@ export interface StatusErrorState {
                 @if (detail.status === 'Expired' || detail.status === 'Cancelled') {
                   <a
                     routerLink="/booking"
-                    class="min-h-11 inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white transition-colors cursor-pointer shadow-xs"
+                    class="min-h-11 inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white transition-colors cursor-pointer shadow-xs"
                   >
                     Đặt phòng khác
                   </a>
@@ -1345,7 +1345,7 @@ export interface StatusErrorState {
             <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
               <div>
                 <div class="text-[11px] font-black tracking-widest text-slate-500 uppercase">
-                  LUXESTAY — HOTEL SAAS PLATFORM
+                  LUXESTAY — XÁC NHẬN ĐẶT PHÒNG
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
                   {{ getPrintDocumentTitle(detail.status) }}
@@ -1637,7 +1637,7 @@ export interface StatusErrorState {
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-slate-700">
                   <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200/80 shadow-2xs">
-                    <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                    <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0">
                       <i class="pi pi-sign-in text-sm"></i>
                     </div>
                     <div class="min-w-0">
@@ -1713,7 +1713,7 @@ export interface StatusErrorState {
                     <span class="font-mono font-bold text-rose-700">{{ prev.cancellationFee | vndCurrency }}</span>
                   </div>
                   @if (prev.pointsRefundable > 0) {
-                    <div class="flex justify-between items-center text-indigo-700">
+                    <div class="flex justify-between items-center text-teal-700">
                       <span>Điểm Loyalty hoàn lại:</span>
                       <span class="font-mono font-bold">+{{ prev.pointsRefundable | number:'1.0-0' }} điểm</span>
                     </div>
@@ -1838,9 +1838,9 @@ export interface StatusErrorState {
         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs animate-in fade-in duration-150 print:hidden"
       >
         <div class="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-lg w-full overflow-hidden flex flex-col max-h-[90vh]">
-          <div class="p-5 sm:p-6 bg-indigo-50/60 border-b border-indigo-100 flex items-center justify-between gap-3">
+          <div class="p-5 sm:p-6 bg-teal-50/60 border-b border-teal-100 flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0">
+              <div class="w-10 h-10 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0">
                 <i class="pi pi-calendar text-base"></i>
               </div>
               <div>
@@ -1929,7 +1929,7 @@ export interface StatusErrorState {
                 [(ngModel)]="rescheduleReason"
                 name="rescheduleReason"
                 placeholder="Ví dụ: Thay đổi lịch trình công tác, dời chuyến bay..."
-                class="w-full p-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-indigo-500"
+                class="w-full p-3 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 focus:outline-none focus:border-teal-600"
               ></textarea>
             </div>
 
@@ -1958,7 +1958,7 @@ export interface StatusErrorState {
               type="button"
               (click)="submitReschedule()"
               [disabled]="isRescheduling()"
-              class="min-h-[44px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+              class="min-h-[44px] px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
             >
               @if (isRescheduling()) {
                 <i class="pi pi-spin pi-spinner text-xs"></i>

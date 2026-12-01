@@ -82,7 +82,7 @@ export interface RecentSearchItem {
         class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100"
       >
         <div
-          class="inline-flex flex-wrap gap-1.5 p-1.5 bg-slate-100 rounded-xl w-full sm:w-auto"
+          class="grid grid-cols-3 sm:inline-flex gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-slate-100 rounded-xl w-full sm:w-auto"
           role="tablist"
         >
           @for (tab of rentalModeTabs; track tab.type) {
@@ -91,20 +91,20 @@ export interface RecentSearchItem {
               role="tab"
               [attr.aria-selected]="rentalType() === tab.type"
               (click)="selectRentalType(tab.type)"
-              class="min-h-11 flex items-center gap-2.5 px-4 py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer"
+              class="min-h-11 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2.5 px-2 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
               [class.bg-[var(--brand-primary)]]="rentalType() === tab.type"
               [class.text-[var(--brand-primary-fg)]]="rentalType() === tab.type"
               [class.shadow-sm]="rentalType() === tab.type"
               [class.text-slate-700]="rentalType() !== tab.type"
               [class.hover:bg-white/70]="rentalType() !== tab.type"
             >
-              <i [class]="tab.icon + ' text-base'"></i>
-              <div class="text-left">
+              <i [class]="tab.icon + ' text-sm sm:text-base shrink-0'"></i>
+              <div class="text-left min-w-0">
                   <div class="flex items-center gap-1.5">
-                  <span>{{ tab.label }}</span>
+                  <span class="truncate">{{ tab.label }}</span>
                   @if (tab.badgeText) {
                     <span
-                      class="text-[10px] uppercase px-1.5 py-0.5 rounded-full font-semibold"
+                      class="hidden md:inline-block text-[10px] uppercase px-1.5 py-0.5 rounded-full font-semibold"
                       [ngClass]="rentalType() === tab.type
                         ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]'
                         : 'bg-slate-200 text-slate-700'"
@@ -170,7 +170,7 @@ export interface RecentSearchItem {
               [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
               [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
               placeholder="Thành phố, địa danh, khách sạn…"
-              class="w-full h-11 pl-10 pr-11 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs transition-colors"
+              class="w-full h-11 pl-10 pr-11 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
             />
             @if (destinationKeyword()) {
               <button
@@ -194,7 +194,7 @@ export interface RecentSearchItem {
               @if (!destinationKeyword().trim() && recentSearches().length > 0) {
                 <div class="px-3.5 py-1.5 bg-slate-50 flex items-center justify-between text-xs">
                   <span class="font-bold flex items-center gap-1.5 text-slate-700">
-                    <i class="pi pi-history text-indigo-600"></i>
+                    <i class="pi pi-history text-[var(--brand-primary)]"></i>
                     <span>Lịch sử tìm kiếm gần đây</span>
                   </span>
                   <button
@@ -207,17 +207,17 @@ export interface RecentSearchItem {
                 </div>
                 <div class="divide-y divide-slate-100 max-h-44 overflow-y-auto">
                   @for (recent of recentSearches(); track recent.id) {
-                    <div class="w-full px-2 py-1 hover:bg-indigo-50/60 flex items-center justify-between gap-2 transition-colors group">
+                    <div class="w-full px-2 py-1 hover:bg-teal-50/60 flex items-center justify-between gap-2 transition-colors group">
                       <button
                         type="button"
                         (click)="selectRecentSearch(recent)"
                         class="flex-1 min-w-0 min-h-11 px-2 py-1.5 text-left flex items-center gap-3 cursor-pointer rounded-lg"
                       >
-                        <span class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0 text-xs">
+                        <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 text-xs">
                           <i class="pi pi-clock"></i>
                         </span>
                         <div class="truncate">
-                          <p class="text-sm font-medium text-slate-800 truncate group-hover:text-indigo-600">
+                          <p class="text-sm font-medium text-slate-800 truncate group-hover:text-[var(--brand-primary)]">
                             {{ recent.label || recent.keyword }}
                           </p>
                           @if (recent.provinceName) {
@@ -248,7 +248,7 @@ export interface RecentSearchItem {
                   <button
                     type="button"
                     (click)="showSuggestionsDropdown.set(false)"
-                    class="text-indigo-600 font-medium hover:underline"
+                    class="text-[var(--brand-primary)] font-medium hover:underline"
                   >
                     Đóng
                   </button>
@@ -261,10 +261,10 @@ export interface RecentSearchItem {
                     role="option"
                     tabindex="-1"
                     [attr.aria-selected]="activeSuggestion() === index"
-                    [class.bg-indigo-50]="activeSuggestion() === index"
+                    [class.bg-teal-50]="activeSuggestion() === index"
                     type="button"
                     (click)="selectSuggestion(item)"
-                    class="w-full px-4 py-2.5 text-left hover:bg-indigo-50/60 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                    class="w-full px-4 py-2.5 text-left hover:bg-teal-50/60 flex items-center justify-between gap-3 transition-colors cursor-pointer"
                   >
                     <div class="flex items-center gap-3 min-w-0">
                       <span
@@ -283,7 +283,7 @@ export interface RecentSearchItem {
                             <span> • {{ item.touristZoneName }}</span>
                           }
                           @if (item.distanceLabel) {
-                            <span class="text-indigo-600 font-medium">
+                            <span class="text-[var(--brand-primary)] font-medium">
                               • {{ item.distanceLabel }}
                             </span>
                           }
@@ -410,7 +410,7 @@ export interface RecentSearchItem {
               [class.bg-white]="!isPropertyTypeSelected(chip.type)"
               [class.text-slate-700]="!isPropertyTypeSelected(chip.type)"
               [class.border-slate-300]="!isPropertyTypeSelected(chip.type)"
-              [class.hover:border-indigo-400]="!isPropertyTypeSelected(chip.type)"
+              [class.hover:border-[var(--brand-primary)]]="!isPropertyTypeSelected(chip.type)"
             >
               <i [class]="chip.icon"></i>
               <span>{{ chip.label }}</span>
@@ -1136,7 +1136,7 @@ export class BookingFilterBarComponent {
       case 'Landmark':
         return 'bg-amber-100 text-amber-700';
       case 'Property':
-        return 'bg-purple-100 text-purple-700';
+        return 'bg-teal-100 text-teal-800';
     }
   }
 
@@ -1162,7 +1162,7 @@ export class BookingFilterBarComponent {
       case 'Landmark':
         return 'bg-amber-50 text-amber-800';
       case 'Property':
-        return 'bg-purple-50 text-purple-700';
+        return 'bg-teal-50 text-teal-800';
     }
   }
 

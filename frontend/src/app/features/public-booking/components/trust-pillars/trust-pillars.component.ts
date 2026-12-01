@@ -18,9 +18,6 @@ interface TrustPillar {
   template: `
     <section class="mb-14" aria-label="Nguyên tắc vận hành & Đặt phòng minh bạch">
       <div class="text-center max-w-2xl mx-auto mb-8">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold uppercase tracking-wider mb-2">
-          <i class="pi pi-shield"></i> Vận Hành Minh Bạch
-        </span>
         <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
           An Tâm Kiểm Tra Phòng Trống &amp; Báo Giá Trực Tiếp
         </h2>
@@ -57,7 +54,7 @@ interface TrustPillar {
 
             <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-1.5 text-[11px] font-semibold text-emerald-700">
               <i class="pi pi-check-circle text-xs"></i>
-              <span>Đồng bộ từ hệ thống PMS</span>
+              <span>Cập nhật trực tiếp từ cơ sở</span>
             </div>
           </div>
         }
@@ -69,8 +66,8 @@ export class TrustPillarsComponent {
   readonly pillars: TrustPillar[] = [
     {
       icon: 'pi pi-clock',
-      iconBg: 'bg-indigo-50',
-      iconColor: 'text-indigo-600',
+      iconBg: 'bg-teal-50',
+      iconColor: 'text-teal-700',
       badge: 'Giữ chỗ 15p',
       title: 'Giữ Phòng Tạm Thời Theo Thời Gian Thực',
       description: 'Giữ chỗ trong 15 phút (có thể gia hạn 1 lần thêm 5 phút) trong lúc bạn kiểm tra thông tin và hoàn tất đặt phòng.'
@@ -93,8 +90,8 @@ export class TrustPillarsComponent {
     },
     {
       icon: 'pi pi-sparkles',
-      iconBg: 'bg-purple-50',
-      iconColor: 'text-purple-600',
+      iconBg: 'bg-stone-100',
+      iconColor: 'text-stone-700',
       badge: 'Trực tuyến',
       title: 'Tra Cứu Mã Đặt Phòng & Trợ Lý AI',
       description: 'Hỗ trợ tìm kiếm chỗ nghỉ theo khu vực, khoảng cách địa danh và tra cứu chi tiết đơn đặt phòng bằng mã bảo mật.'

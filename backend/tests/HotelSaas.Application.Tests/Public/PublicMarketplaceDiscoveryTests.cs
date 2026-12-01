@@ -608,6 +608,104 @@ public sealed class PublicMarketplaceDiscoveryTests
             });
         });
     }
+
+    [Fact]
+    public async Task PublicDiscovery_ExcludesSyntheticK6LoadTestFixtures_AndNormalizesLegacyUnaccentedPropertyNames()
+    {
+        var realTenantId = Guid.NewGuid();
+        var k6SignalrTenantId = Guid.NewGuid();
+        var k6VnpayTenantId = Guid.NewGuid();
+
+        var realTenant = new Tenant
+        {
+            Id = realTenantId,
+            Code = "KSSG",
+            Name = "Khach San Sai Gon Central Luxury",
+            Slug = "khach-san-sai-gon-central-luxury",
+            Status = TenantStatus.Active
+        };
+        var k6SignalrTenant = new Tenant
+        {
+            Id = k6SignalrTenantId,
+            Code = "K6SIG",
+            Name = "K6 SignalR Chain 1794691589338-330608",
+            Slug = "k6-signalr-chain-1794691589338-330608",
+            Status = TenantStatus.Active
+        };
+        var k6VnpayTenant = new Tenant
+        {
+            Id = k6VnpayTenantId,
+            Code = "K6VNP",
+            Name = "K6 VNPay Chain 1794692010293-982306",
+            Slug = "k6-vnpay-chain-1794692010293-982306",
+            Status = TenantStatus.Active
+        };
+
+        var realProperty = new Property
+        {
+            Id = Guid.NewGuid(),
+            TenantId = realTenantId,
+            Name = "Khach San Sai Gon Central Luxury",
+            Code = "MAIN",
+            Slug = "khach-san-sai-gon-central-luxury",
+            City = "TP. Hồ Chí Minh",
+            Address = "123 Lê Lợi, Quận 1",
+            PropertyType = PropertyType.Hotel,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true
+        };
+        var k6Branch = new Property
+        {
+            Id = Guid.NewGuid(),
+            TenantId = k6SignalrTenantId,
+            Name = "K6 SignalR Branch 1 1794691589338-330608",
+            Code = "B1",
+            Slug = "k6-signalr-branch-1-1794691589338-330608",
+            City = "Hà Nội",
+            Address = "1 Test",
+            PropertyType = PropertyType.Hotel,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true
+        };
+        var k6VnpayHotel = new Property
+        {
+            Id = Guid.NewGuid(),
+            TenantId = k6VnpayTenantId,
+            Name = "K6 VNPay Hotel 1794692010293-982306",
+            Code = "V1",
+            Slug = "k6-vnpay-hotel-1794692010293-982306",
+            City = "Hà Nội",
+            Address = "1 Test",
+            PropertyType = PropertyType.Hotel,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true
+        };
+
+        var context = new MarketplaceFakeDbContext(
+            new[] { realProperty, k6Branch, k6VnpayHotel },
+            new[] { realTenant, k6SignalrTenant, k6VnpayTenant });
+
+        var propsHandler = new GetPublicPropertiesQueryHandler(context, LocationService);
+        var props = await propsHandler.Handle(new GetPublicPropertiesQuery(), CancellationToken.None);
+
+        var singleProp = Assert.Single(props);
+        Assert.Equal("Khách Sạn Sài Gòn Central Luxury", singleProp.Name);
+        Assert.Equal("Khách Sạn Sài Gòn Central Luxury", singleProp.TenantBrandName);
+
+        // Direct k6 tenant slug lookup remains supported for load-test runs when explicitly targeted
+        var targetedProps = await propsHandler.Handle(
+            new GetPublicPropertiesQuery(TenantSlug: "k6-vnpay-chain-1794692010293-982306"),
+            CancellationToken.None);
+        Assert.Single(targetedProps);
+
+        var brandsHandler = new GetPublicBrandsQueryHandler(context, LocationService);
+        var brands = await brandsHandler.Handle(new GetPublicBrandsQuery(), CancellationToken.None);
+        var singleBrand = Assert.Single(brands);
+        Assert.Equal("Khách Sạn Sài Gòn Central Luxury", singleBrand.Name);
+    }
 }
 
 internal static class PublicPropertyDtoTestExtensions

@@ -14,7 +14,7 @@ body.light-theme {
 
   /* Layer 1: Typography, Scale, Touch, Motion & Z-Index */
   --font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-  --font-display: 'Be Vietnam Pro', 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Be Vietnam Pro', 'Inter', system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
 
   --text-xs: 0.75rem;      /* 12px - Minimum label/badge */
@@ -203,6 +203,7 @@ body.dark-theme {
    LAYER 3: PERSONA SHELL OVERRIDES (marketplace / pms-ops / governance)
    ========================================================================== */
 [data-shell="marketplace"] {
+  --font-display: 'Lora', 'Be Vietnam Pro', Georgia, serif;
   --surface-canvas: #F8FAFC;
   --surface-card: #FFFFFF;
   --surface-subtle: #F1F5F9;
@@ -339,8 +340,8 @@ html, body {
 }
 .app-form-control:focus, .app-form-control:focus-visible {
   outline: none;
-  border-color: var(--brand-accent-500);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus-ring) 20%, transparent);
 }
 .app-form-control[aria-invalid="true"] {
   border-color: var(--control-invalid);
@@ -1448,6 +1449,12 @@ body.dark-theme ::-webkit-scrollbar-thumb {
   body.printing-invoice-modal #invoice-print-modal-sheet {
     max-width: none !important;
     margin: 0 !important;
+  }
+}
+
+@media (max-width: 1023px) {
+  body:has([data-testid="mobile-sticky-quote-bar"]) {
+    --ai-fab-offset: 5.5rem;
   }
 }
 

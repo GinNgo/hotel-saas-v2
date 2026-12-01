@@ -26,7 +26,7 @@ export interface LookupErrorState {
 
         <!-- 1. BREADCRUMB -->
         <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs text-slate-500 print:hidden">
-          <a routerLink="/booking" class="hover:text-indigo-600 transition-colors">Trang chủ</a>
+          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
           <span>/</span>
           <span class="text-slate-800 font-semibold">Tra cứu &amp; Quản lý Đặt phòng</span>
         </nav>
@@ -35,7 +35,7 @@ export interface LookupErrorState {
         <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-5 print:hidden">
           <div class="space-y-1.5">
             <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight flex items-center gap-2.5">
-              <i class="pi pi-search text-indigo-600 text-lg"></i>
+              <i class="pi pi-search text-teal-700 text-lg"></i>
               <span>Tra cứu &amp; Theo dõi đặt phòng</span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
@@ -56,7 +56,7 @@ export interface LookupErrorState {
                   [(ngModel)]="searchToken"
                   (input)="clearInputError()"
                   placeholder="Nhập mã tra cứu được cung cấp khi giữ phòng"
-                  class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border font-mono text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-indigo-500 transition-all"
+                  class="flex-1 px-4 py-3 rounded-2xl bg-slate-50 border font-mono text-xs sm:text-sm text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-teal-600 transition-all"
                   [ngClass]="{
                     'border-rose-300 bg-rose-50/20 ring-1 ring-rose-200': tokenError()
                   }"
@@ -67,7 +67,7 @@ export interface LookupErrorState {
                 <button
                   type="submit"
                   [disabled]="isLoading() || !searchToken.trim()"
-                  class="px-6 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer shrink-0 flex items-center justify-center gap-2 min-w-[170px]"
+                  class="px-6 py-3 rounded-2xl bg-teal-700 hover:bg-teal-800 active:bg-teal-900 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-xs sm:text-sm shadow-xs transition-all cursor-pointer shrink-0 flex items-center justify-center gap-2 min-w-[170px]"
                 >
                   @if (isLoading()) {
                     <i class="pi pi-spin pi-spinner text-xs"></i>
@@ -86,6 +86,11 @@ export interface LookupErrorState {
                   <span>{{ tokenError() }}</span>
                 </p>
               }
+              <p class="mt-2 text-xs text-slate-500">
+                Mã tra cứu được cấp ngay khi giữ phòng hoặc xác nhận đặt chỗ. Khách thành viên có thể
+                <a routerLink="/auth/login" [queryParams]="{ portal: 'guest', returnUrl: '/booking/profile' }" class="font-semibold text-[var(--brand-primary)] hover:underline">đăng nhập tài khoản</a>
+                để xem toàn bộ lịch sử đặt phòng.
+              </p>
             </div>
           </form>
 
@@ -160,7 +165,7 @@ export interface LookupErrorState {
                 <h2 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">{{ detail.propertyName }}</h2>
                 @if (detail.propertyAddress) {
                   <p class="text-xs text-slate-500 flex items-center gap-1.5">
-                    <i class="pi pi-map-marker text-indigo-600 text-xs"></i>
+                    <i class="pi pi-map-marker text-teal-700 text-xs"></i>
                     <span>{{ detail.propertyAddress }}</span>
                   </p>
                 }
@@ -175,7 +180,7 @@ export interface LookupErrorState {
                     rel="noopener noreferrer"
                     class="px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 cursor-pointer shadow-2xs transition-colors"
                   >
-                    <i class="pi pi-directions text-xs text-indigo-600"></i>
+                    <i class="pi pi-directions text-xs text-teal-700"></i>
                     <span>Chỉ đường</span>
                   </a>
                 }
@@ -185,7 +190,7 @@ export interface LookupErrorState {
                   class="px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-xs font-bold text-slate-700 flex items-center gap-2 cursor-pointer shadow-2xs transition-colors"
                   [title]="getPrintButtonLabel(detail.status)"
                 >
-                  <i class="pi pi-print text-xs text-indigo-600"></i>
+                  <i class="pi pi-print text-xs text-teal-700"></i>
                   <span>{{ getPrintButtonLabel(detail.status) }}</span>
                 </button>
               </div>
@@ -222,12 +227,12 @@ export interface LookupErrorState {
 
             <!-- C. BƯỚC TIẾP THEO THEO TRẠNG THÁI (KHU VỰC HƯỚNG DẪN DUY NHẤT - TRÁNH TRÙNG LẶP) -->
             <div class="p-6 sm:p-8 pb-0">
-              <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/60 border border-indigo-100 flex items-start gap-3">
-                <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
+              <div class="p-4 sm:p-5 rounded-2xl bg-teal-50/60 border border-teal-100 flex items-start gap-3">
+                <div class="w-8 h-8 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 mt-0.5">
                   <i class="pi pi-compass text-sm"></i>
                 </div>
                 <div class="space-y-0.5">
-                  <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-900">Bước tiếp theo</div>
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-teal-900">Bước tiếp theo</div>
                   <p class="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
                     {{ getNextStepMessage(detail.status) }}
                   </p>
@@ -255,7 +260,7 @@ export interface LookupErrorState {
                   </div>
                   <div class="flex justify-between py-1 border-b border-slate-200/50">
                     <span class="text-slate-500">Hình thức thuê:</span>
-                    <span class="font-bold text-indigo-700">{{ getRentalTypeLabel(detail.rentalType) }}</span>
+                    <span class="font-bold text-teal-700">{{ getRentalTypeLabel(detail.rentalType) }}</span>
                   </div>
                   <div class="flex justify-between py-1 border-b border-slate-200/50">
                     <span class="text-slate-500">Nhận phòng (Check-in):</span>
@@ -315,7 +320,7 @@ export interface LookupErrorState {
                     <span class="font-mono font-bold tabular-nums">{{ detail.paidAmount | vndCurrency }}</span>
                   </div>
 
-                  <div class="flex justify-between text-indigo-700 font-black text-sm pt-2.5 border-t border-slate-100">
+                  <div class="flex justify-between text-teal-700 font-black text-sm pt-2.5 border-t border-slate-100">
                     <span>Tổng còn phải thanh toán:</span>
                     <span class="font-mono text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
                   </div>
@@ -400,14 +405,14 @@ export interface LookupErrorState {
                     }
                   </div>
                 } @else {
-                  <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 border border-indigo-200/80 text-indigo-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                  <div class="p-4 sm:p-5 rounded-2xl bg-teal-50/70 border border-teal-200/80 text-teal-950 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div class="flex items-start gap-3">
-                      <div class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center shrink-0 mt-0.5">
+                      <div class="w-9 h-9 rounded-xl bg-teal-100 text-teal-700 flex items-center justify-center shrink-0 mt-0.5">
                         <i class="pi pi-star-fill text-sm"></i>
                       </div>
                       <div class="space-y-1">
-                        <p class="font-bold text-xs sm:text-sm text-indigo-950">Chia sẻ đánh giá kỳ nghỉ của bạn</p>
-                        <p class="text-xs text-indigo-900/85 leading-relaxed">
+                        <p class="font-bold text-xs sm:text-sm text-teal-950">Chia sẻ đánh giá kỳ nghỉ của bạn</p>
+                        <p class="text-xs text-teal-900/85 leading-relaxed">
                           Gửi đánh giá trực tuyến xác thực để giúp cơ sở hoàn thiện chất lượng dịch vụ.
                         </p>
                       </div>
@@ -416,7 +421,7 @@ export interface LookupErrorState {
                     <a
                       [routerLink]="['/booking/status', detail.lookupToken || detail.confirmationCode]"
                       fragment="review-section"
-                      class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white text-xs font-bold shadow-2xs transition-colors shrink-0"
+                      class="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white text-xs font-bold shadow-2xs transition-colors shrink-0"
                     >
                       <i class="pi pi-pencil text-xs"></i>
                       <span>Gửi đánh giá ngay</span>
@@ -450,7 +455,7 @@ export interface LookupErrorState {
                 <!-- Primary CTA: Xem chi tiết đặt phòng -->
                 <a
                   [routerLink]="['/booking/status', detail.lookupToken]"
-                  class="min-h-11 px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white transition-colors cursor-pointer shadow-xs inline-flex items-center gap-1.5"
+                  class="min-h-11 px-5 py-2.5 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white transition-colors cursor-pointer shadow-xs inline-flex items-center gap-1.5"
                 >
                   <span>Xem chi tiết đặt phòng</span>
                   <i class="pi pi-arrow-right text-[10px]"></i>
@@ -466,7 +471,7 @@ export interface LookupErrorState {
             <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
               <div>
                 <div class="text-[11px] font-black tracking-widest text-slate-500 uppercase">
-                  LUXESTAY — HOTEL SAAS PLATFORM
+                  LUXESTAY — XÁC NHẬN ĐẶT PHÒNG
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
                   {{ getPrintDocumentTitle(detail.status) }}

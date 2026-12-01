@@ -202,4 +202,33 @@ describe('Authoritative property availability and quote', () => {
     expect(el.querySelector('[data-testid="property-location-map"] iframe')).toBeNull();
     expect(el.textContent).toContain('Vị trí khu vực ước tính theo địa chỉ');
   });
+
+  it('surfaces stay-dirty recheck prompt after updateStay, restores room selection on checkAvailability, and renders policy badges + mobile sticky quote bar', () => {
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('[data-testid="room-policy-badges"]')?.textContent).toContain('Giữ phòng tạm thời 15 phút');
+    expect(el.querySelector('[data-testid="room-policy-badges"]')?.textContent).toContain('Xem trước phí hủy theo chính sách cơ sở');
+
+    component.selectRoom(room);
+    fixture.detectChanges();
+    const stickyBar = el.querySelector('[data-testid="mobile-sticky-quote-bar"]');
+    expect(stickyBar).not.toBeNull();
+    expect(stickyBar?.textContent).toContain('1.234.000');
+
+    component.updateStay('guests', 3);
+    fixture.detectChanges();
+    expect(component.stayDirtySinceCheck()).toBe(true);
+    expect(component.quote()).toBeNull();
+    expect(el.querySelector('[data-testid="stay-changed-recheck-notice"]')).not.toBeNull();
+    expect(stickyBar?.textContent).toContain('Lịch lưu trú vừa thay đổi');
+
+    component.checkAvailability();
+    fixture.detectChanges();
+    expect(component.stayDirtySinceCheck()).toBe(false);
+    expect(component.selectedRoom()?.roomTypeId).toBe('r');
+    expect(component.quote()?.totalAmount).toBe(1234000);
+  });
 });

@@ -60,7 +60,8 @@ public static class SeedCatalogImageBackfill
             "grand-hotel-phu-nhuan",
             "grand-hotel-sai-gon-quan-1",
             "grand-hotel-saigon-q1",
-            "saigon-star-boutique-hotel"
+            "saigon-star-boutique-hotel",
+            "khach-san-sai-gon-central-luxury"
         };
 
     private static readonly IReadOnlyDictionary<string, string> DefaultChainLogoUrls =

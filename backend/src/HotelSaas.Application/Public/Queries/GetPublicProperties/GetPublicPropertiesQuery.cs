@@ -199,6 +199,27 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .ToList();
         }
 
+        if (normalizedTenantSlug == null)
+        {
+            rawProperties = rawProperties
+                .Where(p =>
+                {
+                    if (PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email))
+                    {
+                        return false;
+                    }
+
+                    if (tenantsAvailable && activeTenants.TryGetValue(p.TenantId, out var ownerTenant) &&
+                        PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(ownerTenant.Slug, ownerTenant.Name, ownerTenant.Email))
+                    {
+                        return false;
+                    }
+
+                    return true;
+                })
+                .ToList();
+        }
+
         if (normalizedTenantSlug != null && !tenantsAvailable)
         {
             rawProperties = rawProperties
@@ -503,7 +524,14 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
     public static string? SanitizeVietnameseText(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;
-        if (!text.Contains('?')) return text;
+
+        var normalized = text.Trim();
+        if (string.Equals(normalized, "Khach San Sai Gon Central Luxury", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Khách Sạn Sài Gòn Central Luxury";
+        }
+
+        if (!normalized.Contains('?')) return text;
 
         return text
             .Replace("TP. H? Ch? Minh", "TP. Hồ Chí Minh")
@@ -551,6 +579,29 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
 internal static class PublicPropertyMappingHelper
 {
+    internal static bool IsSyntheticLoadTestFixture(string? slug, string? name, string? email = null)
+    {
+        var normalizedSlug = slug?.Trim().ToLowerInvariant() ?? string.Empty;
+        if (normalizedSlug.StartsWith("k6-signalr-", StringComparison.Ordinal) ||
+            normalizedSlug.StartsWith("k6-vnpay-", StringComparison.Ordinal) ||
+            normalizedSlug.StartsWith("k6-loadtest-", StringComparison.Ordinal) ||
+            (normalizedSlug.StartsWith("k6-", StringComparison.Ordinal) && normalizedSlug.Contains("-chain-", StringComparison.Ordinal)))
+        {
+            return true;
+        }
+
+        var normalizedName = name?.Trim() ?? string.Empty;
+        if (normalizedName.StartsWith("K6 SignalR ", StringComparison.OrdinalIgnoreCase) ||
+            normalizedName.StartsWith("K6 VNPay ", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        var normalizedEmail = email?.Trim() ?? string.Empty;
+        return normalizedEmail.StartsWith("k6.", StringComparison.OrdinalIgnoreCase) &&
+               normalizedEmail.EndsWith("@hotelsaas.local", StringComparison.OrdinalIgnoreCase);
+    }
+
     internal static async Task<(Dictionary<Guid, Tenant> ActiveTenants, HashSet<Guid> InactiveTenantIds, bool Available)> LoadTenantsMetadataAsync(
         IApplicationDbContext context,
         CancellationToken cancellationToken)
@@ -1013,7 +1064,7 @@ internal static class PublicPropertyMappingHelper
                 ? (GetPublicPropertiesQueryHandler.SanitizeVietnameseText(tenant.Name) ?? tenant.Name)
                 : (GetPublicPropertiesQueryHandler.SanitizeVietnameseText(p.Name) ?? p.Name),
             TenantSlug = tenant?.Slug ?? p.Slug,
-            Name = p.Name,
+            Name = GetPublicPropertiesQueryHandler.SanitizeVietnameseText(p.Name) ?? p.Name,
             Code = p.Code,
             Slug = p.Slug,
             Address = p.Address,

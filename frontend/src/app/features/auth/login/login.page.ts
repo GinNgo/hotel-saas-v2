@@ -357,7 +357,7 @@ export type PortalType = 'guest' | 'admin';
           <div>
             <span>Cần tra cứu nhanh đơn đặt phòng? </span>
             <a routerLink="/booking/lookup" class="font-semibold text-slate-700 hover:text-emerald-600 hover:underline">
-              Tra cứu mã giữ chỗ / SĐT
+              Tra cứu bằng mã đặt phòng
             </a>
           </div>
         } @else {

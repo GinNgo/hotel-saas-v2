@@ -414,17 +414,17 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     const allLinks = Array.from(compiled.querySelectorAll('a'));
     const rebookBtn = allLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
     expect(rebookBtn).toBeTruthy();
-    // Khi PendingPayment: nút có class outline nhẹ, không phải bg-indigo-600
-    expect(rebookBtn?.className).not.toContain('bg-indigo-600');
+    // Khi PendingPayment: nút có class outline nhẹ, không phải bg-teal-700
+    expect(rebookBtn?.className).not.toContain('bg-teal-700');
     expect(rebookBtn?.className).toContain('bg-white');
 
-    // Khi Expired: nút Đặt phòng khác trở thành nút tím nổi bật
+    // Khi Expired: nút Đặt phòng khác trở thành nút nổi bật theo thương hiệu
     mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, status: 'Expired' }));
     component.fetchBooking('tok-token-expired');
     fixture.detectChanges();
     const expiredLinks = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
     const expiredRebookBtn = expiredLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
-    expect(expiredRebookBtn?.className).toContain('bg-indigo-600');
+    expect(expiredRebookBtn?.className).toContain('bg-teal-700');
   });
 
   // 19. FIX 07: In ấn an toàn, tiêu đề đúng và ẩn Smart Lock PIN khỏi bản in
