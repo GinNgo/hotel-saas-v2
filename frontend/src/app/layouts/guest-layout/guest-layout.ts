@@ -71,36 +71,36 @@ import { toSignal } from '@angular/core/rxjs-interop';
         <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
           <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit at 360px -->
           <div class="shrink min-w-0 sm:hidden">
-            <app-brand-logo size="sm" [showTagline]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
+            <app-brand-logo size="sm" [showTagline]="false" [showCloudBadge]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
           <div class="shrink-0 hidden sm:block">
-            <app-brand-logo size="md" [variant]="themeService.isDark() ? 'light' : 'dark'" />
+            <app-brand-logo size="md" [showCloudBadge]="false" tagline="Đặt phòng &amp; Nghỉ dưỡng" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
 
           <!-- Center Navigation Links -->
           <nav aria-label="Điều hướng chính" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <a
-              routerLink="/booking/destinations"
+              routerLink="/booking/explore"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-              <span>Khám Phá Địa Danh</span>
+              <span>Tìm Phòng &amp; Bản Đồ</span>
             </a>
             <a
-              routerLink="/booking/deals"
+              routerLink="/booking/destinations"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-tag text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>Ưu Đãi Đặc Quyền</span>
+              <i class="pi pi-map text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <span>Khám Phá Địa Danh</span>
             </a>
             <a
               routerLink="/booking/brands"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-star text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <i class="pi pi-building text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
               <span>Chuỗi Thương Hiệu</span>
             </a>
             <a
@@ -148,7 +148,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
               [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
             >
               <i [class]="isAuthenticated() ? 'pi pi-user-check text-[var(--brand-primary)] text-sm sm:text-xs' : 'pi pi-user text-sm sm:text-xs'" aria-hidden="true"></i>
-              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Quản trị PMS') : 'Đăng nhập' }}</span>
+              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Cổng quản lý') : 'Đăng nhập' }}</span>
             </a>
 
             <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
@@ -210,7 +210,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
                       class="flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl"
                     >
                       <i class="pi pi-lock text-xs" aria-hidden="true"></i>
-                      <span>Cổng quản lý PMS</span>
+                      <span>Cổng đối tác LuxeStay Cloud</span>
                     </a>
                   </div>
                 </nav>
@@ -233,11 +233,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
             <div class="mb-3">
-              <app-brand-logo size="md" [variant]="themeService.isDark() ? 'light' : 'dark'" [showTagline]="false" />
+              <app-brand-logo size="md" [variant]="themeService.isDark() ? 'light' : 'dark'" [showTagline]="false" [showCloudBadge]="false" />
             </div>
             <p class="leading-relaxed text-[var(--text-secondary)]">
-              Nền tảng Quản lý & Đặt phòng đa loại hình lưu trú (Khách sạn, Nhà nghỉ, Motel,
-              Homestay, Resort) theo Địa danh, Khu du lịch và Khung giờ linh hoạt.
+              Đặt phòng khách sạn, resort, homestay, villa và nhà nghỉ trên 34 tỉnh thành Việt Nam — linh hoạt theo giờ, qua đêm hoặc theo ngày.
             </p>
           </div>
 
@@ -248,8 +247,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
             <ul class="space-y-2">
               <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Hourly' }" class="hover:text-[var(--brand-primary)] transition-colors">Thuê phòng theo giờ (Nhà nghỉ / Motel)</a></li>
               <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Overnight' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt phòng qua đêm theo chính sách cơ sở</a></li>
-              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Daily' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt khách sạn & resort theo ngày</a></li>
+              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Daily' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt khách sạn &amp; resort theo ngày</a></li>
               <li><a routerLink="/booking/brands" class="hover:text-[var(--brand-primary)] transition-colors">Đặt theo chuỗi thương hiệu</a></li>
+              <li><a routerLink="/booking/deals" class="hover:text-[var(--brand-primary)] transition-colors">Mã khuyến mãi từ cơ sở</a></li>
             </ul>
           </div>
 
@@ -279,7 +279,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
         </div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-muted)]">
-          <span>© 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</span>
+          <span>© 2026 LuxeStay. Bảo lưu mọi quyền.</span>
           <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
         </div>
       </footer>
@@ -307,7 +307,7 @@ export class GuestLayoutComponent {
     { path: '/booking', label: 'Tìm chỗ nghỉ' },
     { path: '/booking/destinations', label: 'Khám phá điểm đến' },
     { path: '/booking/brands', label: 'Thương hiệu khách sạn' },
-    { path: '/booking/deals', label: 'Ưu đãi' },
+    { path: '/booking/deals', label: 'Mã khuyến mãi' },
     { path: '/booking/lookup', label: 'Tra cứu đặt phòng' },
     { path: '/booking/profile', label: 'Hồ sơ, ví điểm và hóa đơn' },
   ];
@@ -332,6 +332,6 @@ export class GuestLayoutComponent {
   /** Accessible name for the account button, which is icon-only on narrow screens. */
   readonly accountLabel = computed<string>(() => {
     if (!this.isAuthenticated()) return 'Đăng nhập';
-    return this.isCustomer() ? `Tài khoản của ${this.userFirstName()}` : 'Quản trị PMS';
+    return this.isCustomer() ? `Tài khoản của ${this.userFirstName()}` : 'Cổng quản lý';
   });
 }

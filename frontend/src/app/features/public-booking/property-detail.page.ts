@@ -20,7 +20,11 @@ import {
   OsmTileMapComponent,
   isValidMapCoordinate,
 } from '../../shared/components/google-map-picker/osm-tile-map.component';
-import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booking-display.util';
+import {
+  formatDedupedAddress,
+  normalizePublicDisplayName,
+  resolvePropertyCoordinates,
+} from './public-booking-display.util';
 
 @Component({
   selector: 'app-property-detail',
@@ -204,7 +208,7 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
                   </div>
                   <div>
                     <h2 id="stay-title" class="text-base font-bold text-slate-900">Chọn Lịch &amp; Kiểm Tra Phòng Trống</h2>
-                    <p class="text-xs text-slate-500">Đồng bộ lịch phòng thực từ hệ thống PMS thời gian thực</p>
+                    <p class="text-xs text-slate-500">Kiểm tra phòng trống và báo giá trực tiếp từ cơ sở</p>
                   </div>
                 </div>
 
@@ -363,6 +367,26 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
                   <i class="pi pi-spin pi-spinner text-2xl text-[var(--brand-primary)]"></i>
                   <p class="text-xs font-medium text-stone-500">Đang đối soát tình trạng phòng từ cơ sở…</p>
                 </div>
+              } @else if (stayDirtySinceCheck()) {
+                <div
+                  data-testid="stay-changed-recheck-notice"
+                  class="bg-amber-50/80 p-6 sm:p-8 rounded-3xl border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+                >
+                  <div class="space-y-1">
+                    <p class="text-sm font-bold text-amber-950">Lịch lưu trú hoặc số khách đã thay đổi</p>
+                    <p class="text-xs text-amber-900">
+                      Bấm kiểm tra lại để cập nhật danh sách phòng trống và tính lại báo giá cho lịch mới.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    (click)="checkAvailability()"
+                    class="min-h-11 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer shadow-xs"
+                  >
+                    <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
+                    <span>Kiểm tra lại phòng trống</span>
+                  </button>
+                </div>
               } @else if (availabilityChecked() && rooms().length === 0) {
                 <div class="bg-white p-10 rounded-3xl border border-stone-200 text-center space-y-2 shadow-sm">
                   <i class="pi pi-calendar-times text-4xl text-stone-300"></i>
@@ -450,6 +474,18 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
                       }
                     </div>
                   }
+
+                  <!-- Chính sách giữ chỗ & hủy phòng -->
+                  <div data-testid="room-policy-badges" class="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-teal-50 text-teal-800 border border-teal-200 font-semibold">
+                      <i class="pi pi-clock text-[10px]" aria-hidden="true"></i>
+                      <span>Giữ phòng tạm thời 15 phút</span>
+                    </span>
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-stone-100 text-stone-700 border border-stone-200 font-medium">
+                      <i class="pi pi-shield text-[10px] text-[var(--brand-primary)]" aria-hidden="true"></i>
+                      <span>Xem trước phí hủy theo chính sách cơ sở</span>
+                    </span>
+                  </div>
 
                   <!-- Chọn phòng button -->
                   <div class="pt-3 border-t border-stone-100 flex items-center justify-between">
@@ -842,7 +878,7 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
                     <span>{{ showVnpay ? 'Xác nhận tức thì qua VietQR / VNPay' : 'Xác nhận tức thì qua VietQR (SePay)' }}</span>
                   </div>
                   <p class="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                    Thông báo trực tiếp cho Lễ tân cơ sở qua SignalR Realtime ngay khi thanh toán thành công.
+                    Thông báo trực tiếp đến quầy lễ tân ngay khi thanh toán thành công.
                   </p>
                 </div>
 
@@ -854,9 +890,15 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
             } @else if (!quoteLoading()) {
               <div class="p-6 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-center space-y-1.5">
                 <i class="pi pi-info-circle text-xl text-[var(--text-muted)]"></i>
-                <p class="text-xs font-bold text-[var(--text-primary)]">Chưa chọn hạng phòng</p>
+                <p class="text-xs font-bold text-[var(--text-primary)]">
+                  {{ stayDirtySinceCheck() ? 'Lịch lưu trú vừa thay đổi' : 'Chưa chọn hạng phòng' }}
+                </p>
                 <p class="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                  Kiểm tra lịch và chọn một hạng phòng trong danh sách để xem bảng báo giá chi tiết.
+                  {{
+                    stayDirtySinceCheck()
+                      ? 'Bấm kiểm tra phòng trống để cập nhật danh sách phòng và tính lại báo giá.'
+                      : 'Kiểm tra lịch và chọn một hạng phòng trong danh sách để xem bảng báo giá chi tiết.'
+                  }}
                 </p>
               </div>
             }
@@ -871,6 +913,62 @@ import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booki
               <i class="pi pi-arrow-right text-xs"></i>
             </button>
           </aside>
+        </div>
+
+        <!-- MOBILE STICKY QUOTE & CTA BAR -->
+        <div
+          data-testid="mobile-sticky-quote-bar"
+          class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] px-4 py-3 shadow-luxury"
+        >
+          <div class="max-w-7xl mx-auto flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              @if (quote(); as price) {
+                <p class="text-[11px] text-[var(--text-muted)] truncate">{{ price.roomTypeName }}</p>
+                <p class="text-base font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                  {{ price.totalAmount | vndCurrency }}
+                </p>
+              } @else if (stayDirtySinceCheck()) {
+                <p class="text-xs font-bold text-[var(--text-primary)] truncate">Lịch lưu trú vừa thay đổi</p>
+                <p class="text-[11px] text-[var(--text-muted)] truncate">Kiểm tra lại để tính báo giá</p>
+              } @else if (lowestAvailableRoomPrice(); as minRoomPrice) {
+                <p class="text-[11px] text-[var(--text-muted)]">Giá phòng từ</p>
+                <p class="text-base font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                  {{ minRoomPrice | vndCurrency }}
+                </p>
+              } @else {
+                <p class="text-xs font-bold text-[var(--text-primary)] truncate">Chọn hạng phòng</p>
+                <p class="text-[11px] text-[var(--text-muted)] truncate">Xem báo giá theo lịch của bạn</p>
+              }
+            </div>
+
+            @if (quote()) {
+              <button
+                type="button"
+                (click)="proceedToHold()"
+                [disabled]="quoteLoading() || availabilityLoading()"
+                class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                Giữ Phòng Ngay
+              </button>
+            } @else if (stayDirtySinceCheck()) {
+              <button
+                type="button"
+                (click)="checkAvailability()"
+                [disabled]="availabilityLoading()"
+                class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                Kiểm tra lại
+              </button>
+            } @else {
+              <button
+                type="button"
+                (click)="scrollToRoomsSection()"
+                class="min-h-11 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                Chọn phòng
+              </button>
+            }
+          </div>
         </div>
 
         <!-- FULL-SCREEN PHOTO GALLERY MODAL -->
@@ -924,7 +1022,14 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly copiedCoordinates = signal(false);
   readonly reviewsSummary = signal<PropertyReviewsSummaryDto | null>(null);
   readonly reviewsLoading = signal(false);
+  readonly stayDirtySinceCheck = signal(false);
   readonly isMobileViewport = signal<boolean>(this.detectMobileViewport());
+  readonly lowestAvailableRoomPrice = computed<number | null>(() => {
+    const prices = this.rooms()
+      .map(r => this.startingPrice(r))
+      .filter((p): p is number => p !== null && p > 0);
+    return prices.length > 0 ? Math.min(...prices) : null;
+  });
 
   constructor() {
     this.registerViewportListeners();
@@ -1055,23 +1160,28 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   propertyGalleryUrls(hotel: PublicPropertyDto): string[] {
-    return resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls);
+    return resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls, hotel.propertyType);
   }
 
   galleryPhotos(): GalleryPhotoItem[] {
     const hotel = this.property();
     if (!hotel) return [];
-    const urls = resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls);
+    const urls = resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls, hotel.propertyType);
     return urls.map(url => ({ url, title: hotel.name }));
   }
 
   getPhotoUrl(hotel: PublicPropertyDto, index: number): string {
-    const urls = resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls);
+    const urls = resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls, hotel.propertyType);
     return urls[index] ?? '';
   }
 
   totalPhotosCount(hotel: PublicPropertyDto): number {
-    return resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls).length;
+    return resolvePropertyGallery(hotel.name, hotel.thumbnailUrl, hotel.galleryUrls, hotel.propertyType).length;
+  }
+
+  scrollToRoomsSection(): void {
+    if (typeof document === 'undefined') return;
+    document.getElementById('rooms-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   returnQueryParams(): Record<string, unknown> {
@@ -1122,6 +1232,7 @@ export class PropertyDetailPageComponent implements OnInit {
     this.availabilityChecked.set(false);
     this.availabilityLoading.set(false);
     this.quoteLoading.set(false);
+    this.stayDirtySinceCheck.set(false);
     this.error.set('');
     this.loading.set(true);
     this.reviewsSummary.set(null);
@@ -1156,7 +1267,11 @@ export class PropertyDetailPageComponent implements OnInit {
     this.service.getPropertyBySlug(slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: property => {
         if (generation !== this.generation) return;
-        this.property.set(property);
+        this.property.set({
+          ...property,
+          name: normalizePublicDisplayName(property.name),
+          tenantBrandName: normalizePublicDisplayName(property.tenantBrandName),
+        });
         this.loading.set(false);
         this.checkAvailability();
       },
@@ -1169,6 +1284,10 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   updateStay(key: keyof PublicStayContext, value: string | number): void {
+    const prevRoomId = this.selectedRoom()?.roomTypeId ?? this.requestedRoomTypeId;
+    if (prevRoomId) {
+      this.requestedRoomTypeId = prevRoomId;
+    }
     this.stay.update(stay => ({ ...stay, [key]: value }));
     ++this.generation;
     ++this.quoteGeneration;
@@ -1178,6 +1297,7 @@ export class PropertyDetailPageComponent implements OnInit {
     this.availabilityChecked.set(false);
     this.availabilityLoading.set(false);
     this.quoteLoading.set(false);
+    this.stayDirtySinceCheck.set(true);
     this.error.set('');
   }
 
@@ -1190,6 +1310,7 @@ export class PropertyDetailPageComponent implements OnInit {
     this.selectedRoom.set(null);
     this.rooms.set([]);
     this.quoteLoading.set(false);
+    this.stayDirtySinceCheck.set(false);
     this.error.set('');
     this.availabilityChecked.set(false);
     this.availabilityLoading.set(false);
@@ -1211,7 +1332,7 @@ export class PropertyDetailPageComponent implements OnInit {
           this.rooms.set(availableRooms);
           this.availabilityLoading.set(false);
           this.availabilityChecked.set(true);
-          // A deep link can select only a room that passed the current availability checks.
+          // A deep link or prior stay selection can re-select only a room that passed the current availability checks.
           const requestedRoom = availableRooms.find(room => room.roomTypeId === this.requestedRoomTypeId);
           if (requestedRoom) this.selectRoom(requestedRoom);
         },

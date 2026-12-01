@@ -13,7 +13,12 @@ import {
   PublicPropertiesFilter
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
-import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booking-display.util';
+import {
+  formatDedupedAddress,
+  getEffectiveDistanceMeters,
+  isSyntheticLoadTestListing,
+  normalizePublicDisplayName,
+} from './public-booking-display.util';
 
 @Component({
   selector: 'app-destination-explore',
@@ -26,10 +31,10 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
 
         <!-- 1. BREADCRUMB -->
         <nav class="flex items-center gap-2 text-xs text-slate-500">
-          <a routerLink="/booking" class="hover:text-indigo-600 transition-colors">Trang chủ</a>
+          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
           <span>/</span>
           @if (currentSlug()) {
-            <a routerLink="/booking/destinations" class="hover:text-indigo-600 transition-colors">Địa danh &amp; Khu du lịch</a>
+            <a routerLink="/booking/destinations" class="hover:text-teal-700 transition-colors">Địa danh &amp; Khu du lịch</a>
             <span>/</span>
             <span class="text-slate-800 font-semibold truncate">{{ activeTitle() }}</span>
           } @else {
@@ -65,9 +70,9 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
               @for (zone of touristZones(); track zone.slug) {
                 <a
                   [routerLink]="['/booking/destinations', zone.slug]"
-                  class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col cursor-pointer"
+                  class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-teal-300 transition-all flex flex-col cursor-pointer"
                 >
-                  <div class="h-40 overflow-hidden relative bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-800 flex flex-col justify-between p-4">
+                  <div class="h-40 overflow-hidden relative bg-gradient-to-br from-slate-900 via-teal-950 to-slate-800 flex flex-col justify-between p-4">
                     @if (zone.imageUrl) {
                       <img
                         [src]="zone.imageUrl"
@@ -80,22 +85,22 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                       <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent" aria-hidden="true"></div>
                     }
                     <div class="relative flex items-center justify-between">
-                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-indigo-200 border border-white/15">
+                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-teal-100 border border-white/15">
                         {{ zone.provinceName || 'Điểm đến' }}
                       </span>
-                      <i class="pi pi-compass text-indigo-300/80 text-lg"></i>
+                      <i class="pi pi-compass text-teal-200/80 text-lg"></i>
                     </div>
                     <div class="relative">
                       <span class="text-white font-extrabold text-base block leading-snug">{{ zone.name }}</span>
                       @if (zone.landmarksCount) {
-                        <span class="text-[11px] text-indigo-200/80 mt-0.5 block">{{ zone.landmarksCount }} địa danh nổi bật</span>
+                        <span class="text-[11px] text-teal-100/80 mt-0.5 block">{{ zone.landmarksCount }} địa danh nổi bật</span>
                       }
                     </div>
                   </div>
 
                   <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
                     <p class="text-xs text-slate-600 line-clamp-2">{{ zone.description || 'Khám phá các điểm nghỉ chân hấp dẫn' }}</p>
-                    <div class="flex items-center justify-between text-[11px] text-indigo-600 font-semibold pt-2 border-t border-slate-100">
+                    <div class="flex items-center justify-between text-[11px] text-teal-700 font-semibold pt-2 border-t border-slate-100">
                       <span>Xem khách sạn gần đó</span>
                       <i class="pi pi-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
                     </div>
@@ -116,18 +121,18 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
               @for (lm of landmarks(); track lm.slug) {
                 <a
                   [routerLink]="['/booking/destinations', lm.slug]"
-                  class="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-indigo-400 hover:bg-indigo-50/20 transition-all flex items-center justify-between gap-3 shadow-2xs group cursor-pointer"
+                  class="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 transition-all flex items-center justify-between gap-3 shadow-2xs group cursor-pointer"
                 >
                   <div class="flex items-center gap-3 truncate">
-                    <div class="w-8 h-8 rounded-xl bg-indigo-50 group-hover:bg-indigo-100 text-indigo-600 flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
+                    <div class="w-8 h-8 rounded-xl bg-teal-50 group-hover:bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
                       <i class="pi pi-map-marker text-xs"></i>
                     </div>
                     <div class="truncate">
-                      <span class="text-xs font-bold text-slate-900 block truncate group-hover:text-indigo-600 transition-colors">{{ lm.name }}</span>
+                      <span class="text-xs font-bold text-slate-900 block truncate group-hover:text-teal-700 transition-colors">{{ lm.name }}</span>
                       <span class="text-[10px] text-slate-500">{{ lm.category || 'Địa danh du lịch' }}</span>
                     </div>
                   </div>
-                  <i class="pi pi-angle-right text-xs text-slate-300 group-hover:text-indigo-600 transition-colors"></i>
+                  <i class="pi pi-angle-right text-xs text-slate-300 group-hover:text-teal-700 transition-colors"></i>
                 </a>
               }
             </div>
@@ -140,7 +145,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
           <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-4">
               <div>
-                <span class="px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 inline-flex items-center gap-1.5 mb-2">
+                <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 inline-flex items-center gap-1.5 mb-2">
                   <i class="pi pi-map-marker text-[11px]"></i>
                   <span>Điểm đến du lịch</span>
                 </span>
@@ -152,7 +157,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                 </p>
               </div>
 
-              <a routerLink="/booking/destinations" class="min-h-11 inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:underline font-bold">
+              <a routerLink="/booking/destinations" class="min-h-11 inline-flex items-center gap-1.5 text-xs text-teal-700 hover:underline font-bold">
                 <i class="pi pi-arrow-left text-[10px]"></i>
                 <span>Chọn địa danh khác</span>
               </a>
@@ -167,9 +172,9 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                   type="button"
                   (click)="setRadius(null)"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-indigo-600]="selectedRadiusMeters() === null"
+                  [class.bg-teal-700]="selectedRadiusMeters() === null"
                   [class.text-white]="selectedRadiusMeters() === null"
-                  [class.border-indigo-600]="selectedRadiusMeters() === null"
+                  [class.border-teal-700]="selectedRadiusMeters() === null"
                   [class.bg-white]="selectedRadiusMeters() !== null"
                   [class.text-slate-700]="selectedRadiusMeters() !== null"
                   [class.border-slate-200]="selectedRadiusMeters() !== null"
@@ -180,9 +185,9 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                   type="button"
                   (click)="setRadius(500)"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border inline-flex items-center gap-1"
-                  [class.bg-indigo-600]="selectedRadiusMeters() === 500"
+                  [class.bg-teal-700]="selectedRadiusMeters() === 500"
                   [class.text-white]="selectedRadiusMeters() === 500"
-                  [class.border-indigo-600]="selectedRadiusMeters() === 500"
+                  [class.border-teal-700]="selectedRadiusMeters() === 500"
                   [class.bg-white]="selectedRadiusMeters() !== 500"
                   [class.text-slate-700]="selectedRadiusMeters() !== 500"
                   [class.border-slate-200]="selectedRadiusMeters() !== 500"
@@ -194,9 +199,9 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                   type="button"
                   (click)="setRadius(1000)"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-indigo-600]="selectedRadiusMeters() === 1000"
+                  [class.bg-teal-700]="selectedRadiusMeters() === 1000"
                   [class.text-white]="selectedRadiusMeters() === 1000"
-                  [class.border-indigo-600]="selectedRadiusMeters() === 1000"
+                  [class.border-teal-700]="selectedRadiusMeters() === 1000"
                   [class.bg-white]="selectedRadiusMeters() !== 1000"
                   [class.text-slate-700]="selectedRadiusMeters() !== 1000"
                   [class.border-slate-200]="selectedRadiusMeters() !== 1000"
@@ -207,9 +212,9 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                   type="button"
                   (click)="setRadius(3000)"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-indigo-600]="selectedRadiusMeters() === 3000"
+                  [class.bg-teal-700]="selectedRadiusMeters() === 3000"
                   [class.text-white]="selectedRadiusMeters() === 3000"
-                  [class.border-indigo-600]="selectedRadiusMeters() === 3000"
+                  [class.border-teal-700]="selectedRadiusMeters() === 3000"
                   [class.bg-white]="selectedRadiusMeters() !== 3000"
                   [class.text-slate-700]="selectedRadiusMeters() !== 3000"
                   [class.border-slate-200]="selectedRadiusMeters() !== 3000"
@@ -225,7 +230,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                   [ngModel]="sortBy()"
                   (ngModelChange)="sortBy.set($event)"
                   aria-label="Sắp xếp kết quả cơ sở lưu trú"
-                  class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-indigo-500"
+                  class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-teal-600"
                 >
                   <option value="distance">Gần nhất</option>
                   <option value="price_asc">Giá rẻ nhất</option>
@@ -265,7 +270,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                 <button
                   type="button"
                   (click)="setRadius(null)"
-                  class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 transition-colors cursor-pointer"
+                  class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white hover:bg-teal-800 transition-colors cursor-pointer"
                 >
                   Xem mọi khoảng cách
                 </button>
@@ -304,7 +309,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
 
                       @if (prop.distanceFormatted) {
                         <div class="absolute bottom-3 left-3">
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-indigo-600 text-white shadow-xs inline-flex items-center gap-1">
+                          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-teal-700 text-white shadow-xs inline-flex items-center gap-1">
                             <i class="pi pi-map-marker text-[10px]"></i>
                             <span>{{ prop.distanceFormatted }}</span>
                           </span>
@@ -314,7 +319,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
 
                     <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
                       <div>
-                        <h3 class="font-bold text-slate-900 text-sm hover:text-indigo-600 transition-colors line-clamp-1">
+                        <h3 class="font-bold text-slate-900 text-sm hover:text-teal-700 transition-colors line-clamp-1">
                           {{ prop.name }}
                         </h3>
                         <p class="text-xs text-slate-500 mt-1 line-clamp-1">
@@ -359,7 +364,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
                         <div>
                           <span class="text-[10px] text-slate-400 block">Giá khởi điểm từ</span>
                           @if ((prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice || 0) > 0) {
-                            <span class="text-base font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">
+                            <span class="text-base font-extrabold text-teal-700 tabular-nums whitespace-nowrap">
                               {{ (prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice) | vndCurrency }}
                             </span>
                           } @else {
@@ -369,7 +374,7 @@ import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booki
 
                         <a
                           [routerLink]="['/booking/properties', prop.slug]"
-                          class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors inline-flex items-center gap-1.5"
+                          class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition-colors inline-flex items-center gap-1.5"
                         >
                           <span>Xem phòng</span>
                           <i class="pi pi-arrow-right text-[10px]"></i>
@@ -474,7 +479,15 @@ export class DestinationExplorePageComponent implements OnInit {
       )
       .subscribe((props) => {
         if (props !== null) {
-          this.allProperties.set(props);
+          this.allProperties.set(
+            props
+              .filter(p => !isSyntheticLoadTestListing(p))
+              .map(p => ({
+                ...p,
+                name: normalizePublicDisplayName(p.name),
+                tenantBrandName: normalizePublicDisplayName(p.tenantBrandName),
+              }))
+          );
           this.isLoading.set(false);
         }
       });

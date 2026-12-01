@@ -461,7 +461,33 @@ public static class RealData34ProvincesSeeder
                 return "/images/hanoi-old-quarter-hotel.png";
             }
 
-            // 5. Urban Metropolis & Southern / Mekong Riverfront
+            // 5. Nature / Riverfront Resorts & Villas must never inherit urban skyscraper thumbnails
+            if (propertyType is PropertyType.Resort or PropertyType.Villa)
+            {
+                var isCoastalZone = zone is "vung-tau" or "mui-ne" or "phan-thiet-mui-ne" or "ly-son" or "cua-viet" or "ca-mau" or "con-dao"
+                    || city.Contains("Bà Rịa", StringComparison.OrdinalIgnoreCase)
+                    || city.Contains("Cà Mau", StringComparison.OrdinalIgnoreCase)
+                    || city.Contains("Quảng Ngãi", StringComparison.OrdinalIgnoreCase);
+
+                if (isCoastalZone)
+                {
+                    var coastalResortPool = new[]
+                    {
+                        "/images/danang-ocean-suites.png",
+                        "/images/nhatrang-grand-hotel.png"
+                    };
+                    return coastalResortPool[propHash % coastalResortPool.Length];
+                }
+
+                var natureResortPool = new[]
+                {
+                    "/images/dalat-pine-resort.png",
+                    "/images/family-ocean-suite.png"
+                };
+                return natureResortPool[propHash % natureResortPool.Length];
+            }
+
+            // 6. Urban Metropolis & Southern / Mekong Riverfront
             if (propertyType == PropertyType.Homestay || zone == "chau-doc")
             {
                 return "/images/dalat-pine-resort.png";

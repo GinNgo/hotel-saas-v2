@@ -11,12 +11,23 @@ function isVerifiedImageUrl(url?: string | null): url is string {
   return !lower.includes('placeholder') && !lower.includes('images.unsplash.com');
 }
 
+function normalizeImageForPropertyType(url: string, propertyType?: string | null): string {
+  if (
+    url === '/images/saigon-riverside-tower.png' &&
+    (propertyType === 'Resort' || propertyType === 'Villa' || propertyType === 'Homestay')
+  ) {
+    return '/images/dalat-pine-resort.png';
+  }
+  return url;
+}
+
 export function resolvePropertyThumbnail(
   _name?: string,
   _address?: string,
-  currentUrl?: string | null
+  currentUrl?: string | null,
+  propertyType?: string | null
 ): string {
-  return isVerifiedImageUrl(currentUrl) ? currentUrl.trim() : '';
+  return isVerifiedImageUrl(currentUrl) ? normalizeImageForPropertyType(currentUrl.trim(), propertyType) : '';
 }
 
 export function resolveRoomThumbnail(
@@ -30,18 +41,19 @@ export function resolveRoomThumbnail(
 export function resolvePropertyGallery(
   _name?: string,
   currentUrl?: string | null,
-  existingGallery?: string[] | null
+  existingGallery?: string[] | null,
+  propertyType?: string | null
 ): string[] {
   const result: string[] = [];
 
   if (isVerifiedImageUrl(currentUrl)) {
-    result.push(currentUrl.trim());
+    result.push(normalizeImageForPropertyType(currentUrl.trim(), propertyType));
   }
 
   if (existingGallery && existingGallery.length > 0) {
     for (const g of existingGallery) {
       if (isVerifiedImageUrl(g)) {
-        const trimmed = g.trim();
+        const trimmed = normalizeImageForPropertyType(g.trim(), propertyType);
         if (!result.includes(trimmed)) {
           result.push(trimmed);
         }

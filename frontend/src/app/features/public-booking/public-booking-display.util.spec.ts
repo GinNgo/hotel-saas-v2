@@ -3,6 +3,8 @@ import {
   formatDedupedAddress,
   formatMapPriceLabel,
   getEffectiveDistanceMeters,
+  isSyntheticLoadTestListing,
+  normalizePublicDisplayName,
   resolvePropertyCoordinates,
   spreadApproximateCoordinate,
 } from './public-booking-display.util';
@@ -73,5 +75,31 @@ describe('public-booking-display.util', () => {
     expect(p0).toEqual({ lat: 10.7756, lng: 106.7019 });
     expect(Math.hypot(p1.lat - p0.lat, p1.lng - p0.lng)).toBeGreaterThan(0.002);
     expect(Math.hypot(p2.lat - p1.lat, p2.lng - p1.lng)).toBeGreaterThan(0.002);
+  });
+
+  it('filters synthetic k6 load-test fixtures and normalizes legacy unaccented names', () => {
+    expect(
+      isSyntheticLoadTestListing({
+        name: 'K6 SignalR Branch 1 1794691589338-330608',
+        slug: 'k6-signalr-branch-1-1794691589338-330608',
+      })
+    ).toBe(true);
+    expect(
+      isSyntheticLoadTestListing({
+        tenantBrandName: 'K6 VNPay Chain 1794692010293-982306',
+        tenantSlug: 'k6-vnpay-chain-1794692010293-982306',
+      })
+    ).toBe(true);
+    expect(
+      isSyntheticLoadTestListing({
+        name: 'An Lâm Retreats Saigon River',
+        slug: 'an-lam-retreats-saigon-river',
+      })
+    ).toBe(false);
+
+    expect(normalizePublicDisplayName('Khach San Sai Gon Central Luxury')).toBe(
+      'Khách Sạn Sài Gòn Central Luxury'
+    );
+    expect(normalizePublicDisplayName('  Azerai La Residence Huế ')).toBe('Azerai La Residence Huế');
   });
 });

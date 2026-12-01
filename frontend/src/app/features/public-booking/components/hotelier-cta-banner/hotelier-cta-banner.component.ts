@@ -21,11 +21,11 @@ import { RouterLink } from '@angular/router';
             </div>
 
             <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-slate-100 tracking-tight leading-snug">
-              Tối Ưu Công Suất Phòng &amp; Quản Trị Tự Động Với Hotel SaaS
+              Vận Hành Cơ Sở &amp; Chuỗi Lưu Trú Với LuxeStay Cloud
             </h2>
 
             <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-2xl leading-relaxed">
-              Gia nhập hệ sinh thái PMS &amp; Booking đa chi nhánh. Tự động hóa sơ đồ phòng Rack, điều phối buồng phòng, hạch toán doanh thu và quản lý nhận/trả phòng trực tuyến chỉ trong 2 phút thiết lập.
+              Quản lý sơ đồ phòng, điều phối buồng phòng, bảng giá theo giờ/đêm và nhận đặt phòng trực tuyến dùng chung tồn kho thời gian thực trên nhiều chi nhánh.
             </p>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs">
@@ -60,7 +60,7 @@ import { RouterLink } from '@angular/router';
               class="min-h-11 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white hover:bg-slate-50 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-semibold text-xs transition-colors border border-slate-300 dark:border-slate-600 text-center"
             >
               <i class="pi pi-lock"></i>
-              <span>Đăng nhập Cổng PMS</span>
+              <span>Đăng nhập LuxeStay Cloud</span>
             </a>
           </div>
         </div>

@@ -92,6 +92,11 @@ public sealed class GetPublicBrandsQueryHandler : IRequestHandler<GetPublicBrand
         foreach (var p in properties)
         {
             activeTenants.TryGetValue(p.TenantId, out var tenant);
+            if (PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email) ||
+                (tenant != null && PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(tenant.Slug, tenant.Name, tenant.Email)))
+            {
+                continue;
+            }
             ratesByProperty.TryGetValue(p.Id, out var propRates);
             reviewStats.TryGetValue(p.Id, out var reviewStat);
             roomTypesByProperty.TryGetValue(p.Id, out var propRoomTypes);

@@ -15,7 +15,11 @@ import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import { resolvePropertyThumbnail } from '../../core/utils/hotel-image.util';
-import { formatDedupedAddress } from './public-booking-display.util';
+import {
+  formatDedupedAddress,
+  isSyntheticLoadTestListing,
+  normalizePublicDisplayName,
+} from './public-booking-display.util';
 import {
   buildDefaultDestinationSuggestions,
   mergeLiveDestinationCatalog,
@@ -114,7 +118,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
       >
         <!-- Subtle ambient radial warm glow -->
         <div class="absolute top-0 right-1/4 w-[500px] h-[350px] bg-amber-500/5 blur-[120px] rounded-full pointer-events-none"></div>
-        <div class="absolute bottom-0 left-10 w-[350px] h-[250px] bg-indigo-500/5 blur-[100px] rounded-full pointer-events-none"></div>
+        <div class="absolute bottom-0 left-10 w-[350px] h-[250px] bg-teal-500/5 blur-[100px] rounded-full pointer-events-none"></div>
 
         <div class="max-w-7xl mx-auto relative z-10">
           <!-- 2-COLUMN HERO HEADER & VISUAL SHOWCASE -->
@@ -122,11 +126,6 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             
             <!-- LEFT COLUMN: EDITORIAL HEADLINE & DESTINATION PILLS -->
             <div class="lg:col-span-7 min-w-0 space-y-4">
-              <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold tracking-wide shadow-2xs">
-                <span class="relative inline-flex rounded-full h-2 w-2 bg-[var(--brand-primary)]"></span>
-                <span>Nền Tảng Đặt Phòng &amp; Nghỉ Dưỡng Di Sản Việt Nam</span>
-              </div>
-
               <div>
                 <h1 class="font-display text-3xl sm:text-5xl lg:text-[52px] font-bold text-slate-950 tracking-tight leading-[1.12]">
                   Khám Phá Kỳ Nghỉ Tinh Hoa Giữa Lòng <span class="italic text-[var(--brand-primary)] font-display">Di Sản Việt Nam</span>
@@ -202,7 +201,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             <!-- RIGHT COLUMN: LIVE FEATURED PROPERTY SHOWCASE CARD (NO HARDCODED MOCK DATA) -->
             <div class="lg:col-span-5 hidden lg:block">
               <div class="relative group">
-                <div class="absolute -inset-1 bg-gradient-to-r from-amber-500/15 via-slate-400/10 to-indigo-500/15 rounded-3xl blur-xl opacity-70 group-hover:opacity-100 transition duration-500 pointer-events-none"></div>
+                <div class="absolute -inset-1 bg-gradient-to-r from-amber-500/15 via-slate-400/10 to-teal-500/15 rounded-3xl blur-xl opacity-70 group-hover:opacity-100 transition duration-500 pointer-events-none"></div>
 
                 @if (featuredProperty(); as heroProp) {
                   <div class="relative bg-white rounded-3xl border border-slate-200/90 p-3.5 shadow-xl overflow-hidden transition-all duration-500 group-hover:-translate-y-1 group-hover:shadow-2xl">
@@ -296,13 +295,13 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                       <div class="space-y-1.5">
                         <h3 class="font-display text-xl font-bold text-white">Hệ Thống Đặt Phòng Trực Tuyến</h3>
                         <p class="text-xs text-slate-300 leading-relaxed">
-                          Dữ liệu cơ sở lưu trú, giá phòng và lịch trống được đồng bộ trực tiếp từ hệ thống quản lý PMS.
+                          Dữ liệu cơ sở lưu trú, giá phòng và lịch trống được cập nhật trực tiếp từ các cơ sở lưu trú đối tác.
                         </p>
                       </div>
                     </div>
                     <div class="flex items-center justify-between text-xs text-slate-600">
                       <span>Hỗ trợ thuê theo giờ, qua đêm &amp; theo ngày</span>
-                      <a routerLink="/booking/explore" class="min-h-11 inline-flex items-center gap-1 font-bold text-indigo-600 hover:text-indigo-800">
+                      <a routerLink="/booking/explore" class="min-h-11 inline-flex items-center gap-1 font-bold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)]">
                         <span>Khám phá</span>
                         <i class="pi pi-arrow-right text-[10px]"></i>
                       </a>
@@ -332,24 +331,15 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
         <section id="featuredAccommodationsSection" aria-label="Khách sạn và khu nghỉ dưỡng nổi bật">
           <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4 border-b border-slate-200/80 pb-4">
             <div>
-              <div class="flex items-center gap-2 mb-1.5">
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-widest uppercase bg-slate-100 text-slate-700 border border-slate-200">
-                  <i class="pi pi-crown text-[10px] text-[var(--brand-primary)]"></i>
-                  Lựa Chọn Hàng Đầu
-                </span>
-                <span class="text-xs text-slate-500 font-medium">
-                  @if (properties().length > 0) {
-                    <span class="tabular-nums">{{ properties().length }}</span> cơ sở lưu trú đã kiểm định phòng trống
-                  } @else {
-                    Cơ sở lưu trú toàn quốc đã kiểm định phòng trống
-                  }
-                </span>
-              </div>
               <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight font-display">
                 Khu Nghỉ Dưỡng &amp; Khách Sạn Nổi Bật
               </h2>
               <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
-                Khám phá đa dạng loại hình lưu trú từ Khách sạn, Resort, Homestay đến Villa, Căn hộ dịch vụ và Nhà nghỉ với chính sách giữ phòng tức thì 15 phút.
+                @if (properties().length > 0) {
+                  <span class="font-semibold text-slate-800 tabular-nums">{{ properties().length }} cơ sở lưu trú</span> đã kiểm định phòng trống trên 34 tỉnh thành — hỗ trợ thuê theo giờ, qua đêm và theo ngày.
+                } @else {
+                  Khám phá đa dạng loại hình lưu trú từ Khách sạn, Resort, Homestay đến Villa, Căn hộ dịch vụ và Nhà nghỉ với chính sách giữ phòng tức thì 15 phút.
+                }
               </p>
             </div>
 
@@ -1438,23 +1428,23 @@ export class BookingPageComponent implements OnInit {
   getPropertyTypeBadgeClass(type: PropertyType): string {
     switch (type) {
       case 'Hotel':
-        return 'bg-indigo-600 text-white';
+        return 'bg-teal-700 text-white';
       case 'Resort':
-        return 'bg-cyan-600 text-white';
+        return 'bg-cyan-700 text-white';
       case 'Homestay':
-        return 'bg-rose-500 text-white';
+        return 'bg-rose-600 text-white';
       case 'Villa':
-        return 'bg-purple-600 text-white';
+        return 'bg-stone-700 text-white';
       case 'Apartment':
-        return 'bg-sky-600 text-white';
+        return 'bg-sky-700 text-white';
       case 'Motel':
         return 'bg-amber-500 text-slate-950';
       case 'Guesthouse':
-        return 'bg-emerald-600 text-white';
+        return 'bg-emerald-700 text-white';
       case 'Hostel':
         return 'bg-teal-600 text-white';
       case 'BedAndBreakfast':
-        return 'bg-orange-500 text-white';
+        return 'bg-orange-600 text-white';
       default:
         return 'bg-slate-800 text-white';
     }
@@ -1512,7 +1502,8 @@ export class BookingPageComponent implements OnInit {
       next: (props) => {
         if (generation !== this.requestGeneration) return;
         if (props && props.length > 0) {
-          const rawProps = props as unknown as RawBookingPropertyInput[];
+          const rawProps = (props as unknown as RawBookingPropertyInput[])
+            .filter(p => !isSyntheticLoadTestListing(p));
           const mappedList: PublicPropertyDto[] = rawProps.map((p) => {
             const allowedModes: RentalType[] = p.allowedRentalTypes ?? [
               ...(p.allowDailyBooking === true ? ['Daily' as RentalType] : []),
@@ -1548,7 +1539,8 @@ export class BookingPageComponent implements OnInit {
             const resolvedThumb = resolvePropertyThumbnail(
               p.name || '',
               `${p.addressLine || p.address || ''} ${p.provinceName || p.city || ''} ${p.touristZoneName || ''}`,
-              p.thumbnailUrl || p.imageUrl
+              p.thumbnailUrl || p.imageUrl,
+              pType
             );
             const verifiedGallery = (p.galleryUrls ?? []).filter(
               url => typeof url === 'string' && url.trim().length > 0 && !url.toLowerCase().includes('images.unsplash.com')
@@ -1558,9 +1550,9 @@ export class BookingPageComponent implements OnInit {
               propertyId: p.propertyId || p.id || '',
               id: p.id || p.propertyId,
               tenantId: p.tenantId || '',
-              tenantBrandName: p.tenantBrandName || '',
+              tenantBrandName: normalizePublicDisplayName(p.tenantBrandName || ''),
               ...(p.tenantSlug ? { tenantSlug: p.tenantSlug } : {}),
-              name: p.name || '',
+              name: normalizePublicDisplayName(p.name || ''),
               code: p.code || '',
               slug: p.slug || '',
               propertyType: pType,
@@ -1679,12 +1671,14 @@ export class BookingPageComponent implements OnInit {
       )
       ?.subscribe((brands) => {
         this.liveBrands.set(
-          (brands ?? []).map(b => ({
-            tenantId: b.tenantId,
-            tenantBrandName: b.name,
-            tenantSlug: b.slug,
-            branchCount: b.totalProperties,
-          }))
+          (brands ?? [])
+            .filter(b => !isSyntheticLoadTestListing({ name: b.name, slug: b.slug, tenantSlug: b.slug }))
+            .map(b => ({
+              tenantId: b.tenantId,
+              tenantBrandName: normalizePublicDisplayName(b.name),
+              tenantSlug: b.slug,
+              branchCount: b.totalProperties,
+            }))
         );
       });
   }

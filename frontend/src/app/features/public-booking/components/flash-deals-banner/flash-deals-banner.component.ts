@@ -20,22 +20,16 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
   imports: [CommonModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    @if (loading() || deals().length > 0) {
     <section class="mb-12 scroll-mt-24" id="flashDealsSection" aria-label="Ưu đãi & Mã khuyến mãi trực tuyến">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-slate-200/80 pb-4">
         <div>
-          <div class="flex items-center gap-2 mb-1.5">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-widest uppercase bg-amber-500/10 text-amber-800 border border-amber-500/20">
-              <i class="pi pi-ticket text-[10px] text-amber-700" aria-hidden="true"></i>
-              Khuyến mãi đang mở
-            </span>
-            <span class="text-xs text-slate-500 font-medium">Áp dụng trực tiếp khi giữ phòng</span>
-          </div>
           <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
             Mã Giảm Giá &amp; Ưu Đãi Đang Hoạt Động
           </h2>
           <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
-            Dữ liệu ưu đãi được đồng bộ trực tiếp từ hệ thống của các đối tác khách sạn đang hoạt động.
+            Dữ liệu ưu đãi được cập nhật trực tiếp từ các cơ sở lưu trú đang hoạt động và áp dụng ngay khi giữ phòng.
           </p>
         </div>
 
@@ -58,22 +52,6 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
               <div class="h-10 w-full rounded-xl bg-slate-100"></div>
             </div>
           }
-        </div>
-      } @else if (deals().length === 0) {
-        <div class="rounded-2xl border border-slate-200 bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div class="space-y-1">
-            <h3 class="text-sm font-bold text-slate-900">Hiện chưa có mã khuyến mãi công khai nào đang kích hoạt</h3>
-            <p class="text-xs text-slate-600">
-              Bạn vẫn có thể tìm kiếm phòng trống theo giờ hoặc qua đêm với mức giá niêm yết tốt nhất từ các cơ sở lưu trú.
-            </p>
-          </div>
-          <a
-            routerLink="/booking/explore"
-            class="min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-slate-900 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shrink-0"
-          >
-            <span>Khám phá phòng trống</span>
-            <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
-          </a>
         </div>
       } @else {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
@@ -100,7 +78,7 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
                   </h3>
 
                   @if (deal.tenantName) {
-                    <p class="mt-1 text-xs font-semibold text-indigo-700">
+                    <p class="mt-1 text-xs font-semibold text-[var(--brand-primary)]">
                       {{ deal.tenantName }}
                     </p>
                   }
@@ -140,6 +118,7 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
         </div>
       }
     </section>
+    }
   `
 })
 export class FlashDealsBannerComponent implements OnInit {
@@ -174,7 +153,7 @@ export class FlashDealsBannerComponent implements OnInit {
 
   getBadgeClass(deal: PromotionDealDto): string {
     if (deal.discountType === 'Amount' || deal.type === 1) {
-      return 'bg-indigo-50 text-indigo-800 border-indigo-200/80';
+      return 'bg-teal-50 text-teal-800 border-teal-200/80';
     }
     if (deal.discountType === 'FreeNight' || deal.type === 2) {
       return 'bg-emerald-50 text-emerald-800 border-emerald-200/80';

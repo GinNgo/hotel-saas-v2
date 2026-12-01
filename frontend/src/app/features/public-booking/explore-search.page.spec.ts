@@ -743,5 +743,22 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
         '21/4 Trung Street, Phường Vĩnh Phú, TP. Thuận An, Tỉnh Bình Dương'
       );
     });
+
+    it('collapses AI smart search into a disclosure and surfaces the landmark anchor when strict radius runs without GPS', () => {
+      mockBookingService.getProperties.mockReturnValue(of(landmarkProps));
+      queryParamsSubject.next({ maxDistanceMeters: '1000' });
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      const disclosure = el.querySelector<HTMLDetailsElement>('[data-testid="ai-search-disclosure"]');
+      expect(disclosure).not.toBeNull();
+      expect(disclosure?.open).toBe(false);
+
+      const fallbackBadge = el.querySelector('[data-testid="radius-landmark-fallback-badge"]');
+      expect(fallbackBadge).not.toBeNull();
+      expect(fallbackBadge?.textContent).toContain('Tính từ địa danh gần nhất');
+      expect(fallbackBadge?.textContent).toContain('Bật GPS của tôi');
+    });
   });
 });

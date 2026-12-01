@@ -373,7 +373,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     const compiled = fixture.nativeElement as HTMLElement;
 
     // Chỉ có thông báo ở Bước tiếp theo, không có thông báo trùng lặp bên trong Chi tiết thanh toán
-    const nextStepsBox = compiled.querySelector('.bg-indigo-50\\/60');
+    const nextStepsBox = compiled.querySelector('.bg-teal-50\\/60');
     expect(nextStepsBox?.textContent).toContain('Bước tiếp theo');
 
     // Card tài chính không lặp lại khối amber cảnh báo thanh toán

@@ -199,3 +199,42 @@ export function spreadApproximateCoordinate(
     lng: lng + Math.cos(angle) * radiusDeg,
   };
 }
+
+/**
+ * Identifies synthetic k6 / load-test tenant or property fixtures so they never appear
+ * on guest-facing discovery surfaces even if stale staging rows remain in the database.
+ */
+export function isSyntheticLoadTestListing(item: {
+  slug?: string | null;
+  name?: string | null;
+  tenantSlug?: string | null;
+  tenantBrandName?: string | null;
+}): boolean {
+  const slugs = [item.slug, item.tenantSlug].map((s) => (s ?? '').trim().toLowerCase());
+  if (
+    slugs.some(
+      (s) =>
+        s.startsWith('k6-signalr-') ||
+        s.startsWith('k6-vnpay-') ||
+        s.startsWith('k6-loadtest-') ||
+        (s.startsWith('k6-') && s.includes('-chain-'))
+    )
+  ) {
+    return true;
+  }
+
+  const names = [item.name, item.tenantBrandName].map((n) => (n ?? '').trim().toLowerCase());
+  return names.some((n) => n.startsWith('k6 signalr ') || n.startsWith('k6 vnpay '));
+}
+
+/**
+ * Normalizes known legacy unaccented Vietnamese seed/demo titles for public display.
+ */
+export function normalizePublicDisplayName(name?: string | null): string {
+  if (!name) return '';
+  const trimmed = name.trim();
+  if (trimmed.toLowerCase() === 'khach san sai gon central luxury') {
+    return 'Khách Sạn Sài Gòn Central Luxury';
+  }
+  return trimmed;
+}

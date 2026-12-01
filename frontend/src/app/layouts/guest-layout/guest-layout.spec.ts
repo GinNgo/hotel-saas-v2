@@ -57,11 +57,14 @@ describe('Marketplace guest header', () => {
     expect(utilityBar?.className).not.toContain('backdrop-blur');
   }, 20_000);
 
-  it('keeps marketplace identity and guest sign-in without a global hold promise', () => {
+  it('keeps marketplace identity and guest sign-in without a global hold promise or B2B PMS/Cloud jargon', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('header')?.textContent).toContain('LuxeStay');
+    const headerText = element.querySelector('header')?.textContent ?? '';
+    expect(headerText).toContain('LuxeStay');
+    expect(headerText).not.toContain('Hospitality PMS');
+    expect(headerText).not.toContain('Cloud');
     expect(element.querySelector('header a[href*="portal=guest"]')).not.toBeNull();
     expect(element.textContent).not.toContain('miễn phí 10 phút');
     expect(element.textContent).not.toContain('Ví điểm');

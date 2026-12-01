@@ -17,7 +17,11 @@ import {
   TenantBrandDto,
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
-import { formatDedupedAddress } from './public-booking-display.util';
+import {
+  formatDedupedAddress,
+  isSyntheticLoadTestListing,
+  normalizePublicDisplayName,
+} from './public-booking-display.util';
 
 interface BrandPropertyTypeFilterOption {
   value: PropertyType | 'ALL';
@@ -35,10 +39,10 @@ interface BrandPropertyTypeFilterOption {
 
         <!-- 1. BREADCRUMB -->
         <nav class="flex items-center gap-2 text-xs text-slate-500">
-          <a routerLink="/booking" class="hover:text-indigo-600 transition-colors">Trang chủ</a>
+          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
           <span>/</span>
           @if (currentSlug()) {
-            <a routerLink="/booking/brands" class="hover:text-indigo-600 transition-colors">Thương hiệu &amp; Đối tác</a>
+            <a routerLink="/booking/brands" class="hover:text-teal-700 transition-colors">Thương hiệu &amp; Đối tác</a>
             <span>/</span>
             <span class="text-slate-800 font-semibold truncate">{{ activeBrand()?.name || 'Hồ sơ đối tác' }}</span>
           } @else {
@@ -68,7 +72,7 @@ interface BrandPropertyTypeFilterOption {
             <div class="relative rounded-3xl overflow-hidden bg-slate-900 text-white p-7 sm:p-10 shadow-md">
               <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div class="max-w-2xl space-y-3">
-                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-indigo-500/90 text-white uppercase tracking-wider">
+                  <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-600/90 text-white uppercase tracking-wider">
                     <i class="pi pi-verified text-xs"></i>
                     Hệ Sinh Thái Đối Tác Lưu Trú
                   </span>
@@ -76,7 +80,7 @@ interface BrandPropertyTypeFilterOption {
                     Chuỗi Thương Hiệu &amp; Cơ Sở Đối Tác Toàn Quốc
                   </h1>
                   <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Khám phá các chuỗi khách sạn đa chi nhánh lẫn cơ sở lưu trú độc lập mới gia nhập — chuẩn hóa chất lượng vận hành PMS và hỗ trợ đặt phòng linh hoạt theo giờ, qua đêm hoặc theo ngày.
+                    Khám phá các chuỗi khách sạn đa chi nhánh lẫn cơ sở lưu trú độc lập mới gia nhập — đồng bộ phòng trống trực tiếp và hỗ trợ đặt phòng linh hoạt theo giờ, qua đêm hoặc theo ngày.
                   </p>
                 </div>
 
@@ -96,7 +100,7 @@ interface BrandPropertyTypeFilterOption {
             <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 shadow-2xs">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-xs font-bold text-slate-700 mr-1 flex items-center gap-1.5">
-                  <i class="pi pi-filter text-indigo-600 text-xs"></i>
+                  <i class="pi pi-filter text-teal-700 text-xs"></i>
                   Lọc theo loại hình:
                 </span>
                 @for (opt of propertyTypeFilterOptions(); track opt.value) {
@@ -106,7 +110,7 @@ interface BrandPropertyTypeFilterOption {
                     class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer"
                     [class]="selectedListPropertyType() === opt.value
                       ? 'bg-slate-900 text-white border-slate-900 shadow-2xs'
-                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-indigo-300'"
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-teal-300'"
                   >
                     {{ opt.label }}
                   </button>
@@ -121,10 +125,10 @@ interface BrandPropertyTypeFilterOption {
             @if (filteredBrands().length > 0) {
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 @for (brand of filteredBrands(); track brand.slug || brand.tenantId) {
-                  <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between p-6 space-y-5">
+                  <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-teal-300 transition-all flex flex-col justify-between p-6 space-y-5">
                     <div class="space-y-4">
                       <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+                        <div class="w-12 h-12 rounded-2xl bg-teal-700 text-white font-extrabold text-xl flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
                           @if (brand.logoUrl) {
                             <img
                               [src]="brand.logoUrl"
@@ -141,7 +145,7 @@ interface BrandPropertyTypeFilterOption {
                         <div class="min-w-0">
                           <h2 class="font-bold text-base text-slate-900 leading-snug truncate">{{ brand.name }}</h2>
                           <div class="flex flex-wrap items-center gap-2 mt-0.5">
-                            <span class="text-xs text-indigo-600 font-semibold">
+                            <span class="text-xs text-teal-700 font-semibold">
                               {{ brand.totalProperties === 1 ? '1 cơ sở lưu trú' : brand.totalProperties + ' chi nhánh đang hoạt động' }}
                             </span>
                             @if (brand.totalProperties === 1) {
@@ -160,7 +164,7 @@ interface BrandPropertyTypeFilterOption {
                       @if (brand.propertyTypes && brand.propertyTypes.length > 0) {
                         <div class="flex flex-wrap gap-1.5">
                           @for (pt of brand.propertyTypes; track pt) {
-                            <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 text-[10px] font-bold">
+                            <span class="px-2.5 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-100 text-[10px] font-bold">
                               {{ getPropertyTypeLabel(pt) }}
                             </span>
                           }
@@ -172,7 +176,7 @@ interface BrandPropertyTypeFilterOption {
                           <span class="text-[10px] font-semibold text-slate-400 block w-full mb-1">Khu vực có mặt:</span>
                           @for (prov of brand.provinces; track prov) {
                             <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-medium inline-flex items-center gap-1">
-                              <i class="pi pi-map-marker text-[10px] text-indigo-600"></i>
+                              <i class="pi pi-map-marker text-[10px] text-teal-700"></i>
                               <span>{{ prov }}</span>
                             </span>
                           }
@@ -195,7 +199,7 @@ interface BrandPropertyTypeFilterOption {
 
                       <a
                         [routerLink]="['/booking/brands', brand.slug || brand.tenantId]"
-                        class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors shrink-0 inline-flex items-center gap-1.5"
+                        class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition-colors shrink-0 inline-flex items-center gap-1.5"
                       >
                         <span>{{ brand.totalProperties === 1 ? 'Xem cơ sở' : 'Xem ' + brand.totalProperties + ' chi nhánh' }}</span>
                         <i class="pi pi-arrow-right text-[10px]"></i>
@@ -225,7 +229,7 @@ interface BrandPropertyTypeFilterOption {
             <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                 <div class="flex items-center gap-4">
-                  <div class="w-16 h-16 rounded-3xl bg-indigo-600 text-white font-black text-2xl flex items-center justify-center shrink-0 shadow-md overflow-hidden">
+                  <div class="w-16 h-16 rounded-3xl bg-teal-700 text-white font-black text-2xl flex items-center justify-center shrink-0 shadow-md overflow-hidden">
                     @if (activeBrand()?.logoUrl; as logoUrl) {
                       <img
                         [src]="logoUrl"
@@ -254,7 +258,7 @@ interface BrandPropertyTypeFilterOption {
                         <span class="text-xs text-slate-500 italic px-2 py-0.5">Chưa có đánh giá</span>
                       }
                       @for (pt of activeBrand()?.propertyTypes ?? []; track pt) {
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100">
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-100">
                           {{ getPropertyTypeLabel(pt) }}
                         </span>
                       }
@@ -275,7 +279,7 @@ interface BrandPropertyTypeFilterOption {
                   >
                     + Đăng ký đối tác mới
                   </a>
-                  <a routerLink="/booking/brands" class="min-h-11 inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:underline font-bold">
+                  <a routerLink="/booking/brands" class="min-h-11 inline-flex items-center gap-1.5 text-xs text-teal-700 hover:underline font-bold">
                     <i class="pi pi-arrow-left text-[10px]"></i>
                     <span>Danh sách thương hiệu</span>
                   </a>
@@ -292,8 +296,8 @@ interface BrandPropertyTypeFilterOption {
                       (click)="selectedProvince.set(null)"
                       class="min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border"
                       [class]="selectedProvince() === null
-                        ? 'bg-indigo-600 text-white border-indigo-600'
-                        : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'"
+                        ? 'bg-teal-700 text-white border-teal-700'
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300'"
                     >
                       Tất cả (<span class="tabular-nums">{{ activeBrand()?.totalProperties }}</span>)
                     </button>
@@ -304,8 +308,8 @@ interface BrandPropertyTypeFilterOption {
                         (click)="selectedProvince.set(prov)"
                         class="min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer border inline-flex items-center gap-1.5"
                         [class]="selectedProvince() === prov
-                          ? 'bg-indigo-600 text-white border-indigo-600'
-                          : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'"
+                          ? 'bg-teal-700 text-white border-teal-700'
+                          : 'bg-white text-slate-700 border-slate-200 hover:border-teal-300'"
                       >
                         <i class="pi pi-map-marker text-[11px]"></i>
                         <span>{{ prov }}</span>
@@ -374,7 +378,7 @@ interface BrandPropertyTypeFilterOption {
                           {{ prop.propertyTypeName || getPropertyTypeLabel(prop.propertyType) }}
                         </span>
                         @if (prop.touristZoneName) {
-                          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-indigo-600/90 text-white">
+                          <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-teal-700/90 text-white">
                             {{ prop.touristZoneName }}
                           </span>
                         }
@@ -383,7 +387,7 @@ interface BrandPropertyTypeFilterOption {
 
                     <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
                       <div>
-                        <h3 class="font-bold text-slate-900 text-sm hover:text-indigo-600 transition-colors line-clamp-1">
+                        <h3 class="font-bold text-slate-900 text-sm hover:text-teal-700 transition-colors line-clamp-1">
                           <a [routerLink]="['/booking/properties', prop.slug]">{{ prop.name }}</a>
                         </h3>
                         <p class="text-xs text-slate-500 mt-1 line-clamp-1">
@@ -393,7 +397,7 @@ interface BrandPropertyTypeFilterOption {
 
                       @if (prop.nearbyLandmarks && prop.nearbyLandmarks.length > 0) {
                         <div class="text-[11px] text-slate-600 bg-slate-50 p-2 rounded-xl border border-slate-100 flex items-center gap-1.5">
-                          <i class="pi pi-map-marker text-[11px] text-indigo-600 shrink-0"></i>
+                          <i class="pi pi-map-marker text-[11px] text-teal-700 shrink-0"></i>
                           <span class="truncate">Gần <b>{{ prop.nearbyLandmarks[0].landmarkName || prop.nearbyLandmarks[0].name }}</b> ({{ prop.nearbyLandmarks[0].distanceFormatted || formatDistance(prop.nearbyLandmarks[0].distanceMeters) }})</span>
                         </div>
                       }
@@ -402,7 +406,7 @@ interface BrandPropertyTypeFilterOption {
                         <div>
                           <span class="text-[10px] text-slate-400 block">Giá từ</span>
                           @if (getStartingPrice(prop) > 0) {
-                            <span class="text-base font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">
+                            <span class="text-base font-extrabold text-teal-700 tabular-nums whitespace-nowrap">
                               {{ getStartingPrice(prop) | vndCurrency }}
                             </span>
                           } @else {
@@ -412,7 +416,7 @@ interface BrandPropertyTypeFilterOption {
 
                         <a
                           [routerLink]="['/booking/properties', prop.slug]"
-                          class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs transition-colors shrink-0 inline-flex items-center gap-1.5"
+                          class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition-colors shrink-0 inline-flex items-center gap-1.5"
                         >
                           <span>Đặt phòng</span>
                           <i class="pi pi-arrow-right text-[10px]"></i>
@@ -430,7 +434,7 @@ interface BrandPropertyTypeFilterOption {
               <p class="text-xs text-slate-500">Thương hiệu bạn đang tìm có thể đã đổi tên hoặc chưa có cơ sở hoạt động công khai.</p>
               <a
                 routerLink="/booking/brands"
-                class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700"
+                class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800"
               >
                 <i class="pi pi-arrow-left text-[10px]"></i>
                 <span>Quay lại danh sách thương hiệu</span>
@@ -513,7 +517,20 @@ export class TenantBrandPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: list => {
-          this.brands.set(list);
+          const cleaned = (list ?? [])
+            .filter(b => !isSyntheticLoadTestListing({ name: b.name, slug: b.slug, tenantSlug: b.slug }))
+            .map(b => ({
+              ...b,
+              name: normalizePublicDisplayName(b.name),
+              properties: (b.properties ?? [])
+                .filter(p => !isSyntheticLoadTestListing(p))
+                .map(p => ({
+                  ...p,
+                  name: normalizePublicDisplayName(p.name),
+                  tenantBrandName: normalizePublicDisplayName(p.tenantBrandName),
+                })),
+            }));
+          this.brands.set(cleaned);
           this.isLoading.set(false);
         },
         error: () => {

@@ -39,7 +39,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6 sm:space-y-8">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+          <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200">
             <i class="pi pi-sparkles text-[11px] text-amber-500"></i>
             <span>GUEST MEMBER DASHBOARD</span>
           </span>
@@ -52,12 +52,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             routerLink="/booking/lookup"
             class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition-colors"
           >
-            <i class="pi pi-search text-xs text-indigo-600"></i>
+            <i class="pi pi-search text-xs text-teal-700"></i>
             <span>Tra cứu mã đặt phòng</span>
           </a>
           <a
             routerLink="/booking"
-            class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors"
+            class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs transition-colors"
           >
             <i class="pi pi-plus text-xs"></i>
             <span>Đặt phòng mới</span>
@@ -75,7 +75,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             <a
               routerLink="/auth/login"
               [queryParams]="{ portal: 'guest', returnUrl: '/booking/profile' }"
-              class="inline-flex min-h-11 items-center px-5 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 transition-colors"
+              class="inline-flex min-h-11 items-center px-5 rounded-xl bg-teal-700 text-white text-sm font-semibold hover:bg-teal-800 transition-colors"
             >
               Đăng nhập khách hàng
             </a>
@@ -116,7 +116,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
       } @else {
         <!-- 1. BANNER TỔNG QUAN TÀI KHOẢN KHÁCH HÀNG -->
         <section
-          class="bg-gradient-to-r from-indigo-950 via-indigo-900 to-slate-900 text-white rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row justify-between gap-5 sm:items-center shadow-md"
+          class="bg-gradient-to-r from-teal-950 via-teal-900 to-slate-900 text-white rounded-2xl p-6 sm:p-7 flex flex-col sm:flex-row justify-between gap-5 sm:items-center shadow-md"
         >
           <div class="flex items-center gap-4 sm:gap-5">
             <!-- Avatar Display -->
@@ -128,11 +128,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   width="80"
                   height="80"
                   loading="lazy"
-                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-indigo-400/50 shadow-md bg-indigo-900"
+                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-teal-500/50 shadow-md bg-teal-900"
                   (error)="onAvatarImgError($event)"
                 />
               } @else {
-                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-indigo-800 border-2 border-indigo-400/40 flex items-center justify-center text-white font-extrabold text-xl sm:text-2xl shadow-md">
+                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-teal-900 border-2 border-teal-500/40 flex items-center justify-center text-white font-extrabold text-xl sm:text-2xl shadow-md">
                   {{ userInitials() }}
                 </div>
               }
@@ -140,7 +140,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 type="button"
                 (click)="startEditing()"
                 aria-label="Thay đổi ảnh đại diện hoặc họ tên"
-                class="absolute -bottom-2 -right-2 min-w-11 min-h-11 w-11 h-11 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white border-2 border-indigo-950 flex items-center justify-center text-xs cursor-pointer shadow-xs transition-transform hover:scale-105"
+                class="absolute -bottom-2 -right-2 min-w-11 min-h-11 w-11 h-11 rounded-full bg-teal-700 hover:bg-teal-600 text-white border-2 border-teal-950 flex items-center justify-center text-xs cursor-pointer shadow-xs transition-transform hover:scale-105"
                 title="Thay đổi ảnh đại diện hoặc họ tên"
               >
                 <i class="pi pi-pencil"></i>
@@ -165,7 +165,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <h2 class="text-xl sm:text-2xl font-extrabold text-white truncate">
                 Xin chào, {{ currentFullName() || user()?.fullName }}!
               </h2>
-              <p class="text-xs sm:text-sm text-indigo-200 flex items-center gap-2 flex-wrap">
+              <p class="text-xs sm:text-sm text-teal-100 flex items-center gap-2 flex-wrap">
                 <span>{{ user()?.email }}</span>
                 @if (phoneNumber()) {
                   <span>• {{ phoneNumber() }}</span>
@@ -245,7 +245,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
           <div class="bg-white rounded-xl border border-slate-200/90 p-4 sm:p-5 shadow-xs">
             <div class="flex items-center justify-between">
               <span class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Chuyến lưu trú</span>
-              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center">
+              <div class="w-9 h-9 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center">
                 <i class="pi pi-calendar text-base"></i>
               </div>
             </div>
@@ -314,11 +314,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               type="button"
               (click)="selectTab(tab.id)"
               [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
-              [class.bg-indigo-600]="activeTab() === tab.id"
+              [class.bg-teal-700]="activeTab() === tab.id"
               [class.text-white]="activeTab() === tab.id"
               [class.bg-white]="activeTab() !== tab.id"
               [class.text-slate-700]="activeTab() !== tab.id"
-              class="min-h-11 px-4 sm:px-5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold transition-all cursor-pointer hover:border-indigo-400"
+              class="min-h-11 px-4 sm:px-5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold transition-all cursor-pointer hover:border-teal-500"
             >
               {{ tab.label }}
             </button>
@@ -338,7 +338,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <button
                     type="button"
                     (click)="startEditing()"
-                    class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer transition-colors"
+                    class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 cursor-pointer transition-colors"
                   >
                     Chỉnh sửa họ tên
                   </button>
@@ -362,7 +362,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             width="64"
                             height="64"
                             loading="lazy"
-                            class="w-16 h-16 rounded-2xl object-cover border-2 border-indigo-500 shadow-sm"
+                            class="w-16 h-16 rounded-2xl object-cover border-2 border-teal-600 shadow-sm"
                             (error)="onAvatarImgError($event)"
                           />
                         } @else {
@@ -377,7 +377,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           type="url"
                           [(ngModel)]="editAvatarUrl"
                           name="avatarUrl"
-                          class="w-full min-h-11 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-slate-50/50"
+                          class="w-full min-h-11 px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-teal-600 focus:outline-none bg-slate-50/50"
                           placeholder="Dán đường dẫn ảnh đại diện cá nhân (https://...)"
                         />
                         <div class="flex items-center gap-2 flex-wrap">
@@ -407,7 +407,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       required
                       minlength="2"
                       maxlength="100"
-                      class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-indigo-500 focus:outline-none bg-white"
+                      class="w-full px-4 py-2.5 rounded-xl border border-slate-300 text-sm focus:ring-2 focus:ring-teal-600 focus:outline-none bg-white"
                       placeholder="Nhập họ và tên..."
                     />
                     <p class="text-[11px] text-slate-500 mt-1">
@@ -419,7 +419,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     <button
                       type="submit"
                       [disabled]="isSaving() || !editFullName.trim()"
-                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 cursor-pointer"
+                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white hover:bg-teal-800 disabled:opacity-50 cursor-pointer"
                     >
                       {{ isSaving() ? 'Đang lưu...' : 'Lưu thay đổi' }}
                     </button>
@@ -455,7 +455,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       <button
                         type="button"
                         (click)="showPhoneOtpModal.set(true)"
-                        class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 cursor-pointer transition-colors"
+                        class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 cursor-pointer transition-colors"
                       >
                         <i class="pi pi-phone mr-1"></i>
                         {{ phoneNumber() ? 'Đổi SĐT' : 'Liên kết SĐT' }}
@@ -472,7 +472,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <button
                     type="button"
                     (click)="selectTab('bookings')"
-                    class="min-h-11 inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-indigo-600 hover:underline cursor-pointer"
+                    class="min-h-11 inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
                   >
                     <span>Xem tất cả (<span class="tabular-nums">{{ bookings().length }}</span>)</span>
                     <i class="pi pi-arrow-right text-[10px]"></i>
@@ -486,7 +486,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     </div>
                     <a
                       routerLink="/booking"
-                      class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 shrink-0 self-start sm:self-auto"
+                      class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-700 text-white text-xs font-bold hover:bg-teal-800 shrink-0 self-start sm:self-auto"
                     >
                       <span>Tìm phòng ngay</span>
                       <i class="pi pi-arrow-right text-[10px]"></i>
@@ -512,10 +512,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           </p>
                         </div>
                         <div class="flex items-center justify-between sm:justify-end gap-3">
-                          <span class="font-mono font-extrabold text-indigo-600 text-sm tabular-nums">{{ b.totalAmount | vndCurrency }}</span>
+                          <span class="font-mono font-extrabold text-teal-700 text-sm tabular-nums">{{ b.totalAmount | vndCurrency }}</span>
                           <a
                             [routerLink]="['/booking/status', b.lookupToken || b.reference]"
-                            class="min-h-11 inline-flex items-center px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-indigo-700 hover:bg-indigo-50"
+                            class="min-h-11 inline-flex items-center px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-xs font-semibold text-teal-700 hover:bg-teal-50"
                           >
                             Chi tiết
                           </a>
@@ -536,7 +536,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 <button
                   type="button"
                   (click)="loadBookings()"
-                  class="min-h-11 px-3 inline-flex items-center text-xs text-indigo-600 hover:underline font-medium cursor-pointer"
+                  class="min-h-11 px-3 inline-flex items-center text-xs text-teal-700 hover:underline font-medium cursor-pointer"
                 >
                   Làm mới
                 </button>
@@ -544,12 +544,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
               @if (isLoadingBookings()) {
                 <div class="py-12 text-center text-slate-500 text-sm">
-                  <i class="pi pi-spin pi-spinner text-indigo-600 text-xl mb-2"></i>
+                  <i class="pi pi-spin pi-spinner text-teal-700 text-xl mb-2"></i>
                   <p>Đang tải danh sách đặt phòng...</p>
                 </div>
               } @else if (bookings().length === 0) {
                 <div class="py-10 text-center space-y-3">
-                  <div class="w-12 h-12 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto text-xl">
+                  <div class="w-12 h-12 rounded-full bg-teal-50 text-teal-700 flex items-center justify-center mx-auto text-xl">
                     <i class="pi pi-calendar-times"></i>
                   </div>
                   <h3 class="font-bold text-slate-800">Bạn chưa có đơn đặt phòng nào</h3>
@@ -557,7 +557,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     Các chuyến lưu trú bạn đặt sau khi đăng nhập sẽ tự động hiển thị tại đây.
                   </p>
                   <div class="pt-2">
-                    <a routerLink="/booking" class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700">
+                    <a routerLink="/booking" class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-teal-700 text-white text-xs font-semibold hover:bg-teal-800">
                       Khám phá chỗ nghỉ ngay
                     </a>
                   </div>
@@ -565,7 +565,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               } @else {
                 <div class="space-y-4">
                   @for (b of bookings(); track b.id) {
-                    <article class="p-4 rounded-xl border border-slate-200 hover:border-indigo-300 transition-all flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-slate-50/50">
+                    <article class="p-4 rounded-xl border border-slate-200 hover:border-teal-300 transition-all flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-slate-50/50">
                       <div>
                         <div class="flex items-center gap-2 mb-1">
                           <span class="font-bold text-slate-900 text-sm">{{ b.property.name }}</span>
@@ -581,12 +581,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         </p>
                       </div>
                       <div class="text-right sm:shrink-0">
-                        <span class="block text-base font-extrabold text-indigo-600 tabular-nums">
+                        <span class="block text-base font-extrabold text-teal-700 tabular-nums">
                           {{ b.totalAmount | vndCurrency }}
                         </span>
                         <a
                           [routerLink]="['/booking/status', b.lookupToken || b.reference]"
-                          class="min-h-11 inline-flex items-center gap-1 px-2 text-xs text-indigo-700 hover:underline font-semibold mt-1"
+                          class="min-h-11 inline-flex items-center gap-1 px-2 text-xs text-teal-700 hover:underline font-semibold mt-1"
                         >
                           Xem chi tiết <i class="pi pi-arrow-right text-[10px]"></i>
                         </a>
@@ -606,7 +606,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <button
                     type="button"
                     (click)="loadInvoices()"
-                    class="min-h-11 px-3 inline-flex items-center text-xs text-indigo-600 hover:underline font-medium cursor-pointer"
+                    class="min-h-11 px-3 inline-flex items-center text-xs text-teal-700 hover:underline font-medium cursor-pointer"
                   >
                     Tải lại hóa đơn
                   </button>
@@ -614,7 +614,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
                 @if (isLoadingInvoices()) {
                   <div class="py-6 text-center text-slate-500 text-xs">
-                    <i class="pi pi-spin pi-spinner text-indigo-600 mr-1"></i>
+                    <i class="pi pi-spin pi-spinner text-teal-700 mr-1"></i>
                     <span>Đang tải danh sách hóa đơn...</span>
                   </div>
                 } @else if (invoices().length === 0) {
@@ -647,7 +647,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           <button
                             type="button"
                             (click)="openInvoicePrintModal(inv.reservationId || inv.invoiceId, inv.invoiceId)"
-                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-xs font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-teal-50 border border-teal-200 text-xs font-bold text-teal-700 hover:bg-teal-100 cursor-pointer"
                           >
                             <i class="pi pi-print text-[11px]"></i>
                             <span>In hóa đơn</span>
@@ -703,7 +703,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     <button
                       type="submit"
                       [disabled]="isSavingVat()"
-                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       {{ isSavingVat() ? 'Đang lưu...' : 'Lưu thông tin VAT' }}
                     </button>
@@ -721,7 +721,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 <button
                   type="button"
                   (click)="openEnrollModal()"
-                  class="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto"
+                  class="min-h-[44px] px-4 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto"
                 >
                   <i class="pi pi-id-card text-xs"></i>
                   <span>Đăng ký thẻ hội viên</span>
@@ -730,9 +730,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
               @if (loyaltyData(); as loyalty) {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div class="bg-indigo-50/70 p-4 rounded-xl border border-indigo-100">
-                    <span class="text-xs font-semibold text-indigo-600">Tổng điểm tích lũy</span>
-                    <p class="text-2xl font-extrabold text-indigo-900 mt-1">{{ loyalty.totalPoints | number }}</p>
+                  <div class="bg-teal-50/70 p-4 rounded-xl border border-teal-100">
+                    <span class="text-xs font-semibold text-teal-700">Tổng điểm tích lũy</span>
+                    <p class="text-2xl font-extrabold text-teal-900 mt-1">{{ loyalty.totalPoints | number }}</p>
                     <span class="text-[11px] text-slate-500 mt-0.5 block tabular-nums">Quy đổi ~ {{ loyalty.pointsValueVnd | vndCurrency }}</span>
                   </div>
                   <div class="bg-emerald-50/70 p-4 rounded-xl border border-emerald-100">
@@ -759,7 +759,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           Mã thẻ: <span class="font-mono font-semibold text-slate-700">{{ m.memberCode }}</span> • {{ m.enrolledPropertyName }}
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1">
-                          <span class="text-slate-600">Điểm hiện có: <strong class="font-mono text-indigo-700">{{ m.pointsBalance | number }}</strong></span>
+                          <span class="text-slate-600">Điểm hiện có: <strong class="font-mono text-teal-700">{{ m.pointsBalance | number }}</strong></span>
                           <span class="text-emerald-700 font-semibold">Ưu đãi {{ m.discountPercent }}%</span>
                         </div>
                       </div>
@@ -785,7 +785,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         type="button"
                         (click)="filterLedger(f.value)"
                         class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer transition-colors"
-                        [ngClass]="ledgerFilter() === f.value ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'"
+                        [class.bg-teal-700]="ledgerFilter() === f.value"
+                        [class.text-white]="ledgerFilter() === f.value"
+                        [class.border-teal-700]="ledgerFilter() === f.value"
+                        [class.bg-white]="ledgerFilter() !== f.value"
+                        [class.text-slate-600]="ledgerFilter() !== f.value"
+                        [class.border-slate-200]="ledgerFilter() !== f.value"
+                        [class.hover:bg-slate-50]="ledgerFilter() !== f.value"
                       >
                         {{ f.label }}
                       </button>
@@ -795,7 +801,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
                 @if (isLoadingLedger()) {
                   <div class="py-6 text-center text-slate-500 text-xs">
-                    <i class="pi pi-spin pi-spinner text-indigo-600 mr-1"></i>
+                    <i class="pi pi-spin pi-spinner text-teal-700 mr-1"></i>
                     <span>Đang tải lịch sử điểm thưởng...</span>
                   </div>
                 } @else if (loyaltyLedger().length === 0) {
@@ -861,7 +867,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
                 @if (isLoadingSocialAccounts()) {
                   <div class="py-4 text-xs text-slate-500">
-                    <i class="pi pi-spin pi-spinner text-indigo-600 mr-1"></i>
+                    <i class="pi pi-spin pi-spinner text-teal-700 mr-1"></i>
                     <span>Đang tải danh sách liên kết...</span>
                   </div>
                 } @else if (socialAccounts().length === 0) {
@@ -874,7 +880,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div class="space-y-0.5 min-w-0">
                           <div class="flex items-center gap-2">
-                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">{{ acc.provider }}</span>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">{{ acc.provider }}</span>
                             <span class="text-xs font-bold text-slate-900 truncate">{{ acc.providerEmail }}</span>
                           </div>
                           <p class="text-[11px] text-slate-500">
@@ -924,7 +930,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         name="currentPassword"
                         autocomplete="current-password"
                         required
-                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
                       />
                     </div>
                     <div>
@@ -937,7 +943,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         autocomplete="new-password"
                         required
                         minlength="8"
-                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
                       />
                     </div>
                     <div>
@@ -949,7 +955,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         name="confirmNewPassword"
                         autocomplete="new-password"
                         required
-                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+                        class="w-full min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600/20"
                       />
                     </div>
 
@@ -962,7 +968,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     <button
                       type="submit"
                       [disabled]="isChangingPassword()"
-                      class="min-h-[44px] px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                      class="min-h-[44px] px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
                       {{ isChangingPassword() ? 'Đang cập nhật...' : 'Cập nhật mật khẩu' }}
                     </button>
@@ -973,7 +979,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
           }
         </section>
 
-        <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-indigo-700 hover:underline font-semibold text-sm">
+        <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-teal-700 hover:underline font-semibold text-sm">
           <span>Tiếp tục khám phá chỗ nghỉ</span>
           <i class="pi pi-arrow-right text-xs"></i>
         </a>
@@ -1016,7 +1022,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
             @if (isLoadingEnrollProperties()) {
               <div class="py-6 text-center text-xs text-slate-500">
-                <i class="pi pi-spin pi-spinner text-indigo-600 mr-1"></i>
+                <i class="pi pi-spin pi-spinner text-teal-700 mr-1"></i>
                 <span>Đang tải danh sách cơ sở lưu trú...</span>
               </div>
             } @else if (enrollProperties().length === 0) {
@@ -1059,7 +1065,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 type="button"
                 (click)="confirmEnrollMembership()"
                 [disabled]="isEnrolling() || !selectedEnrollPropertyId()"
-                class="min-h-[44px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                class="min-h-[44px] px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
               >
                 {{ isEnrolling() ? 'Đang đăng ký...' : 'Đăng ký ngay (+50 điểm)' }}
               </button>
@@ -1130,7 +1136,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <span>Thuế GTGT:</span>
                   <span class="font-mono">{{ inv.taxAmount | vndCurrency }}</span>
                 </div>
-                <div class="flex justify-between font-black text-sm text-indigo-700 pt-1">
+                <div class="flex justify-between font-black text-sm text-teal-700 pt-1">
                   <span>Tổng thanh toán:</span>
                   <span class="font-mono">{{ inv.grandTotal | vndCurrency }}</span>
                 </div>
@@ -1147,7 +1153,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <button
                 type="button"
                 (click)="openInvoicePrintModalFromPreview(inv.reservationId || inv.invoiceId, inv.invoiceId)"
-                class="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                class="min-h-[44px] inline-flex items-center gap-1.5 px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold cursor-pointer"
               >
                 <i class="pi pi-print text-xs"></i>
                 <span>In hóa đơn chính thức</span>
