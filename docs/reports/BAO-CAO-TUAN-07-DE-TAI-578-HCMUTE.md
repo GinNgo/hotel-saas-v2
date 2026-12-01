@@ -212,4 +212,4 @@ Chi tiết công cụ AI, phiên bản sử dụng, nội dung prompt và phần
 
 Nhóm tiếp tục phối hợp rà soát, kiểm thử và tích hợp các chức năng còn lại, đồng thời thực hiện quy trình commit đã thống nhất sau góp ý của giảng viên.
 
-Chi tiết công việc được trình bày tại [KE-HOACH-CHI-TIET-TUAN-8.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/KE-HOACH-CHI-TIET-TUAN-8.md).
+Chi tiết công việc được trình bày tại [KE-HOACH-CHI-TIET-TUAN-8.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/team/KE-HOACH-CHI-TIET-TUAN-8.md).
