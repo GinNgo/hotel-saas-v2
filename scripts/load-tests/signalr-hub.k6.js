@@ -258,7 +258,7 @@ export function setup() {
       password: ephemeralSecret,
       phoneNumber: '0901234567',
       propertyName: `K6 SignalR Branch 1 ${uniqueId}`,
-      address: '123 Le Loi, District 1',
+      address: '123 Lê Lợi, Phường Bến Thành, Quận 1',
       provinceCode,
       brandName: `K6 SignalR Chain ${uniqueId}`,
       propertyType: 1,
@@ -306,8 +306,8 @@ export function setup() {
       name: `K6 SignalR Branch 2 ${uniqueId}`,
       code: `BR2${codeSuffix}`,
       slug: `k6-signalr-b2-${uniqueId}`,
-      address: '456 Nguyen Hue, District 1',
-      city: 'Ho Chi Minh',
+      address: '456 Nguyễn Huệ, Phường Bến Nghé, Quận 1',
+      city: 'TP. Hồ Chí Minh',
       propertyType: 'Hotel',
       starRating: 4,
     }),
@@ -376,7 +376,55 @@ export function setup() {
     token: receptionistToken,
     authorizedPropertyId: branch1Id,
     forbiddenPropertyId: branch2Id,
+    // Ephemeral data created by Mode 3 — unpublished in teardown() so it never leaks onto the public storefront.
+    k6Cleanup: {
+      ownerToken,
+      properties: [
+        { id: branch1Id, name: `K6 SignalR Branch 1 ${uniqueId}`, address: '123 Lê Lợi, Phường Bến Thành, Quận 1', city: 'TP. Hồ Chí Minh' },
+        { id: branch2Id, name: `K6 SignalR Branch 2 ${uniqueId}`, address: '456 Nguyễn Huệ, Phường Bến Nghé, Quận 1', city: 'TP. Hồ Chí Minh' },
+      ],
+    },
   };
+}
+
+/**
+ * Unpublishes the ephemeral K6 properties created by setup() Mode 3 so load-test data is never visible
+ * on the public storefront. Rows are kept (no hard delete via API); remove them with the reviewed
+ * deploy/sql/cleanup-k6-test-data.sql. Set K6_KEEP_PUBLISHED=true to skip.
+ */
+export function teardown(data) {
+  const cleanup = data && data.k6Cleanup;
+  if (!cleanup || !cleanup.ownerToken || (__ENV.K6_KEEP_PUBLISHED || '').toLowerCase() === 'true') {
+    return;
+  }
+
+  for (const prop of cleanup.properties || []) {
+    if (!prop || !prop.id) {
+      continue;
+    }
+    const res = http.put(
+      `${BASE_URL}/api/properties/${prop.id}`,
+      JSON.stringify({
+        name: prop.name,
+        address: prop.address,
+        city: prop.city,
+        propertyType: 'Hotel',
+        starRating: 4,
+        isPublished: false,
+      }),
+      {
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cleanup.ownerToken}`,
+          'X-Correlation-Id': `k6-sig-teardown-${prop.id}`,
+        },
+        tags: { name: 'k6_teardown_unpublish' },
+      }
+    );
+    if (res.status !== 200) {
+      console.warn(`[k6 teardown] Could not unpublish K6 property ${prop.id} (HTTP ${res.status}). Use deploy/sql/cleanup-k6-test-data.sql.`);
+    }
+  }
 }
 
 export default function (data) {

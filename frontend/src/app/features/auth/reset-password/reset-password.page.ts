@@ -87,7 +87,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <span>Thiếu mã xác thực đặt lại mật khẩu</span>
           </div>
           <p>Liên kết không chứa token hợp lệ hoặc đã bị cắt xén.</p>
-          <a routerLink="/auth/forgot-password" class="min-h-11 inline-flex items-center gap-1.5 font-bold text-indigo-700 hover:underline">
+          <a routerLink="/auth/forgot-password" class="min-h-11 inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:underline">
             <span>Yêu cầu liên kết mới</span>
             <i class="pi pi-arrow-right text-[11px]"></i>
           </a>
@@ -178,13 +178,13 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             icon="pi pi-check"
             [loading]="loading()"
             [disabled]="loading()"
-            styleClass="w-full min-h-11 font-bold text-sm"
+            styleClass="w-full p-button-primary min-h-11 font-bold text-sm"
           />
         </form>
       }
 
       <div class="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
-        <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-600 font-semibold transition-colors">
+        <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-semibold transition-colors">
           <i class="pi pi-arrow-left text-[10px]"></i>
           <span>Quay về trang đăng nhập</span>
         </a>

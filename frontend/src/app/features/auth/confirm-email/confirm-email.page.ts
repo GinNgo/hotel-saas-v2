@@ -24,7 +24,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
       <!-- 1. TRẠNG THÁI: ĐANG XỬ LÝ (LOADING) -->
       @if (state() === 'loading') {
         <div class="py-8 space-y-4 animate-fade-in">
-          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-indigo-50 text-indigo-600 ring-8 ring-indigo-50/50">
+          <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-50 text-emerald-600 ring-8 ring-emerald-50/50">
             <i class="pi pi-spin pi-spinner text-3xl"></i>
           </div>
           <div class="space-y-1">
@@ -63,7 +63,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
             </div>
             <ul class="list-disc list-inside space-y-1 pl-1 text-[11px] text-slate-500">
               <li>Đặt phòng trực tuyến nhanh chóng & tích lũy điểm thưởng</li>
-              <li>Nhận mã giảm giá & ưu đãi thành viên Hotel SaaS độc quyền</li>
+              <li>Nhận mã giảm giá & ưu đãi thành viên LuxeStay độc quyền</li>
               <li>Bảo mật thông tin đặt chỗ và lịch sử lưu trú</li>
             </ul>
           </div>
@@ -118,13 +118,13 @@ export type VerificationState = 'loading' | 'success' | 'error';
                 [ngModel]="resendEmail()"
                 (ngModelChange)="resendEmail.set($event)"
                 placeholder="email@example.com"
-                class="flex-1 min-h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                class="flex-1 min-h-11 px-3 rounded-xl border border-slate-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
               <button
                 type="button"
                 (click)="onResendConfirmation()"
                 [disabled]="resending()"
-                class="min-h-11 px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
+                class="min-h-11 px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50 shrink-0"
               >
                 {{ resending() ? 'Đang gửi...' : 'Gửi lại email' }}
               </button>
@@ -144,7 +144,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
             </a>
             <a
               routerLink="/login"
-              class="w-full min-h-11 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-700 shadow-sm transition-all cursor-pointer"
+              class="w-full min-h-11 inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 shadow-sm transition-all cursor-pointer"
             >
               <i class="pi pi-sign-in text-xs"></i>
               <span>Về Đăng nhập</span>
@@ -155,7 +155,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
 
       <!-- FOOTER LINKS -->
       <div class="mt-4 pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
-        <a routerLink="/booking" class="inline-flex items-center gap-1 text-slate-600 hover:text-indigo-600 font-medium transition-colors">
+        <a routerLink="/booking" class="inline-flex items-center gap-1 text-slate-600 hover:text-emerald-600 font-medium transition-colors">
           <i class="pi pi-arrow-left text-[10px]"></i>
           <span>Về trang chủ đặt phòng</span>
         </a>

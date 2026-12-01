@@ -126,4 +126,39 @@ describe('Public and management route boundaries', () => {
     await router.navigateByUrl('/admin/platform-users');
     expect(router.url).toBe('/platform-users');
   });
+
+  /** Returns the matched route config chain from root to leaf for the current navigation. */
+  function matchedPaths(): (string | undefined)[] {
+    const paths: (string | undefined)[] = [];
+    let snapshot = router.routerState.snapshot.root.firstChild;
+    while (snapshot) {
+      paths.push(snapshot.routeConfig?.path);
+      snapshot = snapshot.firstChild;
+    }
+    return paths;
+  }
+
+  it.each(['/khong-ton-tai-xyz', '/khong/ton/tai'])('renders the 404 page for unknown top-level URL %s without redirecting', async url => {
+    await router.navigateByUrl(url);
+    expect(router.url).toBe(url);
+    expect(matchedPaths()).toEqual(['**', '']);
+  });
+
+  it.each(['/booking/xyz', '/booking/xyz/abc'])('renders the 404 page inside the guest layout for unknown booking URL %s', async url => {
+    await router.navigateByUrl(url);
+    expect(router.url).toBe(url);
+    expect(matchedPaths()).toEqual(['booking', '**']);
+  });
+
+  it('wires both wildcard routes to the guest layout and the NotFound page', async () => {
+    const topLevel = routes.find(route => route.path === '**');
+    const bookingWildcard = routes.find(route => route.path === 'booking')?.children?.find(route => route.path === '**');
+    const { GuestLayoutComponent } = await import('./layouts/guest-layout/guest-layout');
+    const { NotFoundPage } = await import('./features/not-found/not-found.page');
+
+    expect(await topLevel?.loadComponent?.()).toBe(GuestLayoutComponent);
+    expect(await topLevel?.children?.[0].loadComponent?.()).toBe(NotFoundPage);
+    expect(await bookingWildcard?.loadComponent?.()).toBe(NotFoundPage);
+    expect(topLevel?.redirectTo).toBeUndefined();
+  }, 20_000);
 });

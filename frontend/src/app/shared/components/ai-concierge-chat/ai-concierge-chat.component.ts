@@ -51,26 +51,30 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, A11yModule, RouterLink, VndCurrencyPipe],
   template: `
-    <!-- Floating Trigger Button -->
-    <div class="fixed bottom-4 right-3 sm:bottom-5 sm:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)]">
+    <!-- Floating Trigger Button: compact 48x48 round FAB below 2xl (1536px) so it never overlaps
+         max-w-7xl card CTAs/maps at 1440px; single-line label shown only from 2xl where side margins clear content.
+         Pages with a sticky bottom CTA bar can raise it via the --ai-fab-offset CSS variable. -->
+    <div
+      data-testid="ai-fab-container"
+      class="ai-fab-anchor fixed right-3 sm:right-4 2xl:right-6 z-50 flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none"
+    >
       @if (!isOpen()) {
         <button
           #openButton
           type="button"
           (click)="open()"
-          class="group relative min-h-11 flex items-center gap-2.5 px-3.5 sm:px-4 py-2.5 max-w-full bg-slate-900 hover:bg-slate-800 text-white rounded-full shadow-lg border border-slate-700/60 hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
-          aria-label="Mở Trợ lý AI Hotel SaaS"
+          data-testid="ai-fab"
+          class="pointer-events-auto group relative w-12 h-12 2xl:w-auto 2xl:h-auto min-h-11 min-w-11 flex items-center justify-center 2xl:justify-start gap-2 p-0 2xl:px-3.5 2xl:py-2.5 max-w-full bg-slate-900/95 hover:bg-slate-800 text-white rounded-full shadow-lg border border-slate-700/60 hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
+          aria-label="Mở Trợ lý AI LuxeStay"
+          title="Trợ lý AI LuxeStay"
           aria-haspopup="dialog"
         >
           <div class="relative flex items-center justify-center w-7 h-7 rounded-full bg-white/15 shrink-0">
-            <i class="pi pi-sparkles text-sm text-teal-300"></i>
+            <i class="pi pi-sparkles text-sm text-teal-300" aria-hidden="true"></i>
           </div>
-          <div class="text-left min-w-0">
-            <div class="text-xs font-bold tracking-wide flex items-center gap-1.5">
-              <span class="truncate">Trợ lý AI Hotel SaaS</span>
-            </div>
-            <div class="hidden xl:block text-[10px] text-slate-300 font-medium truncate">Hỏi phòng, địa điểm &amp; ăn uống</div>
-          </div>
+          <span class="hidden 2xl:inline text-xs font-bold tracking-wide whitespace-nowrap pr-0.5" data-testid="ai-fab-label">
+            Trợ lý AI LuxeStay
+          </span>
         </button>
       }
 
@@ -78,10 +82,10 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
       @if (isOpen()) {
         <div
           cdkTrapFocus
-          class="ai-dialog w-[calc(100vw-1.5rem)] max-w-[380px] sm:w-[400px] sm:max-w-[400px] h-[520px] sm:h-[560px] max-h-[85dvh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
+          class="pointer-events-auto ai-dialog w-[calc(100vw-1.5rem)] max-w-[380px] sm:w-[400px] sm:max-w-[400px] h-[520px] sm:h-[560px] max-h-[85dvh] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
           role="dialog"
           aria-modal="true"
-          aria-label="Khung trò chuyện với Trợ lý AI Hotel SaaS"
+          aria-label="Khung trò chuyện với Trợ lý AI LuxeStay"
           (keydown.escape)="closeOnEscape($event)"
         >
           <!-- Chat Header -->
@@ -92,7 +96,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 font-bold text-sm">
-                  <span class="truncate">Trợ lý AI Hotel SaaS</span>
+                  <span class="truncate">Trợ lý AI LuxeStay</span>
                 </div>
                 <div class="text-[11px] text-emerald-100 flex items-center gap-1 truncate">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 shrink-0"></span>
@@ -348,6 +352,16 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
     </div>
   `,
   styles: `
+    /* Safe bottom offset: clears the iOS home indicator and lets pages with a sticky bottom CTA
+       raise the FAB by setting --ai-fab-offset on an ancestor (default 1rem, 1.25rem from sm). */
+    .ai-fab-anchor {
+      bottom: calc(var(--ai-fab-offset, 1rem) + env(safe-area-inset-bottom, 0px));
+    }
+    @media (min-width: 640px) {
+      .ai-fab-anchor {
+        bottom: calc(var(--ai-fab-offset, 1.25rem) + env(safe-area-inset-bottom, 0px));
+      }
+    }
     @media (prefers-reduced-motion: reduce) {
       .ai-dialog, .ai-dialog * {
         animation: none;

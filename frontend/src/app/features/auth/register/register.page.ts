@@ -82,7 +82,7 @@ export type RegisterTab = 'email' | 'phone';
   template: `
     <div class="w-full">
       <div class="text-center mb-5">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 mb-2 shadow-2xs">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
           <i class="pi pi-sparkles text-[10px] text-amber-500"></i> HỘI VIÊN CHUỖI DI SẢN
         </span>
         <h2 class="text-xl font-bold text-slate-800">Tạo tài khoản hội viên</h2>
@@ -95,9 +95,9 @@ export type RegisterTab = 'email' | 'phone';
           type="button"
           (click)="setTab('email')"
           class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="activeTab() === 'email' ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
+          [ngClass]="activeTab() === 'email' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
-          <i class="pi pi-envelope text-xs" [ngClass]="activeTab() === 'email' ? 'text-indigo-600' : 'text-slate-400'"></i>
+          <i class="pi pi-envelope text-xs" [ngClass]="activeTab() === 'email' ? 'text-emerald-600' : 'text-slate-400'"></i>
           <span>Đăng ký bằng Email</span>
         </button>
 
@@ -223,8 +223,8 @@ export type RegisterTab = 'email' | 'phone';
           </div>
 
           <!-- Progressive Profiling Notice -->
-          <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-900 text-xs flex items-center gap-2">
-            <i class="pi pi-info-circle text-indigo-600 shrink-0"></i>
+          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+            <i class="pi pi-info-circle text-emerald-600 shrink-0"></i>
             <span>Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS OTP nhanh gọn.</span>
           </div>
 
@@ -363,7 +363,7 @@ export type RegisterTab = 'email' | 'phone';
           </a>
         </div>
         <div>
-          <a routerLink="/partner-register" class="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:text-indigo-800 font-semibold hover:underline">
+          <a routerLink="/partner-register" class="inline-flex items-center gap-1.5 text-xs text-emerald-700 hover:text-emerald-800 font-semibold hover:underline">
             <i class="pi pi-building"></i>
             <span>Bạn là chủ khách sạn? Đăng ký mở khách sạn tại đây</span>
           </a>

@@ -60,23 +60,23 @@ interface HttpErrorPayload {
             [disabled]="switchingPropertyId() !== null"
             class="w-full text-left group relative flex items-center justify-between p-3.5 rounded-xl border transition-all duration-200 cursor-pointer shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed"
             [ngClass]="{
-              'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20': isHqActive(),
-              'border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100/70 hover:border-indigo-400': !isHqActive()
+              'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-500/20': isHqActive(),
+              'border-emerald-200 bg-emerald-50/60 hover:bg-emerald-100/70 hover:border-emerald-400': !isHqActive()
             }"
           >
             <div class="flex items-center gap-3.5 min-w-0">
               <div
                 class="flex items-center justify-center w-11 h-11 rounded-lg text-xs font-bold shrink-0 shadow-xs transition-colors"
-                [ngClass]="isHqActive() ? 'bg-indigo-700 text-white' : 'bg-indigo-600 text-white'"
+                [ngClass]="isHqActive() ? 'bg-emerald-700 text-white' : 'bg-emerald-600 text-white'"
               >
                 HQ
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <span class="text-sm font-bold text-indigo-950 truncate">
+                  <span class="text-sm font-bold text-emerald-950 truncate">
                     Tổng quan Cơ sở tổng (Toàn chuỗi HQ)
                   </span>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-100 text-indigo-800 border border-indigo-200">
+                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                     Đa chi nhánh
                   </span>
                   @if (isHqActive()) {
@@ -85,18 +85,18 @@ interface HttpErrorPayload {
                     </span>
                   }
                 </div>
-                <div class="text-xs text-indigo-700/80 mt-0.5 truncate">
+                <div class="text-xs text-emerald-700/80 mt-0.5 truncate">
                   Xem KPI hợp nhất, doanh thu chuỗi, gói cước SaaS &amp; điều phối các cơ sở
                 </div>
               </div>
             </div>
             <div class="shrink-0 pl-3">
               @if (switchingPropertyId() === 'HQ') {
-                <i class="pi pi-spin pi-spinner text-indigo-600 text-lg"></i>
+                <i class="pi pi-spin pi-spinner text-emerald-600 text-lg"></i>
               } @else if (isHqActive()) {
-                <i class="pi pi-check-circle text-indigo-600 text-lg"></i>
+                <i class="pi pi-check-circle text-emerald-600 text-lg"></i>
               } @else {
-                <i class="pi pi-chart-bar text-indigo-600 group-hover:translate-x-0.5 transition-all text-base"></i>
+                <i class="pi pi-chart-bar text-emerald-600 group-hover:translate-x-0.5 transition-all text-base"></i>
               }
             </div>
           </button>

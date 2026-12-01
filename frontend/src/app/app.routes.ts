@@ -168,6 +168,11 @@ export const routes: Routes = [
           import('./features/public-booking/member/guest-profile.page').then(
             m => m.GuestProfilePageComponent
           )
+      },
+      {
+        // Unknown /booking/* URLs render the public 404 inside the guest layout.
+        path: '**',
+        loadComponent: () => import('./features/not-found/not-found.page').then(m => m.NotFoundPage)
       }
     ]
   },
@@ -392,6 +397,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/forbidden/forbidden.page').then(m => m.ForbiddenPage)
   },
 
-  // Fallback -> Về lại trang chủ Booking
-  { path: '**', redirectTo: 'booking' }
+  // Fallback -> Trang 404 công khai trong guest layout (không tự chuyển hướng về /booking)
+  {
+    path: '**',
+    loadComponent: () =>
+      import('./layouts/guest-layout/guest-layout').then(m => m.GuestLayoutComponent),
+    children: [
+      {
+        path: '',
+        loadComponent: () => import('./features/not-found/not-found.page').then(m => m.NotFoundPage)
+      }
+    ]
+  }
 ];

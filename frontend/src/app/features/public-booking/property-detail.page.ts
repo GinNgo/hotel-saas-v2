@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DatePicker } from 'primeng/datepicker';
 import { ActivatedRoute, convertToParamMap, Router, RouterLink } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, of } from 'rxjs';
 import { PublicBookingService } from '../../core/services/public-booking.service';
@@ -15,11 +15,17 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
 import { environment } from '../../../environments/environment';
+import {
+  MapMarker,
+  OsmTileMapComponent,
+  isValidMapCoordinate,
+} from '../../shared/components/google-map-picker/osm-tile-map.component';
+import { formatDedupedAddress, resolvePropertyCoordinates } from './public-booking-display.util';
 
 @Component({
   selector: 'app-property-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, PhotoGalleryModalComponent, DatePicker, VndCurrencyPipe],
+  imports: [CommonModule, FormsModule, RouterLink, PhotoGalleryModalComponent, DatePicker, VndCurrencyPipe, OsmTileMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] pt-6 sm:pt-8 pb-24 font-sans text-stone-900">
@@ -95,8 +101,11 @@ import { environment } from '../../../environments/environment';
               title="Xem vị trí & chỉ đường trên Google Maps"
             >
               <i class="pi pi-map-marker text-[var(--brand-cta)]"></i>
-              <span class="underline decoration-stone-300 underline-offset-2 group-hover:decoration-[var(--brand-cta)]">
-                {{ hotel.addressLine || hotel.address }}, {{ hotel.provinceName || hotel.city }}
+              <span
+                data-testid="property-hero-address"
+                class="underline decoration-stone-300 underline-offset-2 group-hover:decoration-[var(--brand-cta)]"
+              >
+                {{ formatPropertyAddress(hotel) }}
               </span>
               <i class="pi pi-external-link text-[10px] text-stone-400 group-hover:text-[var(--brand-cta)]"></i>
             </a>
@@ -421,7 +430,7 @@ import { environment } from '../../../environments/environment';
                     @if (startingPrice(room) !== null) {
                       <div class="sm:text-right">
                         <span class="text-[10px] text-slate-500 uppercase font-semibold tracking-wider block">Giá cơ bản:</span>
-                        <span class="text-lg sm:text-xl font-sans font-bold tracking-tight text-slate-900 tabular-nums">
+                        <span class="text-lg sm:text-xl font-sans font-bold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">
                           {{ startingPrice(room) | vndCurrency }}
                         </span>
                       </div>
@@ -444,7 +453,7 @@ import { environment } from '../../../environments/environment';
 
                   <!-- Chọn phòng button -->
                   <div class="pt-3 border-t border-stone-100 flex items-center justify-between">
-                    <span class="text-xs text-stone-400">Giá phòng được tính toán chuẩn xác từ Quote Engine</span>
+                    <span class="text-xs text-stone-400">Giá cuối cùng được tính theo lịch lưu trú bạn chọn</span>
                     <button
                       type="button"
                       (click)="selectRoom(room)"
@@ -470,41 +479,35 @@ import { environment } from '../../../environments/environment';
               }
             </section>
 
-            <!-- GOOGLE MAPS PLATFORM & VỊ TRÍ ĐỊA LÝ DI SẢN -->
+            <!-- VỊ TRÍ & BẢN ĐỒ -->
             <section
               class="p-6 bg-white border border-stone-200/90 rounded-3xl space-y-5 shadow-2xs"
-              style="content-visibility: auto; contain-intrinsic-size: auto none auto 480px;"
               aria-labelledby="location-map-title"
-              data-gmp-attribution="gmp_git_agentskills_v1"
             >
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-stone-100">
-                <div class="flex items-center gap-3">
-                  <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-bold text-lg border border-emerald-100">
-                    <i class="pi pi-map text-emerald-700"></i>
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-10 h-10 shrink-0 rounded-2xl bg-emerald-50 text-[var(--brand-primary)] flex items-center justify-center font-bold text-lg border border-emerald-100">
+                    <i class="pi pi-map text-emerald-700" aria-hidden="true"></i>
                   </div>
-                  <div>
-                    <h2 id="location-map-title" class="text-base font-bold text-stone-900 flex items-center gap-2">
-                      <span>Vị Trí &amp; Bản Đồ Google Maps</span>
-                      <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        GMP Verified
-                      </span>
+                  <div class="min-w-0">
+                    <h2 id="location-map-title" class="text-base font-bold text-stone-900">
+                      Vị trí &amp; bản đồ
                     </h2>
-                    <p class="text-xs text-stone-500">
-                      {{ hotel.addressLine || hotel.address }}, {{ hotel.wardName ? hotel.wardName + ', ' : '' }}{{ hotel.provinceName || hotel.city }}
+                    <p class="text-xs text-stone-500" data-testid="property-location-address">
+                      {{ formatPropertyAddress(hotel) }}
                     </p>
                   </div>
                 </div>
 
-                <!-- Google Maps Platform Compliance CTAs with UTM Campaign -->
                 <div class="flex flex-wrap items-center gap-2">
                   <a
                     [href]="googleMapsDirectionsUrl()"
                     target="_blank"
                     rel="noopener noreferrer"
                     class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
-                    title="Chỉ đường tới cơ sở trên Google Maps"
+                    title="Mở chỉ đường trên Google Maps"
                   >
-                    <i class="pi pi-directions text-[var(--brand-primary-fg)] text-xs"></i>
+                    <i class="pi pi-directions text-[var(--brand-primary-fg)] text-xs" aria-hidden="true"></i>
                     <span>Chỉ đường</span>
                   </a>
                   @if (hasGpsCoordinates()) {
@@ -513,31 +516,38 @@ import { environment } from '../../../environments/environment';
                       target="_blank"
                       rel="noopener noreferrer"
                       class="min-h-11 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-[var(--brand-cta)] border border-amber-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                      title="Xem phối cảnh Street View 360° xung quanh"
+                      title="Xem ảnh đường phố quanh cơ sở"
                     >
-                      <i class="pi pi-eye text-xs"></i>
-                      <span>Street View 360°</span>
+                      <i class="pi pi-eye text-xs" aria-hidden="true"></i>
+                      <span>Xem phố</span>
                     </a>
                   }
                 </div>
               </div>
 
-              <!-- Interactive Google Map Embed Container with Aspect Ratio and Zero CLS -->
-              <div class="relative w-full aspect-video sm:aspect-[21/9] min-h-[300px] rounded-2xl overflow-hidden border border-stone-200 bg-stone-100 shadow-inner">
-                @if (googleMapEmbedUrl(); as embedUrl) {
-                  <iframe
-                    [src]="embedUrl"
-                    class="w-full h-full border-0"
-                    loading="lazy"
-                    referrerpolicy="no-referrer-when-downgrade"
-                    allowfullscreen
-                    title="Bản đồ vị trí cơ sở khách sạn"
-                    aria-label="Bản đồ tương tác Google Maps hiển thị vị trí khách sạn"
-                  ></iframe>
+              <!-- Bản đồ OpenStreetMap thật (tọa độ chính xác hoặc tâm khu vực) -->
+              <div class="relative w-full h-[300px] sm:h-[360px] lg:h-[400px] rounded-2xl overflow-hidden border border-stone-200 bg-stone-100 shadow-inner" data-testid="property-location-map">
+                @if (locationMarkers().length > 0) {
+                  <app-osm-tile-map
+                    [markers]="locationMarkers()"
+                    [selectedId]="locationMarkers()[0].id"
+                    [singleZoom]="hasGpsCoordinates() ? 16 : 13"
+                    ariaLabel="Bản đồ vị trí cơ sở lưu trú"
+                  />
+                } @else {
+                  <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-2 text-stone-600">
+                    <i class="pi pi-map-marker text-2xl text-stone-400" aria-hidden="true"></i>
+                    <p class="text-xs font-semibold">Vị trí chi tiết đang được cập nhật — bấm Chỉ đường để mở bản đồ ngoài.</p>
+                  </div>
                 }
-                <!-- GPS Badge Overlay on Map -->
+                @if (!hasGpsCoordinates() && locationMarkers().length > 0) {
+                  <div class="absolute top-3 left-3 z-30 bg-white/95 backdrop-blur-md px-3 py-1 rounded-xl border border-stone-200/80 shadow-sm text-[11px] font-medium text-stone-700">
+                    Vị trí khu vực ước tính theo địa chỉ
+                  </div>
+                }
+                <!-- Tọa độ trên bản đồ -->
                 @if (hotel.latitude && hotel.longitude) {
-                  <div class="absolute top-3 left-3 bg-white/95 backdrop-blur-md px-3 py-1 rounded-xl border border-stone-200/80 shadow-sm flex items-center gap-2 text-xs font-mono text-stone-700 tabular-nums">
+                  <div class="absolute top-3 left-3 z-30 bg-white/95 backdrop-blur-md px-3 py-1 rounded-xl border border-stone-200/80 shadow-sm flex items-center gap-2 text-xs font-mono text-stone-700 tabular-nums">
                     <i class="pi pi-compass text-[var(--brand-cta)]"></i>
                     <span>{{ hotel.latitude | number:'1.4-4' }}, {{ hotel.longitude | number:'1.4-4' }}</span>
                     <button
@@ -551,15 +561,15 @@ import { environment } from '../../../environments/environment';
                 }
               </div>
 
-              <!-- Nearby Landmarks Grid with Haversine Distance -->
+              <!-- Địa danh xung quanh -->
               @if (hotel.nearbyLandmarks?.length) {
                 <div class="space-y-2 pt-1">
-                  <div class="flex items-center justify-between text-xs text-stone-700 font-semibold">
+                  <div class="flex flex-wrap items-center justify-between gap-1 text-xs text-stone-700 font-semibold">
                     <span class="flex items-center gap-1.5">
-                      <i class="pi pi-map-marker text-[var(--brand-cta)]"></i>
-                      <span>Địa danh du lịch &amp; danh thắng xung quanh (Khoảng cách trắc địa Haversine):</span>
+                      <i class="pi pi-map-marker text-[var(--brand-cta)]" aria-hidden="true"></i>
+                      <span>Địa danh &amp; điểm tham quan xung quanh</span>
                     </span>
-                    <span class="text-[10px] text-stone-400">R = 6,371 km</span>
+                    <span class="text-[10px] text-stone-400 font-normal">Khoảng cách đường chim bay</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                     @for (landmark of hotel.nearbyLandmarks; track (landmark.landmarkId || landmark.name || $index)) {
@@ -602,8 +612,8 @@ import { environment } from '../../../environments/environment';
                   <div>
                     <h2 id="reviews-section-title" class="text-base font-bold text-stone-900 flex items-center gap-2">
                       <span>Đánh Giá Từ Khách Hàng Lưu Trú Thực Tế</span>
-                      <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                        100% Verified
+                      <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 whitespace-nowrap">
+                        Đã xác thực
                       </span>
                     </h2>
                     <p class="text-xs text-stone-500">Đánh giá xác thực từ các khách hàng đã đặt và trải nghiệm lưu trú</p>
@@ -791,7 +801,7 @@ import { environment } from '../../../environments/environment';
             @if (quoteLoading()) {
               <div role="status" class="p-6 text-center text-xs text-[var(--text-muted)] flex flex-col items-center gap-2">
                 <i class="pi pi-spin pi-spinner text-xl text-[var(--brand-primary)]"></i>
-                <span>Đang kết nối Quote Engine tính giá…</span>
+                <span>Đang tính giá phòng…</span>
               </div>
             }
 
@@ -806,14 +816,14 @@ import { environment } from '../../../environments/environment';
                   @for (line of price.breakdown; track $index) {
                     <div class="flex justify-between items-center text-[var(--text-secondary)] pt-1.5">
                       <span class="truncate pr-2">{{ line.description }}</span>
-                      <span class="font-sans font-semibold text-[var(--text-primary)] shrink-0 tabular-nums">{{ line.amount | vndCurrency }}</span>
+                      <span class="font-sans font-semibold text-[var(--text-primary)] shrink-0 tabular-nums whitespace-nowrap">{{ line.amount | vndCurrency }}</span>
                     </div>
                   }
                 </div>
 
                 <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-1">
                   <span class="text-[11px] uppercase font-semibold text-[var(--text-secondary)] tracking-wider block">Tổng thanh toán dự kiến</span>
-                  <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                     {{ price.totalAmount | vndCurrency }}
                   </div>
                   @if ((hotel.taxRatePercent ?? 0) > 0 || (hotel.serviceFeeRatePercent ?? 0) > 0) {
@@ -846,7 +856,7 @@ import { environment } from '../../../environments/environment';
                 <i class="pi pi-info-circle text-xl text-[var(--text-muted)]"></i>
                 <p class="text-xs font-bold text-[var(--text-primary)]">Chưa chọn hạng phòng</p>
                 <p class="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                  Kiểm tra lịch và chọn một hạng phòng ở danh sách bên cạnh để xem bảng báo giá chi tiết.
+                  Kiểm tra lịch và chọn một hạng phòng trong danh sách để xem bảng báo giá chi tiết.
                 </p>
               </div>
             }
@@ -898,7 +908,6 @@ export class PropertyDetailPageComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly service = inject(PublicBookingService);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly sanitizer = inject(DomSanitizer);
 
   readonly property = signal<PublicPropertyDto | null>(null);
   readonly stay = signal<PublicStayContext>(readPublicStay({}));
@@ -954,21 +963,43 @@ export class PropertyDetailPageComponent implements OnInit {
 
   readonly hasGpsCoordinates = computed<boolean>(() => {
     const p = this.property();
-    return !!(p && p.latitude && p.longitude && p.latitude !== 0 && p.longitude !== 0);
+    return !!p && isValidMapCoordinate(p.latitude, p.longitude);
   });
 
-  readonly googleMapEmbedUrl = computed<SafeResourceUrl | null>(() => {
+  /** Single real OSM pin for the property (exact GPS when stored, or area centroid fallback). */
+  readonly locationMarkers = computed<MapMarker[]>(() => {
     const p = this.property();
-    if (!p) return null;
-    let query = '';
-    if (p.latitude && p.longitude && p.latitude !== 0 && p.longitude !== 0) {
-      query = `${p.latitude},${p.longitude}`;
-    } else {
-      query = encodeURIComponent(`${p.name}, ${p.addressLine || p.address || ''}, ${p.provinceName || p.city || ''}`);
-    }
-    const url = `https://maps.google.com/maps?q=${query}&hl=vi&z=16&output=embed`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    if (!p) return [];
+    const resolved = resolvePropertyCoordinates({
+      latitude: p.latitude,
+      longitude: p.longitude,
+      provinceCode: p.provinceCode,
+      provinceName: p.provinceName,
+      city: p.city,
+      wardName: p.wardName,
+      address: p.addressLine || p.address,
+      name: p.name,
+    });
+    if (!resolved) return [];
+    return [{
+      id: p.propertyId || p.slug,
+      lat: resolved.lat,
+      lng: resolved.lng,
+      label: p.name,
+      title: resolved.approximate ? `${p.name} (vị trí khu vực ước tính)` : p.name,
+    }];
   });
+
+  formatPropertyAddress(p: PublicPropertyDto): string {
+    return formatDedupedAddress([p.addressLine || p.address, p.wardName, p.provinceName || p.city]);
+  }
+
+  formatHotelAddress(p: PublicPropertyDto): string {
+    return this.formatPropertyAddress(p);
+  }
+
+  /** Legacy helper retained as null when OSM marker is rendered. */
+  readonly googleMapEmbedUrl = computed<SafeResourceUrl | null>(() => null);
 
   readonly googleMapsDirectionsUrl = computed<string>(() => {
     const p = this.property();

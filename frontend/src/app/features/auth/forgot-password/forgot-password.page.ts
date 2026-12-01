@@ -21,7 +21,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
   template: `
     <div class="w-full space-y-5">
       <div class="text-center space-y-1.5">
-        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 mb-1">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mb-1">
           <i class="pi pi-envelope text-xl"></i>
         </div>
         <h2 class="text-xl font-bold text-slate-900">Khôi phục mật khẩu</h2>
@@ -52,7 +52,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
           </button>
           <a
             routerLink="/login"
-            class="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors"
+            class="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
           >
             <i class="pi pi-sign-in text-xs"></i>
             <span>Quay lại đăng nhập</span>
@@ -91,13 +91,13 @@ import { ApiResponse } from '../../../core/models/api-response.model';
             icon="pi pi-send"
             [loading]="loading()"
             [disabled]="loading()"
-            styleClass="w-full min-h-11 font-bold text-sm"
+            styleClass="w-full p-button-primary min-h-11 font-bold text-sm"
           />
         </form>
       }
 
       <div class="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
-        <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-600 font-semibold transition-colors">
+        <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-semibold transition-colors">
           <i class="pi pi-arrow-left text-[10px]"></i>
           <span>Quay về trang đăng nhập</span>
         </a>

@@ -175,7 +175,7 @@ export function setup() {
       password: ephemeralSecret,
       phoneNumber: '0901234567',
       propertyName: `K6 VNPay Hotel ${uniqueId}`,
-      address: '88 Dong Khoi, District 1',
+      address: '88 Đồng Khởi, Phường Bến Nghé, Quận 1',
       provinceCode,
       brandName: `K6 VNPay Chain ${uniqueId}`,
       propertyType: 1,
@@ -281,6 +281,15 @@ export function setup() {
       ipnAmountVnd: Number(hold2Res.json('totalAmount') || 1200000),
       ipnTransactionNo: `VNP${Date.now()}`,
       ipnSeeded: true,
+      // Ephemeral partner data created by Mode 2 — unpublished in teardown() so it never leaks onto the storefront.
+      k6Cleanup: {
+        ownerEmail,
+        ownerSecret: ephemeralSecret,
+        propertyId: regRes.json('data.propertyId'),
+        propertyName: `K6 VNPay Hotel ${uniqueId}`,
+        address: '88 Đồng Khởi, Phường Bến Nghé, Quận 1',
+        city: regRes.json('data.city') || 'TP. Hồ Chí Minh',
+      },
     };
   }
 
@@ -288,6 +297,56 @@ export function setup() {
     `Failed to seed public guest holds (hold1=${hold1Res.status}: ${hold1Res.body}, hold2=${hold2Res.status}: ${hold2Res.body}). ` +
       'Provide RESERVATION_CODE / RESERVATION_ID for pre-seeded data, or a valid FIREBASE_ID_TOKEN for guest hold setup.'
   );
+}
+
+/**
+ * Unpublishes the ephemeral "K6 VNPay Hotel" created by setup() Mode 2 so load-test data is never visible
+ * on the public storefront. Rows are kept (no hard delete via API); remove them with the reviewed
+ * deploy/sql/cleanup-k6-test-data.sql. Set K6_KEEP_PUBLISHED=true to skip.
+ */
+export function teardown(data) {
+  const cleanup = data && data.k6Cleanup;
+  if (!cleanup || !cleanup.propertyId || (__ENV.K6_KEEP_PUBLISHED || '').toLowerCase() === 'true') {
+    return;
+  }
+
+  const loginRes = http.post(
+    `${BASE_URL}/api/auth/login`,
+    JSON.stringify({ email: cleanup.ownerEmail, password: cleanup.ownerSecret }),
+    {
+      headers: { 'Content-Type': 'application/json', 'X-Correlation-Id': `k6-vnp-teardown-login-${Date.now()}` },
+      tags: { name: 'k6_teardown_login' },
+    }
+  );
+  const body = loginRes.status === 200 ? loginRes.json() : null;
+  const ownerToken = body ? body.accessToken || (body.data && body.data.accessToken) : null;
+  if (!ownerToken) {
+    console.warn(`[k6 teardown] Owner login failed (HTTP ${loginRes.status}); K6 property stays published. Use deploy/sql/cleanup-k6-test-data.sql.`);
+    return;
+  }
+
+  const res = http.put(
+    `${BASE_URL}/api/properties/${cleanup.propertyId}`,
+    JSON.stringify({
+      name: cleanup.propertyName,
+      address: cleanup.address,
+      city: cleanup.city,
+      propertyType: 'Hotel',
+      starRating: 4,
+      isPublished: false,
+    }),
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${ownerToken}`,
+        'X-Correlation-Id': `k6-vnp-teardown-${cleanup.propertyId}`,
+      },
+      tags: { name: 'k6_teardown_unpublish' },
+    }
+  );
+  if (res.status !== 200) {
+    console.warn(`[k6 teardown] Could not unpublish K6 property ${cleanup.propertyId} (HTTP ${res.status}). Use deploy/sql/cleanup-k6-test-data.sql.`);
+  }
 }
 
 export default function (data) {

@@ -98,6 +98,8 @@ export interface TouristZoneDto {
   landmarksCount: number;
   latitude?: number;
   longitude?: number;
+  /** Optional cover image ("/images/*.png"), additive field from GET /api/public/tourist-zones. */
+  imageUrl?: string | null;
 }
 
 export interface LandmarkDto {

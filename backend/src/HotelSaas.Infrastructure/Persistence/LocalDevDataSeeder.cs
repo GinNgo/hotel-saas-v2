@@ -360,6 +360,11 @@ public static class LocalDevDataSeeder
         {
             tenant = existingTenantByCode;
             existingDataPreserved = true;
+            if (string.IsNullOrWhiteSpace(tenant.LogoUrl))
+            {
+                tenant.LogoUrl = "/images/saigon-riverside-tower.png";
+                await context.SaveChangesAsync();
+            }
         }
         else if (existingTenantBySlug != null)
         {
@@ -378,6 +383,7 @@ public static class LocalDevDataSeeder
                 City = "Hồ Chí Minh",
                 PhoneNumber = "02838222222",
                 Email = "contact@grandhotel.local",
+                LogoUrl = "/images/saigon-riverside-tower.png",
                 PropertyType = PropertyType.Hotel,
                 StarRating = 5,
                 CheckInTime = new TimeOnly(14, 0),

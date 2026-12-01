@@ -1,8 +1,9 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
-import { RouterOutlet, NavigationEnd, Router } from '@angular/router';
+import { RouterLink, RouterOutlet, NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs/operators';
 import { ThemeService } from '../../core/services/theme.service';
+import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 
 /**
  * Layout cho các trang xác thực (Đăng nhập, Đăng ký).
@@ -16,7 +17,7 @@ import { ThemeService } from '../../core/services/theme.service';
 @Component({
   selector: 'app-auth-layout',
   standalone: true,
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, RouterLink, BrandLogoComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .skip-link {
@@ -41,6 +42,18 @@ import { ThemeService } from '../../core/services/theme.service';
     <div class="min-h-screen flex flex-col justify-center items-center bg-[var(--surface-canvas)] dark:bg-slate-900 text-[var(--text-primary)] p-4 sm:p-6 transition-colors duration-200 relative">
       <a href="#auth-main-content" class="skip-link">Đến nội dung chính</a>
 
+      <!-- Top Left Back-to-storefront Link -->
+      <div class="absolute top-4 left-4 z-20">
+        <a
+          routerLink="/booking"
+          data-testid="auth-back-home"
+          class="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-[var(--surface-card)] dark:bg-slate-800 border border-[var(--border-subtle)] dark:border-slate-700 text-xs sm:text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] shadow-xs transition-colors"
+        >
+          <span aria-hidden="true">←</span>
+          <span>Về trang chủ</span>
+        </a>
+      </div>
+
       <!-- Top Right Floating Theme Toggle -->
       <div class="absolute top-4 right-4 z-20">
         <button
@@ -54,14 +67,11 @@ import { ThemeService } from '../../core/services/theme.service';
           <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
         </button>
       </div>
-      <div class="w-full" [class.max-w-md]="!wide()" [class.max-w-4xl]="wide()">
-        <!-- Logo & Brand Header -->
-        <header class="text-center mb-6">
-          <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-tr from-indigo-700 via-indigo-600 to-indigo-500 text-white shadow-lg shadow-indigo-600/25 mb-3.5 transform transition-transform hover:scale-105">
-            <i class="pi pi-building text-2xl" aria-hidden="true"></i>
-          </div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] dark:text-slate-100 tracking-tight">Hotel SaaS</h1>
-          <p class="text-xs sm:text-sm text-[var(--text-muted)] dark:text-slate-400 mt-1 font-medium">Nền tảng Quản trị & Đặt phòng Khách sạn Cao cấp</p>
+      <div class="w-full pt-14 sm:pt-0" [class.max-w-md]="!wide()" [class.max-w-4xl]="wide()">
+        <!-- Logo & Brand Header (LuxeStay storefront identity, emerald primary) -->
+        <header class="text-center mb-6 flex flex-col items-center" data-testid="auth-brand">
+          <app-brand-logo size="lg" [showTagline]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
+          <p class="text-xs sm:text-sm text-[var(--text-muted)] dark:text-slate-400 mt-2 font-medium">Đặt phòng khách sạn, nhà nghỉ & homestay trên LuxeStay</p>
         </header>
 
         <!-- Auth Card Container -->
@@ -75,8 +85,8 @@ import { ThemeService } from '../../core/services/theme.service';
 
         <!-- Footer -->
         <footer class="text-center text-xs text-[var(--text-muted)] dark:text-slate-400 mt-6 space-y-1">
-          <p>&copy; 2026 Hotel SaaS Platform &bull; Phiên bản 2.0</p>
-          <p class="text-xs text-[var(--text-muted)] dark:text-slate-400/80">Kiến trúc Cloud &bull; Bảo mật Đa chi nhánh &bull; Trải nghiệm Khách lưu trú</p>
+          <p>&copy; 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</p>
+          <p class="text-xs text-[var(--text-muted)] dark:text-slate-400/80">Bảo mật tài khoản &bull; Thanh toán an toàn &bull; Hỗ trợ 24/7</p>
         </footer>
       </div>
     </div>
