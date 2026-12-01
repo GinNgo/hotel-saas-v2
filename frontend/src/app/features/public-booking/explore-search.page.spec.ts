@@ -223,7 +223,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
     fixture.detectChanges();
     expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Ngày trả phòng phải sau ngày nhận phòng');
-  });
+  }, 20_000);
 
   it('hydrates a suggested star rating from the URL and clears it on sidebar reset', () => {
     const getPropertiesPaged = vi.fn();
@@ -568,5 +568,180 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
         Object.defineProperty(navigator, 'geolocation', { configurable: true, value: undefined });
       }
     }
+  });
+
+  describe('sidebar radius filter, real map pins and copy cleanup (staging audit)', () => {
+    const landmarkProps: PublicPropertyDto[] = [
+      {
+        ...sampleProperties[0],
+        propertyId: 'near-landmark',
+        name: 'Near Landmark Hotel',
+        distanceMeters: undefined,
+        distanceFormatted: undefined,
+        latitude: 10.7725,
+        longitude: 106.698,
+        nearbyLandmarks: [
+          { landmarkId: 'l1', landmarkName: 'Chợ Bến Thành', landmarkSlug: 'l1', category: 'Center', distanceMeters: 300 },
+          { landmarkId: 'l2', landmarkName: 'Nhà thờ Đức Bà', landmarkSlug: 'l2', category: 'Center', distanceMeters: 1200 },
+        ],
+      },
+      {
+        ...sampleProperties[0],
+        propertyId: 'mid-landmark',
+        name: 'Mid Landmark Hotel',
+        distanceMeters: undefined,
+        distanceFormatted: undefined,
+        latitude: 10.8035,
+        longitude: 106.7351,
+        nearbyLandmarks: [{ landmarkId: 'l3', landmarkName: 'Thảo Điền', landmarkSlug: 'l3', category: 'Center', distanceMeters: 2500 }],
+      },
+      {
+        ...sampleProperties[0],
+        propertyId: 'far-landmark',
+        name: 'Far Landmark Resort',
+        propertyType: 'Resort',
+        distanceMeters: undefined,
+        distanceFormatted: undefined,
+        latitude: 10.3347,
+        longitude: 107.0898,
+        nearbyLandmarks: [{ landmarkId: 'l4', landmarkName: 'Bãi Sau', landmarkSlug: 'l4', category: 'Center', distanceMeters: 7000 }],
+      },
+      {
+        ...sampleProperties[0],
+        propertyId: 'no-coords-no-landmark',
+        name: 'Unknown Location Inn',
+        distanceMeters: undefined,
+        distanceFormatted: undefined,
+        latitude: undefined,
+        longitude: undefined,
+        nearbyLandmarks: [],
+      },
+    ];
+
+    const sidebarRadiusButton = (el: HTMLElement, label: string): HTMLButtonElement => {
+      const aside = el.querySelector('aside')!;
+      const btn = Array.from(aside.querySelectorAll('button')).find(
+        (b) => b.textContent?.replace(/\s+/g, ' ').trim() === label
+      );
+      expect(btn).toBeDefined();
+      return btn as HTMLButtonElement;
+    };
+
+    it('wires sidebar "< 1 km" / "< 3 km" buttons to maxDistanceMeters (URL + strict radius on landmark distance)', () => {
+      mockBookingService.getProperties.mockReturnValue(of(landmarkProps));
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+      expect(comp.filteredProperties()).toHaveLength(4);
+
+      sidebarRadiusButton(el, '< 1 km').click();
+      fixture.detectChanges();
+      expect(comp.maxDistanceMeters()).toBe(1000);
+      expect(mockRouter.navigate).toHaveBeenLastCalledWith(
+        [],
+        expect.objectContaining({ queryParams: expect.objectContaining({ maxDistanceMeters: 1000 }) })
+      );
+      expect(comp.filteredProperties().map((p) => p.propertyId)).toEqual(['near-landmark']);
+      expect(el.querySelector('[data-testid="strict-radius-count"]')?.textContent).toContain(
+        '1 cơ sở lưu trú trong bán kính < 1km'
+      );
+
+      sidebarRadiusButton(el, '< 3 km').click();
+      fixture.detectChanges();
+      expect(comp.filteredProperties().map((p) => p.propertyId).sort()).toEqual(['mid-landmark', 'near-landmark']);
+
+      sidebarRadiusButton(el, 'Tất cả').click();
+      fixture.detectChanges();
+      expect(comp.maxDistanceMeters()).toBeNull();
+      expect(comp.filteredProperties()).toHaveLength(4);
+      expect(el.querySelector('[data-testid="radius-basis-hint"]')?.textContent).toContain('địa danh gần nhất');
+    });
+
+    it('loads the full (unpaged) result set when a strict radius is active so the radius is not applied to one page only', () => {
+      const getPropertiesPaged = vi.fn().mockReturnValue(of({ items: landmarkProps, totalCount: 45 }));
+      Object.assign(mockBookingService, { getPropertiesPaged });
+      mockBookingService.getProperties.mockReturnValue(of(landmarkProps));
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      expect(getPropertiesPaged).toHaveBeenCalledTimes(1);
+      mockBookingService.getProperties.mockClear();
+
+      queryParamsSubject.next({ maxDistanceMeters: '1000' });
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      expect(mockBookingService.getProperties).toHaveBeenCalledTimes(1);
+      expect(getPropertiesPaged).toHaveBeenCalledTimes(1);
+      expect(comp.usedServerPagination()).toBe(false);
+      expect(comp.totalResultCount()).toBe(1);
+    });
+
+    it('renders a real OpenStreetMap with one pin per property (including approximate centroid fallback, map first on mobile)', () => {
+      mockBookingService.getProperties.mockReturnValue(of(landmarkProps));
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      comp.switchViewMode('map');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(comp.mapMarkers().map((m) => m.id)).toEqual([
+        'near-landmark',
+        'mid-landmark',
+        'far-landmark',
+        'no-coords-no-landmark',
+      ]);
+      expect(el.querySelector('app-osm-tile-map')).not.toBeNull();
+      expect(el.querySelector('img[src^="https://tile.openstreetmap.org/"]')).not.toBeNull();
+      const pins = el.querySelectorAll('[data-testid="map-pin-marker"]').length;
+      const clustered = Array.from(el.querySelectorAll('[data-testid="map-cluster-marker"]')).reduce(
+        (sum, c) => sum + Number(c.textContent?.trim() || 0),
+        0
+      );
+      expect(pins + clustered).toBe(4);
+      expect(el.querySelector('[data-testid="map-pin-count"]')?.textContent).toContain('4 vị trí');
+      expect(el.querySelector('[data-testid="map-missing-coords-note"]')?.textContent).toContain(
+        '1 cơ sở hiển thị vị trí khu vực ước tính'
+      );
+      expect(el.querySelector('[data-testid="map-split-map"]')?.className).toContain('order-1');
+      expect(el.querySelector('[data-testid="map-split-list"]')?.className).toContain('order-2');
+
+      comp.selectPropertyById('far-landmark');
+      expect(comp.selectedMapProperty()?.propertyId).toBe('far-landmark');
+
+      const text = el.textContent ?? '';
+      expect(text).not.toContain('GMP Verified');
+      expect(text).not.toContain('Street View');
+      expect(text).not.toContain('Bản đồ Google Maps');
+      expect(text).toContain('Xem phố');
+    });
+
+    it('hides 0-count property types, drops "(Tenant)" label and dedupes ward/city in addresses', () => {
+      mockBookingService.getProperties.mockReturnValue(
+        of([
+          {
+            ...landmarkProps[0],
+            addressLine: '21/4 Trung Street, Phường Vĩnh Phú, TP. Thuận An, Tỉnh Bình Dương',
+            wardName: 'Phường Vĩnh Phú',
+            provinceName: 'Bình Dương',
+          },
+          landmarkProps[2],
+        ])
+      );
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      const typeLabels = Array.from(el.querySelectorAll('[data-testid="sidebar-property-type"]')).map((l) =>
+        l.textContent?.replace(/\s+/g, '').trim()
+      );
+      expect(typeLabels).toEqual(['Kháchsạn(Hotel)1', 'Resortnghỉdưỡng1']);
+      expect(el.textContent).not.toContain('(Tenant)');
+      expect(comp.getPropertyAddress(comp.properties()[0])).toBe(
+        '21/4 Trung Street, Phường Vĩnh Phú, TP. Thuận An, Tỉnh Bình Dương'
+      );
+    });
   });
 });

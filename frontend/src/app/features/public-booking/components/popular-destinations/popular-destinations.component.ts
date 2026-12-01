@@ -123,11 +123,11 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
                   <img
                     [src]="dest.imageUrl"
                     [alt]="dest.name"
-                    width="360"
-                    height="450"
+                    width="512"
+                    height="512"
+                    decoding="async"
                     (error)="onDestinationImageError($event)"
                     class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                    loading="lazy"
                   />
                 }
 

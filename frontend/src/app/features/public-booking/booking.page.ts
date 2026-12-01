@@ -15,6 +15,7 @@ import { of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import { resolvePropertyThumbnail } from '../../core/utils/hotel-image.util';
+import { formatDedupedAddress } from './public-booking-display.util';
 import {
   buildDefaultDestinationSuggestions,
   mergeLiveDestinationCatalog,
@@ -247,7 +248,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                           <div class="text-xs text-slate-200">
                             @if (heroProp.startingPriceForSelectedMode > 0) {
                               <span>Giá từ: </span>
-                              <span class="font-sans font-bold text-white text-base tabular-nums">
+                              <span class="font-sans font-bold text-white text-base tabular-nums whitespace-nowrap">
                                 {{ heroProp.startingPriceForSelectedMode | vndCurrency }}
                               </span>
                             } @else {
@@ -389,10 +390,11 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
               }
             </div>
             <div class="flex flex-wrap gap-2">
-              @for (tab of propertyTypeTabs; track tab.key) {
+              @for (tab of visiblePropertyTypeTabs(); track tab.key) {
                 <button
                   type="button"
                   role="tab"
+                  data-testid="home-property-type-tab"
                   [attr.aria-selected]="isPropertyTypeTabActive(tab)"
                   (click)="selectPropertyTypeTab(tab.key)"
                   class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer"
@@ -589,10 +591,10 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                         <span class="text-[10px] text-slate-500 block uppercase font-medium">Giá chỉ từ</span>
                         @if (property.startingPriceForSelectedMode > 0) {
                           <div class="flex items-baseline gap-1">
-                            <span class="font-sans text-lg font-bold tracking-tight text-slate-900 tabular-nums">
+                            <span class="font-sans text-lg font-bold tracking-tight text-slate-900 tabular-nums whitespace-nowrap">
                               {{ property.startingPriceForSelectedMode | vndCurrency }}
                             </span>
-                            <span class="text-[11px] text-slate-500">
+                            <span class="text-[11px] text-slate-500 whitespace-nowrap">
                               / {{ searchFilter().rentalType === 'Hourly' ? 'giờ' : (searchFilter().rentalType === 'Overnight' ? 'đêm' : 'ngày') }}
                             </span>
                           </div>
@@ -721,6 +723,13 @@ export class BookingPageComponent implements OnInit {
     { key: 'Motel', label: 'Nhà nghỉ / Motel', icon: 'pi-moon', matchTypes: ['Motel'] },
     { key: 'Hostel', label: 'Hostel / B&B', icon: 'pi-users', matchTypes: ['Hostel', 'BedAndBreakfast'] },
   ];
+
+  readonly visiblePropertyTypeTabs = computed<PropertyTypeTabOption[]>(() => {
+    if (this.properties().length === 0) return [...this.propertyTypeTabs];
+    return this.propertyTypeTabs.filter(
+      tab => tab.key === 'ALL' || this.isPropertyTypeTabActive(tab) || this.getPropertyTypeTabCount(tab) > 0
+    );
+  });
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -1328,7 +1337,10 @@ export class BookingPageComponent implements OnInit {
   }
 
   getPropertyAddress(property: PublicPropertyDto): string {
-    return [property.addressLine, property.wardName, property.provinceName].filter(Boolean).join(', ') || 'Chưa công bố địa chỉ';
+    return (
+      formatDedupedAddress([property.addressLine || property.address, property.wardName, property.provinceName || property.city]) ||
+      'Chưa công bố địa chỉ'
+    );
   }
 
   getRoomMetadata(room: PublicRoomTypeAvailabilityDto): string {

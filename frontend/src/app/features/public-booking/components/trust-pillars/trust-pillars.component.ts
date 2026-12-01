@@ -87,7 +87,7 @@ export class TrustPillarsComponent {
       icon: 'pi pi-wallet',
       iconBg: 'bg-amber-50',
       iconColor: 'text-amber-600',
-      badge: 'Quote Engine',
+      badge: 'Giá minh bạch',
       title: 'Báo Giá Theo Biểu Giá Cơ Sở',
       description: 'Tính giá trực tiếp theo giờ, qua đêm hoặc theo ngày cùng thuế VAT và phí dịch vụ do từng cơ sở cấu hình.'
     },

@@ -43,13 +43,13 @@ export interface TravelLifestyle {
             (click)="onSelect(item)"
             class="group rounded-2xl overflow-hidden bg-white border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col text-left"
           >
-            <div class="relative h-40 w-full overflow-hidden bg-slate-100">
+            <div class="relative h-40 w-full shrink-0 overflow-hidden bg-slate-100">
               <img
                 [src]="item.imageUrl"
                 [alt]="item.title"
-                width="640"
-                height="420"
-                loading="lazy"
+                width="512"
+                height="512"
+                decoding="async"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/90 backdrop-blur-xs text-slate-800 border border-slate-200/80 shadow-2xs">

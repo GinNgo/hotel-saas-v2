@@ -822,23 +822,23 @@ type QuoteWithPromo = QuoteDto & {
                 @if (estimatedPointsDiscount() > 0) {
                   <div class="flex items-center justify-between text-xs text-slate-600">
                     <span>Tạm tính trước điểm thưởng:</span>
-                    <span class="font-sans tabular-nums">{{ price.totalAmount | vndCurrency }}</span>
+                    <span class="font-sans tabular-nums whitespace-nowrap">{{ price.totalAmount | vndCurrency }}</span>
                   </div>
                   <div class="flex items-center justify-between text-xs text-emerald-700 font-semibold">
                     <span>Quy đổi {{ effectivePointsToRedeem() | number }} điểm thưởng:</span>
-                    <span class="font-sans tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
+                    <span class="font-sans tabular-nums whitespace-nowrap">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
                   </div>
                 }
-                <div class="flex items-baseline justify-between">
+                <div class="flex items-baseline justify-between gap-2">
                   <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">Tổng tiền lưu trú:</span>
-                  <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums">
+                  <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                     {{ estimatedFinalTotal() | vndCurrency }}
                   </strong>
                 </div>
                 @if (priceAny()?.depositRequired !== undefined && priceAny()?.depositRequired !== null) {
-                  <div class="flex items-center justify-between text-xs text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-subtle)] font-medium">
+                  <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-subtle)] font-medium">
                     <span>Đặt cọc giữ chỗ:</span>
-                    <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ priceAny()?.depositRequired | vndCurrency }}</span>
+                    <span class="font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">{{ priceAny()?.depositRequired | vndCurrency }}</span>
                   </div>
                 } @else {
                   <div class="pt-2 border-t border-[var(--border-subtle)] space-y-1 text-xs">
@@ -1588,7 +1588,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       this.error.set(expiredMsg);
       this.holdError.set({
         title: 'Báo giá đã hết hạn',
-        message: 'Mức giá phòng đã hết thời gian hiệu lực. Vui lòng bấm kiểm tra lại giá phòng bên cạnh để cập nhật mức giá mới nhất.',
+        message: 'Mức giá phòng đã hết thời gian hiệu lực. Vui lòng bấm kiểm tra lại giá phòng để cập nhật mức giá mới nhất.',
         type: 'expired',
         isRetryable: false,
       });

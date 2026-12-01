@@ -363,6 +363,22 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(property.availableRoomTypes).toEqual([]);
     });
 
+    it('hides 0-count property-type tabs and dedupes repeated ward/province in addresses', () => {
+      component.ngOnInit();
+      fixture.detectChanges();
+      const visibleKeys = component.visiblePropertyTypeTabs().map(t => t.key);
+      expect(visibleKeys).toContain('ALL');
+      expect(visibleKeys.every(k => k === 'ALL' || component.getPropertyTypeTabCount(component.propertyTypeTabs.find(t => t.key === k)!) > 0)).toBe(true);
+      expect(visibleKeys).not.toContain('Hostel');
+
+      expect(component.getPropertyAddress({
+        ...sampleProperties[0],
+        addressLine: '21/4 Trung Street, Phường Vĩnh Phú, Tỉnh Bình Dương',
+        wardName: 'Phường Vĩnh Phú',
+        provinceName: 'Bình Dương',
+      })).toBe('21/4 Trung Street, Phường Vĩnh Phú, Tỉnh Bình Dương');
+    });
+
     it('should filter properties when tenant brand facet is selected', () => {
       component.ngOnInit();
       component.selectTenantBrand('tenant-pine-1');

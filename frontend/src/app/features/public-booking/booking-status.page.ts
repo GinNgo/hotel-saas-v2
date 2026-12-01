@@ -2927,7 +2927,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           window.location.href = res.paymentUrl;
         } else {
           this.isVnpayRedirecting.set(false);
-          this.alertService.toastWarning('Không thể tạo liên kết thanh toán VNPay. Vui lòng thử quét mã VietQR bên cạnh.');
+          this.alertService.toastWarning('Không thể tạo liên kết thanh toán VNPay. Vui lòng thử quét mã VietQR chuyển khoản.');
         }
       },
       error: () => {

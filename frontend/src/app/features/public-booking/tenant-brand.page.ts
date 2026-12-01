@@ -17,6 +17,7 @@ import {
   TenantBrandDto,
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { formatDedupedAddress } from './public-booking-display.util';
 
 interface BrandPropertyTypeFilterOption {
   value: PropertyType | 'ALL';
@@ -123,8 +124,19 @@ interface BrandPropertyTypeFilterOption {
                   <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col justify-between p-6 space-y-5">
                     <div class="space-y-4">
                       <div class="flex items-center gap-3">
-                        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0 shadow-xs">
-                          {{ brand.name.charAt(0).toUpperCase() }}
+                        <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white font-extrabold text-xl flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
+                          @if (brand.logoUrl) {
+                            <img
+                              [src]="brand.logoUrl"
+                              [alt]="brand.name"
+                              width="96"
+                              height="96"
+                              decoding="async"
+                              class="w-full h-full object-cover"
+                            />
+                          } @else {
+                            {{ brand.name.charAt(0).toUpperCase() }}
+                          }
                         </div>
                         <div class="min-w-0">
                           <h2 class="font-bold text-base text-slate-900 leading-snug truncate">{{ brand.name }}</h2>
@@ -213,8 +225,19 @@ interface BrandPropertyTypeFilterOption {
             <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-6">
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
                 <div class="flex items-center gap-4">
-                  <div class="w-16 h-16 rounded-3xl bg-indigo-600 text-white font-black text-2xl flex items-center justify-center shrink-0 shadow-md">
-                    {{ activeBrand()?.name?.charAt(0)?.toUpperCase() }}
+                  <div class="w-16 h-16 rounded-3xl bg-indigo-600 text-white font-black text-2xl flex items-center justify-center shrink-0 shadow-md overflow-hidden">
+                    @if (activeBrand()?.logoUrl; as logoUrl) {
+                      <img
+                        [src]="logoUrl"
+                        [alt]="activeBrand()?.name ?? ''"
+                        width="128"
+                        height="128"
+                        decoding="async"
+                        class="w-full h-full object-cover"
+                      />
+                    } @else {
+                      {{ activeBrand()?.name?.charAt(0)?.toUpperCase() }}
+                    }
                   </div>
                   <div>
                     <div class="flex flex-wrap items-center gap-2 mb-1">
@@ -379,7 +402,7 @@ interface BrandPropertyTypeFilterOption {
                         <div>
                           <span class="text-[10px] text-slate-400 block">Giá từ</span>
                           @if (getStartingPrice(prop) > 0) {
-                            <span class="text-base font-extrabold text-indigo-700 tabular-nums">
+                            <span class="text-base font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">
                               {{ getStartingPrice(prop) | vndCurrency }}
                             </span>
                           } @else {
@@ -546,9 +569,8 @@ export class TenantBrandPageComponent implements OnInit {
 
   formatPropertyAddress(prop: PublicPropertyDto): string {
     return (
-      [prop.addressLine || prop.address, prop.wardName, prop.provinceName || prop.city]
-        .filter(Boolean)
-        .join(', ') || 'Chưa công bố địa chỉ'
+      formatDedupedAddress([prop.addressLine || prop.address, prop.wardName, prop.provinceName || prop.city]) ||
+      'Chưa công bố địa chỉ'
     );
   }
 

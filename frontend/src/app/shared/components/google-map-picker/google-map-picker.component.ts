@@ -16,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { removeVietnameseAccents } from '../../../core/models/location.model';
 import { VIETNAM_34_PROVINCES } from '../../../core/data/vietnam-provinces.data';
+import { MapMarker, OsmTileMapComponent } from './osm-tile-map.component';
 
 export interface LocationPickerResult {
   address: string;
@@ -77,7 +78,7 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
 @Component({
   selector: 'app-google-map-picker',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, OsmTileMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-3">
@@ -223,19 +224,17 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
       <div
         class="relative w-full h-52 sm:h-64 rounded-2xl border border-slate-200 bg-slate-100 overflow-hidden shadow-inner flex flex-col"
       >
-        <!-- Map Canvas / Embed preview -->
-        <iframe
-          #mapIframe
-          [src]="mapEmbedUrl()"
-          class="w-full h-full border-0 pointer-events-auto"
-          loading="lazy"
-          referrerpolicy="no-referrer-when-downgrade"
-          title="Bản đồ vị trí cơ sở lưu trú Google Maps"
-        ></iframe>
+        <!-- Map Canvas: Real OpenStreetMap Tiles -->
+        <app-osm-tile-map
+          [markers]="pickerMarkers()"
+          [selectedId]="'picker'"
+          [singleZoom]="15"
+          ariaLabel="Bản đồ vị trí cơ sở lưu trú"
+        />
 
         <!-- Map Info Overlay Bar -->
         <div
-          class="absolute bottom-2 left-2 right-2 bg-white/95 backdrop-blur-md rounded-xl p-2.5 border border-slate-200 shadow-md flex items-center justify-between gap-2 text-xs"
+          class="absolute bottom-2 left-2 right-2 z-30 bg-white/95 backdrop-blur-md rounded-xl p-2.5 border border-slate-200 shadow-md flex items-center justify-between gap-2 text-xs"
         >
           <div class="flex items-center gap-2 truncate min-w-0 flex-1">
             <div class="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
@@ -385,6 +384,13 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
       this.showSuggestions.set(false);
     }
   }
+
+  readonly pickerMarkers = computed<MapMarker[]>(() => {
+    const lat = this.currentLat();
+    const lng = this.currentLng();
+    const addr = this.currentAddress() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    return [{ id: 'picker', lat, lng, label: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, title: addr }];
+  });
 
   readonly mapEmbedUrl = computed<SafeResourceUrl>(() => {
     const lat = this.currentLat();

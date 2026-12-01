@@ -13,6 +13,7 @@ import {
   PublicPropertiesFilter
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { formatDedupedAddress, getEffectiveDistanceMeters } from './public-booking-display.util';
 
 @Component({
   selector: 'app-destination-explore',
@@ -67,13 +68,24 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                   class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-indigo-300 transition-all flex flex-col cursor-pointer"
                 >
                   <div class="h-40 overflow-hidden relative bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-800 flex flex-col justify-between p-4">
-                    <div class="flex items-center justify-between">
+                    @if (zone.imageUrl) {
+                      <img
+                        [src]="zone.imageUrl"
+                        [alt]="zone.name"
+                        width="512"
+                        height="512"
+                        decoding="async"
+                        class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent" aria-hidden="true"></div>
+                    }
+                    <div class="relative flex items-center justify-between">
                       <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-indigo-200 border border-white/15">
                         {{ zone.provinceName || 'Điểm đến' }}
                       </span>
                       <i class="pi pi-compass text-indigo-300/80 text-lg"></i>
                     </div>
-                    <div>
+                    <div class="relative">
                       <span class="text-white font-extrabold text-base block leading-snug">{{ zone.name }}</span>
                       @if (zone.landmarksCount) {
                         <span class="text-[11px] text-indigo-200/80 mt-0.5 block">{{ zone.landmarksCount }} địa danh nổi bật</span>
@@ -306,7 +318,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                           {{ prop.name }}
                         </h3>
                         <p class="text-xs text-slate-500 mt-1 line-clamp-1">
-                          {{ prop.address || prop.addressLine }}, {{ prop.city || prop.provinceName }}
+                          {{ formatPropertyAddress(prop) }}
                         </p>
                         <div class="mt-2 flex items-center gap-1.5 text-xs">
                           @if (prop.reviewCount && prop.reviewCount > 0 && prop.ratingAverage > 0) {
@@ -347,7 +359,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                         <div>
                           <span class="text-[10px] text-slate-400 block">Giá khởi điểm từ</span>
                           @if ((prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice || 0) > 0) {
-                            <span class="text-base font-extrabold text-indigo-700 tabular-nums">
+                            <span class="text-base font-extrabold text-indigo-700 tabular-nums whitespace-nowrap">
                               {{ (prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice) | vndCurrency }}
                             </span>
                           } @else {
@@ -406,12 +418,12 @@ export class DestinationExplorePageComponent implements OnInit {
     let list = [...this.allProperties()];
     const radius = this.selectedRadiusMeters();
     if (radius !== null) {
-      list = list.filter(p => (p.distanceMeters ?? 999999) <= radius);
+      list = list.filter(p => (getEffectiveDistanceMeters(p) ?? 999999) <= radius);
     }
 
     const sort = this.sortBy();
     if (sort === 'distance') {
-      list.sort((a, b) => (a.distanceMeters ?? 999999) - (b.distanceMeters ?? 999999));
+      list.sort((a, b) => (getEffectiveDistanceMeters(a) ?? 999999) - (getEffectiveDistanceMeters(b) ?? 999999));
     } else if (sort === 'price_asc') {
       list.sort(
         (a, b) =>
@@ -470,6 +482,13 @@ export class DestinationExplorePageComponent implements OnInit {
 
   setRadius(meters: number | null): void {
     this.selectedRadiusMeters.set(meters);
+  }
+
+  formatPropertyAddress(prop: PublicPropertyDto): string {
+    return (
+      formatDedupedAddress([prop.addressLine || prop.address, prop.wardName, prop.city || prop.provinceName]) ||
+      'Chưa công bố địa chỉ'
+    );
   }
 
 }

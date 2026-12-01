@@ -10,10 +10,21 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import { resolvePropertyThumbnail } from '../../core/utils/hotel-image.util';
+import {
+  MapMarker,
+  OsmTileMapComponent,
+  isValidMapCoordinate,
+} from '../../shared/components/google-map-picker/osm-tile-map.component';
+import {
+  formatDedupedAddress,
+  formatMapPriceLabel,
+  getEffectiveDistanceMeters,
+  resolvePropertyCoordinates,
+  spreadApproximateCoordinate,
+} from './public-booking-display.util';
 import {
   buildDefaultDestinationSuggestions,
   mergeLiveDestinationCatalog,
@@ -68,6 +79,7 @@ interface TenantBrandFacet {
     PaginationComponent,
     PhotoGalleryModalComponent,
     VndCurrencyPipe,
+    OsmTileMapComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -186,7 +198,7 @@ interface TenantBrandFacet {
             @if (tenantBrandFacets().length > 0) {
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500 mb-2.5">
-                  Chuỗi thương hiệu (Tenant)
+                  Chuỗi thương hiệu
                 </h3>
                 <div class="space-y-2 max-h-44 overflow-y-auto pr-1">
                   <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
@@ -227,8 +239,8 @@ interface TenantBrandFacet {
                 Loại hình lưu trú
               </h3>
               <div class="space-y-2">
-                @for (type of availablePropertyTypes; track type.value) {
-                  <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer">
+                @for (type of visiblePropertyTypes(); track type.value) {
+                  <label class="flex items-center justify-between text-xs text-slate-700 cursor-pointer" data-testid="sidebar-property-type">
                     <span class="flex items-center gap-2">
                       <input
                         type="checkbox"
@@ -238,6 +250,9 @@ interface TenantBrandFacet {
                       />
                       <span>{{ type.label }}</span>
                     </span>
+                    @if (type.count > 0) {
+                      <span class="text-slate-400 font-semibold tabular-nums">{{ type.count }}</span>
+                    }
                   </label>
                 }
               </div>
@@ -336,6 +351,9 @@ interface TenantBrandFacet {
                   &lt; 10 km
                 </button>
               </div>
+              <p class="mt-2 text-[11px] text-slate-500" data-testid="radius-basis-hint">
+                {{ radiusBasisHint() }}
+              </p>
               @if (searchFilter().userLatitude == null || searchFilter().userLongitude == null) {
                 <button
                   type="button"
@@ -488,7 +506,7 @@ interface TenantBrandFacet {
                       {{ totalResultCount() }} cơ sở lưu trú
                     </span>
                   }
-                  <span class="text-xs text-slate-400">|</span>
+                  <span class="hidden sm:inline text-xs text-slate-400" aria-hidden="true">|</span>
                   <span class="text-xs text-slate-500">
                     Chế độ: <strong class="text-indigo-600">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
                   </span>
@@ -520,7 +538,7 @@ interface TenantBrandFacet {
                     [class.hover:text-slate-800]="viewMode() !== 'map'"
                   >
                     <i class="pi pi-map text-xs" [class.text-amber-500]="viewMode() !== 'map'"></i>
-                    <span>Bản đồ Google Maps</span>
+                    <span>Bản đồ</span>
                   </button>
                 </div>
               </div>
@@ -745,10 +763,10 @@ interface TenantBrandFacet {
                             </span>
                             <div class="flex items-baseline gap-1">
                               @if (property.startingPriceForSelectedMode > 0) {
-                                <span class="text-lg sm:text-xl font-sans tabular-nums font-bold tracking-tight text-slate-900">
+                                <span class="text-lg sm:text-xl font-sans tabular-nums font-bold tracking-tight text-slate-900 whitespace-nowrap">
                                   {{ property.startingPriceForSelectedMode | vndCurrency }}
                                 </span>
-                                <span class="text-[11px] text-slate-500">/ {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
+                                <span class="text-[11px] text-slate-500 whitespace-nowrap">/ {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
                               } @else {
                                 <span class="text-sm font-semibold text-slate-600">Liên hệ báo giá</span>
                               }
@@ -760,7 +778,7 @@ interface TenantBrandFacet {
                               type="button"
                               (click)="selectPropertyForMap(property); switchViewMode('map')"
                               class="min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-700 transition-colors inline-flex items-center gap-1 cursor-pointer"
-                              title="Định vị trên Google Maps"
+                              title="Xem vị trí trên bản đồ"
                             >
                               <i class="pi pi-map text-slate-500 text-xs"></i>
                               <span>Bản đồ</span>
@@ -823,13 +841,10 @@ interface TenantBrandFacet {
                   </div>
                 }
               } @else {
-                <!-- GOOGLE MAPS PLATFORM RESPONSIVE SPLIT VIEW -->
-                <div
-                  class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start"
-                  data-gmp-attribution="gmp_git_agentskills_v1"
-                >
+                <!-- BẢN ĐỒ OPENSTREETMAP + DANH SÁCH (bản đồ hiển thị trước trên mobile) -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" data-testid="map-split-view">
                   <!-- Cột danh sách cơ sở cuộn (5 cols) -->
-                  <div class="lg:col-span-5 min-w-0 space-y-3 max-h-[700px] overflow-y-auto pr-1">
+                  <div class="order-2 lg:order-none lg:col-span-5 min-w-0 space-y-3 lg:max-h-[700px] lg:overflow-y-auto pr-1" data-testid="map-split-list">
                     <ng-template #propertyMapCard let-property>
                       <button
                         type="button"
@@ -871,7 +886,7 @@ interface TenantBrandFacet {
                             </h4>
                             <p class="text-[11px] text-slate-500 truncate mt-0.5 flex items-center gap-1">
                               <i class="pi pi-map-marker text-[var(--brand-cta)] text-[10px]"></i>
-                              <span>{{ property.wardName ? property.wardName + ', ' : '' }}{{ property.city || property.provinceName }}</span>
+                              <span>{{ getPropertyShortAddress(property) }}</span>
                             </p>
                             @if (property.distanceFormatted || property.distanceMeters != null || property.isExpandedNearbySuggestion) {
                               <div class="flex flex-wrap items-center gap-1 mt-1">
@@ -892,7 +907,7 @@ interface TenantBrandFacet {
                               </div>
                             }
                             <div class="flex items-center justify-between mt-2">
-                              <span class="text-xs font-mono tabular-nums font-bold text-[var(--brand-cta)]">
+                              <span class="text-xs font-mono tabular-nums font-bold text-[var(--brand-cta)] whitespace-nowrap">
                                 {{ property.startingPriceForSelectedMode > 0 ? (property.startingPriceForSelectedMode | vndCurrency) : 'Báo giá' }}
                               </span>
                               <span
@@ -935,21 +950,18 @@ interface TenantBrandFacet {
                     }
                   </div>
 
-                  <!-- Cột bản đồ tương tác dính (7 cols) -->
-                  <div
-                    class="lg:col-span-7 min-w-0 lg:sticky lg:top-24 space-y-3"
-                    style="content-visibility: auto; contain-intrinsic-size: auto none auto 580px;"
-                  >
+                  <!-- Cột bản đồ (7 cols) — hiển thị trước danh sách trên mobile -->
+                  <div class="order-1 lg:order-none lg:col-span-7 min-w-0 lg:sticky lg:top-24 space-y-3" data-testid="map-split-map">
                     <div class="bg-white rounded-3xl border border-stone-200/90 shadow-sm overflow-hidden flex flex-col">
-                      <!-- Thanh tiêu đề Toolbar bản đồ -->
+                      <!-- Thanh công cụ bản đồ -->
                       <div class="p-3.5 bg-stone-50 border-b border-stone-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                           <span class="font-bold text-stone-800 flex items-center gap-1.5">
-                            <i class="pi pi-map text-emerald-700"></i>
-                            <span>Google Maps Tương Tác</span>
+                            <i class="pi pi-map text-emerald-700" aria-hidden="true"></i>
+                            <span>Bản đồ khu vực</span>
                           </span>
-                          <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-100/70 text-emerald-900 border border-emerald-300">
-                            GMP Verified
+                          <span class="text-[11px] px-2 py-0.5 rounded-full bg-white text-stone-700 border border-stone-200 tabular-nums" data-testid="map-pin-count">
+                            {{ mapMarkers().length }} vị trí
                           </span>
                           <button
                             type="button"
@@ -960,28 +972,6 @@ interface TenantBrandFacet {
                             <i class="pi text-[10px]" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'"></i>
                             <span>{{ isMapLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
                           </button>
-                          <div class="inline-flex rounded-lg bg-stone-200/70 p-0.5 text-[11px]">
-                            <button
-                              type="button"
-                              (click)="mapDisplayMode.set('pins')"
-                              class="min-h-11 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer inline-flex items-center tabular-nums"
-                              [class.bg-white]="mapDisplayMode() === 'pins'"
-                              [class.text-stone-900]="mapDisplayMode() === 'pins'"
-                              [class.text-stone-600]="mapDisplayMode() !== 'pins'"
-                            >
-                              Đa điểm ({{ mapPins().length }})
-                            </button>
-                            <button
-                              type="button"
-                              (click)="mapDisplayMode.set('embed')"
-                              class="min-h-11 px-2.5 py-1 rounded-md font-semibold transition-colors cursor-pointer inline-flex items-center"
-                              [class.bg-white]="mapDisplayMode() === 'embed'"
-                              [class.text-stone-900]="mapDisplayMode() === 'embed'"
-                              [class.text-stone-600]="mapDisplayMode() !== 'embed'"
-                            >
-                              Google Maps
-                            </button>
-                          </div>
                         </div>
                         @if (selectedMapProperty(); as selected) {
                           <div class="flex items-center gap-2">
@@ -990,9 +980,9 @@ interface TenantBrandFacet {
                               target="_blank"
                               rel="noopener noreferrer"
                               class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
-                              title="Chỉ đường Google Maps"
+                              title="Mở chỉ đường trên Google Maps"
                             >
-                              <i class="pi pi-directions text-[var(--brand-primary-fg)] text-[10px]"></i>
+                              <i class="pi pi-directions text-[var(--brand-primary-fg)] text-[10px]" aria-hidden="true"></i>
                               <span>Chỉ đường</span>
                             </a>
                             @if (selected.latitude && selected.longitude) {
@@ -1001,10 +991,10 @@ interface TenantBrandFacet {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class="min-h-11 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-[var(--brand-cta)] border border-amber-200 text-[11px] font-semibold inline-flex items-center gap-1 transition-colors"
-                                title="Xem Street View 360°"
+                                title="Xem ảnh đường phố quanh cơ sở"
                               >
-                                <i class="pi pi-eye text-[10px]"></i>
-                                <span>Street View</span>
+                                <i class="pi pi-eye text-[10px]" aria-hidden="true"></i>
+                                <span>Xem phố</span>
                               </a>
                             }
                           </div>
@@ -1016,75 +1006,36 @@ interface TenantBrandFacet {
                         </p>
                       }
 
-                      <!-- Multi-Pin Interactive Coordinate Map & Google Maps Embed -->
-                      <div class="relative w-full h-[440px] lg:h-[500px] bg-stone-100">
-                        @if (mapDisplayMode() === 'pins') {
-                          <div
-                            data-testid="multi-pin-map-canvas"
-                            class="relative w-full h-full overflow-hidden bg-gradient-to-br from-emerald-50 via-stone-50 to-sky-50 dark:from-slate-900 dark:via-slate-900 dark:to-teal-950/60 select-none"
-                          >
-                            <svg class="absolute inset-0 w-full h-full pointer-events-none opacity-35 text-slate-400" aria-hidden="true">
-                              <defs>
-                                <pattern id="mapGrid" width="48" height="48" patternUnits="userSpaceOnUse">
-                                  <path d="M 48 0 L 0 0 0 48" fill="none" stroke="currentColor" stroke-width="0.6" />
-                                </pattern>
-                              </defs>
-                              <rect width="100%" height="100%" fill="url(#mapGrid)" />
-                            </svg>
-
-                            @if (mapPins().length === 0) {
-                              <div class="relative z-10 h-full flex flex-col items-center justify-center p-6 text-center space-y-2">
-                                <i class="pi pi-map-marker text-3xl text-stone-400"></i>
-                                <p class="text-xs font-bold text-stone-700">Các cơ sở hiện tại chưa có tọa độ GPS</p>
-                                <button
-                                  type="button"
-                                  (click)="mapDisplayMode.set('embed')"
-                                  class="min-h-11 px-3.5 py-2 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-semibold cursor-pointer inline-flex items-center"
-                                >
-                                  Chuyển sang Google Maps tìm theo địa chỉ
-                                </button>
-                              </div>
-                            } @else {
-                              @for (pin of mapPins(); track pin.property.propertyId) {
-                                <button
-                                  type="button"
-                                  data-testid="map-pin-marker"
-                                  (click)="selectPropertyForMap(pin.property)"
-                                  [style.left.%]="pin.xPercent"
-                                  [style.top.%]="pin.yPercent"
-                                  [attr.aria-label]="pin.property.name"
-                                  class="absolute -translate-x-1/2 -translate-y-1/2 min-h-11 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums shadow-md border transition-all cursor-pointer flex items-center gap-1 whitespace-nowrap"
-                                  [ngClass]="selectedMapProperty()?.propertyId === pin.property.propertyId ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary-fg)]/40 scale-110 z-20' : 'bg-white text-slate-900 border-stone-300 hover:z-10'"
-                                  [title]="pin.property.name"
-                                >
-                                  <i class="pi pi-map-marker text-[10px]"></i>
-                                  <span>{{ pin.priceLabel }}</span>
-                                </button>
-                              }
-
-                              <div class="absolute bottom-3 left-3 bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-stone-200 text-[11px] text-stone-600 shadow-xs">
-                                Đang hiển thị <strong class="text-stone-900 tabular-nums">{{ mapPins().length }}</strong> ghim tọa độ GPS
-                              </div>
-                            }
+                      <!-- Bản đồ OpenStreetMap thật: mỗi cơ sở một ghim, chỉ gom nhóm khi chồng lên nhau -->
+                      <div class="relative w-full h-[320px] sm:h-[400px] lg:h-[500px] bg-stone-100" data-testid="multi-pin-map-canvas">
+                        @if (mapMarkers().length === 0) {
+                          <div class="h-full flex flex-col items-center justify-center p-6 text-center space-y-2">
+                            <i class="pi pi-map-marker text-3xl text-stone-400" aria-hidden="true"></i>
+                            <p class="text-xs font-bold text-stone-700">Các cơ sở trong kết quả chưa có tọa độ để hiển thị trên bản đồ</p>
                           </div>
-                        } @else if (googleMapSplitEmbedUrl(); as embedUrl) {
-                          <iframe
-                            [src]="embedUrl"
-                            class="w-full h-full border-0"
-                            loading="lazy"
-                            referrerpolicy="no-referrer-when-downgrade"
-                            allowfullscreen
-                            title="Bản đồ các cơ sở lưu trú"
-                            aria-label="Bản đồ tương tác Google Maps hiển thị vị trí cơ sở lưu trú"
-                          ></iframe>
+                        } @else {
+                          <app-osm-tile-map
+                            [markers]="mapMarkers()"
+                            [selectedId]="selectedMapProperty()?.propertyId ?? null"
+                            ariaLabel="Bản đồ vị trí các cơ sở lưu trú"
+                            (markerSelect)="selectPropertyById($event)"
+                          />
+                        }
+                        @if (propertiesWithoutCoordsCount() > 0) {
+                          <div
+                            data-testid="map-missing-coords-note"
+                            class="absolute bottom-3 left-3 z-30 bg-white/90 px-3 py-1.5 rounded-xl border border-stone-200 text-[11px] text-stone-600 shadow-xs"
+                          >
+                            {{ propertiesWithoutCoordsCount() }} cơ sở hiển thị vị trí khu vực ước tính
+                          </div>
                         }
                       </div>
 
                       <!-- Chi tiết nhanh cơ sở đang chọn trên bản đồ -->
                       @if (selectedMapProperty(); as selected) {
                         <div class="p-4 bg-white border-t border-stone-100 flex flex-wrap items-center justify-between gap-3">
-                          <div class="max-w-[65%]">
-                            <div class="text-[10px] uppercase font-bold text-[var(--brand-cta)] tracking-wider">{{ selected.tenantBrandName }}</div>
+                          <div class="min-w-0 flex-1">
+                            <div class="text-[10px] uppercase font-bold text-[var(--brand-cta)] tracking-wider truncate">{{ selected.tenantBrandName }}</div>
                             <h4 class="font-display text-base font-bold text-stone-900 truncate">{{ selected.name }}</h4>
                             <p class="text-xs text-stone-500 truncate mt-0.5">{{ getPropertyAddress(selected) }}</p>
                           </div>
@@ -1092,16 +1043,16 @@ interface TenantBrandFacet {
                             <a
                               [routerLink]="['/booking/properties', selected.slug]"
                               [queryParams]="propertyLinkQueryParams()"
-                              class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm"
+                              class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
                             >
                               <span>Xem phòng &amp; Đặt</span>
-                              <i class="pi pi-arrow-right text-[10px]"></i>
+                              <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
                             </a>
                           </div>
                         </div>
                       } @else {
                         <div class="p-3 bg-stone-50 border-t border-stone-100 text-center text-xs text-stone-500">
-                          Bấm vào một cơ sở ở danh sách bên trái để định vị chính xác và xem chỉ đường Google Maps.
+                          Chọn một cơ sở trong danh sách hoặc bấm vào ghim trên bản đồ để xem chi tiết.
                         </div>
                       }
                     </div>
@@ -1129,7 +1080,6 @@ export class ExploreSearchPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
-  private readonly sanitizer = inject(DomSanitizer);
 
   readonly isLoading = signal<boolean>(false);
   readonly loadError = signal<boolean>(false);
@@ -1147,83 +1097,61 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly mapGeoError = signal<string | null>(null);
 
   readonly viewMode = signal<'list' | 'map'>('list');
-  readonly mapDisplayMode = signal<'pins' | 'embed'>('pins');
   readonly selectedMapProperty = signal<PublicPropertyDto | null>(null);
   readonly serverTotalCount = signal<number | null>(null);
   readonly usedServerPagination = signal<boolean>(false);
 
-  readonly mapPins = computed<Array<{
-    property: PublicPropertyDto;
-    xPercent: number;
-    yPercent: number;
-    priceLabel: string;
-  }>>(() => {
-    const withCoords = this.filteredProperties().filter(
-      p => p.latitude != null && p.longitude != null && p.latitude !== 0 && p.longitude !== 0
-    );
-    if (withCoords.length === 0) return [];
+  /**
+   * One marker per property: exact GPS coordinates when stored, or deterministic
+   * district/province centroid spread so properties missing DB lat/lng still appear as individual pins.
+   */
+  readonly mapMarkers = computed<MapMarker[]>(() => {
+    const centroidOccurrences = new Map<string, number>();
+    const markers: MapMarker[] = [];
 
-    const lats = withCoords.map(p => p.latitude!);
-    const lngs = withCoords.map(p => p.longitude!);
-    const minLat = Math.min(...lats);
-    const maxLat = Math.max(...lats);
-    const minLng = Math.min(...lngs);
-    const maxLng = Math.max(...lngs);
-    const latSpan = maxLat - minLat;
-    const lngSpan = maxLng - minLng;
+    for (const p of this.filteredProperties()) {
+      const resolved = resolvePropertyCoordinates({
+        latitude: p.latitude,
+        longitude: p.longitude,
+        provinceCode: p.provinceCode,
+        provinceName: p.provinceName,
+        city: p.city,
+        wardName: p.wardName,
+        address: p.addressLine || p.address,
+        name: p.name,
+      });
+      if (!resolved) continue;
 
-    return withCoords.map((p, idx) => {
-      const xPercent = lngSpan > 0.0001
-        ? 10 + ((p.longitude! - minLng) / lngSpan) * 80
-        : 50 + ((idx % 3) - 1) * 10;
-      const yPercent = latSpan > 0.0001
-        ? 85 - ((p.latitude! - minLat) / latSpan) * 70
-        : 50 + ((Math.floor(idx / 3) % 3) - 1) * 10;
+      let { lat, lng } = resolved;
+      if (resolved.approximate) {
+        const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+        const seen = centroidOccurrences.get(key) ?? 0;
+        centroidOccurrences.set(key, seen + 1);
+        const spread = spreadApproximateCoordinate(lat, lng, seen);
+        lat = spread.lat;
+        lng = spread.lng;
+      }
 
-      const price = p.startingPriceForSelectedMode;
-      const priceLabel = price > 0
-        ? (price >= 1000000 ? `${(price / 1000000).toFixed(1).replace(/\.0$/, '')}tr` : `${Math.round(price / 1000)}k`)
-        : p.name.slice(0, 14);
+      markers.push({
+        id: p.propertyId,
+        lat,
+        lng,
+        label: formatMapPriceLabel(p.startingPriceForSelectedMode, p.name),
+        title: resolved.approximate ? `${p.name} (vị trí khu vực ước tính)` : p.name,
+      });
+    }
 
-      return {
-        property: p,
-        xPercent: Math.max(8, Math.min(92, xPercent)),
-        yPercent: Math.max(12, Math.min(86, yPercent)),
-        priceLabel,
-      };
-    });
+    return markers;
   });
 
-  readonly googleMapSplitEmbedUrl = computed<SafeResourceUrl | null>(() => {
-    const selected = this.selectedMapProperty();
-    if (selected && selected.latitude && selected.longitude && selected.latitude !== 0 && selected.longitude !== 0) {
-      const url = `https://maps.google.com/maps?q=${selected.latitude},${selected.longitude}+(${encodeURIComponent(selected.name)})&hl=vi&z=16&output=embed`;
-      return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-    }
+  readonly propertiesWithoutCoordsCount = computed<number>(
+    () => this.filteredProperties().filter((p) => !isValidMapCoordinate(p.latitude, p.longitude)).length
+  );
 
-    const filter = this.searchFilter();
-    if (filter.userLatitude && filter.userLongitude) {
-      const url = `https://maps.google.com/maps?q=${filter.userLatitude},${filter.userLongitude}&hl=vi&z=14&output=embed`;
-      return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-    }
-
-    const list = this.filteredProperties();
-    const firstWithCoord = list.find(p => p.latitude && p.longitude && p.latitude !== 0 && p.longitude !== 0);
-    if (firstWithCoord) {
-      const url = `https://maps.google.com/maps?q=${firstWithCoord.latitude},${firstWithCoord.longitude}+(${encodeURIComponent(firstWithCoord.name)})&hl=vi&z=14&output=embed`;
-      return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-    }
-
-    const kw = filter.destinationKeyword?.trim();
-    if (kw) {
-      const url = `https://maps.google.com/maps?q=${encodeURIComponent(kw + ', Vietnam')}&hl=vi&z=13&output=embed`;
-      return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-    }
-
-    const url = `https://maps.google.com/maps?q=Vietnam&hl=vi&z=6&output=embed`;
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
-  });
-
+  selectPropertyById(propertyId: string): void {
+    const match = this.filteredProperties().find((p) => p.propertyId === propertyId);
+    if (match) this.selectedMapProperty.set(match);
+  }
   getGoogleMapsDirectionsUrl(property?: PublicPropertyDto | null): string {
     if (!property) return 'https://www.google.com/maps?utm_campaign=gmp_git_agentskills_v1';
     if (property.latitude && property.longitude && property.latitude !== 0 && property.longitude !== 0) {
@@ -1288,6 +1216,29 @@ export class ExploreSearchPageComponent implements OnInit {
     { label: 'Hostel / Dorm', value: 'Hostel' },
     { label: 'Bed & Breakfast', value: 'BedAndBreakfast' },
   ];
+
+  /**
+   * Property-type facets with live counts. Types with 0 results are hidden unless already
+   * selected (or while a type filter narrows the server result, where counts are partial).
+   */
+  readonly visiblePropertyTypes = computed<{ label: string; value: PropertyType; count: number }[]>(() => {
+    const selected = this.searchFilter().propertyTypes;
+    const counts = new Map<PropertyType, number>();
+    for (const p of this.properties()) {
+      counts.set(p.propertyType, (counts.get(p.propertyType) ?? 0) + 1);
+    }
+    const withCounts = this.availablePropertyTypes.map((t) => ({ ...t, count: counts.get(t.value) ?? 0 }));
+    if (selected.length > 0 || this.properties().length === 0) return withCounts;
+    return withCounts.filter((t) => t.count > 0 || selected.includes(t.value));
+  });
+
+  readonly radiusBasisHint = computed<string>(() => {
+    const filter = this.searchFilter();
+    if (filter.userLatitude != null && filter.userLongitude != null) {
+      return 'Tính theo khoảng cách đường chim bay từ vị trí GPS của bạn.';
+    }
+    return 'Tính theo khoảng cách tới địa danh gần nhất của từng cơ sở.';
+  });
 
   readonly priceRangeOptions = [
     { key: 'all', label: 'Tất cả mức giá', min: null, max: null },
@@ -1378,11 +1329,7 @@ export class ExploreSearchPageComponent implements OnInit {
       if (!tenantId && filterTenantSlug && prop.tenantSlug !== filterTenantSlug) return false;
       if (minStars !== null && (prop.starRating ?? 0) < minStars) return false;
       if (maxDist !== null && !prop.isExpandedNearbySuggestion) {
-        const effectiveDist =
-          prop.distanceMeters ??
-          (prop.nearbyLandmarks?.length
-            ? Math.min(...prop.nearbyLandmarks.map((l) => l.distanceMeters))
-            : null);
+        const effectiveDist = getEffectiveDistanceMeters(prop);
         if (effectiveDist === null || effectiveDist > maxDist) return false;
       }
       const price = prop.startingPriceForSelectedMode;
@@ -1400,13 +1347,7 @@ export class ExploreSearchPageComponent implements OnInit {
       if (sort === 'price_desc') return (b.startingPriceForSelectedMode || 0) - (a.startingPriceForSelectedMode || 0);
       if (sort === 'rating_desc') return (b.ratingAverage || 0) - (a.ratingAverage || 0);
       if (sort === 'distance_asc') {
-        const distA =
-          a.distanceMeters ??
-          (a.nearbyLandmarks?.length ? Math.min(...a.nearbyLandmarks.map((l) => l.distanceMeters)) : 999999);
-        const distB =
-          b.distanceMeters ??
-          (b.nearbyLandmarks?.length ? Math.min(...b.nearbyLandmarks.map((l) => l.distanceMeters)) : 999999);
-        return distA - distB;
+        return (getEffectiveDistanceMeters(a) ?? 999999) - (getEffectiveDistanceMeters(b) ?? 999999);
       }
       return 0;
     });
@@ -1598,6 +1539,9 @@ export class ExploreSearchPageComponent implements OnInit {
       this.viewMode() === 'list' &&
       // The public properties API has no star filter. Filter the unpaged results before paginating.
       this.minStarRating() === null &&
+      // The API ignores the radius unless GPS coordinates are sent; the strict radius is applied
+      // client-side, so it must run on the full result set (not on one server page).
+      this.maxDistanceMeters() === null &&
       typeof this.publicBookingService.getPropertiesPaged === 'function';
 
     const serviceFilter: PublicPropertiesFilter = {
@@ -2106,8 +2050,12 @@ export class ExploreSearchPageComponent implements OnInit {
 
   getPropertyAddress(property: PublicPropertyDto): string {
     const mainAddr = property.addressLine || property.address || '';
-    const parts = [mainAddr, property.wardName, property.city || property.provinceName].filter(Boolean);
-    return this.sanitizeVn(parts.join(', ') || 'Chưa công bố địa chỉ');
+    const address = formatDedupedAddress([mainAddr, property.wardName, property.city || property.provinceName]);
+    return this.sanitizeVn(address || 'Chưa công bố địa chỉ');
+  }
+
+  getPropertyShortAddress(property: PublicPropertyDto): string {
+    return this.sanitizeVn(formatDedupedAddress([property.wardName, property.city || property.provinceName]));
   }
 
   sanitizeVn(text: string | null | undefined): string {

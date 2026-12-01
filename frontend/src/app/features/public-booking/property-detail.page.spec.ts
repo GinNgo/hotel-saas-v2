@@ -148,4 +148,58 @@ describe('Authoritative property availability and quote', () => {
       Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
     }
   });
+
+  it('renders a real OpenStreetMap pin for the location (no empty embed box), deduped address and user-facing copy', () => {
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      latitude: 10.8745,
+      longitude: 106.6985,
+      addressLine: '21/4 Trung Street, Phường Vĩnh Phú, Thuận An, TP. Hồ Chí Minh',
+      wardName: 'Phường Vĩnh Phú',
+      provinceName: 'TP. Hồ Chí Minh',
+      city: 'TP. Hồ Chí Minh',
+      nearbyLandmarks: [{ landmarkId: 'l', landmarkName: 'Sông Sài Gòn', landmarkSlug: 'l', category: 'Center', distanceMeters: 100 }],
+    } as PublicPropertyDto));
+
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const mapBox = el.querySelector('[data-testid="property-location-map"]');
+
+    expect(fixture.componentInstance.locationMarkers()).toHaveLength(1);
+    expect(fixture.componentInstance.googleMapEmbedUrl()).toBeNull();
+    expect(mapBox?.querySelector('app-osm-tile-map')).not.toBeNull();
+    expect(mapBox?.querySelector('iframe')).toBeNull();
+    expect(mapBox?.querySelectorAll('[data-testid="map-pin-marker"]').length).toBe(1);
+    expect(el.querySelector('[data-testid="property-hero-address"]')?.textContent?.trim()).toBe(
+      '21/4 Trung Street, Phường Vĩnh Phú, Thuận An, TP. Hồ Chí Minh'
+    );
+    expect(el.querySelector('[data-testid="property-location-address"]')?.textContent?.trim()).toBe(
+      '21/4 Trung Street, Phường Vĩnh Phú, Thuận An, TP. Hồ Chí Minh'
+    );
+    const text = el.textContent ?? '';
+    for (const jargon of ['GMP Verified', 'Street View', 'Haversine', '6,371', '100% Verified', 'Quote Engine']) {
+      expect(text).not.toContain(jargon);
+    }
+    expect(text).toContain('Xem phố');
+  });
+
+  it('falls back to a real OpenStreetMap area centroid (never an empty iframe) when the property has no exact coordinates', () => {
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      latitude: 0,
+      longitude: 0,
+      addressLine: '1 Lê Lợi, Quận 1',
+      provinceCode: '79',
+      provinceName: 'TP. Hồ Chí Minh',
+    } as PublicPropertyDto));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.locationMarkers()).toHaveLength(1);
+    expect(fixture.componentInstance.googleMapEmbedUrl()).toBeNull();
+    expect(el.querySelector('[data-testid="property-location-map"] app-osm-tile-map')).not.toBeNull();
+    expect(el.querySelector('[data-testid="property-location-map"] iframe')).toBeNull();
+    expect(el.textContent).toContain('Vị trí khu vực ước tính theo địa chỉ');
+  });
 });

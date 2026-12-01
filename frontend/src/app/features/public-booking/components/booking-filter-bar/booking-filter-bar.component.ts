@@ -140,7 +140,7 @@ export interface RecentSearchItem {
         <div #destinationGroup class="lg:col-span-3 relative flex flex-col">
           <div class="flex items-center justify-between mb-1.5 min-h-11">
             <label for="booking-destination" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
-              Địa danh, Khu du lịch hoặc Cơ sở
+              Điểm đến
             </label>
             <button
               type="button"
@@ -169,7 +169,7 @@ export interface RecentSearchItem {
               [attr.aria-expanded]="showSuggestionsDropdown() && filteredSuggestions().length > 0"
               [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
               [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
-              placeholder="VD: Chợ đêm Đà Lạt, Bãi Sau, Chợ Bến Thành, Nhà nghỉ..."
+              placeholder="Thành phố, địa danh, khách sạn…"
               class="w-full h-11 pl-10 pr-11 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs transition-colors"
             />
             @if (destinationKeyword()) {
