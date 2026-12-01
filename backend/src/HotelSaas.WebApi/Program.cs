@@ -282,6 +282,28 @@ if (!shouldSkipStartupInit)
             allowDevPlatformBootstrap: shouldRunDevSeeder,
             configuration: app.Configuration);
 
+        // Additive, idempotent storefront image backfill for seed-owned demo properties.
+        // Runs on every startup DB init (incl. Staging) and only fills NULL/blank RoomType.ImageUrl.
+        if (builder.Configuration.GetValue("SeedCatalogImageBackfill:Enabled", true))
+        {
+            try
+            {
+                var backfill = await SeedCatalogImageBackfill.BackfillMissingImagesAsync(
+                    context,
+                    scope.ServiceProvider.GetRequiredService<ICurrentTenantService>(),
+                    scope.ServiceProvider.GetRequiredService<ICurrentPropertyService>());
+                Log.Information(
+                    "SeedCatalogImageBackfill: inspected {Properties} seed properties / {RoomTypes} room types, filled {Filled} missing images.",
+                    backfill.SeedPropertiesInspected,
+                    backfill.RoomTypesInspected,
+                    backfill.RoomTypeImagesFilled);
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "SeedCatalogImageBackfill skipped: {Message}", ex.Message);
+            }
+        }
+
         if (shouldRunDevSeeder)
         {
             try

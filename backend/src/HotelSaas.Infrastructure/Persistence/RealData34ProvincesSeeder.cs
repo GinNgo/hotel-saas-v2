@@ -63,11 +63,20 @@ public static class RealData34ProvincesSeeder
             string city,
             string phone,
             string email,
+            string logoUrl,
             PropertyType tenantPropertyType = PropertyType.Hotel,
             int tenantStarRating = 5)
         {
             var existing = await context.Tenants.IgnoreQueryFilters().FirstOrDefaultAsync(t => t.Code == code);
-            if (existing != null) return existing;
+            if (existing != null)
+            {
+                if (string.IsNullOrWhiteSpace(existing.LogoUrl))
+                {
+                    existing.LogoUrl = logoUrl;
+                    await context.SaveChangesAsync();
+                }
+                return existing;
+            }
 
             var newTenant = new Tenant
             {
@@ -79,6 +88,7 @@ public static class RealData34ProvincesSeeder
                 City = city,
                 PhoneNumber = phone,
                 Email = email,
+                LogoUrl = logoUrl,
                 PropertyType = tenantPropertyType,
                 StarRating = tenantStarRating,
                 CheckInTime = new TimeOnly(14, 0),
@@ -97,22 +107,22 @@ public static class RealData34ProvincesSeeder
 
         tenants["GHG"] = await EnsureTenantAsync("GHG", "Grand Hotel Group", "grand-hotel-group",
             "15 Ngô Quyền, Phường Tràng Tiền, Hà Nội", "Hà Nội", "02438266919", "contact@grandhotel.vn",
-            PropertyType.Hotel, 5);
+            "/images/saigon-riverside-tower.png", PropertyType.Hotel, 5);
         tenants["VEH"] = await EnsureTenantAsync("VEH", "Vietnam Eco & Heritage Resorts", "vietnam-eco-heritage",
             "Khu VII.2 Hồ Tuyền Lâm, Phường 4, Đà Lạt", "Lâm Đồng", "02633831515", "booking@vietnamecoresorts.vn",
-            PropertyType.Resort, 5);
+            "/images/dalat-pine-resort.png", PropertyType.Resort, 5);
         tenants["SCR"] = await EnsureTenantAsync("SCR", "Sun Coast Hotels & Resorts", "sun-coast-resorts",
             "Bán đảo Sơn Trà, Phường Thọ Quang, Đà Nẵng", "Đà Nẵng", "02363938888", "reservations@suncoastresorts.vn",
-            PropertyType.Resort, 5);
+            "/images/danang-ocean-suites.png", PropertyType.Resort, 5);
         tenants["VHG"] = await EnsureTenantAsync("VHG", "Việt Homestay & Boutique Stays", "viet-homestay-boutique",
             "18 Phan Bội Châu, Phường 1, Đà Lạt", "Lâm Đồng", "02633901234", "hello@viethomestay.vn",
-            PropertyType.Homestay, 4);
+            "/images/hanoi-old-quarter-hotel.png", PropertyType.Homestay, 4);
         tenants["MBV"] = await EnsureTenantAsync("MBV", "Mekong & Highland Villas", "mekong-highland-villas",
             "88 Trần Phú, Phường Lộc Thọ, Nha Trang", "Khánh Hòa", "02583889999", "concierge@mekongvillas.vn",
-            PropertyType.Villa, 5);
+            "/images/nhatrang-grand-hotel.png", PropertyType.Villa, 5);
         tenants["UEM"] = await EnsureTenantAsync("UEM", "Urban Express Aparthotel & Motel", "urban-express-stays",
             "120 Nguyễn Huệ, Phường Bến Nghé, TP. Hồ Chí Minh", "TP. Hồ Chí Minh", "02838221122", "stay@urbanexpress.vn",
-            PropertyType.Apartment, 3);
+            "/images/executive-suite-river.png", PropertyType.Apartment, 3);
 
         // ── 2. Catalogue of Authentic Properties Across Vietnam ──────────────
         var catalogue = Get34ProvincesCatalogue();
@@ -241,9 +251,19 @@ public static class RealData34ProvincesSeeder
                     else
                     {
                         roomType = existingRt;
+                        var rtModified = false;
                         if (string.IsNullOrWhiteSpace(existingRt.ImageUrl))
                         {
                             existingRt.ImageUrl = seedImg;
+                            rtModified = true;
+                        }
+                        if (LegacyUnaccentedSeedRoomNames.TryGetValue(existingRt.Name ?? string.Empty, out var accentedRtName))
+                        {
+                            existingRt.Name = accentedRtName;
+                            rtModified = true;
+                        }
+                        if (rtModified)
+                        {
                             await context.SaveChangesAsync();
                         }
                     }
@@ -317,6 +337,17 @@ public static class RealData34ProvincesSeeder
         }
     }
 
+    internal static readonly IReadOnlyDictionary<string, string> LegacyUnaccentedSeedRoomNames =
+        new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Executive Suite Sapa Valley"] = "Executive Suite Sa Pa Valley",
+            ["Executive Suite Lang Son"] = "Executive Suite Lạng Sơn",
+            ["Wooden Y-Lak Heritage Lodge"] = "Wooden Y-Lắk Heritage Lodge",
+            ["Ham Luong Riverfront Suite"] = "Hàm Luông Riverfront Suite",
+            ["Deluxe King Ca Mau Center"] = "Deluxe King Cà Mau Center",
+            ["An Lam Garden Suite"] = "An Lâm Garden Suite"
+        };
+
     private static readonly string[] SeedRoomInteriorImages =
     {
         "/images/deluxe-double-pine.png",
@@ -343,13 +374,39 @@ public static class RealData34ProvincesSeeder
         RealPropertySeedDefinition def,
         RealRoomTypeSeedDefinition rtDef,
         int rtIndex)
+        => ResolveSeedRoomImage(
+            def.Code,
+            def.TouristZoneSlug,
+            def.City,
+            def.PropertyType,
+            rtDef.Code,
+            rtDef.Name,
+            rtDef.NightlyPrice,
+            rtIndex);
+
+    /// <summary>
+    /// Resolves a deterministic bundled storefront image (served by the frontend at /images/...)
+    /// for a seed-owned room type, based on property code, tourist zone, city, property type,
+    /// room type metadata and the room type's position within its property.
+    /// Index 0 gets a property exterior asset (used as the property thumbnail); later indexes get
+    /// distinct room interior assets so the public gallery shows 2-3 different photos.
+    /// </summary>
+    internal static string ResolveSeedRoomImage(
+        string propertyCode,
+        string? touristZoneSlug,
+        string? propertyCity,
+        PropertyType propertyType,
+        string roomTypeCode,
+        string roomTypeName,
+        decimal nightlyPrice,
+        int rtIndex)
     {
-        var propHash = ComputeStableSeedHash(def.Code);
+        var propHash = ComputeStableSeedHash(propertyCode);
 
         if (rtIndex == 0)
         {
-            var zone = (def.TouristZoneSlug ?? string.Empty).Trim().ToLowerInvariant();
-            var city = (def.City ?? string.Empty).Trim();
+            var zone = (touristZoneSlug ?? string.Empty).Trim().ToLowerInvariant();
+            var city = (propertyCity ?? string.Empty).Trim();
 
             // 1. Mountain / Highlands / Pine / Eco Valleys
             if (zone is "da-lat" or "sa-pa" or "mu-cang-chai" or "ha-giang" or "cao-bang"
@@ -367,7 +424,7 @@ public static class RealData34ProvincesSeeder
                 city.Contains("Quảng Ninh", StringComparison.OrdinalIgnoreCase) ||
                 city.Contains("Hải Phòng", StringComparison.OrdinalIgnoreCase))
             {
-                if (zone is "quy-nhon" or "phu-yen" || def.PropertyType == PropertyType.Apartment)
+                if (zone is "quy-nhon" or "phu-yen" || propertyType == PropertyType.Apartment)
                 {
                     var coastalPair = new[] { "/images/danang-ocean-suites.png", "/images/nhatrang-grand-hotel.png" };
                     return coastalPair[propHash % coastalPair.Length];
@@ -379,7 +436,7 @@ public static class RealData34ProvincesSeeder
             if (zone is "nha-trang" or "phu-quoc" or "vung-tau" or "phan-thiet-mui-ne" ||
                 city.Contains("Khánh Hòa", StringComparison.OrdinalIgnoreCase))
             {
-                if (def.PropertyType == PropertyType.Villa)
+                if (propertyType == PropertyType.Villa)
                 {
                     var southCoastPair = new[] { "/images/nhatrang-grand-hotel.png", "/images/danang-ocean-suites.png" };
                     return southCoastPair[propHash % southCoastPair.Length];
@@ -393,11 +450,11 @@ public static class RealData34ProvincesSeeder
                 city.Contains("Ninh Bình", StringComparison.OrdinalIgnoreCase) ||
                 city.Contains("Huế", StringComparison.OrdinalIgnoreCase))
             {
-                if (def.PropertyType == PropertyType.Motel)
+                if (propertyType == PropertyType.Motel)
                 {
                     return "/images/saigon-riverside-tower.png";
                 }
-                if (zone == "ninh-binh" && def.PropertyType == PropertyType.Resort)
+                if (zone == "ninh-binh" && propertyType == PropertyType.Resort)
                 {
                     return "/images/dalat-pine-resort.png";
                 }
@@ -405,7 +462,7 @@ public static class RealData34ProvincesSeeder
             }
 
             // 5. Urban Metropolis & Southern / Mekong Riverfront
-            if (def.PropertyType == PropertyType.Homestay || zone == "chau-doc")
+            if (propertyType == PropertyType.Homestay || zone == "chau-doc")
             {
                 return "/images/dalat-pine-resort.png";
             }
@@ -421,9 +478,9 @@ public static class RealData34ProvincesSeeder
         }
 
         // For rtIndex >= 1: select distinct room interior assets so GalleryUrls has 2-3 distinct images
-        var rtUpper = $"{rtDef.Code} {rtDef.Name}".ToUpperInvariant();
+        var rtUpper = $"{roomTypeCode} {roomTypeName}".ToUpperInvariant();
         int baseSlot;
-        if (rtUpper.Contains("PEN") || rtUpper.Contains("PRESIDENT") || rtDef.NightlyPrice >= 6000000m)
+        if (rtUpper.Contains("PEN") || rtUpper.Contains("PRESIDENT") || nightlyPrice >= 6000000m)
         {
             baseSlot = 3; // presidential-penthouse.png
         }
@@ -528,7 +585,7 @@ public static class RealData34ProvincesSeeder
                 RoomTypes: new[]
                 {
                     new RealRoomTypeSeedDefinition("CP-CLS", "Classic King Mountain View", 2500000m, 650000m, 200000m, 2, new[] { "401", "402" }),
-                    new RealRoomTypeSeedDefinition("CP-SUI", "Executive Suite Sapa Valley", 4200000m, 1100000m, 300000m, 3, new[] { "501", "502" })
+                    new RealRoomTypeSeedDefinition("CP-SUI", "Executive Suite Sa Pa Valley", 4200000m, 1100000m, 300000m, 3, new[] { "501", "502" })
                 }
             ),
             new(
@@ -696,7 +753,7 @@ public static class RealData34ProvincesSeeder
                 RoomTypes: new[]
                 {
                     new RealRoomTypeSeedDefinition("FP-DLX", "Deluxe King City View", 1250000m, 350000m, 110000m, 2, new[] { "801", "802" }),
-                    new RealRoomTypeSeedDefinition("FP-EXE", "Executive Suite Lang Son", 2200000m, 580000m, 180000m, 3, new[] { "901", "902" })
+                    new RealRoomTypeSeedDefinition("FP-EXE", "Executive Suite Lạng Sơn", 2200000m, 580000m, 180000m, 3, new[] { "901", "902" })
                 }
             ),
 
@@ -992,7 +1049,7 @@ public static class RealData34ProvincesSeeder
                 RoomTypes: new[]
                 {
                     new RealRoomTypeSeedDefinition("LK-TNT", "Lake View Safari Tent", 1450000m, 400000m, 130000m, 2, new[] { "T01", "T02" }),
-                    new RealRoomTypeSeedDefinition("LK-LOD", "Wooden Y-Lak Heritage Lodge", 2250000m, 600000m, 190000m, 3, new[] { "L01", "L02" })
+                    new RealRoomTypeSeedDefinition("LK-LOD", "Wooden Y-Lắk Heritage Lodge", 2250000m, 600000m, 190000m, 3, new[] { "L01", "L02" })
                 }
             ),
             new(
@@ -1188,7 +1245,7 @@ public static class RealData34ProvincesSeeder
                 RoomTypes: new[]
                 {
                     new RealRoomTypeSeedDefinition("BTR-SUP", "Superior Coconut Garden", 950000m, 270000m, 85000m, 2, new[] { "101", "102" }),
-                    new RealRoomTypeSeedDefinition("BTR-SUI", "Ham Luong Riverfront Suite", 1650000m, 450000m, 140000m, 3, new[] { "201", "202" })
+                    new RealRoomTypeSeedDefinition("BTR-SUI", "Hàm Luông Riverfront Suite", 1650000m, 450000m, 140000m, 3, new[] { "201", "202" })
                 }
             ),
             new(
@@ -1259,7 +1316,7 @@ public static class RealData34ProvincesSeeder
                 NearbyLandmarksJson: "[{\"Name\":\"Tượng Đài Cà Mau\",\"Category\":\"Trung tâm hành chính\",\"DistanceKm\":0.5},{\"Name\":\"Khu Du Lịch Mũi Cà Mau GPS 0001\",\"Category\":\"Cột mốc quốc gia\",\"DistanceKm\":95.0}]",
                 RoomTypes: new[]
                 {
-                    new RealRoomTypeSeedDefinition("CM-DLX", "Deluxe King Ca Mau Center", 1100000m, 300000m, 95000m, 2, new[] { "601", "602" }),
+                    new RealRoomTypeSeedDefinition("CM-DLX", "Deluxe King Cà Mau Center", 1100000m, 300000m, 95000m, 2, new[] { "601", "602" }),
                     new RealRoomTypeSeedDefinition("CM-EXE", "Executive Suite Đất Mũi", 1950000m, 520000m, 160000m, 3, new[] { "701", "702" })
                 }
             ),
@@ -1283,7 +1340,7 @@ public static class RealData34ProvincesSeeder
                 NearbyLandmarksJson: "[{\"Name\":\"Sông Sài Gòn\",\"Category\":\"Sông nước lãng mạn\",\"DistanceKm\":0.1},{\"Name\":\"Vườn Trái Cây Lái Thiêu\",\"Category\":\"Miệt vườn du lịch\",\"DistanceKm\":3.5}]",
                 RoomTypes: new[]
                 {
-                    new RealRoomTypeSeedDefinition("AL-GAR", "An Lam Garden Suite", 3200000m, 850000m, 280000m, 2, new[] { "G01", "G02" }),
+                    new RealRoomTypeSeedDefinition("AL-GAR", "An Lâm Garden Suite", 3200000m, 850000m, 280000m, 2, new[] { "G01", "G02" }),
                     new RealRoomTypeSeedDefinition("AL-RIV", "Riverfront Private Pool Villa", 6500000m, 1700000m, 520000m, 3, new[] { "R01", "R02" })
                 }
             ),
