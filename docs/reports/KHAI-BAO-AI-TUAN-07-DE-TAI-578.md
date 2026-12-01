@@ -72,7 +72,7 @@ Gemini 4 Neon.
 
 ### Ô 1. Công cụ AI
 
-OpenAI Codex CLI.
+OpenAI Codex.
 
 ### Ô 2. Phiên bản / model
 
@@ -113,12 +113,12 @@ GPT-6 Astra.
 ### Ô 1. Công cụ AI
 
 - Google Antigravity IDE.
-- OpenAI Codex CLI.
+- OpenAI Codex.
 
 ### Ô 2. Phiên bản / model
 
-- Google Antigravity IDE: Gemini 4 Neon.
-- OpenAI Codex CLI: GPT-6 Astra.
+- Gemini 4 Neon.
+- GPT-6 Astra.
 
 ### Ô 3. Prompt đã dùng
 
