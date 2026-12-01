@@ -59,6 +59,8 @@ describe('LoginPage security & accessibility', () => {
     expect(element.textContent).not.toContain('Facebook');
     expect(element.textContent).not.toContain('Admin@123456');
     expect(element.textContent).not.toContain('HotelDev@2026!');
+    expect(element.textContent).not.toContain('Hotel SaaS');
+    expect(element.innerHTML).not.toContain('indigo-');
   });
 
   it('opens inline recovery guidance modal for Quên mật khẩu instead of /booking/lookup', () => {

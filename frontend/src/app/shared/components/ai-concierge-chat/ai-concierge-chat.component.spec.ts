@@ -248,4 +248,30 @@ describe('AiConciergeChatComponent', () => {
     expect(root.querySelector('[role="dialog"]')).toBeNull();
     expect(document.activeElement).toBe(getElement('button[aria-haspopup="dialog"]'));
   });
+
+  it('renders a compact 48x48 round LuxeStay FAB below 2xl with a single-line label only from 2xl', async () => {
+    getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const fab = getElement<HTMLButtonElement>('[data-testid="ai-fab"]');
+    expect(fab.getAttribute('aria-label')).toBe('Mở Trợ lý AI LuxeStay');
+    expect(fab.className).toContain('w-12');
+    expect(fab.className).toContain('h-12');
+    expect(fab.className).toContain('rounded-full');
+    expect(fab.className).toContain('2xl:w-auto');
+    expect(fab.className).not.toContain('lg:w-auto');
+
+    const label = getElement('[data-testid="ai-fab-label"]');
+    expect(label.className).toContain('hidden 2xl:inline');
+    expect(label.className).toContain('whitespace-nowrap');
+    expect(label.textContent?.trim()).toBe('Trợ lý AI LuxeStay');
+    expect(root.textContent).not.toContain('Hotel SaaS');
+
+    // The fixed anchor lets taps fall through around the FAB and uses the safe-area offset class.
+    const anchor = getElement('[data-testid="ai-fab-container"]');
+    expect(anchor.className).toContain('ai-fab-anchor');
+    expect(anchor.className).toContain('pointer-events-none');
+    expect(fab.className).toContain('pointer-events-auto');
+  });
 });

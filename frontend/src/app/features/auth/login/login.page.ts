@@ -18,7 +18,7 @@ import { environment } from '../../../../environments/environment';
 export type PortalType = 'guest' | 'admin';
 
 /**
- * Trang Đăng nhập hệ thống Hotel SaaS phân hệ kép (Dual-Portal Architecture).
+ * Trang Đăng nhập hệ thống LuxeStay phân hệ kép (Dual-Portal Architecture).
  * - Cổng Khách hàng Lưu trú (Guest / Customer Portal): Tra cứu đặt phòng, xem voucher, quản lý thẻ thành viên chuỗi & ví điểm.
  * - Cổng Quản trị Khách sạn & Nền tảng (PMS & Platform Admin Portal): Quản lý chi nhánh, phòng, buồng phòng, thu ngân & hợp đồng SaaS.
  * - Tự động điều hướng thông minh (Role-Based Smart Redirection) chống hoàn toàn xung đột quyền hạn 403 Forbidden.
@@ -47,9 +47,9 @@ export type PortalType = 'guest' | 'admin';
           type="button"
           (click)="setPortal('guest')"
           class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="portal() === 'guest' ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
+          [ngClass]="portal() === 'guest' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
-          <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-indigo-600' : 'text-slate-400'"></i>
+          <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-emerald-600' : 'text-slate-400'"></i>
           <span>Khách hàng Lưu trú</span>
         </button>
 
@@ -67,7 +67,7 @@ export type PortalType = 'guest' | 'admin';
       <!-- 2. HEADER TIÊU ĐỀ THEO TỪNG CỔNG -->
       <div class="text-center mb-5">
         @if (portal() === 'guest') {
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200/80 mb-2 shadow-2xs">
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
             <i class="pi pi-sparkles text-[10px] text-amber-500"></i> CỔNG KHÁCH HÀNG & THÀNH VIÊN
           </span>
           <h2 class="text-xl font-bold text-slate-800 mb-1">Đăng nhập Khách hàng</h2>
@@ -109,7 +109,7 @@ export type PortalType = 'guest' | 'admin';
             slot="action"
             type="button"
             (click)="openForgotPasswordModal()"
-            class="text-xs font-semibold text-indigo-600 hover:text-indigo-700 hover:underline transition-colors cursor-pointer"
+            class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition-colors cursor-pointer"
           >
             Quên mật khẩu?
           </button>
@@ -135,8 +135,8 @@ export type PortalType = 'guest' | 'admin';
             [disabled]="loading() || loginForm.invalid"
             class="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white shadow-md transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             [ngClass]="portal() === 'guest'
-              ? 'bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 shadow-indigo-600/25 hover:shadow-indigo-600/35 ring-1 ring-indigo-500/20'
-              : 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/25 hover:shadow-emerald-600/35 ring-1 ring-emerald-500/20'"
+              ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/25 hover:shadow-emerald-600/35 ring-1 ring-emerald-500/20'
+              : 'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 shadow-emerald-700/25 hover:shadow-emerald-700/35 ring-1 ring-emerald-600/20'"
           >
             @if (loading()) {
               <i class="pi pi-spin pi-spinner text-base"></i>
@@ -192,9 +192,9 @@ export type PortalType = 'guest' | 'admin';
             type="button"
             (click)="showPhoneOtpModal.set(true)"
             [disabled]="loading()"
-            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/70 text-indigo-900 text-xs font-bold shadow-2xs hover:border-indigo-300 transition-all cursor-pointer"
+            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-900 text-xs font-bold shadow-2xs hover:border-emerald-300 transition-all cursor-pointer"
           >
-            <i class="pi pi-phone text-indigo-600 text-xs"></i>
+            <i class="pi pi-phone text-emerald-600 text-xs"></i>
             <span>Đăng nhập bằng Số điện thoại (SMS OTP)</span>
           </button>
         </div>
@@ -212,36 +212,36 @@ export type PortalType = 'guest' | 'admin';
           </div>
 
           @if (portal() === 'guest') {
-            <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200/80 flex items-center justify-between gap-3">
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-3">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
+                <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                   <i class="pi pi-star text-amber-300 text-xs"></i>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-indigo-950 truncate">Khách hàng VIP (Guest)</div>
-                  <div class="text-[10px] text-indigo-600 truncate">guest.vip&#64;hotelsaas.local</div>
+                  <div class="text-xs font-bold text-emerald-950 truncate">Khách hàng VIP (Guest)</div>
+                  <div class="text-[10px] text-emerald-700 truncate">guest.vip&#64;hotelsaas.local</div>
                 </div>
               </div>
               <button
                 type="button"
                 (click)="quickFill('guest.vip@hotelsaas.local')"
                 [disabled]="loading()"
-                class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Điền email
               </button>
             </div>
           } @else {
             <div class="space-y-2">
-              <div class="p-2.5 rounded-xl bg-indigo-50/60 border border-indigo-200/90 flex items-center justify-between gap-3 hover:bg-indigo-50 transition-colors">
+              <div class="p-2.5 rounded-xl bg-teal-50/60 border border-teal-200/90 flex items-center justify-between gap-3 hover:bg-teal-50 transition-colors">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-indigo-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                  <div class="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                     <i class="pi pi-shield text-xs"></i>
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-indigo-950 truncate">Admin Nền tảng (SuperAdmin)</span>
-                      <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-indigo-200 text-indigo-800">SaaS</span>
+                      <span class="text-xs font-bold text-emerald-950 truncate">Admin Nền tảng (SuperAdmin)</span>
+                      <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-teal-200 text-teal-900">SaaS</span>
                     </div>
                     <div class="text-[10px] text-slate-500 truncate">superadmin&#64;hotelsaas.platform</div>
                   </div>
@@ -250,7 +250,7 @@ export type PortalType = 'guest' | 'admin';
                   type="button"
                   (click)="quickFill('superadmin@hotelsaas.platform')"
                   [disabled]="loading()"
-                  class="px-3 py-1.5 rounded-lg bg-indigo-700 hover:bg-indigo-800 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   Điền email
                 </button>
@@ -350,13 +350,13 @@ export type PortalType = 'guest' | 'admin';
         @if (portal() === 'guest') {
           <div>
             <span>Chưa có tài khoản khách lưu trú? </span>
-            <a routerLink="/register" class="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline">
+            <a routerLink="/register" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
               Đăng ký tài khoản
             </a>
           </div>
           <div>
             <span>Cần tra cứu nhanh đơn đặt phòng? </span>
-            <a routerLink="/booking/lookup" class="font-semibold text-slate-700 hover:text-indigo-600 hover:underline">
+            <a routerLink="/booking/lookup" class="font-semibold text-slate-700 hover:text-emerald-600 hover:underline">
               Tra cứu mã giữ chỗ / SĐT
             </a>
           </div>
@@ -371,7 +371,7 @@ export type PortalType = 'guest' | 'admin';
             <button
               type="button"
               (click)="setPortal('guest')"
-              class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-indigo-600 font-medium cursor-pointer"
+              class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-emerald-600 font-medium cursor-pointer"
             >
               <i class="pi pi-arrow-left text-[10px]"></i>
               <span>Quay lại Cổng Khách hàng Lưu trú</span>
@@ -411,7 +411,7 @@ export type PortalType = 'guest' | 'admin';
         <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center">
+              <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                 <i class="pi pi-lock-open text-sm"></i>
               </div>
               <h3 id="forgot-password-title" class="text-sm font-bold text-slate-900">
@@ -429,7 +429,7 @@ export type PortalType = 'guest' | 'admin';
           </div>
 
           <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
-            <div class="p-3 rounded-xl bg-indigo-50/70 border border-indigo-200 text-indigo-950 space-y-2">
+            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-2">
               <div class="font-bold">Đặt lại mật khẩu tự động qua Email:</div>
               <p>
                 Bạn có thể yêu cầu gửi liên kết đặt lại mật khẩu an toàn trực tiếp tới email đã đăng ký tài khoản.
@@ -437,7 +437,7 @@ export type PortalType = 'guest' | 'admin';
               <a
                 routerLink="/auth/forgot-password"
                 (click)="closeForgotPasswordModal()"
-                class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-2xs transition-colors"
+                class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
               >
                 <i class="pi pi-envelope text-xs"></i>
                 <span>Khôi phục mật khẩu qua Email</span>
@@ -468,7 +468,7 @@ export type PortalType = 'guest' | 'admin';
               <button
                 type="button"
                 (click)="closeForgotPasswordModal(); showPhoneOtpModal.set(true)"
-                class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-bold border border-indigo-200 cursor-pointer"
+                class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 cursor-pointer"
               >
                 Đăng nhập SMS OTP
               </button>

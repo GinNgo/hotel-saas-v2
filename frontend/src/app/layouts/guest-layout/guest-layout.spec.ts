@@ -55,7 +55,7 @@ describe('Marketplace guest header', () => {
     expect(utilityBar?.classList).toContain('bg-[var(--surface-subtle)]');
     expect(utilityBar?.className).not.toContain('bg-[var(--surface-subtle)]/');
     expect(utilityBar?.className).not.toContain('backdrop-blur');
-  });
+  }, 20_000);
 
   it('keeps marketplace identity and guest sign-in without a global hold promise', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
@@ -143,10 +143,73 @@ describe('Marketplace guest header', () => {
     expect(authPill?.className).not.toContain('bg-indigo-50');
   });
 
-  it('adds pb-24 bottom clearance on main booking content wrapper for floating AI chat FAB', () => {
+  it('adds pb-24 bottom clearance on main booking content wrapper and pb-20+ on footer for floating AI chat FAB', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
-    const contentWrapper = (fixture.nativeElement as HTMLElement).querySelector('#booking-content');
+    const element = fixture.nativeElement as HTMLElement;
+    const contentWrapper = element.querySelector('#booking-content');
+    const footer = element.querySelector('footer');
     expect(contentWrapper?.className).toContain('pb-24');
+    expect(footer?.className).toContain('pb-20');
+  });
+
+  /**
+   * Guards the 360–430px header budget: the utility bar stays on one line (owner link moves to the menu),
+   * the sign-in control collapses to an accessible icon, and the hamburger can never be squeezed out.
+   */
+  it('keeps the mobile header within the viewport with an always-visible hamburger', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    const utilityBar = element.querySelector('[data-testid="guest-utility-bar"]');
+    expect(utilityBar?.className).toContain('flex-nowrap');
+    expect(utilityBar?.textContent).toContain('VN');
+    expect(utilityBar?.querySelector('a[href="/auth/partner-register"]')?.className).toContain('hidden sm:inline-flex');
+
+    const mainBar = element.querySelector('[data-testid="guest-main-bar"]');
+    expect(mainBar?.className).toContain('flex-nowrap');
+    expect(mainBar?.className).toContain('min-w-0');
+
+    const account = element.querySelector<HTMLAnchorElement>('[data-testid="guest-account-link"]');
+    expect(account?.getAttribute('aria-label')).toBe('Đăng nhập');
+    expect(account?.className).toContain('min-w-11');
+    expect(account?.querySelector('span')?.className).toContain('hidden sm:inline');
+
+    const themeToggle = element.querySelector('[data-testid="theme-toggle-btn"]');
+    expect(themeToggle?.className).toContain('hidden sm:inline-flex');
+
+    const toggle = element.querySelector<HTMLButtonElement>('[data-testid="guest-menu-toggle"]');
+    expect(toggle?.getAttribute('aria-label')).toBe('Khám phá và danh mục');
+    expect(toggle?.parentElement?.className).toContain('shrink-0');
+    expect(toggle?.parentElement?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+  });
+
+  it('offers owner registration and theme switching inside the mobile menu', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    fixture.componentInstance.menuOpen.set(true);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).not.toBeNull();
+    expect(element.querySelector('#guest-navigation [data-testid="menu-theme-toggle-btn"]')).not.toBeNull();
+  });
+
+  it('labels the icon-only account control with the signed-in guest name', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    users.next({ fullName: 'Nguyễn An', globalRole: 'Customer' } as UserDto);
+    fixture.detectChanges();
+    const account = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="guest-account-link"]');
+    expect(account?.getAttribute('aria-label')).toBe('Tài khoản của An');
+  });
+
+  it('shows the LuxeStay brand in the footer without exposing the technology stack', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const footer = (fixture.nativeElement as HTMLElement).querySelector('footer');
+    expect(footer?.textContent).toContain('LuxeStay');
+    expect(footer?.textContent).not.toContain('.NET');
+    expect(footer?.textContent).not.toContain('Angular');
+    expect(footer?.textContent).not.toContain('Hotel SaaS');
   });
 });

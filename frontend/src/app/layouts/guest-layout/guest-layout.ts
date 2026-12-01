@@ -36,27 +36,29 @@ import { toSignal } from '@angular/core/rxjs-interop';
       <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Top Micro Utility Bar -->
         <div class="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
-            <div class="flex items-center gap-4">
-              <span class="inline-flex items-center gap-1.5 hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap">
+          <div data-testid="guest-utility-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] min-w-0">
+            <div class="flex items-center gap-4 min-w-0">
+              <a href="tel:19006868" class="inline-flex items-center gap-1.5 hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap" aria-label="Gọi hotline 24/7: 1900 6868">
                 <i class="pi pi-phone text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                <span>Hotline 24/7: <strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
-              </span>
+                <span><span class="hidden sm:inline">Hotline 24/7: </span><strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
+              </a>
               <span class="hidden md:inline-flex items-center gap-1.5 text-[var(--text-muted)] whitespace-nowrap">
                 <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <span>Chính sách hủy &amp; hoàn tiền minh bạch theo từng cơ sở</span>
               </span>
             </div>
 
-            <div class="flex items-center gap-3.5">
+            <div class="flex items-center gap-3.5 shrink-0">
+              <!-- Owner link lives in the mobile menu below sm to keep the bar on one line at 360px -->
               <a
                 routerLink="/auth/partner-register"
-                class="inline-flex items-center gap-1.5 text-[var(--brand-primary)] hover:opacity-80 transition-colors font-semibold whitespace-nowrap"
+                class="hidden sm:inline-flex items-center gap-1.5 text-[var(--brand-primary)] hover:opacity-80 transition-colors font-semibold whitespace-nowrap"
               >
                 <i class="pi pi-building text-xs" aria-hidden="true"></i>
-                <span>Dành cho Chủ khách sạn: Đăng ký cơ sở</span>
+                <span class="hidden lg:inline">Dành cho Chủ khách sạn: Đăng ký cơ sở</span>
+                <span class="lg:hidden">Đăng ký cơ sở</span>
               </a>
-              <span class="text-[var(--border-strong)]" aria-hidden="true">|</span>
+              <span class="hidden sm:inline text-[var(--border-strong)]" aria-hidden="true">|</span>
               <span class="inline-flex items-center gap-1.5 text-[var(--text-muted)] font-semibold cursor-default whitespace-nowrap">
                 <i class="pi pi-globe text-xs" aria-hidden="true"></i>
                 <span>VN &bull; VND</span>
@@ -66,9 +68,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
         </div>
 
         <!-- Main Navigation Bar -->
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-1.5 sm:gap-2 xl:gap-4">
-          <!-- Brand Logo -->
-          <div class="shrink-0">
+        <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
+          <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit at 360px -->
+          <div class="shrink min-w-0 sm:hidden">
+            <app-brand-logo size="sm" [showTagline]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
+          </div>
+          <div class="shrink-0 hidden sm:block">
             <app-brand-logo size="md" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
 
@@ -109,12 +114,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
           </nav>
 
           <!-- Right Action Buttons -->
-          <div class="flex items-center gap-2 xl:gap-2.5 shrink-0">
-            <!-- Theme Toggle Button (Light / Dark Mode) -->
+          <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
+            <!-- Theme Toggle Button (Light / Dark Mode); below sm it moves into the menu -->
             <button
               type="button"
               (click)="themeService.toggleTheme()"
-              class="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
+              class="hidden sm:inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
               [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
               [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
               data-testid="theme-toggle-btn"
@@ -132,25 +137,29 @@ import { toSignal } from '@angular/core/rxjs-interop';
               <i class="pi pi-search" aria-hidden="true"></i>
             </a>
 
-            <!-- User Auth / Profile Button -->
+            <!-- User Auth / Profile Button (icon-only below sm) -->
             <a
+              data-testid="guest-account-link"
               [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
               [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
-              class="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 px-2.5 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap"
+              [attr.aria-label]="accountLabel()"
+              [title]="accountLabel()"
+              class="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-0 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
               [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
             >
-              <i [class]="isAuthenticated() ? 'pi pi-user-check text-[var(--brand-primary)] text-xs' : 'pi pi-user text-xs'" aria-hidden="true"></i>
-              <span class="truncate max-w-20 sm:max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Quản trị PMS') : 'Đăng nhập' }}</span>
+              <i [class]="isAuthenticated() ? 'pi pi-user-check text-[var(--brand-primary)] text-sm sm:text-xs' : 'pi pi-user text-sm sm:text-xs'" aria-hidden="true"></i>
+              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Quản trị PMS') : 'Đăng nhập' }}</span>
             </a>
 
-            <!-- Mobile & Explore Dropdown -->
-            <div #discoveryGroup class="relative lg:hidden" (keydown.escape)="closeMenu(menuToggle)">
+            <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
+            <div #discoveryGroup class="relative lg:hidden shrink-0" (keydown.escape)="closeMenu(menuToggle)">
               <button
                 #menuToggle
                 type="button"
                 (click)="menuOpen.set(!menuOpen())"
                 [attr.aria-expanded]="menuOpen()"
                 aria-controls="guest-navigation"
+                data-testid="guest-menu-toggle"
                 class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all cursor-pointer"
                 aria-label="Khám phá và danh mục"
               >
@@ -179,6 +188,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
                     </a>
                   }
                   <div class="border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-1">
+                    <button
+                      type="button"
+                      (click)="themeService.toggleTheme()"
+                      data-testid="menu-theme-toggle-btn"
+                      class="sm:hidden w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
+                    >
+                      <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-xs' : 'pi pi-moon text-xs'" aria-hidden="true"></i>
+                      <span>{{ themeService.isDark() ? 'Giao diện sáng' : 'Giao diện tối' }}</span>
+                    </button>
                     <a
                       routerLink="/auth/partner-register"
                       class="flex items-center gap-2 min-h-11 px-3 text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 rounded-xl"
@@ -211,7 +229,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
       </div>
 
       <!-- 4. FOOTER CHUYÊN NGHIỆP -->
-      <footer class="bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs pt-12 pb-24 sm:pb-16 border-t border-[var(--border-subtle)] transition-colors duration-200">
+      <footer class="bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs pt-12 pb-24 sm:pb-20 border-t border-[var(--border-subtle)] transition-colors duration-200">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
           <div>
             <div class="mb-3">
@@ -261,7 +279,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
         </div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-muted)]">
-          <span>© 2026 Hotel SaaS Platform v2 (.NET 10 + Angular 22). All rights reserved.</span>
+          <span>© 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</span>
           <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
         </div>
       </footer>
@@ -310,5 +328,10 @@ export class GuestLayoutComponent {
     const cleaned = name.replace(/\([^)]*\)/g, '').trim();
     const parts = (cleaned || name.trim()).split(/\s+/);
     return parts[parts.length - 1];
+  });
+  /** Accessible name for the account button, which is icon-only on narrow screens. */
+  readonly accountLabel = computed<string>(() => {
+    if (!this.isAuthenticated()) return 'Đăng nhập';
+    return this.isCustomer() ? `Tài khoản của ${this.userFirstName()}` : 'Quản trị PMS';
   });
 }

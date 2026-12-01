@@ -44,7 +44,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
           <!-- 1. Header -->
           <div class="flex items-center justify-between pb-3 border-b border-slate-100">
             <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold">
+              <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
                 <i class="pi pi-phone text-sm"></i>
               </div>
               <div>
@@ -66,8 +66,8 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
 
           <!-- Mode Notice for Booking -->
           @if (mode === 'verify-for-booking') {
-            <div class="p-3 rounded-xl bg-indigo-50/80 border border-indigo-200 text-indigo-900 text-xs flex items-center gap-2">
-              <i class="pi pi-shield text-indigo-600 shrink-0"></i>
+            <div class="p-3 rounded-xl bg-emerald-50/80 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+              <i class="pi pi-shield text-emerald-600 shrink-0"></i>
               <span>Cần xác thực số điện thoại qua tin nhắn SMS OTP để cấp quyền giữ chỗ và mã PIN khóa phòng.</span>
             </div>
           }
@@ -101,7 +101,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
                     [(ngModel)]="phoneNumber"
                     placeholder="912 345 678"
                     maxlength="15"
-                    class="w-full h-10 pl-11 pr-3 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    class="w-full h-10 pl-11 pr-3 rounded-xl border border-slate-300 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                 </div>
                 <p class="text-[10px] text-slate-400 mt-1">Định dạng: 09xx xxx xxx hoặc 9xx xxx xxx</p>
@@ -116,7 +116,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
                     type="text"
                     [(ngModel)]="fullName"
                     placeholder="Nguyễn Văn A"
-                    class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
+                    class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
                   <p class="text-[10px] text-slate-400 mt-1">Dành cho khách hàng mới đăng ký lần đầu</p>
                 </div>
@@ -131,7 +131,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
                   type="button"
                   (click)="sendOtp()"
                   [disabled]="loading() || !phoneNumber.trim()"
-                  class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   @if (loading()) {
                     <i class="pi pi-spin pi-spinner text-xs"></i>
@@ -178,7 +178,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
             <div class="space-y-4">
               <div class="text-center py-1">
                 <span class="text-xs text-slate-500">Mã xác thực đã được gửi tới:</span>
-                <div class="text-sm font-mono font-bold text-indigo-700 mt-0.5">{{ normalizedPhone() }}</div>
+                <div class="text-sm font-mono font-bold text-emerald-700 mt-0.5">{{ normalizedPhone() }}</div>
               </div>
 
               <div>
@@ -191,7 +191,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
                     [(ngModel)]="otpCode"
                     maxlength="6"
                     placeholder="••••••"
-                    class="w-48 h-12 text-center text-xl font-mono tracking-widest font-extrabold rounded-xl border border-indigo-300 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-inner"
+                    class="w-48 h-12 text-center text-xl font-mono tracking-widest font-extrabold rounded-xl border border-emerald-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-inner"
                   />
                 </div>
               </div>
@@ -199,13 +199,13 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
               <!-- Countdown timer & Resend button -->
               <div class="text-center text-xs text-slate-500">
                 @if (countdown() > 0) {
-                  <span>Gửi lại mã sau <strong class="text-indigo-600 font-mono tabular-nums">{{ countdown() }}s</strong></span>
+                  <span>Gửi lại mã sau <strong class="text-emerald-600 font-mono tabular-nums">{{ countdown() }}s</strong></span>
                 } @else {
                   <button
                     type="button"
                     (click)="sendOtp()"
                     [disabled]="loading()"
-                    class="min-h-11 px-3 text-indigo-600 hover:text-indigo-700 font-bold hover:underline cursor-pointer"
+                    class="min-h-11 px-3 text-emerald-600 hover:text-emerald-700 font-bold hover:underline cursor-pointer"
                   >
                     Gửi lại mã OTP mới
                   </button>
@@ -217,7 +217,7 @@ export type PhoneOtpMode = 'login' | 'link' | 'verify-for-booking';
                   type="button"
                   (click)="verifyOtp()"
                   [disabled]="loading() || otpCode.trim().length < 6"
-                  class="w-full min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  class="w-full min-h-11 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   @if (loading()) {
                     <i class="pi pi-spin pi-spinner text-xs"></i>

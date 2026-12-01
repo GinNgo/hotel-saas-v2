@@ -59,7 +59,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
     <div class="w-full max-w-4xl mx-auto py-6 px-4">
       <!-- Header Tinh Gọn -->
       <div class="text-center mb-6">
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-50 border border-indigo-100 text-indigo-700 text-xs font-semibold mb-2">
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs font-semibold mb-2">
           <i class="pi pi-building"></i>
           <span>Dành Cho Chủ Khách Sạn & Đối Tác</span>
         </div>
@@ -74,17 +74,17 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
       </div>
 
       @if (isAuthenticated()) {
-        <div class="mb-5 p-3.5 rounded-xl bg-indigo-50/90 border border-indigo-200/90 text-indigo-950 text-xs sm:text-sm shadow-2xs flex items-center justify-between gap-3">
+        <div class="mb-5 p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 text-xs sm:text-sm shadow-2xs flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center font-bold shrink-0">
+            <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
               <i class="pi pi-user-check text-sm"></i>
             </div>
             <div>
               <span class="font-bold text-slate-800">Tài khoản khách hàng: </span>
-              <span class="text-indigo-700 font-medium">{{ currentEmail() }}</span>
+              <span class="text-emerald-700 font-medium">{{ currentEmail() }}</span>
             </div>
           </div>
-          <span class="px-2 py-0.5 bg-indigo-200 text-indigo-900 text-xs font-bold rounded-md shrink-0">
+          <span class="px-2 py-0.5 bg-emerald-200 text-emerald-900 text-xs font-bold rounded-md shrink-0">
             Đã đăng nhập
           </span>
         </div>
@@ -108,7 +108,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
           <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             <a
               [routerLink]="registeredPropertySlug() ? ['/booking/properties', registeredPropertySlug()] : ['/booking/explore']"
-              class="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-sm shadow transition-colors flex items-center gap-2"
+              class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-sm shadow transition-colors flex items-center gap-2"
             >
               <i class="pi pi-external-link"></i>
               Xem cơ sở vừa đăng ký trên Cổng Đặt Phòng
@@ -124,7 +124,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
           @if (registeredTenantSlug()) {
             <a
               [routerLink]="['/booking/brands', registeredTenantSlug()]"
-              class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-indigo-700 hover:underline"
+              class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-emerald-700 hover:underline"
             >
               <span>Xem trang thương hiệu đối tác</span>
               <i class="pi pi-arrow-right text-[10px]"></i>
@@ -139,7 +139,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
             <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4.5 flex flex-col justify-between">
               <div>
                 <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100">
-                  <div class="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center font-bold text-xs">
+                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
                     <i class="pi pi-user"></i>
                   </div>
                   <div>
@@ -159,7 +159,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       type="text"
                       formControlName="fullName"
                       placeholder="Ví dụ: Nguyễn Văn Hoàng"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                       [class.border-rose-400]="isFieldInvalid('fullName')"
                       [class.ring-2]="isFieldInvalid('fullName')"
                       [class.ring-rose-100]="isFieldInvalid('fullName')"
@@ -182,7 +182,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       formControlName="email"
                       [readonly]="isAuthenticated()"
                       placeholder="chu.khachsan@example.com"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                       [class.bg-slate-100]="isAuthenticated()"
                       [class.border-rose-400]="isFieldInvalid('email')"
                       [class.ring-2]="isFieldInvalid('email')"
@@ -205,7 +205,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       type="tel"
                       formControlName="phoneNumber"
                       placeholder="0912345678"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                       [class.border-rose-400]="isFieldInvalid('phoneNumber')"
                       [class.ring-2]="isFieldInvalid('phoneNumber')"
                       [class.ring-rose-100]="isFieldInvalid('phoneNumber')"
@@ -234,7 +234,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                         mediumLabel="Trung bình"
                         strongLabel="Mạnh"
                         styleClass="w-full"
-                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20"
+                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                       />
                       @if (isFieldInvalid('password')) {
                         <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
@@ -254,7 +254,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                         [toggleMask]="true"
                         placeholder="Nhập lại chính xác mật khẩu"
                         styleClass="w-full"
-                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-indigo-600 focus:ring-2 focus:ring-indigo-500/20"
+                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
                       />
                       @if (registerForm.get('confirmPassword')?.touched && registerForm.get('confirmPassword')?.errors?.['passwordMismatch']) {
                         <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
@@ -267,7 +267,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
               </div>
 
               <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-slate-400 text-[11px]">
-                <i class="pi pi-shield text-indigo-500"></i>
+                <i class="pi pi-shield text-emerald-600"></i>
                 <span>Mọi dữ liệu được bảo mật chuẩn mã hóa đa tầng Multi-Tenant</span>
               </div>
             </div>
@@ -296,7 +296,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       type="text"
                       formControlName="brandName"
                       placeholder="Ví dụ: Anantara Hospitality Group"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                     />
                     <p class="text-[11px] text-slate-400 mt-1">
                       Nếu là cơ sở độc lập, có thể để trống hoặc trùng tên cơ sở.
@@ -313,7 +313,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       type="text"
                       formControlName="propertyName"
                       placeholder="Ví dụ: Khách Sạn Biển Xanh Grand"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                       [class.border-rose-400]="isFieldInvalid('propertyName')"
                       [class.ring-2]="isFieldInvalid('propertyName')"
                       [class.ring-rose-100]="isFieldInvalid('propertyName')"
@@ -331,7 +331,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       <label for="provinceCode" class="block text-xs font-semibold text-slate-700">
                         Tỉnh / Thành phố (34 đơn vị) <span class="text-rose-500">*</span>
                       </label>
-                      <span class="text-[10px] text-indigo-600 font-medium">Tìm kiếm nhanh</span>
+                      <span class="text-[10px] text-emerald-600 font-medium">Tìm kiếm nhanh</span>
                     </div>
                     <app-searchable-select
                       [items]="provinceItems()"
@@ -355,7 +355,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                         Phường / Xã / Đặc khu <span class="text-rose-500">*</span>
                       </label>
                       @if (wardsLoading()) {
-                        <span class="text-[11px] text-indigo-600 flex items-center gap-1 font-medium">
+                        <span class="text-[11px] text-emerald-600 flex items-center gap-1 font-medium">
                           <i class="pi pi-spin pi-spinner text-xs"></i> Đang tải...
                         </span>
                       }
@@ -387,7 +387,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                       type="text"
                       formControlName="address"
                       placeholder="Ví dụ: 123 Võ Nguyên Giáp"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                       [class.border-rose-400]="isFieldInvalid('address')"
                       [class.ring-2]="isFieldInvalid('address')"
                       [class.ring-rose-100]="isFieldInvalid('address')"
@@ -450,13 +450,13 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   (click)="selectPropertyType(opt.value)"
                   class="text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5"
                   [class]="registerForm.get('propertyType')?.value === opt.value
-                    ? 'bg-indigo-50/90 border-indigo-600 ring-2 ring-indigo-500/20 shadow-2xs'
-                    : 'bg-white border-slate-200 hover:border-indigo-300 hover:bg-slate-50'"
+                    ? 'bg-emerald-50/90 border-emerald-600 ring-2 ring-emerald-500/20 shadow-2xs'
+                    : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50'"
                 >
                   <div
                     class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
                     [class]="registerForm.get('propertyType')?.value === opt.value
-                      ? 'bg-indigo-600 text-white'
+                      ? 'bg-emerald-600 text-white'
                       : 'bg-slate-100 text-slate-600'"
                   >
                     <i [class]="'pi ' + opt.icon + ' text-xs'"></i>
@@ -485,24 +485,24 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-indigo-300 transition-colors">
-                <input type="checkbox" formControlName="allowDailyBooking" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
+                <input type="checkbox" formControlName="allowDailyBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
                 <div>
                   <span class="block text-xs font-bold text-slate-800">Nhận đặt theo ngày</span>
                   <span class="block text-[11px] text-slate-500">Check-in 14:00, trả 12:00</span>
                 </div>
               </label>
 
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-indigo-300 transition-colors">
-                <input type="checkbox" formControlName="allowOvernightBooking" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
+                <input type="checkbox" formControlName="allowOvernightBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
                 <div>
                   <span class="block text-xs font-bold text-slate-800">Nhận đặt qua đêm</span>
                   <span class="block text-[11px] text-slate-500">Nghỉ đêm linh hoạt từ 21:00</span>
                 </div>
               </label>
 
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-indigo-300 transition-colors">
-                <input type="checkbox" formControlName="allowHourlyBooking" class="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500" />
+              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
+                <input type="checkbox" formControlName="allowHourlyBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
                 <div>
                   <span class="block text-xs font-bold text-slate-800">Nhận đặt theo giờ</span>
                   <span class="block text-[11px] text-slate-500">Tối ưu công suất phòng trống</span>
@@ -522,7 +522,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   step="10000"
                   formControlName="defaultNightlyPrice"
                   placeholder="500000"
-                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                 />
               </div>
 
@@ -537,7 +537,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   step="10000"
                   formControlName="defaultHourlyPrice"
                   placeholder="150000"
-                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-600 shadow-2xs transition-all"
+                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
                 />
               </div>
             </div>
@@ -557,7 +557,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 @if (selectedLatitude() !== null && selectedLongitude() !== null) {
-                  <span class="text-[11px] text-indigo-700 font-semibold bg-indigo-50 px-2.5 py-1 rounded-full border border-indigo-200 shrink-0 inline-flex items-center gap-1">
+                  <span class="text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shrink-0 inline-flex items-center gap-1">
                     <i class="pi pi-compass text-[10px]"></i>
                     {{ selectedLatitude() | number:'1.4-4' }}, {{ selectedLongitude() | number:'1.4-4' }}
                   </span>
@@ -579,7 +579,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
             <button
               type="submit"
               [disabled]="isLoading() || registerForm.invalid"
-              class="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
+              class="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
             >
               @if (isLoading()) {
                 <i class="pi pi-spin pi-spinner text-lg"></i>
@@ -596,13 +596,13 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
       <div class="text-center mt-6 text-xs text-slate-500 space-y-1.5">
         <div>
           <span>Đã có tài khoản? </span>
-          <a routerLink="/login" class="font-semibold text-indigo-600 hover:text-indigo-700 hover:underline">
+          <a routerLink="/login" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
             Đăng nhập ngay
           </a>
         </div>
         <div>
           Quay lại cổng đặt phòng?
-          <a routerLink="/booking" class="text-indigo-600 font-semibold hover:underline ml-1">
+          <a routerLink="/booking" class="text-emerald-600 font-semibold hover:underline ml-1">
             Trang chủ đặt phòng
           </a>
         </div>
