@@ -216,8 +216,8 @@ Nhóm đã rà soát lại kết quả được ghi nhận trong các báo cáo 
 | Tuần 05 | [PR #22](https://github.com/GinNgo/hotel-saas-v2/pull/22) | 600/600 PASS | 628/628 PASS (51 file) |
 | Tuần 06 | [CI Backend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/44152640902), [CI Frontend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/44169213642) | 633/633 PASS | 640/640 PASS (52 file) |
 | Kiểm tra bổ sung ngày 20/11/2026 | [5cf0a78](https://github.com/GinNgo/hotel-saas-v2/commit/5cf0a78), [b5b696c](https://github.com/GinNgo/hotel-saas-v2/commit/b5b696c) | 682/683, sau khi sửa fixture đạt 683/683 PASS | 831/831 PASS |
-| Tuần 07 (24/11/2026) | [369537f](https://github.com/GinNgo/hotel-saas-v2/commit/369537f), [PR #30](https://github.com/GinNgo/hotel-saas-v2/pull/30) | 915/915 PASS | Build thành công, chưa xác định số lượng test chính xác |
-| Kiểm tra bổ sung ngày 30/11/2026 | Mốc tích hợp [62dbd29](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29), mốc triển khai [a1b1d8d](https://github.com/GinNgo/hotel-saas-v2/commit/a1b1d8d) | 994/994 PASS | 849/849 PASS (71 file) |
+| Tuần 07 (24/11/2026) | [`369537f`](https://github.com/GinNgo/hotel-saas-v2/commit/369537f), [`0ef301d`](https://github.com/GinNgo/hotel-saas-v2/commit/0ef301d), [CI Run 45266821566](https://github.com/GinNgo/hotel-saas-v2/actions/runs/45266821566) | 875/875 PASS | 757/757 PASS (60 file) |
+| Kiểm tra bổ sung ngày 30/11/2026 | [`680ce83`](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83), [CI Run 46431228415](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46431228415) | 994/994 PASS | 849/849 PASS (71 file) |
 
 Kết quả kiểm thử bổ sung ngày 30/11 được nhóm ghi nhận gồm 1 bài kiểm thử Domain, 177 bài kiểm thử WebApi và 816 bài kiểm thử Application.
 
