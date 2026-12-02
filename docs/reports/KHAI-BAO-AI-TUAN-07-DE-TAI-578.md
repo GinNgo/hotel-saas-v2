@@ -113,12 +113,10 @@ GPT-6 Astra.
 ### Ô 1. Công cụ AI
 
 - Google Antigravity IDE.
-- OpenAI Codex.
 
 ### Ô 2. Phiên bản / model
 
 - Gemini 4 Neon.
-- GPT-6 Astra.
 
 ### Ô 3. Prompt đã dùng
 
