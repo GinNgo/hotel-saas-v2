@@ -50,8 +50,6 @@ Do commit này chưa nằm trong lịch sử nhánh `develop` tại thời đi�
 
 Qua góp ý của giảng viên hướng dẫn, nhóm nhận thấy việc quản lý mã nguồn và ghi nhận đóng góp của từng thành viên còn một số hạn chế. Để việc theo dõi tiến độ và đánh giá kết quả thực hiện được rõ ràng hơn, từ Tuần 07, nhóm thống nhất thực hiện theo quy trình sau:
 
-Từ Tuần 07, nhóm thống nhất:
-
 - Mỗi thành viên thực hiện công việc trên nhánh cá nhân và sử dụng đúng thông tin tài khoản GitHub.
 - Chủ động commit, push và tạo Pull Request cho phần công việc được giao.
 - Khi nhiều thành viên cùng thực hiện một nội dung, sử dụng `Co-authored-by` để ghi nhận đóng góp.
