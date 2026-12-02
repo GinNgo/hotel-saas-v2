@@ -23,10 +23,10 @@ export interface TravelLifestyle {
     <section class="mt-14 mb-14" aria-label="Khám phá theo phong cách nghỉ dưỡng">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
         <div>
-          <h2 class="font-display text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+          <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
             Khám Phá Theo Loại Hình Lưu Trú
           </h2>
-          <p class="text-xs sm:text-sm text-slate-600 mt-1">
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 text-pretty">
             Chọn nhanh nhóm cơ sở phù hợp với lịch trình di chuyển và nhu cầu lưu trú của bạn.
           </p>
         </div>
@@ -38,9 +38,9 @@ export interface TravelLifestyle {
             type="button"
             [attr.aria-label]="'Khám phá ' + item.filterType"
             (click)="onSelect(item)"
-            class="group rounded-2xl overflow-hidden bg-white border border-slate-200 hover:border-slate-300 shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col text-left"
+            class="group rounded-2xl overflow-hidden bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col text-left"
           >
-            <div class="relative h-40 w-full shrink-0 overflow-hidden bg-slate-100">
+            <div class="relative h-40 w-full shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
               <img
                 [src]="item.imageUrl"
                 [alt]="item.title"
@@ -49,7 +49,7 @@ export interface TravelLifestyle {
                 decoding="async"
                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
-              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold bg-white/90 backdrop-blur-xs text-slate-800 border border-slate-200/80 shadow-2xs">
+              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs">
                 {{ item.badge }}
               </span>
             </div>
@@ -57,19 +57,19 @@ export interface TravelLifestyle {
             <div class="p-4 flex-1 flex flex-col justify-between space-y-2 w-full">
               <div>
                 <p class="text-xs font-medium text-[var(--brand-primary)] mb-1 flex items-center gap-1">
-                  <i class="pi pi-map-marker text-[11px]"></i> {{ item.destinationHint }}
+                  <i class="pi pi-map-marker text-xs" aria-hidden="true"></i> {{ item.destinationHint }}
                 </p>
-                <h3 class="text-base font-bold text-slate-900 tracking-tight leading-snug group-hover:text-[var(--brand-primary)] transition-colors">
+                <h3 class="text-base font-bold text-[var(--text-primary)] tracking-tight leading-snug group-hover:text-[var(--brand-primary)] transition-colors text-balance">
                   {{ item.title }}
                 </h3>
-                <p class="text-xs text-slate-600 mt-1 line-clamp-2 leading-relaxed">
+                <p class="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2 leading-relaxed text-pretty">
                   {{ item.tagline }}
                 </p>
               </div>
 
-              <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between text-xs font-semibold text-[var(--brand-primary)]">
+              <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--brand-primary)]">
                 <span>Lọc các cơ sở thực tế</span>
-                <i class="pi pi-arrow-right text-xs group-hover:translate-x-1 transition-transform"></i>
+                <i class="pi pi-arrow-right text-xs group-hover:translate-x-1 transition-transform" aria-hidden="true"></i>
               </div>
             </div>
           </button>

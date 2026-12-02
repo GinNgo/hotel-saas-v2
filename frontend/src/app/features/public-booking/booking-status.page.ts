@@ -420,6 +420,186 @@ export interface StatusErrorState {
                   </div>
                 }
               </div>
+
+              <!-- B1. CỔNG THANH TOÁN SEPAY VIETQR ƯU TIÊN ĐẦU TRANG (KHI PENDING PAYMENT) -->
+              <section
+                data-testid="pending-payment-hub"
+                aria-label="Thanh toán đặt cọc SePay VietQR"
+                class="mx-6 sm:mx-8 mb-6 print:hidden"
+              >
+                <div class="p-5 sm:p-6 rounded-3xl bg-[var(--surface-card)] border-2 border-[var(--border-strong)] shadow-md space-y-5 text-[var(--text-primary)]">
+                  <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-sm shrink-0">
+                        <i class="pi pi-credit-card" aria-hidden="true"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                          {{ showVnpay ? 'Thanh toán qua VietQR NAPAS 24/7 hoặc VNPay' : 'Thanh toán qua VietQR NAPAS 24/7 (SePay)' }}
+                        </h3>
+                        <p class="text-xs text-[var(--text-secondary)]">
+                          Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay
+                        </p>
+                      </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] shrink-0">
+                      <i class="pi pi-shield text-xs" aria-hidden="true"></i> An Toàn 100%
+                    </span>
+                  </div>
+
+                  <div class="grid grid-cols-1 gap-4">
+                    @if (showVnpay) {
+                      <!-- Option 1: Cổng VNPAY (chỉ hiện khi bật cờ enableVnpay) -->
+                      <div class="p-4 sm:p-5 rounded-2xl bg-blue-50/90 border-2 border-blue-300 hover:border-blue-700 transition-all space-y-3"
+                        [class.ring-2]="selectedPaymentMethod() === 'VNPay'" [class.ring-blue-600]="selectedPaymentMethod() === 'VNPay'">
+                        <div class="flex items-center justify-between">
+                          <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-xs font-black uppercase tracking-wider">
+                            {{ devMode ? 'VNPAY SANDBOX' : 'VNPAY' }}
+                          </span>
+                          <span class="text-xs font-semibold text-blue-900">Tự động xác nhận (IPN)</span>
+                        </div>
+                        <p class="text-xs text-slate-600 leading-relaxed">
+                          Thẻ ATM nội địa (NCB, Vietcombank...), Thẻ quốc tế Visa/Mastercard hoặc VNPAY-QR.
+                        </p>
+                        @if (devMode) {
+                          <div class="p-2 rounded-lg bg-white border border-blue-100 text-xs text-slate-600 space-y-0.5" data-testid="vnpay-sandbox-test-card">
+                            <div>Thẻ test: <strong class="text-slate-800">NCB</strong> &bull; Số: <strong class="font-mono tabular-nums text-slate-900">9704198526191432198</strong></div>
+                            <div>Tên: <strong class="text-slate-800">NGUYEN VAN A</strong> &bull; OTP: <strong class="font-mono tabular-nums text-slate-900">123456</strong></div>
+                          </div>
+                        }
+                        <button
+                          type="button"
+                          (click)="payWithVnpay()"
+                          [disabled]="isVnpayRedirecting()"
+                          class="w-full min-h-11 py-2.5 px-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors disabled:opacity-50"
+                        >
+                          @if (isVnpayRedirecting()) {
+                            <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                            <span>Đang chuyển hướng VNPay…</span>
+                          } @else {
+                            <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
+                            <span>Thanh toán Cổng VNPAY</span>
+                          }
+                        </button>
+                      </div>
+                    }
+
+                    <!-- Option 2: VietQR NAPAS 24/7 / Chuyển khoản ngân hàng (SePay tự động xác nhận) -->
+                    <div
+                      class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border-2 border-[var(--brand-primary-200)] hover:border-[var(--brand-primary)] transition-all space-y-4"
+                      [class.ring-2]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
+                      [class.ring-[var(--brand-primary)]]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
+                    >
+                      <div class="flex items-center justify-between gap-2 flex-wrap">
+                        <span class="px-2.5 py-0.5 rounded-md bg-amber-600 text-white text-xs font-black uppercase tracking-wider">
+                          {{ selectedPaymentMethod() === 'BankTransfer' ? 'CHUYỂN KHOẢN / VIETQR' : 'VIETQR 24/7 (SEPAY)' }}
+                        </span>
+                        <span class="text-xs font-semibold text-[var(--status-success-fg)] inline-flex items-center gap-1.5">
+                          <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
+                          <span>Tự động xác nhận (2–5s)</span>
+                        </span>
+                      </div>
+
+                      <div class="p-4 bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5 shadow-2xs">
+                        @if (vietQr(); as qr) {
+                          <div class="bg-white p-2 rounded-2xl border border-slate-200 shrink-0 shadow-2xs">
+                            <img
+                              [src]="qr.qrImageUrl"
+                              alt="Mã thanh toán VietQR"
+                              width="176"
+                              height="176"
+                              loading="eager"
+                              class="w-40 h-40 sm:w-44 sm:h-44 object-contain rounded-xl"
+                            />
+                          </div>
+                        } @else {
+                          <div role="status" class="w-40 h-40 sm:w-44 sm:h-44 bg-white flex items-center justify-center shrink-0 rounded-2xl border border-slate-200 text-slate-400">
+                            <i class="pi text-2xl" [class.pi-spin]="isVietQrLoading()" [class.pi-spinner]="isVietQrLoading()" [class.pi-credit-card]="!isVietQrLoading()" aria-hidden="true"></i>
+                          </div>
+                        }
+                        <div class="text-xs space-y-1.5 min-w-0 flex-1 w-full">
+                          <div class="font-bold text-sm text-[var(--text-primary)] truncate">
+                            {{ vietQr()?.bankName || (vietQrError() ? 'Chưa cấu hình ngân hàng' : 'Đang tạo thông tin thanh toán…') }}
+                          </div>
+                          <div class="text-[var(--text-secondary)] text-xs">
+                            CTK: <strong class="text-[var(--text-primary)]">{{ vietQr()?.accountName || '—' }}</strong>
+                          </div>
+                          <div class="font-mono tabular-nums text-[var(--brand-primary)] font-bold text-sm">
+                            Số tiền: {{ (vietQr()?.amount ?? getRemainingDeposit(detail)) | vndCurrency }}
+                          </div>
+                          <div class="text-amber-900 dark:text-amber-200 font-mono font-bold text-xs bg-amber-50 dark:bg-amber-950/50 px-2.5 py-1.5 rounded-lg border border-amber-200 dark:border-amber-700/60 break-all">
+                            CK: {{ vietQr()?.description || ('DATPHONG ' + detail.confirmationCode) }}
+                          </div>
+                          @if (vietQr(); as qr) {
+                            <div class="flex items-center flex-wrap gap-2 pt-1.5">
+                              <button
+                                type="button"
+                                data-testid="vietqr-download-btn"
+                                (click)="downloadVietQr(qr, detail)"
+                                class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
+                              >
+                                <i class="pi pi-download text-xs" aria-hidden="true"></i>
+                                <span>Tải mã QR</span>
+                              </button>
+                              <button
+                                type="button"
+                                (click)="copyPaymentAccount(qr.accountNumber)"
+                                class="min-h-11 px-3 py-2 rounded-xl bg-blue-50/90 dark:bg-blue-500/15 hover:bg-blue-100/90 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30 font-semibold inline-flex items-center cursor-pointer transition-colors"
+                              >
+                                Sao chép STK {{ qr.accountNumber }}
+                              </button>
+                              @if (qr.description) {
+                                <button
+                                  type="button"
+                                  (click)="copyTransferContent(qr.description)"
+                                  class="min-h-11 px-3 py-2 rounded-xl bg-amber-100/80 dark:bg-amber-500/15 hover:bg-amber-200/80 text-amber-900 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 font-semibold inline-flex items-center cursor-pointer transition-colors"
+                                >
+                                  Sao chép nội dung CK
+                                </button>
+                              }
+                            </div>
+                          } @else if (vietQrError()) {
+                            <div class="flex items-center justify-between gap-2 flex-wrap pt-1.5">
+                              <p role="alert" class="text-xs text-[var(--status-danger-fg)] font-medium">{{ vietQrError() }}</p>
+                              <button
+                                type="button"
+                                data-testid="vietqr-retry-btn"
+                                (click)="loadVietQr(detail)"
+                                [disabled]="isVietQrLoading()"
+                                class="min-h-11 px-3 rounded-lg inline-flex items-center text-xs font-bold text-[var(--status-danger-fg)] underline hover:bg-[var(--status-danger-bg)] cursor-pointer shrink-0 disabled:opacity-50"
+                              >
+                                Tải lại mã QR
+                              </button>
+                            </div>
+                          }
+                        </div>
+                      </div>
+                      <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+                        Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay. Vui lòng giữ đúng số tiền và nội dung chuyển khoản (tự động kiểm tra mỗi 5 giây).
+                      </p>
+                      @if (devMode) {
+                        <div class="pt-2 border-t border-[var(--border-subtle)]">
+                          <button
+                            type="button"
+                            data-testid="sepay-dev-simulate-btn"
+                            (click)="simulateSepayPayment(detail)"
+                            [disabled]="isSimulatingSepay()"
+                            class="w-full min-h-11 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors disabled:opacity-50"
+                          >
+                            @if (isSimulatingSepay()) {
+                              <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                              <span>Đang giả lập Webhook SePay…</span>
+                            } @else {
+                              <i class="pi pi-send text-xs" aria-hidden="true"></i>
+                              <span>Giả lập đã chuyển khoản SePay (Dev Mode)</span>
+                            }
+                          </button>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                </div>
+              </section>
             } @else if (detail.status === 'Confirmed') {
               <!-- ĐÃ XÁC NHẬN: CONFIRMATION HERO (MÃ ĐẶT PHÒNG NỔI BẬT & GIAO DIỆN TỐI GIẢN) -->
               <div class="mx-6 sm:mx-8 my-6 p-6 sm:p-7 bg-gradient-to-r from-emerald-50/80 via-emerald-50/50 to-green-50/30 dark:from-emerald-950/60 dark:via-slate-900 dark:to-emerald-950/40 border border-emerald-200/80 dark:border-emerald-500/40 rounded-2xl sm:rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
@@ -1103,151 +1283,6 @@ export interface StatusErrorState {
                       <div class="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
                         <span class="text-slate-500">Tình trạng thanh toán:</span>
                         <span class="font-semibold text-amber-700">Đã thanh toán một phần</span>
-                      </div>
-                    }
-
-                    <!-- PHƯƠNG THỨC THANH TOÁN (DEDICATED PAYMENT GATEWAY HUB - HIGH CONTRAST & INTUITIVE) -->
-                    @if (detail.status === 'PendingPayment') {
-                      <div class="pt-4 border-t border-stone-200">
-                        <div class="p-5 sm:p-6 rounded-3xl bg-[var(--surface-card)] border-2 border-stone-300 shadow-md space-y-5">
-                          <div class="flex items-center justify-between pb-3 border-b border-slate-200">
-                            <div class="flex items-center gap-2.5">
-                              <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm">
-                                <i class="pi pi-credit-card"></i>
-                              </div>
-                              <div>
-                                <h4 class="text-xs sm:text-sm font-bold text-slate-900">
-                                  {{ showVnpay ? 'Thanh toán qua VietQR NAPAS 24/7 hoặc VNPay' : 'Thanh toán qua VietQR NAPAS 24/7 (SePay)' }}
-                                </h4>
-                                <p class="text-[10px] text-slate-500">
-                                  Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay
-                                </p>
-                              </div>
-                            </div>
-                            <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                              <i class="pi pi-shield text-[9px]"></i> An Toàn 100%
-                            </span>
-                          </div>
-
-                          <!-- Payment Option Cards Grid -->
-                          <div class="grid grid-cols-1 gap-3.5">
-
-                            @if (showVnpay) {
-                              <!-- Option 1: Cổng VNPAY (chỉ hiện khi bật cờ enableVnpay) -->
-                              <div class="p-4 sm:p-5 rounded-2xl bg-blue-50/90 border-2 border-blue-300 hover:border-blue-700 transition-all space-y-3"
-                                [class.ring-2]="selectedPaymentMethod() === 'VNPay'" [class.ring-blue-600]="selectedPaymentMethod() === 'VNPay'">
-                                <div class="flex items-center justify-between">
-                                  <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-[10px] font-black uppercase tracking-wider">
-                                    {{ devMode ? 'VNPAY SANDBOX' : 'VNPAY' }}
-                                  </span>
-                                  <span class="text-[11px] font-semibold text-blue-900">Tự động xác nhận (IPN)</span>
-                                </div>
-                                <p class="text-[11px] text-slate-600 leading-relaxed">
-                                  Thẻ ATM nội địa (NCB, Vietcombank...), Thẻ quốc tế Visa/Mastercard hoặc VNPAY-QR.
-                                </p>
-                                @if (devMode) {
-                                  <div class="p-2 rounded-lg bg-white border border-blue-100 text-[10px] text-slate-600 space-y-0.5" data-testid="vnpay-sandbox-test-card">
-                                    <div>Thẻ test: <strong class="text-slate-800">NCB</strong> &bull; Số: <strong class="font-mono tabular-nums text-slate-900">9704198526191432198</strong></div>
-                                    <div>Tên: <strong class="text-slate-800">NGUYEN VAN A</strong> &bull; OTP: <strong class="font-mono tabular-nums text-slate-900">123456</strong></div>
-                                  </div>
-                                }
-                                <button
-                                  type="button"
-                                  (click)="payWithVnpay()"
-                                  [disabled]="isVnpayRedirecting()"
-                                  class="w-full min-h-11 py-2.5 px-3.5 rounded-xl bg-blue-700 hover:bg-blue-800 active:bg-blue-900 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors disabled:opacity-50"
-                                >
-                                  @if (isVnpayRedirecting()) {
-                                    <i class="pi pi-spin pi-spinner text-xs"></i>
-                                    <span>Đang chuyển hướng VNPay…</span>
-                                  } @else {
-                                    <i class="pi pi-external-link text-xs"></i>
-                                    <span>Thanh toán Cổng VNPAY</span>
-                                  }
-                                </button>
-                              </div>
-                            }
-
-                            <!-- Option 2: VietQR NAPAS 24/7 / Chuyển khoản ngân hàng (SePay tự động xác nhận) -->
-                            <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/90 border-2 border-amber-300 hover:border-amber-500 transition-all space-y-3"
-                              [class.ring-2]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
-                              [class.ring-amber-500]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'">
-                              <div class="flex items-center justify-between gap-2 flex-wrap">
-                                <span class="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-black uppercase tracking-wider">
-                                  {{ selectedPaymentMethod() === 'BankTransfer' ? 'CHUYỂN KHOẢN / VIETQR' : 'VIETQR 24/7 (SEPAY)' }}
-                                </span>
-                                <span class="text-[11px] font-semibold text-emerald-800 inline-flex items-center gap-1">
-                                  <i class="pi pi-check-circle text-[10px] text-emerald-600"></i>
-                                  <span>Tự động xác nhận (2–5s)</span>
-                                </span>
-                              </div>
-
-                              <div class="p-2.5 bg-white rounded-xl border border-amber-200 flex items-center gap-3 shadow-2xs">
-                                @if (vietQr(); as qr) {
-                                  <img [src]="qr.qrImageUrl" alt="Mã thanh toán VietQR" width="80" height="80" loading="lazy" class="w-20 h-20 object-contain shrink-0 rounded-lg border border-slate-100" />
-                                } @else {
-                                  <div role="status" class="w-20 h-20 flex items-center justify-center shrink-0 rounded-lg border border-slate-100 text-slate-400">
-                                    <i class="pi" [class.pi-spin]="isVietQrLoading()" [class.pi-spinner]="isVietQrLoading()" [class.pi-credit-card]="!isVietQrLoading()"></i>
-                                  </div>
-                                }
-                                <div class="text-[10px] space-y-0.5 min-w-0 flex-1">
-                                  <div class="font-bold text-slate-900 truncate">{{ vietQr()?.bankName || (vietQrError() ? 'Chưa cấu hình ngân hàng' : 'Đang tạo thông tin thanh toán…') }}</div>
-                                  <div class="text-slate-500 text-[10px]">CTK: {{ vietQr()?.accountName || '—' }}</div>
-                                  <div class="font-mono tabular-nums text-emerald-700 font-bold text-[11px]">
-                                    Số tiền: {{ (vietQr()?.amount ?? getRemainingDeposit(detail)) | vndCurrency }}
-                                  </div>
-                                  <div class="text-amber-800 font-mono font-bold text-[10px] bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200 truncate">
-                                    CK: {{ vietQr()?.description || ('DATPHONG ' + detail.confirmationCode) }}
-                                  </div>
-                                  @if (vietQr(); as qr) {
-                                    <div class="flex items-center flex-wrap gap-2 pt-1">
-                                      <button type="button" (click)="copyPaymentAccount(qr.accountNumber)" class="min-h-11 px-3 py-2 rounded-lg bg-blue-50/80 dark:bg-blue-500/15 hover:bg-blue-100/80 text-blue-700 dark:text-blue-300 font-semibold underline underline-offset-2 inline-flex items-center cursor-pointer transition-colors">Sao chép STK {{ qr.accountNumber }}</button>
-                                      @if (qr.description) {
-                                        <button type="button" (click)="copyTransferContent(qr.description)" class="min-h-11 px-3 py-2 rounded-lg bg-amber-100/70 dark:bg-amber-500/15 hover:bg-amber-200/70 text-amber-800 dark:text-amber-300 font-semibold underline underline-offset-2 inline-flex items-center cursor-pointer transition-colors">Sao chép nội dung CK</button>
-                                      }
-                                    </div>
-                                  } @else if (vietQrError()) {
-                                    <div class="flex items-center justify-between gap-2 flex-wrap pt-1">
-                                      <p role="alert" class="text-rose-700 dark:text-rose-300">{{ vietQrError() }}</p>
-                                      <button
-                                        type="button"
-                                        data-testid="vietqr-retry-btn"
-                                        (click)="loadVietQr(detail)"
-                                        [disabled]="isVietQrLoading()"
-                                        class="min-h-11 px-3 rounded-lg inline-flex items-center text-xs font-bold text-rose-700 dark:text-rose-300 underline hover:bg-rose-50 dark:hover:bg-rose-950/60 cursor-pointer shrink-0 disabled:opacity-50"
-                                      >
-                                        Tải lại mã QR
-                                      </button>
-                                    </div>
-                                  }
-                                </div>
-                              </div>
-                              <p class="text-[10px] text-slate-600 leading-snug">
-                                Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay. Vui lòng giữ đúng số tiền và nội dung chuyển khoản (tự động kiểm tra mỗi 5 giây).
-                              </p>
-                              @if (devMode) {
-                                <div class="pt-2 border-t border-amber-200/70">
-                                  <button
-                                    type="button"
-                                    data-testid="sepay-dev-simulate-btn"
-                                    (click)="simulateSepayPayment(detail)"
-                                    [disabled]="isSimulatingSepay()"
-                                    class="w-full min-h-11 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs transition-colors disabled:opacity-50"
-                                  >
-                                    @if (isSimulatingSepay()) {
-                                      <i class="pi pi-spin pi-spinner text-xs"></i>
-                                      <span>Đang giả lập Webhook SePay…</span>
-                                    } @else {
-                                      <i class="pi pi-send text-xs"></i>
-                                      <span>Giả lập đã chuyển khoản SePay (Dev Mode)</span>
-                                    }
-                                  </button>
-                                </div>
-                              }
-                            </div>
-
-                          </div>
-                        </div>
                       </div>
                     }
                   </div>
@@ -2860,6 +2895,41 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       () => this.alertService.toastSuccess('Đã sao chép số tài khoản.'),
       () => this.alertService.toastWarning('Không thể sao chép số tài khoản.')
     );
+  }
+
+  downloadVietQr(qr: { qrImageUrl: string; confirmationCode?: string }, detail: GuestBookingDetailDto): void {
+    const url = qr?.qrImageUrl?.trim();
+    if (!url || typeof document === 'undefined') return;
+    const fileCode = (qr.confirmationCode || detail.confirmationCode || 'LuxeStay').replace(/[^a-zA-Z0-9_-]/g, '');
+    const fileName = `VietQR-${fileCode}.png`;
+
+    if (typeof fetch !== 'function' || typeof URL?.createObjectURL !== 'function') {
+      window.open(url, '_blank', 'noopener,noreferrer');
+      this.alertService.toastSuccess('Đã mở ảnh mã VietQR trong tab mới.');
+      return;
+    }
+
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.blob();
+      })
+      .then((blob) => {
+        const objectUrl = URL.createObjectURL(blob);
+        const anchor = document.createElement('a');
+        anchor.href = objectUrl;
+        anchor.download = fileName;
+        anchor.rel = 'noopener noreferrer';
+        document.body.appendChild(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+        this.alertService.toastSuccess('Đã tải ảnh mã VietQR.');
+      })
+      .catch(() => {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        this.alertService.toastSuccess('Đã mở ảnh mã VietQR trong tab mới để lưu.');
+      });
   }
 
   copyTransferContent(content: string): void {

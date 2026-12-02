@@ -15,6 +15,7 @@ import {
   ConfirmGuestBookingRequest,
   RescheduleGuestBookingRequest,
   PublicPropertiesFilter,
+  PublicPropertyFacetsDto,
   PropertyType,
   ALL_PROPERTY_TYPES,
   TouristZoneDto,
@@ -118,11 +119,12 @@ export class PublicBookingService {
   }
 
   /**
-   * Retrieves properties with server-side pagination total count from X-Total-Count response header.
+   * Retrieves properties with server-side pagination total count from X-Total-Count response header
+   * and optional pre-pagination global facets from X-Property-Facets.
    */
   getPropertiesPaged(
     filter?: string | PublicPropertiesFilter
-  ): Observable<{ items: PublicPropertyDto[]; totalCount: number }> {
+  ): Observable<{ items: PublicPropertyDto[]; totalCount: number; facets?: PublicPropertyFacetsDto | null }> {
     const params = this.buildPropertiesParams(filter);
 
     return this.http
@@ -137,9 +139,30 @@ export class PublicBookingService {
           const items = list.map(item => this.normalizeProperty(item));
           const headerTotal = Number(resp.headers.get('X-Total-Count'));
           const totalCount = Number.isFinite(headerTotal) && headerTotal >= 0 ? headerTotal : items.length;
-          return { items, totalCount };
+          const facets = this.decodePropertyFacetsHeader(resp.headers.get('X-Property-Facets'));
+          return { items, totalCount, facets };
         })
       );
+  }
+
+  private decodePropertyFacetsHeader(rawHeader: string | null): PublicPropertyFacetsDto | null {
+    if (!rawHeader?.trim()) return null;
+    try {
+      const binary = atob(rawHeader.trim());
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      const json = new TextDecoder('utf-8').decode(bytes);
+      const parsed = JSON.parse(json) as Partial<PublicPropertyFacetsDto> | null;
+      if (!parsed || typeof parsed !== 'object') return null;
+      return {
+        propertyTypes: Array.isArray(parsed.propertyTypes) ? parsed.propertyTypes : [],
+        tenantBrands: Array.isArray(parsed.tenantBrands) ? parsed.tenantBrands : [],
+      };
+    } catch {
+      return null;
+    }
   }
 
   private buildPropertiesParams(filter?: string | PublicPropertiesFilter): HttpParams {

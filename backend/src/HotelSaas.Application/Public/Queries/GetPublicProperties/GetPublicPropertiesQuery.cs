@@ -24,11 +24,16 @@ namespace HotelSaas.Application.Public.Queries.GetPublicProperties;
 public sealed class PagedPropertyList : List<PublicPropertyDto>
 {
     public int TotalCount { get; }
+    public PublicPropertyFacetsDto? Facets { get; }
 
-    public PagedPropertyList(IEnumerable<PublicPropertyDto> items, int totalCount)
+    public PagedPropertyList(
+        IEnumerable<PublicPropertyDto> items,
+        int totalCount,
+        PublicPropertyFacetsDto? facets = null)
         : base(items)
     {
         TotalCount = totalCount;
+        Facets = facets;
     }
 }
 
@@ -511,14 +516,42 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         if (request.Page.HasValue && request.PageSize.HasValue && request.Page.Value > 0 && request.PageSize.Value > 0)
         {
             var totalCount = matched.Count;
+            var facets = BuildFacets(matched);
             var paged = matched
                 .Skip((request.Page.Value - 1) * request.PageSize.Value)
                 .Take(request.PageSize.Value)
                 .ToList();
-            return new PagedPropertyList(paged, totalCount);
+            return new PagedPropertyList(paged, totalCount, facets);
         }
 
         return matched;
+    }
+
+    private static PublicPropertyFacetsDto BuildFacets(IReadOnlyList<PublicPropertyDto> matched)
+    {
+        var propertyTypes = matched
+            .GroupBy(p => p.PropertyType.ToString())
+            .Select(g => new PublicPropertyTypeFacetDto(g.Key, g.Count()))
+            .OrderByDescending(f => f.Count)
+            .ThenBy(f => f.PropertyType, StringComparer.Ordinal)
+            .ToList();
+
+        var tenantBrands = matched
+            .Where(p => p.TenantId != Guid.Empty || !string.IsNullOrWhiteSpace(p.TenantSlug))
+            .GroupBy(p => (p.TenantId, Slug: p.TenantSlug ?? string.Empty))
+            .Select(g =>
+            {
+                var first = g.First();
+                var brandName = string.IsNullOrWhiteSpace(first.TenantBrandName)
+                    ? "Thương hiệu độc lập"
+                    : first.TenantBrandName;
+                return new PublicTenantBrandFacetDto(first.TenantId, brandName, g.Key.Slug, g.Count());
+            })
+            .OrderByDescending(b => b.BranchCount)
+            .ThenBy(b => b.TenantBrandName, StringComparer.Ordinal)
+            .ToList();
+
+        return new PublicPropertyFacetsDto(propertyTypes, tenantBrands);
     }
 
     public static string? SanitizeVietnameseText(string? text)

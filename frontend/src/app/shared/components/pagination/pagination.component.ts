@@ -82,16 +82,10 @@ import { FormsModule } from '@angular/forms';
             <button
               type="button"
               (click)="goToPage(p)"
-              class="min-h-11 min-w-11 px-2.5 inline-flex items-center justify-center rounded-lg font-medium transition-colors text-xs tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-              [class.bg-emerald-600]="p === page()"
-              [class.text-white]="p === page()"
-              [class.text-slate-700]="p !== page()"
-              [class.dark:text-slate-200]="p !== page()"
-              [class.hover:bg-slate-100]="p !== page()"
-              [class.dark:hover:bg-slate-800]="p !== page()"
-              [class.border]="p !== page()"
-              [class.border-slate-200]="p !== page()"
-              [class.dark:border-slate-700]="p !== page()"
+              class="min-h-11 min-w-11 px-2.5 inline-flex items-center justify-center rounded-lg font-medium transition-colors text-xs tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+              [ngClass]="p === page()
+                ? 'bg-teal-700 text-white dark:bg-teal-400 dark:text-[#042F2E]'
+                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'"
               [attr.aria-label]="'Đến trang ' + p"
               [attr.aria-current]="p === page() ? 'page' : null"
             >

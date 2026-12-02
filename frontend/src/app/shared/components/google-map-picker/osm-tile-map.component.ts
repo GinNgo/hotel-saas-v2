@@ -205,7 +205,7 @@ export function computeVisibleTiles(
         <rect width="100%" height="100%" [attr.fill]="'url(#' + gridPatternId + ')'" />
       </svg>
 
-      @for (tile of tiles(); track tile.key) {
+      @for (tile of renderedTiles(); track tile.key) {
         @if (!failedTileKeys().has(tile.key)) {
           <img
             [src]="tile.url"
@@ -215,6 +215,7 @@ export function computeVisibleTiles(
             height="256"
             draggable="false"
             decoding="async"
+            (load)="onTileLoad(tile.key)"
             (error)="onTileError(tile.key)"
             class="absolute max-w-none pointer-events-none"
             [style.left.px]="tile.left"
@@ -298,7 +299,7 @@ export function computeVisibleTiles(
         }
       </div>
 
-      <div class="absolute bottom-0 right-0 z-30 bg-white/85 px-1.5 py-0.5 text-[10px] text-slate-700 rounded-tl">
+      <div class="absolute bottom-0 right-0 z-30 bg-white/85 px-2 py-0.5 text-xs text-slate-700 rounded-tl">
         ©
         <a
           href="https://www.openstreetmap.org/copyright"
@@ -333,13 +334,51 @@ export class OsmTileMapComponent {
   readonly center = signal<{ lat: number; lng: number }>({ lat: 16.0, lng: 106.5 });
   readonly size = signal<{ width: number; height: number }>({ width: 640, height: 400 });
   readonly failedTileKeys = signal<ReadonlySet<string>>(new Set());
+  readonly tileLayerState = signal<'probing' | 'ready' | 'offline'>('probing');
+  readonly probeTimeoutMs = 3500;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  onTileLoad(_key: string): void {
+    this.clearProbeTimer();
+    if (this.tileLayerState() === 'probing') {
+      this.tileLayerState.set('ready');
+    }
+  }
 
   onTileError(key: string): void {
     const prev = this.failedTileKeys();
-    if (prev.has(key)) return;
-    const next = new Set(prev);
-    next.add(key);
-    this.failedTileKeys.set(next);
+    const next = prev.has(key) ? prev : new Set([...prev, key]);
+    if (next !== prev) {
+      this.failedTileKeys.set(next);
+    }
+
+    if (this.tileLayerState() === 'probing') {
+      this.clearProbeTimer();
+      this.tileLayerState.set('offline');
+      return;
+    }
+
+    const currentTiles = this.tiles();
+    if (this.tileLayerState() === 'ready' && currentTiles.length > 0 && currentTiles.every((t) => next.has(t.key))) {
+      this.tileLayerState.set('offline');
+    }
+  }
+
+  private clearProbeTimer(): void {
+    if (this.probeTimer !== null) {
+      clearTimeout(this.probeTimer);
+      this.probeTimer = null;
+    }
+  }
+
+  private startProbeTimer(): void {
+    this.clearProbeTimer();
+    if (typeof window === 'undefined' || this.tileLayerState() !== 'probing') return;
+    this.probeTimer = setTimeout(() => {
+      if (this.tileLayerState() === 'probing') {
+        this.tileLayerState.set('offline');
+      }
+    }, this.probeTimeoutMs);
   }
 
   private dragStart: { pointerId: number; x: number; y: number; centerPx: { x: number; y: number } } | null = null;
@@ -358,6 +397,35 @@ export class OsmTileMapComponent {
   readonly tiles = computed<MapTile[]>(() => {
     const { width, height } = this.size();
     return computeVisibleTiles(this.center(), this.zoom(), width, height);
+  });
+
+  readonly probeTile = computed<MapTile | null>(() => {
+    const currentTiles = this.tiles();
+    if (currentTiles.length === 0) return null;
+    const { width, height } = this.size();
+    const centerX = width / 2;
+    const centerY = height / 2;
+    let best = currentTiles[0];
+    let bestDist = Infinity;
+    for (const tile of currentTiles) {
+      const dist = Math.hypot(tile.left + OSM_TILE_SIZE / 2 - centerX, tile.top + OSM_TILE_SIZE / 2 - centerY);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = tile;
+      }
+    }
+    return best;
+  });
+
+  readonly renderedTiles = computed<MapTile[]>(() => {
+    const state = this.tileLayerState();
+    if (state === 'offline') return [];
+    const failed = this.failedTileKeys();
+    if (state === 'probing') {
+      const probe = this.probeTile();
+      return probe && !failed.has(probe.key) ? [probe] : [];
+    }
+    return this.tiles().filter((t) => !failed.has(t.key));
   });
 
   readonly clusters = computed<MapCluster[]>(() => {
@@ -389,6 +457,29 @@ export class OsmTileMapComponent {
     });
 
     afterNextRender(() => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.tileLayerState.set('offline');
+      } else {
+        this.startProbeTimer();
+      }
+
+      if (typeof window !== 'undefined') {
+        const handleOnline = () => {
+          if (this.tileLayerState() === 'offline') {
+            this.failedTileKeys.set(new Set());
+            this.tileLayerState.set('probing');
+            this.startProbeTimer();
+          }
+        };
+        window.addEventListener('online', handleOnline);
+        this.destroyRef.onDestroy(() => {
+          window.removeEventListener('online', handleOnline);
+          this.clearProbeTimer();
+        });
+      } else {
+        this.destroyRef.onDestroy(() => this.clearProbeTimer());
+      }
+
       const el = this.viewport()?.nativeElement;
       if (!el) return;
       this.measure(el);

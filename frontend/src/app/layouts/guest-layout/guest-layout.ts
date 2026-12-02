@@ -36,30 +36,20 @@ import { toSignal } from '@angular/core/rxjs-interop';
       <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Top Micro Utility Bar -->
         <div class="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-          <div data-testid="guest-utility-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--text-muted)] min-w-0">
+          <div data-testid="guest-utility-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)] min-w-0">
             <div class="flex items-center gap-4 min-w-0">
-              <a href="tel:19006868" class="inline-flex items-center gap-1.5 hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap" aria-label="Gọi hotline 24/7: 1900 6868">
-                <i class="pi pi-phone text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <a href="tel:19006868" class="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap" aria-label="Gọi hotline 24/7: 1900 6868">
+                <i class="pi pi-phone text-xs text-[var(--text-secondary)]" aria-hidden="true"></i>
                 <span><span class="hidden sm:inline">Hotline 24/7: </span><strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
               </a>
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[var(--text-muted)] whitespace-nowrap">
+              <span class="hidden md:inline-flex items-center gap-1.5 text-[var(--text-secondary)] whitespace-nowrap">
                 <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <span>Chính sách hủy &amp; hoàn tiền minh bạch theo từng cơ sở</span>
               </span>
             </div>
 
             <div class="flex items-center gap-3.5 shrink-0">
-              <!-- Owner link lives in the mobile menu below sm to keep the bar on one line at 360px -->
-              <a
-                routerLink="/auth/partner-register"
-                class="hidden sm:inline-flex items-center gap-1.5 text-[var(--brand-primary)] hover:opacity-80 transition-colors font-semibold whitespace-nowrap"
-              >
-                <i class="pi pi-building text-xs" aria-hidden="true"></i>
-                <span class="hidden lg:inline">Dành cho Chủ khách sạn: Đăng ký cơ sở</span>
-                <span class="lg:hidden">Đăng ký cơ sở</span>
-              </a>
-              <span class="hidden sm:inline text-[var(--border-strong)]" aria-hidden="true">|</span>
-              <span class="inline-flex items-center gap-1.5 text-[var(--text-muted)] font-semibold cursor-default whitespace-nowrap">
+              <span class="inline-flex items-center gap-1.5 text-[var(--text-secondary)] font-semibold cursor-default whitespace-nowrap">
                 <i class="pi pi-globe text-xs" aria-hidden="true"></i>
                 <span>VN &bull; VND</span>
               </span>
@@ -187,31 +177,16 @@ import { toSignal } from '@angular/core/rxjs-interop';
                       {{ link.label }}
                     </a>
                   }
-                  <div class="border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-1">
+                  <div class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-1">
                     <button
                       type="button"
                       (click)="themeService.toggleTheme()"
                       data-testid="menu-theme-toggle-btn"
-                      class="sm:hidden w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
+                      class="w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
                     >
                       <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-xs' : 'pi pi-moon text-xs'" aria-hidden="true"></i>
                       <span>{{ themeService.isDark() ? 'Giao diện sáng' : 'Giao diện tối' }}</span>
                     </button>
-                    <a
-                      routerLink="/auth/partner-register"
-                      class="flex items-center gap-2 min-h-11 px-3 text-xs font-bold text-amber-800 dark:text-amber-300 bg-amber-50 dark:bg-amber-500/15 hover:bg-amber-100 rounded-xl"
-                    >
-                      <i class="pi pi-building text-xs text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
-                      <span>Đăng ký đối tác khách sạn</span>
-                    </a>
-                    <a
-                      routerLink="/auth/login"
-                      [queryParams]="{ portal: 'admin' }"
-                      class="flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl"
-                    >
-                      <i class="pi pi-lock text-xs" aria-hidden="true"></i>
-                      <span>Cổng đối tác LuxeStay Cloud</span>
-                    </a>
                   </div>
                 </nav>
               }
@@ -241,9 +216,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
           </div>
 
           <div>
-            <h4 class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
+            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
               Hình thức Đặt phòng
-            </h4>
+            </p>
             <ul class="space-y-2">
               <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Hourly' }" class="hover:text-[var(--brand-primary)] transition-colors">Thuê phòng theo giờ (Nhà nghỉ / Motel)</a></li>
               <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Overnight' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt phòng qua đêm theo chính sách cơ sở</a></li>
@@ -254,9 +229,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
           </div>
 
           <div>
-            <h4 class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
+            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
               Địa danh Du lịch Nổi bật
-            </h4>
+            </p>
             <ul class="space-y-2">
               <li><a routerLink="/booking/destinations/cho-dem-da-lat" class="hover:text-[var(--brand-primary)] transition-colors">Gần Chợ đêm Đà Lạt & Hồ Xuân Hương</a></li>
               <li><a routerLink="/booking/destinations/bai-sau-vung-tau" class="hover:text-[var(--brand-primary)] transition-colors">Gần Bãi Sau & Bãi Trước Vũng Tàu</a></li>
@@ -266,19 +241,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
           </div>
 
           <div>
-            <h4 class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
-              Hỗ trợ Khách hàng & Đối tác
-            </h4>
+            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
+              Hỗ trợ Khách hàng
+            </p>
             <ul class="space-y-2">
               <li><a routerLink="/booking/lookup" class="hover:text-[var(--brand-primary)] transition-colors">Tra cứu mã giữ chỗ / Đặt phòng</a></li>
               <li><a routerLink="/booking/profile" class="hover:text-[var(--brand-primary)] transition-colors">Tài khoản khách hàng</a></li>
-              <li><a routerLink="/auth/partner-register" class="hover:text-[var(--brand-primary)] transition-colors">Đăng ký mở chuỗi Khách sạn / Nhà nghỉ</a></li>
-              <li><a routerLink="/auth/login" [queryParams]="{ portal: 'admin' }" class="hover:text-[var(--brand-primary)] transition-colors">Cổng vận hành Lễ tân & Chủ cơ sở</a></li>
+              <li><a routerLink="/auth/partner-register" class="hover:text-[var(--brand-primary)] transition-colors">Hợp tác khách sạn</a></li>
             </ul>
           </div>
         </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-muted)]">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-secondary)]">
           <span>© 2026 LuxeStay. Bảo lưu mọi quyền.</span>
           <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
         </div>

@@ -186,7 +186,7 @@ body.dark-theme {
   --surface-overlay: rgba(2, 6, 23, 0.8);
   --surface-border: var(--border-subtle);
   --text-main: var(--text-primary);
-  --text-light: #64748b;
+  --text-light: #94A3B8;
   --control-bg: #0f172a;
   --control-disabled-bg: #1e293b;
   --control-border: var(--border-strong);
@@ -210,12 +210,15 @@ body.dark-theme {
   --surface-elevated: #FFFFFF;
   --text-primary: #0F172A;
   --text-secondary: #334155;
-  --text-muted: #64748B;
+  --text-muted: #475569;
   --border-subtle: #E2E8F0;
 
   --surface-ground: var(--surface-canvas);
   --surface-border: var(--border-subtle);
   --text-main: var(--text-primary);
+  --control-bg: #ffffff;
+  --control-disabled-bg: #f1f5f9;
+  --control-border: var(--border-strong);
 
   --brand-primary: #0F766E;
   --brand-primary-hover: #115E59;
@@ -242,6 +245,10 @@ body.dark-theme [data-shell="marketplace"] {
   --surface-ground: var(--surface-canvas);
   --surface-border: var(--border-subtle);
   --text-main: var(--text-primary);
+  --text-light: #94A3B8;
+  --control-bg: #0f172a;
+  --control-disabled-bg: #1e293b;
+  --control-border: var(--border-strong);
 
   --brand-primary: #14B8A6;
   --brand-primary-hover: #2DD4BF;
@@ -1317,7 +1324,7 @@ body.dark-theme .p-inputtext {
 [data-theme="dark"] textarea::placeholder,
 body.dark-theme input::placeholder,
 body.dark-theme textarea::placeholder {
-  color: var(--text-light) !important;
+  color: var(--text-muted) !important;
 }
 
 /* PrimeNG Overlays and Dropdowns in Dark Mode */
@@ -1403,6 +1410,14 @@ body.dark-theme ::-webkit-scrollbar-thumb {
   .focus-ring:focus-visible {
     outline: 2px solid var(--focus-ring, #4f46e5);
     outline-offset: 2px;
+  }
+
+  .text-balance {
+    text-wrap: balance;
+  }
+
+  .text-pretty {
+    text-wrap: pretty;
   }
 }
 

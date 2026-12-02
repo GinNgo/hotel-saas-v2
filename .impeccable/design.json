@@ -1,0 +1,510 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T20:26:00.000Z",
+  "title": "Design System: LuxeStay & LuxeStay Cloud",
+  "extensions": {
+    "colorMeta": {
+      "indochine-jade": {
+        "role": "primary",
+        "displayName": "Indochine Jade",
+        "canonical": "oklch(51.1% 0.086 186)",
+        "tonalRamp": ["#061b17", "#0D2E28", "#0f3d35", "#0f766e", "#14b8a6", "#99f6e4", "#ccfbf1", "#f0fdf9"]
+      },
+      "indochine-jade-hover": {
+        "role": "primary",
+        "displayName": "Indochine Jade Hover",
+        "canonical": "oklch(43.7% 0.071 188)",
+        "tonalRamp": ["oklch(18% 0.025 188)", "oklch(28% 0.046 188)", "oklch(39% 0.064 188)", "oklch(50% 0.071 188)", "oklch(62% 0.067 188)", "oklch(74% 0.053 188)", "oklch(85% 0.032 188)", "oklch(95% 0.011 188)"]
+      },
+      "indochine-jade-dark": {
+        "role": "primary",
+        "displayName": "Indochine Jade (Dark)",
+        "canonical": "oklch(70.4% 0.123 183)",
+        "tonalRamp": ["oklch(18% 0.043 183)", "oklch(28% 0.08 183)", "oklch(39% 0.111 183)", "oklch(50% 0.123 183)", "oklch(62% 0.117 183)", "oklch(74% 0.092 183)", "oklch(85% 0.055 183)", "oklch(95% 0.018 183)"]
+      },
+      "indochine-jade-dark-hover": {
+        "role": "primary",
+        "displayName": "Indochine Jade Hover (Dark)",
+        "canonical": "oklch(78.5% 0.133 182)",
+        "tonalRamp": ["oklch(18% 0.047 182)", "oklch(28% 0.086 182)", "oklch(39% 0.12 182)", "oklch(50% 0.133 182)", "oklch(62% 0.126 182)", "oklch(74% 0.1 182)", "oklch(85% 0.06 182)", "oklch(95% 0.02 182)"]
+      },
+      "indochine-deep": {
+        "role": "primary",
+        "displayName": "Indochine Deep",
+        "canonical": "oklch(27.5% 0.04 179)",
+        "tonalRamp": ["#061b17", "#0D2E28", "#0f3d35", "#0f766e", "#14b8a6", "#99f6e4", "#ccfbf1", "#f0fdf9"]
+      },
+      "reception-emerald": {
+        "role": "primary",
+        "displayName": "Reception Emerald",
+        "canonical": "oklch(59.6% 0.127 163)",
+        "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#a7f3d0", "#d1fae5", "#ecfdf5"]
+      },
+      "reception-emerald-hover": {
+        "role": "primary",
+        "displayName": "Reception Emerald Hover",
+        "canonical": "oklch(50.8% 0.105 166)",
+        "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#a7f3d0", "#d1fae5", "#ecfdf5"]
+      },
+      "reception-emerald-dark": {
+        "role": "primary",
+        "displayName": "Reception Emerald (Dark)",
+        "canonical": "oklch(69.6% 0.149 162)",
+        "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#a7f3d0", "#d1fae5", "#ecfdf5"]
+      },
+      "lantern-gold": {
+        "role": "tertiary",
+        "displayName": "Lantern Gold",
+        "canonical": "oklch(76.9% 0.165 70)",
+        "tonalRamp": ["oklch(18% 0.058 70)", "oklch(28% 0.107 70)", "oklch(39% 0.149 70)", "oklch(50% 0.165 70)", "oklch(62% 0.157 70)", "oklch(74% 0.124 70)", "oklch(85% 0.074 70)", "oklch(95% 0.025 70)"]
+      },
+      "lantern-gold-dark": {
+        "role": "tertiary",
+        "displayName": "Lantern Gold (Dark)",
+        "canonical": "oklch(83.7% 0.164 84)",
+        "tonalRamp": ["oklch(18% 0.057 84)", "oklch(28% 0.107 84)", "oklch(39% 0.148 84)", "oklch(50% 0.164 84)", "oklch(62% 0.156 84)", "oklch(74% 0.123 84)", "oklch(85% 0.074 84)", "oklch(95% 0.025 84)"]
+      },
+      "lantern-gold-deep": {
+        "role": "tertiary",
+        "displayName": "Lantern Gold Deep",
+        "canonical": "oklch(66.6% 0.157 58)",
+        "tonalRamp": ["oklch(18% 0.055 58)", "oklch(28% 0.102 58)", "oklch(39% 0.141 58)", "oklch(50% 0.157 58)", "oklch(62% 0.149 58)", "oklch(74% 0.118 58)", "oklch(85% 0.071 58)", "oklch(95% 0.024 58)"]
+      },
+      "sovereign-navy": {
+        "role": "primary",
+        "displayName": "Sovereign Navy",
+        "canonical": "oklch(34.6% 0.074 256)",
+        "tonalRamp": ["oklch(18% 0.026 256)", "oklch(28% 0.048 256)", "oklch(39% 0.067 256)", "oklch(50% 0.074 256)", "oklch(62% 0.07 256)", "oklch(74% 0.055 256)", "oklch(85% 0.033 256)", "oklch(95% 0.011 256)"]
+      },
+      "sovereign-navy-hover": {
+        "role": "primary",
+        "displayName": "Sovereign Navy Hover",
+        "canonical": "oklch(30% 0.064 256)",
+        "tonalRamp": ["oklch(18% 0.022 256)", "oklch(28% 0.042 256)", "oklch(39% 0.058 256)", "oklch(50% 0.064 256)", "oklch(62% 0.061 256)", "oklch(74% 0.048 256)", "oklch(85% 0.029 256)", "oklch(95% 0.01 256)"]
+      },
+      "sovereign-blue-dark": {
+        "role": "primary",
+        "displayName": "Sovereign Blue (Dark)",
+        "canonical": "oklch(62.3% 0.188 260)",
+        "tonalRamp": ["oklch(18% 0.066 260)", "oklch(28% 0.122 260)", "oklch(39% 0.169 260)", "oklch(50% 0.188 260)", "oklch(62% 0.179 260)", "oklch(74% 0.141 260)", "oklch(85% 0.085 260)", "oklch(95% 0.028 260)"]
+      },
+      "governance-indigo": {
+        "role": "secondary",
+        "displayName": "Governance Indigo",
+        "canonical": "oklch(45.7% 0.215 277)",
+        "tonalRamp": ["oklch(18% 0.075 277)", "oklch(28% 0.14 277)", "oklch(39% 0.194 277)", "oklch(50% 0.215 277)", "oklch(62% 0.204 277)", "oklch(74% 0.161 277)", "oklch(85% 0.097 277)", "oklch(95% 0.032 277)"]
+      },
+      "governance-indigo-dark": {
+        "role": "secondary",
+        "displayName": "Governance Indigo (Dark)",
+        "canonical": "oklch(68% 0.158 277)",
+        "tonalRamp": ["oklch(18% 0.055 277)", "oklch(28% 0.103 277)", "oklch(39% 0.142 277)", "oklch(50% 0.158 277)", "oklch(62% 0.15 277)", "oklch(74% 0.118 277)", "oklch(85% 0.071 277)", "oklch(95% 0.024 277)"]
+      },
+      "terracotta-warmth": {
+        "role": "secondary",
+        "displayName": "Terracotta Warmth",
+        "canonical": "oklch(57.9% 0.15 44)",
+        "tonalRamp": ["oklch(18% 0.052 44)", "oklch(28% 0.098 44)", "oklch(39% 0.135 44)", "oklch(50% 0.15 44)", "oklch(62% 0.142 44)", "oklch(74% 0.112 44)", "oklch(85% 0.068 44)", "oklch(95% 0.022 44)"]
+      },
+      "terracotta-warmth-hover": {
+        "role": "secondary",
+        "displayName": "Terracotta Warmth Hover",
+        "canonical": "oklch(49.3% 0.132 43)",
+        "tonalRamp": ["oklch(18% 0.046 43)", "oklch(28% 0.086 43)", "oklch(39% 0.119 43)", "oklch(50% 0.132 43)", "oklch(62% 0.125 43)", "oklch(74% 0.099 43)", "oklch(85% 0.059 43)", "oklch(95% 0.02 43)"]
+      },
+      "porcelain-mist": {
+        "role": "neutral",
+        "displayName": "Porcelain Mist",
+        "canonical": "oklch(98.4% 0.003 248)",
+        "tonalRamp": ["oklch(18% 0.002 248)", "oklch(28% 0.002 248)", "oklch(39% 0.003 248)", "oklch(50% 0.003 248)", "oklch(62% 0.003 248)", "oklch(74% 0.002 248)", "oklch(85% 0.002 248)", "oklch(95% 0.002 248)"]
+      },
+      "surface-card": {
+        "role": "neutral",
+        "displayName": "Pure Card White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": ["oklch(18% 0 0)", "oklch(28% 0 0)", "oklch(39% 0 0)", "oklch(50% 0 0)", "oklch(62% 0 0)", "oklch(74% 0 0)", "oklch(85% 0 0)", "oklch(95% 0 0)"]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Mist",
+        "canonical": "oklch(96.8% 0.007 248)",
+        "tonalRamp": ["oklch(18% 0.002 248)", "oklch(28% 0.005 248)", "oklch(39% 0.006 248)", "oklch(50% 0.007 248)", "oklch(62% 0.007 248)", "oklch(74% 0.005 248)", "oklch(85% 0.003 248)", "oklch(95% 0.002 248)"]
+      },
+      "warm-linen": {
+        "role": "neutral",
+        "displayName": "Warm Linen",
+        "canonical": "oklch(98.3% 0.006 85)",
+        "tonalRamp": ["oklch(18% 0.002 85)", "oklch(28% 0.004 85)", "oklch(39% 0.005 85)", "oklch(50% 0.006 85)", "oklch(62% 0.006 85)", "oklch(74% 0.005 85)", "oklch(85% 0.003 85)", "oklch(95% 0.002 85)"]
+      },
+      "midnight-slate": {
+        "role": "neutral",
+        "displayName": "Midnight Slate",
+        "canonical": "oklch(20.8% 0.04 266)",
+        "tonalRamp": ["oklch(18% 0.014 266)", "oklch(28% 0.026 266)", "oklch(39% 0.036 266)", "oklch(50% 0.04 266)", "oklch(62% 0.038 266)", "oklch(74% 0.03 266)", "oklch(85% 0.018 266)", "oklch(95% 0.006 266)"]
+      },
+      "surface-card-dark": {
+        "role": "neutral",
+        "displayName": "Card Slate (Dark)",
+        "canonical": "oklch(27.9% 0.037 260)",
+        "tonalRamp": ["oklch(18% 0.013 260)", "oklch(28% 0.024 260)", "oklch(39% 0.033 260)", "oklch(50% 0.037 260)", "oklch(62% 0.035 260)", "oklch(74% 0.028 260)", "oklch(85% 0.017 260)", "oklch(95% 0.006 260)"]
+      },
+      "surface-subtle-dark": {
+        "role": "neutral",
+        "displayName": "Subtle Slate (Dark)",
+        "canonical": "oklch(32.6% 0.04 257)",
+        "tonalRamp": ["oklch(18% 0.014 257)", "oklch(28% 0.026 257)", "oklch(39% 0.036 257)", "oklch(50% 0.04 257)", "oklch(62% 0.038 257)", "oklch(74% 0.03 257)", "oklch(85% 0.018 257)", "oklch(95% 0.006 257)"]
+      },
+      "pms-canvas-dark": {
+        "role": "neutral",
+        "displayName": "PMS Ops Canvas (Dark)",
+        "canonical": "oklch(18% 0.032 267)",
+        "tonalRamp": ["oklch(18% 0.011 267)", "oklch(28% 0.021 267)", "oklch(39% 0.029 267)", "oklch(50% 0.032 267)", "oklch(62% 0.03 267)", "oklch(74% 0.024 267)", "oklch(85% 0.014 267)", "oklch(95% 0.005 267)"]
+      },
+      "governance-canvas-dark": {
+        "role": "neutral",
+        "displayName": "Governance Canvas (Dark)",
+        "canonical": "oklch(16% 0.02 266)",
+        "tonalRamp": ["oklch(18% 0.007 266)", "oklch(28% 0.013 266)", "oklch(39% 0.018 266)", "oklch(50% 0.02 266)", "oklch(62% 0.019 266)", "oklch(74% 0.015 266)", "oklch(85% 0.009 266)", "oklch(95% 0.003 266)"]
+      },
+      "ops-card-dark": {
+        "role": "neutral",
+        "displayName": "Deep Ops Card (Dark)",
+        "canonical": "oklch(21% 0.032 265)",
+        "tonalRamp": ["oklch(18% 0.011 265)", "oklch(28% 0.021 265)", "oklch(39% 0.029 265)", "oklch(50% 0.032 265)", "oklch(62% 0.03 265)", "oklch(74% 0.024 265)", "oklch(85% 0.014 265)", "oklch(95% 0.005 265)"]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Slate Ink",
+        "canonical": "oklch(37.2% 0.039 257)",
+        "tonalRamp": ["oklch(18% 0.014 257)", "oklch(28% 0.025 257)", "oklch(39% 0.035 257)", "oklch(50% 0.039 257)", "oklch(62% 0.037 257)", "oklch(74% 0.029 257)", "oklch(85% 0.018 257)", "oklch(95% 0.006 257)"]
+      },
+      "text-muted": {
+        "role": "neutral",
+        "displayName": "Muted Operational Ink",
+        "canonical": "oklch(44.6% 0.037 257)",
+        "tonalRamp": ["oklch(18% 0.013 257)", "oklch(28% 0.024 257)", "oklch(39% 0.033 257)", "oklch(50% 0.037 257)", "oklch(62% 0.035 257)", "oklch(74% 0.028 257)", "oklch(85% 0.017 257)", "oklch(95% 0.006 257)"]
+      },
+      "text-muted-marketplace": {
+        "role": "neutral",
+        "displayName": "Muted Marketplace Ink",
+        "canonical": "oklch(55.4% 0.041 257)",
+        "tonalRamp": ["oklch(18% 0.014 257)", "oklch(28% 0.027 257)", "oklch(39% 0.037 257)", "oklch(50% 0.041 257)", "oklch(62% 0.039 257)", "oklch(74% 0.031 257)", "oklch(85% 0.018 257)", "oklch(95% 0.006 257)"]
+      },
+      "text-muted-dark": {
+        "role": "neutral",
+        "displayName": "Muted Ink (Dark)",
+        "canonical": "oklch(71.1% 0.035 257)",
+        "tonalRamp": ["oklch(18% 0.012 257)", "oklch(28% 0.023 257)", "oklch(39% 0.032 257)", "oklch(50% 0.035 257)", "oklch(62% 0.033 257)", "oklch(74% 0.026 257)", "oklch(85% 0.016 257)", "oklch(95% 0.005 257)"]
+      },
+      "border-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Hairline Border",
+        "canonical": "oklch(92.9% 0.013 256)",
+        "tonalRamp": ["oklch(18% 0.005 256)", "oklch(28% 0.008 256)", "oklch(39% 0.012 256)", "oklch(50% 0.013 256)", "oklch(62% 0.012 256)", "oklch(74% 0.01 256)", "oklch(85% 0.006 256)", "oklch(95% 0.002 256)"]
+      },
+      "border-strong": {
+        "role": "neutral",
+        "displayName": "Strong Control Border",
+        "canonical": "oklch(86.9% 0.02 253)",
+        "tonalRamp": ["oklch(18% 0.007 253)", "oklch(28% 0.013 253)", "oklch(39% 0.018 253)", "oklch(50% 0.02 253)", "oklch(62% 0.019 253)", "oklch(74% 0.015 253)", "oklch(85% 0.009 253)", "oklch(95% 0.003 253)"]
+      },
+      "status-success-bg": {
+        "role": "semantic",
+        "displayName": "Status Success / Clean Room Surface",
+        "canonical": "oklch(97.9% 0.021 166)",
+        "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#a7f3d0", "#d1fae5", "#ecfdf5"]
+      },
+      "status-success-fg": {
+        "role": "semantic",
+        "displayName": "Status Success / Clean Room Ink",
+        "canonical": "oklch(43.2% 0.086 167)",
+        "tonalRamp": ["#064e3b", "#065f46", "#047857", "#059669", "#10b981", "#a7f3d0", "#d1fae5", "#ecfdf5"]
+      },
+      "status-warning-bg": {
+        "role": "semantic",
+        "displayName": "Status Warning / Dirty Room Surface",
+        "canonical": "oklch(98.7% 0.021 95)",
+        "tonalRamp": ["oklch(18% 0.007 95)", "oklch(28% 0.014 95)", "oklch(39% 0.019 95)", "oklch(50% 0.021 95)", "oklch(62% 0.02 95)", "oklch(74% 0.016 95)", "oklch(85% 0.009 95)", "oklch(95% 0.003 95)"]
+      },
+      "status-warning-fg": {
+        "role": "semantic",
+        "displayName": "Status Warning / Dirty Room Ink",
+        "canonical": "oklch(47.3% 0.125 46)",
+        "tonalRamp": ["oklch(18% 0.044 46)", "oklch(28% 0.081 46)", "oklch(39% 0.113 46)", "oklch(50% 0.125 46)", "oklch(62% 0.119 46)", "oklch(74% 0.094 46)", "oklch(85% 0.056 46)", "oklch(95% 0.019 46)"]
+      },
+      "status-danger-bg": {
+        "role": "semantic",
+        "displayName": "Status Danger / OOS Room Surface",
+        "canonical": "oklch(96.9% 0.015 12)",
+        "tonalRamp": ["oklch(18% 0.005 12)", "oklch(28% 0.01 12)", "oklch(39% 0.013 12)", "oklch(50% 0.015 12)", "oklch(62% 0.014 12)", "oklch(74% 0.011 12)", "oklch(85% 0.007 12)", "oklch(95% 0.002 12)"]
+      },
+      "status-danger-fg": {
+        "role": "semantic",
+        "displayName": "Status Danger / OOS Room Ink",
+        "canonical": "oklch(45.5% 0.171 14)",
+        "tonalRamp": ["oklch(18% 0.06 14)", "oklch(28% 0.111 14)", "oklch(39% 0.154 14)", "oklch(50% 0.171 14)", "oklch(62% 0.162 14)", "oklch(74% 0.128 14)", "oklch(85% 0.077 14)", "oklch(95% 0.026 14)"]
+      },
+      "status-info-bg": {
+        "role": "semantic",
+        "displayName": "Status Info / Cleaning Room Surface",
+        "canonical": "oklch(97% 0.014 255)",
+        "tonalRamp": ["oklch(18% 0.005 255)", "oklch(28% 0.009 255)", "oklch(39% 0.013 255)", "oklch(50% 0.014 255)", "oklch(62% 0.013 255)", "oklch(74% 0.011 255)", "oklch(85% 0.006 255)", "oklch(95% 0.002 255)"]
+      },
+      "status-info-fg": {
+        "role": "semantic",
+        "displayName": "Status Info / Cleaning Room Ink",
+        "canonical": "oklch(42.4% 0.181 266)",
+        "tonalRamp": ["oklch(18% 0.063 266)", "oklch(28% 0.118 266)", "oklch(39% 0.163 266)", "oklch(50% 0.181 266)", "oklch(62% 0.172 266)", "oklch(74% 0.136 266)", "oklch(85% 0.081 266)", "oklch(95% 0.027 266)"]
+      },
+      "room-occupied-bg": {
+        "role": "semantic",
+        "displayName": "Room Occupied Surface",
+        "canonical": "oklch(96.2% 0.018 272)",
+        "tonalRamp": ["oklch(18% 0.006 272)", "oklch(28% 0.012 272)", "oklch(39% 0.016 272)", "oklch(50% 0.018 272)", "oklch(62% 0.017 272)", "oklch(74% 0.013 272)", "oklch(85% 0.008 272)", "oklch(95% 0.003 272)"]
+      },
+      "room-occupied-fg": {
+        "role": "semantic",
+        "displayName": "Room Occupied Ink",
+        "canonical": "oklch(39.8% 0.177 277)",
+        "tonalRamp": ["oklch(18% 0.062 277)", "oklch(28% 0.115 277)", "oklch(39% 0.159 277)", "oklch(50% 0.177 277)", "oklch(62% 0.168 277)", "oklch(74% 0.133 277)", "oklch(85% 0.08 277)", "oklch(95% 0.027 277)"]
+      },
+      "focus-ring-default": {
+        "role": "semantic",
+        "displayName": "Default Focus Ring",
+        "canonical": "oklch(51.1% 0.23 277)",
+        "tonalRamp": ["oklch(18% 0.081 277)", "oklch(28% 0.15 277)", "oklch(39% 0.207 277)", "oklch(50% 0.23 277)", "oklch(62% 0.218 277)", "oklch(74% 0.173 277)", "oklch(85% 0.104 277)", "oklch(95% 0.035 277)"]
+      },
+      "control-invalid": {
+        "role": "semantic",
+        "displayName": "Invalid Control Border",
+        "canonical": "oklch(58.6% 0.222 18)",
+        "tonalRamp": ["oklch(18% 0.078 18)", "oklch(28% 0.144 18)", "oklch(39% 0.2 18)", "oklch(50% 0.222 18)", "oklch(62% 0.211 18)", "oklch(74% 0.167 18)", "oklch(85% 0.1 18)", "oklch(95% 0.033 18)"]
+      },
+      "control-invalid-dark": {
+        "role": "semantic",
+        "displayName": "Invalid Control Border (Dark)",
+        "canonical": "oklch(71.9% 0.169 13)",
+        "tonalRamp": ["oklch(18% 0.059 13)", "oklch(28% 0.11 13)", "oklch(39% 0.152 13)", "oklch(50% 0.169 13)", "oklch(62% 0.161 13)", "oklch(74% 0.127 13)", "oklch(85% 0.076 13)", "oklch(95% 0.025 13)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Marketplace hero headlines and editorial showcase titles (Lora inside [data-shell=\"marketplace\"], scaling from 30px mobile to 52px desktop)."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Major section headers and destination showcase headings in Plus Jakarta Sans Bold 700 (30px)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Page headers (app-page-header), KPI primary figures, and modal or card titles in Plus Jakarta Sans Bold 700 (24px)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Standard reading copy (16px, 65-75ch max measure) and dense operational tables or form inputs (14px) in Be Vietnam Pro."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Status badges, filter chips, uppercase metadata (11px-12px), form field labels (13px), and button labels in Be Vietnam Pro SemiBold."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Lookup tokens, reservation reference codes, and Smart Lock door PINs in JetBrains Mono (numeric columns instead apply .tabular-nums on Be Vietnam Pro)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "xs",
+        "value": "0 1px 2px 0 rgba(0, 0, 0, 0.05)",
+        "darkValue": "0 1px 2px 0 rgba(0, 0, 0, 0.4)",
+        "purpose": "Subtle grounding on inputs, buttons, and status badges. Dark mode: 0 1px 2px 0 rgba(0, 0, 0, 0.4)."
+      },
+      {
+        "name": "card",
+        "value": "0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05)",
+        "darkValue": "0 4px 12px -1px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.4)",
+        "purpose": "Hover lift for marketplace property cards and PMS KPI cards. Dark mode: 0 4px 12px -1px rgba(0, 0, 0, 0.5), 0 2px 6px -2px rgba(0, 0, 0, 0.4)."
+      },
+      {
+        "name": "luxury",
+        "value": "0 20px 25px -5px rgba(15, 23, 42, 0.08), 0 8px 10px -6px rgba(15, 23, 42, 0.04)",
+        "darkValue": "0 20px 25px -5px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.45)",
+        "purpose": "Editorial showcase elevation reserved for focal booking widgets and featured hero cards. Dark mode: 0 20px 25px -5px rgba(0, 0, 0, 0.55), 0 8px 10px -6px rgba(0, 0, 0, 0.45)."
+      },
+      {
+        "name": "floating",
+        "value": "0 25px 50px -12px rgba(15, 23, 42, 0.15)",
+        "darkValue": "0 25px 50px -12px rgba(0, 0, 0, 0.7)",
+        "purpose": "Floating search popovers, dropdown menus, and modal dialogs over blurred scrims. Dark mode: 0 25px 50px -12px rgba(0, 0, 0, 0.7)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "150ms",
+        "purpose": "Hover, focus ring, and micro-interaction state transitions (--duration-fast)."
+      },
+      {
+        "name": "duration-normal",
+        "value": "220ms",
+        "purpose": "Card elevation lift, drawer transitions, and panel state reveals (--duration-normal)."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "purpose": "Default deceleration easing curve for UI state transitions (--ease-standard)."
+      },
+      {
+        "name": "prefers-reduced-motion",
+        "value": "0.01ms",
+        "purpose": "Global @media (prefers-reduced-motion: reduce) collapses all animations and transitions to 0.01ms."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      },
+      {
+        "name": "2xl",
+        "value": "1536px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Marketplace Button",
+      "kind": "button",
+      "refersTo": "button-primary-marketplace",
+      "description": "Primary Indochine Jade booking and action button in the guest marketplace shell (>=44px touch target).",
+      "html": "<button type=\"button\" class=\"ds-btn-mkt-primary\"><span>Xem phòng &amp; Đặt ngay</span><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M5 12h14\"/><path d=\"m12 5 7 7-7 7\"/></svg></button>",
+      "css": ".ds-btn-mkt-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--touch-min,44px);padding:10px 20px;border-radius:12px;border:1px solid transparent;background:var(--brand-primary,#0F766E);color:var(--brand-primary-fg,#FFFFFF);font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.75rem;font-weight:700;line-height:1rem;cursor:pointer;box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05));transition:background-color 150ms cubic-bezier(0.2,0.8,0.2,1),box-shadow 150ms cubic-bezier(0.2,0.8,0.2,1),transform 150ms ease}.ds-btn-mkt-primary:hover{background:var(--brand-primary-hover,#115E59);box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05))}.ds-btn-mkt-primary:focus-visible{outline:2px solid var(--focus-ring,#0F766E);outline-offset:2px}.ds-btn-mkt-primary:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "Secondary / Ghost Button",
+      "kind": "button",
+      "refersTo": "button-secondary-ghost",
+      "description": "Outlined neutral button for secondary actions such as map view toggles and filter resets.",
+      "html": "<button type=\"button\" class=\"ds-btn-secondary\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><polygon points=\"3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21\"/><line x1=\"9\" y1=\"3\" x2=\"9\" y2=\"18\"/><line x1=\"15\" y1=\"6\" x2=\"15\" y2=\"21\"/></svg><span>Xem trên bản đồ</span></button>",
+      "css": ".ds-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:var(--touch-min,44px);padding:10px 16px;border-radius:12px;border:1px solid var(--border-strong,#CBD5E1);background:var(--surface-card,#FFFFFF);color:var(--text-secondary,#334155);font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.75rem;font-weight:600;line-height:1rem;cursor:pointer;box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05));transition:background-color 150ms ease,border-color 150ms ease,color 150ms ease}.ds-btn-secondary:hover{background:var(--surface-subtle,#F1F5F9);border-color:#94A3B8;color:var(--text-primary,#0F172A)}.ds-btn-secondary:focus-visible{outline:2px solid var(--focus-ring,#4F46E5);outline-offset:2px}.ds-btn-secondary:active{background:#E2E8F0}"
+    },
+    {
+      "name": "PMS Operational Action Button",
+      "kind": "button",
+      "refersTo": "button-pms-action",
+      "description": "Reception Emerald primary action button for front-desk check-in, walk-in, and operational workflows.",
+      "html": "<button type=\"button\" class=\"ds-btn-pms\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2\"/><circle cx=\"9\" cy=\"7\" r=\"4\"/><line x1=\"19\" y1=\"8\" x2=\"19\" y2=\"14\"/><line x1=\"22\" y1=\"11\" x2=\"16\" y2=\"11\"/></svg><span>Tiếp khách (Walk-in)</span></button>",
+      "css": ".ds-btn-pms{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:var(--touch-min,44px);padding:8px 14px;border-radius:12px;border:1px solid #059669;background:#059669;color:#FFFFFF;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.75rem;font-weight:600;line-height:1rem;cursor:pointer;box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05));transition:background-color 150ms ease,border-color 150ms ease,transform 150ms ease}.ds-btn-pms:hover{background:#047857;border-color:#047857}.ds-btn-pms:focus-visible{outline:2px solid var(--focus-ring,#059669);outline-offset:2px}.ds-btn-pms:active{background:#065F46;transform:translateY(1px)}"
+    },
+    {
+      "name": "Search & Form Input (.app-form-control)",
+      "kind": "input",
+      "refersTo": "input-form-control",
+      "description": "Unified 44px form control and icon-prefixed search input with focus halo and invalid/disabled states.",
+      "html": "<div class=\"ds-form-field\"><label class=\"ds-field-label\" for=\"ds-dest\">Điểm đến</label><div class=\"ds-input-wrap\"><svg class=\"ds-input-icon\" width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg><input id=\"ds-dest\" type=\"text\" class=\"ds-input-control ds-input-control--icon\" placeholder=\"Thành phố, địa danh, khách sạn…\" /></div></div>",
+      "css": ".ds-form-field{display:block;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif)}.ds-field-label{display:block;margin-bottom:6px;font-size:0.8125rem;font-weight:600;color:var(--text-secondary,#334155)}.ds-input-wrap{position:relative}.ds-input-icon{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--brand-primary,#0F766E);pointer-events:none}.ds-input-control{width:100%;height:2.75rem;min-height:var(--touch-min,44px);padding:0.5rem 0.875rem;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.875rem;line-height:1.25rem;color:var(--text-primary,#0F172A);background:var(--control-bg,#FFFFFF);border:1px solid var(--border-strong,#CBD5E1);border-radius:var(--radius-xl,1rem);box-shadow:var(--shadow-xs,0 1px 2px rgba(0,0,0,0.05));transition:border-color 150ms ease,box-shadow 150ms ease,background-color 150ms ease}.ds-input-control--icon{padding-left:2.5rem}.ds-input-control:hover:not(:disabled){border-color:#94A3B8}.ds-input-control:focus,.ds-input-control:focus-visible{outline:none;border-color:var(--focus-ring,#4F46E5);box-shadow:0 0 0 3px color-mix(in srgb,var(--focus-ring,#4F46E5) 20%,transparent)}.ds-input-control:active:not(:disabled){border-color:var(--focus-ring,#4F46E5)}.ds-input-control[aria-invalid=\"true\"]{border-color:var(--control-invalid,#e11d48);box-shadow:0 0 0 3px rgba(225,29,72,0.15)}.ds-input-control:disabled{background:var(--control-disabled-bg,#f1f5f9);color:var(--text-light,#64748b);cursor:not-allowed}"
+    },
+    {
+      "name": "Filter Chip",
+      "kind": "chip",
+      "refersTo": "chip-filter",
+      "description": "Full-pill interactive filter chip for marketplace stay types and amenity filters (>=44px touch height).",
+      "html": "<div class=\"ds-chip-row\"><button type=\"button\" class=\"ds-chip-filter ds-chip-filter--active\" aria-pressed=\"true\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><rect x=\"4\" y=\"2\" width=\"16\" height=\"20\" rx=\"2\"/><path d=\"M9 22v-4h6v4\"/><path d=\"M8 6h.01M16 6h.01M12 6h.01M8 10h.01M16 10h.01M12 10h.01\"/></svg><span>Khách sạn (Hotel)</span></button><button type=\"button\" class=\"ds-chip-filter\" aria-pressed=\"false\"><span>Resort / Villa</span></button></div>",
+      "css": ".ds-chip-row{display:flex;flex-wrap:wrap;gap:8px}.ds-chip-filter{display:inline-flex;align-items:center;gap:6px;min-height:var(--touch-min,44px);padding:8px 14px;border-radius:9999px;border:1px solid var(--border-strong,#CBD5E1);background:var(--surface-card,#FFFFFF);color:var(--text-secondary,#334155);font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 150ms ease}.ds-chip-filter:hover{border-color:var(--brand-primary,#0F766E);color:var(--brand-primary,#0F766E)}.ds-chip-filter--active,.ds-chip-filter--active:hover{background:var(--brand-primary,#0F766E);color:var(--brand-primary-fg,#FFFFFF);border-color:var(--brand-primary,#0F766E)}.ds-chip-filter:focus-visible{outline:2px solid var(--focus-ring,#0F766E);outline-offset:2px}.ds-chip-filter:active{transform:scale(0.98)}"
+    },
+    {
+      "name": "Status Badge (app-status-badge)",
+      "kind": "chip",
+      "refersTo": "badge-status",
+      "description": "Semantic room lifecycle and operational status pill with a 6px status indicator dot.",
+      "html": "<div class=\"ds-badge-row\"><span class=\"ds-status-badge ds-status-badge--emerald\"><span class=\"ds-status-dot\"></span><span>Phòng sạch</span></span><span class=\"ds-status-badge ds-status-badge--amber\"><span class=\"ds-status-dot\"></span><span>Chờ dọn</span></span><span class=\"ds-status-badge ds-status-badge--rose\"><span class=\"ds-status-dot\"></span><span>Bảo trì (OOS)</span></span></div>",
+      "css": ".ds-badge-row{display:flex;flex-wrap:wrap;gap:8px}.ds-status-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:9999px;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);font-size:0.75rem;font-weight:600;letter-spacing:0.025em;line-height:1rem;border:1px solid transparent;box-shadow:var(--shadow-xs,0 1px 2px rgba(0,0,0,0.05));transition:filter 150ms ease,transform 150ms ease}.ds-status-badge:hover{filter:brightness(0.97)}.ds-status-badge:focus-visible{outline:2px solid var(--focus-ring,#4F46E5);outline-offset:2px}.ds-status-badge:active{transform:scale(0.98)}.ds-status-dot{width:6px;height:6px;border-radius:9999px;flex-shrink:0}.ds-status-badge--emerald{background:var(--room-clean-bg,#ECFDF5);color:var(--room-clean-fg,#065F46);border-color:rgba(16,185,129,0.25)}.ds-status-badge--emerald .ds-status-dot{background:#10B981}.ds-status-badge--amber{background:var(--room-dirty-bg,#FFFBEB);color:var(--room-dirty-fg,#92400E);border-color:rgba(245,158,11,0.25)}.ds-status-badge--amber .ds-status-dot{background:#F59E0B}.ds-status-badge--rose{background:var(--room-oos-bg,#FFF1F2);color:var(--room-oos-fg,#9F1239);border-color:rgba(244,63,94,0.25)}.ds-status-badge--rose .ds-status-dot{background:#F43F5E}"
+    },
+    {
+      "name": "Marketplace Property Card",
+      "kind": "card",
+      "refersTo": "card-property-marketplace",
+      "description": "Signature guest-facing hotel card pairing an editorial Lora title, Lantern Gold star pills, tabular VND price, and primary CTA.",
+      "html": "<article class=\"ds-property-card\"><div class=\"ds-property-media\"><svg class=\"ds-property-art\" viewBox=\"0 0 400 180\" preserveAspectRatio=\"xMidYMid slice\" aria-hidden=\"true\"><defs><linearGradient id=\"dsCardSky\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"1\"><stop offset=\"0%\" stop-color=\"#0D2E28\"/><stop offset=\"100%\" stop-color=\"#0F766E\"/></linearGradient></defs><rect width=\"400\" height=\"180\" fill=\"url(#dsCardSky)\"/><path d=\"M0 140 Q100 110 200 135 T400 125 L400 180 L0 180 Z\" fill=\"rgba(255,255,255,0.08)\"/><circle cx=\"320\" cy=\"52\" r=\"22\" fill=\"#F59E0B\" fill-opacity=\"0.25\"/></svg><div class=\"ds-property-badges\"><span class=\"ds-media-pill\">Resort</span><span class=\"ds-media-pill ds-media-pill--star\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"#F59E0B\" aria-hidden=\"true\"><polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/></svg><span>5 sao</span></span></div></div><div class=\"ds-property-body\"><div><div class=\"ds-property-meta\"><span class=\"ds-property-brand\">LUXESTAY HERITAGE</span><span class=\"ds-rating-chip\"><svg width=\"11\" height=\"11\" viewBox=\"0 0 24 24\" fill=\"#F59E0B\" aria-hidden=\"true\"><polygon points=\"12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2\"/></svg>4.9 <span class=\"ds-rating-cnt\">(128)</span></span></div><h3 class=\"ds-property-title\">Ana Mandara Villas Dalat</h3><p class=\"ds-property-addr\"><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z\"/><circle cx=\"12\" cy=\"10\" r=\"3\"/></svg><span>Phường 5, TP. Đà Lạt, Lâm Đồng</span></p></div><div class=\"ds-property-footer\"><div><span class=\"ds-price-caption\">Giá chỉ từ</span><div class=\"ds-price-row\"><span class=\"ds-price-val\">1.850.000 ₫</span><span class=\"ds-price-unit\">/ ngày</span></div></div><a href=\"#booking\" class=\"ds-property-cta\"><span>Xem phòng</span><svg width=\"12\" height=\"12\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\" aria-hidden=\"true\"><polyline points=\"9 18 15 12 9 6\"/></svg></a></div></div></article>",
+      "css": ".ds-property-card{max-width:360px;background:var(--surface-card,#FFFFFF);border:1px solid var(--border-subtle,#E2E8F0);border-radius:var(--radius-lg,1rem);overflow:hidden;box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05));display:flex;flex-direction:column;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);transition:box-shadow 220ms cubic-bezier(0.2,0.8,0.2,1),border-color 220ms cubic-bezier(0.2,0.8,0.2,1)}.ds-property-card:hover{border-color:var(--border-strong,#CBD5E1);box-shadow:var(--shadow-card,0 4px 6px -1px rgba(0,0,0,0.07),0 2px 4px -2px rgba(0,0,0,0.05))}.ds-property-media{position:relative;height:180px;background:var(--surface-subtle,#F1F5F9);overflow:hidden}.ds-property-art{width:100%;height:100%;display:block}.ds-property-badges{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:center}.ds-media-pill{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:9999px;background:rgba(255,255,255,0.92);color:#1E293B;border:1px solid rgba(226,232,240,0.8);font-size:0.6875rem;font-weight:600}.ds-media-pill--star{font-variant-numeric:tabular-nums;color:#0F172A}.ds-property-body{padding:20px;display:flex;flex-direction:column;gap:16px}.ds-property-meta{display:flex;justify-content:space-between;align-items:center;gap:8px}.ds-property-brand{font-size:0.6875rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted,#64748B)}.ds-rating-chip{display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;font-weight:600;color:var(--text-secondary,#334155);background:var(--surface-subtle,#F1F5F9);border:1px solid var(--border-subtle,#E2E8F0);padding:2px 8px;border-radius:6px;font-variant-numeric:tabular-nums}.ds-rating-cnt{font-size:0.625rem;color:#64748B}.ds-property-title{margin:6px 0 4px;font-family:var(--font-display,'Lora','Be Vietnam Pro',Georgia,serif);font-size:1.125rem;font-weight:700;color:var(--text-primary,#0F172A);transition:color 150ms ease}.ds-property-card:hover .ds-property-title{color:var(--brand-primary,#0F766E)}.ds-property-addr{margin:0;display:flex;align-items:center;gap:6px;font-size:0.75rem;color:var(--text-muted,#64748B)}.ds-property-footer{padding-top:12px;border-top:1px solid var(--surface-subtle,#F1F5F9);display:flex;align-items:center;justify-content:space-between;gap:12px}.ds-price-caption{display:block;font-size:0.625rem;text-transform:uppercase;font-weight:500;color:#64748B}.ds-price-row{display:flex;align-items:baseline;gap:4px}.ds-price-val{font-size:1.125rem;font-weight:700;color:var(--text-primary,#0F172A);font-variant-numeric:tabular-nums lining-nums;letter-spacing:-0.025em}.ds-price-unit{font-size:0.6875rem;color:#64748B}.ds-property-cta{display:inline-flex;align-items:center;gap:4px;min-height:var(--touch-min,44px);padding:8px 16px;border-radius:12px;background:var(--brand-primary,#0F766E);color:var(--brand-primary-fg,#FFFFFF);text-decoration:none;font-size:0.75rem;font-weight:700;transition:background-color 150ms ease,transform 150ms ease}.ds-property-cta:hover{background:var(--brand-primary-hover,#115E59)}.ds-property-cta:focus-visible{outline:2px solid var(--focus-ring,#0F766E);outline-offset:2px}.ds-property-cta:active{transform:translateY(1px)}"
+    },
+    {
+      "name": "PMS KPI Stat Card (app-stat-card)",
+      "kind": "card",
+      "refersTo": "card-stat-pms",
+      "description": "Operational dashboard KPI metric card with semantic tinted border, 40px icon badge, tabular figure, and trend pill.",
+      "html": "<div class=\"ds-stat-card\" tabindex=\"0\"><div class=\"ds-stat-head\"><span class=\"ds-stat-label\">Tỷ lệ lấp đầy</span><div class=\"ds-stat-icon\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M3 21h18\"/><path d=\"M5 21V7l8-4v18\"/><path d=\"M19 21V11l-6-4\"/></svg></div></div><div class=\"ds-stat-val-row\"><span class=\"ds-stat-val\">85.4%</span><span class=\"ds-stat-unit\">42/49 phòng</span></div><div class=\"ds-stat-foot\"><span class=\"ds-stat-trend\">↑ 4.2%</span><span class=\"ds-stat-sub\">So với hôm qua</span></div></div>",
+      "css": ".ds-stat-card{max-width:280px;background:var(--surface-card,#FFFFFF);border:1px solid #D1FAE5;border-radius:12px;padding:20px;box-shadow:var(--shadow-xs,0 1px 2px rgba(0,0,0,0.05));font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);transition:box-shadow 220ms cubic-bezier(0.2,0.8,0.2,1),border-color 220ms cubic-bezier(0.2,0.8,0.2,1),transform 150ms ease}.ds-stat-card:hover{border-color:#A7F3D0;box-shadow:var(--shadow-card,0 4px 6px -1px rgba(0,0,0,0.07),0 2px 4px -2px rgba(0,0,0,0.05))}.ds-stat-card:focus-visible{outline:2px solid var(--focus-ring,#059669);outline-offset:2px}.ds-stat-card:active{transform:translateY(1px)}.ds-stat-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.ds-stat-label{font-size:0.75rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#475569}.ds-stat-icon{width:40px;height:40px;border-radius:8px;background:#ECFDF5;color:#059669;display:flex;align-items:center;justify-content:center;flex-shrink:0}.ds-stat-val-row{margin-top:12px;display:flex;align-items:baseline;gap:8px}.ds-stat-val{font-size:1.5rem;font-weight:700;letter-spacing:-0.025em;color:var(--text-primary,#0F172A);font-variant-numeric:tabular-nums lining-nums}.ds-stat-unit{font-size:0.875rem;font-weight:500;color:#475569}.ds-stat-foot{margin-top:10px;display:flex;align-items:center;gap:8px;font-size:0.75rem}.ds-stat-trend{display:inline-flex;align-items:center;padding:2px 8px;border-radius:4px;font-weight:600;background:#ECFDF5;color:#047857;font-variant-numeric:tabular-nums}.ds-stat-sub{color:#475569}"
+    },
+    {
+      "name": "Guest Header Navigation",
+      "kind": "nav",
+      "refersTo": "nav-guest-header",
+      "description": "Sticky 64px guest marketplace header bar with 44px navigation pills, theme toggle, and primary auth CTA.",
+      "html": "<header class=\"ds-guest-header\"><div class=\"ds-guest-bar\"><span class=\"ds-guest-brand\">Luxe<span class=\"ds-brand-gold\">Stay</span></span><nav class=\"ds-guest-nav\" aria-label=\"Điều hướng\"><a href=\"#explore\" class=\"ds-nav-link ds-nav-link--active\">Tìm Phòng &amp; Bản Đồ</a><a href=\"#destinations\" class=\"ds-nav-link\">Khám Phá Địa Danh</a><a href=\"#lookup\" class=\"ds-nav-link\">Tra Cứu Đặt Phòng</a></nav><div class=\"ds-guest-actions\"><button type=\"button\" class=\"ds-icon-btn\" aria-label=\"Chuyển giao diện\"><svg width=\"15\" height=\"15\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" aria-hidden=\"true\"><path d=\"M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z\"/></svg></button><a href=\"#login\" class=\"ds-auth-btn\">Đăng nhập</a></div></div></header>",
+      "css": ".ds-guest-header{background:var(--surface-card,#FFFFFF);border-bottom:1px solid var(--border-subtle,#E2E8F0);font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif);box-shadow:var(--shadow-xs,0 1px 2px 0 rgba(0,0,0,0.05))}.ds-guest-bar{max-width:1280px;margin:0 auto;height:64px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}.ds-guest-brand{font-family:var(--font-display,'Lora','Be Vietnam Pro',Georgia,serif);font-size:1.125rem;font-weight:900;text-transform:uppercase;letter-spacing:-0.025em;color:var(--text-primary,#0F172A)}.ds-brand-gold{color:#F59E0B}.ds-guest-nav{display:flex;align-items:center;gap:4px}.ds-nav-link{display:inline-flex;align-items:center;min-height:var(--touch-min,44px);padding:8px 14px;border-radius:12px;font-size:0.75rem;font-weight:600;color:var(--text-secondary,#334155);text-decoration:none;white-space:nowrap;transition:background-color 150ms ease,color 150ms ease}.ds-nav-link:hover,.ds-nav-link--active{background:var(--surface-subtle,#F1F5F9);color:var(--brand-primary,#0F766E)}.ds-nav-link--active{font-weight:700}.ds-nav-link:active,.ds-icon-btn:active,.ds-auth-btn:active{transform:translateY(1px)}.ds-nav-link:focus-visible,.ds-icon-btn:focus-visible,.ds-auth-btn:focus-visible{outline:2px solid var(--focus-ring,#0F766E);outline-offset:3px}.ds-guest-actions{display:flex;align-items:center;gap:8px}.ds-icon-btn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:12px;border:1px solid var(--border-subtle,#E2E8F0);background:var(--surface-subtle,#F1F5F9);color:var(--text-primary,#0F172A);cursor:pointer;transition:background-color 150ms ease,border-color 150ms ease}.ds-icon-btn:hover{background:#E2E8F0;border-color:#CBD5E1}.ds-auth-btn{display:inline-flex;align-items:center;min-height:var(--touch-min,44px);padding:8px 16px;border-radius:12px;background:var(--brand-primary,#0F766E);color:var(--brand-primary-fg,#FFFFFF);font-size:0.75rem;font-weight:700;text-decoration:none;white-space:nowrap;transition:background-color 150ms ease,transform 150ms ease}.ds-auth-btn:hover{background:var(--brand-primary-hover,#115E59)}"
+    },
+    {
+      "name": "Brand Logo (app-brand-logo)",
+      "kind": "custom",
+      "refersTo": "brand-logo",
+      "description": "Double-bezel architectural archway SVG monogram paired with uppercase LuxeStay wordmark and optional B2B Cloud micro-badge.",
+      "html": "<a href=\"#home\" class=\"ds-brand-logo\"><div class=\"ds-brand-mark\"><svg viewBox=\"0 0 120 120\" width=\"36\" height=\"36\" fill=\"none\" xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"dsGold\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"100%\"><stop offset=\"0%\" stop-color=\"#FCE7B8\"/><stop offset=\"50%\" stop-color=\"#C5A880\"/><stop offset=\"100%\" stop-color=\"#A67C52\"/></linearGradient><radialGradient id=\"dsBg\" cx=\"50%\" cy=\"50%\" r=\"50%\"><stop offset=\"0%\" stop-color=\"#1C2541\" stop-opacity=\"0.95\"/><stop offset=\"100%\" stop-color=\"#0B132B\" stop-opacity=\"1\"/></radialGradient></defs><rect x=\"6\" y=\"6\" width=\"108\" height=\"108\" rx=\"28\" fill=\"url(#dsBg)\" stroke=\"#C5A880\" stroke-width=\"1.5\" stroke-opacity=\"0.45\"/><rect x=\"12\" y=\"12\" width=\"96\" height=\"96\" rx=\"22\" stroke=\"#FFFFFF\" stroke-width=\"0.75\" stroke-opacity=\"0.18\"/><path d=\"M42 82V46C42 36.0589 50.0589 28 60 28C69.9411 28 78 36.0589 78 46V82\" stroke=\"url(#dsGold)\" stroke-width=\"4\" stroke-linecap=\"round\"/><path d=\"M42 64H78\" stroke=\"#C5A880\" stroke-width=\"1.5\" stroke-opacity=\"0.6\" stroke-dasharray=\"3 3\"/><polygon points=\"60,40 67,49 60,58 53,49\" fill=\"url(#dsGold)\"/><circle cx=\"60\" cy=\"74\" r=\"3.5\" fill=\"#FFFFFF\" fill-opacity=\"0.9\"/></svg></div><div class=\"ds-brand-text\"><div class=\"ds-brand-title-row\"><span class=\"ds-brand-name\">Luxe<span class=\"ds-brand-stay\">Stay</span></span><span class=\"ds-brand-cloud\">Cloud</span></div><span class=\"ds-brand-tagline\">Đặt phòng &amp; Nghỉ dưỡng</span></div></a>",
+      "css": ".ds-brand-logo{display:inline-flex;align-items:center;gap:10px;text-decoration:none;cursor:pointer;font-family:var(--font-sans,'Be Vietnam Pro','Plus Jakarta Sans','Inter',system-ui,sans-serif)}.ds-brand-mark{width:36px;height:36px;flex-shrink:0;transition:transform 300ms ease}.ds-brand-logo:hover .ds-brand-mark{transform:scale(1.05)}.ds-brand-logo:active .ds-brand-mark{transform:scale(0.98)}.ds-brand-logo:focus-visible{outline:2px solid var(--focus-ring,#0F766E);outline-offset:3px;border-radius:8px}.ds-brand-text{display:flex;flex-direction:column}.ds-brand-title-row{display:flex;align-items:center;gap:6px}.ds-brand-name{font-family:var(--font-display,'Lora','Be Vietnam Pro',Georgia,serif);font-size:1.125rem;font-weight:900;line-height:1.25;letter-spacing:-0.025em;text-transform:uppercase;color:var(--text-primary,#0F172A)}.ds-brand-stay{color:#F59E0B}.ds-brand-cloud{padding:2px 6px;border-radius:4px;font-size:0.5625rem;font-weight:800;text-transform:uppercase;letter-spacing:0.1em;background:rgba(251,191,36,0.15);color:#D97706;border:1px solid rgba(245,158,11,0.2)}.ds-brand-tagline{font-size:0.625rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted,#64748B);opacity:0.85}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Indochine Sanctuary & Precision Desk",
+    "overview": "`LuxeStay` (`[data-shell=\"marketplace\"]`) pairs a calm, welcoming Vietnamese hospitality sanctuary with `LuxeStay Cloud` (`[data-shell=\"pms-ops\"]` and `[data-shell=\"governance\"]`) operational desks via CSS custom properties and Tailwind tokens (`frontend/src/styles.css`, `frontend/tailwind.config.js`). Guest surfaces strictly reject flashy AI indigo or purple accents, noisy discount badges, redundant pill eyebrows above headings, fabricated social proof or reviews, and internal B2B jargon (`PMS`, `SaaS`, `Multi-tenant`, `Cloud`).",
+    "keyCharacteristics": [
+      "Context-switched persona shells (`marketplace`, `pms-ops`, `governance`) across Light and Dark themes (`[data-theme=\"dark\"]`).",
+      "Calm editorial Indochine hospitality (`Lora` display + Indochine Jade) for guests; crisp operational scannability (`Plus Jakarta Sans` + Reception Emerald) for staff.",
+      "Flat-at-rest surface layering on Porcelain Mist and crisp card borders, elevating with structural shadows only on hover, modals, and search surfaces.",
+      "Tactile, accessible controls (`>= 44px` touch targets, `tabular-nums` Vietnamese numerals, `2px` focus-visible rings)."
+    ],
+    "rules": [
+      {
+        "name": "The Shell Boundary Rule",
+        "body": "Never leak `#4338CA` indigo/purple onto guest views, and never dilute `#0F766E` marketplace warmth or `#059669` PMS clarity across shells.",
+        "section": "colors"
+      },
+      {
+        "name": "The Vietnamese Tabular Rule",
+        "body": "Apply `.tabular-nums` / `.num-tabular` on `Be Vietnam Pro` (`font-variant-numeric: tabular-nums lining-nums`, `tnum` + `lnum` + `zero`) for all VND prices, hold countdown timers, and table metrics; reserve `JetBrains Mono` for booking codes and PINs.",
+        "section": "typography"
+      },
+      {
+        "name": "The Flat-at-Rest Rule",
+        "body": "Rest static cards via tonal layering and `1px` hairline borders; deploy elevated shadows solely on hover, floating search bars, popovers, and modals.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** isolate shell accents strictly (`#0F766E` for `marketplace`, `#059669` for `pms-ops`, `#1E3A5F` / `#4338CA` for `governance`).",
+      "**Do** enforce `>= 44px` touch targets (`--touch-min`) and `2px` `:focus-visible` rings down to `360px` viewports.",
+      "**Do** apply `tabular-nums` on `Be Vietnam Pro` for every VND price, countdown timer, and numeric column.",
+      "**Do** rest static cards via `#F8FAFC` / `#FFFFFF` tonal layering and `1px` borders, reserving `--shadow-luxury` / `--shadow-floating` for hover, modals, and search.",
+      "**Do** reuse `app-brand-logo`, `app-page-header`, `app-stat-card`, `app-status-badge`, `app-pagination`, `app-empty-state`, and `app-form-field`."
+    ],
+    "donts": [
+      "**Don't** leak `#4338CA` indigo/purple accents onto guest-facing `LuxeStay` marketplace surfaces.",
+      "**Don't** expose internal B2B jargon (`PMS`, `SaaS`, `Multi-tenant`, `Cloud`) on guest-facing views.",
+      "**Don't** add noisy discount badges, redundant pill eyebrows above headings, or fabricated social proof/reviews.",
+      "**Don't** omit `tabular-nums` on dynamic pricing/timers or shrink interactive controls below `44px`.",
+      "**Don't** sacrifice WCAG AA contrast when switching shells into `[data-theme=\"dark\"]`."
+    ]
+  }
+}
