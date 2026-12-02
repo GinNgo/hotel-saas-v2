@@ -137,10 +137,10 @@ GPT-6 Astra.
 
 ### Ô 5. Phần sinh viên đã sửa và kiểm chứng
 
-- Em đối chiếu lại các đề xuất của AI với mã nguồn tại mốc `369537f` để xác định những nội dung cần tiếp tục hoàn thiện.
-- Em điều chỉnh đặc tả kiểm thử thanh toán theo quy trình VietQR và SePay, thay thế các trường hợp không còn phù hợp với nghiệp vụ hiện tại.
-- Em rà soát lại quyền của từng vai trò để chuẩn bị ma trận kiểm thử phân quyền, đồng thời xác định các trường hợp cần kiểm tra đối với tài khoản buồng phòng.
-- Đối với phân hệ quản lý khách hàng, em xác định cần sử dụng thông tin định danh phù hợp để hạn chế bỏ sót hoặc gộp nhầm khách hàng. Em ưu tiên phương án không làm thay đổi cấu trúc cơ sở dữ liệu hiện tại.
+- Em kiểm tra lại các đề xuất của AI dựa trên mã nguồn tại commit `369537f` để xác định những chức năng còn thiếu hoặc cần điều chỉnh.
+- Đối với phần kiểm thử thanh toán, em cập nhật các kịch bản theo quy trình VietQR và SePay, đồng thời loại bỏ những trường hợp không còn phù hợp với nghiệp vụ hiện tại.
+- Về phân quyền, em rà soát quyền truy cập của từng vai trò để chuẩn bị ma trận kiểm thử, trong đó chú trọng các trường hợp liên quan đến quyền truy cập của nhân viên buồng phòng.
+- Đối với phân hệ quản lý khách hàng, em tìm hiểu cách xác định danh tính khách hàng nhằm tránh bỏ sót khách không có số điện thoại hoặc gộp nhầm những khách hàng trùng tên. Em ưu tiên lựa chọn phương án phù hợp với cấu trúc cơ sở dữ liệu hiện tại.
 
 Trong Tuần 07, em tập trung vào việc rà soát mã nguồn và xác định những nội dung cần triển khai. Các chức năng và bài kiểm thử chưa được hoàn thành đầy đủ trong thời gian báo cáo.
 
