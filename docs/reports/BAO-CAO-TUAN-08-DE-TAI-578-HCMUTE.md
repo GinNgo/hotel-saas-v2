@@ -28,13 +28,13 @@ Trong Tuần 07, bạn Tân chủ yếu thực hiện việc rà soát mã ngu�
 
 Sang Tuần 08, bạn Tân đã triển khai các hạng mục được phân công, gồm kiểm thử Playwright E2E, thông báo SignalR cho phân hệ buồng phòng, ma trận kiểm thử phân quyền và hoàn thiện phân hệ quản lý khách hàng.
 
-Các thay đổi được ghi nhận trên tài khoản GitHub cá nhân `trantrongtan096` như sau:
+Minh chứng công việc cá nhân của Tân và quá trình tích hợp vào nhánh chung được ghi nhận như sau:
 
-| Commit | Thời gian | Nội dung thực hiện |
-| :--- | :---: | :--- |
-| [dea8bb8](https://github.com/GinNgo/hotel-saas-v2/commit/dea8bb8) | 26/11/2026 | Triển khai các chức năng và bài kiểm thử Playwright E2E, Housekeeping SignalR, RBAC và Guest CRM trên nhánh cá nhân. |
-| [965439e](https://github.com/GinNgo/hotel-saas-v2/commit/965439e) | 29/11/2026 | Hoàn thiện các chức năng Tuần 08, sửa lỗi tích hợp, bổ sung kiểm thử và báo cáo cá nhân cùng 24 ảnh minh chứng. |
-| [62dbd29](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29) | 30/11/2026 | Nhóm trưởng tích hợp phần công việc Tuần 08 của Tân vào nhánh `develop`. |
+| Commit | Thời gian | Tác giả | Nội dung thực hiện |
+| :--- | :---: | :--- | :--- |
+| [dea8bb8](https://github.com/GinNgo/hotel-saas-v2/commit/dea8bb8) | 26/11/2026 | Trần Trọng Tân | Triển khai Playwright E2E, Housekeeping SignalR, RBAC và Guest CRM trên nhánh cá nhân. |
+| [965439e](https://github.com/GinNgo/hotel-saas-v2/commit/965439e) | 29/11/2026 | Trần Trọng Tân | Hoàn thiện các chức năng Tuần 08, sửa lỗi tích hợp, bổ sung kiểm thử và báo cáo cá nhân cùng 24 ảnh minh chứng. |
+| [62dbd29](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29) | 30/11/2026 | Ngô Võ Tuấn An | Tích hợp phần công việc Tuần 08 của Tân vào nhánh `develop`, giữ nguyên lịch sử commit gốc. |
 
 Commit `965439e` được thực hiện trên nhánh `feature/tan-week8-playwright-housekeeping-crm`, gồm 59 file thay đổi liên quan đến mã nguồn, kiểm thử, báo cáo và minh chứng giao diện.
 
@@ -74,8 +74,6 @@ Số liệu trên chỉ phản ánh các commit nằm trong lịch sử của nh
 Đối với những công việc được tích hợp từ nhánh cá nhân, nhóm trưởng thực hiện rà soát và hợp nhất mã nguồn, đồng thời giữ nguyên thông tin tác giả của các commit gốc.
 
 Riêng hạng mục `GAP-05` về hóa đơn và báo cáo ban đầu được phân công cho Nguyên. Tuy nhiên, để bảo đảm tiến độ tích hợp trong Tuần 08, An đã trực tiếp triển khai phần công việc này tại commit [97a0bbd](https://github.com/GinNgo/hotel-saas-v2/commit/97a0bbd). Nhóm ghi nhận phần triển khai này theo đúng tác giả trên GitHub.
-
-Trong Tuần 08, các thành viên đã sử dụng tài khoản GitHub cá nhân để ghi nhận phần công việc được phân công. Khi tích hợp mã nguồn, nhóm trưởng giữ nguyên lịch sử commit gốc của từng thành viên.
 
 Tại mốc chốt báo cáo Tuần 08, chưa ghi nhận commit sử dụng `Co-authored-by`. Nhóm tiếp tục thực hiện quy trình quản lý mã nguồn đã thống nhất từ Tuần 07 và bổ sung thông tin đồng tác giả đối với những công việc có nhiều thành viên cùng đóng góp hoặc được commit thay.
 
@@ -149,10 +147,9 @@ Kịch bản được chia thành ba mức tải:
 | Stress | Tăng từ 10 đến 100 VUs |
 
 Trong quá trình xây dựng kịch bản, em bổ sung cơ chế thống kê riêng các phản hồi HTTP 429 do hệ thống giới hạn tần suất gửi yêu cầu. Những phản hồi này không được tính chung với lỗi máy chủ, đồng thời thời gian phản hồi được đo trên các yêu cầu HTTP 200.
+thử.
 
-Em cũng tích hợp kịch bản mới vào hai file `run-load-tests.sh` và `run-load-tests.ps1` để thuận tiện khi thực hiện kiểm thử.
-
-Kết quả kiểm tra cú pháp bằng `node --check` và `bash -n` đều thành công theo kết quả ghi nhận trong báo cáo cá nhân.
+Em kiểm tra cú pháp của `public-search.k6.js` bằng `node --check` và kiểm tra `run-load-tests.ps1` bằng PowerShell, kết quả không phát hiện lỗi cú pháp. An hỗ trợ kiểm tra bổ sung file `run-load-tests.sh` bằng lệnh `bash -n`.
 
 **Minh chứng:** [Commit 1380283](https://github.com/GinNgo/hotel-saas-v2/commit/1380283).
 
@@ -166,9 +163,9 @@ Việc kiểm tra kết quả xuất hóa đơn PDF, mã QR, gửi hóa đơn qu
 
 #### Công việc chuyển tiếp
 
-Trong Tuần 08, em đã hoàn thành việc xây dựng kịch bản kiểm thử tải tìm kiếm phòng nhưng chưa thực hiện đầy đủ các mức tải load và stress trên VPS Staging.
+Trong Tuần 08, em đã xây dựng kịch bản kiểm thử tải tìm kiếm phòng và kiểm tra cú pháp, nhưng chưa thực hiện kiểm thử tải thực tế trên Local hoặc Staging.
 
-Em sẽ tiếp tục điều chỉnh cách đọc header `x-total-count`, thực hiện kiểm thử tải trên Staging và đối chiếu kết quả hoạt động của phân hệ hóa đơn trong Tuần 09.
+Trong Tuần 09, em sẽ điều chỉnh cách đọc header `x-total-count`, thực hiện kiểm thử smoke trên Local trước khi chạy load và stress trên Staging, đồng thời đối chiếu kết quả hoạt động của phân hệ hóa đơn. 09.
 
 **Minh chứng:**
 
@@ -245,7 +242,7 @@ Hiện tại, việc quản lý thông tin khách hàng vẫn dựa trên dữ l
 
 #### Kết quả kiểm thử và tích hợp mã nguồn cá nhân
 
-Sau khi hoàn thành các nhiệm vụ trên, em thực hiện kiểm thử lại trên môi trường Local và ghi nhận kết quả trong báo cáo cá nhân.
+Sau khi hoàn thành các nhiệm vụ được giao, em thực hiện kiểm thử trên môi trường Local và kiểm tra bổ sung các luồng công khai trên Staging. Kết quả được ghi nhận trong báo cáo cá nhân như sau:
 
 | Hạng mục | Kết quả ghi nhận |
 | :--- | :--- |
@@ -280,7 +277,7 @@ Ngày 30/11/2026, phần mã nguồn được nhóm trưởng tích hợp vào n
 
 Sau khi tích hợp phần công việc của các thành viên, nhóm thực hiện kiểm thử tự động trên GitHub Actions để kiểm tra hoạt động của toàn bộ hệ thống.
 
-Kết quả được ghi nhận tại commit `680ce83` ngày 30/11/2026 như sau:
+Kết quả kiểm thử tự động của nhóm tại commit `680ce83` ngày 30/11/2026 và các kết quả kiểm thử cá nhân được tổng hợp như sau:
 
 | Hạng mục | Mốc mã nguồn | Kết quả | Minh chứng |
 | :--- | :--- | :--- | :--- |
@@ -288,7 +285,7 @@ Kết quả được ghi nhận tại commit `680ce83` ngày 30/11/2026 như sau
 | Frontend | `680ce83` | Build thành công, 849/849 bài kiểm thử trên 71 file. | [CI Run 46431228415](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46431228415) |
 | RBAC HTTP E2E | `965439e` | 114/114 tổ hợp phân quyền, 15/15 bài kiểm thử RBAC thành công theo báo cáo cá nhân. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
 | Playwright Local | `965439e` | 12/12 kịch bản thành công theo kết quả kiểm thử cá nhân. | [Ảnh kết quả Playwright](evidence/week8/TEST-02-playwright-final-summary.png) |
-| Playwright Staging | `965439e` | 3/3 kịch bản công khai thành công theo báo cáo cá nhân. Các luồng có xác thực chưa được kiểm thử đầy đủ. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
+| Playwright Staging | Kịch bản kiểm thử tại `965439e` | 3/3 kịch bản công khai thành công theo báo cáo cá nhân. Các luồng yêu cầu xác thực hoặc thay đổi dữ liệu chưa được kiểm thử. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
 | k6 Public Search | `1380283` | Kiểm tra cú pháp thành công, chưa thực hiện đầy đủ kiểm thử tải trên Staging. | [Báo cáo cá nhân của Nguyên](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
 
 Nhóm phân biệt kết quả kiểm thử trên nhánh cá nhân với kết quả kiểm thử sau khi tích hợp mã nguồn để tránh nhầm lẫn về số lượng bài kiểm thử.
@@ -307,7 +304,9 @@ Sự thay đổi về số lượng bài kiểm thử phản ánh các nội dun
 
 ### 3.3. Kết quả triển khai trên VPS
 
-Ngày 30/11/2026, nhóm tích hợp PR #44 vào nhánh `main` tại commit `a1b1d8d` và thực hiện triển khai lên VPS thông qua GitHub Actions.
+Ngày 30/11/2026, nhóm tích hợp PR #44 vào nhánh `main` tại commit `a1b1d8d` và thực hiện triển khai lên VPS thông qua GitHub Actions
+
+Mốc triển khai trên VPS là `main @ a1b1d8d`, trong khi kết quả kiểm thử tự động cuối Tuần 08 được ghi nhận tại `develop @ 680ce83`. Nhóm trình bày riêng hai mốc này để phân biệt phiên bản đang triển khai với phiên bản mã nguồn được kiểm thử trên CI.
 
 Kết quả triển khai được ghi nhận thành công tại CD Run `46390407914`.
 
@@ -383,7 +382,6 @@ Qua quá trình triển khai và kiểm thử trong Tuần 08, nhóm xác địn
 - Kiểm tra lại chức năng xuất hóa đơn PDF, gửi hóa đơn qua email và đối soát thanh toán VietQR.
 - Bổ sung tài khoản và dữ liệu kiểm thử phù hợp để thực hiện các kịch bản Playwright có xác thực trên Staging.
 - Hoàn thiện cơ chế quản lý thông tin khách hàng độc lập với dữ liệu đặt phòng.
-- Tiếp tục thực hiện quy trình commit cá nhân và ghi nhận đồng tác giả khi nhiều thành viên cùng đóng góp.
 
 ### 5.2. Kế hoạch thực hiện Tuần 09
 
@@ -404,14 +402,10 @@ Chi tiết kế hoạch được trình bày tại:
 
 ## 6. Tổng kết
 
-Trong Tuần 08, nhóm đã tiếp tục hoàn thiện các chức năng còn tồn đọng từ Tuần 07 và khắc phục những vấn đề phát sinh trong quá trình tích hợp mã nguồn.
+Trong Tuần 08, nhóm đã hoàn thiện các hạng mục về bảo mật đăng nhập, tích hợp Gemini, hóa đơn, kiểm thử Playwright E2E, SignalR buồng phòng, phân quyền và quản lý khách hàng.
 
-Các thành viên đã có commit mã nguồn bằng tài khoản GitHub cá nhân. Riêng phần công việc của Tân về Playwright E2E, SignalR buồng phòng, ma trận kiểm thử phân quyền và Guest CRM đã được triển khai trên nhánh cá nhân và tích hợp vào nhánh `develop`.
+Các thành viên thực hiện công việc bằng tài khoản GitHub cá nhân. Nhóm đã bổ sung minh chứng công việc của Tân, giải trình thông tin tác giả của ba commit đứng tên `AI Engineer` và đối chiếu kết quả kiểm thử theo từng mốc mã nguồn.
 
-Nhóm cũng bổ sung nội dung giải trình ba commit đứng tên `AI Engineer`, đối chiếu lại số liệu kiểm thử theo từng mốc mã nguồn và ghi nhận rõ các nội dung chưa hoàn thành.
+Kết quả CI tại mốc chốt Tuần 08 ghi nhận Backend đạt 994/994 và Frontend đạt 849/849 bài kiểm thử thành công. Nhóm cũng đã khắc phục cấu hình bảo mật trên VPS theo góp ý của giảng viên hướng dẫn.
 
-Kết quả kiểm thử tự động tại mốc chốt Tuần 08 ghi nhận Backend đạt 994/994 và Frontend đạt 849/849 bài kiểm thử thành công. Việc triển khai qua PR #44 cũng đã khắc phục vấn đề truy cập các đường dẫn nội bộ theo góp ý của giảng viên.
-
-Bên cạnh những kết quả đạt được, nhóm nhận thấy cần tiếp tục hoàn thiện việc kiểm thử trên Staging và thực hiện đầy đủ quy định ghi nhận đồng tác giả khi có nhiều thành viên cùng đóng góp vào một commit.
-
-Trong Tuần 09, nhóm sẽ tiếp tục thực hiện các nhiệm vụ theo kế hoạch, đồng thời duy trì quy trình quản lý mã nguồn và ghi nhận kết quả kiểm thử theo góp ý của giảng viên hướng dẫn.
+Trong Tuần 09, nhóm tiếp tục hoàn thiện các nội dung kiểm thử trên Staging và triển khai những chức năng còn lại theo kế hoạch.
