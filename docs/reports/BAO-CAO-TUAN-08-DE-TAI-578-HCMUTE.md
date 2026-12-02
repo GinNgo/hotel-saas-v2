@@ -147,7 +147,7 @@ Kịch bản được chia thành ba mức tải:
 | Stress | Tăng từ 10 đến 100 VUs |
 
 Trong quá trình xây dựng kịch bản, em bổ sung cơ chế thống kê riêng các phản hồi HTTP 429 do hệ thống giới hạn tần suất gửi yêu cầu. Những phản hồi này không được tính chung với lỗi máy chủ, đồng thời thời gian phản hồi được đo trên các yêu cầu HTTP 200.
-thử.
+Em cũng tích hợp kịch bản mới vào hai file `run-load-tests.sh` và `run-load-tests.ps1` để thuận tiện khi thực hiện kiểm thử.
 
 Em kiểm tra cú pháp của `public-search.k6.js` bằng `node --check` và kiểm tra `run-load-tests.ps1` bằng PowerShell, kết quả không phát hiện lỗi cú pháp. An hỗ trợ kiểm tra bổ sung file `run-load-tests.sh` bằng lệnh `bash -n`.
 
@@ -165,7 +165,7 @@ Việc kiểm tra kết quả xuất hóa đơn PDF, mã QR, gửi hóa đơn qu
 
 Trong Tuần 08, em đã xây dựng kịch bản kiểm thử tải tìm kiếm phòng và kiểm tra cú pháp, nhưng chưa thực hiện kiểm thử tải thực tế trên Local hoặc Staging.
 
-Trong Tuần 09, em sẽ điều chỉnh cách đọc header `x-total-count`, thực hiện kiểm thử smoke trên Local trước khi chạy load và stress trên Staging, đồng thời đối chiếu kết quả hoạt động của phân hệ hóa đơn. 09.
+Trong Tuần 09, em sẽ điều chỉnh cách đọc header `x-total-count`, thực hiện kiểm thử smoke trên Local trước khi chạy load và stress trên Staging, đồng thời đối chiếu kết quả hoạt động của phân hệ hóa đơn.
 
 **Minh chứng:**
 
@@ -255,7 +255,7 @@ Sau khi hoàn thành các nhiệm vụ được giao, em thực hiện kiểm th
 | Playwright Staging công khai | 3/3 PASS |
 | Minh chứng giao diện | 24 ảnh |
 
-Các kết quả trên thuộc đợt kiểm thử trên nhánh cá nhân, trước khi nhóm hoàn tất việc tích hợp và kiểm thử lại toàn bộ hệ thống.
+Các kết quả kiểm thử Local được ghi nhận trên nhánh cá nhân trước khi nhóm tích hợp mã nguồn. Riêng kết quả Playwright Staging chỉ phản ánh các luồng công khai trên phiên bản hệ thống đã được triển khai tại thời điểm kiểm tra.
 
 Em đã commit phần công việc tại `965439e` ngày 29/11/2026 trên nhánh `feature/tan-week8-playwright-housekeeping-crm`.
 
@@ -286,7 +286,7 @@ Kết quả kiểm thử tự động của nhóm tại commit `680ce83` ngày 3
 | RBAC HTTP E2E | `965439e` | 114/114 tổ hợp phân quyền, 15/15 bài kiểm thử RBAC thành công theo báo cáo cá nhân. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
 | Playwright Local | `965439e` | 12/12 kịch bản thành công theo kết quả kiểm thử cá nhân. | [Ảnh kết quả Playwright](evidence/week8/TEST-02-playwright-final-summary.png) |
 | Playwright Staging | Kịch bản kiểm thử tại `965439e` | 3/3 kịch bản công khai thành công theo báo cáo cá nhân. Các luồng yêu cầu xác thực hoặc thay đổi dữ liệu chưa được kiểm thử. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
-| k6 Public Search | `1380283` | Kiểm tra cú pháp thành công, chưa thực hiện đầy đủ kiểm thử tải trên Staging. | [Báo cáo cá nhân của Nguyên](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
+| k6 Public Search | `1380283` | Kiểm tra cú pháp thành công, chưa chạy kiểm thử tải thực tế trên Local hoặc Staging. | [Báo cáo cá nhân của Nguyên](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
 
 Nhóm phân biệt kết quả kiểm thử trên nhánh cá nhân với kết quả kiểm thử sau khi tích hợp mã nguồn để tránh nhầm lẫn về số lượng bài kiểm thử.
 
@@ -304,7 +304,7 @@ Sự thay đổi về số lượng bài kiểm thử phản ánh các nội dun
 
 ### 3.3. Kết quả triển khai trên VPS
 
-Ngày 30/11/2026, nhóm tích hợp PR #44 vào nhánh `main` tại commit `a1b1d8d` và thực hiện triển khai lên VPS thông qua GitHub Actions
+Ngày 30/11/2026, nhóm tích hợp PR #44 vào nhánh `main` tại commit `a1b1d8d` và thực hiện triển khai lên VPS thông qua GitHub Actions.
 
 Mốc triển khai trên VPS là `main @ a1b1d8d`, trong khi kết quả kiểm thử tự động cuối Tuần 08 được ghi nhận tại `develop @ 680ce83`. Nhóm trình bày riêng hai mốc này để phân biệt phiên bản đang triển khai với phiên bản mã nguồn được kiểm thử trên CI.
 
