@@ -34,9 +34,7 @@ Nhóm đã thống kê lại số lượng commit từ ngày 02/11/2026 đến n
 | Nguyễn Khôi Nguyên | 4 | 2 commit mã nguồn và 2 commit báo cáo. |
 | Trần Trọng Tân | 17 | 2 commit mã nguồn, kiểm thử và 15 commit tài liệu, báo cáo. |
 
-Số liệu trên bao gồm cả các lần cập nhật mã nguồn và tài liệu. Vì vậy, nhóm đối chiếu thêm nội dung thay đổi trong từng commit để làm rõ phần công việc của mỗi thành viên.
-
-Để làm rõ phần công việc của từng thành viên, nhóm đã đối chiếu các nhiệm vụ được phân công với những thay đổi trên GitHub.
+Số lượng commit trên bao gồm cả các lần cập nhật mã nguồn và tài liệu, chưa phản ánh đầy đủ khối lượng công việc của từng thành viên. Vì vậy, nhóm đã đối chiếu các nhiệm vụ được phân công với nội dung thay đổi trong từng commit để làm rõ những đóng góp thực tế.
 
 | Hạng mục | Thành viên phụ trách | Minh chứng GitHub | Nội dung thực hiện |
 | :--- | :--- | :--- | :--- |
@@ -50,7 +48,7 @@ Trong Tuần 06, bạn Tân đã thực hiện việc sửa lỗi và hoàn thi�
 
 Do commit này chưa nằm trong lịch sử nhánh `develop` tại thời điểm chốt báo cáo Tuần 07 nên không được tính vào bảng thống kê commit trên nhánh chung. Nhóm bổ sung minh chứng này để phản ánh đầy đủ phần công việc mà thành viên đã thực hiện trong Tuần 06.
 
-Qua góp ý của giảng viên hướng dẫn, nhóm nhận thấy việc quản lý mã nguồn và ghi nhận đóng góp của từng thành viên còn một số hạn chế. Vì vậy, nhóm đã thống nhất điều chỉnh quy trình làm việc từ Tuần 07 nhằm giúp việc theo dõi tiến độ và đánh giá kết quả thực hiện của từng thành viên được rõ ràng, chính xác hơn.
+Qua góp ý của giảng viên hướng dẫn, nhóm nhận thấy việc quản lý mã nguồn và ghi nhận đóng góp của từng thành viên còn một số hạn chế. Để việc theo dõi tiến độ và đánh giá kết quả thực hiện được rõ ràng hơn, từ Tuần 07, nhóm thống nhất thực hiện theo quy trình sau:
 
 Từ Tuần 07, nhóm thống nhất:
 
