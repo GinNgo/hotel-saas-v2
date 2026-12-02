@@ -75,14 +75,9 @@ Số liệu trên chỉ phản ánh các commit nằm trong lịch sử của nh
 
 Riêng hạng mục `GAP-05` về hóa đơn và báo cáo ban đầu được phân công cho Nguyên. Tuy nhiên, để bảo đảm tiến độ tích hợp trong Tuần 08, An đã trực tiếp triển khai phần công việc này tại commit [97a0bbd](https://github.com/GinNgo/hotel-saas-v2/commit/97a0bbd). Nhóm ghi nhận phần triển khai này theo đúng tác giả trên GitHub.
 
-Qua quá trình kiểm tra, nhóm nhận thấy việc sử dụng `Co-authored-by` vẫn chưa được thực hiện đầy đủ. Trong các commit được thống kê ở trên, chưa ghi nhận commit sử dụng thông tin đồng tác giả.
+Trong Tuần 08, các thành viên đã sử dụng tài khoản GitHub cá nhân để ghi nhận phần công việc được phân công. Khi tích hợp mã nguồn, nhóm trưởng giữ nguyên lịch sử commit gốc của từng thành viên.
 
-Từ góp ý của giảng viên, nhóm tiếp tục duy trì các quy định sau:
-
-- Mỗi thành viên sử dụng đúng thông tin tài khoản GitHub cá nhân khi commit mã nguồn.
-- Chủ động commit, push và tạo Pull Request cho phần công việc được phân công.
-- Khi có nhiều thành viên cùng đóng góp vào một commit hoặc thực hiện commit thay, bổ sung `Co-authored-by` để ghi nhận đúng phần đóng góp.
-- Nhóm trưởng rà soát và tích hợp mã nguồn, đồng thời bảo đảm lịch sử công việc của từng thành viên được thể hiện rõ ràng.
+Tại mốc chốt báo cáo Tuần 08, chưa ghi nhận commit sử dụng `Co-authored-by`. Nhóm tiếp tục thực hiện quy trình quản lý mã nguồn đã thống nhất từ Tuần 07 và bổ sung thông tin đồng tác giả đối với những công việc có nhiều thành viên cùng đóng góp hoặc được commit thay.
 
 ---
 
