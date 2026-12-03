@@ -258,7 +258,7 @@ interface TenantBrandFacet {
                       <span>Tất cả chuỗi</span>
                     </span>
                     @if (!hasPartialFacetCounts()) {
-                      <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ serverFacets() ? totalResultCount() : properties().length }}</span>
+                      <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ allBrandsFacetCount() }}</span>
                     }
                   </label>
                   @for (tenant of tenantBrandFacets(); track tenant.tenantId) {
@@ -1370,7 +1370,7 @@ export class ExploreSearchPageComponent implements OnInit {
       }
     }
     const withCounts = this.availablePropertyTypes.map((t) => ({ ...t, count: counts.get(t.value) ?? 0 }));
-    if (selected.length > 0 || (this.properties().length === 0 && !facets)) return withCounts;
+    if (!facets && (selected.length > 0 || this.properties().length === 0)) return withCounts;
     return withCounts.filter((t) => t.count > 0 || selected.includes(t.value));
   });
 
@@ -1461,6 +1461,14 @@ export class ExploreSearchPageComponent implements OnInit {
       }
     }
     return Array.from(map.values()).sort((a, b) => b.branchCount - a.branchCount);
+  });
+
+  readonly allBrandsFacetCount = computed<number>(() => {
+    const facets = this.tenantBrandFacets();
+    if (this.serverFacets() && facets.length > 0) {
+      return facets.reduce((sum, b) => sum + b.branchCount, 0);
+    }
+    return this.serverFacets() ? this.totalResultCount() : this.properties().length;
   });
 
   readonly filteredProperties = computed<PublicPropertyDto[]>(() => {
@@ -1740,8 +1748,10 @@ export class ExploreSearchPageComponent implements OnInit {
       .subscribe({
         next: ({ items, totalCount, facets, serverPaged }) => {
           this.isLoading.set(false);
-          const mapped: PublicPropertyDto[] = (items || [])
-            .filter((p) => !isSyntheticLoadTestListing(p))
+          const rawItems = items || [];
+          const cleanedItems = rawItems.filter((p) => !isSyntheticLoadTestListing(p));
+          const syntheticFilteredOut = rawItems.length - cleanedItems.length;
+          const mapped: PublicPropertyDto[] = cleanedItems
             .map((p) => {
             let price = p.dailyStartingPrice ?? p.startingPriceForSelectedMode ?? p.startingPrice ?? 0;
             if (filter.rentalType === 'Hourly') price = p.hourlyStartingPrice ?? price;
@@ -1772,7 +1782,7 @@ export class ExploreSearchPageComponent implements OnInit {
             };
           });
           this.usedServerPagination.set(serverPaged);
-          this.serverTotalCount.set(serverPaged ? totalCount : null);
+          this.serverTotalCount.set(serverPaged ? Math.max(mapped.length, totalCount - syntheticFilteredOut) : null);
           this.serverFacets.set(serverPaged ? (facets ?? null) : null);
           this.properties.set(mapped);
           this.generateDynamicChips(mapped);

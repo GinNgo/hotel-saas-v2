@@ -904,5 +904,74 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
         'Tấtcảchuỗi35'
       );
     });
+
+    it('keeps disjunctive All-Brands sum and filters 0-count server facets even when tenantSlug or propertyTypes is active', () => {
+      queryParamsSubject.next({ tenantSlug: 'brand-a', propertyTypes: 'Hotel' });
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(
+          of({
+            items: [{ ...sampleProperties[0], tenantId: 'brand-a', tenantSlug: 'brand-a', propertyType: 'Hotel' }],
+            totalCount: 20,
+            facets: {
+              propertyTypes: [
+                { propertyType: 'Hotel', count: 20 },
+                { propertyType: 'Villa', count: 5 },
+              ],
+              tenantBrands: [
+                { tenantId: 'brand-a', tenantBrandName: 'Brand A', tenantSlug: 'brand-a', branchCount: 25 },
+                { tenantId: 'brand-b', tenantBrandName: 'Brand B', tenantSlug: 'brand-b', branchCount: 10 },
+              ],
+            },
+          })
+        ),
+      });
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(comp.totalResultCount()).toBe(20);
+      expect(comp.allBrandsFacetCount()).toBe(35);
+      expect(el.querySelector('label[for="tenant-brand-all"]')?.textContent?.replace(/\s+/g, '')).toBe(
+        'Tấtcảchuỗi35'
+      );
+      expect(comp.tenantBrandFacets().map((b) => `${b.tenantId}:${b.branchCount}`)).toEqual([
+        'brand-a:25',
+        'brand-b:10',
+      ]);
+      expect(comp.visiblePropertyTypes().map((t) => `${t.value}:${t.count}`)).toEqual([
+        'Hotel:20',
+        'Villa:5',
+      ]);
+    });
+
+    it('decrements server totalResultCount when client strips a synthetic k6 fixture returned on the page', () => {
+      const k6Fixture: PublicPropertyDto = {
+        ...sampleProperties[0],
+        propertyId: 'prop-k6-leak',
+        name: 'K6 LoadTest Property 123',
+        slug: 'k6-loadtest-property-123',
+      };
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(
+          of({
+            items: [sampleProperties[0], k6Fixture],
+            totalCount: 12,
+            facets: {
+              propertyTypes: [{ propertyType: 'Hotel', count: 11 }],
+              tenantBrands: [{ tenantId: 't-1', tenantBrandName: 'Brand One', tenantSlug: 'brand-one', branchCount: 11 }],
+            },
+          })
+        ),
+      });
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      expect(comp.properties().length).toBe(1);
+      expect(comp.totalResultCount()).toBe(11);
+    });
   });
 });

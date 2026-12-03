@@ -1045,6 +1045,99 @@ public sealed class PublicMarketplaceDiscoveryTests
         Assert.Contains("\"tenantBrands\"", decodedJson);
     }
 
+    [Fact]
+    public async Task GetProperties_PagedResponse_ComputesDisjunctiveFacets_AndExcludesSyntheticK6FixturesFromBrandFacets()
+    {
+        var brandA = new Tenant { Id = Guid.NewGuid(), Name = "Grand Hotel Group", Slug = "grand-hotel", Status = TenantStatus.Active };
+        var brandB = new Tenant { Id = Guid.NewGuid(), Name = "Luxe Resort Collection", Slug = "luxe-resort", Status = TenantStatus.Active };
+        var k6Tenant = new Tenant { Id = Guid.NewGuid(), Name = "K6 LoadTest Chain 999", Slug = "k6-loadtest-chain-999", Status = TenantStatus.Active };
+
+        static Property MakeProp(Guid tenantId, string name, string code, string slug, PropertyType type) => new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = name,
+            Code = code,
+            Slug = slug,
+            Address = "10 Lê Lợi, TP. Hồ Chí Minh",
+            City = "TP. Hồ Chí Minh",
+            PropertyType = type,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true,
+            CheckInTime = new TimeOnly(14, 0),
+            CheckOutTime = new TimeOnly(12, 0),
+            MaxHourlyHours = 6
+        };
+
+        var props = new[]
+        {
+            MakeProp(brandA.Id, "Grand Alpha Hotel", "GAH", "grand-alpha-hotel", PropertyType.Hotel),
+            MakeProp(brandA.Id, "Grand Beta Villa", "GBV", "grand-beta-villa", PropertyType.Villa),
+            MakeProp(brandB.Id, "Luxe One Hotel", "LOH", "luxe-one-hotel", PropertyType.Hotel),
+            MakeProp(brandB.Id, "Luxe Two Hotel", "LTH", "luxe-two-hotel", PropertyType.Hotel),
+            MakeProp(brandB.Id, "Luxe Coast Resort", "LCR", "luxe-coast-resort", PropertyType.Resort),
+            MakeProp(k6Tenant.Id, "K6 LoadTest Hotel 999", "K6H", "k6-loadtest-hotel-999", PropertyType.Hotel)
+        };
+
+        var db = new MarketplaceFakeDbContext(props, tenants: new[] { brandA, brandB, k6Tenant });
+        var handler = new GetPublicPropertiesQueryHandler(db, LocationService);
+
+        // 1. Filtering by TenantSlug keeps disjunctive TenantBrands (both real brands, never synthetic k6)
+        //    and narrows PropertyTypes to types operated by the selected brand.
+        var byBrandResult = await handler.Handle(
+            new GetPublicPropertiesQuery(TenantSlug: "grand-hotel", Page: 1, PageSize: 10, OnlyPublished: true),
+            CancellationToken.None);
+        var byBrandPaged = Assert.IsType<PagedPropertyList>(byBrandResult);
+        Assert.Equal(2, byBrandPaged.TotalCount);
+        Assert.Equal(2, byBrandPaged.Count);
+        Assert.NotNull(byBrandPaged.Facets);
+        Assert.Equal(2, byBrandPaged.Facets!.PropertyTypes.Count);
+        Assert.Contains(byBrandPaged.Facets.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 1);
+        Assert.Contains(byBrandPaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        Assert.Equal(2, byBrandPaged.Facets.TenantBrands.Count);
+        Assert.Contains(byBrandPaged.Facets.TenantBrands, b => b.TenantId == brandB.Id && b.BranchCount == 3);
+        Assert.Contains(byBrandPaged.Facets.TenantBrands, b => b.TenantId == brandA.Id && b.BranchCount == 2);
+        Assert.DoesNotContain(byBrandPaged.Facets.TenantBrands, b => b.TenantId == k6Tenant.Id);
+
+        // 2. Filtering by PropertyTypes keeps disjunctive PropertyTypes (Hotel, Villa, Resort)
+        //    and narrows TenantBrands to brands having Hotel properties (excluding k6).
+        var byTypeResult = await handler.Handle(
+            new GetPublicPropertiesQuery(PropertyTypes: new[] { PropertyType.Hotel }, Page: 1, PageSize: 10, OnlyPublished: true),
+            CancellationToken.None);
+        var byTypePaged = Assert.IsType<PagedPropertyList>(byTypeResult);
+        Assert.Equal(3, byTypePaged.TotalCount);
+        Assert.NotNull(byTypePaged.Facets);
+        Assert.Equal(3, byTypePaged.Facets!.PropertyTypes.Count);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 3);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Resort" && f.Count == 1);
+        Assert.Equal(2, byTypePaged.Facets.TenantBrands.Count);
+        Assert.Contains(byTypePaged.Facets.TenantBrands, b => b.TenantId == brandB.Id && b.BranchCount == 2);
+        Assert.Contains(byTypePaged.Facets.TenantBrands, b => b.TenantId == brandA.Id && b.BranchCount == 1);
+        Assert.DoesNotContain(byTypePaged.Facets.TenantBrands, b => b.TenantId == k6Tenant.Id);
+
+        // 3. Incompatible TenantSlug + PropertyTypes returns empty page with TotalCount == 0,
+        //    yet still returns non-empty disjunctive facets for both dimensions.
+        var emptyComboResult = await handler.Handle(
+            new GetPublicPropertiesQuery(
+                TenantSlug: "grand-hotel",
+                PropertyTypes: new[] { PropertyType.Resort },
+                Page: 1,
+                PageSize: 10,
+                OnlyPublished: true),
+            CancellationToken.None);
+        var emptyComboPaged = Assert.IsType<PagedPropertyList>(emptyComboResult);
+        Assert.Empty(emptyComboPaged);
+        Assert.Equal(0, emptyComboPaged.TotalCount);
+        Assert.NotNull(emptyComboPaged.Facets);
+        Assert.Contains(emptyComboPaged.Facets!.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 1);
+        Assert.Contains(emptyComboPaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        var resortBrand = Assert.Single(emptyComboPaged.Facets.TenantBrands);
+        Assert.Equal(brandB.Id, resortBrand.TenantId);
+        Assert.Equal(1, resortBrand.BranchCount);
+    }
+
     private sealed class FacetReturningSender : ISender
     {
         private readonly object _response;

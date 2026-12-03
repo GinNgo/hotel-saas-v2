@@ -224,7 +224,7 @@ export function isSyntheticLoadTestListing(item: {
   }
 
   const names = [item.name, item.tenantBrandName].map((n) => (n ?? '').trim().toLowerCase());
-  return names.some((n) => n.startsWith('k6 signalr ') || n.startsWith('k6 vnpay '));
+  return names.some((n) => n.startsWith('k6 signalr ') || n.startsWith('k6 vnpay ') || n.startsWith('k6 loadtest '));
 }
 
 /**
