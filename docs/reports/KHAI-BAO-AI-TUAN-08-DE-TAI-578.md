@@ -27,7 +27,7 @@ Google Antigravity.
 
 ### Ô 2. Phiên bản/model
 
-Gemini của Google DeepMind (sử dụng thông qua Google Antigravity, chưa xác nhận phiên bản model cụ thể).
+Gemini 4 Neon.
 
 ### Ô 3. Prompt đã dùng
 
@@ -173,7 +173,7 @@ Google Antigravity.
 
 ### Ô 2. Phiên bản/model
 
-Gemini 4 Neon của Google DeepMind.
+Gemini 4 Neon.
 
 ### Ô 3. Prompt đã dùng
 
