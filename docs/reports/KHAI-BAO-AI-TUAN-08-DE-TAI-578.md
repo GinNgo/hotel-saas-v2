@@ -47,8 +47,6 @@ Gemini 4 Neon.
 - Tích hợp kết quả gợi ý phòng vào giao diện hỗ trợ khách hàng và chức năng tìm kiếm trên trang `/booking`.
 - Loại bỏ các thành phần AI giả lập trước đó và cập nhật tài liệu kỹ thuật.
 
-Gemini 2.5 Flash trong nội dung này là model được tích hợp vào sản phẩm, không phải thông tin xác nhận phiên bản model dùng để hỗ trợ lập trình trong Google Antigravity.
-
 **Prompt 3 – Hoàn thiện phân hệ hóa đơn và thanh toán**
 
 - Xây dựng `InvoicesController`, chức năng quản lý hóa đơn và tổng hợp công nợ theo tháng.
