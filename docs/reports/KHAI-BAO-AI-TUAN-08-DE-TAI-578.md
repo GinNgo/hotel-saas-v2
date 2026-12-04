@@ -114,7 +114,7 @@ Kiro.
 
 ### Ô 2. Phiên bản/model
 
-Claude của Anthropic (sử dụng thông qua Kiro, chưa xác nhận phiên bản model cụ thể).
+Claude Opus 5.5.
 
 ### Ô 3. Prompt đã dùng
 
