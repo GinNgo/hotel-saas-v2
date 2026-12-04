@@ -40,23 +40,7 @@ Commit `965439e` được thực hiện trên nhánh `feature/tan-week8-playwrig
 
 Sau khi tích hợp vào nhánh `develop`, lịch sử commit gốc của Tân vẫn được giữ nguyên. Nhờ đó, phần công việc cá nhân có thể được đối chiếu trực tiếp thông qua lịch sử GitHub.
 
-### 1.2. Bổ sung giải trình thông tin tác giả commit trong Tuần 05–06
-
-Trong quá trình đối chiếu lịch sử Git, nhóm ghi nhận ba commit ngày 04–05/11/2026 sử dụng tên tác giả `AI Engineer` do cấu hình Git trên máy của An chưa được chuẩn hóa.
-
-| Commit | Tên tác giả được ghi nhận trên Git |
-| :--- | :--- |
-| [57586f1](https://github.com/GinNgo/hotel-saas-v2/commit/57586f1) | AI Engineer |
-| [ec05c2b](https://github.com/GinNgo/hotel-saas-v2/commit/ec05c2b) | AI Engineer |
-| [55b6c2b](https://github.com/GinNgo/hotel-saas-v2/commit/55b6c2b) | AI Engineer |
-
-Theo nội dung giải trình của nhóm, ba commit trên thuộc phần công việc của An và đã được tính trong tổng số 71 commit của An trong giai đoạn từ ngày 02/11/2026 đến ngày 18/11/2026.
-
-Nhóm bổ sung nội dung này trực tiếp trong báo cáo để làm rõ thông tin tác giả và tránh nhầm lẫn khi đối chiếu lịch sử commit.
-
-Chi tiết được trình bày tại [GIAI-TRINH-GVHD-TUAN-6-VA-CHUAN-HOA-TUAN-7.md](GIAI-TRINH-GVHD-TUAN-6-VA-CHUAN-HOA-TUAN-7.md).
-
-### 1.3. Duy trì quy trình quản lý mã nguồn và ghi nhận đóng góp cá nhân
+### 1.2. Duy trì quy trình quản lý mã nguồn và ghi nhận đóng góp cá nhân
 
 Trong Tuần 08, các thành viên tiếp tục sử dụng tài khoản GitHub cá nhân để thực hiện và ghi nhận phần công việc được phân công.
 
@@ -404,7 +388,7 @@ Chi tiết kế hoạch được trình bày tại:
 
 Trong Tuần 08, nhóm đã hoàn thiện các hạng mục về bảo mật đăng nhập, tích hợp Gemini, hóa đơn, kiểm thử Playwright E2E, SignalR buồng phòng, phân quyền và quản lý khách hàng.
 
-Các thành viên thực hiện công việc bằng tài khoản GitHub cá nhân. Nhóm đã bổ sung minh chứng công việc của Tân, giải trình thông tin tác giả của ba commit đứng tên `AI Engineer` và đối chiếu kết quả kiểm thử theo từng mốc mã nguồn.
+Các thành viên thực hiện công việc bằng tài khoản GitHub cá nhân. Nhóm đã bổ sung minh chứng công việc của Tân và đối chiếu kết quả kiểm thử theo từng mốc mã nguồn.
 
 Kết quả CI tại mốc chốt Tuần 08 ghi nhận Backend đạt 994/994 và Frontend đạt 849/849 bài kiểm thử thành công. Nhóm cũng đã khắc phục cấu hình bảo mật trên VPS theo góp ý của giảng viên hướng dẫn.
 
