@@ -1256,6 +1256,70 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       // Assert
       expect(qpComponent.selectedPaymentMethod).toBe('VietQR');
     });
+
+    it('should display pre-hold authoritative deposit (including points adjustment), concrete cancellation policy, and corrected breakdown heading', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.stay.set({
+        rentalType: 'Daily',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-22',
+        checkInTime: '14:00',
+        durationHours: 2,
+        guests: 2
+      });
+      component.quote.set({
+        ...sampleQuote,
+        depositRequired: 450000,
+        depositRatePercent: 30,
+        freeCancellationHoursBeforeCheckIn: 24,
+        lateCancellationFeePercent: 30
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).not.toContain('Khoản phí mục vụ');
+      expect(compiled.textContent).toContain('Chi tiết giá & phụ phí');
+
+      const policyBox = compiled.querySelector('[data-testid="pre-hold-deposit-policy-box"]');
+      expect(policyBox).not.toBeNull();
+      expect(policyBox?.textContent).toContain('Đặt cọc giữ chỗ (30%)');
+      expect(policyBox?.textContent).toMatch(/450[.,]000/);
+      expect(policyBox?.textContent).toContain('Miễn phí hủy trước 24 giờ');
+      expect(policyBox?.textContent).toContain('30%');
+      expect(policyBox?.textContent).toContain('0đ');
+
+      // When loyalty points are redeemed, deposit scales cleanly with estimatedFinalTotal()
+      component.guestMemberships.set([{
+        tenantId: 'tenant-1',
+        tenantName: 'LuxeStay',
+        tier: 'Gold',
+        pointsBalance: 500,
+        lifetimePoints: 1000
+      } as any]);
+      component.useLoyaltyPoints.set(true);
+      component.pointsToRedeemInput.set(500); // 500 * 1000 = 500,000 VND discount -> final 1,000,000 VND -> 30% = 300,000 VND
+      fixture.detectChanges();
+      expect(component.effectiveDepositRequired()).toBe(300000);
+      expect(policyBox?.textContent).toMatch(/300[.,]000/);
+    });
+
+    it('should render prominent one-tap SePay VietQR CTA after hold creation', () => {
+      component.booking.set(sampleBookingDetail);
+      component.isExpired.set(false);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const postHoldCta = compiled.querySelector('[data-testid="post-hold-vietqr-cta"]');
+      expect(postHoldCta).not.toBeNull();
+      expect(postHoldCta?.textContent).toContain('SePay VietQR');
+      expect(postHoldCta?.textContent).toContain('Mở hướng dẫn VietQR');
+      expect(postHoldCta?.textContent).toMatch(/450[.,]000/);
+      const link = postHoldCta?.querySelector('a');
+      expect(link).not.toBeNull();
+      expect(link?.className).toContain('min-h-12');
+      expect(link?.textContent).toContain('Mở hướng dẫn VietQR');
+    });
   });
 });
 

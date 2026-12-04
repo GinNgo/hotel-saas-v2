@@ -91,7 +91,7 @@ describe('Marketplace guest header', () => {
     element.remove();
   });
 
-  it('preserves discovery, lookup and separate management login links', () => {
+  it('preserves B2C discovery and lookup links in mobile navigation without B2B partner jargon', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     fixture.componentInstance.menuOpen.set(true);
@@ -100,7 +100,9 @@ describe('Marketplace guest header', () => {
     for (const path of ['/booking/destinations', '/booking/brands', '/booking/deals', '/booking/lookup']) {
       expect(element.querySelector('#guest-navigation a[href="' + path + '"]')).not.toBeNull();
     }
-    expect(element.querySelector('#guest-navigation a[href*="portal=admin"]')).not.toBeNull();
+    expect(element.querySelector('#guest-navigation a[href*="portal=admin"]')).toBeNull();
+    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).toBeNull();
+    expect(element.querySelector('#guest-navigation')?.textContent).not.toContain('LuxeStay Cloud');
     element.querySelector<HTMLAnchorElement>('#guest-navigation a')!.click();
     expect(fixture.componentInstance.menuOpen()).toBe(false);
   });
@@ -138,8 +140,7 @@ describe('Marketplace guest header', () => {
       expect(link.className).toContain('whitespace-nowrap');
     }
 
-    const partnerLink = element.querySelector('header a[href="/auth/partner-register"]');
-    expect(partnerLink?.className).toContain('whitespace-nowrap');
+    expect(element.querySelector('header a[href="/auth/partner-register"]')).toBeNull();
 
     const authPill = element.querySelector('header a[href="/booking/profile"]');
     expect(authPill?.className).toContain('whitespace-nowrap');
@@ -167,8 +168,9 @@ describe('Marketplace guest header', () => {
 
     const utilityBar = element.querySelector('[data-testid="guest-utility-bar"]');
     expect(utilityBar?.className).toContain('flex-nowrap');
+    expect(utilityBar?.className).toContain('text-[var(--text-secondary)]');
     expect(utilityBar?.textContent).toContain('VN');
-    expect(utilityBar?.querySelector('a[href="/auth/partner-register"]')?.className).toContain('hidden sm:inline-flex');
+    expect(utilityBar?.querySelector('a[href="/auth/partner-register"]')).toBeNull();
 
     const mainBar = element.querySelector('[data-testid="guest-main-bar"]');
     expect(mainBar?.className).toContain('flex-nowrap');
@@ -188,14 +190,18 @@ describe('Marketplace guest header', () => {
     expect(toggle?.parentElement?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
   });
 
-  it('offers owner registration and theme switching inside the mobile menu', () => {
+  it('offers theme switching inside the mobile menu and keeps a single discreet partner link in the footer', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     fixture.componentInstance.menuOpen.set(true);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).not.toBeNull();
+    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).toBeNull();
     expect(element.querySelector('#guest-navigation [data-testid="menu-theme-toggle-btn"]')).not.toBeNull();
+
+    const footerPartnerLinks = Array.from(element.querySelectorAll('footer a[href="/auth/partner-register"]'));
+    expect(footerPartnerLinks.length).toBe(1);
+    expect(footerPartnerLinks[0].textContent?.trim()).toBe('Hợp tác khách sạn');
   });
 
   it('labels the icon-only account control with the signed-in guest name', () => {

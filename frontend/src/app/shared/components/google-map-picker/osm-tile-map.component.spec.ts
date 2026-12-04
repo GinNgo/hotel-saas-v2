@@ -132,14 +132,62 @@ describe('OsmTileMapComponent rendering', () => {
 
     const host = fixture.nativeElement as HTMLElement;
     const initialTiles = host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]');
-    expect(initialTiles.length).toBeGreaterThan(0);
+    expect(initialTiles.length).toBe(1);
+    expect(fixture.componentInstance.tileLayerState()).toBe('probing');
 
-    // Simulate transient DNS / rate-limit errors on every tile
+    // Simulate transient DNS / rate-limit error on probe tile -> immediate offline circuit-breaker
     initialTiles.forEach((img) => img.dispatchEvent(new Event('error')));
     fixture.detectChanges();
 
+    expect(fixture.componentInstance.tileLayerState()).toBe('offline');
     expect(host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]').length).toBe(0);
     expect(host.querySelector('[data-testid="osm-fallback-surface"]')).not.toBeNull();
     expect(host.querySelectorAll('[data-testid="map-pin-marker"]').length).toBe(1);
+
+    // Resizing / zooming while offline emits zero new external tile requests
+    fixture.componentInstance.zoomBy(1);
+    fixture.detectChanges();
+    expect(host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]').length).toBe(0);
+  });
+
+  it('expands from single probe tile to full viewport tile grid once probe loads', async () => {
+    await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(OsmTileMapComponent);
+    fixture.componentRef.setInput('markers', [SAIGON[0]]);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const probeTiles = host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]');
+    expect(probeTiles.length).toBe(1);
+    expect(fixture.componentInstance.tileLayerState()).toBe('probing');
+
+    probeTiles[0].dispatchEvent(new Event('load'));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.tileLayerState()).toBe('ready');
+    expect(host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]').length).toBe(
+      fixture.componentInstance.tiles().length
+    );
+    expect(fixture.componentInstance.tiles().length).toBeGreaterThan(1);
+  });
+
+  it('trips circuit-breaker to offline if probe tile times out without loading', async () => {
+    vi.useFakeTimers();
+    try {
+      await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
+      const fixture = TestBed.createComponent(OsmTileMapComponent);
+      fixture.componentRef.setInput('markers', [SAIGON[0]]);
+      fixture.detectChanges();
+      await Promise.resolve();
+
+      expect(fixture.componentInstance.tileLayerState()).toBe('probing');
+      vi.advanceTimersByTime(fixture.componentInstance.probeTimeoutMs + 50);
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.tileLayerState()).toBe('offline');
+      expect((fixture.nativeElement as HTMLElement).querySelectorAll('img[src^="https://tile.openstreetmap.org/"]').length).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

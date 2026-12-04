@@ -149,6 +149,13 @@ public sealed class PublicController : ControllerBase
         {
             var totalCount = result is PagedPropertyList paged ? paged.TotalCount : result.Count;
             HttpContext.Response.Headers["X-Total-Count"] = totalCount.ToString();
+            if (result is PagedPropertyList { Facets: not null } pagedWithFacets)
+            {
+                var facetJsonBytes = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(
+                    pagedWithFacets.Facets,
+                    new System.Text.Json.JsonSerializerOptions(System.Text.Json.JsonSerializerDefaults.Web));
+                HttpContext.Response.Headers["X-Property-Facets"] = Convert.ToBase64String(facetJsonBytes);
+            }
         }
         return Ok(result);
     }

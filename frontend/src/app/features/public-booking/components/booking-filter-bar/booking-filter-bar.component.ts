@@ -7,6 +7,7 @@ import {
   ElementRef,
   HostListener,
   inject,
+  Input,
   input,
   output,
   signal,
@@ -72,17 +73,23 @@ export interface RecentSearchItem {
   standalone: true,
   imports: [CommonModule, FormsModule, BookingDatePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    :host ::ng-deep app-booking-date-picker div.flex.items-center.justify-between.min-h-11 {
+      min-height: 1.125rem;
+      margin-bottom: 0.25rem;
+    }
+  `],
   template: `
     <section
-      class="bg-white rounded-2xl shadow-xl border border-slate-200/80 p-4 md:p-6 transition-all"
+      class="bg-[var(--surface-card)] rounded-2xl shadow-xl border border-[var(--border-subtle)] p-3 md:px-4 md:py-2.5 transition-all"
       aria-label="Bộ lọc tìm kiếm đặt phòng"
     >
       <!-- 1. TABS CHỌN HÌNH THỨC LƯU TRÚ (THEO NGÀY / THEO GIỜ / QUA ĐÊM) -->
       <div
-        class="flex flex-wrap items-center justify-between gap-3 pb-4 mb-4 border-b border-slate-100"
+        class="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-2 border-b border-[var(--border-subtle)]"
       >
         <div
-          class="grid grid-cols-3 sm:inline-flex gap-1 sm:gap-1.5 p-1 sm:p-1.5 bg-slate-100 rounded-xl w-full sm:w-auto"
+          class="grid grid-cols-3 sm:inline-flex gap-1 p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] rounded-xl w-full sm:w-auto"
           role="tablist"
         >
           @for (tab of rentalModeTabs; track tab.type) {
@@ -91,32 +98,33 @@ export interface RecentSearchItem {
               role="tab"
               [attr.aria-selected]="rentalType() === tab.type"
               (click)="selectRentalType(tab.type)"
-              class="min-h-11 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2.5 px-2 sm:px-4 py-2 sm:py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+              class="min-h-11 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
               [class.bg-[var(--brand-primary)]]="rentalType() === tab.type"
               [class.text-[var(--brand-primary-fg)]]="rentalType() === tab.type"
               [class.shadow-sm]="rentalType() === tab.type"
-              [class.text-slate-700]="rentalType() !== tab.type"
-              [class.hover:bg-white/70]="rentalType() !== tab.type"
+              [class.text-[var(--text-primary)]]="rentalType() !== tab.type"
+              [class.hover:bg-[var(--surface-card)]]="rentalType() !== tab.type"
             >
-              <i [class]="tab.icon + ' text-sm sm:text-base shrink-0'"></i>
-              <div class="text-left min-w-0">
-                  <div class="flex items-center gap-1.5">
+              <i [class]="tab.icon + ' text-sm sm:text-base shrink-0'" aria-hidden="true"></i>
+              <div class="text-left min-w-0 leading-tight">
+                <div class="flex items-center gap-1.5">
                   <span class="truncate">{{ tab.label }}</span>
                   @if (tab.badgeText) {
                     <span
-                      class="hidden md:inline-block text-[10px] uppercase px-1.5 py-0.5 rounded-full font-semibold"
+                      class="hidden md:inline-block text-[11px] leading-tight uppercase px-1.5 py-0.5 rounded-full font-semibold"
                       [ngClass]="rentalType() === tab.type
-                        ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]'
-                        : 'bg-slate-200 text-slate-700'"
+                        ? 'bg-black/20 dark:bg-black/15 text-white dark:text-[var(--brand-primary-fg)]'
+                        : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'"
                     >
                       {{ tab.badgeText }}
                     </span>
                   }
                 </div>
                 <p
-                  class="text-[11px] font-normal hidden md:block"
-                  [class.opacity-85]="rentalType() === tab.type"
-                  [class.text-slate-500]="rentalType() !== tab.type"
+                  class="text-[11px] leading-tight font-normal hidden md:block"
+                  [ngClass]="rentalType() === tab.type
+                    ? 'text-white/95 dark:text-[var(--brand-primary-fg)]'
+                    : 'text-[var(--text-secondary)]'"
                 >
                   {{ tab.subLabel }}
                 </p>
@@ -127,101 +135,107 @@ export interface RecentSearchItem {
 
         <!-- Tóm tắt khung giờ nhận - trả phòng tự động -->
         <div
-          class="flex items-center gap-2 text-xs md:text-sm bg-slate-100 text-slate-700 px-3.5 py-2 rounded-xl border border-slate-200"
+          class="flex items-center gap-2 text-xs md:text-sm bg-[var(--surface-subtle)] text-[var(--text-primary)] px-3 py-1.5 rounded-xl border border-[var(--border-subtle)]"
         >
-          <i class="pi pi-clock text-[var(--brand-primary)]"></i>
+          <i class="pi pi-clock text-[var(--brand-primary)]" aria-hidden="true"></i>
           <span class="tabular-nums">{{ computedStaySummary() }}</span>
         </div>
       </div>
 
       <!-- 2. LƯỚI INPUT TÌM KIẾM CHÍNH -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start">
-        <!-- Cột 1: Điểm đến / Địa danh / Khu du lịch / Tên cơ sở (3 cột) -->
-        <div #destinationGroup class="lg:col-span-3 relative flex flex-col">
-          <div class="flex items-center justify-between mb-1.5 min-h-11">
-            <label for="booking-destination" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 truncate">
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-start">
+        <!-- Cột 1: Điểm đến / Địa danh / Khu du lịch / Tên cơ sở (4 cột trên lg) -->
+        <div #destinationGroup class="sm:col-span-2 lg:col-span-4 relative flex flex-col">
+          <div class="flex items-center justify-between mb-1 min-h-[1.125rem]">
+            <label for="booking-destination" class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] truncate">
               Điểm đến
             </label>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="relative flex-1 min-w-0">
+              <i
+                class="pi pi-map-marker absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none"
+                aria-hidden="true"
+              ></i>
+              <input
+                id="booking-destination"
+                name="destinationKeyword"
+                type="text"
+                [ngModel]="destinationKeyword()"
+                (ngModelChange)="onDestinationInput($event)"
+                (focus)="showSuggestionsDropdown.set(true)"
+                (keydown)="onDestinationKeydown($event)"
+                role="combobox"
+                aria-label="Điểm đến, địa danh hoặc cơ sở"
+                aria-autocomplete="list"
+                [attr.aria-expanded]="showSuggestionsDropdown() && filteredSuggestions().length > 0"
+                [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
+                [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
+                placeholder="Tìm điểm đến, khách sạn..."
+                [class.pr-11]="!!destinationKeyword()"
+                [class.pr-3]="!destinationKeyword()"
+                class="w-full h-11 pl-10 rounded-xl border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-card)] placeholder:text-slate-500 dark:placeholder:text-slate-400 hover:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
+              />
+              @if (destinationKeyword()) {
+                <button
+                  type="button"
+                  (click)="clearDestination()"
+                  aria-label="Xóa địa điểm đã nhập"
+                  class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  title="Xóa địa điểm"
+                >
+                  <i class="pi pi-times-circle" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
             <button
               type="button"
               (click)="useCurrentLocation()"
-              class="min-h-11 px-2 text-xs text-[var(--brand-primary)] hover:underline font-medium inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+              class="min-h-11 h-11 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs text-[var(--brand-primary)] hover:underline font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0"
               title="Tìm cơ sở lưu trú gần vị trí của tôi"
             >
-              <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-map-marker'"></i>
+              <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-map-marker'" aria-hidden="true"></i>
               <span>{{ isLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
             </button>
-          </div>
-          <div class="relative">
-            <i
-              class="pi pi-map-marker absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none"
-            ></i>
-            <input
-              id="booking-destination"
-              type="text"
-              [ngModel]="destinationKeyword()"
-              (ngModelChange)="onDestinationInput($event)"
-              (focus)="showSuggestionsDropdown.set(true)"
-              (keydown)="onDestinationKeydown($event)"
-              role="combobox"
-              aria-label="Điểm đến, địa danh hoặc cơ sở"
-              aria-autocomplete="list"
-              [attr.aria-expanded]="showSuggestionsDropdown() && filteredSuggestions().length > 0"
-              [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
-              [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
-              placeholder="Thành phố, địa danh, khách sạn…"
-              class="w-full h-11 pl-10 pr-11 rounded-xl border border-slate-300 text-sm font-medium text-slate-800 bg-white hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
-            />
-            @if (destinationKeyword()) {
-              <button
-                type="button"
-                (click)="clearDestination()"
-                aria-label="Xóa địa điểm đã nhập"
-                class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-                title="Xóa địa điểm"
-              >
-                <i class="pi pi-times-circle"></i>
-              </button>
-            }
           </div>
 
           <!-- Dropdown Gợi ý Phân nhóm & Lịch sử tìm kiếm -->
           @if (showSuggestionsDropdown() && (filteredSuggestions().length > 0 || recentSearches().length > 0)) {
             <div
-              class="absolute z-40 left-0 right-0 mt-1.5 bg-white rounded-2xl shadow-2xl border border-slate-200 max-h-96 overflow-y-auto divide-y divide-slate-100"
+              class="absolute z-40 left-0 right-0 top-full mt-1.5 bg-[var(--surface-card)] rounded-2xl shadow-2xl border border-[var(--border-subtle)] max-h-96 overflow-y-auto divide-y divide-[var(--border-subtle)]"
             >
               <!-- 1. LỊCH SỬ TÌM KIẾM GẦN ĐÂY -->
               @if (!destinationKeyword().trim() && recentSearches().length > 0) {
-                <div class="px-3.5 py-1.5 bg-slate-50 flex items-center justify-between text-xs">
-                  <span class="font-bold flex items-center gap-1.5 text-slate-700">
-                    <i class="pi pi-history text-[var(--brand-primary)]"></i>
+                <div class="px-3.5 py-1.5 bg-[var(--surface-subtle)] flex items-center justify-between text-xs">
+                  <span class="font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
+                    <i class="pi pi-history text-[var(--brand-primary)]" aria-hidden="true"></i>
                     <span>Lịch sử tìm kiếm gần đây</span>
                   </span>
                   <button
                     type="button"
                     (click)="clearAllRecentSearches($event)"
-                    class="min-h-11 px-2 text-xs text-red-500 hover:text-red-700 hover:underline font-medium cursor-pointer"
+                    class="min-h-11 px-2 text-xs text-rose-700 dark:text-rose-300 hover:underline font-medium cursor-pointer"
                   >
                     Xóa tất cả
                   </button>
                 </div>
-                <div class="divide-y divide-slate-100 max-h-44 overflow-y-auto">
+                <div class="divide-y divide-[var(--border-subtle)] max-h-44 overflow-y-auto">
                   @for (recent of recentSearches(); track recent.id) {
-                    <div class="w-full px-2 py-1 hover:bg-teal-50/60 flex items-center justify-between gap-2 transition-colors group">
+                    <div class="w-full px-2 py-1 hover:bg-[var(--surface-subtle)] flex items-center justify-between gap-2 transition-colors group">
                       <button
                         type="button"
                         (click)="selectRecentSearch(recent)"
                         class="flex-1 min-w-0 min-h-11 px-2 py-1.5 text-left flex items-center gap-3 cursor-pointer rounded-lg"
                       >
-                        <span class="w-7 h-7 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 text-xs">
-                          <i class="pi pi-clock"></i>
+                        <span class="w-7 h-7 rounded-lg bg-[var(--surface-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0 text-xs">
+                          <i class="pi pi-clock" aria-hidden="true"></i>
                         </span>
                         <div class="truncate">
-                          <p class="text-sm font-medium text-slate-800 truncate group-hover:text-[var(--brand-primary)]">
+                          <p class="text-sm font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--brand-primary)]">
                             {{ recent.label || recent.keyword }}
                           </p>
                           @if (recent.provinceName) {
-                            <p class="text-xs text-slate-400 truncate">{{ recent.provinceName }}</p>
+                            <p class="text-xs text-[var(--text-secondary)] truncate">{{ recent.provinceName }}</p>
                           }
                         </div>
                       </button>
@@ -229,10 +243,10 @@ export interface RecentSearchItem {
                         type="button"
                         (click)="removeRecentSearch(recent, $event)"
                         aria-label="Xóa tìm kiếm gần đây"
-                        class="min-w-11 min-h-11 flex items-center justify-center text-slate-400 hover:text-red-500 rounded-lg transition-colors cursor-pointer shrink-0"
+                        class="min-w-11 min-h-11 flex items-center justify-center text-[var(--text-secondary)] hover:text-rose-600 dark:hover:text-rose-400 rounded-lg transition-colors cursor-pointer shrink-0"
                         title="Xóa mục này"
                       >
-                        <i class="pi pi-times text-xs"></i>
+                        <i class="pi pi-times text-xs" aria-hidden="true"></i>
                       </button>
                     </div>
                   }
@@ -242,13 +256,13 @@ export interface RecentSearchItem {
               <!-- 2. GỢI Ý ĐỊA DANH / KHU DU LỊCH / THÀNH PHỐ / CƠ SỞ -->
               @if (filteredSuggestions().length > 0) {
                 <div
-                  class="px-3.5 py-2 bg-slate-50 flex items-center justify-between text-xs text-slate-500"
+                  class="px-3.5 py-1 bg-[var(--surface-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]"
                 >
                   <span>{{ destinationKeyword().trim() ? 'Gợi ý tìm kiếm' : 'Điểm đến thịnh hành (34 tỉnh thành)' }}</span>
                   <button
                     type="button"
                     (click)="showSuggestionsDropdown.set(false)"
-                    class="text-[var(--brand-primary)] font-medium hover:underline"
+                    class="min-h-11 px-3 inline-flex items-center text-[var(--brand-primary)] font-semibold hover:underline cursor-pointer"
                   >
                     Đóng
                   </button>
@@ -261,23 +275,23 @@ export interface RecentSearchItem {
                     role="option"
                     tabindex="-1"
                     [attr.aria-selected]="activeSuggestion() === index"
-                    [class.bg-teal-50]="activeSuggestion() === index"
+                    [class.bg-[var(--surface-subtle)]]="activeSuggestion() === index"
                     type="button"
                     (click)="selectSuggestion(item)"
-                    class="w-full px-4 py-2.5 text-left hover:bg-teal-50/60 flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                    class="w-full px-4 py-2.5 text-left hover:bg-[var(--surface-subtle)] flex items-center justify-between gap-3 transition-colors cursor-pointer"
                   >
                     <div class="flex items-center gap-3 min-w-0">
                       <span
                         class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 text-sm"
                         [ngClass]="getSuggestionIconBadgeClass(item.type)"
                       >
-                        <i [class]="getSuggestionIcon(item.type)"></i>
+                        <i [class]="getSuggestionIcon(item.type)" aria-hidden="true"></i>
                       </span>
                       <div class="truncate">
-                        <p class="text-sm font-medium text-slate-800 truncate">
+                        <p class="text-sm font-medium text-[var(--text-primary)] truncate">
                           {{ item.name }}
                         </p>
-                        <p class="text-xs text-slate-500 truncate">
+                        <p class="text-xs text-[var(--text-secondary)] truncate">
                           {{ item.provinceName }}
                           @if (item.touristZoneName) {
                             <span> • {{ item.touristZoneName }}</span>
@@ -303,11 +317,11 @@ export interface RecentSearchItem {
               }
             </div>
           }
-          <p class="text-[11px] text-slate-400 mt-1 truncate h-4">Thành phố, địa danh hoặc tên cơ sở</p>
+          <p class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4">Thành phố, địa danh hoặc tên cơ sở</p>
         </div>
 
-        <!-- Cột 2: Bộ chọn Ngày / Giờ linh hoạt theo Chế độ Lưu trú (5 cột) -->
-        <div class="lg:col-span-5">
+        <!-- Cột 2: Bộ chọn Ngày / Giờ linh hoạt theo Chế độ Lưu trú (4 cột trên lg) -->
+        <div class="sm:col-span-2 lg:col-span-4">
           <app-booking-date-picker
             [rentalType]="rentalType()"
             [checkInDate]="checkInDate()"
@@ -321,117 +335,121 @@ export interface RecentSearchItem {
           />
         </div>
 
-        <!-- Cột 3: Số khách & Nút Tìm kiếm (4 cột) -->
-        <div class="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
-          <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
-              <label
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-500 truncate"
-              >
-                Số khách
-              </label>
-              <span class="text-[11px] text-slate-400 shrink-0">1 phòng</span>
-            </div>
-            <div class="flex items-center border border-slate-300 rounded-xl px-0.5 h-11 bg-white hover:border-slate-400 shadow-2xs transition-colors" role="group" aria-label="Số khách, một phòng">
-              <button
-                type="button"
-                (click)="adjustGuests(-1)"
-                [disabled]="guests() <= 1"
-                aria-label="Giảm số khách"
-                class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                -
-              </button>
-              <div class="flex-1 text-center text-xs font-semibold text-slate-800 whitespace-nowrap px-1 tabular-nums" aria-live="polite" aria-atomic="true">
-                {{ guests() }} khách
-              </div>
-              <button
-                type="button"
-                (click)="adjustGuests(1)"
-                [disabled]="guests() >= 20"
-                aria-label="Tăng số khách"
-                class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                +
-              </button>
-            </div>
-            <p class="text-[11px] text-slate-400 mt-1 truncate h-4">Mỗi lượt một phòng</p>
+        <!-- Cột 3: Số khách (2 cột trên lg) -->
+        <div class="sm:col-span-1 lg:col-span-2 flex flex-col">
+          <div class="flex items-center justify-between mb-1 min-h-[1.125rem]">
+            <label
+              for="booking-guests-value"
+              class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] truncate"
+            >
+              Số khách
+            </label>
+            <span class="text-xs text-[var(--text-secondary)] shrink-0">1 phòng</span>
           </div>
-
-          <div class="flex flex-col">
-            <div class="mb-1.5 min-h-11 invisible" aria-hidden="true">
-              <span class="block text-xs font-semibold uppercase">Tìm kiếm</span>
-            </div>
+          <div class="flex items-center border border-[var(--border-strong)] rounded-xl px-0.5 h-11 bg-[var(--surface-card)] hover:border-[var(--brand-primary)] shadow-2xs transition-colors" role="group" aria-label="Số khách, một phòng">
             <button
               type="button"
-              (click)="emitSearch()"
-              class="w-full h-11 px-4 bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-primary-fg)] font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+              (click)="adjustGuests(-1)"
+              [disabled]="guests() <= 1"
+              aria-label="Giảm số khách"
+              class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              <i class="pi pi-search"></i>
-              <span>Tìm phòng</span>
+              -
             </button>
-            <p class="mt-1 h-4" aria-hidden="true"></p>
+            <output id="booking-guests-value" class="flex-1 text-center text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap px-1 tabular-nums" aria-live="polite" aria-atomic="true">
+              {{ guests() }} khách
+            </output>
+            <button
+              type="button"
+              (click)="adjustGuests(1)"
+              [disabled]="guests() >= 20"
+              aria-label="Tăng số khách"
+              class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              +
+            </button>
           </div>
+          <p class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4">Mỗi lượt một phòng</p>
         </div>
-      </div>
 
-      @if (searchError()) { <p role="alert" class="mt-3 text-sm text-red-700">{{ searchError() }}</p> }
-      <p class="mt-3 text-xs text-slate-500">Kết quả khám phá cơ sở; phòng trống và báo giá theo lịch được kiểm tra tại trang chi tiết. Mỗi lượt đặt một phòng.</p>
-      <div
-        class="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2"
-      >
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-semibold text-slate-500 mr-1">
-            Loại hình cơ sở:
-          </span>
-
+        <!-- Cột 4: Nút Tìm kiếm (2 cột trên lg) -->
+        <div class="sm:col-span-1 lg:col-span-2 flex flex-col">
+          <div class="hidden sm:block mb-1 min-h-[1.125rem] invisible" aria-hidden="true">
+            <span class="block text-xs font-semibold uppercase">Tìm kiếm</span>
+          </div>
           <button
             type="button"
-            (click)="clearPropertyTypes()"
-            class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer"
-            [class.bg-slate-900]="selectedPropertyTypes().length === 0"
-            [class.text-white]="selectedPropertyTypes().length === 0"
-            [class.border-slate-900]="selectedPropertyTypes().length === 0"
-            [class.bg-white]="selectedPropertyTypes().length > 0"
-            [class.text-slate-600]="selectedPropertyTypes().length > 0"
-            [class.border-slate-300]="selectedPropertyTypes().length > 0"
+            (click)="emitSearch()"
+            class="w-full h-11 px-4 bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-primary-fg)] font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            Tất cả loại hình
+            <i class="pi pi-search" aria-hidden="true"></i>
+            <span>Tìm phòng</span>
           </button>
-
-          @for (chip of propertyTypeChips; track chip.type) {
-            <button
-              type="button"
-              (click)="togglePropertyType(chip.type)"
-              class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer"
-              [class.bg-[var(--brand-primary)]]="isPropertyTypeSelected(chip.type)"
-              [class.text-[var(--brand-primary-fg)]]="isPropertyTypeSelected(chip.type)"
-              [class.border-[var(--brand-primary)]]="isPropertyTypeSelected(chip.type)"
-              [class.bg-white]="!isPropertyTypeSelected(chip.type)"
-              [class.text-slate-700]="!isPropertyTypeSelected(chip.type)"
-              [class.border-slate-300]="!isPropertyTypeSelected(chip.type)"
-              [class.hover:border-[var(--brand-primary)]]="!isPropertyTypeSelected(chip.type)"
-            >
-              <i [class]="chip.icon"></i>
-              <span>{{ chip.label }}</span>
-            </button>
-          }
-        </div>
-
-        <!-- Gợi ý Địa danh Hot có thể bấm 1 chạm -->
-        <div class="flex flex-wrap items-center gap-1.5 text-xs">
-          <span class="text-slate-500">Địa danh phổ biến:</span>
-          @for (quickSpot of quickLandmarkPicks; track quickSpot.slug) {
-            <button
-              type="button"
-              (click)="selectQuickLandmark(quickSpot)"
-              class="min-h-11 inline-flex items-center text-[var(--brand-primary)] hover:underline font-medium px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 cursor-pointer"
-            >
-              #{{ quickSpot.name }}
-            </button>
-          }
+          <p class="hidden sm:block mt-1 h-4" aria-hidden="true"></p>
         </div>
       </div>
+
+      @if (searchError()) { <p role="alert" class="mt-2.5 text-sm text-rose-700 dark:text-rose-300">{{ searchError() }}</p> }
+
+      @if (showSecondaryChips) {
+        <p class="mt-3 text-xs text-[var(--text-secondary)]">Kết quả khám phá cơ sở; phòng trống và báo giá theo lịch được kiểm tra tại trang chi tiết. Mỗi lượt đặt một phòng.</p>
+        <div
+          data-testid="booking-filter-secondary-chips"
+          class="mt-3 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-[var(--text-secondary)] mr-1">
+              Loại hình cơ sở:
+            </span>
+
+            <button
+              type="button"
+              (click)="clearPropertyTypes()"
+              class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer"
+              [class.bg-[var(--text-primary)]]="selectedPropertyTypes().length === 0"
+              [class.text-[var(--surface-card)]]="selectedPropertyTypes().length === 0"
+              [class.border-[var(--text-primary)]]="selectedPropertyTypes().length === 0"
+              [class.bg-[var(--surface-card)]]="selectedPropertyTypes().length > 0"
+              [class.text-[var(--text-secondary)]]="selectedPropertyTypes().length > 0"
+              [class.border-[var(--border-strong)]]="selectedPropertyTypes().length > 0"
+            >
+              Tất cả loại hình
+            </button>
+
+            @for (chip of propertyTypeChips; track chip.type) {
+              <button
+                type="button"
+                (click)="togglePropertyType(chip.type)"
+                class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border flex items-center gap-1.5 transition-all cursor-pointer"
+                [class.bg-[var(--brand-primary)]]="isPropertyTypeSelected(chip.type)"
+                [class.text-[var(--brand-primary-fg)]]="isPropertyTypeSelected(chip.type)"
+                [class.border-[var(--brand-primary)]]="isPropertyTypeSelected(chip.type)"
+                [class.bg-[var(--surface-card)]]="!isPropertyTypeSelected(chip.type)"
+                [class.text-[var(--text-secondary)]]="!isPropertyTypeSelected(chip.type)"
+                [class.border-[var(--border-strong)]]="!isPropertyTypeSelected(chip.type)"
+                [class.hover:border-[var(--brand-primary)]]="!isPropertyTypeSelected(chip.type)"
+              >
+                <i [class]="chip.icon" aria-hidden="true"></i>
+                <span>{{ chip.label }}</span>
+              </button>
+            }
+          </div>
+
+          <!-- Gợi ý Địa danh Hot có thể bấm 1 chạm -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <span class="text-[var(--text-secondary)]">Địa danh phổ biến:</span>
+            @for (quickSpot of quickLandmarkPicks; track quickSpot.slug) {
+              <button
+                type="button"
+                (click)="selectQuickLandmark(quickSpot)"
+                class="min-h-11 inline-flex items-center text-[var(--brand-primary)] hover:underline font-medium px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] cursor-pointer"
+              >
+                #{{ quickSpot.name }}
+              </button>
+            }
+          </div>
+        </div>
+      }
     </section>
   `,
 })
@@ -485,6 +503,9 @@ export class BookingFilterBarComponent {
 
   /** Có tự động phát filterChange khi người dùng chuyển tab/chip hay chỉ phát draftFilterChange */
   readonly autoEmitOnToggle = input<boolean>(true);
+
+  /** Có hiển thị hàng chip loại hình cơ sở và địa danh phổ biến hay giữ thanh gọn */
+  @Input() showSecondaryChips = false;
 
   /** Output phát sự kiện mỗi khi người dùng bấm Tìm phòng hoặc đổi chế độ thuê (khi autoEmitOnToggle=true) */
   readonly filterChange = output<PublicBookingSearchFilter>();

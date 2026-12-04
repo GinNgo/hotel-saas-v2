@@ -54,16 +54,16 @@ import { RouterLink } from '@angular/router';
               [class]="textColorClass"
               class="font-black tracking-tight text-lg leading-tight uppercase font-display"
             >
-              Luxe<span class="text-amber-500">Stay</span>
+              Luxe<span [class]="stayAccentClass">Stay</span>
             </span>
             @if (showCloudBadge) {
-              <span class="px-1.5 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-widest bg-amber-400/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+              <span class="px-1.5 py-0.5 rounded text-[11px] font-extrabold uppercase tracking-widest bg-amber-400/15 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                 Cloud
               </span>
             }
           </div>
           @if (showTagline) {
-            <span [class]="taglineColorClass" class="text-[10px] font-semibold tracking-wider uppercase opacity-75">
+            <span [class]="taglineColorClass" class="text-[11px] font-semibold tracking-wider uppercase">
               {{ tagline }}
             </span>
           }
@@ -94,11 +94,19 @@ export class BrandLogoComponent {
     }
   }
 
+  get stayAccentClass(): string {
+    return this.variant === 'light'
+      ? 'text-amber-400'
+      : 'text-amber-700 dark:text-amber-400';
+  }
+
   get textColorClass(): string {
     return this.variant === 'light' ? 'text-white' : 'text-slate-900 dark:text-white';
   }
 
   get taglineColorClass(): string {
-    return this.variant === 'light' ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400';
+    return this.variant === 'light'
+      ? 'text-slate-300'
+      : 'text-[var(--text-secondary)] dark:text-slate-300';
   }
 }

@@ -4,78 +4,392 @@
 # BÁO CÁO TIẾN ĐỘ TUẦN 08 VÀ KHAI BÁO SỬ DỤNG AI
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)  
-**GVHD:** ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
+**GVHD:** Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)  
 **Thời gian báo cáo:** 25/11/2026 – 30/11/2026  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
-**Mốc chốt báo cáo Tuần 08:** `develop` [`680ce83`](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83), `main` [`a1b1d8d`](https://github.com/GinNgo/hotel-saas-v2/commit/a1b1d8d) ([PR #31](https://github.com/GinNgo/hotel-saas-v2/pull/31) – [PR #44](https://github.com/GinNgo/hotel-saas-v2/pull/44) đã merge hết, `0` PR mở)
+**Mốc chốt báo cáo Tuần 08:** `develop` [680ce83](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83), `main` [a1b1d8d](https://github.com/GinNgo/hotel-saas-v2/commit/a1b1d8d).
 
-| STT | Họ và tên | MSSV | GitHub | Nhánh Tuần 08 |
-| :---: | :--- | :--- | :--- | :--- |
-| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | `24TX810001` | [GinNgo](https://github.com/GinNgo) | `develop` / `main` ([PR #31](https://github.com/GinNgo/hotel-saas-v2/pull/31)–[#44](https://github.com/GinNgo/hotel-saas-v2/pull/44)) |
-| 2 | Nguyễn Khôi Nguyên | `24TX810011` | [khoinguyen1310](https://github.com/khoinguyen1310) | `feature/nguyen-week8-invoices-reports-k6` ([`1380283`](https://github.com/GinNgo/hotel-saas-v2/commit/1380283), [`680ce83`](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83)) |
-| 3 | Trần Trọng Tân | `24TX810025` | [trantrongtan096](https://github.com/trantrongtan096) | `feature/tan-week8-playwright-housekeeping-crm` ([`965439e`](https://github.com/GinNgo/hotel-saas-v2/commit/965439e) → [`62dbd29`](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29)) |
-
----
-
-## 1. Kết Quả Công Việc Tuần 08 (`25/11/2026 – 30/11/2026`)
-
-### 1.1. Ngô Võ Tuấn An (`24TX810001` — `GinNgo`)
-
-- **Ổn định hóa Staging VPS & Observability ([PR #31](https://github.com/GinNgo/hotel-saas-v2/pull/31)–[#40](https://github.com/GinNgo/hotel-saas-v2/pull/40), [#43](https://github.com/GinNgo/hotel-saas-v2/pull/43)–[#44](https://github.com/GinNgo/hotel-saas-v2/pull/44)):**
-  - Tự xoay khóa `JWT_SECRET_KEY` placeholder trên VPS và đồng bộ biến SePay/SMTP không làm ghi đè cấu hình thực tế (`deploy/vps-rolling-update.sh`).
-  - Vá lỗi Prometheus scrape 401 (`metrics_api_key`), bổ sung CMS observability & runtime HTTP payload logging masking; vá tự động `Permissions-Policy: geolocation=(self)` và khối **`handle @blocked_internal { respond 403 }`** để root `/metrics` và `/swagger*` trên VPS Staging trả đúng `HTTP 403` (`PR #44`, `4fe77be` → `main @ a1b1d8d`, CD run `46390407914`).
-- **Bảo mật `BR-SEC03`, Legal Config, Audit RBAC & CI CVE Gates ([`74b3ac9`](https://github.com/GinNgo/hotel-saas-v2/commit/74b3ac9), [`0d7ff14`](https://github.com/GinNgo/hotel-saas-v2/commit/0d7ff14), [`6c095f5`](https://github.com/GinNgo/hotel-saas-v2/commit/6c095f5), [PR #41](https://github.com/GinNgo/hotel-saas-v2/pull/41)):**
-  - Bổ sung `FailedLoginCount` / `LockoutEndUtc` vào `User` (migration `20261128191212_AddUserLockoutFields`), khóa tạm 15 phút sau 5 lần đăng nhập sai liên tiếp (`LoginCommandHandler`).
-  - Tạo `PlatformLegalOptions` cho `GetPrintableContractQueryHandler` (kèm unit test); gắn `[RequirePermission("AUDIT_LOGS", Read)]` lên `AuditLogsController`; gắn `canActivate: [authGuard]` cho `/booking/profile`; căn chỉnh RBAC sidebar theo JWT bitmask.
-  - Bổ sung quét CVE trong `.github/workflows/ci.yml` (`dotnet list --vulnerable`, `npm audit`) và thu hẹp `.gitleaks.toml` (gỡ allowlist rộng nguyên thư mục).
-- **Gemini AI 2.5 Flash 3-Stage Grounding & Dọn Proxy ([`bcffca1`](https://github.com/GinNgo/hotel-saas-v2/commit/bcffca1), [`a9777e6`](https://github.com/GinNgo/hotel-saas-v2/commit/a9777e6), [PR #41](https://github.com/GinNgo/hotel-saas-v2/pull/41)):**
-  - Xây dựng `GeminiOptions`, `IGeminiAiClient`, `GeminiAiClient` gọi REST v1beta `gemini-2.5-flash` qua header `x-goog-api-key`, `responseMimeType: "application/json"`, `thinkingBudget: 0`, PII scrubbing, prompt cap `500` ký tự, latest-turn priority và fallback an toàn `"rule-fallback"`.
-  - Grounding trực tiếp tồn phòng PostgreSQL (`Rooms - Reservations`) + `IPricingCalculator`, trả `RecommendedRooms[]` xác thực trên `ai-concierge-chat` và `AiSmartSearchBar` tại `/booking`. Xóa proxy AI giả ở cổng `3099` (`proxy.conf.js`), xóa stub `ai-chat-handler.js`, gộp `ai-concierge.service.ts` vào `ai.service.ts` và sửa metadata `docs/README.md`.
-- **Hỗ trợ hoàn thiện `GAP-05` & Nâng cấp SePay 2k / In Hóa đơn Modal + Gửi Email PDF (`97a0bbd`, `cd7bf3d`, `9cedb62`, `901942a`, [PR #42](https://github.com/GinNgo/hotel-saas-v2/pull/42)):**
-  - *(Minh bạch quyền tác giả theo yêu cầu GVHD):* Do tiến độ gấp khi nghiệm thu PR #42, **Tuấn An đã trực tiếp triển khai và commit `97a0bbd`** phần `GAP-05` (`InvoicesController`, `Application/Invoices/**`, SQL `GroupBy` trong `GetRevenueSummaryQueryHandler`, `GET /api/reports/ai-summary`, `InvoiceLedgerComponent`), cùng các nâng cấp:
-    - Cấu hình `Payment:Sepay:OverrideAmountVnd` (`2.000 ₫` tại Dev/Staging) để test chuyển khoản VietQR thật dễ dàng.
-    - Bổ sung `SendInvoiceEmailAsync` đính kèm PDF hóa đơn (`IEmailService`/`GmailSmtpEmailService`, `POST /api/invoices/send-email` + tự động gửi mail an toàn khi phát hành hóa đơn).
-    - Xây dựng Global A4 Print Preview Modal (`<app-invoice-print-modal>`, `InvoicePrintSheetComponent`, `InvoicePrintModalService` với `{ optional: true }`) trên 5 màn hình (`payments`, `reservations`, `rooms`, `invoice-ledger`, `guest-profile`).
-
-### 1.2. Nguyễn Khôi Nguyên (`24TX810011` — `khoinguyen1310`)
-
-- **Báo cáo cá nhân:** [`BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md`](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md) (commits riêng [`1380283`](https://github.com/GinNgo/hotel-saas-v2/commit/1380283) & [`680ce83`](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83) trên nhánh `feature/nguyen-week8-invoices-reports-k6`, đứng tên tác giả `KhoiNguyen` / `khoinguyen1310`).
-- **Xây dựng kịch bản tải Public OTA Search (`scripts/load-tests/public-search.k6.js` — `1380283`):**
-  - Mô phỏng khách tìm kiếm ngẫu nhiên 34 tỉnh/thành (`GET /api/locations/provinces`, `GET /api/public/properties` với ngày nhận/trả phòng, số khách, lọc giá `maxPrice`, `pageSize=12`) ở 3 tier `smoke` (5 VUs), `load` (10 → 50 VUs), `stress` (10 → 100 VUs).
-  - Xử lý riêng giới hạn rate-limit `"public-api"` (`120 req/60s/IP`): tách metric đếm `HTTP 429` (`public_search_rate_limited`), không tính `429` là lỗi server và chỉ đo latency trên phản hồi `200`. *(Ghi nhận kỹ thuật cần chỉnh ở Tuần 9: bổ sung check header chữ thường `x-total-count` khi chạy qua HTTP/2 Caddy HTTPS).*
-  - Tích hợp bước `[3/3]` vào `run-load-tests.sh` (đã kiểm `bash -n` exit `0`) và `run-load-tests.ps1`.
-- **Ghi nhận trung thực phần còn chuyển sang Tuần 09:** Nguyên ghi rõ `GAP-05` (`97a0bbd`) là commit do An thực hiện; `public-search.k6.js` đã kiểm tra cú pháp (`node --check`, `bash -n`) nhưng **chưa chạy thực tế `load`/`stress` lên Staging** và chưa lập biên bản đối soát PDF QR / Email PDF / VietQR `2.000 ₫` trên DB Staging (chuyển sang Tuần 09).
-
-### 1.3. Trần Trọng Tân (`24TX810025` — `trantrongtan096`)
-
-- **Báo cáo cá nhân:** [`BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md`](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) (commit riêng [`965439e`](https://github.com/GinNgo/hotel-saas-v2/commit/965439e) trên `feature/tan-week8-playwright-housekeeping-crm`, đã merge sạch `0` conflict vào `develop @ 62dbd29`, 59 files).
-- **Playwright E2E (`frontend/playwright.config.ts`, `core-flows.spec.ts`, `housekeeping-crm.spec.ts`):** Tự động hóa **12 luồng thật** không mock HTTP (bao gồm Flow 04 VietQR-only + SePay `HMAC-SHA256` `X-SePay-Signature` / `Apikey`, invalid JWT `401`, chặn chi trùng D23, 2-browser SignalR, Guest CRM), đạt **12/12 PASS (`54.5s`)** trên Local Stack và **3/3 `@public` PASS (`6.5s`)** trên Staging.
-- **Housekeeping SignalR Realtime & Permission-Gating (`housekeeping.page.ts`, `notification.service.ts`, `dashboard.page.ts`):** Lắng nghe trực tiếp `ReceiveHousekeepingAlert` và `ReceiveReservationStatusUpdated` kèm lọc `tenantId`/`propertyId`, chống trùng, reconnect sync, fallback polling 10s khi mất kết nối; đồng thời khắc phục triệt để lỗi P1 `HOUSEKEEPER` bị đẩy `/forbidden` khi gọi API ngoài quyền (`RESERVATIONS:Read`, `PAYMENTS:Read`, `ROOMS:Read`, `DASHBOARD:Read`, `AUDIT_LOGS:Read`).
-- **Ma trận RBAC HTTP E2E `19 × 6` & Fix Invoice SQL (`RbacPermissionMatrixE2ETests.cs`, `StaffController.cs`, `InvoiceLedgerScope.cs`):** Phủ đủ **19 / 19 `PermissionFunction` × 6 vai trò = 114/114 ô PASS** qua HTTP + PostgreSQL thật; đồng bộ `ROLES` vs `STAFF` trên `StaffController`; sửa lỗi EF Core 10 không dịch được positional record `InvoiceLedgerRow` sang SQL PostgreSQL (`HTTP 500` → `200 OK`).
-- **Guest CRM không đụng DB Migration (`GuestIdentity.cs`, `GetGuestDirectoryQuery.cs`, `UpdateGuestNotesCommand.cs`, `guests.page.ts`):** Hỗ trợ đầy đủ khách thiếu SĐT, lưu `IsVip` override & `IsBlacklisted` bền vững qua `ReservationSnapshot` JSON, kèm **24 ảnh minh chứng UI** tại `docs/reports/evidence/week8/`.
+| STT | Họ và tên | MSSV | GitHub |
+| :---: | :--- | :--- | :--- |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | `24TX810001` | [GinNgo](https://github.com/GinNgo) |
+| 2 | Nguyễn Khôi Nguyên | `24TX810011` | [khoinguyen1310](https://github.com/khoinguyen1310) |
+| 3 | Trần Trọng Tân | `24TX810025` | [trantrongtan096](https://github.com/trantrongtan096) |
 
 ---
 
-## 2. Tổng Hợp Kiểm Chứng & Triển Khai Tuần 08
+## 1. Kết quả thực hiện các yêu cầu của giảng viên hướng dẫn từ Tuần 07
 
-| Hạng mục kiểm chứng | Mốc Commit SHA | Kết quả thực tế | Bằng chứng |
-|---|---|---|---|
-| **Backend Build & Full Suite** | `develop @ 62dbd29` / `680ce83` | `0 Warning / 0 Error`; **994/994 PASS** *(1 Domain + 177 WebApi + 816 Application — 2 ca contention chạy tuần tự PASS 23s & 26s)* | Local Docker PostgreSQL 17 & CI PR #41–#44 |
-| **Frontend Build & Vitest** | `develop @ 62dbd29` / `680ce83` | `ng build` PASS (`83/83 OnPush`, `0 any`); **71/71 files, 849/849 tests PASS** | CI & Local Vitest `30/11/2026` |
-| **RBAC HTTP E2E Matrix** | `965439e` → `62dbd29` | **19/19 `PermissionFunction` × 6 vai trò = 114/114 ô PASS**; `RbacPermissionMatrixE2ETests` `15/15 PASS`; `CrossBranchSecurity` `7/7 PASS` | `RbacPermissionMatrixE2ETests.cs` |
-| **Playwright E2E** | `965439e` → `62dbd29` | Local Stack: **12/12 PASS (`54.5s`, 0 Fail)**; Staging `@public`: **3/3 PASS (`6.5s`)** | `TEST-02-playwright-final-summary.png` |
-| **k6 Public Search Syntax** | `1380283` / `680ce83` | `node --check public-search.k6.js` OK; `bash -n run-load-tests.sh` exit `0` | Chưa chạy tải thực tế (chuyển W9) |
-| **Production/Staging Live Deploy** | `main @ a1b1d8d` | [PR #44](https://github.com/GinNgo/hotel-saas-v2/pull/44) merged; CD [`46390407914`](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46390407914) SUCCESS; `/health` & `/health/ready` `200`; `/metrics` & `/swagger*` `403`; VietQR `2.000 ₫`; `<app-invoice-print-modal>` live | Kiểm chứng HTTP trực tiếp `30/11/2026` |
+Sau khi nhận được góp ý của giảng viên hướng dẫn đối với báo cáo Tuần 07, nhóm tiếp tục rà soát việc ghi nhận đóng góp của từng thành viên, bổ sung minh chứng công việc cá nhân và điều chỉnh quy trình quản lý mã nguồn.
+
+### 1.1. Bổ sung minh chứng công việc của Trần Trọng Tân
+
+Trong Tuần 07, bạn Tân chủ yếu thực hiện việc rà soát mã nguồn và chuẩn bị các nội dung kiểm thử nên chưa có commit mã nguồn trong thời gian chốt báo cáo.
+
+Sang Tuần 08, bạn Tân đã triển khai các hạng mục được phân công, gồm kiểm thử Playwright E2E, thông báo SignalR cho phân hệ buồng phòng, ma trận kiểm thử phân quyền và hoàn thiện phân hệ quản lý khách hàng.
+
+Minh chứng công việc cá nhân của Tân và quá trình tích hợp vào nhánh chung được ghi nhận như sau:
+
+| Commit | Thời gian | Tác giả | Nội dung thực hiện |
+| :--- | :---: | :--- | :--- |
+| [dea8bb8](https://github.com/GinNgo/hotel-saas-v2/commit/dea8bb8) | 26/11/2026 | Trần Trọng Tân | Triển khai Playwright E2E, Housekeeping SignalR, RBAC và Guest CRM trên nhánh cá nhân. |
+| [965439e](https://github.com/GinNgo/hotel-saas-v2/commit/965439e) | 29/11/2026 | Trần Trọng Tân | Hoàn thiện các chức năng Tuần 08, sửa lỗi tích hợp, bổ sung kiểm thử và báo cáo cá nhân cùng 24 ảnh minh chứng. |
+| [62dbd29](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29) | 30/11/2026 | Ngô Võ Tuấn An | Tích hợp phần công việc Tuần 08 của Tân vào nhánh `develop`, giữ nguyên lịch sử commit gốc. |
+
+Commit `965439e` được thực hiện trên nhánh `feature/tan-week8-playwright-housekeeping-crm`, gồm 59 file thay đổi liên quan đến mã nguồn, kiểm thử, báo cáo và minh chứng giao diện.
+
+Sau khi tích hợp vào nhánh `develop`, lịch sử commit gốc của Tân vẫn được giữ nguyên. Nhờ đó, phần công việc cá nhân có thể được đối chiếu trực tiếp thông qua lịch sử GitHub.
+
+### 1.2. Duy trì quy trình quản lý mã nguồn và ghi nhận đóng góp cá nhân
+
+Trong Tuần 08, các thành viên tiếp tục sử dụng tài khoản GitHub cá nhân để thực hiện và ghi nhận phần công việc được phân công.
+
+Nhóm thống kê các commit trong khoảng thời gian từ ngày 25/11/2026 đến ngày 30/11/2026 tại mốc `680ce83` trên nhánh `develop`, không tính các merge commit.
+
+| Thành viên | Số lượng commit | Nội dung chính |
+| :--- | :---: | :--- |
+| Ngô Võ Tuấn An | 30 | Bảo mật, hạ tầng, triển khai hệ thống, tích hợp AI, hóa đơn và báo cáo. |
+| Nguyễn Khôi Nguyên | 2 | Bổ sung kịch bản kiểm thử tải k6 và cập nhật báo cáo cá nhân. |
+| Trần Trọng Tân | 4 | Hoàn thiện các chức năng Tuần 08, kiểm thử và cập nhật tài liệu. |
+| **Tổng cộng** | **36** | Không bao gồm merge commit. |
+
+Số liệu trên chỉ phản ánh các commit nằm trong lịch sử của nhánh `develop` tại mốc chốt báo cáo, bao gồm cả commit mã nguồn và tài liệu.
+
+Đối với những công việc được tích hợp từ nhánh cá nhân, nhóm trưởng thực hiện rà soát và hợp nhất mã nguồn, đồng thời giữ nguyên thông tin tác giả của các commit gốc.
+
+Riêng hạng mục `GAP-05` về hóa đơn và báo cáo ban đầu được phân công cho Nguyên. Tuy nhiên, để bảo đảm tiến độ tích hợp trong Tuần 08, An đã trực tiếp triển khai phần công việc này tại commit [97a0bbd](https://github.com/GinNgo/hotel-saas-v2/commit/97a0bbd). Nhóm ghi nhận phần triển khai này theo đúng tác giả trên GitHub.
+
+Tại mốc chốt báo cáo Tuần 08, chưa ghi nhận commit sử dụng `Co-authored-by`. Nhóm tiếp tục thực hiện quy trình quản lý mã nguồn đã thống nhất từ Tuần 07 và bổ sung thông tin đồng tác giả đối với những công việc có nhiều thành viên cùng đóng góp hoặc được commit thay.
 
 ---
 
-## 3. Khai Báo Sử Dụng AI & Kế Hoạch Tuần 09
+## 2. Kết quả công việc Tuần 08 (25/11/2026 – 30/11/2026)
 
-Chi tiết 5 ô khai báo AI và danh mục prompt từng thành viên Tuần 08 lưu tại:
-- [`KHAI-BAO-AI-TUAN-08-DE-TAI-578.md`](KHAI-BAO-AI-TUAN-08-DE-TAI-578.md)
+Trong Tuần 08, nhóm tập trung hoàn thiện những nội dung còn tồn đọng từ Tuần 07, bao gồm bảo mật đăng nhập, tích hợp AI hỗ trợ tìm kiếm phòng, phân hệ hóa đơn, kiểm thử tải, Playwright E2E, thông báo thời gian thực và quản lý khách hàng.
 
-**Kế hoạch Tuần 09 đã chốt & ban hành** tại [`KE-HOACH-CHI-TIET-TUAN-9.md`](../team/KE-HOACH-CHI-TIET-TUAN-9.md) và [`GIAO-VIEC-VA-PROMPT-TUAN-9.txt`](../team/GIAO-VIEC-VA-PROMPT-TUAN-9.txt):
-- **Ngô Võ Tuấn An (Bước 0B + Bước 1):** Cấu hình `GEMINI_API_KEY` thật & ẩn dữ liệu test k6 cũ trên Staging; tạo 1 EF Migration duy nhất (`GuestProfile`, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog`); hoàn thiện song ngữ VI/EN (`core/i18n/`, `<app-language-switcher>`), CI Playwright gate, Dark/Light tokens & đồng bộ `docs/sdd/`.
-- **Nguyễn Khôi Nguyên:** Hoàn thiện `x-total-count` lowercase check và chạy thật k6 `load`/`stress` lên Staging + nghiệm thu PDF QR / Email PDF / VietQR `2.000 ₫`; nâng cấp biểu đồ `Chart.js` thật (`revenue-charts`), UI 1 chạm AI Dynamic Pricing ở `/rates`, kiểm toán WCAG 2.1 AA & `catalog-reports.{vi,en}.ts`.
-- **Trần Trọng Tân:** Xây dựng `CashierShiftsController` + UI đóng/mở ca thu ngân, chuyển Guest CRM lên bảng `GuestProfile` DB (CCCD/Passport), xây dựng `SmartLocksController` + UI SmartLock cấp phòng che `MaskedPin`, mở rộng +5 Playwright E2E Tuần 09 (gồm Modal Print + Email & Mobile `375px`) và `operations.{vi,en}.ts`.
+Bên cạnh các chức năng đã được triển khai, nhóm tiếp tục kiểm tra những lỗi phát sinh trong quá trình tích hợp và điều chỉnh các nội dung chưa phù hợp với yêu cầu nghiệp vụ.
+
+### 2.1. Ngô Võ Tuấn An (24TX810001)
+
+#### Khắc phục lỗi và ổn định môi trường Staging
+
+- Cập nhật cấu hình `JWT_SECRET_KEY` trên VPS, đồng thời điều chỉnh quy trình đồng bộ các biến môi trường SePay và SMTP để không ghi đè những giá trị đang được sử dụng.
+- Khắc phục lỗi HTTP 401 khi Prometheus thu thập dữ liệu giám sát, bổ sung cấu hình theo dõi hoạt động hệ thống và che thông tin nhạy cảm trong nhật ký HTTP.
+- Điều chỉnh cấu hình Caddy trong `deploy/vps-rolling-update.sh` để hỗ trợ quyền truy cập vị trí địa lý và chặn các đường dẫn nội bộ `/metrics` và `/swagger`.
+- Hoàn thành việc khắc phục cấu hình bảo mật qua PR #44. Kết quả triển khai ngày 30/11/2026 ghi nhận `/metrics` và `/swagger` trả về HTTP 403, trong khi `/health` và `/health/ready` vẫn trả về HTTP 200.
+
+**Minh chứng:** [PR #31](https://github.com/GinNgo/hotel-saas-v2/pull/31) đến [PR #40](https://github.com/GinNgo/hotel-saas-v2/pull/40), [PR #44](https://github.com/GinNgo/hotel-saas-v2/pull/44), [CD Run 46390407914](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46390407914).
+
+#### Hoàn thiện bảo mật đăng nhập và kiểm tra quyền truy cập
+
+- Bổ sung hai trường `FailedLoginCount` và `LockoutEndUtc` để theo dõi số lần đăng nhập sai. Tài khoản bị khóa tạm thời trong 15 phút sau 5 lần đăng nhập sai liên tiếp, đáp ứng yêu cầu nghiệp vụ `BR-SEC03`.
+- Bổ sung `PlatformLegalOptions` để quản lý thông tin pháp lý sử dụng trong hợp đồng và xây dựng các bài kiểm thử liên quan.
+- Hoàn thiện kiểm tra quyền truy cập đối với `AuditLogsController`, trang hồ sơ khách hàng và các chức năng hiển thị trên thanh điều hướng.
+- Bổ sung bước kiểm tra lỗ hổng thư viện trong quy trình CI bằng `dotnet list --vulnerable` và `npm audit`.
+- Rà soát lại cấu hình Gitleaks, thu hẹp phạm vi ngoại lệ nhằm hạn chế bỏ sót thông tin nhạy cảm trong mã nguồn.
+
+**Minh chứng:** [74b3ac9](https://github.com/GinNgo/hotel-saas-v2/commit/74b3ac9), [0d7ff14](https://github.com/GinNgo/hotel-saas-v2/commit/0d7ff14), [6c095f5](https://github.com/GinNgo/hotel-saas-v2/commit/6c095f5), [PR #41](https://github.com/GinNgo/hotel-saas-v2/pull/41).
+
+#### Tích hợp Gemini AI hỗ trợ tìm kiếm và gợi ý phòng
+
+- Xây dựng `GeminiOptions`, `IGeminiAiClient` và `GeminiAiClient` để tích hợp Gemini 2.5 Flash từ phía Backend.
+- Bổ sung cơ chế giới hạn độ dài nội dung yêu cầu, xử lý thông tin cá nhân trước khi gửi đến dịch vụ AI và sử dụng phương án dự phòng khi dịch vụ AI không khả dụng.
+- Kết hợp nội dung yêu cầu của khách hàng với dữ liệu phòng, giá và tình trạng đặt phòng thực tế trong PostgreSQL để hạn chế việc AI đưa ra thông tin không phù hợp.
+- Tích hợp kết quả gợi ý vào giao diện hỗ trợ khách hàng và chức năng tìm kiếm phòng trên trang `/booking`.
+- Loại bỏ các thành phần xử lý AI giả lập trước đó, đồng thời chuẩn hóa cấu hình proxy và tài liệu kỹ thuật.
+
+Phần mã nguồn tích hợp Gemini đã được triển khai. Việc cấu hình API Key thực tế và kiểm chứng đầy đủ khả năng hoạt động trên Staging được tiếp tục thực hiện trong Tuần 09.
+
+**Minh chứng:** [bcffca1](https://github.com/GinNgo/hotel-saas-v2/commit/bcffca1), [a9777e6](https://github.com/GinNgo/hotel-saas-v2/commit/a9777e6), [PR #41](https://github.com/GinNgo/hotel-saas-v2/pull/41).
+
+#### Hoàn thiện phân hệ hóa đơn và báo cáo
+
+- Trực tiếp triển khai `InvoicesController`, chức năng quản lý hóa đơn, tổng hợp công nợ theo tháng và tối ưu truy vấn doanh thu bằng SQL `GroupBy`.
+- Bổ sung API tổng hợp dữ liệu báo cáo hỗ trợ AI tại `/api/reports/ai-summary`.
+- Bổ sung cấu hình số tiền thanh toán 2.000 đồng trên môi trường Dev/Staging để hỗ trợ kiểm tra giao dịch VietQR.
+- Xây dựng chức năng gửi hóa đơn PDF qua email và bổ sung cơ chế gửi email sau khi phát hành hóa đơn.
+- Hoàn thiện giao diện xem trước và in hóa đơn khổ A4, sử dụng chung tại các màn hình thu ngân, đặt phòng, quản lý phòng, sổ hóa đơn và hồ sơ khách hàng.
+
+Phần triển khai chính của hạng mục `GAP-05` được ghi nhận dưới tên An tại commit `97a0bbd`. Việc đối soát các chức năng hóa đơn và thanh toán trên Staging được tiếp tục thực hiện trong Tuần 09.
+
+**Minh chứng:** [97a0bbd](https://github.com/GinNgo/hotel-saas-v2/commit/97a0bbd), [cd7bf3d](https://github.com/GinNgo/hotel-saas-v2/commit/cd7bf3d), [9cedb62](https://github.com/GinNgo/hotel-saas-v2/commit/9cedb62), [901942a](https://github.com/GinNgo/hotel-saas-v2/commit/901942a), [PR #42](https://github.com/GinNgo/hotel-saas-v2/pull/42).
+
+### 2.2. Nguyễn Khôi Nguyên (24TX810011)
+
+#### N01 – Xây dựng kịch bản kiểm thử tải tìm kiếm phòng
+
+Trong Tuần 08, em tập trung xây dựng kịch bản kiểm thử tải cho chức năng tìm kiếm cơ sở lưu trú công khai trên hệ thống.
+
+Em bổ sung file `public-search.k6.js` để mô phỏng các yêu cầu tìm kiếm của khách hàng tại 34 tỉnh/thành. Các yêu cầu kiểm thử bao gồm địa điểm, ngày nhận phòng, ngày trả phòng, số lượng khách và khoảng giá.
+
+Kịch bản được chia thành ba mức tải:
+
+| Mức kiểm thử | Số lượng người dùng ảo |
+| :--- | :--- |
+| Smoke | 5 VUs |
+| Load | Tăng từ 10 đến 50 VUs |
+| Stress | Tăng từ 10 đến 100 VUs |
+
+Trong quá trình xây dựng kịch bản, em bổ sung cơ chế thống kê riêng các phản hồi HTTP 429 do hệ thống giới hạn tần suất gửi yêu cầu. Những phản hồi này không được tính chung với lỗi máy chủ, đồng thời thời gian phản hồi được đo trên các yêu cầu HTTP 200.
+Em cũng tích hợp kịch bản mới vào hai file `run-load-tests.sh` và `run-load-tests.ps1` để thuận tiện khi thực hiện kiểm thử.
+
+Em kiểm tra cú pháp của `public-search.k6.js` bằng `node --check` và kiểm tra `run-load-tests.ps1` bằng PowerShell, kết quả không phát hiện lỗi cú pháp. An hỗ trợ kiểm tra bổ sung file `run-load-tests.sh` bằng lệnh `bash -n`.
+
+**Minh chứng:** [Commit 1380283](https://github.com/GinNgo/hotel-saas-v2/commit/1380283).
+
+#### N02 – Rà soát phân hệ hóa đơn và báo cáo
+
+Hạng mục `GAP-05` về phân hệ hóa đơn và tối ưu truy vấn báo cáo ban đầu nằm trong phần công việc được giao cho em.
+
+Tuy nhiên, trong quá trình tích hợp Tuần 08, phần triển khai chính được An trực tiếp thực hiện tại commit `97a0bbd`. Em ghi nhận rõ nội dung này để phân biệt phần công việc của mình với phần mã nguồn do An triển khai.
+
+Việc kiểm tra kết quả xuất hóa đơn PDF, mã QR, gửi hóa đơn qua email và đối soát thanh toán VietQR trên Staging chưa được hoàn thành đầy đủ trong tuần này.
+
+#### Công việc chuyển tiếp
+
+Trong Tuần 08, em đã xây dựng kịch bản kiểm thử tải tìm kiếm phòng và kiểm tra cú pháp, nhưng chưa thực hiện kiểm thử tải thực tế trên Local hoặc Staging.
+
+Trong Tuần 09, em sẽ điều chỉnh cách đọc header `x-total-count`, thực hiện kiểm thử smoke trên Local trước khi chạy load và stress trên Staging, đồng thời đối chiếu kết quả hoạt động của phân hệ hóa đơn.
+
+**Minh chứng:**
+
+- [Commit 1380283 – Kịch bản kiểm thử tải tìm kiếm phòng](https://github.com/GinNgo/hotel-saas-v2/commit/1380283).
+- [Commit 680ce83 – Báo cáo cá nhân Tuần 08](https://github.com/GinNgo/hotel-saas-v2/commit/680ce83).
+- [Báo cáo cá nhân của Nguyễn Khôi Nguyên](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md).
+
+### 2.3. Trần Trọng Tân (24TX810025)
+
+Trong Tuần 08, em tiếp tục triển khai các nội dung đã rà soát trong Tuần 07, tập trung vào bốn nhiệm vụ chính gồm Playwright E2E, thông báo SignalR cho phân hệ buồng phòng, kiểm thử phân quyền và hoàn thiện chức năng quản lý khách hàng.
+
+#### T01 – Hoàn thiện kiểm thử Playwright E2E
+
+Em xây dựng cấu hình Playwright và bổ sung các kịch bản kiểm thử cho những luồng nghiệp vụ chính của hệ thống, bao gồm tìm kiếm phòng, đặt phòng, thanh toán, quản lý đặt phòng, hoàn tiền, phân quyền và quản lý khách hàng.
+
+Trong quá trình thực hiện, em điều chỉnh lại kịch bản thanh toán để phù hợp với quy trình VietQR và SePay thay cho luồng VNPay trước đó.
+
+Em bổ sung các trường hợp kiểm thử token không hợp lệ, ngăn chặn xác nhận hoàn tiền trùng lặp, kiểm tra thông báo SignalR giữa hai phiên trình duyệt và kiểm tra chức năng quản lý khách hàng.
+
+Kết quả được ghi nhận trong báo cáo kiểm thử cá nhân:
+
+- Môi trường Local: 12/12 kịch bản Playwright thành công, không có bài kiểm thử thất bại hoặc bị bỏ qua, thời gian thực hiện 54,5 giây.
+- Môi trường Staging: 3/3 kịch bản công khai thành công, thời gian thực hiện 6,5 giây.
+
+Các kịch bản yêu cầu đăng nhập hoặc thay đổi dữ liệu trên Staging chưa được kiểm thử đầy đủ do chưa có bộ tài khoản và dữ liệu kiểm thử phù hợp. Em không sử dụng kết quả kiểm thử Local để kết luận toàn bộ các luồng trên Staging đã hoạt động thành công.
+
+#### T02 – Hoàn thiện thông báo thời gian thực cho phân hệ buồng phòng
+
+Qua quá trình rà soát ở Tuần 07, em nhận thấy giao diện buồng phòng vẫn phụ thuộc vào cơ chế cập nhật định kỳ, khiến trạng thái công việc chưa được cập nhật ngay khi có thay đổi từ các phân hệ khác.
+
+Trong Tuần 08, em kết nối `NotificationService` vào `housekeeping.page.ts` để tiếp nhận các thông báo `ReceiveHousekeepingAlert` và `ReceiveReservationStatusUpdated`.
+
+Em bổ sung điều kiện kiểm tra doanh nghiệp, chi nhánh và cơ chế hạn chế xử lý thông báo trùng lặp. Khi kết nối SignalR bị gián đoạn, hệ thống sử dụng cơ chế cập nhật định kỳ mỗi 10 giây để duy trì hoạt động.
+
+Trong quá trình kiểm thử, em phát hiện tài khoản nhân viên buồng phòng bị chuyển hướng sang trang `/forbidden` do giao diện gọi một số API ngoài phạm vi được cấp quyền.
+
+Em điều chỉnh lại cơ chế kiểm tra quyền trong `notification.service.ts` và `dashboard.page.ts` để chỉ thực hiện các yêu cầu phù hợp với quyền của tài khoản đang đăng nhập.
+
+Sau khi sửa, em kiểm tra lại luồng đăng nhập, nhận công việc, thực hiện dọn phòng và hoàn tất công việc. Theo kết quả ghi nhận trên môi trường Local, các luồng kiểm thử này hoạt động đúng với quyền của nhân viên buồng phòng.
+
+#### T03 – Xây dựng ma trận kiểm thử phân quyền RBAC
+
+Em xây dựng `RbacPermissionMatrixE2ETests.cs` để kiểm tra quyền truy cập của 6 vai trò đối với 19 nhóm chức năng trong hệ thống.
+
+Các bài kiểm thử sử dụng HTTP, JWT và PostgreSQL trên môi trường kiểm thử, nhằm đối chiếu quyền truy cập API với ma trận phân quyền đã được xác định.
+
+Trong quá trình thực hiện, em phát hiện sự chưa thống nhất giữa quyền `ROLES` và `STAFF` tại một số endpoint trong `StaffController.cs`.
+
+Em điều chỉnh lại các điều kiện phân quyền để những thao tác quản lý vai trò sử dụng đúng nhóm quyền tương ứng, đồng thời giữ các quyền đọc cần thiết cho chức năng phân công nhân sự.
+
+Ngoài ra, khi kiểm thử phân hệ hóa đơn, em phát hiện lỗi HTTP 500 do EF Core không thể chuyển đổi một số biểu thức truy vấn sang SQL PostgreSQL.
+
+Em điều chỉnh cách ánh xạ dữ liệu trong `InvoiceLedgerScope.cs`, `GetInvoicesQueryHandler.cs` và `GetMonthlyArSummaryQueryHandler.cs` để khắc phục lỗi mà không cần tải toàn bộ dữ liệu về bộ nhớ.
+
+Kết quả được ghi nhận trong báo cáo cá nhân:
+
+- Ma trận phân quyền: 114/114 tổ hợp kiểm tra thành công, tương ứng 19 nhóm chức năng và 6 vai trò.
+- `RbacPermissionMatrixE2ETests`: 15/15 bài kiểm thử thành công.
+- `CrossBranchSecurityE2ETests`: 7/7 bài kiểm thử thành công.
+
+#### T04 – Hoàn thiện chức năng quản lý khách hàng
+
+Qua quá trình rà soát, em nhận thấy danh sách khách hàng trước đó có thể bỏ sót những khách không có số điện thoại và chưa xử lý đầy đủ trạng thái VIP hoặc danh sách đen.
+
+Em bổ sung cơ chế `GuestIdentity` để xác định khách hàng dựa trên những thông tin hiện có, bao gồm số điện thoại, email, tài khoản người dùng hoặc thông tin đặt phòng.
+
+Việc sử dụng các thông tin định danh này giúp hạn chế trường hợp bỏ sót khách hàng hoặc gộp nhầm những khách hàng trùng tên.
+
+Em cũng bổ sung chức năng cập nhật trạng thái VIP, danh sách đen và ghi chú khách hàng thông qua `ReservationSnapshot` JSON. Phương án này giúp hoàn thiện chức năng trong phạm vi Tuần 08 mà không cần thay đổi cấu trúc cơ sở dữ liệu.
+
+Sau khi triển khai, em kiểm tra lại việc hiển thị khách không có số điện thoại, cập nhật thông tin khách hàng và lưu trạng thái sau khi tải lại trang.
+
+Hiện tại, việc quản lý thông tin khách hàng vẫn dựa trên dữ liệu đặt phòng. Phần kế thừa trạng thái VIP và danh sách đen sang những đơn đặt phòng mới sẽ tiếp tục được hoàn thiện trong Tuần 09 thông qua việc xây dựng bảng `GuestProfile`.
+
+#### Kết quả kiểm thử và tích hợp mã nguồn cá nhân
+
+Sau khi hoàn thành các nhiệm vụ được giao, em thực hiện kiểm thử trên môi trường Local và kiểm tra bổ sung các luồng công khai trên Staging. Kết quả được ghi nhận trong báo cáo cá nhân như sau:
+
+| Hạng mục | Kết quả ghi nhận |
+| :--- | :--- |
+| Backend Build | Thành công, không có lỗi hoặc cảnh báo |
+| Backend Tests | 992/992 PASS |
+| Frontend Build | Thành công |
+| Frontend Vitest | 846/846 PASS trên 70 file |
+| RBAC Matrix | 114/114 tổ hợp |
+| Playwright Local | 12/12 PASS |
+| Playwright Staging công khai | 3/3 PASS |
+| Minh chứng giao diện | 24 ảnh |
+
+Các kết quả kiểm thử Local được ghi nhận trên nhánh cá nhân trước khi nhóm tích hợp mã nguồn. Riêng kết quả Playwright Staging chỉ phản ánh các luồng công khai trên phiên bản hệ thống đã được triển khai tại thời điểm kiểm tra.
+
+Em đã commit phần công việc tại `965439e` ngày 29/11/2026 trên nhánh `feature/tan-week8-playwright-housekeeping-crm`.
+
+Ngày 30/11/2026, phần mã nguồn được nhóm trưởng tích hợp vào nhánh `develop` tại commit `62dbd29`, đồng thời giữ nguyên commit gốc trên tài khoản GitHub cá nhân của em.
+
+**Minh chứng:**
+
+- [Commit dea8bb8 – Triển khai bổ sung ngày 26/11/2026](https://github.com/GinNgo/hotel-saas-v2/commit/dea8bb8).
+- [Commit 965439e – Hoàn thiện công việc Tuần 08](https://github.com/GinNgo/hotel-saas-v2/commit/965439e).
+- [Commit 62dbd29 – Tích hợp mã nguồn vào develop](https://github.com/GinNgo/hotel-saas-v2/commit/62dbd29).
+- [Báo cáo cá nhân của Trần Trọng Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md).
+- [Thư mục ảnh minh chứng Tuần 08](evidence/week8/).
+
+---
+
+## 3. Kết quả kiểm thử và triển khai Tuần 08
+
+### 3.1. Kết quả kiểm thử sau khi tích hợp mã nguồn
+
+Sau khi tích hợp phần công việc của các thành viên, nhóm thực hiện kiểm thử tự động trên GitHub Actions để kiểm tra hoạt động của toàn bộ hệ thống.
+
+Kết quả kiểm thử tự động của nhóm tại commit `680ce83` ngày 30/11/2026 và các kết quả kiểm thử cá nhân được tổng hợp như sau:
+
+| Hạng mục | Mốc mã nguồn | Kết quả | Minh chứng |
+| :--- | :--- | :--- | :--- |
+| Backend | `680ce83` | 994/994 bài kiểm thử thành công, gồm 816 Application, 1 Domain và 177 WebApi. | [CI Run 46431228415](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46431228415) |
+| Frontend | `680ce83` | Build thành công, 849/849 bài kiểm thử trên 71 file. | [CI Run 46431228415](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46431228415) |
+| RBAC HTTP E2E | `965439e` | 114/114 tổ hợp phân quyền, 15/15 bài kiểm thử RBAC thành công theo báo cáo cá nhân. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
+| Playwright Local | `965439e` | 12/12 kịch bản thành công theo kết quả kiểm thử cá nhân. | [Ảnh kết quả Playwright](evidence/week8/TEST-02-playwright-final-summary.png) |
+| Playwright Staging | Kịch bản kiểm thử tại `965439e` | 3/3 kịch bản công khai thành công theo báo cáo cá nhân. Các luồng yêu cầu xác thực hoặc thay đổi dữ liệu chưa được kiểm thử. | [Báo cáo cá nhân của Tân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
+| k6 Public Search | `1380283` | Kiểm tra cú pháp thành công, chưa chạy kiểm thử tải thực tế trên Local hoặc Staging. | [Báo cáo cá nhân của Nguyên](BAO-CAO-TUAN-8-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
+
+Nhóm phân biệt kết quả kiểm thử trên nhánh cá nhân với kết quả kiểm thử sau khi tích hợp mã nguồn để tránh nhầm lẫn về số lượng bài kiểm thử.
+
+### 3.2. Đối chiếu kết quả kiểm thử giữa Tuần 07 và Tuần 08
+
+| Giai đoạn | Commit SHA | Backend | Frontend | Minh chứng |
+| :--- | :--- | :---: | :---: | :--- |
+| Tuần 07 (24/11/2026) | `0ef301d` | 875/875 | 757/757 (60 file) | [CI Run 45266821566](https://github.com/GinNgo/hotel-saas-v2/actions/runs/45266821566) |
+| Kiểm thử cá nhân của Tân (29/11/2026) | `965439e` | 992/992 | 846/846 (70 file) | [Báo cáo kiểm thử cá nhân](BAO-CAO-TUAN-8-TRAN-TRONG-TAN-24TX810025.md) |
+| Tuần 08 (30/11/2026) | `680ce83` | 994/994 | 849/849 (71 file) | [CI Run 46431228415](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46431228415) |
+
+So với mốc kiểm thử Tuần 07, tổng số bài kiểm thử Backend tăng thêm 119 và Frontend tăng thêm 92 bài.
+
+Sự thay đổi về số lượng bài kiểm thử phản ánh các nội dung được bổ sung trong quá trình phát triển và tích hợp chức năng. Nhóm ghi nhận riêng từng mốc mã nguồn và kết quả kiểm thử để thuận tiện cho việc đối chiếu.
+
+### 3.3. Kết quả triển khai trên VPS
+
+Ngày 30/11/2026, nhóm tích hợp PR #44 vào nhánh `main` tại commit `a1b1d8d` và thực hiện triển khai lên VPS thông qua GitHub Actions.
+
+Mốc triển khai trên VPS là `main @ a1b1d8d`, trong khi kết quả kiểm thử tự động cuối Tuần 08 được ghi nhận tại `develop @ 680ce83`. Nhóm trình bày riêng hai mốc này để phân biệt phiên bản đang triển khai với phiên bản mã nguồn được kiểm thử trên CI.
+
+Kết quả triển khai được ghi nhận thành công tại CD Run `46390407914`.
+
+Nhóm kiểm tra lại các đường dẫn liên quan đến bảo mật và tình trạng hoạt động của hệ thống sau khi triển khai.
+
+| Đường dẫn | Kết quả kiểm tra |
+| :--- | :---: |
+| `/metrics` | HTTP 403 |
+| `/swagger` | HTTP 403 |
+| `/swagger/index.html` | HTTP 403 |
+| `/api/metrics` | HTTP 401 |
+| `/api/swagger` | HTTP 401 |
+| `/health` | HTTP 200 |
+| `/health/ready` | HTTP 200 |
+
+Trong đó, log triển khai xác nhận kết quả của `/metrics`, `/swagger`, `/health` và `/health/ready`. Các đường dẫn còn lại được tổng hợp theo kết quả kiểm tra trực tiếp của nhóm.
+
+Kết quả trên cho thấy việc điều chỉnh cấu hình Caddy đã khắc phục được vấn đề truy cập các đường dẫn nội bộ, đồng thời các endpoint kiểm tra tình trạng hệ thống vẫn hoạt động bình thường.
+
+**Minh chứng:**
+
+- [Commit 4fe77be](https://github.com/GinNgo/hotel-saas-v2/commit/4fe77be).
+- [PR #44](https://github.com/GinNgo/hotel-saas-v2/pull/44).
+- [Commit triển khai a1b1d8d](https://github.com/GinNgo/hotel-saas-v2/commit/a1b1d8d).
+- [CD Run 46390407914](https://github.com/GinNgo/hotel-saas-v2/actions/runs/46390407914).
+
+Việc triển khai thành công không đồng nghĩa với toàn bộ các luồng nghiệp vụ đã được kiểm thử trên Staging. Nhóm tiếp tục thực hiện các nội dung kiểm thử còn thiếu trong Tuần 09.
+
+---
+
+## 4. Khai báo sử dụng AI
+
+Trong Tuần 08, các thành viên tiếp tục sử dụng AI để hỗ trợ phân tích mã nguồn, xây dựng chức năng, tìm nguyên nhân lỗi và bổ sung các trường hợp kiểm thử.
+
+### 4.1. Ngô Võ Tuấn An
+
+AI hỗ trợ rà soát cấu hình triển khai, cơ chế bảo mật đăng nhập, tích hợp Gemini, truy vấn báo cáo và xây dựng chức năng hóa đơn.
+
+Trong quá trình thực hiện, một số nội dung cần được kiểm tra lại liên quan đến cấu hình Caddy, phạm vi truy cập dữ liệu, xử lý thông tin cá nhân khi sử dụng AI và sự phù hợp giữa kết quả gợi ý phòng với dữ liệu thực tế.
+
+An đã điều chỉnh các nội dung liên quan và bổ sung kiểm thử trước khi tích hợp mã nguồn vào nhánh chung.
+
+### 4.2. Nguyễn Khôi Nguyên
+
+Em sử dụng AI để hỗ trợ xây dựng kịch bản kiểm thử tải cho chức năng tìm kiếm phòng và rà soát các tham số kiểm thử.
+
+Trong quá trình thực hiện, em nhận thấy cần phân biệt phản hồi HTTP 429 do giới hạn tần suất gửi yêu cầu với lỗi máy chủ, đồng thời điều chỉnh cách đo thời gian phản hồi cho phù hợp.
+
+Em đã cập nhật kịch bản kiểm thử và kiểm tra lại cú pháp. Phần kiểm thử tải thực tế trên Staging được tiếp tục thực hiện trong Tuần 09.
+
+### 4.3. Trần Trọng Tân
+
+Em sử dụng AI để hỗ trợ rà soát kiến trúc, triển khai các chức năng được phân công và xây dựng các trường hợp kiểm thử Playwright, SignalR, RBAC và Guest CRM.
+
+Trong quá trình kiểm thử, em phát hiện một số vấn đề liên quan đến quyền truy cập của nhân viên buồng phòng, sự chưa thống nhất giữa quyền `ROLES` và `STAFF`, cũng như lỗi chuyển đổi truy vấn hóa đơn sang SQL PostgreSQL.
+
+Em đối chiếu các đề xuất của AI với yêu cầu nghiệp vụ, xác định phạm vi cần điều chỉnh và sử dụng các kết quả kiểm thử để kiểm tra lại những thay đổi.
+
+Các công việc có sử dụng AI hỗ trợ triển khai được ghi nhận trong báo cáo cá nhân và tài liệu khai báo AI của tuần. Em chịu trách nhiệm rà soát kết quả, quyết định phạm vi thay đổi và thực hiện commit trên nhánh cá nhân.
+
+Chi tiết công cụ AI, phiên bản sử dụng, nội dung prompt và phần sinh viên đã sửa được trình bày tại [KHAI-BAO-AI-TUAN-08-DE-TAI-578.md](KHAI-BAO-AI-TUAN-08-DE-TAI-578.md).
+
+---
+
+## 5. Những công việc chưa hoàn thành và kế hoạch Tuần 09
+
+### 5.1. Những nội dung cần tiếp tục thực hiện
+
+Qua quá trình triển khai và kiểm thử trong Tuần 08, nhóm xác định một số nội dung cần tiếp tục hoàn thiện:
+
+- Cấu hình Gemini API Key thực tế và kiểm chứng chức năng tìm kiếm, gợi ý phòng bằng AI trên Staging.
+- Thực hiện đầy đủ kiểm thử tải k6 ở mức load và stress trên Staging.
+- Kiểm tra lại chức năng xuất hóa đơn PDF, gửi hóa đơn qua email và đối soát thanh toán VietQR.
+- Bổ sung tài khoản và dữ liệu kiểm thử phù hợp để thực hiện các kịch bản Playwright có xác thực trên Staging.
+- Hoàn thiện cơ chế quản lý thông tin khách hàng độc lập với dữ liệu đặt phòng.
+
+### 5.2. Kế hoạch thực hiện Tuần 09
+
+| Thành viên | Công việc dự kiến |
+| :--- | :--- |
+| Ngô Võ Tuấn An | Cấu hình Gemini API Key trên Staging; chuẩn bị migration cho `GuestProfile`, `CashierShift`, `SmartLockDevice` và `SmartLockAccessLog`; xây dựng chức năng đa ngôn ngữ, chế độ giao diện sáng/tối và bổ sung Playwright vào quy trình CI. |
+| Nguyễn Khôi Nguyên | Hoàn thiện kịch bản kiểm thử tải tìm kiếm phòng; chạy k6 trên Staging; đối soát hóa đơn PDF, email và thanh toán VietQR; nâng cấp biểu đồ doanh thu, hỗ trợ định giá bằng AI và rà soát khả năng tiếp cận giao diện. |
+| Trần Trọng Tân | Xây dựng chức năng đóng/mở ca thu ngân; chuyển thông tin khách hàng sang bảng `GuestProfile`; phát triển chức năng quản lý khóa phòng thông minh; bổ sung các kịch bản Playwright liên quan đến in hóa đơn, gửi email và giao diện trên thiết bị di động; hoàn thiện nội dung đa ngôn ngữ cho phân hệ vận hành. |
+
+Đối với các chức năng cần thay đổi cấu trúc cơ sở dữ liệu, nhóm sẽ phối hợp thống nhất entity, migration và các thành phần dùng chung trước khi triển khai trên nhánh cá nhân nhằm hạn chế xung đột khi tích hợp.
+
+Chi tiết kế hoạch được trình bày tại:
+
+- [KE-HOACH-CHI-TIET-TUAN-9.md](../team/KE-HOACH-CHI-TIET-TUAN-9.md).
+- [GIAO-VIEC-VA-PROMPT-TUAN-9.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-9.txt).
+
+---
+
+## 6. Tổng kết
+
+Trong Tuần 08, nhóm đã hoàn thiện các hạng mục về bảo mật đăng nhập, tích hợp Gemini, hóa đơn, kiểm thử Playwright E2E, SignalR buồng phòng, phân quyền và quản lý khách hàng.
+
+Các thành viên thực hiện công việc bằng tài khoản GitHub cá nhân. Nhóm đã bổ sung minh chứng công việc của Tân và đối chiếu kết quả kiểm thử theo từng mốc mã nguồn.
+
+Kết quả CI tại mốc chốt Tuần 08 ghi nhận Backend đạt 994/994 và Frontend đạt 849/849 bài kiểm thử thành công. Nhóm cũng đã khắc phục cấu hình bảo mật trên VPS theo góp ý của giảng viên hướng dẫn.
+
+Trong Tuần 09, nhóm tiếp tục hoàn thiện các nội dung kiểm thử trên Staging và triển khai những chức năng còn lại theo kế hoạch.

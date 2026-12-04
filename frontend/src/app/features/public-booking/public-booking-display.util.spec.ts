@@ -92,6 +92,12 @@ describe('public-booking-display.util', () => {
     ).toBe(true);
     expect(
       isSyntheticLoadTestListing({
+        name: 'K6 LoadTest Property 1794692010293',
+        slug: 'custom-synthetic-slug',
+      })
+    ).toBe(true);
+    expect(
+      isSyntheticLoadTestListing({
         name: 'An Lâm Retreats Saigon River',
         slug: 'an-lam-retreats-saigon-river',
       })

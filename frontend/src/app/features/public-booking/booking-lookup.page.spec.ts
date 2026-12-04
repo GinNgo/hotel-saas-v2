@@ -373,11 +373,11 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     const compiled = fixture.nativeElement as HTMLElement;
 
     // Chỉ có thông báo ở Bước tiếp theo, không có thông báo trùng lặp bên trong Chi tiết thanh toán
-    const nextStepsBox = compiled.querySelector('.bg-teal-50\\/60');
+    const nextStepsBox = compiled.querySelector('[data-testid="next-steps-box"]');
     expect(nextStepsBox?.textContent).toContain('Bước tiếp theo');
 
     // Card tài chính không lặp lại khối amber cảnh báo thanh toán
-    const financialCard = compiled.querySelector('.bg-white.border.border-slate-200.shadow-2xs');
+    const financialCard = compiled.querySelector('[data-testid="financial-summary-card"]');
     expect(financialCard?.textContent).not.toContain('Đơn đang chờ thanh toán. Vui lòng thực hiện bước tiếp theo');
   });
 
@@ -861,6 +861,36 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       expect(printSheet?.textContent).not.toContain('123456');
       expect(printSheet?.textContent).not.toContain('tok-token-bbb');
       expect(printSheet?.textContent).toContain('RES-BBB222');
+    });
+
+    it('31. should use tabular-nums sans for VND prices, font-display on headings, min-h-11 touch targets, and no duplicate aria-label on error dismiss button', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(throwError(() => ({ status: 404 })));
+      component.searchToken = 'tok-missing';
+      component.onSearch();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('h1')?.className).toContain('font-display');
+      const submitBtn = compiled.querySelector('button[type="submit"]');
+      expect(submitBtn?.className).toContain('min-h-11');
+
+      component.searchError.set(null);
+      component.booking.set(sampleBookingA);
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('h2')?.className).toContain('font-display');
+      const directionsLink = Array.from(compiled.querySelectorAll('a')).find(a => a.textContent?.includes('Chỉ đường'));
+      expect(directionsLink?.className).toContain('min-h-11');
+      const printBtn = Array.from(compiled.querySelectorAll('button')).find(b => b.textContent?.includes('In thông tin đặt phòng'));
+      expect(printBtn?.className).toContain('min-h-11');
+
+      const financialCard = compiled.querySelector('[data-testid="financial-summary-card"]');
+      const priceSpans = Array.from(financialCard?.querySelectorAll('span.tabular-nums') ?? []);
+      expect(priceSpans.length).toBeGreaterThanOrEqual(3);
+      for (const span of priceSpans) {
+        expect(span.className).toContain('font-sans');
+        expect(span.className).not.toContain('font-mono');
+      }
     });
   });
 });

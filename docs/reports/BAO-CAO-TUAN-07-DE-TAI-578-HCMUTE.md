@@ -4,7 +4,7 @@
 # BÁO CÁO TIẾN ĐỘ TUẦN 07 VÀ KHAI BÁO SỬ DỤNG AI
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)  
-**GVHD:** ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
+**GVHD:** Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
 **Thời gian báo cáo:** 19/11/2026 – 24/11/2026 *(kèm đối soát khắc phục 3 góp ý Tuần 06 đến ngày 30/11/2026)*  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
@@ -34,9 +34,7 @@ Nhóm đã thống kê lại số lượng commit từ ngày 02/11/2026 đến n
 | Nguyễn Khôi Nguyên | 4 | 2 commit mã nguồn và 2 commit báo cáo. |
 | Trần Trọng Tân | 17 | 2 commit mã nguồn, kiểm thử và 15 commit tài liệu, báo cáo. |
 
-Số liệu trên bao gồm cả các lần cập nhật mã nguồn và tài liệu. Vì vậy, nhóm đối chiếu thêm nội dung thay đổi trong từng commit để làm rõ phần công việc của mỗi thành viên.
-
-Để làm rõ phần công việc của từng thành viên, nhóm đã đối chiếu các nhiệm vụ được phân công với những thay đổi trên GitHub.
+Số lượng commit trên bao gồm cả các lần cập nhật mã nguồn và tài liệu, chưa phản ánh đầy đủ khối lượng công việc của từng thành viên. Vì vậy, nhóm đã đối chiếu các nhiệm vụ được phân công với nội dung thay đổi trong từng commit để làm rõ những đóng góp thực tế.
 
 | Hạng mục | Thành viên phụ trách | Minh chứng GitHub | Nội dung thực hiện |
 | :--- | :--- | :--- | :--- |
@@ -46,11 +44,11 @@ Số liệu trên bao gồm cả các lần cập nhật mã nguồn và tài li
 | Kiểm thử bảo mật chéo chi nhánh và Bruno | Trần Trọng Tân, Ngô Võ Tuấn An | [`807a3ae`](https://github.com/GinNgo/hotel-saas-v2/commit/807a3ae), [`28dc013`](https://github.com/GinNgo/hotel-saas-v2/commit/28dc013), [`a634207`](https://github.com/GinNgo/hotel-saas-v2/commit/a634207), [`e57aa4a`](https://github.com/GinNgo/hotel-saas-v2/commit/e57aa4a) | Tân thực hiện phần kiểm thử trên nhánh cá nhân. Các thay đổi liên quan đến HTTP E2E và Bruno trên nhánh chung được ghi nhận dưới tên An. |
 | Xác thực, kiến trúc, bảo mật và hạ tầng | Ngô Võ Tuấn An | [`57586f1`](https://github.com/GinNgo/hotel-saas-v2/commit/57586f1), [`ec05c2b`](https://github.com/GinNgo/hotel-saas-v2/commit/ec05c2b), [`55b6c2b`](https://github.com/GinNgo/hotel-saas-v2/commit/55b6c2b), [`a634207`](https://github.com/GinNgo/hotel-saas-v2/commit/a634207) | Triển khai xác thực, phân quyền, nhật ký kiểm toán, hệ thống giám sát và cấu hình máy chủ. |
 
-Riêng commit `807a3ae` ghi nhận phần công việc Tuần 06 trên nhánh cá nhân của bạn Tân và chưa nằm trong lịch sử của mốc chốt Tuần 07. Nhóm trình bày riêng minh chứng này để phân biệt phần công việc cá nhân với các thay đổi đã được tích hợp vào nhánh chung.
+Trong Tuần 06, bạn Tân đã thực hiện việc sửa lỗi và hoàn thiện các hạng mục được phân công, bao gồm kiểm thử bảo mật chéo chi nhánh, kiểm thử API bằng Bruno, xử lý thông báo giữ phòng hết hạn và cải thiện tính ổn định của các bài kiểm thử. Những thay đổi này được ghi nhận tại commit [807a3ae](https://github.com/GinNgo/hotel-saas-v2/commit/807a3ae) ngày 15/11/2026 trên nhánh cá nhân.
 
-Qua góp ý của giảng viên, nhóm nhận thấy cần cải thiện cách quản lý mã nguồn để việc theo dõi tiến độ và đánh giá đóng góp cá nhân được rõ ràng hơn.
+Do commit này chưa nằm trong lịch sử nhánh `develop` tại thời điểm chốt báo cáo Tuần 07 nên không được tính vào bảng thống kê commit trên nhánh chung. Nhóm bổ sung minh chứng này để phản ánh đầy đủ phần công việc mà thành viên đã thực hiện trong Tuần 06.
 
-Từ Tuần 07, nhóm thống nhất:
+Qua góp ý của giảng viên hướng dẫn, nhóm nhận thấy việc quản lý mã nguồn và ghi nhận đóng góp của từng thành viên còn một số hạn chế. Để việc theo dõi tiến độ và đánh giá kết quả thực hiện được rõ ràng hơn, từ Tuần 07, nhóm thống nhất thực hiện theo quy trình sau:
 
 - Mỗi thành viên thực hiện công việc trên nhánh cá nhân và sử dụng đúng thông tin tài khoản GitHub.
 - Chủ động commit, push và tạo Pull Request cho phần công việc được giao.

@@ -7,8 +7,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
 import { LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
-import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetailDto, PublicPropertyDto } from '../../core/models/public-booking.model';
-import { QuoteDto } from '../../core/models/reservation.model';
+import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetailDto, PublicPropertyDto, PublicQuoteDto } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -33,11 +32,7 @@ export interface HoldErrorState {
   note?: string;
 }
 
-type QuoteWithPromo = QuoteDto & {
-  promoCode?: string | null;
-  promoDiscountAmount?: number | null;
-  depositRequired?: number | null;
-};
+type QuoteWithPromo = PublicQuoteDto;
 
 @Component({
   selector: 'app-booking-hold-page',
@@ -45,7 +40,7 @@ type QuoteWithPromo = QuoteDto & {
   imports: [CommonModule, FormsModule, RouterLink, FormFieldComponent, FormControlDirective, PhoneOtpModalComponent, VndCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="bg-[var(--surface-canvas)] min-h-screen py-8 px-4 sm:px-6 lg:px-8 relative text-stone-800">
+    <div class="bg-[var(--surface-canvas)] min-h-screen py-8 px-4 sm:px-6 lg:px-8 relative text-[var(--text-primary)]">
       <!-- TOAST THÔNG BÁO HỆ THỐNG (LUXESTAY TOAST — VỊ TRÍ GÓC DƯỚI KHÔNG CHE HEADER/NAV) -->
       @if (toast(); as t) {
         <aside
@@ -54,28 +49,29 @@ type QuoteWithPromo = QuoteDto & {
           class="fixed bottom-20 right-4 sm:right-6 z-50 max-w-sm w-[calc(100vw-2rem)] sm:w-96 pointer-events-auto transition-all duration-300 animate-in fade-in slide-in-from-bottom-3"
         >
           <div
-            class="flex items-start gap-3 p-4 rounded-2xl bg-white/95 backdrop-blur-md border shadow-lg sm:shadow-xl transition-all"
+            class="flex items-start gap-3 p-4 rounded-2xl bg-[var(--surface-card)] backdrop-blur-md border shadow-lg sm:shadow-xl transition-all text-[var(--text-primary)]"
             [ngClass]="{
-              'border-rose-200/90 text-slate-800 ring-1 ring-rose-500/10': t.type === 'error',
-              'border-amber-200/90 text-slate-800 ring-1 ring-amber-500/10': t.type === 'warning',
-              'border-slate-200 text-slate-800 ring-1 ring-slate-900/5': t.type === 'info'
+              'border-[var(--status-danger-border)]': t.type === 'error',
+              'border-[var(--status-warning-border)]': t.type === 'warning',
+              'border-[var(--border-subtle)]': t.type === 'info'
             }"
           >
             <div
-              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-sm shadow-2xs"
+              class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 text-sm shadow-2xs border"
               [ngClass]="{
-                'bg-rose-50 text-rose-600 border border-rose-100': t.type === 'error',
-                'bg-amber-50 text-amber-700 border border-amber-100': t.type === 'warning',
-                'bg-teal-50 text-teal-700 border border-teal-100': t.type === 'info'
+                'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]': t.type === 'error',
+                'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]': t.type === 'warning',
+                'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]': t.type === 'info'
               }"
             >
               <i
                 class="pi"
                 [ngClass]="{
                   'pi-exclamation-circle': t.type === 'error',
-                  'pi-exclamation-triangle text-amber-600': t.type === 'warning',
+                  'pi-exclamation-triangle': t.type === 'warning',
                   'pi-info-circle': t.type === 'info'
                 }"
+                aria-hidden="true"
               ></i>
             </div>
 
@@ -83,14 +79,14 @@ type QuoteWithPromo = QuoteDto & {
               <h4
                 class="text-xs font-bold tracking-wider uppercase"
                 [ngClass]="{
-                  'text-rose-900': t.type === 'error',
-                  'text-amber-900': t.type === 'warning',
-                  'text-slate-900': t.type === 'info'
+                  'text-[var(--status-danger-fg)]': t.type === 'error',
+                  'text-[var(--status-warning-fg)]': t.type === 'warning',
+                  'text-[var(--text-primary)]': t.type === 'info'
                 }"
               >
                 {{ t.title }}
               </h4>
-              <p class="text-xs text-slate-600 mt-0.5 leading-relaxed">
+              <p class="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
                 {{ t.message }}
               </p>
             </div>
@@ -98,11 +94,11 @@ type QuoteWithPromo = QuoteDto & {
             <button
               type="button"
               (click)="dismissToast()"
-              class="min-h-11 min-w-11 inline-flex items-center justify-center text-slate-400 hover:text-slate-600 active:text-slate-800 p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
+              class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
               title="Đóng thông báo"
               aria-label="Đóng thông báo"
             >
-              <i class="pi pi-times text-xs"></i>
+              <i class="pi pi-times text-xs" aria-hidden="true"></i>
             </button>
           </div>
         </aside>
@@ -113,22 +109,22 @@ type QuoteWithPromo = QuoteDto & {
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <a
             routerLink="/booking"
-            class="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-teal-700 transition-colors bg-white px-3.5 py-2 rounded-xl border border-slate-200/80 shadow-2xs"
+            class="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors bg-[var(--surface-card)] px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] shadow-2xs"
           >
-            <i class="pi pi-arrow-left text-[11px]"></i>
+            <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
             <span>Quay lại danh sách chỗ nghỉ</span>
           </a>
-          <span class="text-xs text-slate-500 font-medium flex items-center gap-1">
-            <i class="pi pi-shield text-emerald-600 text-[11px]"></i>
-            Thủ tục giữ phòng được mã hóa và bảo vệ an toàn
+          <span class="text-xs text-[var(--text-muted)] font-medium flex items-center gap-1.5">
+            <i class="pi pi-shield text-emerald-500 text-xs" aria-hidden="true"></i>
+            <span>Thủ tục giữ phòng được mã hóa và bảo vệ an toàn</span>
           </span>
         </div>
 
         <div>
-          <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
             {{ booking() ? 'Giữ phòng thành công!' : 'Kiểm Tra & Xác Nhận Giữ Chỗ' }}
           </h1>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-1">
             {{ booking()
                 ? 'Thông tin giữ chỗ tạm thời của bạn đã được ghi nhận. Vui lòng hoàn tất bước tiếp theo trước khi thời hạn giữ chỗ kết thúc.'
                 : 'Xác nhận thông tin lưu trú, nhập thông tin liên lạc để hệ thống cấp mã giữ phòng.' }}
@@ -136,30 +132,30 @@ type QuoteWithPromo = QuoteDto & {
         </div>
 
         @if (error() && !holdError()) {
-          <div role="alert" class="p-4 bg-rose-50/90 border border-rose-200 text-rose-800 rounded-2xl flex items-start justify-between gap-3 shadow-2xs">
+          <div role="alert" class="p-4 bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] rounded-2xl flex items-start justify-between gap-3 shadow-2xs">
             <div class="flex items-start gap-3">
-              <i class="pi pi-exclamation-triangle text-rose-500 text-lg shrink-0 mt-0.5"></i>
+              <i class="pi pi-exclamation-triangle text-lg shrink-0 mt-0.5" aria-hidden="true"></i>
               <div>
-                <span class="font-bold text-xs uppercase tracking-wider block text-rose-900">Thông báo từ hệ thống</span>
-                <p class="text-xs sm:text-sm mt-0.5 text-rose-700 leading-relaxed">{{ error() }}</p>
+                <span class="font-bold text-xs uppercase tracking-wider block">Thông báo từ hệ thống</span>
+                <p class="text-xs sm:text-sm mt-0.5 leading-relaxed">{{ error() }}</p>
               </div>
             </div>
             <button
               type="button"
               (click)="error.set('')"
-              class="min-h-11 min-w-11 inline-flex items-center justify-center text-rose-400 hover:text-rose-600 p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
+              class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--status-danger-fg)] hover:opacity-80 p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
               title="Đóng thông báo"
               aria-label="Đóng thông báo"
             >
-              <i class="pi pi-times text-xs"></i>
+              <i class="pi pi-times text-xs" aria-hidden="true"></i>
             </button>
           </div>
         }
 
         @if (!booking() && loading() && (!quote() || activeRouteToken)) {
-          <div role="status" class="bg-white rounded-2xl p-8 border border-slate-200 text-center flex flex-col items-center justify-center gap-3">
-            <i class="pi pi-spin pi-spinner text-2xl text-teal-700"></i>
-            <p class="text-sm font-medium text-slate-600">
+          <div role="status" class="bg-[var(--surface-card)] rounded-2xl p-8 border border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-3">
+            <i class="pi pi-spin pi-spinner text-2xl text-[var(--brand-primary)]" aria-hidden="true"></i>
+            <p class="text-sm font-medium text-[var(--text-secondary)]">
               {{ activeRouteToken ? 'Đang tải thông tin giữ phòng…' : 'Đang đối soát giá và tình trạng phòng thời gian thực…' }}
             </p>
           </div>
@@ -167,15 +163,15 @@ type QuoteWithPromo = QuoteDto & {
 
         @if (booking(); as detail) {
           <!-- VOUCHER THÀNH CÔNG SAU KHI TẠO GIỮ PHÒNG -->
-          <section class="bg-white rounded-3xl p-6 sm:p-8 border-2 border-stone-300 shadow-md space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
+          <section class="bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
               <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center text-xl shrink-0">
-                  <i class="pi pi-check-circle"></i>
+                <div class="w-12 h-12 rounded-2xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center text-xl shrink-0 border border-[var(--status-success-border)]">
+                  <i class="pi pi-check-circle" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <div class="text-xs font-bold uppercase tracking-wider text-emerald-600">Đã giữ phòng tạm thời</div>
-                  <h2 class="text-xl sm:text-2xl font-black text-slate-900">{{ detail.propertyName }}</h2>
+                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">Đã giữ phòng tạm thời</div>
+                  <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)]">{{ detail.propertyName }}</h2>
                 </div>
               </div>
 
@@ -184,10 +180,10 @@ type QuoteWithPromo = QuoteDto & {
                   class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
                   [ngClass]="statusBadgeClass(detail.status)"
                 >
-                  <i class="pi pi-tag text-[10px]"></i> {{ statusLabel(detail.status) }}
+                  <i class="pi pi-tag text-xs" aria-hidden="true"></i> {{ statusLabel(detail.status) }}
                 </span>
                 @if (detail.status === 'PendingPayment') {
-                  <p class="text-[11px] text-amber-700 font-medium">
+                  <p class="text-xs text-[var(--status-warning-fg)] font-medium">
                     Phòng đang được giữ tạm thời, chưa xác nhận thanh toán
                   </p>
                 }
@@ -196,36 +192,36 @@ type QuoteWithPromo = QuoteDto & {
 
             <!-- BANNER THỜI HẠN GIỮ PHÒNG NỔI BẬT -->
             @if (!isHoldExpired() && detail.holdExpiresAtUtc) {
-              <div class="p-4 sm:p-5 rounded-2xl bg-amber-50/90 border-2 border-amber-300 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="p-4 sm:p-5 rounded-2xl bg-[var(--status-warning-bg)] border-2 border-[var(--status-warning-border)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div class="flex items-start sm:items-center gap-3.5">
                   <div class="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
-                    <i class="pi pi-clock"></i>
+                    <i class="pi pi-clock" aria-hidden="true"></i>
                   </div>
                   <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                      <div class="text-xs font-bold uppercase tracking-wider text-amber-800">Thời hạn giữ phòng</div>
+                      <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-warning-fg)]">Thời hạn giữ phòng</div>
                       @if (isExpiringSoon()) {
-                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-200 animate-pulse motion-reduce:animate-none">
-                          <i class="pi pi-exclamation-triangle text-[10px]"></i> Sắp hết hạn
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] animate-pulse motion-reduce:animate-none">
+                          <i class="pi pi-exclamation-triangle text-xs" aria-hidden="true"></i> Sắp hết hạn
                         </span>
                       }
                       @if (isHoldExtended() && !isHoldExpired()) {
-                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-100 text-teal-800 border border-teal-200">
-                          <i class="pi pi-history text-[10px]"></i> Đã gia hạn (+5 phút)
+                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
+                          <i class="pi pi-history text-xs" aria-hidden="true"></i> Đã gia hạn (+5 phút)
                         </span>
                       }
                     </div>
-                    <p class="text-xs sm:text-sm text-slate-700 font-medium mt-0.5">
-                      Vui lòng hoàn tất bước tiếp theo trước khi thời hạn giữ phòng kết thúc.
+                    <p class="text-xs sm:text-sm text-[var(--text-primary)] font-medium mt-0.5">
+                      Vui lòng hoàn tất thanh toán cọc trước khi thời hạn giữ phòng kết thúc.
                     </p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0 self-start sm:self-center">
                   <div class="text-left sm:text-right">
-                    <div class="font-mono text-2xl sm:text-3xl font-black text-amber-900 tracking-tight tabular-nums">
+                    <div class="font-mono text-2xl sm:text-3xl font-black text-[var(--status-warning-fg)] tracking-tight tabular-nums">
                       {{ formattedTimeRemaining() }}
                     </div>
-                    <div class="text-[11px] text-slate-500 tabular-nums">
+                    <div class="text-xs text-[var(--text-secondary)] tabular-nums">
                       Hết hạn lúc: {{ detail.holdExpiresAtUtc | date:'HH:mm:ss dd/MM':'+0700' }}
                     </div>
                   </div>
@@ -236,15 +232,15 @@ type QuoteWithPromo = QuoteDto & {
               @if (isExpiringSoon()) {
                 <div
                   role="alert"
-                  class="w-full p-4 rounded-2xl bg-rose-50/95 border border-rose-300/80 text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
+                  class="w-full p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
                 >
                   <div class="flex items-center gap-3 min-w-0">
-                    <div class="w-10 h-10 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-                      <i class="pi pi-exclamation-triangle text-base"></i>
+                    <div class="w-10 h-10 rounded-xl bg-[var(--surface-card)] text-[var(--status-danger-fg)] flex items-center justify-center shrink-0">
+                      <i class="pi pi-exclamation-triangle text-base" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <div class="text-xs font-bold uppercase tracking-wider text-rose-800">Cảnh báo sắp hết hạn</div>
-                      <p class="text-xs sm:text-sm font-semibold text-rose-900 mt-0.5 leading-snug">
+                      <div class="text-xs font-bold uppercase tracking-wider">Cảnh báo sắp hết hạn</div>
+                      <p class="text-xs sm:text-sm font-semibold mt-0.5 leading-snug">
                         Thời gian giữ phòng sắp hết. Bạn có thể gia hạn thêm 5 phút (tối đa 1 lần) để hoàn tất thủ tục.
                       </p>
                     </div>
@@ -259,16 +255,16 @@ type QuoteWithPromo = QuoteDto & {
                         class="min-h-11 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 active:bg-amber-800 text-white font-bold text-xs sm:text-sm shadow-xs transition-all inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed shrink-0"
                       >
                         @if (isExtendingHold()) {
-                          <i class="pi pi-spin pi-spinner text-xs"></i>
+                          <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
                           <span>Đang gia hạn...</span>
                         } @else {
-                          <i class="pi pi-plus-circle text-xs"></i>
+                          <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
                           <span>Gia hạn thêm 5 phút</span>
                         }
                       </button>
                     } @else if (isHoldExtended()) {
-                      <span class="text-xs font-bold text-teal-700 bg-white px-3 py-1.5 rounded-xl border border-teal-200">
-                        <i class="pi pi-check text-[11px] mr-1"></i>Đã sử dụng 1/1 lượt gia hạn
+                      <span class="text-xs font-bold text-[var(--brand-primary)] bg-[var(--surface-card)] px-3 py-1.5 rounded-xl border border-[var(--border-subtle)]">
+                        <i class="pi pi-check text-xs mr-1" aria-hidden="true"></i>Đã sử dụng 1/1 lượt gia hạn
                       </span>
                     }
                   </div>
@@ -276,119 +272,132 @@ type QuoteWithPromo = QuoteDto & {
               }
 
               @if (extendHoldError()) {
-                <div role="alert" class="w-full p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-center justify-between gap-2">
+                <div role="alert" class="w-full p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs font-semibold flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
-                    <i class="pi pi-exclamation-circle text-rose-600 shrink-0"></i>
+                    <i class="pi pi-exclamation-circle shrink-0" aria-hidden="true"></i>
                     <span>{{ extendHoldError() }}</span>
                   </div>
-                  <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 flex items-center justify-center text-rose-400 hover:text-rose-600 p-1 rounded cursor-pointer" aria-label="Đóng thông báo lỗi gia hạn">
-                    <i class="pi pi-times text-xs"></i>
+                  <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 rounded cursor-pointer" aria-label="Đóng thông báo lỗi gia hạn">
+                    <i class="pi pi-times text-xs" aria-hidden="true"></i>
                   </button>
                 </div>
               }
             }
 
+            <!-- PROMINENT ONE-TAP SEPAY VIETQR CTA PANEL -->
+            @if (isHoldExpired()) {
+              <div role="status" class="p-4 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs font-semibold flex items-center gap-2">
+                <i class="pi pi-times-circle text-base shrink-0" aria-hidden="true"></i>
+                <span>Giữ phòng đã hết hạn. Vui lòng quay lại tìm kiếm và đặt phòng mới.</span>
+              </div>
+              <div class="flex justify-end">
+                <a
+                  routerLink="/booking"
+                  class="min-h-12 w-full sm:w-auto px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <i class="pi pi-search text-xs" aria-hidden="true"></i>
+                  <span>Tìm phòng mới</span>
+                </a>
+              </div>
+            } @else {
+              <div
+                data-testid="post-hold-vietqr-cta"
+                class="p-5 rounded-2xl bg-[var(--status-success-bg)] border-2 border-[var(--brand-primary)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div class="space-y-1">
+                  <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">
+                    <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
+                    <span>Bước cuối: Thanh toán cọc SePay VietQR 24/7</span>
+                  </div>
+                  <p class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
+                    Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
+                  </p>
+                </div>
+                <a
+                  [routerLink]="['/booking/status', detail.lookupToken]"
+                  [queryParams]="{ paymentMethod: selectedPaymentMethod }"
+                  class="min-h-12 w-full sm:w-auto px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm shadow-md transition-all inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                >
+                  <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
+                  <span>{{ paymentMethodActionLabel() }}</span>
+                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+              </div>
+            }
+
             <!-- Mã tra cứu & Hướng dẫn sao chép an toàn -->
-            <div class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border-2 border-stone-300 space-y-2.5">
+            <div class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-2.5">
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center gap-2">
-                  <i class="pi pi-key text-teal-700 text-xs"></i>
-                  <span class="text-xs font-bold uppercase tracking-wider text-teal-900/80">Mã tra cứu giữ phòng (Lookup Token)</span>
+                  <i class="pi pi-key text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                  <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Mã tra cứu giữ phòng (Lookup Token)</span>
                 </div>
                 @if (isCopied()) {
-                  <span class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
-                    <i class="pi pi-check text-[11px]"></i> Đã sao chép vào bộ nhớ tạm!
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-success-fg)] bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-0.5 rounded-lg">
+                    <i class="pi pi-check text-xs" aria-hidden="true"></i> Đã sao chép vào bộ nhớ tạm!
                   </span>
                 }
               </div>
 
               <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-                <div class="flex-1 min-w-0 bg-white px-3.5 py-2.5 rounded-xl border border-teal-200 shadow-2xs">
-                  <span class="font-mono text-xs sm:text-sm font-bold text-teal-950 break-all select-all block leading-relaxed">
+                <div class="flex-1 min-w-0 bg-[var(--surface-card)] px-3.5 py-2.5 rounded-xl border border-[var(--border-subtle)] shadow-2xs">
+                  <span class="font-mono text-xs sm:text-sm font-bold text-[var(--text-primary)] break-all select-all block leading-relaxed">
                     {{ detail.lookupToken }}
                   </span>
                 </div>
                 <button
                   type="button"
                   (click)="copyToken(detail.lookupToken)"
-                  class="min-h-11 px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 active:bg-teal-900 text-white font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
+                  class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
                   title="Sao chép mã tra cứu"
                   aria-label="Sao chép mã tra cứu"
                 >
-                  <i class="pi" [class.pi-copy]="!isCopied()" [class.pi-check]="isCopied()"></i>
+                  <i class="pi" [class.pi-copy]="!isCopied()" [class.pi-check]="isCopied()" aria-hidden="true"></i>
                   <span>{{ isCopied() ? 'Đã sao chép' : 'Sao chép mã' }}</span>
                 </button>
               </div>
 
-              <p class="text-[11px] text-slate-500 leading-relaxed">
+              <p class="text-xs text-[var(--text-muted)] leading-relaxed">
                 Mã tra cứu dùng để mở lại đơn đặt phòng và hoàn tất thanh toán. Vui lòng lưu lại và bảo mật mã này.
               </p>
             </div>
 
             <!-- Lưới chi tiết đặt phòng -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-2xl bg-[var(--surface-subtle)] border-2 border-stone-300">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)]">
               <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Hạng phòng</span>
-                <span class="text-sm font-bold text-slate-800">{{ detail.roomTypeName }}</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Hạng phòng</span>
+                <span class="text-sm font-bold text-[var(--text-primary)]">{{ detail.roomTypeName }}</span>
               </div>
               <div>
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Số lượng khách</span>
-                <span class="text-sm font-bold text-slate-800 tabular-nums">{{ detail.numberOfGuests }} khách</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Số lượng khách</span>
+                <span class="text-sm font-bold text-[var(--text-primary)] tabular-nums">{{ detail.numberOfGuests }} khách</span>
               </div>
               <div class="sm:col-span-2">
-                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">Thời gian lưu trú</span>
-                <span class="text-xs sm:text-sm font-bold text-teal-900 tabular-nums inline-flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Thời gian lưu trú</span>
+                <span class="text-xs sm:text-sm font-bold text-[var(--brand-primary)] tabular-nums inline-flex items-center gap-1.5 flex-wrap">
                   <span>{{ detail.startAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
-                  <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
+                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                   <span>{{ detail.endAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
                 </span>
               </div>
             </div>
 
             <!-- Tổng tiền & Cọc yêu cầu -->
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between p-5 rounded-2xl bg-[var(--surface-card)] border-2 border-stone-300 gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between p-5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-strong)] gap-4">
               <div>
-                <div class="text-xs text-teal-900 font-medium">Tổng tiền lưu trú dự tính</div>
-                <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-slate-900 tabular-nums">{{ detail.totalAmount | vndCurrency }}</div>
+                <div class="text-xs text-[var(--text-secondary)] font-medium">Tổng tiền lưu trú dự tính</div>
+                <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums">{{ detail.totalAmount | vndCurrency }}</div>
                 @if (detail.promoCode) {
-                  <div class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-semibold tabular-nums">
-                    <i class="pi pi-ticket text-[10px]" aria-hidden="true"></i>
+                  <div class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] text-xs font-semibold tabular-nums">
+                    <i class="pi pi-ticket text-xs" aria-hidden="true"></i>
                     <span>Mã {{ detail.promoCode }} (Giảm {{ (detail.promoDiscountAmount ?? 0) | vndCurrency }})</span>
                   </div>
                 }
               </div>
               <div class="sm:text-right">
-                <div class="text-xs text-slate-600 font-semibold uppercase tracking-wide">Đặt cọc yêu cầu theo quy định</div>
-                <div class="text-xl font-sans font-bold text-slate-900 tabular-nums">{{ detail.depositRequired | vndCurrency }}</div>
+                <div class="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wide">Đặt cọc yêu cầu theo quy định</div>
+                <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">{{ detail.depositRequired | vndCurrency }}</div>
               </div>
-            </div>
-
-            @if (isHoldExpired()) {
-              <div role="status" class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-center gap-2">
-                <i class="pi pi-times-circle text-base shrink-0"></i>
-                <span>Giữ phòng đã hết hạn. Vui lòng quay lại tìm kiếm và đặt phòng mới.</span>
-              </div>
-            }
-
-            <div class="pt-2 flex flex-col sm:flex-row items-center justify-end gap-3">
-              @if (isHoldExpired()) {
-                <a
-                  routerLink="/booking"
-                  class="min-h-11 w-full sm:w-auto px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <i class="pi pi-search text-xs"></i>
-                  <span>Tìm phòng mới</span>
-                </a>
-              } @else {
-                <a
-                  [routerLink]="['/booking/status', detail.lookupToken]"
-                  [queryParams]="{ paymentMethod: selectedPaymentMethod }"
-                  class="min-h-11 w-full sm:w-auto px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm shadow-sm transition-all flex items-center justify-center gap-2 cursor-pointer"
-                >
-                  <span>{{ paymentMethodActionLabel() }}</span>
-                  <i class="pi pi-arrow-right text-xs"></i>
-                </a>
-              }
             </div>
           </section>
         } @else {
@@ -398,15 +407,15 @@ type QuoteWithPromo = QuoteDto & {
             <form
               (ngSubmit)="confirmBooking()"
               [attr.aria-busy]="isSubmitting()"
-              class="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border-2 border-stone-300 shadow-md space-y-6"
+              class="lg:col-span-7 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6"
             >
-              <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                <div class="w-8 h-8 rounded-xl bg-teal-50 text-teal-700 flex items-center justify-center font-bold text-sm">
-                  <i class="pi pi-user"></i>
+              <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
+                <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
+                  <i class="pi pi-user" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h2 class="text-base font-bold text-slate-800">Thông tin Khách nhận phòng</h2>
-                  <p class="text-xs text-slate-400">Dùng để cấp mã giữ phòng và liên hệ xác nhận</p>
+                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Thông tin Khách nhận phòng</h2>
+                  <p class="text-xs text-[var(--text-muted)]">Dùng để cấp mã giữ phòng và liên hệ xác nhận</p>
                 </div>
               </div>
 
@@ -423,25 +432,21 @@ type QuoteWithPromo = QuoteDto & {
                     autocomplete="name"
                     placeholder="Ví dụ: Nguyễn Văn Hoàng"
                     class="transition-all duration-150"
-                    [class.!border-rose-300]="fieldError('name', nameControl.touched)"
-                    [class.!bg-rose-50/20]="fieldError('name', nameControl.touched)"
-                    [class.focus:!border-rose-400]="fieldError('name', nameControl.touched)"
-                    [class.focus:!ring-rose-100]="fieldError('name', nameControl.touched)"
+                    [class.!border-rose-400]="fieldError('name', nameControl.touched)"
                   />
                 </app-form-field>
 
                 <app-form-field #phoneField controlId="hold-phone" label="Số điện thoại nhận tin nhắn &amp; OTP giữ phòng" [required]="true" [error]="fieldError('phone', phoneControl.touched)">
                   <div
-                    class="flex rounded-xl border border-slate-300 focus-within:ring-2 focus-within:ring-teal-600/20 focus-within:border-teal-600 overflow-hidden bg-white"
-                    [class.!border-rose-300]="fieldError('phone', phoneControl.touched)"
-                    [class.!bg-rose-50/20]="fieldError('phone', phoneControl.touched)"
+                    class="flex rounded-xl border border-[var(--border-strong)] focus-within:ring-2 focus-within:ring-[var(--focus-ring)]/20 focus-within:border-[var(--focus-ring)] overflow-hidden bg-[var(--surface-canvas)]"
+                    [class.!border-rose-400]="fieldError('phone', phoneControl.touched)"
                   >
                     <select
                       [ngModel]="selectedCountryCode()"
                       (ngModelChange)="selectedCountryCode.set($event)"
                       name="countryCode"
                       aria-label="Chọn mã quốc gia"
-                      class="min-h-11 bg-slate-50 border-r border-slate-300 px-2.5 py-2 text-xs font-bold text-slate-700 outline-none cursor-pointer hover:bg-slate-100 transition-colors shrink-0"
+                      class="min-h-11 bg-[var(--surface-subtle)] border-r border-[var(--border-strong)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] outline-none cursor-pointer transition-colors shrink-0"
                     >
                       @for (country of countryCodes; track country.code) {
                         <option [value]="country.code">{{ country.name }}</option>
@@ -461,29 +466,29 @@ type QuoteWithPromo = QuoteDto & {
                       maxlength="20"
                       autocomplete="tel"
                       placeholder="912 345 678"
-                      class="w-full min-h-11 px-3 py-2 text-xs text-slate-800 outline-none bg-transparent"
+                      class="w-full min-h-11 px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none bg-transparent"
                     />
                   </div>
                   @if (isPhoneOtpVerified() || isAccountPhoneVerified()) {
-                    <div class="flex items-center gap-1.5 text-xs text-emerald-700 font-semibold mt-1.5">
-                      <i class="pi pi-check-circle text-xs text-emerald-600"></i>
+                    <div class="flex items-center gap-1.5 text-xs text-[var(--status-success-fg)] font-semibold mt-1.5">
+                      <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
                       <span>
                         {{ isPhoneOtpVerified() ? 'Số điện thoại đã xác thực an toàn qua SMS OTP' : 'Số điện thoại tài khoản đã được xác thực' }}
                       </span>
                     </div>
                   } @else {
                     <div class="flex items-center justify-between gap-2 flex-wrap mt-1.5">
-                      <span class="text-[11px] text-amber-800 flex items-center gap-1">
-                        <i class="pi pi-shield text-[11px] text-amber-600"></i>
+                      <span class="text-xs text-[var(--status-warning-fg)] flex items-center gap-1">
+                        <i class="pi pi-shield text-xs" aria-hidden="true"></i>
                         <span>Cần xác thực SMS OTP trước khi giữ chỗ</span>
                       </span>
                       <button
                         type="button"
                         (click)="openPhoneVerifyModal()"
                         [disabled]="isSubmitting() || loading()"
-                        class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold text-teal-700 bg-teal-50 hover:bg-teal-100 border border-teal-200 transition-colors cursor-pointer disabled:opacity-50"
+                        class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold text-[var(--brand-primary)] bg-[var(--status-success-bg)] hover:opacity-90 border border-[var(--status-success-border)] transition-colors cursor-pointer disabled:opacity-50"
                       >
-                        <i class="pi pi-mobile text-[11px] mr-1"></i>
+                        <i class="pi pi-mobile text-xs mr-1" aria-hidden="true"></i>
                         <span>Xác thực SĐT (OTP)</span>
                       </button>
                     </div>
@@ -503,19 +508,16 @@ type QuoteWithPromo = QuoteDto & {
                     autocomplete="email"
                     placeholder="hoang.nguyen@example.com"
                     class="transition-all duration-150"
-                    [class.!border-rose-300]="fieldError('email', emailControl.touched)"
-                    [class.!bg-rose-50/20]="fieldError('email', emailControl.touched)"
-                    [class.focus:!border-rose-400]="fieldError('email', emailControl.touched)"
-                    [class.focus:!ring-rose-100]="fieldError('email', emailControl.touched)"
+                    [class.!border-rose-400]="fieldError('email', emailControl.touched)"
                   />
                 </app-form-field>
 
                 <div class="space-y-1.5">
                   <div class="flex items-center justify-between">
-                    <label for="hold-special-requests" class="block text-xs font-bold text-slate-700">
-                      Yêu cầu đặc biệt <span class="text-slate-400 font-normal">(tùy chọn)</span>
+                    <label for="hold-special-requests" class="block text-xs font-bold text-[var(--text-primary)]">
+                      Yêu cầu đặc biệt <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
                     </label>
-                    <span class="text-[11px] font-mono text-slate-400">{{ specialRequests().length }}/500</span>
+                    <span class="text-xs font-mono text-[var(--text-muted)] tabular-nums">{{ specialRequests().length }}/500</span>
                   </div>
                   <textarea
                     id="hold-special-requests"
@@ -526,71 +528,99 @@ type QuoteWithPromo = QuoteDto & {
                     (ngModelChange)="specialRequests.set($event); markUserInputDirty()"
                     [disabled]="isSubmitting() || loading()"
                     placeholder="Ví dụ: Nhận phòng trễ sau 21:00, phòng tầng cao yên tĩnh, chuẩn bị thêm gối..."
-                    class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-xs text-slate-800 placeholder:text-slate-400 focus:outline-hidden focus:ring-2 focus:ring-teal-600/20 focus:border-teal-600 transition-all resize-y"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)]/20 focus:border-[var(--focus-ring)] transition-all resize-y"
                   ></textarea>
                 </div>
               </div>
 
               <section class="space-y-3" aria-labelledby="payment-method-label">
                 <div>
-                  <h3 id="payment-method-label" class="text-sm font-bold text-slate-800">Phương thức thanh toán tiền cọc</h3>
-                  <p class="text-xs text-slate-500 mt-1">Phòng chỉ được xác nhận sau khi hệ thống ghi nhận đủ khoản cọc tự động 24/7.</p>
+                  <h3 id="payment-method-label" class="text-sm font-bold text-[var(--text-primary)]">Phương thức thanh toán tiền cọc</h3>
+                  <p class="text-xs text-[var(--text-muted)] mt-1">Phòng chỉ được xác nhận sau khi hệ thống ghi nhận đủ khoản cọc tự động 24/7.</p>
                 </div>
                 @if (showVnpay) {
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button type="button" (click)="selectPaymentMethod('VietQR')"
                       [class.ring-2]="selectedPaymentMethod === 'VietQR'" [class.ring-amber-500]="selectedPaymentMethod === 'VietQR'"
-                      class="text-left rounded-xl border border-slate-200 bg-white p-3.5 hover:border-amber-400 transition-colors cursor-pointer">
-                      <span class="block text-xs font-bold text-slate-900">Chuyển khoản VietQR 24/7 (SePay)</span>
-                      <span class="block text-[11px] text-slate-500 mt-1">Tự động xác nhận đặt phòng sau 2–5 giây chuyển khoản.</span>
+                      class="min-h-11 text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 hover:border-amber-400 transition-colors cursor-pointer">
+                      <span class="block text-xs font-bold text-[var(--text-primary)]">Chuyển khoản VietQR 24/7 (SePay)</span>
+                      <span class="block text-xs text-[var(--text-muted)] mt-1">Tự động xác nhận đặt phòng sau 2–5 giây chuyển khoản.</span>
                     </button>
                     <button type="button" (click)="selectPaymentMethod('VNPay')"
                       [class.ring-2]="selectedPaymentMethod === 'VNPay'" [class.ring-blue-600]="selectedPaymentMethod === 'VNPay'"
-                      class="text-left rounded-xl border border-slate-200 bg-white p-3.5 hover:border-blue-400 transition-colors cursor-pointer">
-                      <span class="block text-xs font-bold text-slate-900">Thẻ / VNPay-QR</span>
-                      <span class="block text-[11px] text-slate-500 mt-1">Thanh toán cọc qua VNPay Sandbox.</span>
+                      class="min-h-11 text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 hover:border-blue-400 transition-colors cursor-pointer">
+                      <span class="block text-xs font-bold text-[var(--text-primary)]">Thẻ / VNPay-QR</span>
+                      <span class="block text-xs text-[var(--text-muted)] mt-1">Thanh toán cọc qua VNPay Sandbox.</span>
                     </button>
                   </div>
                 } @else {
                   <div
                     data-testid="sepay-vietqr-method-card"
-                    class="rounded-2xl border-2 border-amber-300 bg-amber-50/80 p-4 space-y-2 shadow-2xs"
+                    class="rounded-2xl border-2 border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] p-4 space-y-2 shadow-2xs"
                   >
                     <div class="flex items-center justify-between gap-2 flex-wrap">
-                      <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-slate-900">
-                        <i class="pi pi-qrcode text-amber-600 text-base"></i>
+                      <span class="inline-flex items-center gap-2 text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+                        <i class="pi pi-qrcode text-amber-500 text-base" aria-hidden="true"></i>
                         <span>Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)</span>
                       </span>
-                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                        <i class="pi pi-bolt text-[9px]"></i>
+                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
+                        <i class="pi pi-bolt text-xs" aria-hidden="true"></i>
                         <span>Xác nhận 2–5 giây</span>
                       </span>
                     </div>
-                    <p class="text-xs text-slate-700 leading-relaxed">
+                    <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
                       Hỗ trợ mọi ứng dụng Ngân hàng &amp; Ví điện tử 24/7. Hệ thống tự động xác nhận đặt phòng và cấp mã nhận phòng chỉ sau 2–5 giây chuyển khoản.
                     </p>
                   </div>
                 }
               </section>
 
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70 text-xs text-slate-500 flex items-center gap-2.5">
-                <i class="pi pi-info-circle text-teal-700 text-sm shrink-0"></i>
+              <!-- PRE-HOLD DEPOSIT & CANCELLATION POLICY BOX (P0 #2 TRANSPARENCY BEFORE OTP / SUBMIT) -->
+              @if (quote()) {
+                <div
+                  data-testid="pre-hold-deposit-policy-box"
+                  class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-2.5 text-xs"
+                >
+                  <div class="flex items-center justify-between gap-2 pb-2 border-b border-[var(--border-subtle)]">
+                    <span class="font-bold text-[var(--text-primary)]">
+                      Đặt cọc giữ chỗ ({{ effectiveDepositRatePercent() }}%):
+                    </span>
+                    <span class="font-sans text-base font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
+                      {{ effectiveDepositRequired() | vndCurrency }}
+                    </span>
+                  </div>
+                  <div class="space-y-1 text-[var(--text-secondary)]">
+                    <div class="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
+                      <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                      <span>Chính sách hủy &amp; hoàn tiền trước khi giữ phòng:</span>
+                    </div>
+                    <ul class="space-y-0.5 leading-relaxed">
+                      <li>&bull; Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} giờ</strong> trước giờ nhận phòng</li>
+                      <li>&bull; Phí hủy muộn sau thời hạn miễn phí: <strong class="text-[var(--text-primary)]">{{ effectiveLateCancellationFeePercent() }}%</strong></li>
+                      <li>&bull; Hủy lượt giữ phòng chưa thanh toán: <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
+                    </ul>
+                  </div>
+                </div>
+              }
+
+              <div class="p-3.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] flex items-center gap-2.5">
+                <i class="pi pi-info-circle text-[var(--brand-primary)] text-sm shrink-0" aria-hidden="true"></i>
                 <span>Máy chủ giữ phòng tạm trong 15 phút. Phòng chỉ được xác nhận sau khi tiền cọc được ghi nhận.</span>
               </div>
 
               <button
                 type="submit"
                 [disabled]="loading() || isSubmitting() || !quote() || isQuoteExpired()"
-                class="w-full h-13 px-6 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 @if (isSubmitting()) {
-                  <i class="pi pi-spin pi-spinner text-base"></i>
+                  <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
                   <span>Đang xử lý giữ phòng…</span>
                 } @else if (isQuoteExpired()) {
-                  <i class="pi pi-clock text-base"></i>
+                  <i class="pi pi-clock text-base" aria-hidden="true"></i>
                   <span>Báo giá đã hết hạn — Hãy kiểm tra lại giá</span>
                 } @else {
-                  <i class="pi pi-check text-base"></i>
+                  <i class="pi pi-check text-base" aria-hidden="true"></i>
                   <span>Xác Nhận Giữ Phòng Ngay</span>
                 }
               </button>
@@ -600,23 +630,23 @@ type QuoteWithPromo = QuoteDto & {
                 <div
                   role="alert"
                   aria-live="assertive"
-                  class="p-4 rounded-2xl bg-rose-50/95 border border-rose-200/90 text-rose-900 shadow-2xs space-y-2 transition-all animate-in fade-in"
+                  class="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] shadow-2xs space-y-2 transition-all animate-in fade-in"
                 >
                   <div class="flex items-start justify-between gap-3">
                     <div class="flex items-start gap-3 min-w-0">
-                      <div class="w-8 h-8 rounded-xl bg-rose-100 text-rose-600 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                        <i class="pi" [ngClass]="err.type === 'network' ? 'pi-wifi text-xs' : 'pi-exclamation-triangle text-sm'"></i>
+                      <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                        <i class="pi" [ngClass]="err.type === 'network' ? 'pi-wifi text-xs' : 'pi-exclamation-triangle text-sm'" aria-hidden="true"></i>
                       </div>
                       <div class="min-w-0">
-                        <h4 class="text-xs font-bold uppercase tracking-wider text-rose-900">
+                        <h4 class="text-xs font-bold uppercase tracking-wider">
                           {{ err.title }}
                         </h4>
-                        <p class="text-xs text-rose-800 mt-0.5 leading-relaxed">
+                        <p class="text-xs mt-0.5 leading-relaxed">
                           {{ err.message }}
                         </p>
                         @if (err.note || err.isRetryable) {
-                          <div class="flex items-center gap-1.5 text-[11px] text-rose-700 font-medium mt-1.5 pt-1.5 border-t border-rose-200/60">
-                            <i class="pi pi-shield text-[10px] text-rose-600"></i>
+                          <div class="flex items-center gap-1.5 text-xs font-medium mt-1.5 pt-1.5 border-t border-[var(--status-danger-border)]">
+                            <i class="pi pi-shield text-xs" aria-hidden="true"></i>
                             <span>{{ err.note || 'Thông tin đã nhập vẫn được giữ lại.' }}</span>
                           </div>
                         }
@@ -626,11 +656,11 @@ type QuoteWithPromo = QuoteDto & {
                     <button
                       type="button"
                       (click)="clearHoldError()"
-                      class="min-h-11 min-w-11 flex items-center justify-center text-rose-400 hover:text-rose-600 active:text-rose-800 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                      class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
                       title="Đóng thông báo"
                       aria-label="Đóng thông báo"
                     >
-                      <i class="pi pi-times text-xs"></i>
+                      <i class="pi pi-times text-xs" aria-hidden="true"></i>
                     </button>
                   </div>
                 </div>
@@ -638,14 +668,14 @@ type QuoteWithPromo = QuoteDto & {
             </form>
 
             <!-- Cột Phải: Báo giá & Chi tiết chỗ nghỉ (5 cột) -->
-            <section class="lg:col-span-5 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-7 border-2 border-stone-300 shadow-md space-y-5 lg:sticky lg:top-24">
-              <div class="flex items-center gap-2.5 pb-3 border-b border-slate-100">
-                <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-sm">
-                  <i class="pi pi-receipt"></i>
+            <section class="lg:col-span-5 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-7 border border-[var(--border-strong)] shadow-md space-y-5 lg:sticky lg:top-24">
+              <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
+                <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
+                  <i class="pi pi-receipt" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h2 class="text-base font-bold text-slate-800">Tóm tắt Đơn Đặt</h2>
-                  <p class="text-xs text-slate-400">Báo giá chính thức từ hệ thống</p>
+                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Tóm tắt Đơn Đặt</h2>
+                  <p class="text-xs text-[var(--text-muted)]">Báo giá chính thức từ hệ thống</p>
                 </div>
               </div>
 
@@ -654,7 +684,7 @@ type QuoteWithPromo = QuoteDto & {
                   <div class="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] space-y-1">
                     <div class="font-bold text-sm text-[var(--text-primary)]">{{ property()?.name }}</div>
                     <div class="text-xs text-[var(--brand-primary)] font-semibold flex items-center gap-1.5">
-                      <i class="pi pi-bed"></i> {{ price.roomTypeName }}
+                      <i class="pi pi-bed" aria-hidden="true"></i> {{ price.roomTypeName }}
                     </div>
                   </div>
 
@@ -679,43 +709,43 @@ type QuoteWithPromo = QuoteDto & {
                         <span>Lịch lưu trú:</span>
                         <span class="font-bold text-[var(--text-primary)] tabular-nums inline-flex items-center gap-1">
                           <span>{{ stay()?.checkInDate }}</span>
-                          <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
+                          <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                           <span>{{ stay()?.checkOutDate }} ({{ numberOfNights() }} đêm)</span>
                         </span>
                       </div>
                     }
 
-                    <div class="flex items-center justify-between text-slate-600">
+                    <div class="flex items-center justify-between text-[var(--text-secondary)]">
                       <span>Số lượng khách:</span>
-                      <span class="font-bold text-slate-800 tabular-nums">{{ stay()?.guests ?? 1 }} khách</span>
+                      <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ stay()?.guests ?? 1 }} khách</span>
                     </div>
                   </div>
 
                   <!-- Chi tiết tính giá -->
-                  <div class="space-y-2 pt-1 border-t border-slate-100 text-xs">
-                    <div class="font-bold uppercase tracking-wider text-slate-400 text-[10px]">Khoản phí mục vụ</div>
+                  <div class="space-y-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
+                    <div class="font-bold uppercase tracking-wider text-[var(--text-muted)] text-xs">Chi tiết giá &amp; phụ phí</div>
                     @for (line of price.breakdown; track $index) {
                       <div
                         class="flex items-center justify-between py-0.5"
-                        [class.text-emerald-700]="line.amount < 0 || line.category === 'Discount'"
+                        [class.text-[var(--status-success-fg)]]="line.amount < 0 || line.category === 'Discount'"
                         [class.font-semibold]="line.amount < 0 || line.category === 'Discount'"
-                        [class.text-slate-700]="line.amount >= 0 && line.category !== 'Discount'"
+                        [class.text-[var(--text-secondary)]]="line.amount >= 0 && line.category !== 'Discount'"
                       >
                         <span class="truncate pr-2">{{ line.description }}</span>
-                        <span class="font-semibold shrink-0 tabular-nums">{{ line.amount | vndCurrency }}</span>
+                        <span class="font-sans font-semibold shrink-0 tabular-nums">{{ line.amount | vndCurrency }}</span>
                       </div>
                     }
                   </div>
 
                   <!-- Mã khuyến mãi (Promo Code) -->
-                  <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
+                  <div class="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] space-y-2.5">
                     <div class="flex items-center justify-between gap-2">
-                      <label for="hold-promo-input" class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
+                      <label for="hold-promo-input" class="text-xs font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                         <i class="pi pi-ticket text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
                         <span>Mã khuyến mãi</span>
                       </label>
                       @if (appliedPromoCode(); as applied) {
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono font-bold text-[11px]">
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] font-mono font-bold text-xs">
                           {{ applied }}
                         </span>
                       }
@@ -730,14 +760,14 @@ type QuoteWithPromo = QuoteDto & {
                         (keyup.enter)="applyPromoCode()"
                         name="promoCode"
                         placeholder="Nhập mã ưu đãi (VD: SUMMER20)"
-                        class="min-h-[44px] flex-1 min-w-0 px-3 py-2 rounded-xl border border-slate-300 bg-white text-xs font-mono uppercase focus:outline-hidden focus:border-[var(--focus-ring)]"
+                        class="min-h-11 flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono uppercase focus:outline-hidden focus:border-[var(--focus-ring)]"
                       />
                       @if (appliedPromoCode()) {
                         <button
                           type="button"
                           (click)="clearPromoCode()"
                           [disabled]="isApplyingPromo() || isSubmitting()"
-                          class="min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                          class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                         >
                           Bỏ mã
                         </button>
@@ -746,18 +776,18 @@ type QuoteWithPromo = QuoteDto & {
                         type="button"
                         (click)="applyPromoCode()"
                         [disabled]="isApplyingPromo() || isSubmitting()"
-                        class="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+                        class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                       >
                         {{ isApplyingPromo() ? 'Đang kiểm tra...' : 'Áp dụng' }}
                       </button>
                     </div>
 
                     @if (promoError()) {
-                      <p role="alert" class="text-[11px] font-medium text-rose-700">
+                      <p role="alert" class="text-xs font-medium text-[var(--status-danger-fg)]">
                         {{ promoError() }}
                       </p>
                     } @else if (quoteWithPromo()?.promoDiscountAmount) {
-                      <p class="text-[11px] font-semibold text-emerald-700 tabular-nums">
+                      <p class="text-xs font-semibold text-[var(--status-success-fg)] tabular-nums">
                         Đã giảm {{ quoteWithPromo()?.promoDiscountAmount | vndCurrency }} từ mã {{ quoteWithPromo()?.promoCode }}.
                       </p>
                     }
@@ -766,20 +796,20 @@ type QuoteWithPromo = QuoteDto & {
                   <!-- Điểm thưởng thành viên (Loyalty Points Redemption) -->
                   @if (activeMembershipForProperty(); as membership) {
                     @if (availableLoyaltyPoints() > 0 && maxRedeemablePoints() > 0) {
-                      <div class="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200/90 space-y-2.5">
+                      <div class="p-3.5 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
-                          <label for="hold-use-points" class="flex items-center gap-2 text-xs font-bold text-amber-950 cursor-pointer">
+                          <label for="hold-use-points" class="flex items-center gap-2 text-xs font-bold text-[var(--status-warning-fg)] cursor-pointer">
                             <input
                               id="hold-use-points"
                               type="checkbox"
                               [ngModel]="useLoyaltyPoints()"
                               (ngModelChange)="toggleUseLoyaltyPoints($event)"
                               [disabled]="isSubmitting() || loading()"
-                              class="w-4 h-4 rounded border-amber-400 text-teal-700 focus:ring-teal-600 cursor-pointer"
+                              class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
                             />
                             <span>Dùng điểm thưởng thành viên</span>
                           </label>
-                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300 tabular-nums">
+                          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] tabular-nums">
                             {{ membership.tier }} • {{ availableLoyaltyPoints() | number }} điểm
                           </span>
                         </div>
@@ -794,7 +824,7 @@ type QuoteWithPromo = QuoteDto & {
                                 [max]="maxRedeemablePoints()"
                                 [ngModel]="effectivePointsToRedeem()"
                                 (ngModelChange)="onPointsToRedeemChange($event)"
-                                class="flex-1 accent-teal-700 cursor-pointer"
+                                class="flex-1 accent-teal-600 cursor-pointer"
                               />
                               <input
                                 id="hold-points-input"
@@ -804,12 +834,12 @@ type QuoteWithPromo = QuoteDto & {
                                 [max]="maxRedeemablePoints()"
                                 [ngModel]="effectivePointsToRedeem()"
                                 (ngModelChange)="onPointsToRedeemChange($event)"
-                                class="w-24 min-h-11 px-2.5 py-1 rounded-lg border border-amber-300 bg-white text-xs font-mono font-bold text-slate-900 text-right tabular-nums"
+                                class="w-24 min-h-11 px-2.5 py-1 rounded-lg border border-[var(--status-warning-border)] bg-[var(--surface-card)] text-xs font-mono font-bold text-[var(--text-primary)] text-right tabular-nums"
                               />
                             </div>
-                            <div class="flex items-center justify-between text-[11px] text-amber-900 tabular-nums">
+                            <div class="flex items-center justify-between text-xs text-[var(--status-warning-fg)] tabular-nums">
                               <span>Tối đa {{ maxRedeemablePoints() | number }} điểm (50% đơn)</span>
-                              <span class="font-bold text-emerald-700 tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
+                              <span class="font-bold text-[var(--status-success-fg)] tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
                             </div>
                           </div>
                         }
@@ -817,71 +847,59 @@ type QuoteWithPromo = QuoteDto & {
                     }
                   }
 
-              <!-- Tổng tiền & Cọc -->
-              <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-2">
-                @if (estimatedPointsDiscount() > 0) {
-                  <div class="flex items-center justify-between text-xs text-slate-600">
-                    <span>Tạm tính trước điểm thưởng:</span>
-                    <span class="font-sans tabular-nums whitespace-nowrap">{{ price.totalAmount | vndCurrency }}</span>
-                  </div>
-                  <div class="flex items-center justify-between text-xs text-emerald-700 font-semibold">
-                    <span>Quy đổi {{ effectivePointsToRedeem() | number }} điểm thưởng:</span>
-                    <span class="font-sans tabular-nums whitespace-nowrap">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
-                  </div>
-                }
-                <div class="flex items-baseline justify-between gap-2">
-                  <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">Tổng tiền lưu trú:</span>
-                  <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                    {{ estimatedFinalTotal() | vndCurrency }}
-                  </strong>
-                </div>
-                @if (priceAny()?.depositRequired !== undefined && priceAny()?.depositRequired !== null) {
-                  <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-subtle)] font-medium">
-                    <span>Đặt cọc giữ chỗ:</span>
-                    <span class="font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">{{ priceAny()?.depositRequired | vndCurrency }}</span>
-                  </div>
-                } @else {
-                  <div class="pt-2 border-t border-[var(--border-subtle)] space-y-1 text-xs">
-                    <div class="flex items-center justify-between text-[var(--text-secondary)] font-medium">
-                      <span>Đặt cọc giữ chỗ:</span>
-                      <span class="text-[var(--brand-primary)] font-semibold">Xác định khi tạo giữ phòng</span>
+                  <!-- Tổng tiền & Cọc -->
+                  <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-2">
+                    @if (estimatedPointsDiscount() > 0) {
+                      <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
+                        <span>Tạm tính trước điểm thưởng:</span>
+                        <span class="font-sans tabular-nums whitespace-nowrap">{{ price.totalAmount | vndCurrency }}</span>
+                      </div>
+                      <div class="flex items-center justify-between text-xs text-[var(--status-success-fg)] font-semibold">
+                        <span>Quy đổi {{ effectivePointsToRedeem() | number }} điểm thưởng:</span>
+                        <span class="font-sans tabular-nums whitespace-nowrap">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
+                      </div>
+                    }
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">Tổng tiền lưu trú:</span>
+                      <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                        {{ estimatedFinalTotal() | vndCurrency }}
+                      </strong>
                     </div>
-                    <p class="text-[11px] text-[var(--text-muted)] leading-relaxed">
-                      Mức tiền đặt cọc chính thức sẽ do máy chủ tính toán theo chính sách cơ sở và hiển thị ngay sau khi tạo giữ chỗ (hệ thống không tự tính trước ở bước này).
-                    </p>
+                    <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] pt-1.5 border-t border-[var(--border-subtle)] font-medium">
+                      <span>Đặt cọc giữ chỗ ({{ effectiveDepositRatePercent() }}%):</span>
+                      <span class="font-sans font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ effectiveDepositRequired() | vndCurrency }}</span>
+                    </div>
                   </div>
-                }
-              </div>
 
                   <!-- Đồng hồ báo giá còn hiệu lực -->
-                  <div class="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200/80 space-y-1">
-                    <div class="flex items-center justify-between text-xs font-bold text-amber-900">
+                  <div class="p-3.5 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] space-y-1">
+                    <div class="flex items-center justify-between text-xs font-bold text-[var(--status-warning-fg)]">
                       <span class="flex items-center gap-1.5">
-                        <i class="pi pi-clock text-amber-600"></i>
-                        Báo giá còn hiệu lực:
+                        <i class="pi pi-clock" aria-hidden="true"></i>
+                        <span>Báo giá còn hiệu lực:</span>
                       </span>
                       <span
-                        class="font-mono text-sm px-2 py-0.5 rounded bg-white border border-amber-200 text-amber-800 tabular-nums"
-                        [class.text-rose-600]="isQuoteExpired()"
+                        class="font-mono text-sm px-2 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--status-warning-border)] text-[var(--text-primary)] tabular-nums"
+                        [class.text-[var(--status-danger-fg)]]="isQuoteExpired()"
                       >
                         {{ formatCountdown(quoteRemainingSeconds()) }}
                       </span>
                     </div>
-                    <p class="text-[11px] text-amber-700/90 leading-relaxed">
+                    <p class="text-xs text-[var(--status-warning-fg)] leading-relaxed">
                       Giá phòng có thể thay đổi sau thời gian này. Vui lòng xác nhận giữ phòng hoặc kiểm tra lại giá.
                     </p>
                     @if (isQuoteExpired()) {
-                      <div class="text-[11px] font-semibold text-rose-700 pt-1 border-t border-amber-200/60 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-xs"></i>
-                        Báo giá đã hết hạn. Vui lòng bấm kiểm tra lại giá bên dưới.
+                      <div class="text-xs font-semibold text-[var(--status-danger-fg)] pt-1 border-t border-[var(--status-warning-border)] flex items-center gap-1">
+                        <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
+                        <span>Báo giá đã hết hạn. Vui lòng bấm kiểm tra lại giá bên dưới.</span>
                       </div>
                     }
                   </div>
                 </div>
               } @else {
-                <div class="text-center py-6 text-slate-400 text-xs">
-                  <i class="pi pi-info-circle text-lg mb-1 block"></i>
-                  Đang chờ tính giá hoặc chưa có báo giá phòng.
+                <div class="text-center py-6 text-[var(--text-muted)] text-xs">
+                  <i class="pi pi-info-circle text-lg mb-1 block" aria-hidden="true"></i>
+                  <span>Đang chờ tính giá hoặc chưa có báo giá phòng.</span>
                 </div>
               }
 
@@ -889,15 +907,15 @@ type QuoteWithPromo = QuoteDto & {
                 type="button"
                 (click)="loadPreview()"
                 [disabled]="loading() || isSubmitting()"
-                class="min-h-11 w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                class="min-h-11 w-full py-2.5 px-4 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <i class="pi pi-refresh text-xs" [class.animate-spin]="loading()"></i>
+                <i class="pi pi-refresh text-xs" [class.animate-spin]="loading()" aria-hidden="true"></i>
                 <span>Kiểm tra lại giá phòng</span>
               </button>
             </section>
           </div>
         }
-              <!-- MODAL XAC THUC SO DIEN THOAI FIREBASE SMS OTP (DUAL VERIFICATION GATE) -->
+        <!-- MODAL XAC THUC SO DIEN THOAI FIREBASE SMS OTP (DUAL VERIFICATION GATE) -->
         <app-phone-otp-modal
           [visible]="showPhoneOtpModal()"
           (visibleChange)="showPhoneOtpModal.set($event)"
@@ -922,7 +940,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   readonly submitted = signal(false);
   readonly booking = signal<GuestBookingDetailDto | null>(null);
   readonly property = signal<PublicPropertyDto | null>(null);
-  readonly quote = signal<QuoteDto | null>(null);
+  readonly quote = signal<PublicQuoteDto | null>(null);
   readonly stay = signal<PublicStayContext | null>(null);
   readonly loading = signal(false);
   readonly error = signal('');
@@ -1021,6 +1039,31 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   readonly estimatedFinalTotal = computed<number>(() =>
     Math.max(0, (this.quote()?.totalAmount ?? 0) - this.estimatedPointsDiscount())
+  );
+
+  readonly effectiveDepositRatePercent = computed<number>(
+    () => this.quote()?.depositRatePercent ?? 30
+  );
+
+  readonly effectiveDepositRequired = computed<number>(() => {
+    const q = this.quote();
+    if (!q) return 0;
+    const rate = q.depositRatePercent ?? 30;
+    if (this.estimatedPointsDiscount() > 0) {
+      return Math.round(this.estimatedFinalTotal() * (rate / 100));
+    }
+    if (q.depositRequired !== undefined && q.depositRequired !== null) {
+      return q.depositRequired;
+    }
+    return Math.round(this.estimatedFinalTotal() * (rate / 100));
+  });
+
+  readonly effectiveFreeCancellationHours = computed<number>(
+    () => this.quote()?.freeCancellationHoursBeforeCheckIn ?? (this.stay()?.rentalType === 'Hourly' ? 2 : 24)
+  );
+
+  readonly effectiveLateCancellationFeePercent = computed<number>(
+    () => this.quote()?.lateCancellationFeePercent ?? 30
   );
 
   readonly isAccountPhoneVerified = computed<boolean>(() => {
@@ -2046,16 +2089,16 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   statusBadgeClass(status?: string): string {
     switch (status) {
       case 'PendingPayment':
-        return 'bg-amber-50 text-amber-800 border-amber-200';
+        return 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35';
       case 'Confirmed':
-        return 'bg-emerald-50 text-emerald-800 border-emerald-200';
+        return 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35';
       case 'CheckedIn':
-        return 'bg-blue-50 text-blue-800 border-blue-200';
+        return 'bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/35';
       case 'Expired':
       case 'Cancelled':
-        return 'bg-rose-50 text-rose-800 border-rose-200';
+        return 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/35';
       default:
-        return 'bg-teal-50 text-teal-700 border-teal-100';
+        return 'bg-teal-50 text-teal-700 border-teal-100 dark:bg-teal-500/15 dark:text-teal-300 dark:border-teal-500/35';
     }
   }
 
