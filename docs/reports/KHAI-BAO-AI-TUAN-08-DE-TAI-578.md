@@ -62,14 +62,15 @@ Gemini 4 Neon.
 - Điều chỉnh script `deploy/vps-rolling-update.sh` để đồng bộ cấu hình Caddy trên VPS.
 - Chặn truy cập các đường dẫn nội bộ `/metrics` và `/swagger`, đồng thời bảo đảm các endpoint kiểm tra tình trạng hệ thống vẫn hoạt động.
 
-### Ô 4. Nội dung AI tạo ra còn sai sót
+### Ô 4. Nội dung AI tạo ra
 
-- Việc cập nhật trang hiện tại và tải lại dữ liệu trực tiếp trong `effect()` của `InvoiceLedgerComponent` gây lỗi phân trang và lọc hóa đơn.
-- Một số đoạn mã trong `SendInvoiceEmailCommandHandler` chưa phù hợp với kiểu dữ liệu của `IssuedAtUtc`. Các bài kiểm thử hóa đơn cũng sử dụng sai tên enum và kiểu ngoại lệ, dẫn đến lỗi khi build.
-- Sau khi tích hợp chức năng in hóa đơn, một số bài kiểm thử Frontend bị lỗi do chưa cung cấp `InvoicePrintModalService`.
-- Thứ tự xử lý yêu cầu trong cấu hình Caddy tại PR #43 chưa phù hợp, khiến các yêu cầu đến `/metrics` và `/swagger` vẫn có thể được chuyển đến Frontend.
-- Việc chạy đồng thời nhiều tác vụ Backend và Frontend trên máy phát triển ảnh hưởng đến thời gian thực hiện của một số bài kiểm thử PostgreSQL.
-
+- Mã nguồn giới hạn số lần đăng nhập sai và khóa tài khoản tạm thời theo yêu cầu nghiệp vụ `BR-SEC03`.
+- Cấu hình kiểm tra phân quyền, thông tin pháp lý của hợp đồng và kiểm tra lỗ hổng thư viện trong quy trình CI.
+- Các thành phần `GeminiOptions`, `IGeminiAiClient` và `GeminiAiClient` phục vụ tích hợp Gemini 2.5 Flash vào hệ thống, kết hợp dữ liệu phòng, giá và tình trạng đặt phòng thực tế để hỗ trợ tìm kiếm và gợi ý phòng.
+- Mã nguồn quản lý hóa đơn, tổng hợp công nợ theo tháng, truy vấn doanh thu bằng SQL và API tổng hợp dữ liệu báo cáo.
+- Chức năng gửi hóa đơn PDF qua email, giao diện xem trước khi in hóa đơn khổ A4 và cấu hình thanh toán VietQR với số tiền 2.000 đồng trên môi trường Dev/Staging.
+- Các phương án điều chỉnh script triển khai trên VPS, cấu hình Caddy và những bài kiểm thử liên quan đến quá trình tích hợp mã nguồn.
+  
 ### Ô 5. Phần sinh viên đã sửa và kiểm chứng
 
 - Điều chỉnh cách sử dụng `untracked(...)` trong `InvoiceLedgerComponent` để khắc phục lỗi phân trang, đồng thời cập nhật dữ liệu phục vụ kiểm thử.
@@ -132,11 +133,14 @@ Claude Opus 5.5.
 - Kiểm tra cú pháp các file đã thay đổi trước khi commit.
 - Tổng hợp kết quả thực hiện và những công việc còn lại trong báo cáo cá nhân Tuần 08.
 
-### Ô 4. Nội dung AI tạo ra còn sai sót
+### Ô 4. Nội dung AI tạo ra
 
-- Kịch bản ban đầu có thể tính phản hồi HTTP 429 vào lỗi tìm kiếm phòng, chưa phân biệt được trường hợp hệ thống giới hạn số lượng yêu cầu từ cùng một địa chỉ IP.
-- Cách đọc header `X-Total-Count` chưa xử lý trường hợp tên header được trả về dưới dạng chữ thường `x-total-count` khi sử dụng HTTP/2.
-- Kịch bản mới được kiểm tra cú pháp, chưa có kết quả chạy thực tế để đánh giá thời gian phản hồi và khả năng chịu tải.
+- Kịch bản `public-search.k6.js` mô phỏng hoạt động tìm kiếm cơ sở lưu trú tại 34 tỉnh/thành, sử dụng các tham số về địa điểm, ngày nhận phòng, ngày trả phòng, số lượng khách và khoảng giá.
+- Cấu hình ba mức kiểm thử tải gồm smoke, load và stress.
+- Các chỉ số theo dõi thời gian phản hồi, tỷ lệ lỗi và số lượng yêu cầu bị giới hạn tần suất.
+- Phương án phân biệt phản hồi HTTP 200 và HTTP 429 trong quá trình kiểm thử tải.
+- Mã nguồn tích hợp kịch bản tìm kiếm phòng vào `run-load-tests.sh` và `run-load-tests.ps1`, hỗ trợ xuất kết quả riêng cho từng kịch bản.
+- Nội dung hỗ trợ tổng hợp kết quả thực hiện, những hạn chế và công việc cần tiếp tục trong báo cáo cá nhân Tuần 08.
 
 ### Ô 5. Phần sinh viên đã sửa và kiểm chứng
 
@@ -228,29 +232,14 @@ Gemini 4 Neon.
 - Kiểm thử lại trên môi trường Local và ghi nhận kết quả trước và sau khi sửa.
 - Bổ sung ảnh minh chứng giao diện và tổng hợp kết quả vào báo cáo cá nhân Tuần 08.
 
-### Ô 4. Nội dung AI tạo ra còn sai sót
+### Ô 4. Nội dung AI tạo ra
 
-**Lỗi 1 – Kiểm tra quyền truy cập của nhân viên buồng phòng**
-
-Khi chạy Playwright, em phát hiện luồng đăng nhập và thực hiện công việc của nhân viên buồng phòng chưa hoạt động đúng.
-
-`NotificationService` và `DashboardPage` vẫn gọi một số API đặt phòng, thanh toán và tổng quan hệ thống mặc dù tài khoản `HOUSEKEEPER` không có quyền truy cập.
-
-Các API trả về HTTP 403, khiến giao diện chuyển hướng sang trang `/forbidden`. Kết quả Playwright trước khi sửa ghi nhận 11/12 kịch bản thành công, riêng kịch bản buồng phòng thất bại.
-
-**Lỗi 2 – Chưa thống nhất giữa quyền ROLES và STAFF**
-
-Kết quả kiểm thử RBAC cho thấy một số endpoint quản lý vai trò trong `StaffController.cs` sử dụng quyền `STAFF` thay vì `ROLES`.
-
-Cách phân quyền này chưa phù hợp với ma trận đã quy định và có thể cho phép tài khoản quản lý nhân sự thực hiện thao tác quản lý vai trò ngoài phạm vi được phân công.
-
-**Lỗi 3 – Truy vấn hóa đơn chưa tương thích với PostgreSQL**
-
-Khi kiểm thử các API thuộc phân hệ hóa đơn, hệ thống trả về HTTP 500 do cách xây dựng biểu thức truy vấn trong `InvoiceLedgerScope.cs`.
-
-Việc sử dụng positional record `InvoiceLedgerRow` khiến EF Core không thể chuyển đổi một số biểu thức sắp xếp và tổng hợp dữ liệu sang SQL PostgreSQL.
-
-Lỗi này ảnh hưởng đến ba trường hợp kiểm thử phân quyền thuộc nhóm chức năng `INVOICES`.
+- Mã nguồn Playwright E2E kiểm thử các luồng nghiệp vụ chính của hệ thống, gồm tìm kiếm phòng, đặt phòng, thanh toán VietQR, nhận phòng, trả phòng, hoàn tiền, phân quyền và quản lý khách hàng. Các kịch bản sử dụng API thực tế, không giả lập phản hồi HTTP.
+- Mã nguồn tích hợp `NotificationService` vào `housekeeping.page.ts` để tiếp nhận các sự kiện `ReceiveHousekeepingAlert` và `ReceiveReservationStatusUpdated`. Bổ sung cơ chế kiểm tra phạm vi doanh nghiệp, chi nhánh, hạn chế xử lý thông báo trùng lặp và đồng bộ dữ liệu khi kết nối SignalR được khôi phục.
+- Ma trận kiểm thử phân quyền trong `RbacPermissionMatrixE2ETests.cs`, gồm 19 nhóm chức năng tương ứng với 6 vai trò. Các bài kiểm thử sử dụng HTTP, JWT và PostgreSQL để kiểm tra quyền truy cập API và khả năng bảo vệ dữ liệu giữa các chi nhánh.
+- Mã nguồn định danh khách hàng `GuestIdentity` dựa trên số điện thoại, email, tài khoản người dùng hoặc thông tin đặt phòng. Bổ sung chức năng xử lý khách hàng không có số điện thoại, cập nhật trạng thái VIP, danh sách đen và ghi chú thông qua `ReservationSnapshot` JSON mà không thay đổi cấu trúc cơ sở dữ liệu trong Tuần 08.
+- Các phương án phân tích và khắc phục lỗi tài khoản `HOUSEKEEPER` bị chuyển hướng sang trang `/forbidden`, sự chưa thống nhất giữa quyền `ROLES` và `STAFF`, cùng lỗi truy vấn hóa đơn trên EF Core và PostgreSQL.
+- Mã nguồn các bài kiểm thử hồi quy, hỗ trợ thực hiện kiểm thử tự động, tạo 24 ảnh minh chứng giao diện và tổng hợp nội dung báo cáo cá nhân Tuần 08.
 
 ### Ô 5. Phần sinh viên đã sửa và kiểm chứng
 
