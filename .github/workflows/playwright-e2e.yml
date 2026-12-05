@@ -1,0 +1,156 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# Hotel SaaS Platform v2 — Playwright E2E Verification Workflow (Manual)
+# ═══════════════════════════════════════════════════════════════════════════
+# Triggered manually via workflow_dispatch so existing ci.yml required PR
+# status checks remain unaffected and no noisy cron failures occur.
+#
+# Defaults to read-only `@public` checks against Staging VPS:
+#   https://luxustay.duckdns.org
+#
+# Authenticated & mutation flows require optional GitHub repository or
+# environment secrets; missing fixtures are cleanly reported as skipped /
+# BLOCKED by `frontend/e2e/support.ts`. NEVER hardcode credentials here.
+# ═══════════════════════════════════════════════════════════════════════════
+
+name: Playwright E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: 'Target deployment base URL (approved dev/staging environment)'
+        required: true
+        default: 'https://luxustay.duckdns.org'
+        type: string
+      grep:
+        description: 'Playwright --grep tag or pattern filter (empty = run all flows)'
+        required: false
+        default: '@public'
+        type: string
+      project:
+        description: 'Playwright browser project (matches frontend/playwright.config.ts)'
+        required: true
+        default: 'chromium'
+        type: choice
+        options:
+          - chromium
+      allow_mutations:
+        description: 'Set E2E_ALLOW_MUTATIONS=true (only on approved disposable test datasets)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playwright-e2e-${{ github.ref }}-${{ inputs.project }}
+  cancel-in-progress: false
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  playwright-e2e:
+    name: E2E (${{ inputs.project }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate inputs
+        env:
+          PW_BASE_URL: ${{ inputs.base_url }}
+        run: |
+          if [[ ! "$PW_BASE_URL" =~ ^https?://[^[:space:]]+$ ]]; then
+            echo "::error::Invalid base_url input. Must begin with http:// or https:// and contain no whitespace."
+            exit 1
+          fi
+          echo "Target base URL: $PW_BASE_URL"
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+
+      - name: Install Playwright Chromium browser
+        run: npx --prefix frontend playwright install --with-deps chromium
+
+      - name: Run Playwright E2E tests
+        env:
+          CI: 'true'
+          BASE_URL: ${{ inputs.base_url }}
+          PLAYWRIGHT_BASE_URL: ${{ inputs.base_url }}
+          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/playwright-test-results
+          PLAYWRIGHT_REPORT_DIR: ${{ runner.temp }}/playwright-report
+          PW_GREP: ${{ inputs.grep }}
+          PW_PROJECT: ${{ inputs.project }}
+          E2E_ALLOW_MUTATIONS: ${{ inputs.allow_mutations == true && 'true' || 'false' }}
+          # Optional authenticated / mutation fixtures (unset -> empty -> skipped/BLOCKED)
+          E2E_GUEST_EMAIL: ${{ secrets.E2E_GUEST_EMAIL }}
+          E2E_GUEST_PASSWORD: ${{ secrets.E2E_GUEST_PASSWORD }}
+          E2E_GUEST_NAME: ${{ secrets.E2E_GUEST_NAME }}
+          E2E_GUEST_PHONE: ${{ secrets.E2E_GUEST_PHONE }}
+          E2E_HOLD_URL: ${{ secrets.E2E_HOLD_URL }}
+          E2E_PROMO_CODE: ${{ secrets.E2E_PROMO_CODE }}
+          E2E_OWNER_EMAIL: ${{ secrets.E2E_OWNER_EMAIL }}
+          E2E_OWNER_PASSWORD: ${{ secrets.E2E_OWNER_PASSWORD }}
+          E2E_MANAGER_EMAIL: ${{ secrets.E2E_MANAGER_EMAIL }}
+          E2E_MANAGER_PASSWORD: ${{ secrets.E2E_MANAGER_PASSWORD }}
+          E2E_MANAGER_BRANCH_NAME: ${{ secrets.E2E_MANAGER_BRANCH_NAME }}
+          E2E_RECEPTIONIST_EMAIL: ${{ secrets.E2E_RECEPTIONIST_EMAIL }}
+          E2E_RECEPTIONIST_PASSWORD: ${{ secrets.E2E_RECEPTIONIST_PASSWORD }}
+          E2E_RECEPTIONIST_BRANCH_NAME: ${{ secrets.E2E_RECEPTIONIST_BRANCH_NAME }}
+          E2E_HOUSEKEEPER_EMAIL: ${{ secrets.E2E_HOUSEKEEPER_EMAIL }}
+          E2E_HOUSEKEEPER_PASSWORD: ${{ secrets.E2E_HOUSEKEEPER_PASSWORD }}
+          E2E_HOUSEKEEPER_BRANCH_NAME: ${{ secrets.E2E_HOUSEKEEPER_BRANCH_NAME }}
+          E2E_HOUSEKEEPING_ROOM: ${{ secrets.E2E_HOUSEKEEPING_ROOM }}
+          E2E_SUPERADMIN_EMAIL: ${{ secrets.E2E_SUPERADMIN_EMAIL }}
+          E2E_SUPERADMIN_PASSWORD: ${{ secrets.E2E_SUPERADMIN_PASSWORD }}
+          E2E_PROPERTY_ID: ${{ secrets.E2E_PROPERTY_ID }}
+          E2E_FORBIDDEN_PROPERTY_ID: ${{ secrets.E2E_FORBIDDEN_PROPERTY_ID }}
+          E2E_REFUND_BOOKING_CODE: ${{ secrets.E2E_REFUND_BOOKING_CODE }}
+          E2E_SEPAY_API_KEY: ${{ secrets.E2E_SEPAY_API_KEY }}
+          E2E_SEPAY_ACCOUNT: ${{ secrets.E2E_SEPAY_ACCOUNT }}
+          E2E_SEPAY_RESERVATION_CODE: ${{ secrets.E2E_SEPAY_RESERVATION_CODE }}
+          E2E_SEPAY_LOOKUP_TOKEN: ${{ secrets.E2E_SEPAY_LOOKUP_TOKEN }}
+          E2E_SEPAY_AMOUNT: ${{ secrets.E2E_SEPAY_AMOUNT }}
+          E2E_HK_REALTIME_ROLE: ${{ secrets.E2E_HK_REALTIME_ROLE }}
+          E2E_REALTIME_CHECKOUT_CODE: ${{ secrets.E2E_REALTIME_CHECKOUT_CODE }}
+          E2E_REALTIME_ROOM_NUMBER: ${{ secrets.E2E_REALTIME_ROOM_NUMBER }}
+          E2E_CRM_PHONELESS_EMAIL: ${{ secrets.E2E_CRM_PHONELESS_EMAIL }}
+          E2E_WALKIN_GUEST_NAME: ${{ secrets.E2E_WALKIN_GUEST_NAME }}
+          E2E_WALKIN_GUEST_EMAIL: ${{ secrets.E2E_WALKIN_GUEST_EMAIL }}
+          E2E_WALKIN_GUEST_PHONE: ${{ secrets.E2E_WALKIN_GUEST_PHONE }}
+        run: |
+          mkdir -p "$PLAYWRIGHT_OUTPUT_DIR" "$PLAYWRIGHT_REPORT_DIR"
+          pw_args=(--project "$PW_PROJECT")
+          if [[ -n "$PW_GREP" ]]; then
+            pw_args+=(--grep "$PW_GREP")
+          fi
+          npm --prefix frontend run e2e -- "${pw_args[@]}"
+
+      - name: Upload Playwright HTML report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-html-report-${{ inputs.project }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/playwright-report
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Upload Playwright traces and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results-${{ inputs.project }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/playwright-test-results
+          retention-days: 14
+          if-no-files-found: ignore
