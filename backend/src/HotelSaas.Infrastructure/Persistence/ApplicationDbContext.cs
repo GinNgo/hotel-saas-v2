@@ -134,6 +134,18 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
     /// <summary>Immutable support access audit trail.</summary>
     public DbSet<SupportAuditLog> SupportAuditLogs => Set<SupportAuditLog>();
 
+    /// <summary>Tenant-scoped CRM guest profiles (CCCD/Passport, VIP/Blacklist flags, stay metrics).</summary>
+    public DbSet<GuestProfile> GuestProfiles => Set<GuestProfile>();
+
+    /// <summary>Property-scoped front-desk cashier shifts and cash drawer reconciliation records.</summary>
+    public DbSet<CashierShift> CashierShifts => Set<CashierShift>();
+
+    /// <summary>Property-scoped smart lock hardware/virtual devices paired with rooms.</summary>
+    public DbSet<SmartLockDevice> SmartLockDevices => Set<SmartLockDevice>();
+
+    /// <summary>Property-scoped smart lock access and PIN lifecycle audit logs (masked PIN only).</summary>
+    public DbSet<SmartLockAccessLog> SmartLockAccessLogs => Set<SmartLockAccessLog>();
+
     /// <inheritdoc />
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
