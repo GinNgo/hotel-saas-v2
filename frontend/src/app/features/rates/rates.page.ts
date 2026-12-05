@@ -171,7 +171,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                     [ngModel]="aiTargetDate()"
                     (ngModelChange)="aiTargetDate.set($event)"
                     [min]="minEffectiveFromDate"
-                    class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-indigo-500"
+                    class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500"
                   />
                 </div>
 
@@ -181,7 +181,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                     id="ai-duration-days"
                     [ngModel]="aiEffectiveDays()"
                     (ngModelChange)="aiEffectiveDays.set(+$event)"
-                    class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-indigo-500"
+                    class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-medium text-slate-800 dark:text-slate-100 focus:outline-hidden focus:border-indigo-500 focus-visible:ring-2 focus-visible:ring-indigo-500"
                   >
                     <option [value]="1">1 ngày</option>
                     <option [value]="3">3 ngày</option>
@@ -193,7 +193,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                   type="button"
                   (click)="loadAiPricingRecommendations()"
                   [disabled]="isLoadingAiPricing()"
-                  class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                  class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   <i class="pi pi-refresh text-xs" [class.pi-spin]="isLoadingAiPricing()" aria-hidden="true"></i>
                   <span>Phân tích lại</span>
@@ -207,13 +207,13 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                 <button
                   type="button"
                   (click)="loadAiPricingRecommendations()"
-                  class="min-h-[44px] px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold text-xs cursor-pointer"
+                  class="min-h-[44px] px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
                 >
                   Thử lại
                 </button>
               </div>
             } @else if (isLoadingAiPricing()) {
-              <div class="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
+              <div role="status" aria-live="polite" aria-busy="true" class="py-6 text-center text-xs text-slate-600 dark:text-slate-300">
                 <i class="pi pi-spin pi-spinner mr-2 text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
                 Đang tính toán mức giá đề xuất từ dữ liệu công suất phòng...
               </div>
@@ -243,6 +243,9 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                         <div>
                           <span class="block text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">AI đề xuất / đêm</span>
                           <strong class="text-base font-black text-emerald-700 dark:text-emerald-400 tabular-nums">{{ rec.recommendedPrice | vndCurrency }}</strong>
+                          <span class="block text-[11px] font-semibold tabular-nums" [ngClass]="rec.recommendedPrice >= rec.basePrice ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
+                            {{ formatPriceChangePercent(rec) }} so với giá gốc
+                          </span>
                         </div>
                       </div>
 
@@ -254,7 +257,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                         <button
                           type="button"
                           (click)="prefillRateFromAiRecommendation(rec)"
-                          class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                          class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                         >
                           Chỉnh tay
                         </button>
@@ -264,7 +267,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                           type="button"
                           (click)="applyAiRecommendation(rec)"
                           [disabled]="applyingAiRoomTypeId() === rec.roomTypeId"
-                          class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50"
+                          class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                         >
                           @if (applyingAiRoomTypeId() === rec.roomTypeId) {
                             <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
@@ -1684,6 +1687,15 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
           this.cdr?.markForCheck();
         }
       });
+  }
+
+  formatPriceChangePercent(rec: RoomTypePricingRecommendationDto): string {
+    if (!Number.isFinite(rec.basePrice) || rec.basePrice <= 0 || !Number.isFinite(rec.recommendedPrice)) {
+      return 'Không xác định';
+    }
+    const change = ((rec.recommendedPrice - rec.basePrice) / rec.basePrice) * 100;
+    const formatted = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(change);
+    return `${change > 0 ? '+' : ''}${formatted}%`;
   }
 
   private extractAiErrorMessage(err: unknown, fallback: string): string {
