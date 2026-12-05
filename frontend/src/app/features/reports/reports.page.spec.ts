@@ -286,6 +286,13 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(component.groupAnalytics()).toEqual(sampleGroupAnalytics);
     expect(component.groupAnalytics()?.totalProperties).toBe(2);
     expect(component.groupAnalytics()?.totalRevenue).toBe(880000000);
+    expect(component.groupPerformanceLabels()).toEqual(['Khách Sạn Sài Gòn Central', 'Khách Sạn Đà Lạt Riverside']);
+    expect(component.groupPerformanceRevenue()).toEqual([560000000, 320000000]);
+    expect(component.groupPerformanceOccupancy()).toEqual([77.8, 66.7]);
+    expect(component.groupPaymentLabels()).toEqual(sampleGroupAnalytics.paymentDistribution.map(item => item.method));
+    expect(component.groupPaymentValues()).toEqual([440000000, 308000000, 132000000]);
+    expect(component.groupSourceLabels()).toEqual(sampleGroupAnalytics.channelDistribution.map(item => item.channel));
+    expect(component.groupSourceValues()).toEqual([350, 120, 80]);
   });
 
   it('3. should switch tabs to "branch" and load branch PMS KPIs and revenue summary', () => {
@@ -296,6 +303,8 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(mockReportService.getRevenueSummary).toHaveBeenCalled();
     expect(component.kpi()).toEqual(samplePmsKpi);
     expect(component.revenueSummary()).toEqual(sampleRevenueSummary);
+    expect(component.branchPaymentLabels()).toEqual(['VNPay']);
+    expect(component.branchPaymentValues()).toEqual([280000000]);
   });
 
   it('4. should recalculate date ranges on quick period change (7, 14, 30 days)', () => {

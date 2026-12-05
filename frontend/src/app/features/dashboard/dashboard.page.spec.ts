@@ -19,6 +19,7 @@ import { AdminContractsService } from '../../core/services/admin-contracts.servi
 import { PlatformGovernanceService } from '../../core/services/platform-governance.service';
 import { ReservationDto } from '../../core/models/reservation.model';
 import { PaymentSummaryDto } from '../../core/models/payment.model';
+import { TenantPropertySummaryDto } from '../../core/models/public-booking.model';
 
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
@@ -174,6 +175,51 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     expect(auditLogService.getAuditLogs).toHaveBeenCalledTimes(1);
     expect(page.recentReservations().length).toBe(1);
     expect(page.paymentSummary()?.totalCollected).toBe(950000);
+  });
+
+  it('builds the HQ revenue and occupancy chart series from branch summaries', () => {
+    const { page } = createDashboard(new Set(['PROPERTIES']), null);
+    const properties: TenantPropertySummaryDto[] = [
+      {
+        id: PROP_A,
+        name: 'Branch A',
+        code: 'CN-A',
+        slug: 'branch-a',
+        address: 'Address A',
+        city: 'HCMC',
+        propertyType: 1,
+        propertyTypeName: 'Hotel',
+        totalRooms: 20,
+        occupiedRooms: 15,
+        todayRevenue: 2400000,
+        allowHourlyBooking: true,
+        allowOvernightBooking: true,
+        allowDailyBooking: true,
+        isActive: true
+      },
+      {
+        id: PROP_B,
+        name: 'Branch B',
+        code: 'CN-B',
+        slug: 'branch-b',
+        address: 'Address B',
+        city: 'Da Lat',
+        propertyType: 1,
+        propertyTypeName: 'Hotel',
+        totalRooms: 10,
+        occupiedRooms: 4,
+        todayRevenue: 900000,
+        allowHourlyBooking: true,
+        allowOvernightBooking: true,
+        allowDailyBooking: true,
+        isActive: true
+      }
+    ];
+    page.chainProperties.set(properties);
+
+    expect(page.hqBranchChartLabels()).toEqual(['CN-A', 'CN-B']);
+    expect(page.hqBranchRevenueValues()).toEqual([2400000, 900000]);
+    expect(page.hqBranchOccupancyValues()).toEqual([75, 40]);
   });
 
   it('switching to an unprivileged role or context clears sensitive data and drops stale in-flight responses', () => {
