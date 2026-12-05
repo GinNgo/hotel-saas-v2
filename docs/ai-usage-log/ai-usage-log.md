@@ -81,6 +81,21 @@
 | **Lỗi AI phát hiện (Hallucination)** | AI bỏ sót bước chuyển trạng thái từ Bảo trì (`OutOfService`) về Phòng sạch (`Clean`) và dùng thư viện thừa $\to$ Sinh viên đã bổ sung đầy đủ luật chuyển đổi và tối ưu hóa code nhẹ nhàng. |
 | **Commit Git đối chiếu** | [Commit 5e39c97](https://github.com/GinNgo/hotel-saas-v2/commit/5e39c97) / [Pull Request #4](https://github.com/GinNgo/hotel-saas-v2/pull/4) — *feat(housekeeping): Trần Trọng Tân - implement housekeeping board and state machine* |
 
+### ENTRY #005: Tổng hợp báo cáo tuần 9 và sửa tooltip biểu đồ
+
+| Tiêu chí | Nội dung chi tiết |
+|:---|:---|
+| **Thời gian thực hiện** | 05/12/2026 |
+| **Thành viên thực hiện** | Nguyễn Khởi Nguyên (`24TX810011`) |
+| **Công cụ AI sử dụng** | ChatGPT / Codex |
+| **Phiên bản / Model** | GPT-6 (Codex) |
+| **Phạm vi công việc** | Tổng hợp báo cáo tuần 9 từ kết quả k6, kiểm tra read-only Staging và trạng thái mã nguồn; xử lý lỗi TypeScript ở tooltip Chart.js khi giá trị trục Y là `null`. |
+| **Nội dung Prompt chính** | Yêu cầu tổng hợp báo cáo tuần 9, sau đó commit, push branch local và mở pull request vào `develop`. |
+| **Kết quả AI sinh ra** | Bản nháp `BAO-CAO-TUAN-9-NGUYEN-KHOI-NGUYEN-24TX810011.md` và thay đổi tooltip để hiển thị dấu gạch ngang khi giá trị biểu đồ là `null`. |
+| **Sinh viên kiểm tra & Sửa chữa** | Đối chiếu số liệu với các báo cáo load/stress hiện có và kết quả truy vấn Staging read-only. Build frontend đạt; backend build đạt 0 warning/0 error. Backend tests có 265/1.001 test thất bại vì PostgreSQL local tại `127.0.0.1:5435` không chạy; không chạy test trên Staging và không thay đổi dữ liệu DB. Báo cáo ghi rõ các phần nghiệm thu còn thiếu. |
+| **Lỗi AI phát hiện (Hallucination)** | Không áp dụng. TypeScript compiler phát hiện kiểu `number \| null` không tương thích với `Intl.NumberFormat`; đã thêm nhánh xử lý null và chạy lại frontend build thành công. |
+| **Commit Git đối chiếu** | `feature/nguyen-week9-k6-staging-charts-a11y` — báo cáo và thay đổi tooltip được chuẩn bị cho PR tuần 9 vào `develop`. |
+
 ---
 
 ## KẾT LUẬN VỀ VIỆC ỨNG DỤNG AI TRONG ĐỒ ÁN

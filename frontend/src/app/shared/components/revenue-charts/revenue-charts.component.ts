@@ -180,9 +180,17 @@ export class RevenueChartsComponent {
         maintainAspectRatio: false,
         plugins: {
           legend: { position: 'bottom', labels: { color: textColor } },
-          tooltip: { callbacks: { label: context => context.dataset.yAxisID === 'occupancy'
-            ? `${context.dataset.label}: ${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(context.parsed.y)}%`
-            : `${context.dataset.label}: ${new Intl.NumberFormat('vi-VN').format(context.parsed.y)} ₫` } },
+          tooltip: { callbacks: { label: context => {
+            const value = context.parsed.y;
+            if (value === null) {
+              return `${context.dataset.label}: —`;
+            }
+
+            const formattedValue = context.dataset.yAxisID === 'occupancy'
+              ? `${new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 }).format(value)}%`
+              : `${new Intl.NumberFormat('vi-VN').format(value)} ₫`;
+            return `${context.dataset.label}: ${formattedValue}`;
+          } } },
         },
         scales: {
           x: { ticks: { color: textColor }, grid: { display: false } },
