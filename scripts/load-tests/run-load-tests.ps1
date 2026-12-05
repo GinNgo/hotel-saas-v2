@@ -7,7 +7,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$BaseUrl = $(if ($env:BASE_URL) { $env:BASE_URL } else { 'http://localhost:5000' }),
+    [string]$BaseUrl = $(if ($env:BASE_URL) { $env:BASE_URL } else { 'https://luxustay.duckdns.org' }),
 
     [ValidateSet('smoke', 'load', 'stress')]
     [string]$Profile = 'smoke',
@@ -24,7 +24,9 @@ param(
     [string]$ReservationId = $env:RESERVATION_ID,
     [string]$ReservationCode = $env:RESERVATION_CODE,
     [string]$LookupToken = $env:LOOKUP_TOKEN,
-    [string]$AmountVnd = $env:AMOUNT_VND
+    [string]$AmountVnd = $env:AMOUNT_VND,
+    [string]$AiSmartSearch = $env:AI_SMART_SEARCH,
+    [string]$AllowRemoteLoadTest = $env:ALLOW_REMOTE_LOAD_TEST
 )
 
 Set-StrictMode -Version Latest
@@ -89,6 +91,13 @@ if (-not [string]::IsNullOrWhiteSpace($ReservationId))       { $commonEnvArgs +=
 if (-not [string]::IsNullOrWhiteSpace($ReservationCode))     { $commonEnvArgs += @('-e', "RESERVATION_CODE=$ReservationCode") }
 if (-not [string]::IsNullOrWhiteSpace($LookupToken))         { $commonEnvArgs += @('-e', "LOOKUP_TOKEN=$LookupToken") }
 if (-not [string]::IsNullOrWhiteSpace($AmountVnd))           { $commonEnvArgs += @('-e', "AMOUNT_VND=$AmountVnd") }
+if (-not [string]::IsNullOrWhiteSpace($AiSmartSearch))       { $commonEnvArgs += @('-e', "AI_SMART_SEARCH=$AiSmartSearch") }
+if (-not [string]::IsNullOrWhiteSpace($AllowRemoteLoadTest)) { $commonEnvArgs += @('-e', "ALLOW_REMOTE_LOAD_TEST=$AllowRemoteLoadTest") }
+
+if ($BaseUrl.StartsWith('https://', [System.StringComparison]::OrdinalIgnoreCase) -and
+    $Profile -ne 'smoke' -and $AllowRemoteLoadTest -ne 'true') {
+    throw "Running $Profile against remote HTTPS requires ALLOW_REMOTE_LOAD_TEST=true."
+}
 
 Write-Host "[1/3] Running SignalR NotificationHub WebSocket & Multi-Branch Isolation Load Test..."
 & $k6Exe run @commonEnvArgs --summary-export $signalrSummaryPath 'scripts/load-tests/signalr-hub.k6.js'

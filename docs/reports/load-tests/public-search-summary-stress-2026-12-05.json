@@ -1,0 +1,274 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {
+            "open province picker": {
+                "name": "open province picker",
+                "path": "::open province picker",
+                "id": "3288b1549ad5c715bbbe9c9dad72d224",
+                "groups": {},
+                "checks": {
+                    "provinces status is 200": {
+                        "name": "provinces status is 200",
+                        "path": "::open province picker::provinces status is 200",
+                        "id": "c9fc7082f392b312bbc76ee9cdd52ebe",
+                        "passes": 7871,
+                        "fails": 0
+                    },
+                    "provinces returns 34 entries": {
+                        "id": "34f253bcf901637d492b0b1c151daa0b",
+                        "passes": 7871,
+                        "fails": 0,
+                        "name": "provinces returns 34 entries",
+                        "path": "::open province picker::provinces returns 34 entries"
+                    }
+                }
+            },
+            "search properties by province": {
+                "name": "search properties by province",
+                "path": "::search properties by province",
+                "id": "d986cb4b84d70f1f6f61d9137f654e20",
+                "groups": {},
+                "checks": {
+                    "search status is 200": {
+                        "id": "f454c9ef8c149f663b481d58e3229888",
+                        "passes": 600,
+                        "fails": 0,
+                        "name": "search status is 200",
+                        "path": "::search properties by province::search status is 200"
+                    },
+                    "search returns a property list": {
+                        "path": "::search properties by province::search returns a property list",
+                        "id": "d03f35f3451777197fd8b8dfe17ff059",
+                        "passes": 600,
+                        "fails": 0,
+                        "name": "search returns a property list"
+                    },
+                    "search respects pageSize": {
+                        "name": "search respects pageSize",
+                        "path": "::search properties by province::search respects pageSize",
+                        "id": "9eea65c8b6ad738604f2215b4034b917",
+                        "passes": 600,
+                        "fails": 0
+                    },
+                    "search exposes X-Total-Count": {
+                        "passes": 600,
+                        "fails": 0,
+                        "name": "search exposes X-Total-Count",
+                        "path": "::search properties by province::search exposes X-Total-Count",
+                        "id": "4811e74f8a89b299d440bee24003ae91"
+                    },
+                    "rate-limited search returns ERR_RATE_LIMITED": {
+                        "name": "rate-limited search returns ERR_RATE_LIMITED",
+                        "path": "::search properties by province::rate-limited search returns ERR_RATE_LIMITED",
+                        "id": "77d7132ab144eb1d0f4961231601cccc",
+                        "passes": 7271,
+                        "fails": 0
+                    }
+                }
+            }
+        },
+        "checks": {}
+    },
+    "metrics": {
+        "http_reqs": {
+            "count": 15743,
+            "rate": 52.14696322777569
+        },
+        "http_req_duration{expected_response:true}": {
+            "med": 31.172944,
+            "max": 1277.099622,
+            "p(90)": 69.71292100000002,
+            "p(95)": 146.810945,
+            "avg": 51.63546475208039,
+            "min": 24.812906
+        },
+        "public_search_rate_limited": {
+            "passes": 7271,
+            "fails": 600,
+            "value": 0.9237708042180155
+        },
+        "vus_max": {
+            "value": 100,
+            "min": 100,
+            "max": 100
+        },
+        "checks": {
+            "passes": 25413,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "data_received": {
+            "count": 21345350,
+            "rate": 70704.13399822156
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 100
+        },
+        "http_req_sending": {
+            "med": 0.13301,
+            "max": 0.629266,
+            "p(90)": 0.194066,
+            "p(95)": 0.21425099999999997,
+            "avg": 0.13748833519659504,
+            "min": 0.018144
+        },
+        "iteration_duration": {
+            "med": 3066.510432,
+            "max": 4398.842663,
+            "p(90)": 3158.72841,
+            "p(95)": 3317.031039,
+            "avg": 3106.968974813615,
+            "min": 3054.109362
+        },
+        "http_req_duration": {
+            "max": 1277.099622,
+            "p(90)": 69.71292100000002,
+            "p(95)": 146.810945,
+            "avg": 51.63546475208039,
+            "min": 24.812906,
+            "med": 31.172944
+        },
+        "http_req_waiting": {
+            "p(90)": 62.774143000000166,
+            "p(95)": 141.43331339999997,
+            "avg": 49.51952547335305,
+            "min": 24.489066,
+            "med": 30.433972,
+            "max": 1010.372156
+        },
+        "iterations": {
+            "count": 7871,
+            "rate": 26.071825418650985
+        },
+        "http_req_connecting": {
+            "avg": 0.23133314419106907,
+            "min": 0,
+            "med": 0,
+            "max": 565.953243,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "public_search_result_count": {
+            "max": 3,
+            "p(90)": 2,
+            "p(95)": 2,
+            "avg": 0.66,
+            "min": 0,
+            "med": 0
+        },
+        "public_provinces_duration_ms": {
+            "p(90)": 56.905567,
+            "p(95)": 108.913831,
+            "avg": 47.93907843831773,
+            "min": 25.15281,
+            "med": 31.226995,
+            "max": 1277.099622,
+            "thresholds": {
+                "p(95)<200": false,
+                "p(99)<400": true
+            }
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 91.377732,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.2668956018547926
+        },
+        "data_sent": {
+            "count": 1887558,
+            "rate": 6252.329137794183
+        },
+        "group_duration": {
+            "avg": 52.53870117202388,
+            "min": 25.193423,
+            "med": 31.58782,
+            "max": 1277.601779,
+            "p(90)": 74.57521719999997,
+            "p(95)": 147.59381995
+        },
+        "public_search_duration_ms": {
+            "p(90)": 430.7661047,
+            "p(95)": 642.8342388499998,
+            "avg": 199.8151523366667,
+            "min": 39.315095,
+            "med": 137.460686,
+            "max": 871.061277,
+            "thresholds": {
+                "p(95)<800": false,
+                "p(99)<1500": false
+            }
+        },
+        "http_req_failed": {
+            "fails": 15743,
+            "passes": 0,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "http_req_blocked": {
+            "max": 641.243273,
+            "p(90)": 0.000791,
+            "p(95)": 0.000922,
+            "avg": 0.5178291647081164,
+            "min": 0.00016,
+            "med": 0.000602
+        },
+        "http_req_receiving": {
+            "avg": 1.9784509435304527,
+            "min": 0.018826,
+            "med": 0.132029,
+            "max": 740.911568,
+            "p(90)": 2.7262172000000016,
+            "p(95)": 4.686518299999997
+        }
+    },
+    "setup_data": {
+        "provinceCodes": [
+            "01",
+            "04",
+            "08",
+            "11",
+            "12",
+            "14",
+            "15",
+            "19",
+            "20",
+            "22",
+            "24",
+            "25",
+            "31",
+            "33",
+            "37",
+            "38",
+            "40",
+            "42",
+            "44",
+            "46",
+            "48",
+            "51",
+            "52",
+            "56",
+            "66",
+            "68",
+            "75",
+            "79",
+            "80",
+            "82",
+            "86",
+            "91",
+            "92",
+            "96"
+        ]
+    }
+}
