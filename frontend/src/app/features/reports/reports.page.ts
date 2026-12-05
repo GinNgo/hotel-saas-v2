@@ -90,7 +90,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                 type="button"
                 (click)="exportCsv()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" [class.pi-spinner]="isExporting()" aria-hidden="true"></i>
                 <span>{{ isExporting() ? 'Đang xuất CSV...' : 'Xuất Excel / CSV (BOM)' }}</span>
@@ -282,7 +282,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               <button
                 type="button"
                 (click)="loadAiSummary()"
-                class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
               >
                 Tải lại phân tích
               </button>
@@ -584,7 +584,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                       </td>
                       <td class="py-4 px-3 text-center tabular-nums">
                         <span class="font-bold text-slate-900 dark:text-slate-100">{{ prop.totalRooms }}</span> phòng
-                        <div class="text-xs text-emerald-600 dark:text-emerald-400">Trống: {{ prop.availableRooms }}</div>
+                <div class="text-xs text-emerald-700 dark:text-emerald-300">Trống: {{ prop.availableRooms }}</div>
                       </td>
                       <td class="py-4 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {{ prop.revenue | vndCurrency }}
