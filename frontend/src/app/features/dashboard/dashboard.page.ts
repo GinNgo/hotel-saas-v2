@@ -38,6 +38,7 @@ import { AuditLogListItem } from '../../core/models/audit-log.model';
 import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
 import { TenantContractDto } from '../../core/models/admin-contract.model';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
+import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import {
   computePlatformMetrics,
@@ -65,7 +66,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, Button, ChartCardComponent, BusinessDatePipe, VndCurrencyPipe],
+  imports: [CommonModule, RouterLink, Button, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-10">
       <!-- ════════════════════════════════════════════════════════════════════════
@@ -576,19 +577,12 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             </div>
           </div>
 
-          <!-- HQ Branch Revenue Comparison ChartCard -->
-          <app-chart-card
-            title="So sánh Doanh thu hôm nay theo từng Chi nhánh"
-            subtitle="Tổng hợp doanh thu ghi nhận trong ngày giữa các cơ sở trực thuộc"
-            chartType="bar"
-            [labels]="hqBranchChartLabels()"
-            [datasets]="hqBranchChartDatasets()"
+          <app-revenue-charts
             [loading]="loadingHq()"
-            valueUnit="₫"
-            [heightPx]="240"
-            emptyTitle="Chưa có dữ liệu chi nhánh"
-            emptyDescription="Hãy thêm chi nhánh để theo dõi biểu đồ so sánh doanh thu."
-            (retry)="loadChainHqData()"
+            [performanceLabels]="hqBranchChartLabels()"
+            [performanceRevenue]="hqBranchRevenueValues()"
+            [performanceOccupancy]="hqBranchOccupancyValues()"
+            performanceDescription="Doanh thu trong ngày và tỷ lệ phòng đang có khách theo từng chi nhánh."
           />
 
           <!-- HQ Main Grid: Branch Comparison Matrix (2 cols) + SaaS Quota & Audit Logs (1 col) -->
@@ -1268,18 +1262,15 @@ export class DashboardPage implements OnInit {
     this.chainProperties().map(p => p.code || p.name)
   );
 
-  readonly hqBranchChartDatasets = computed<readonly ChartCardDataset[]>(() => {
-    const props = this.chainProperties();
-    if (props.length === 0) return [];
-    return [
-      {
-        label: 'Doanh thu ngày',
-        data: props.map(p => p.todayRevenue || 0),
-        backgroundColor: '#059669',
-        borderColor: '#047857'
-      }
-    ];
-  });
+  readonly hqBranchRevenueValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.todayRevenue || 0)
+  );
+
+  readonly hqBranchOccupancyValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.totalRooms > 0
+      ? (property.occupiedRooms / property.totalRooms) * 100
+      : 0)
+  );
 
   // Property Operational state
   readonly propertySummary = signal<DashboardSummaryDto | null>(null);
