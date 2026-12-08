@@ -1,0 +1,426 @@
+import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import {
+  CashierShiftDto,
+  CloseCashierShiftRequest,
+  OpenCashierShiftRequest
+} from '../../../../core/models/cashier-shift.model';
+import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
+
+/**
+ * Reusable presentational Cashier Shift panel (Open Shift, Active Shift summary,
+ * Close Shift reconciliation modal, Shift History table).
+ * Pure Signals + OnPush — does NOT invoke any HTTP endpoints directly so it stays
+ * safe until Foundation `CashierShiftsController` is merged.
+ */
+@Component({
+  selector: 'app-cashier-shift-panel',
+  standalone: true,
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [CommonModule, FormsModule, VndCurrencyPipe],
+  template: `
+    <section
+      class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-5 shadow-2xs"
+      aria-label="Quản lý Ca Thu ngân và Đối soát Két tiền"
+    >
+      @if (prototypeMode()) {
+        <div
+          data-testid="cashier-shift-prototype-banner"
+          class="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-2 text-xs font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2"
+        >
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>UI PROTOTYPE — NOT CONNECTED TO BACKEND (Chờ Foundation CashierShift)</span>
+        </div>
+      }
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Ca Thu ngân &amp; Đối soát Két tiền</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">
+            Thu ngân: <strong class="text-slate-700 dark:text-slate-200">{{ cashierName() }}</strong> ·
+            Chi nhánh: <strong class="text-slate-700 dark:text-slate-200">{{ propertyName() }}</strong>
+          </p>
+        </div>
+
+        @if (activeShift(); as shift) {
+          <span
+            data-testid="shift-status-badge"
+            class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+          >
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Đang mở ca ({{ shift.shiftCode }})
+          </span>
+        } @else {
+          <span
+            data-testid="shift-status-badge"
+            class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
+          >
+            Chưa mở ca
+          </span>
+        }
+      </div>
+
+      @if (loading()) {
+        <div data-testid="shift-loading-state" class="text-xs text-slate-500 py-6 text-center">
+          Đang tải thông tin ca thu ngân...
+        </div>
+      } @else {
+      @if (errorMessage()) {
+        <div
+          role="alert"
+          data-testid="shift-error-alert"
+          class="rounded-xl border border-rose-200 bg-rose-50 dark:bg-rose-950/40 px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300"
+        >
+          {{ errorMessage() }}
+        </div>
+      }
+
+      <!-- OPEN SHIFT STATE -->
+      @if (!activeShift()) {
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Mở ca thu ngân mới</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="opening-float-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Tiền quỹ đầu ca (VND)
+              </label>
+              <input
+                id="opening-float-input"
+                data-testid="opening-float-input"
+                type="number"
+                min="0"
+                step="1000"
+                [ngModel]="openingFloatVnd()"
+                (ngModelChange)="onOpeningFloatChange($event)"
+                [disabled]="submitting() || !canMutate()"
+                class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label for="open-notes-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Ghi chú đầu ca (tùy chọn)
+              </label>
+              <input
+                id="open-notes-input"
+                type="text"
+                maxlength="1000"
+                [ngModel]="openNotes()"
+                (ngModelChange)="openNotes.set($event)"
+                [disabled]="submitting() || !canMutate()"
+                placeholder="VD: Nhận bàn giao két ca sáng..."
+                class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          @if (openValidationError()) {
+            <p data-testid="open-validation-error" class="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {{ openValidationError() }}
+            </p>
+          }
+
+          <div class="flex justify-end">
+            <button
+              type="button"
+              data-testid="open-shift-btn"
+              (click)="submitOpenShift()"
+              [disabled]="submitting() || !canMutate() || !!openValidationError()"
+              class="min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              {{ submitting() ? 'Đang mở ca...' : 'Mở ca thu ngân' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- ACTIVE SHIFT SUMMARY -->
+      @if (activeShift(); as shift) {
+        <div class="space-y-4">
+          <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
+              <div class="text-[11px] font-semibold uppercase text-slate-500">Tiền đầu ca</div>
+              <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
+                {{ shift.openingFloatVnd | vndCurrency }}
+              </div>
+            </div>
+            <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3">
+              <div class="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">Thu tiền mặt</div>
+              <div class="text-sm sm:text-base font-extrabold text-emerald-800 dark:text-emerald-300 mt-1 tabular-nums">
+                {{ shift.cashRevenueVnd | vndCurrency }}
+              </div>
+            </div>
+            <div class="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3">
+              <div class="text-[11px] font-semibold uppercase text-indigo-700 dark:text-indigo-400">Chuyển khoản / QR</div>
+              <div class="text-sm sm:text-base font-extrabold text-indigo-800 dark:text-indigo-300 mt-1 tabular-nums">
+                {{ shift.transferRevenueVnd | vndCurrency }}
+              </div>
+              <div class="text-[10px] text-indigo-600 dark:text-indigo-400">Không cộng vào két</div>
+            </div>
+            <div class="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 p-3">
+              <div class="text-[11px] font-semibold uppercase text-rose-700 dark:text-rose-400">Tổng hoàn trả</div>
+              <div class="text-sm sm:text-base font-extrabold text-rose-800 dark:text-rose-300 mt-1 tabular-nums">
+                {{ shift.refundPayoutVnd | vndCurrency }}
+              </div>
+            </div>
+            <div class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/20 p-3 col-span-2 lg:col-span-1">
+              <div class="text-[11px] font-semibold uppercase text-amber-800 dark:text-amber-300">Két tiền dự kiến</div>
+              <div
+                data-testid="expected-cash-value"
+                class="text-sm sm:text-base font-extrabold text-amber-900 dark:text-amber-200 mt-1 tabular-nums"
+              >
+                {{ shift.expectedCashVnd | vndCurrency }}
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <span>Mở ca lúc: <strong>{{ shift.openedAtUtc }}</strong></span>
+            <button
+              type="button"
+              data-testid="open-close-modal-btn"
+              (click)="openCloseModal()"
+              [disabled]="submitting() || !canMutate()"
+              class="min-h-11 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+            >
+              Đóng ca &amp; Chốt két tiền
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- CLOSE SHIFT RECONCILIATION MODAL -->
+      @if (closeModalOpen() && activeShift(); as shift) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Đóng ca thu ngân và đối soát két tiền"
+          data-testid="close-shift-modal"
+          class="rounded-2xl border-2 border-slate-900/15 dark:border-slate-600 bg-slate-50 dark:bg-slate-800 p-4 space-y-4"
+        >
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-slate-100">Biên bản Đóng ca &amp; Đối soát Két tiền</h3>
+            <button
+              type="button"
+              (click)="closeModalOpen.set(false)"
+              class="text-xs font-semibold text-slate-500 hover:text-slate-800 cursor-pointer"
+            >
+              Hủy
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="rounded-lg bg-white dark:bg-slate-900 p-3 border border-slate-200 dark:border-slate-700">
+              <div class="text-slate-500">Tiền mặt dự kiến trong két</div>
+              <div class="text-base font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
+                {{ shift.expectedCashVnd | vndCurrency }}
+              </div>
+            </div>
+            <div class="rounded-lg bg-white dark:bg-slate-900 p-3 border border-slate-200 dark:border-slate-700">
+              <div class="text-slate-500">Chênh lệch dự tính (Thực tế - Dự kiến)</div>
+              <div
+                data-testid="computed-variance-value"
+                class="text-base font-extrabold tabular-nums mt-0.5"
+                [class.text-emerald-700]="computedVarianceVnd() === 0"
+                [class.text-amber-700]="computedVarianceVnd() > 0"
+                [class.text-rose-700]="computedVarianceVnd() < 0"
+              >
+                {{ computedVarianceVnd() | vndCurrency }}
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="actual-cash-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Tiền mặt kiểm đếm thực tế (VND)
+              </label>
+              <input
+                id="actual-cash-input"
+                data-testid="actual-cash-input"
+                type="number"
+                min="0"
+                step="1000"
+                [ngModel]="actualCountedCashVnd()"
+                (ngModelChange)="onActualCashChange($event)"
+                class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+            <div>
+              <label for="close-notes-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Ghi chú bàn giao
+              </label>
+              <input
+                id="close-notes-input"
+                type="text"
+                maxlength="1000"
+                [ngModel]="closeNotes()"
+                (ngModelChange)="closeNotes.set($event)"
+                placeholder="Ghi chú giải trình nếu có chênh lệch..."
+                class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
+              />
+            </div>
+          </div>
+
+          @if (closeValidationError()) {
+            <p data-testid="close-validation-error" class="text-xs font-medium text-rose-600 dark:text-rose-400">
+              {{ closeValidationError() }}
+            </p>
+          }
+
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              data-testid="cancel-close-modal-btn"
+              (click)="cancelCloseModal()"
+              class="min-h-11 px-4 py-2 rounded-xl border border-slate-300 text-xs font-semibold text-slate-700 dark:text-slate-200 cursor-pointer"
+            >
+              Đóng
+            </button>
+            <button
+              type="button"
+              data-testid="confirm-close-shift-btn"
+              (click)="submitCloseShift()"
+              [disabled]="submitting() || !!closeValidationError()"
+              class="min-h-11 px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            >
+              {{ submitting() ? 'Đang chốt ca...' : 'Xác nhận đóng ca' }}
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- SHIFT HISTORY -->
+      <div class="space-y-2">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Lịch sử Ca Thu ngân</h3>
+        @if (history().length === 0) {
+          <p class="text-xs text-slate-500 py-3">Chưa có lịch sử ca thu ngân.</p>
+        } @else {
+          <div class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700">
+            <table class="min-w-full text-xs text-left">
+              <thead class="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                <tr>
+                  <th class="px-3 py-2 font-semibold">Mã ca</th>
+                  <th class="px-3 py-2 font-semibold">Thu ngân</th>
+                  <th class="px-3 py-2 font-semibold">Trạng thái</th>
+                  <th class="px-3 py-2 font-semibold text-right">Dự kiến</th>
+                  <th class="px-3 py-2 font-semibold text-right">Thực đếm</th>
+                  <th class="px-3 py-2 font-semibold text-right">Chênh lệch</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-200 dark:divide-slate-700">
+                @for (item of history(); track item.id) {
+                  <tr>
+                    <td class="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{{ item.shiftCode }}</td>
+                    <td class="px-3 py-2 text-slate-700 dark:text-slate-300">{{ item.cashierName }}</td>
+                    <td class="px-3 py-2">{{ item.status }}</td>
+                    <td class="px-3 py-2 text-right tabular-nums">{{ item.expectedCashVnd | vndCurrency }}</td>
+                    <td class="px-3 py-2 text-right tabular-nums">
+                      {{ item.actualCountedCashVnd !== null && item.actualCountedCashVnd !== undefined ? (item.actualCountedCashVnd | vndCurrency) : '—' }}
+                    </td>
+                    <td
+                      class="px-3 py-2 text-right font-bold tabular-nums"
+                      [class.text-emerald-700]="(item.varianceVnd ?? 0) === 0"
+                      [class.text-rose-700]="(item.varianceVnd ?? 0) < 0"
+                      [class.text-amber-700]="(item.varianceVnd ?? 0) > 0"
+                    >
+                      {{ item.varianceVnd !== null && item.varianceVnd !== undefined ? (item.varianceVnd | vndCurrency) : '—' }}
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </div>
+      }
+    </section>
+  `
+})
+export class CashierShiftPanelComponent {
+  readonly cashierName = input<string>('Nhân viên Thu ngân');
+  readonly propertyName = input<string>('Chi nhánh hiện tại');
+  readonly activeShift = input<CashierShiftDto | null>(null);
+  readonly history = input<readonly CashierShiftDto[]>([]);
+  readonly loading = input<boolean>(false);
+  readonly submitting = input<boolean>(false);
+  readonly canMutate = input<boolean>(true);
+  readonly prototypeMode = input<boolean>(true);
+  readonly errorMessage = input<string | null>(null);
+
+  readonly openShiftRequested = output<OpenCashierShiftRequest>();
+  readonly closeShiftRequested = output<CloseCashierShiftRequest>();
+
+  readonly openingFloatVnd = signal<number>(0);
+  readonly openNotes = signal<string>('');
+  readonly closeModalOpen = signal<boolean>(false);
+  readonly actualCountedCashVnd = signal<number>(0);
+  readonly closeNotes = signal<string>('');
+
+  readonly openValidationError = computed<string | null>(() => {
+    const amount = this.openingFloatVnd();
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isInteger(amount)) {
+      return 'Tiền quỹ đầu ca phải là số nguyên không âm (VND).';
+    }
+    return null;
+  });
+
+  readonly closeValidationError = computed<string | null>(() => {
+    const amount = this.actualCountedCashVnd();
+    if (!Number.isFinite(amount) || amount < 0 || !Number.isInteger(amount)) {
+      return 'Tiền mặt kiểm đếm thực tế phải là số nguyên không âm (VND).';
+    }
+    return null;
+  });
+
+  readonly computedVarianceVnd = computed<number>(() => {
+    const shift = this.activeShift();
+    if (!shift) return 0;
+    const actual = this.actualCountedCashVnd();
+    if (!Number.isFinite(actual)) return 0;
+    return actual - shift.expectedCashVnd;
+  });
+
+  onOpeningFloatChange(value: number | string): void {
+    this.openingFloatVnd.set(typeof value === 'number' ? value : Number(value));
+  }
+
+  onActualCashChange(value: number | string): void {
+    this.actualCountedCashVnd.set(typeof value === 'number' ? value : Number(value));
+  }
+
+  openCloseModal(): void {
+    const shift = this.activeShift();
+    if (!shift) return;
+    this.actualCountedCashVnd.set(shift.expectedCashVnd);
+    this.closeNotes.set('');
+    this.closeModalOpen.set(true);
+  }
+
+  cancelCloseModal(): void {
+    const shift = this.activeShift();
+    this.actualCountedCashVnd.set(shift?.expectedCashVnd ?? 0);
+    this.closeNotes.set('');
+    this.closeModalOpen.set(false);
+  }
+
+  submitOpenShift(): void {
+    if (this.openValidationError() || this.submitting() || !this.canMutate()) {
+      return;
+    }
+    this.openShiftRequested.emit({
+      openingFloatVnd: this.openingFloatVnd(),
+      handoverNotes: this.openNotes().trim() || null
+    });
+  }
+
+  submitCloseShift(): void {
+    if (this.closeValidationError() || this.submitting() || !this.canMutate() || !this.activeShift()) {
+      return;
+    }
+    this.closeShiftRequested.emit({
+      actualCountedCashVnd: this.actualCountedCashVnd(),
+      handoverNotes: this.closeNotes().trim() || null
+    });
+  }
+}
