@@ -23,6 +23,7 @@ import {
   SystemBannerService
 } from '../../core/services/system-banner.service';
 import { AlertService } from '../../core/services/alert.service';
+import { TranslatePipe } from '../../core/i18n';
 
 @Component({
   selector: 'app-admin-banners-page',
@@ -35,14 +36,15 @@ import { AlertService } from '../../core/services/alert.service';
     StatCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
-    BusinessDateTimePipe
+    BusinessDateTimePipe,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 max-w-7xl mx-auto pb-12">
       <app-page-header
-        title="Quản lý System Banners & Thông báo Nền tảng"
-        subtitle="Tạo thông báo bảo trì, khuyến mãi hoặc banner upsell theo từng gói dịch vụ (STARTER / PRO / ENTERPRISE)."
+        [title]="'adminBanners.title' | t"
+        [subtitle]="'adminBanners.subtitle' | t"
       >
         <button
           type="button"
@@ -50,7 +52,7 @@ import { AlertService } from '../../core/services/alert.service';
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
         >
           <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
-          <span>Làm mới</span>
+          <span>{{ 'common.refresh' | t }}</span>
         </button>
         <button
           type="button"
@@ -58,18 +60,18 @@ import { AlertService } from '../../core/services/alert.service';
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs cursor-pointer"
         >
           <i class="pi pi-plus" aria-hidden="true"></i>
-          <span>Tạo Banner mới</span>
+          <span>{{ 'adminBanners.createBanner' | t }}</span>
         </button>
       </app-page-header>
 
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <app-stat-card title="Tổng số Banner" [value]="banners().length" variant="indigo">
+        <app-stat-card [title]="'adminBanners.totalBanners' | t" [value]="banners().length" variant="indigo">
           <i icon class="pi pi-megaphone text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Đang kích hoạt" [value]="activeCount()" variant="emerald">
+        <app-stat-card [title]="'adminBanners.activeBanners' | t" [value]="activeCount()" variant="emerald">
           <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Nhắm mục tiêu gói" [value]="targetedCount()" variant="amber">
+        <app-stat-card [title]="'adminBanners.targetedBanners' | t" [value]="targetedCount()" variant="amber">
           <i icon class="pi pi-bullseye text-lg" aria-hidden="true"></i>
         </app-stat-card>
       </div>
@@ -149,11 +151,11 @@ import { AlertService } from '../../core/services/alert.service';
             <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3.5 px-4">Banner &amp; Tiêu đề</th>
-                  <th scope="col" class="py-3.5 px-4">Gói mục tiêu</th>
+                  <th scope="col" class="py-3.5 px-4">{{ 'adminBanners.bannerTitle' | t }}</th>
+                  <th scope="col" class="py-3.5 px-4">{{ 'adminBanners.targetScope' | t }}</th>
                   <th scope="col" class="py-3.5 px-4">Hiệu lực (UTC+7)</th>
-                  <th scope="col" class="py-3.5 px-4">Trạng thái</th>
-                  <th scope="col" class="py-3.5 px-4 text-right">Thao tác</th>
+                  <th scope="col" class="py-3.5 px-4">{{ 'common.status' | t }}</th>
+                  <th scope="col" class="py-3.5 px-4 text-right">{{ 'common.actions' | t }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">

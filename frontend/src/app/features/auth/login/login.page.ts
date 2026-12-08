@@ -13,6 +13,7 @@ import { LoginResponse, UserMembershipDto } from '../../../core/models/auth.mode
 import { FormFieldComponent, FormControlDirective } from '../../../shared/components/form-field/form-field.component';
 import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
+import { TranslatePipe } from '../../../core/i18n';
 import { environment } from '../../../../environments/environment';
 
 export type PortalType = 'guest' | 'admin';
@@ -37,7 +38,8 @@ export type PortalType = 'guest' | 'admin';
     ContextSelectorDialogComponent,
     FormFieldComponent,
     FormControlDirective,
-    PhoneOtpModalComponent
+    PhoneOtpModalComponent,
+    TranslatePipe
   ],
   template: `
     <div class="w-full">
@@ -50,7 +52,7 @@ export type PortalType = 'guest' | 'admin';
           [ngClass]="portal() === 'guest' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
           <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>Khách hàng Lưu trú</span>
+          <span>{{ 'auth.guestPortalTab' | t }}</span>
         </button>
 
         <button
@@ -60,7 +62,7 @@ export type PortalType = 'guest' | 'admin';
           [ngClass]="portal() === 'admin' ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
           <i class="pi pi-shield text-xs" [ngClass]="portal() === 'admin' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>Quản trị Khách sạn (PMS)</span>
+          <span>{{ 'auth.adminPortalTab' | t }}</span>
         </button>
       </div>
 
@@ -68,16 +70,16 @@ export type PortalType = 'guest' | 'admin';
       <div class="text-center mb-5">
         @if (portal() === 'guest') {
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
-            <i class="pi pi-sparkles text-[10px] text-amber-500"></i> CỔNG KHÁCH HÀNG & THÀNH VIÊN
+            <i class="pi pi-sparkles text-[10px] text-amber-500"></i> {{ 'auth.guestPortalBadge' | t }}
           </span>
-          <h2 class="text-xl font-bold text-slate-800 mb-1">Đăng nhập Khách hàng</h2>
-          <p class="text-xs text-slate-500">Tra cứu đơn đặt phòng, quản lý thẻ thành viên chuỗi & ví điểm thưởng</p>
+          <h2 class="text-xl font-bold text-slate-800 mb-1">{{ 'auth.guestLoginTitle' | t }}</h2>
+          <p class="text-xs text-slate-500">{{ 'auth.guestLoginSubtitle' | t }}</p>
         } @else {
           <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 mb-2 shadow-2xs">
-            <i class="pi pi-building text-[10px] text-emerald-600"></i> CỔNG ĐỐI TÁC & VẬN HÀNH
+            <i class="pi pi-building text-[10px] text-emerald-600"></i> {{ 'auth.adminPortalBadge' | t }}
           </span>
-          <h2 class="text-xl font-bold text-slate-800 mb-1">Quản trị Khách sạn & Nền tảng</h2>
-          <p class="text-xs text-slate-500">Bảng điều khiển quản lý phòng, lễ tân, buồng phòng & cấu hình SaaS</p>
+          <h2 class="text-xl font-bold text-slate-800 mb-1">{{ 'auth.adminLoginTitle' | t }}</h2>
+          <p class="text-xs text-slate-500">{{ 'auth.adminLoginSubtitle' | t }}</p>
         }
       </div>
 
@@ -92,26 +94,26 @@ export type PortalType = 'guest' | 'admin';
       <!-- 4. FORM NHẬP EMAIL & MẬT KHẨU -->
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" class="space-y-4">
         <!-- Email Field -->
-        <app-form-field #emailField controlId="email" label="Email" [required]="true" [error]="emailError">
+        <app-form-field #emailField controlId="email" [label]="'auth.email' | t" [required]="true" [error]="emailError">
           <input
             [appFormControl]="emailField"
             formControlName="email"
             type="email"
-            placeholder="ten@vidu.vn"
+            [placeholder]="'auth.emailPlaceholder' | t"
             autocomplete="username"
             required
           />
         </app-form-field>
 
         <!-- Password Field -->
-        <app-form-field #passwordField controlId="password" label="Mật khẩu" [required]="true" [error]="passwordError">
+        <app-form-field #passwordField controlId="password" [label]="'auth.password' | t" [required]="true" [error]="passwordError">
           <button
             slot="action"
             type="button"
             (click)="openForgotPasswordModal()"
             class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition-colors cursor-pointer"
           >
-            Quên mật khẩu?
+            {{ 'auth.forgotPasswordLink' | t }}
           </button>
           <p-password
             inputId="password"
@@ -140,10 +142,10 @@ export type PortalType = 'guest' | 'admin';
           >
             @if (loading()) {
               <i class="pi pi-spin pi-spinner text-base"></i>
-              <span>Đang xử lý đăng nhập...</span>
+              <span>{{ 'auth.signingIn' | t }}</span>
             } @else {
               <i [class]="portal() === 'guest' ? 'pi pi-user text-base' : 'pi pi-sign-in text-base'"></i>
-              <span>{{ portal() === 'guest' ? 'Đăng nhập Khách hàng' : 'Đăng nhập Ban quản lý (PMS)' }}</span>
+              <span>{{ (portal() === 'guest' ? 'auth.signInGuest' : 'auth.signInAdmin') | t }}</span>
             }
           </button>
         </div>
@@ -157,7 +159,7 @@ export type PortalType = 'guest' | 'admin';
               <div class="w-full border-t border-slate-200"></div>
             </div>
             <span class="relative z-10 bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-              Hoặc tiếp tục với
+              {{ 'auth.orContinueWith' | t }}
             </span>
           </div>
 
@@ -183,7 +185,7 @@ export type PortalType = 'guest' | 'admin';
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
               </svg>
-              <span>Tiếp tục với Google</span>
+              <span>{{ 'auth.signInWithGoogle' | t }}</span>
             </button>
           }
 
@@ -195,7 +197,7 @@ export type PortalType = 'guest' | 'admin';
             class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-900 text-xs font-bold shadow-2xs hover:border-emerald-300 transition-all cursor-pointer"
           >
             <i class="pi pi-phone text-emerald-600 text-xs"></i>
-            <span>Đăng nhập bằng Số điện thoại (SMS OTP)</span>
+            <span>{{ 'auth.signInWithPhoneOtp' | t }}</span>
           </button>
         </div>
       }
@@ -331,7 +333,7 @@ export type PortalType = 'guest' | 'admin';
       @if (portal() === 'guest') {
         <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center">
           <div class="text-xs text-slate-600 font-medium mb-1.5">
-            Bạn muốn truy cập Cổng Quản trị Khách sạn &amp; Admin Nền tảng?
+            {{ 'auth.switchToAdminPrompt' | t }}
           </div>
           <button
             type="button"
@@ -339,7 +341,7 @@ export type PortalType = 'guest' | 'admin';
             class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
           >
             <i class="pi pi-shield text-xs"></i>
-            <span>Chuyển sang Cổng Quản trị (PMS &amp; SuperAdmin)</span>
+            <span>{{ 'auth.switchToAdminBtn' | t }}</span>
             <i class="pi pi-arrow-right text-[11px]"></i>
           </button>
         </div>
@@ -374,7 +376,7 @@ export type PortalType = 'guest' | 'admin';
               class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-emerald-600 font-medium cursor-pointer"
             >
               <i class="pi pi-arrow-left text-[10px]"></i>
-              <span>Quay lại Cổng Khách hàng Lưu trú</span>
+              <span>{{ 'auth.backToGuestPortal' | t }}</span>
             </button>
           </div>
         }

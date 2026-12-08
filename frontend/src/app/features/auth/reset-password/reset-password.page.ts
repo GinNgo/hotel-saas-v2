@@ -9,6 +9,7 @@ import { Button } from 'primeng/button';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { TranslatePipe } from '../../../core/i18n';
 
 function strongPasswordValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value : '';
@@ -62,7 +63,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password, Button],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password, Button, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full space-y-5">
@@ -71,12 +72,10 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
           <i class="pi pi-lock text-xl"></i>
         </div>
         <h2 class="text-xl font-bold text-slate-900">
-          {{ isInviteMode() ? 'Thiết lập mật khẩu tài khoản PMS' : 'Đặt lại mật khẩu mới' }}
+          {{ (isInviteMode() ? 'auth.resetPasswordInviteTitle' : 'auth.resetPasswordTitle') | t }}
         </h2>
         <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-          {{ isInviteMode()
-            ? 'Hoàn tất kích hoạt tài khoản nhân sự bằng cách tạo mật khẩu bảo mật cho riêng bạn.'
-            : 'Vui lòng nhập mật khẩu mới đạt chuẩn bảo mật để tiếp tục sử dụng tài khoản.' }}
+          {{ (isInviteMode() ? 'auth.resetPasswordInviteSubtitle' : 'auth.resetPasswordSubtitle') | t }}
         </p>
       </div>
 
@@ -106,7 +105,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
           class="w-full min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors"
         >
           <i class="pi pi-sign-in"></i>
-          <span>Đăng nhập ngay</span>
+          <span>{{ 'auth.signInNow' | t }}</span>
         </a>
       } @else {
         @if (errorMessage()) {
@@ -119,7 +118,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
         <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
           <div>
             <label for="newPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Mật khẩu mới <span class="text-rose-500">*</span>
+              {{ 'auth.newPassword' | t }} <span class="text-rose-500">*</span>
             </label>
             <p-password
               id="newPassword"
@@ -156,7 +155,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 
           <div>
             <label for="confirmNewPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Xác nhận mật khẩu mới <span class="text-rose-500">*</span>
+              {{ 'auth.confirmNewPassword' | t }} <span class="text-rose-500">*</span>
             </label>
             <p-password
               id="confirmNewPassword"
@@ -174,7 +173,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 
           <p-button
             type="submit"
-            [label]="isInviteMode() ? 'Hoàn tất thiết lập mật khẩu' : 'Cập nhật mật khẩu mới'"
+            [label]="(isInviteMode() ? 'auth.completePasswordSetup' : 'auth.resetPasswordSubmit') | t"
             icon="pi pi-check"
             [loading]="loading()"
             [disabled]="loading()"
@@ -186,7 +185,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
       <div class="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
         <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-semibold transition-colors">
           <i class="pi pi-arrow-left text-[10px]"></i>
-          <span>Quay về trang đăng nhập</span>
+          <span>{{ 'auth.backToLogin' | t }}</span>
         </a>
       </div>
     </div>

@@ -33,6 +33,7 @@ import {
   ContractBillingCycle
 } from '../../core/models/admin-contract.model';
 import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
+import { TranslatePipe } from '../../core/i18n';
 
 type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contractValue' | 'status';
 
@@ -47,7 +48,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
     SearchableSelectComponent,
     PageHeaderComponent,
     BusinessDatePipe,
-    VndCurrencyPipe
+    VndCurrencyPipe,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -62,8 +64,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
         </div>
 
         <app-page-header
-          title="Quản lý Hợp đồng Dịch vụ Khách sạn (Tenant Contracts)"
-          subtitle="Ký kết hợp đồng điện tử, cam kết chuẩn SLA 99.9%, xuất bản in hợp đồng dịch vụ phần mềm song ngữ."
+          [title]="'adminContracts.title' | t"
+          [subtitle]="'adminContracts.subtitle' | t"
         >
           <button
             type="button"
@@ -71,7 +73,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
-            <span>Làm mới</span>
+            <span>{{ 'common.refresh' | t }}</span>
           </button>
           <button
             type="button"
@@ -79,7 +81,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
-            <span>Tạo hợp đồng mới</span>
+            <span>{{ 'adminContracts.createContract' | t }}</span>
           </button>
         </app-page-header>
       </div>
@@ -87,19 +89,19 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
       <!-- Stats Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Tổng số hợp đồng</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.totalContracts' | t }}</div>
           <div class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ contracts().length }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Hiệu lực (Active)</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.statusActive' | t }}</div>
           <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{{ activeCount() }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Chờ ký kết (Pending)</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.pendingContracts' | t }}</div>
           <div class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{{ pendingCount() }}</div>
         </div>
         <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Doanh số cam kết</div>
+          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.committedRevenue' | t }}</div>
           <div class="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1 tabular-nums">{{ totalValue() | vndCurrency }}</div>
         </div>
       </div>

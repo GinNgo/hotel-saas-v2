@@ -1,18 +1,36 @@
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RoomStatus, ROOM_STATUS_LABELS } from '../../../core/models/enums';
 import { ReservationStatus, RESERVATION_STATUS_LABELS } from '../../../core/models/reservation.model';
+import { I18nService } from '../../../core/i18n';
 
 export type StatusBadgeType = 'room' | 'reservation' | 'payment' | 'boolean' | 'custom';
 export type StatusBadgeColor = 'emerald' | 'amber' | 'blue' | 'purple' | 'rose' | 'slate';
 
 const BADGE_COLOR_CLASSES: Record<StatusBadgeColor, string> = {
-  emerald: 'bg-emerald-500/10 text-emerald-700 border-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/35',
-  amber: 'bg-amber-500/10 text-amber-800 border-amber-500/25 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/35',
-  blue: 'bg-blue-500/10 text-blue-700 border-blue-500/25 dark:bg-blue-500/15 dark:text-blue-300 dark:border-blue-500/35',
+  emerald: 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]',
+  amber: 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]',
+  blue: 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]',
   purple: 'bg-purple-500/10 text-purple-700 border-purple-500/25 dark:bg-purple-500/15 dark:text-purple-300 dark:border-purple-500/35',
-  rose: 'bg-rose-500/10 text-rose-700 border-rose-500/25 dark:bg-rose-500/15 dark:text-rose-300 dark:border-rose-500/35',
-  slate: 'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
+  rose: 'bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border-[var(--status-danger-border)]',
+  slate: 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)]',
+};
+
+const ROOM_STATUS_I18N_KEYS: Record<RoomStatus, string> = {
+  [RoomStatus.Clean]: 'status.room.Clean',
+  [RoomStatus.Dirty]: 'status.room.Dirty',
+  [RoomStatus.Cleaning]: 'status.room.Cleaning',
+  [RoomStatus.Occupied]: 'status.room.Occupied',
+  [RoomStatus.OutOfService]: 'status.room.OutOfService',
+};
+
+const RESERVATION_STATUS_I18N_KEYS: Record<ReservationStatus, string> = {
+  [ReservationStatus.PendingPayment]: 'status.reservation.PendingPayment',
+  [ReservationStatus.Confirmed]: 'status.reservation.Confirmed',
+  [ReservationStatus.CheckedIn]: 'status.reservation.CheckedIn',
+  [ReservationStatus.CheckedOut]: 'status.reservation.CheckedOut',
+  [ReservationStatus.Cancelled]: 'status.reservation.Cancelled',
+  [ReservationStatus.NoShow]: 'status.reservation.NoShow',
 };
 
 const DOT_COLOR_CLASSES: Record<StatusBadgeColor, string> = {
@@ -44,6 +62,8 @@ const DOT_COLOR_CLASSES: Record<StatusBadgeColor, string> = {
   `
 })
 export class StatusBadgeComponent {
+  private readonly i18n = inject(I18nService);
+
   /** Giá trị trạng thái (code enum, string hoặc boolean) */
   readonly status = input.required<string | number | boolean>();
 
@@ -53,11 +73,17 @@ export class StatusBadgeComponent {
   /** Tùy chọn ghi đè nhãn hiển thị */
   readonly customLabel = input<string>();
 
+  /** Tùy chọn khóa dịch i18n cho nhãn hiển thị */
+  readonly labelKey = input<string>();
+
   /** Tùy chọn ghi đè màu sắc (emerald | amber | blue | purple | rose | slate) */
   readonly color = input<StatusBadgeColor>();
 
-  /** Tính toán nhãn hiển thị phù hợp */
+  /** Tính toán nhãn hiển thị phù hợp (tự động phản ứng khi đổi ngôn ngữ VI/EN) */
   readonly computedLabel = computed(() => {
+    const key = this.labelKey();
+    if (key) return this.i18n.t(key);
+
     const custom = this.customLabel();
     if (custom) return custom;
 
@@ -66,6 +92,10 @@ export class StatusBadgeComponent {
 
     if (badgeType === 'room') {
       const strVal = String(raw) as RoomStatus;
+      const roomKey = ROOM_STATUS_I18N_KEYS[strVal];
+      if (roomKey) {
+        return this.i18n.t(roomKey);
+      }
       if (ROOM_STATUS_LABELS[strVal]) {
         return ROOM_STATUS_LABELS[strVal];
       }
@@ -74,6 +104,10 @@ export class StatusBadgeComponent {
 
     if (badgeType === 'reservation') {
       const numStatus = typeof raw === 'number' ? raw : parseInt(String(raw), 10);
+      const resKey = !isNaN(numStatus) ? RESERVATION_STATUS_I18N_KEYS[numStatus as ReservationStatus] : undefined;
+      if (resKey) {
+        return this.i18n.t(resKey);
+      }
       if (!isNaN(numStatus) && RESERVATION_STATUS_LABELS[numStatus as ReservationStatus]) {
         return RESERVATION_STATUS_LABELS[numStatus as ReservationStatus];
       }
@@ -81,15 +115,15 @@ export class StatusBadgeComponent {
     }
 
     if (badgeType === 'boolean') {
-      return Boolean(raw) ? 'Đang hoạt động' : 'Tạm dừng';
+      return this.i18n.t(Boolean(raw) ? 'common.active' : 'common.inactive');
     }
 
     if (badgeType === 'payment') {
       const str = String(raw).toLowerCase();
-      if (str === 'completed' || str === 'paid' || str === 'success') return 'Đã thanh toán';
-      if (str === 'pending' || str === 'waiting') return 'Chờ xử lý';
-      if (str === 'failed' || str === 'rejected') return 'Thất bại';
-      if (str === 'refunded') return 'Đã hoàn tiền';
+      if (str === 'completed' || str === 'paid' || str === 'success') return this.i18n.t('status.payment.paid');
+      if (str === 'pending' || str === 'waiting') return this.i18n.t('status.payment.pending');
+      if (str === 'failed' || str === 'rejected') return this.i18n.t('status.payment.failed');
+      if (str === 'refunded') return this.i18n.t('status.payment.refunded');
       return String(raw);
     }
 
