@@ -29,6 +29,7 @@ import {
   VndCurrencyPipe
 } from '../../shared';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
+import { TranslatePipe } from '../../core/i18n';
 
 interface RoomTypeWithProperty extends RoomTypeDto {
   propertyId?: string;
@@ -62,18 +63,19 @@ interface PresetRoomImage {
     EmptyStateComponent,
     LoadingSpinnerComponent,
     ContextSelectorDialogComponent,
-    VndCurrencyPipe
+    VndCurrencyPipe,
+    TranslatePipe
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- 1. PAGE HEADER -->
       <app-page-header
-        title="Danh mục Loại phòng (Room Types)"
-        subtitle="Thiết lập các hạng phòng tiêu chuẩn của chi nhánh, giá cơ bản, sức chứa tối đa, cấu hình giường và diện tích."
+        [title]="'roomTypes.title' | t"
+        [subtitle]="'roomTypes.subtitle' | t"
       >
         <div class="flex items-center gap-2.5 flex-wrap">
           <!-- View Mode Switcher -->
-          <div role="group" aria-label="Chọn cách hiển thị hạng phòng" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <div role="group" [attr.aria-label]="'roomTypes.viewModeAria' | t" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               (click)="viewMode.set('grid')"
@@ -82,7 +84,7 @@ interface PresetRoomImage {
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-th-large text-xs"></i>
-              <span>Thẻ hạng phòng</span>
+              <span>{{ 'roomTypes.viewMode.grid' | t }}</span>
             </button>
             <button
               type="button"
@@ -92,7 +94,7 @@ interface PresetRoomImage {
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-list text-xs"></i>
-              <span>Bảng chi tiết</span>
+              <span>{{ 'roomTypes.viewMode.table' | t }}</span>
             </button>
           </div>
 
@@ -101,7 +103,7 @@ interface PresetRoomImage {
             class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition-colors"
           >
             <i class="pi pi-dollar text-xs text-emerald-600"></i>
-            <span>Bảng giá theo giờ/đêm</span>
+            <span>{{ 'roomTypes.ratesLink' | t }}</span>
           </a>
 
           @if (canCreate()) {
@@ -111,7 +113,7 @@ interface PresetRoomImage {
               class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
             >
               <i class="pi pi-plus text-xs"></i>
-              <span>Thêm loại phòng</span>
+              <span>{{ 'roomTypes.addButton' | t }}</span>
             </button>
           }
         </div>
@@ -123,9 +125,9 @@ interface PresetRoomImage {
           <div class="flex items-start gap-2.5 text-xs text-indigo-950">
             <i class="pi pi-building text-indigo-600 text-base mt-0.5 shrink-0"></i>
             <div>
-              <div class="font-bold">Đang xem chế độ Toàn chuỗi (HQ)</div>
+              <div class="font-bold">{{ 'roomTypes.hqBanner.title' | t }}</div>
               <p class="text-indigo-800/90 mt-0.5">
-                Danh mục hiển thị các hạng phòng trên toàn hệ thống kèm nhãn chi nhánh. Vui lòng chọn chi nhánh trước khi tạo mới hạng phòng.
+                {{ 'roomTypes.hqBanner.description' | t }}
               </p>
             </div>
           </div>
@@ -135,7 +137,7 @@ interface PresetRoomImage {
             class="min-h-11 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1.5"
           >
             <i class="pi pi-building text-xs"></i>
-            <span>Chọn chi nhánh làm việc</span>
+            <span>{{ 'roomTypes.hqBanner.selectBranch' | t }}</span>
           </button>
         </div>
       }
@@ -143,17 +145,17 @@ interface PresetRoomImage {
       <!-- 2. KPI SUMMARY STRIP -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <app-stat-card
-          title="Tổng hạng phòng"
+          [title]="'roomTypes.kpi.totalTypes' | t"
           [value]="roomTypes().length"
-          subtitle="Danh mục đang hoạt động"
+          [subtitle]="'roomTypes.kpi.totalTypesSub' | t"
           variant="emerald"
         >
           <i icon class="pi pi-tags text-lg"></i>
         </app-stat-card>
         <app-stat-card
-          title="Tổng số phòng vật lý"
+          [title]="'roomTypes.kpi.totalRooms' | t"
           [value]="totalPhysicalRooms()"
-          subtitle="Đã gán vào các hạng phòng"
+          [subtitle]="'roomTypes.kpi.totalRoomsSub' | t"
           variant="indigo"
         >
           <i icon class="pi pi-building text-lg"></i>

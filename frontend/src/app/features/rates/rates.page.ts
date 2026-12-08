@@ -19,6 +19,7 @@ import { RoomTypeDto } from '../../core/models/room-type.model';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { SkeletonTableComponent } from '../../shared/components/skeleton-table/skeleton-table.component';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { TranslatePipe } from '../../core/i18n';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
 
 interface ApiErrorShape {
@@ -54,25 +55,25 @@ export function addDaysToDateString(dateStr: string, days: number): string {
   selector: 'app-rates',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, A11yModule, FormsModule, ReactiveFormsModule, EmptyStateComponent, SkeletonTableComponent, DatePicker, VndCurrencyPipe, ContextSelectorDialogComponent],
+  imports: [CommonModule, A11yModule, FormsModule, ReactiveFormsModule, EmptyStateComponent, SkeletonTableComponent, DatePicker, VndCurrencyPipe, TranslatePipe, ContextSelectorDialogComponent],
   template: `
     <div class="max-w-6xl mx-auto space-y-6">
       <!-- Page Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Bảng giá phòng & Lịch sử hiệu lực</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">{{ 'rates.title' | t }}</h1>
             <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-              Chi nhánh
+              {{ 'rates.branchBadge' | t }}
             </span>
             @if (!canUpdate()) {
               <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-100 text-amber-800 border border-amber-200">
-                Chỉ đọc (Read-Only)
+                {{ 'rates.readOnlyBadge' | t }}
               </span>
             }
           </div>
           <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Quản lý bảng giá theo khoảng ngày hiệu lực, cơ chế tự động chia khoảng (interval splitting) và lịch sử kiểm toán.
+            {{ 'rates.subtitle' | t }}
           </p>
         </div>
 
@@ -81,7 +82,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
           <!-- Chi nhánh hiện tại -->
           <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 text-xs text-slate-600 font-medium border border-slate-200/70">
             <i class="pi pi-building text-emerald-600"></i>
-            <span>{{ authService.activePropertyName() || 'Chưa chọn chi nhánh' }}</span>
+            <span>{{ authService.activePropertyName() || ('rates.unselectedBranch' | t) }}</span>
           </div>
 
           <!-- Timezone Indicator -->
@@ -96,11 +97,11 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               type="button"
               (click)="toggleAiPricingPanel()"
               [disabled]="!propertyId()"
-              aria-label="Mở bảng gợi ý giá động AI"
-              class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50"
+              [attr.aria-label]="'rates.ai.toggleAria' | t"
+              class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
             >
               <i class="pi pi-sparkles text-sm text-indigo-600" aria-hidden="true"></i>
-              <span>{{ showAiPanel() ? 'Ẩn gợi ý AI' : 'Gợi ý giá AI' }}</span>
+              <span>{{ (showAiPanel() ? 'rates.ai.toggleClose' : 'rates.ai.toggleOpen') | t }}</span>
             </button>
           }
 
@@ -110,12 +111,12 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               type="button"
               (click)="openCreateModal()"
               [disabled]="isSaving() || isLoadingRates() || !propertyId()"
-              aria-label="Thiết lập bảng giá mới"
-              title="Thiết lập bảng giá mới"
-              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
+              [attr.aria-label]="'rates.createButtonAria' | t"
+              [title]="'rates.createButtonAria' | t"
+              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
             >
               <i class="pi pi-plus text-sm"></i>
-              <span>Thiết lập bảng giá</span>
+              <span>{{ 'rates.createButton' | t }}</span>
             </button>
           }
         </div>
@@ -140,13 +141,13 @@ export function addDaysToDateString(dateStr: string, days: number): string {
       } @else {
         <!-- AI Dynamic Pricing Panel -->
         @if (showAiPanel() && canReadAi()) {
-          <section aria-label="Đề xuất giá động AI" class="bg-gradient-to-br from-indigo-50 via-white to-emerald-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 rounded-2xl border border-indigo-200/90 dark:border-indigo-800/70 p-5 shadow-2xs space-y-4">
+          <section [attr.aria-label]="'rates.ai.panelAria' | t" class="bg-gradient-to-br from-indigo-50 via-white to-emerald-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-emerald-950/40 rounded-2xl border border-indigo-200/90 dark:border-indigo-800/70 p-5 shadow-2xs space-y-4">
             <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-indigo-100 dark:border-slate-800 pb-4">
               <div class="space-y-1">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-100 dark:bg-indigo-950/70 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-800">
                     <i class="pi pi-sparkles text-[10px]" aria-hidden="true"></i>
-                    AI Dynamic Pricing
+                    {{ 'rates.ai.badge' | t }}
                   </span>
                   @if (aiPricingSummary(); as summary) {
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-800 dark:text-emerald-300">
@@ -155,16 +156,16 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                   }
                 </div>
                 <h2 class="text-sm sm:text-base font-bold text-slate-900 dark:text-slate-100">
-                  Đề xuất điều chỉnh giá đêm theo công suất phòng thực tế
+                  {{ 'rates.ai.title' | t }}
                 </h2>
                 <p class="text-xs text-slate-600 dark:text-slate-300">
-                  Áp dụng 1 chạm sẽ tự động tách khoảng bảng giá đang hiệu lực (Interval Splitting) mà không ảnh hưởng các ngày khác.
+                  {{ 'rates.ai.subtitle' | t }}
                 </p>
               </div>
 
               <div class="flex flex-wrap items-center gap-2.5">
                 <div class="flex items-center gap-1.5">
-                  <label for="ai-target-date" class="text-xs font-semibold text-slate-700 dark:text-slate-200">Từ ngày:</label>
+                  <label for="ai-target-date" class="text-xs font-semibold text-slate-700 dark:text-slate-200">{{ 'rates.ai.fromDateLabel' | t }}</label>
                   <input
                     id="ai-target-date"
                     type="date"
@@ -176,7 +177,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                 </div>
 
                 <div class="flex items-center gap-1.5">
-                  <label for="ai-duration-days" class="text-xs font-semibold text-slate-700 dark:text-slate-200">Số ngày:</label>
+                  <label for="ai-duration-days" class="text-xs font-semibold text-slate-700 dark:text-slate-200">{{ 'rates.ai.durationLabel' | t }}</label>
                   <select
                     id="ai-duration-days"
                     [ngModel]="aiEffectiveDays()"
@@ -196,7 +197,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                   class="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                 >
                   <i class="pi pi-refresh text-xs" [class.pi-spin]="isLoadingAiPricing()" aria-hidden="true"></i>
-                  <span>Phân tích lại</span>
+                  <span>{{ 'rates.ai.reanalyze' | t }}</span>
                 </button>
               </div>
             </div>
@@ -236,18 +237,36 @@ export function addDaysToDateString(dateStr: string, days: number): string {
 
                       <div class="flex items-baseline gap-3 pt-1">
                         <div>
-                          <span class="block text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400 font-semibold">Giá gốc / đêm</span>
+                          <span class="block text-[10px] uppercase tracking-wider text-slate-600 dark:text-slate-400 font-semibold">{{ 'rates.ai.basePriceLabel' | t }}</span>
                           <span class="text-xs font-medium text-slate-500 dark:text-slate-400 line-through tabular-nums">{{ rec.basePrice | vndCurrency }}</span>
                         </div>
                         <i class="pi pi-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
                         <div>
-                          <span class="block text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">AI đề xuất / đêm</span>
+                          <span class="block text-[10px] uppercase tracking-wider text-emerald-700 dark:text-emerald-400 font-semibold">{{ 'rates.ai.recommendedPriceLabel' | t }}</span>
                           <strong class="text-base font-black text-emerald-700 dark:text-emerald-400 tabular-nums">{{ rec.recommendedPrice | vndCurrency }}</strong>
                           <span class="block text-[11px] font-semibold tabular-nums" [ngClass]="rec.recommendedPrice >= rec.basePrice ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
-                            {{ formatPriceChangePercent(rec) }} so với giá gốc
+                            {{ formatPriceChangePercent(rec) }} {{ 'rates.ai.vsBasePrice' | t }}
                           </span>
                         </div>
                       </div>
+
+                      @if (exceedsSafePriceBounds(rec)) {
+                        <div
+                          role="note"
+                          data-testid="ai-price-bounds-warning"
+                          class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 px-3 py-2 text-[11px] text-amber-900 dark:text-amber-200 flex items-start gap-2"
+                        >
+                          <i class="pi pi-exclamation-triangle text-amber-600 dark:text-amber-400 mt-0.5 shrink-0" aria-hidden="true"></i>
+                          <div class="space-y-0.5">
+                            <span class="inline-flex items-center font-bold">
+                              {{ 'rates.ai.safetyWarningBadge' | t: { threshold: aiPriceDeltaWarningThresholdPercent } }}
+                            </span>
+                            <p class="leading-relaxed">
+                              {{ 'rates.ai.safetyWarningDetail' | t: { delta: formatPriceChangePercent(rec), threshold: aiPriceDeltaWarningThresholdPercent } }}
+                            </p>
+                          </div>
+                        </div>
+                      }
 
                       <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">{{ rec.rationale }}</p>
                     </div>
@@ -259,7 +278,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                           (click)="prefillRateFromAiRecommendation(rec)"
                           class="min-h-[44px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
                         >
-                          Chỉnh tay
+                          {{ 'rates.ai.manualEdit' | t }}
                         </button>
                       }
                       @if (canApplyAi()) {
@@ -274,7 +293,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                           } @else {
                             <i class="pi pi-check text-xs" aria-hidden="true"></i>
                           }
-                          <span>Áp dụng 1 chạm</span>
+                          <span>{{ 'rates.ai.applyButton' | t }}</span>
                         </button>
                       }
                     </div>
@@ -297,10 +316,10 @@ export function addDaysToDateString(dateStr: string, days: number): string {
             </div>
             <div>
               <label for="roomTypeSelect" class="block text-xs font-bold text-slate-800">
-                Chọn loại phòng cần quản lý bảng giá:
+                {{ 'rates.roomTypeSelectorLabel' | t }}
               </label>
               <p class="text-[11px] text-slate-600">
-                Mỗi loại phòng có các khoảng bảng giá độc lập theo từng thời điểm
+                {{ 'rates.roomTypeSelectorHint' | t }}
               </p>
             </div>
           </div>
@@ -313,7 +332,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               class="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-white text-slate-800 font-semibold focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
               aria-label="Chọn loại phòng"
             >
-              <option value="" disabled>--- Chọn loại phòng ---</option>
+              <option value="" disabled>{{ 'rates.roomTypePlaceholder' | t }}</option>
               @for (rt of roomTypes(); track rt.id) {
                 <option [value]="rt.id">
                   {{ rt.name }} ({{ rt.code }})
@@ -376,7 +395,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               aria-label="Xem bảng giá áp dụng"
             >
               <i class="pi pi-calendar"></i>
-              <span>Bảng giá đang áp dụng & Sắp tới</span>
+              <span>{{ 'rates.tab.active' | t }}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums" [ngClass]="activeTab() === 'rates' ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-700'">
                 {{ rates().length }}
               </span>
@@ -391,7 +410,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               aria-label="Xem lịch sử thay đổi và chia khoảng"
             >
               <i class="pi pi-history"></i>
-              <span>Lịch sử thay đổi & Chia khoảng</span>
+              <span>{{ 'rates.tab.history' | t }}</span>
               <span class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums" [ngClass]="activeTab() === 'history' ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-700'">
                 {{ rateHistory().length }}
               </span>
@@ -502,13 +521,13 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                   <table class="w-full text-left border-collapse" aria-label="Bảng giá phòng theo khoảng ngày hiệu lực">
                     <thead>
                       <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                        <th scope="col" class="py-3 px-4">Khoảng ngày hiệu lực</th>
-                        <th scope="col" class="py-3 px-4">Trạng thái</th>
-                        <th scope="col" class="py-3 px-4">Gói giờ đầu</th>
-                        <th scope="col" class="py-3 px-4">Mỗi giờ thêm</th>
-                        <th scope="col" class="py-3 px-4">Giá qua đêm</th>
-                        <th scope="col" class="py-3 px-4">Lý do thay đổi</th>
-                        <th scope="col" class="py-3 px-4 text-right">Ngày cấu hình</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.effectiveRange' | t }}</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.status' | t }}</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.firstHours' | t }}</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.additionalHour' | t }}</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.nightlyPrice' | t }}</th>
+                        <th scope="col" class="py-3 px-4">{{ 'rates.table.changeReason' | t }}</th>
+                        <th scope="col" class="py-3 px-4 text-right">{{ 'rates.table.configuredAt' | t }}</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
@@ -968,6 +987,123 @@ export function addDaysToDateString(dateStr: string, days: number): string {
         </div>
       }
 
+      @if (pendingAiRecommendation(); as pending) {
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ai-apply-confirm-title"
+          data-testid="ai-apply-confirm-dialog"
+          cdkTrapFocus
+          [cdkTrapFocusAutoCapture]="true"
+          (keydown.escape)="cancelAiApplyConfirmation()"
+          (click)="cancelAiApplyConfirmation()"
+          class="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[105] !m-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto"
+        >
+          <div
+            (click)="$event.stopPropagation()"
+            class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-2xl max-w-lg w-full p-6 space-y-5 my-8"
+          >
+            <div class="flex items-start justify-between gap-3 pb-3.5 border-b border-slate-100 dark:border-slate-800">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
+                  <i class="pi pi-sparkles text-sm" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <h3 id="ai-apply-confirm-title" class="text-base font-bold text-slate-900 dark:text-slate-100">
+                    {{ 'rates.ai.confirmModal.title' | t }}
+                  </h3>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {{ 'rates.ai.confirmModal.subtitle' | t }}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                (click)="cancelAiApplyConfirmation()"
+                [disabled]="applyingAiRoomTypeId() !== null"
+                [attr.aria-label]="'rates.ai.confirmModal.closeAria' | t"
+                class="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
+              >
+                <i class="pi pi-times text-sm" aria-hidden="true"></i>
+              </button>
+            </div>
+
+            @if (exceedsSafePriceBounds(pending)) {
+              <div
+                role="alert"
+                data-testid="ai-confirm-safety-warning"
+                class="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/50 text-amber-900 dark:text-amber-200 text-xs flex items-start gap-2.5"
+              >
+                <i class="pi pi-exclamation-triangle text-amber-600 dark:text-amber-400 text-sm mt-0.5 shrink-0" aria-hidden="true"></i>
+                <div class="space-y-1">
+                  <div class="font-bold">
+                    {{ 'rates.ai.safetyWarningBadge' | t: { threshold: aiPriceDeltaWarningThresholdPercent } }}
+                  </div>
+                  <p class="leading-relaxed">
+                    {{ 'rates.ai.safetyWarningDetail' | t: { delta: formatPriceChangePercent(pending), threshold: aiPriceDeltaWarningThresholdPercent } }}
+                  </p>
+                </div>
+              </div>
+            }
+
+            <div class="rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-4 space-y-2.5 text-xs">
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-slate-500 dark:text-slate-400 font-medium">{{ 'rates.ai.confirmModal.roomTypeLabel' | t }}</span>
+                <strong class="text-slate-900 dark:text-slate-100">{{ pending.roomTypeName }}</strong>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-slate-500 dark:text-slate-400 font-medium">{{ 'rates.ai.confirmModal.effectiveRangeLabel' | t }}</span>
+                <span class="font-mono font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
+                  {{ formatDate(pendingAiEffectiveFrom()) }} → {{ formatDate(pendingAiEffectiveTo()) }}
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-3">
+                <span class="text-slate-500 dark:text-slate-400 font-medium">{{ 'rates.ai.confirmModal.strategyLabel' | t }}</span>
+                <span class="font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums">
+                  {{ pending.strategy }} ({{ pending.surgeMultiplier }}x)
+                </span>
+              </div>
+              <div class="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/80 dark:border-slate-700">
+                <span class="text-slate-500 dark:text-slate-400 font-medium">{{ 'rates.ai.confirmModal.priceComparisonLabel' | t }}</span>
+                <div class="text-right tabular-nums">
+                  <span class="text-slate-500 dark:text-slate-400 line-through mr-2">{{ pending.basePrice | vndCurrency }}</span>
+                  <strong class="text-sm font-black text-emerald-700 dark:text-emerald-400">{{ pending.recommendedPrice | vndCurrency }}</strong>
+                  <span class="ml-1.5 font-semibold" [ngClass]="pending.recommendedPrice >= pending.basePrice ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'">
+                    ({{ formatPriceChangePercent(pending) }})
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <button
+                type="button"
+                (click)="cancelAiApplyConfirmation()"
+                [disabled]="applyingAiRoomTypeId() !== null"
+                class="min-h-11 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-500 focus-visible:ring-offset-2"
+              >
+                {{ 'rates.ai.confirmModal.cancelButton' | t }}
+              </button>
+              <button
+                type="button"
+                data-testid="ai-confirm-apply-button"
+                (click)="confirmApplyAiRecommendation()"
+                [disabled]="applyingAiRoomTypeId() !== null || !canApplyAi()"
+                class="min-h-11 inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
+              >
+                @if (applyingAiRoomTypeId() !== null) {
+                  <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                  <span>{{ 'rates.ai.confirmModal.applyingButton' | t }}</span>
+                } @else {
+                  <i class="pi pi-check text-xs" aria-hidden="true"></i>
+                  <span>{{ 'rates.ai.confirmModal.confirmButton' | t }}</span>
+                }
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+
       @if (showContextSelector()) {
         <app-context-selector-dialog
           [visible]="showContextSelector()"
@@ -1001,6 +1137,13 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
       this.isMobile.set(window.innerWidth < 768);
     }
   }
+
+  @HostListener('document:keydown.escape')
+  onDocumentEscape(): void {
+    if (this.pendingAiRecommendation() && !this.applyingAiRoomTypeId()) {
+      this.cancelAiApplyConfirmation();
+    }
+  }
   openContextSelector(): void {
     this.showContextSelector.set(true);
   }
@@ -1025,13 +1168,21 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
   readonly activeTab = signal<'rates' | 'history'>('rates');
   readonly showCreateModal = signal(false);
 
+  readonly aiPriceDeltaWarningThresholdPercent = 20;
   readonly showAiPanel = signal(false);
   readonly isLoadingAiPricing = signal(false);
   readonly aiPricingSummary = signal<DynamicPricingSummaryDto | null>(null);
   readonly aiPricingError = signal<string | null>(null);
   readonly applyingAiRoomTypeId = signal<string | null>(null);
+  readonly pendingAiRecommendation = signal<RoomTypePricingRecommendationDto | null>(null);
   readonly aiTargetDate = signal<string>(getTodayVnDateString());
   readonly aiEffectiveDays = signal<number>(1);
+  readonly pendingAiEffectiveFrom = computed(() => this.aiTargetDate() || getTodayVnDateString());
+  readonly pendingAiEffectiveTo = computed(() => {
+    const fromDate = this.pendingAiEffectiveFrom();
+    const days = Math.max(1, Number(this.aiEffectiveDays() || 1));
+    return addDaysToDateString(fromDate, days);
+  });
 
   readonly minEffectiveFromDate = getTodayVnDateString();
 
@@ -1224,6 +1375,7 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
     this.aiPricingError.set(null);
     this.isLoadingAiPricing.set(false);
     this.applyingAiRoomTypeId.set(null);
+    this.pendingAiRecommendation.set(null);
 
     if (newPropId && this.canRead()) {
       this.loadRoomTypes();
@@ -1654,6 +1806,25 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
       return;
     }
 
+    this.pendingAiRecommendation.set(rec);
+    this.cdr?.markForCheck();
+  }
+
+  cancelAiApplyConfirmation(): void {
+    if (this.applyingAiRoomTypeId()) {
+      return;
+    }
+    this.pendingAiRecommendation.set(null);
+    this.cdr?.markForCheck();
+  }
+
+  confirmApplyAiRecommendation(): void {
+    const rec = this.pendingAiRecommendation();
+    const propId = this.propertyId();
+    if (!rec || !propId || !this.canApplyAi() || !this.aiService || this.applyingAiRoomTypeId()) {
+      return;
+    }
+
     const fromDate = this.aiTargetDate() || getTodayVnDateString();
     const days = Math.max(1, Number(this.aiEffectiveDays() || 1));
     const toDate = addDaysToDateString(fromDate, days);
@@ -1675,6 +1846,7 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
         next: () => {
           if (this.propertyId() !== propId) return;
           this.applyingAiRoomTypeId.set(null);
+          this.pendingAiRecommendation.set(null);
           this.alertService.toastSuccess(`Đã áp dụng giá AI ${this.formatCurrency(rec.recommendedPrice)} cho hạng phòng ${rec.roomTypeName}.`);
           if (this.selectedRoomTypeId() !== rec.roomTypeId) {
             this.selectedRoomTypeId.set(rec.roomTypeId);
@@ -1691,11 +1863,23 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
       });
   }
 
-  formatPriceChangePercent(rec: RoomTypePricingRecommendationDto): string {
+  getPriceChangePercent(rec: RoomTypePricingRecommendationDto): number | null {
     if (!Number.isFinite(rec.basePrice) || rec.basePrice <= 0 || !Number.isFinite(rec.recommendedPrice)) {
+      return null;
+    }
+    return ((rec.recommendedPrice - rec.basePrice) / rec.basePrice) * 100;
+  }
+
+  exceedsSafePriceBounds(rec: RoomTypePricingRecommendationDto): boolean {
+    const change = this.getPriceChangePercent(rec);
+    return change !== null && Math.abs(change) >= this.aiPriceDeltaWarningThresholdPercent;
+  }
+
+  formatPriceChangePercent(rec: RoomTypePricingRecommendationDto): string {
+    const change = this.getPriceChangePercent(rec);
+    if (change === null) {
       return 'Không xác định';
     }
-    const change = ((rec.recommendedPrice - rec.basePrice) / rec.basePrice) * 100;
     const formatted = new Intl.NumberFormat('vi-VN', { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(change);
     return `${change > 0 ? '+' : ''}${formatted}%`;
   }

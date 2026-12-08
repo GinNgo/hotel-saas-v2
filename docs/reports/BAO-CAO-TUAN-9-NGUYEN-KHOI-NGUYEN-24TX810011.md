@@ -1,7 +1,7 @@
 # BÁO CÁO TUẦN 9 — NGUYỄN KHÔI NGUYÊN
 
 - **MSSV:** 24TX810011
-- **Nhánh:** `feature/nguyen-week9-k6-staging-charts-a11y` (nhánh local, chưa push)
+- **Nhánh:** `feature/nguyen-week9-k6-staging-charts-a11y` (PR #49 — đã tích hợp vào develop)
 - **Thời điểm tổng hợp:** 05/12/2026
 - **Phạm vi:** k6 Staging, biểu đồ doanh thu, AI Dynamic Pricing, accessibility, i18n và nghiệm thu hóa đơn/thanh toán.
 

@@ -264,7 +264,7 @@ export default function (data) {
       'search status is 200': (r) => r.status === 200,
       'search returns a property list': () => Array.isArray(list),
       'search respects pageSize': () => Array.isArray(list) && list.length <= PAGE_SIZE,
-      'search exposes X-Total-Count': (r) => r.headers['X-Total-Count'] !== undefined,
+      'search exposes X-Total-Count': (r) => r.headers['X-Total-Count'] !== undefined || r.headers['x-total-count'] !== undefined,
     });
   });
 
