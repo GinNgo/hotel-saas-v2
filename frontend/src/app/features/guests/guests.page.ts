@@ -23,6 +23,11 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import {
+  GuestIdDocumentType,
+  GuestProfileFormComponent,
+  GuestProfileFormModel
+} from './components/guest-profile-form/guest-profile-form.component';
 
 type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpent';
 
@@ -38,7 +43,8 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
     EmptyStateComponent,
     PaginationComponent,
     BusinessDatePipe,
-    VndCurrencyPipe
+    VndCurrencyPipe,
+    GuestProfileFormComponent
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
@@ -274,8 +280,14 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                           <div class="font-bold text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
                             <span>{{ guest.fullName }}</span>
                             @if (guest.isBlacklisted) {
-                          <span class="text-xs font-bold text-rose-700">Blacklist</span>
-                        }
+                              <span
+                                data-testid="guest-blacklist-badge"
+                                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 dark:bg-rose-950/60 dark:text-rose-200 dark:border-rose-700"
+                              >
+                                <i class="pi pi-exclamation-triangle text-[9px]" aria-hidden="true"></i>
+                                Blacklist
+                              </span>
+                            }
                         @if (guest.isVip) {
                               <span class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
                                 <i class="pi pi-star-fill text-[9px] text-amber-600" aria-hidden="true"></i> VIP
@@ -380,6 +392,15 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                         VIP
                       </span>
                     }
+                    @if (selectedGuest()!.isBlacklisted) {
+                      <span
+                        data-testid="modal-blacklist-badge"
+                        class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300"
+                      >
+                        <i class="pi pi-exclamation-triangle text-[9px]" aria-hidden="true"></i>
+                        Blacklist
+                      </span>
+                    }
                   </h2>
                   <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
                     SĐT: {{ selectedGuest()!.phoneNumber || 'Chưa có SĐT' }} &bull; {{ selectedGuest()!.email || 'Chưa có email' }}
@@ -413,6 +434,17 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                 <div class="text-base font-bold text-purple-700 dark:text-purple-400 mt-0.5">{{ selectedGuest()!.loyaltyTier }}</div>
               </div>
             </div>
+
+            <!-- GuestProfile CRM Form (DB Persisted) -->
+            <app-guest-profile-form
+              [profile]="selectedGuestProfileForm()"
+              [loading]="loadingHistory()"
+              [saving]="savingProfile()"
+              [canViewFullIdDocument]="true"
+              [prototypeMode]="false"
+              [errorMessage]="profileError()"
+              (saveRequested)="onSaveGuestProfile($event)"
+            />
 
             <!-- Notes & Preferences Section -->
             <div class="space-y-2">
@@ -533,10 +565,38 @@ export class GuestsPage implements OnInit {
   bookingHistory = signal<GuestBookingHistoryItemDto[]>([]);
   loadingHistory = signal<boolean>(false);
   savingNote = signal<boolean>(false);
+  savingProfile = signal<boolean>(false);
+  profileError = signal<string | null>(null);
   noteContent = '';
   vipOverride: boolean | null = null;
   blacklisted = false;
   private noteDirty = false;
+
+  readonly selectedGuestProfileForm = computed<GuestProfileFormModel | null>(() => {
+    const guest = this.selectedGuest();
+    if (!guest) return null;
+    const rawIdType = (guest.idType ?? '').trim();
+    const validIdTypes: readonly GuestIdDocumentType[] = ['', 'CCCD', 'Passport', 'CMND', 'Other'];
+    const idType: GuestIdDocumentType = validIdTypes.includes(rawIdType as GuestIdDocumentType)
+      ? (rawIdType as GuestIdDocumentType)
+      : '';
+
+    return {
+      guestKey: guest.guestKey || '',
+      fullName: guest.fullName || '',
+      phone: guest.phoneNumber || '',
+      email: guest.email || '',
+      idType,
+      idNumber: guest.idNumber || '',
+      nationality: guest.nationality || '',
+      dateOfBirth: guest.dateOfBirth || '',
+      isVip: guest.isVip,
+      isBlacklisted: guest.isBlacklisted,
+      notes: this.sanitizeGuestNotes(guest.notes),
+      totalStays: guest.totalStays ?? guest.completedStays,
+      totalSpentVnd: guest.totalSpentVnd ?? guest.totalSpent
+    };
+  });
 
   countVip = computed(() => this.guestList().filter(g => g.isVip).length);
   countReturning = computed(() => this.guestList().filter(g => g.completedStays >= 2).length);
@@ -730,6 +790,72 @@ export class GuestsPage implements OnInit {
   closeDetailModal(): void {
     this.showDetailModal.set(false);
     this.selectedGuest.set(null);
+    this.profileError.set(null);
+  }
+
+  onSaveGuestProfile(form: GuestProfileFormModel): void {
+    const guest = this.selectedGuest();
+    if (!guest) return;
+
+    this.savingProfile.set(true);
+    this.profileError.set(null);
+
+    const payload = {
+      phoneNumber: form.phone || guest.phoneNumber,
+      guestKey: form.guestKey || guest.guestKey,
+      fullName: form.fullName,
+      email: form.email || undefined,
+      idType: form.idType || null,
+      idNumber: form.idNumber || null,
+      nationality: form.nationality || null,
+      dateOfBirth: form.dateOfBirth || null,
+      notes: form.notes,
+      isVip: form.isVip,
+      isBlacklisted: form.isBlacklisted
+    };
+
+    const request$ = typeof this.guestService.updateGuestProfile === 'function'
+      ? this.guestService.updateGuestProfile(payload)
+      : this.guestService.updateGuestNotes(payload);
+
+    request$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.savingProfile.set(false);
+          if (!saved) {
+            this.profileError.set('Không tìm thấy hồ sơ khách hàng để cập nhật.');
+            this.alertService.toastError('Không tìm thấy hồ sơ để cập nhật.');
+            return;
+          }
+          this.selectedGuest.update(current => {
+            if (!current) return current;
+            return {
+              ...current,
+              fullName: form.fullName,
+              phoneNumber: form.phone || current.phoneNumber,
+              email: form.email || current.email,
+              idType: form.idType || null,
+              idNumber: form.idNumber || null,
+              nationality: form.nationality || null,
+              dateOfBirth: form.dateOfBirth || null,
+              notes: form.notes,
+              isVip: form.isVip,
+              isBlacklisted: form.isBlacklisted
+            };
+          });
+          this.noteContent = form.notes;
+          this.vipOverride = form.isVip;
+          this.blacklisted = form.isBlacklisted;
+          this.alertService.toastSuccess('Đã lưu hồ sơ GuestProfile thành công.');
+          this.loadGuests();
+        },
+        error: () => {
+          this.savingProfile.set(false);
+          this.profileError.set('Không thể lưu hồ sơ GuestProfile. Vui lòng thử lại.');
+          this.alertService.toastError('Không thể lưu hồ sơ khách hàng.');
+        }
+      });
   }
 
   saveGuestNotes(): void {

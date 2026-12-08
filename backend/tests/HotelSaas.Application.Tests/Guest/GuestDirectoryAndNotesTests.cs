@@ -247,22 +247,32 @@ public sealed class GuestDirectoryAndNotesTests
     {
         public DbSet<Reservation> Reservations { get; set; } = null!;
         public DbSet<GuestLoyaltyMembership> Memberships { get; set; } = null!;
+        public DbSet<GuestProfile> GuestProfiles { get; set; } = null!;
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
             "get_Reservations" => Reservations,
             "get_GuestLoyaltyMemberships" => Memberships,
+            "get_GuestProfiles" => GuestProfiles,
             "SaveChangesAsync" => Task.FromResult(1),
             _ => throw new NotSupportedException(method?.Name)
         };
     }
 
-    private static (IApplicationDbContext Db, CurrentTenantService Tenant) Context(List<Reservation> bookings, Guid tenantId)
+    private static (IApplicationDbContext Db, CurrentTenantService Tenant, List<GuestProfile> Profiles) ContextWithProfiles(List<Reservation> bookings, Guid tenantId)
     {
         var tenant = new CurrentTenantService { TenantId = tenantId };
+        var profiles = new List<GuestProfile>();
         var db = DispatchProxy.Create<IApplicationDbContext, ContextProxy>();
         var proxy = (ContextProxy)(object)db;
         proxy.Reservations = new InMemoryAsyncDbSet<Reservation>(bookings, tenant);
         proxy.Memberships = new InMemoryAsyncDbSet<GuestLoyaltyMembership>([], tenant);
+        proxy.GuestProfiles = new InMemoryAsyncDbSet<GuestProfile>(profiles, tenant);
+        return (db, tenant, profiles);
+    }
+
+    private static (IApplicationDbContext Db, CurrentTenantService Tenant) Context(List<Reservation> bookings, Guid tenantId)
+    {
+        var (db, tenant, _) = ContextWithProfiles(bookings, tenantId);
         return (db, tenant);
     }
 
@@ -393,5 +403,53 @@ public sealed class GuestDirectoryAndNotesTests
         Assert.Equal(3, directory.TotalCount);
         Assert.Contains(directory.Items, g => g.GuestKey == $"user:{userA}:nguyen van a");
         Assert.Contains(directory.Items, g => g.GuestKey == $"user:{userB}:nguyen van a");
+    }
+
+    [Fact]
+    public async Task UpdateGuestProfile_UpsertsGuestProfileRow_MasksIdInDirectory_AndReturnsFullInDetail()
+    {
+        var tenant = Guid.NewGuid();
+        var booking = Booking(tenant, phone: "0909123456", email: "crm@example.test");
+        booking.GuestName = "Nguyễn Văn CRM";
+        booking.TotalAmount = 3_500_000m;
+
+        var (db, scope, profiles) = ContextWithProfiles([booking], tenant);
+
+        var updated = await new UpdateGuestNotesCommandHandler(db, scope).Handle(new UpdateGuestNotesCommand
+        {
+            PhoneNumber = "0909123456",
+            FullName = "Nguyễn Văn CRM Updated",
+            Email = "crm@example.test",
+            IdType = "CCCD",
+            IdNumber = "079200012345",
+            Nationality = "Việt Nam",
+            DateOfBirth = new DateOnly(1995, 5, 15),
+            IsVip = true,
+            IsBlacklisted = true,
+            Notes = "Cảnh báo lễ tân: khách cần đặt cọc 100%"
+        }, default);
+
+        Assert.True(updated);
+        var savedProfile = Assert.Single(profiles);
+        Assert.Equal("079200012345", savedProfile.IdNumber);
+        Assert.Equal("CCCD", savedProfile.IdType);
+        Assert.Equal("Việt Nam", savedProfile.Nationality);
+        Assert.Equal(new DateOnly(1995, 5, 15), savedProfile.DateOfBirth);
+        Assert.True(savedProfile.IsVip);
+        Assert.True(savedProfile.IsBlacklisted);
+
+        var directory = await new GetGuestDirectoryQueryHandler(db, scope).Handle(new(), default);
+        var dirItem = Assert.Single(directory.Items);
+        Assert.Equal("********2345", dirItem.IdCardNumber);
+        Assert.Equal("CCCD", dirItem.IdType);
+        Assert.Equal("Việt Nam", dirItem.Nationality);
+        Assert.True(dirItem.IsBlacklisted);
+        Assert.True(dirItem.IsVip);
+
+        var detail = await new GetGuestHistoryQueryHandler(db, scope).Handle(new() { PhoneNumber = "0909123456" }, default);
+        Assert.Equal("079200012345", detail.Profile.IdNumber);
+        Assert.Equal("********2345", detail.Profile.IdCardNumber);
+        Assert.Equal(new DateOnly(1995, 5, 15), detail.Profile.DateOfBirth);
+        Assert.True(detail.Profile.IsBlacklisted);
     }
 }

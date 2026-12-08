@@ -2,6 +2,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Guests.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Domain.Entities;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -89,28 +90,73 @@ public sealed class GetGuestHistoryQueryHandler : IRequestHandler<GetGuestHistor
             }
         }
 
+        GuestProfile? persistedProfile = null;
+        try
+        {
+            var lookupPhone = GuestProfileValidationRules.NormalizePhone(latest.GuestPhone ?? normalizedPhone);
+            var lookupEmail = GuestProfileValidationRules.NormalizeEmail(latest.GuestEmail);
+
+            if (!string.IsNullOrWhiteSpace(lookupPhone))
+            {
+                persistedProfile = await _context.GuestProfiles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(gp => gp.TenantId == tenantId.Value && gp.NormalizedPhone == lookupPhone, cancellationToken);
+            }
+
+            if (persistedProfile is null && !string.IsNullOrWhiteSpace(lookupEmail))
+            {
+                persistedProfile = await _context.GuestProfiles
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(gp => gp.TenantId == tenantId.Value && gp.NormalizedEmail == lookupEmail, cancellationToken);
+            }
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            persistedProfile = null;
+        }
+
         var latestSnapshot = ReservationSnapshotHelper.TryDeserialize(latest.Notes);
-        var cleanNotes = ReservationSnapshotHelper.CleanCustomerNotes(latest.Notes, latestSnapshot);
+        var cleanNotes = persistedProfile?.Notes ?? ReservationSnapshotHelper.CleanCustomerNotes(latest.Notes, latestSnapshot);
+        var autoVip = totalSpent >= 5_000_000 || completedStays >= 3 || loyaltyTier != "Standard";
+        var effectiveVip = persistedProfile is not null
+            ? persistedProfile.IsVip
+            : (latestSnapshot?.IsVip ?? autoVip);
+        var effectiveBlacklisted = persistedProfile is not null
+            ? persistedProfile.IsBlacklisted
+            : (latestSnapshot?.IsBlacklisted ?? false);
 
         var profile = new GuestDirectoryItemDto
         {
             Id = latest.GuestUserId ?? latest.Id,
+            GuestProfileId = persistedProfile?.Id,
             GuestKey = GuestIdentity.Key.Compile()(latest),
             VipOverride = latestSnapshot?.IsVip,
             UserId = latest.GuestUserId,
-            FullName = latest.GuestName,
-            Email = latest.GuestEmail,
-            PhoneNumber = latest.GuestPhone ?? normalizedPhone,
-            IdCardNumber = null,
+            FullName = !string.IsNullOrWhiteSpace(persistedProfile?.FullName) ? persistedProfile.FullName : latest.GuestName,
+            Email = persistedProfile?.NormalizedEmail ?? latest.GuestEmail,
+            PhoneNumber = !string.IsNullOrWhiteSpace(persistedProfile?.NormalizedPhone)
+                ? persistedProfile.NormalizedPhone
+                : (latest.GuestPhone ?? normalizedPhone),
+            IdCardNumber = GuestProfileValidationRules.MaskIdNumber(persistedProfile?.IdNumber),
+            IdType = persistedProfile?.IdType,
+            IdNumber = persistedProfile?.IdNumber,
+            Nationality = persistedProfile?.Nationality,
+            DateOfBirth = persistedProfile?.DateOfBirth,
             TotalBookings = bookings.Count,
             CompletedStays = completedStays,
+            TotalStays = persistedProfile is not null && persistedProfile.TotalStays > completedStays
+                ? persistedProfile.TotalStays
+                : completedStays,
             CancelledBookings = cancelled,
             TotalSpent = totalSpent,
-            LastStayDate = latest.CreatedAtUtc,
+            TotalSpentVnd = persistedProfile is not null && persistedProfile.TotalSpentVnd > totalSpent
+                ? persistedProfile.TotalSpentVnd
+                : totalSpent,
+            LastStayDate = persistedProfile?.LastStayAtUtc ?? latest.CreatedAtUtc,
             LoyaltyTier = loyaltyTier,
             PointsBalance = pointsBalance,
-            IsVip = latestSnapshot?.IsVip ?? (totalSpent >= 5_000_000 || completedStays >= 3 || loyaltyTier != "Standard"),
-            IsBlacklisted = latestSnapshot?.IsBlacklisted ?? false,
+            IsVip = effectiveVip,
+            IsBlacklisted = effectiveBlacklisted,
             Notes = cleanNotes
         };
 

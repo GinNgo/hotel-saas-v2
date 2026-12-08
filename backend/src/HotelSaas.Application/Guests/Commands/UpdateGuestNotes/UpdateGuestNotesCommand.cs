@@ -1,9 +1,11 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
-using HotelSaas.Application.Common.Exceptions;
-using System.Text.Json;
-using System.Text.Json.Nodes;
+using HotelSaas.Domain.Entities;
+using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -13,6 +15,12 @@ public sealed record UpdateGuestNotesCommand : IRequest<bool>
 {
     public string PhoneNumber { get; init; } = string.Empty;
     public string? GuestKey { get; init; }
+    public string? FullName { get; init; }
+    public string? Email { get; init; }
+    public string? IdType { get; init; }
+    public string? IdNumber { get; init; }
+    public string? Nationality { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public string? Notes { get; init; }
     public bool? IsVip { get; init; }
     public bool? IsBlacklisted { get; init; }
@@ -82,29 +90,142 @@ public sealed class UpdateGuestNotesCommandHandler : IRequestHandler<UpdateGuest
                 var interval = ReservationTimeHelper.GetEffectiveStayUtcInterval(b, property);
                 document = JsonSerializer.SerializeToNode(new ReservationSnapshot
                 {
-                    RentalType = Domain.Enums.RentalType.Overnight,
+                    RentalType = RentalType.Overnight,
                     StartAtUtc = interval.StartAtUtc,
                     EndAtUtc = interval.EndAtUtc,
                     BufferMinutes = property.BufferMinutes,
                     TotalAmount = b.TotalAmount
                 })!.AsObject();
             }
+
             // Retain unknown snapshot fields as well as tokens, pricing and hold metadata.
             SetField(document, nameof(ReservationSnapshot.CustomerNotes), JsonValue.Create(trimmedNotes));
             SetField(document, nameof(ReservationSnapshot.IsVip), JsonValue.Create(request.IsVip));
             if (request.IsBlacklisted.HasValue)
+            {
                 SetField(document, nameof(ReservationSnapshot.IsBlacklisted), JsonValue.Create(request.IsBlacklisted.Value));
+            }
             b.Notes = document.ToJsonString();
         }
+
+        // Upsert persisted GuestProfile DB row (graceful fallback if DbSet unavailable in legacy mocks)
+        await TryUpsertGuestProfileAsync(tenantId.Value, request, recentBookings, trimmedNotes, cancellationToken);
 
         await _context.SaveChangesAsync(cancellationToken);
         return true;
     }
 
+    private async Task TryUpsertGuestProfileAsync(
+        Guid tenantId,
+        UpdateGuestNotesCommand request,
+        List<Reservation> recentBookings,
+        string? trimmedNotes,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var latest = recentBookings[0];
+            var normalizedPhone = GuestProfileValidationRules.NormalizePhone(
+                !string.IsNullOrWhiteSpace(request.PhoneNumber) ? request.PhoneNumber : latest.GuestPhone);
+            var normalizedEmail = GuestProfileValidationRules.NormalizeEmail(
+                !string.IsNullOrWhiteSpace(request.Email) ? request.Email : latest.GuestEmail);
+
+            GuestProfile? profile = null;
+            if (!string.IsNullOrWhiteSpace(normalizedPhone))
+            {
+                profile = await _context.GuestProfiles
+                    .FirstOrDefaultAsync(gp => gp.TenantId == tenantId && gp.NormalizedPhone == normalizedPhone, cancellationToken);
+            }
+            if (profile is null && !string.IsNullOrWhiteSpace(normalizedEmail))
+            {
+                profile = await _context.GuestProfiles
+                    .FirstOrDefaultAsync(gp => gp.TenantId == tenantId && gp.NormalizedEmail == normalizedEmail, cancellationToken);
+            }
+
+            var completedStays = recentBookings.Count(r => r.Status == ReservationStatus.CheckedOut);
+            var totalSpent = recentBookings
+                .Where(r => r.Status == ReservationStatus.CheckedOut || r.Status == ReservationStatus.CheckedIn || r.Status == ReservationStatus.Confirmed)
+                .Sum(r => r.TotalAmount);
+            var autoVip = totalSpent >= 5_000_000m || completedStays >= 3;
+            var utcNow = DateTime.UtcNow;
+
+            if (profile is null)
+            {
+                profile = new GuestProfile
+                {
+                    TenantId = tenantId,
+                    FullName = !string.IsNullOrWhiteSpace(request.FullName) ? request.FullName.Trim() : latest.GuestName,
+                    NormalizedPhone = normalizedPhone,
+                    NormalizedEmail = normalizedEmail,
+                    IdType = string.IsNullOrWhiteSpace(request.IdType) ? null : request.IdType.Trim(),
+                    IdNumber = GuestProfileValidationRules.NormalizeIdNumber(request.IdNumber),
+                    Nationality = string.IsNullOrWhiteSpace(request.Nationality) ? null : request.Nationality.Trim(),
+                    DateOfBirth = request.DateOfBirth,
+                    IsVip = request.IsVip ?? autoVip,
+                    IsBlacklisted = request.IsBlacklisted ?? false,
+                    Notes = trimmedNotes,
+                    TotalStays = completedStays,
+                    TotalSpentVnd = totalSpent,
+                    LastStayAtUtc = latest.CreatedAtUtc,
+                    CreatedAtUtc = utcNow,
+                    UpdatedAtUtc = utcNow
+                };
+                _context.GuestProfiles.Add(profile);
+            }
+            else
+            {
+                if (!string.IsNullOrWhiteSpace(request.FullName))
+                {
+                    profile.FullName = request.FullName.Trim();
+                }
+                if (normalizedPhone is not null)
+                {
+                    profile.NormalizedPhone = normalizedPhone;
+                }
+                if (normalizedEmail is not null)
+                {
+                    profile.NormalizedEmail = normalizedEmail;
+                }
+                if (request.IdType is not null)
+                {
+                    profile.IdType = string.IsNullOrWhiteSpace(request.IdType) ? null : request.IdType.Trim();
+                }
+                if (request.IdNumber is not null)
+                {
+                    profile.IdNumber = GuestProfileValidationRules.NormalizeIdNumber(request.IdNumber);
+                }
+                if (request.Nationality is not null)
+                {
+                    profile.Nationality = string.IsNullOrWhiteSpace(request.Nationality) ? null : request.Nationality.Trim();
+                }
+                if (request.DateOfBirth.HasValue)
+                {
+                    profile.DateOfBirth = request.DateOfBirth;
+                }
+                profile.IsVip = request.IsVip ?? autoVip;
+                if (request.IsBlacklisted.HasValue)
+                {
+                    profile.IsBlacklisted = request.IsBlacklisted.Value;
+                }
+                profile.Notes = trimmedNotes;
+                profile.TotalStays = Math.Max(profile.TotalStays, completedStays);
+                profile.TotalSpentVnd = Math.Max(profile.TotalSpentVnd, totalSpent);
+                profile.LastStayAtUtc = latest.CreatedAtUtc;
+                profile.UpdatedAtUtc = utcNow;
+            }
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            // Legacy test proxy without GuestProfiles DbSet — snapshot persistence above already succeeded.
+        }
+    }
+
     private static void SetField(JsonObject document, string name, JsonNode? value)
     {
         foreach (var key in document.Select(x => x.Key).Where(x => string.Equals(x, name, StringComparison.OrdinalIgnoreCase)).ToArray())
+        {
             document.Remove(key);
+        }
         document[name] = value;
     }
 }

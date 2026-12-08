@@ -51,4 +51,10 @@ export class GuestService {
       .put<ApiResponse<boolean>>(`${this.baseUrl}/notes`, payload)
       .pipe(map(res => res.success && res.data === true));
   }
+
+  updateGuestProfile(payload: UpdateGuestNotesRequest): Observable<boolean> {
+    return this.http
+      .put<ApiResponse<boolean>>(`${this.baseUrl}/profile`, payload)
+      .pipe(map(res => res.success && res.data === true));
+  }
 }

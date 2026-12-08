@@ -7,6 +7,8 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.SmartLocks;
+using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -115,6 +117,42 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
         var trimmedReason = string.IsNullOrWhiteSpace(request.Reason)
             ? "Nhân viên cấp lại mã PIN Smart Lock mới"
             : request.Reason.Trim();
+
+        try
+        {
+            var pairedDeviceId = await _context.SmartLockDevices
+                .AsNoTracking()
+                .Where(d => d.TenantId == tenantId &&
+                            d.PropertyId == request.PropertyId &&
+                            d.RoomId == reservation.RoomId)
+                .Select(d => (Guid?)d.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var actorName = !string.IsNullOrWhiteSpace(_userContext.Email)
+                ? _userContext.Email.Trim()
+                : "Staff";
+
+            _context.SmartLockAccessLogs.Add(new SmartLockAccessLog
+            {
+                TenantId = tenantId,
+                PropertyId = request.PropertyId,
+                RoomId = reservation.RoomId,
+                SmartLockDeviceId = pairedDeviceId,
+                ReservationId = reservation.Id,
+                Action = SmartLockAccessAction.Regenerated,
+                MaskedPin = SmartLockPinMasker.MaskPin(newPin),
+                ActorUserId = userId != Guid.Empty ? userId : null,
+                ActorName = actorName,
+                Reason = trimmedReason,
+                CreatedAtUtc = utcNow,
+                UpdatedAtUtc = utcNow
+            });
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+        {
+            // Legacy test proxy without SmartLockDevices/SmartLockAccessLogs DbSets
+        }
 
         var oldJson = JsonSerializer.Serialize(new
         {

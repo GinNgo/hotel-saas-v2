@@ -50,6 +50,13 @@ import {
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { RefundApprovalComponent } from './components/refund-approval/refund-approval.component';
+import { CashierShiftPanelComponent } from './components/cashier-shift-panel/cashier-shift-panel.component';
+import { CashierShiftService } from '../../core/services/cashier-shift.service';
+import {
+  CashierShiftDto,
+  CloseCashierShiftRequest,
+  OpenCashierShiftRequest
+} from '../../core/models/cashier-shift.model';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
 
 type PaymentSummaryViewDto = PaymentSummaryDto & {
@@ -125,6 +132,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
     EmptyStateComponent,
     PaginationComponent,
     RefundApprovalComponent,
+    CashierShiftPanelComponent,
     ContextSelectorDialogComponent
   ],
   template: `
@@ -210,6 +218,21 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
         ></app-empty-state>
       } @else {
         @if (activeTab() === 'cashier') {
+        <!-- CASHIER SHIFT DRAWER RECONCILIATION PANEL -->
+        <app-cashier-shift-panel
+          [cashierName]="cashierDisplayName()"
+          [propertyName]="activePropertyName() || 'Chi nhánh hiện tại'"
+          [activeShift]="activeCashierShift()"
+          [history]="cashierShiftHistory()"
+          [loading]="isLoadingCashierShift()"
+          [submitting]="isSubmittingCashierShift()"
+          [canMutate]="canMutateCashierShift()"
+          [prototypeMode]="false"
+          [errorMessage]="cashierShiftError()"
+          (openShiftRequested)="onOpenCashierShift($event)"
+          (closeShiftRequested)="onCloseCashierShift($event)"
+        />
+
         <!-- Mandatory Disclaimer Banner -->
         <div class="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900 leading-relaxed shadow-2xs">
           <div class="flex items-start gap-2.5">
@@ -1561,7 +1584,23 @@ export class PaymentsPage implements OnInit, OnDestroy {
   readonly activePropertyId = computed(() => this.authService.activePropertyId());
   readonly activePropertyName = computed(() => this.authService.activePropertyName());
   readonly canReadPayments = () => this.authService.hasPermission('PAYMENTS', 1);
+  readonly canMutateCashierShift = computed(() => this.authService.hasPermission('PAYMENTS', 4));
   readonly canApproveRefund = computed(() => this.authService.hasPermission('PAYMENTS', 16));
+  readonly cashierDisplayName = computed(() => {
+    const user = this.authService.currentUser;
+    return user?.fullName || user?.email || 'Nhân viên Thu ngân';
+  });
+
+  // Live Cashier Shift State (Week 9)
+  readonly activeCashierShift = signal<CashierShiftDto | null>(null);
+  readonly cashierShiftHistory = signal<CashierShiftDto[]>([]);
+  readonly isLoadingCashierShift = signal<boolean>(false);
+  readonly isSubmittingCashierShift = signal<boolean>(false);
+  readonly cashierShiftError = signal<string | null>(null);
+  private cashierShiftRequestId = 0;
+  private cashierShiftCurrentSub?: Subscription;
+  private cashierShiftHistorySub?: Subscription;
+  private cashierShiftMutateSub?: Subscription;
 
   // Access Denied Persistent Latch State
   readonly isAccessDenied = signal<boolean>(false);
@@ -1753,6 +1792,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
     }
   }
 
+  private resolveCashierShiftService(): CashierShiftService | null {
+    try {
+      return this.injector.get(CashierShiftService, null);
+    } catch {
+      return null;
+    }
+  }
+
   private cancelSummarySubscription(): void {
     if (this.summarySub && !this.summarySub.closed) {
       this.summarySub.unsubscribe();
@@ -1794,6 +1841,18 @@ export class PaymentsPage implements OnInit, OnDestroy {
       this.cashierVietQrSub.unsubscribe();
       this.cashierVietQrSub = undefined;
     }
+    if (this.cashierShiftCurrentSub && !this.cashierShiftCurrentSub.closed) {
+      this.cashierShiftCurrentSub.unsubscribe();
+      this.cashierShiftCurrentSub = undefined;
+    }
+    if (this.cashierShiftHistorySub && !this.cashierShiftHistorySub.closed) {
+      this.cashierShiftHistorySub.unsubscribe();
+      this.cashierShiftHistorySub = undefined;
+    }
+    if (this.cashierShiftMutateSub && !this.cashierShiftMutateSub.closed) {
+      this.cashierShiftMutateSub.unsubscribe();
+      this.cashierShiftMutateSub = undefined;
+    }
   }
 
   /**
@@ -1829,6 +1888,12 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.folioError.set(null);
     this.receiptVoucher.set(null);
     this.resetCashierVietQrState();
+    this.cashierShiftRequestId++;
+    this.activeCashierShift.set(null);
+    this.cashierShiftHistory.set([]);
+    this.isLoadingCashierShift.set(false);
+    this.isSubmittingCashierShift.set(false);
+    this.cashierShiftError.set(message);
   }
 
   /**
@@ -1893,6 +1958,12 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.receiptVoucher.set(null);
     this.isDepositPayment.set(false);
     this.resetCashierVietQrState();
+    this.cashierShiftRequestId++;
+    this.activeCashierShift.set(null);
+    this.cashierShiftHistory.set([]);
+    this.cashierShiftError.set(null);
+    this.isLoadingCashierShift.set(false);
+    this.isSubmittingCashierShift.set(false);
 
     if (!propId) {
       this.isLoadingSummary.set(false);
@@ -1912,6 +1983,101 @@ export class PaymentsPage implements OnInit, OnDestroy {
     }
     this.loadPayments();
     this.loadRecentReservationsForFolio(propId);
+    this.loadCashierShiftData();
+  }
+
+  loadCashierShiftData(): void {
+    const shiftService = this.resolveCashierShiftService();
+    const propId = this.activePropertyId();
+    if (!shiftService || !propId || !this.canReadPayments() || this.isAccessDenied()) {
+      return;
+    }
+
+    const reqId = ++this.cashierShiftRequestId;
+    this.isLoadingCashierShift.set(true);
+    this.cashierShiftError.set(null);
+
+    if (this.cashierShiftCurrentSub && !this.cashierShiftCurrentSub.closed) {
+      this.cashierShiftCurrentSub.unsubscribe();
+    }
+    if (this.cashierShiftHistorySub && !this.cashierShiftHistorySub.closed) {
+      this.cashierShiftHistorySub.unsubscribe();
+    }
+
+    this.cashierShiftCurrentSub = shiftService.getCurrentShift().subscribe({
+      next: (res) => {
+        if (reqId !== this.cashierShiftRequestId) return;
+        this.activeCashierShift.set(res.hasActiveShift ? res.shift : null);
+        this.isLoadingCashierShift.set(false);
+        this.cdr?.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        if (reqId !== this.cashierShiftRequestId) return;
+        this.isLoadingCashierShift.set(false);
+        this.cashierShiftError.set(err.error?.message || 'Không thể tải thông tin ca thu ngân hiện tại.');
+        this.cdr?.markForCheck();
+      }
+    });
+
+    this.cashierShiftHistorySub = shiftService.getHistory(1, 20).subscribe({
+      next: (res) => {
+        if (reqId !== this.cashierShiftRequestId) return;
+        this.cashierShiftHistory.set(res.items ?? []);
+        this.cdr?.markForCheck();
+      },
+      error: () => {
+        // Non-blocking: history failure doesn't wipe current shift card
+      }
+    });
+  }
+
+  onOpenCashierShift(request: OpenCashierShiftRequest): void {
+    const shiftService = this.resolveCashierShiftService();
+    if (!shiftService || !this.canMutateCashierShift() || this.isSubmittingCashierShift()) {
+      return;
+    }
+
+    this.isSubmittingCashierShift.set(true);
+    this.cashierShiftError.set(null);
+
+    this.cashierShiftMutateSub = shiftService.openShift(request).subscribe({
+      next: (openedShift) => {
+        this.activeCashierShift.set(openedShift);
+        this.isSubmittingCashierShift.set(false);
+        this.loadCashierShiftData();
+        this.cdr?.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isSubmittingCashierShift.set(false);
+        this.cashierShiftError.set(err.error?.message || 'Không thể mở ca thu ngân mới.');
+        this.cdr?.markForCheck();
+      }
+    });
+  }
+
+  onCloseCashierShift(request: CloseCashierShiftRequest): void {
+    const shiftService = this.resolveCashierShiftService();
+    const current = this.activeCashierShift();
+    if (!shiftService || !current || !this.canMutateCashierShift() || this.isSubmittingCashierShift()) {
+      return;
+    }
+
+    this.isSubmittingCashierShift.set(true);
+    this.cashierShiftError.set(null);
+
+    this.cashierShiftMutateSub = shiftService.closeShift(current.id, request).subscribe({
+      next: () => {
+        this.activeCashierShift.set(null);
+        this.isSubmittingCashierShift.set(false);
+        this.loadCashierShiftData();
+        this.cdr?.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.isSubmittingCashierShift.set(false);
+        this.cashierShiftError.set(err.error?.message || 'Không thể đóng ca thu ngân.');
+        this.cdr?.markForCheck();
+      }
+    });
   }
 
   loadShiftReport(): void {
