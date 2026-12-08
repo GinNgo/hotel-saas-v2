@@ -5,10 +5,10 @@
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)  
 **GVHD:** Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)  
-**Thời gian báo cáo:** 01/12/2026 – 08/12/2026  
+**Thời gian báo cáo:** 01/12/2026 – 09/12/2026  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
-**Mốc chốt mã nguồn:** `develop` [7feaa16](https://github.com/GinNgo/hotel-saas-v2/commit/7feaa16)  
+**Mốc chốt mã nguồn:** `develop` [`283ec09`](https://github.com/GinNgo/hotel-saas-v2/commit/283ec09), `main` [`82fd642`](https://github.com/GinNgo/hotel-saas-v2/commit/82fd642)  
 **Báo cáo tiến độ:** [BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md](BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md)
 
 Trong Tuần 09, các thành viên sử dụng công cụ AI để hỗ trợ thiết kế thực thể/migration, xây dựng khung đa ngôn ngữ VI/EN, triển khai CQRS/UI cho các phân hệ vận hành, bổ sung kiểm thử tự động và rà soát bảo mật. Mọi thay đổi đều được sinh viên trực tiếp kiểm tra, chỉnh sửa và xác minh bằng kết quả build/test thực tế.
@@ -29,20 +29,21 @@ Gemini 2.5 Pro.
 - **Prompt 1 – Xây dựng DB Foundation Bước 0:** Tạo 4 thực thể Multi-Tenant (`GuestProfile`, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog`), 3 enum, cấu hình EF Core Fluent API, Global Query Filters trong `ApplicationDbContext` và tạo migration `AddGuestProfileCashierShiftAndSmartLock`.
 - **Prompt 2 – Khung Đa ngôn ngữ VI/EN & Layout/Admin Shell:** Xây dựng `I18nService` bằng Angular Signals, `TranslatePipe`, `<app-language-switcher>`, bộ kiểm thử đối xứng khóa `i18n.service.spec.ts`; gắn bộ chuyển đổi ngôn ngữ vào `AdminLayout`, `GuestLayout`, `AuthLayout` và chuyển nhãn trên các trang `auth/**`, `platform-*`, `audit-logs`, `ops-readiness`, `admin-*` sang `| t` kèm semantic CSS tokens Sáng/Tối.
 - **Prompt 3 – Playwright CI, SDD & Khắc phục CVE:** Tạo `.github/workflows/playwright-e2e.yml`, cập nhật `docs/sdd/{01-erd,06-api-design,08-deployment-diagram}.md` và xử lý lỗ hổng Critical `websocket-driver` (`GHSA-v36f-rjg3-3v46`) trong `frontend/package-lock.json`.
-- **Prompt 4 – Tích hợp nhánh và chuẩn hóa Git:** Bảo toàn nhánh giao diện thử nghiệm, hợp nhất `--no-ff` các nhánh Tuần 9 của Nguyên và Tân kèm trailer `Co-authored-by:`, chạy đầy đủ build/test/audit và tổng hợp báo cáo Tuần 09.
+- **Prompt 4 – Tích hợp nhánh, chuẩn hóa Git & kích hoạt Gemini Live (`283ec09` / `82fd642`):** Bảo toàn nhánh giao diện thử nghiệm, hợp nhất `--no-ff` các nhánh Tuần 9 của Nguyên và Tân kèm trailer `Co-authored-by:`, cập nhật `GeminiAiClient.cs` và cấu hình mặc định sang `gemini-3.5-flash-lite` (bỏ `thinkingConfig` trên dòng `gemini-3.*`), kiểm chứng live Staging và tổng hợp báo cáo Tuần 09.
 
 ### Ô 4. Nội dung AI tạo ra
 - Mã nguồn 4 entity, 4 EF configuration, migration `20261205102429_AddGuestProfileCashierShiftAndSmartLock`.
 - Khung `frontend/src/app/core/i18n/*`, `<app-language-switcher>` và bản cập nhật đa ngôn ngữ trên 20 file layout/auth/admin.
-- Workflow `.github/workflows/playwright-e2e.yml`, tài liệu SDD cập nhật và bản nháp tổng hợp báo cáo Tuần 09.
+- Bản cập nhật `GeminiAiClient.cs` / `GeminiOptions.cs` / compose deploy hỗ trợ `gemini-3.5-flash-lite`, workflow `.github/workflows/playwright-e2e.yml`, tài liệu SDD cập nhật và bản nháp tổng hợp báo cáo Tuần 09.
 
 ### Ô 5. Phần sinh viên đã sửa và kiểm chứng
 - Kiểm tra chặt chẽ không để lọt khóa/mật khẩu bí mật vào nhánh sao lưu `feat/luxestay-ui-darkmode-and-bridge @ 593e83b` bằng quét diff trước khi commit.
 - Dùng `npm --prefix frontend audit fix` (không dùng `--force`) để tránh hạ cấp phá vỡ thư viện `firebase`, xác nhận `npm audit --audit-level=critical` trả về exit code `0`.
-- Kiểm chứng trực tiếp toàn bộ cổng chất lượng trên `develop @ 7feaa16`: Backend build 0 warning/0 error, Backend tests **1.073/1.073 PASS**, Frontend build PASS, Frontend Vitest **81/81 file (955/955 tests) PASS**.
-- Đối chiếu minh bạch danh sách hạng mục Staging còn chờ cấu hình VPS (`GEMINI_API_KEY`, invoice fixture, k6 SignalR/VNPay Staging), không báo cáo vượt quá kết quả thực đo.
+- Trực tiếp cấu hình `GEMINI_API_KEY` trong GitHub Secrets, test thực tế API Google AI Studio phát hiện `gemini-2.5-flash` bị `404` và `gemini-3.5-flash-lite` cần bỏ `thinkingConfig`, xác nhận lại trên Staging (`main @ 82fd642`) cả 3 endpoint AI đều trả `modelUsed: "gemini-3.5-flash-lite"`, `isFallback: false`.
+- Kiểm chứng trực tiếp toàn bộ cổng chất lượng qua [CI Run 48111831452](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48111831452) (`283ec09`): Backend build 0 warning/0 error, Backend tests **1.074/1.074 PASS** (`Domain`: 1, `Application`: 896, `WebApi`: 177), Frontend build PASS, Frontend Vitest **81/81 file (955/955 tests) PASS**.
+- Đối chiếu minh bạch các hạng mục Staging còn chuyển tiếp sang Tuần 10 (`k6` SignalR/VNPay Staging, invoice fixture PDF/Email/VietQR), không báo cáo vượt quá kết quả thực đo.
 
-**Minh chứng:** Commits `10de337`, `796977c`, `b85500f`, `18a17ab`, `09fb24f`, `f3544ee`.
+**Minh chứng:** Commits `10de337`, `796977c`, `b85500f`, `18a17ab`, `09fb24f`, `f3544ee`, `da7ae18`, `283ec09`, `82fd642`.
 
 ---
 

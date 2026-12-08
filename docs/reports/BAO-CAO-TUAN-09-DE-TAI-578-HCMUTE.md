@@ -5,10 +5,10 @@
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)  
 **GVHD:** Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)  
-**Thời gian báo cáo:** 01/12/2026 – 08/12/2026  
+**Thời gian báo cáo:** 01/12/2026 – 09/12/2026  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
-**Mốc chốt mã nguồn Tuần 09:** `develop` [7feaa16](https://github.com/GinNgo/hotel-saas-v2/commit/7feaa16) (mốc `main` hiện tại: [5cdb4bf](https://github.com/GinNgo/hotel-saas-v2/commit/5cdb4bf)).
+**Mốc chốt mã nguồn Tuần 09:** `develop` [`283ec09`](https://github.com/GinNgo/hotel-saas-v2/commit/283ec09), `main` [`82fd642`](https://github.com/GinNgo/hotel-saas-v2/commit/82fd642) ([PR #48](https://github.com/GinNgo/hotel-saas-v2/pull/48) đã merge, [CI Run 48111831452](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48111831452), [CD Run 48126592681](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48126592681)).
 
 | STT | Họ và tên | MSSV | GitHub |
 | :---: | :--- | :--- | :--- |
@@ -34,7 +34,7 @@ Trong Tuần 09, nhóm áp dụng quy trình hợp nhất `--no-ff` bảo toàn 
 | `352ec1f` | Tích hợp nhánh Tuần 9 Phase 1 của Tân (CashierShift, GuestProfile, SmartLock, E2E) từ `0791dbb` | `Co-authored-by: Trần Trọng Tân <trantrongtan096@gmail.com>` |
 | `8f46375` / `a7e8892` | Hoàn thiện Catalog/Reports i18n, hộp thoại xác nhận AI Pricing + cảnh báo biên giá `>= 20%`, fallback `x-total-count` k6 | `Co-authored-by: Nguyễn Khôi Nguyên <nguyendev13@gmail.com>` |
 | `1ab6aae` / `7feaa16` | Nối luồng đầu-cuối Phase 2 cho CashierShift, GuestProfile DB CRM, SmartLock, Operations i18n và Playwright W9-01..03 | `Co-authored-by: Trần Trọng Tân <trantrongtan096@gmail.com>` |
-| Commit báo cáo Tuần 09 | Cập nhật bộ 3 tài liệu báo cáo tiến độ và khai báo sử dụng AI Tuần 09 | Cả `Nguyễn Khôi Nguyên` và `Trần Trọng Tân` |
+| `da7ae18` / báo cáo chốt | Cập nhật bộ 3 tài liệu báo cáo tiến độ và khai báo sử dụng AI Tuần 09 | `Co-authored-by: Nguyễn Khôi Nguyên <nguyendev13@gmail.com>` và `Co-authored-by: Trần Trọng Tân <trantrongtan096@gmail.com>` |
 
 ---
 
@@ -51,6 +51,10 @@ Trong Tuần 09, nhóm áp dụng quy trình hợp nhất `--no-ff` bảo toàn 
 3. **CI Playwright E2E, đồng bộ SDD & xử lý Critical CVE (`b85500f`, `18a17ab`):**
    - Bổ sung `.github/workflows/playwright-e2e.yml` và cập nhật `docs/sdd/{01-erd,06-api-design,08-deployment-diagram}.md`.
    - Nâng cấp `websocket-driver` trong `frontend/package-lock.json` khắc phục hoàn toàn lỗ hổng mức **Critical** `GHSA-v36f-rjg3-3v46` (`npm audit --audit-level=critical` đạt exit code `0`).
+4. **Cấu hình `GEMINI_API_KEY` trên GitHub Secrets, nâng mặc định sang `gemini-3.5-flash-lite` (`283ec09`) & kiểm chứng live trên Staging (`main @ 82fd642`):**
+   - Cập nhật `GeminiAiClient.cs`, `GeminiOptions.cs`, `appsettings.json`, `docker-compose.staging*.yml` và `vps-rolling-update.sh` để hỗ trợ mặc định model `gemini-3.5-flash-lite` (chỉ gửi `thinkingConfig` cho dòng `gemini-2.5-*`, tránh lỗi `HTTP 400` trên dòng `gemini-3.*`), bổ sung test tương thích ngược `GenerateStructuredJsonAsync_Gemini25ModelIncludesZeroThinkingBudget`.
+   - Cấu hình `GEMINI_API_KEY` trong GitHub Repository Secrets, merge [PR #48](https://github.com/GinNgo/hotel-saas-v2/pull/48) (`develop -> main @ 82fd642`), chạy [CD Run 48126592681](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48126592681) thành công 3/3 jobs.
+   - Kiểm chứng trực tiếp trên `https://luxustay.duckdns.org`: `GET /health/ready` trả `200 OK` (`database: connected`), cả 3 endpoint `POST /api/ai/smart-search`, `POST /api/ai/concierge` và `POST /api/ai/chat` đều trả **`modelUsed: "gemini-3.5-flash-lite"`**, **`isFallback: false`**.
 
 **Minh chứng:** [Báo cáo cá nhân Ngô Võ Tuấn An](BAO-CAO-TUAN-9-NGO-VO-TUAN-AN-24TX810001.md).
 
@@ -85,17 +89,16 @@ Trong Tuần 09, nhóm áp dụng quy trình hợp nhất `--no-ff` bảo toàn 
 
 ## 3. Kết quả kiểm thử và đối chiếu chất lượng Tuần 09
 
-Toàn bộ cổng kiểm định chất lượng được chạy trực tiếp trên nhánh `develop @ 7feaa16` sau khi hợp nhất đầy đủ mã nguồn của 3 thành viên:
+Toàn bộ cổng kiểm định chất lượng được xác nhận qua bộ chạy tại local (`develop @ 7feaa16`) và [CI Pipeline Run 48111831452](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48111831452) trên GitHub Actions tại mốc `develop @ 283ec09`:
 
-| Hạng mục | Tuần 08 (`680ce83`) | Tuần 09 (`7feaa16`) | Thay đổi |
+| Hạng mục | Tuần 08 (`680ce83`) | Tuần 09 (`283ec09` / `82fd642`) | Thay đổi |
 | :--- | :---: | :---: | :---: |
 | Backend Build (`.NET 10`) | 0 Warning, 0 Error | **0 Warning, 0 Error** | Đạt chuẩn |
-| Backend Tests (`xUnit`) | 994/994 PASS | **1.073/1.073 PASS** (`Domain`: 1, `Application`: 895, `WebApi`: 177*) | **+79 tests** |
+| Backend Tests (`xUnit` — CI `48111831452`) | 994/994 PASS | **1.074/1.074 PASS** (`Domain`: 1, `Application`: 896, `WebApi`: 177) | **+80 tests** |
 | Frontend Build (`Angular 22`) | PASS | **PASS** (0 lỗi, 0 cảnh báo) | Đạt chuẩn |
-| Frontend Tests (`Vitest`) | 849/849 (71 file) | **955/955 (81 file)** | **+106 tests (+10 file)** |
+| Frontend Tests (`Vitest` — CI `48111831452`) | 849/849 (71 file) | **955/955 (81 file)** | **+106 tests (+10 file)** |
 | Security Audit (`npm audit --audit-level=critical`) | Có 1 Critical (`websocket-driver`) | **0 Critical (Exit code 0)** | Đã khắc phục |
-
-*\*Ghi chú kỹ thuật minh bạch:* Trong lần chạy song song toàn solution với PostgreSQL local tại `127.0.0.1:5435`, `Application.Tests` đạt 895/895, `Domain.Tests` đạt 1/1 và `WebApi.Tests` đạt 176/177 (1 bài `P5_GuestBookingHttpPipelineTests.HttpPipeline_P5_GuestBooking_FullLifecycle_And_Security_Guards` gặp tranh chấp DB đồng thời). Khi chạy lại tuần tự độc lập, bài kiểm thử này đạt **1/1 PASS** (20 giây), xác nhận tổng 1.073/1.073 bài kiểm thử Backend đều thành công.
+| Staging Deploy & Gemini Live (`luxustay.duckdns.org`) | Chưa cấu hình key (`rule-fallback`) | **`gemini-3.5-flash-lite` (`isFallback: false`)** qua [CD Run 48126592681](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48126592681) | Hoàn thành |
 
 ---
 
@@ -107,16 +110,27 @@ Chi tiết công cụ, phiên bản model thực tế, tóm tắt prompt và ph�
 
 ---
 
-## 5. Hạng mục còn tồn đọng trên VPS Staging (ghi nhận trung thực)
+## 5. Hạng mục còn tồn đọng trên Staging & Kế hoạch Tuần 10
 
-Nhóm ghi nhận trung thực các hạng mục vận hành trực tiếp trên VPS Staging chưa hoàn tất trong phiên chốt mã nguồn này và sẽ được triển khai tiếp khi cấu hình môi trường VPS:
+### 5.1. Các hạng mục tồn đọng từ Tuần 09 chuyển sang ưu tiên P0 đầu Tuần 10
 
-1. **Cấu hình `GEMINI_API_KEY` thực tế trên VPS (`/opt/hotel-saas/.env`)** và chạy kịch bản nghiệm thu live AI tìm kiếm/tư vấn phòng trên `https://luxustay.duckdns.org`.
-2. **Chạy kiểm thử tải k6 SignalR và VNPay trên Staging** (hiện mới có kết quả smoke local và Public Search load/stress Staging), đồng thời điều tra tối ưu độ trễ p99 của API tỉnh (`488,31 ms > 400 ms` ở stress 100 VUs).
-3. **Nghiệm thu hóa đơn PDF có mã QR, gửi email PDF và thanh toán VietQR/SePay 2.000 VND trên Staging** (cần bổ sung dữ liệu hóa đơn mẫu và tài khoản kiểm thử trên Staging; kiểm tra read-only ngày 05/12/2026 ghi nhận Staging chưa có bản ghi invoice).
+Hạng mục cấu hình `GEMINI_API_KEY` và kiểm chứng AI live trên Staging đã hoàn thành tại `main @ 82fd642`. Nhóm ghi nhận trung thực hai nhóm công việc thực nghiệm còn lại trên VPS Staging chuyển sang giải quyết dứt điểm ở Tuần 10:
+
+1. **Hoàn thiện kiểm thử tải k6 SignalR, VNPay và tối ưu Stress API tỉnh trên Staging:** Chạy đủ mức `load` và `stress` cho SignalR & VNPay/Webhook trên `https://luxustay.duckdns.org`, chạy `public-search.k6.js` với `AI_SMART_SEARCH=true` cùng `gemini-3.5-flash-lite`, điều tra tối ưu `GET /api/locations/provinces` (hiện `p99 = 488,31 ms > 400 ms` ở stress 100 VUs), cập nhật `BENCHMARK-SIGNALR-VNPAY-REPORT.md` và chốt mốc `Q-03` (`KPI-04 <= 300 ms` gắn tải chuẩn `load` 50 VUs).
+2. **Khởi tạo fixture hóa đơn + tài khoản test Staging để đối soát tài chính & Playwright E2E xác thực:** Tạo dữ liệu hóa đơn mẫu và tài khoản kiểm thử trên Staging; đối soát thực tế xuất PDF có mã QR (`QRCoder`), gửi email PDF SMTP (`sent === true`), giao dịch VietQR `2.000 ₫` / webhook SePay khớp bảng `Payments` & `Reservations` (chốt `Q-02`); chạy Playwright E2E có xác thực trên Staging và kích hoạt xanh workflow `.github/workflows/playwright-e2e.yml`.
+
+### 5.2. Tóm tắt Kế hoạch Tuần 10 (NFR, Bảo mật tổng thể, DR & Nghiệm thu bảo vệ)
+
+| Thành viên | Nhiệm vụ chính Tuần 10 |
+| :--- | :--- |
+| **Ngô Võ Tuấn An** (`24TX810001`) | Cấp fixture hóa đơn + tài khoản test Staging & kích hoạt xanh `.github/workflows/playwright-e2e.yml`; vá nhóm advisory npm `high` (`ws`, `vite`, `@grpc/grpc-js`), chạy OWASP ZAP Baseline lên Staging; diễn tập Backup/Restore PostgreSQL 17 (`pg_dump`/`pg_restore`, đo RTO/RPO); xử lý dứt điểm nhánh bảo toàn `593e83b`, chuẩn hóa Demo Seed Data 1 chạm, Code Freeze v2.0 & khung báo cáo/slide bảo vệ. |
+| **Nguyễn Khôi Nguyên** (`24TX810011`) | Tối ưu cache API tỉnh (`p99 < 400 ms` stress), chạy k6 `load`/`stress` SignalR, VNPay & `AI_SMART_SEARCH=true` trên Staging; hoàn tất đối soát PDF QR, Email PDF SMTP & VietQR `2.000 ₫`/SePay trên Staging; lập biên bản kiểm toán WCAG 2.1 AA đầy đủ & tổng hợp khảo sát SUS phần khách/báo cáo. |
+| **Trần Trọng Tân** (`24TX810025`) | Sửa lỗi phụ thuộc giờ ở `core-flows.spec.ts:177` (`checkInTime = '14:00'`), chạy xanh trọn bộ `17` kịch bản Playwright (`12 W8 + 5 W9`) và thực thi Playwright E2E xác thực trên Staging; nghiệm thu UAT 3 vai trò vận hành (Lễ tân, Buồng phòng mobile `375px`, Thu ngân ca/hoàn tiền) + đo KPI-01/KPI-02; thu thập phiếu khảo sát SUS nhóm nhân viên vận hành. |
+
+Chi tiết phân công, danh sách file tách biệt và prompt giao việc được lưu tại: [KE-HOACH-CHI-TIET-TUAN-10.md](../team/KE-HOACH-CHI-TIET-TUAN-10.md) và [GIAO-VIEC-VA-PROMPT-TUAN-10.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt).
 
 ---
 
 ## 6. Tổng kết
 
-Trong Tuần 09, nhóm đã hoàn thành toàn bộ khung nền tảng dữ liệu mới (`GuestProfile`, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog`), hệ thống đa ngôn ngữ VI/EN 100% đối xứng khóa trên toàn bộ 3 miền từ điển, luồng nghiệp vụ đầu-cuối cho Ca thu ngân, Guest CRM, Khóa phòng thông minh, Biểu đồ doanh thu Chart.js, bảo vệ AI Dynamic Pricing, xử lý dứt điểm lỗ hổng Critical CVE `websocket-driver`, và tuân thủ đầy đủ 2 yêu cầu quản trị Git của GVHD. Hệ thống trên `develop @ 7feaa16` đạt **1.073/1.073** bài kiểm thử Backend và **955/955** bài kiểm thử Frontend.
+Trong Tuần 09, nhóm đã hoàn thành toàn bộ khung nền tảng dữ liệu mới (`GuestProfile`, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog`), hệ thống đa ngôn ngữ VI/EN 100% đối xứng khóa trên toàn bộ 3 miền từ điển, luồng nghiệp vụ đầu-cuối cho Ca thu ngân, Guest CRM, Khóa phòng thông minh, Biểu đồ doanh thu Chart.js, bảo vệ AI Dynamic Pricing, xử lý dứt điểm lỗ hổng Critical CVE `websocket-driver`, cấu hình `GEMINI_API_KEY` và nghiệm thu live `gemini-3.5-flash-lite` trên Staging (`main @ 82fd642`), đồng thời tuân thủ đầy đủ 2 yêu cầu quản trị Git của GVHD. Hệ thống tại `develop @ 283ec09` đạt **1.074/1.074** bài kiểm thử Backend và **955/955** bài kiểm thử Frontend trên CI.
