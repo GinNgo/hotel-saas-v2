@@ -601,6 +601,7 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     expect(comp.aiPricingSummary()?.recommendations.length).toBe(1);
 
     const rec = comp.aiPricingSummary()!.recommendations[0];
+    expect(comp.formatPriceChangePercent(rec)).toBe('+20,0%');
     comp.applyAiRecommendation(rec);
 
     expect(mockAiService.applyDynamicPricing).toHaveBeenCalledWith({

@@ -24,6 +24,7 @@ import { DateRangeFilterComponent, DateRangeFilterValue } from '../../shared/com
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
+import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { InvoiceLedgerComponent } from './components/invoice-ledger/invoice-ledger.component';
 import { formatCalendarDate } from '../../core/utils/date-time.util';
 
@@ -40,6 +41,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
     VndCurrencyPipe,
     PageHeaderComponent,
     ChartCardComponent,
+    RevenueChartsComponent,
     InvoiceLedgerComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -88,7 +90,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                 type="button"
                 (click)="exportCsv()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" [class.pi-spinner]="isExporting()" aria-hidden="true"></i>
                 <span>{{ isExporting() ? 'Đang xuất CSV...' : 'Xuất Excel / CSV (BOM)' }}</span>
@@ -280,7 +282,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               <button
                 type="button"
                 (click)="loadAiSummary()"
-                class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
               >
                 Tải lại phân tích
               </button>
@@ -582,7 +584,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                       </td>
                       <td class="py-4 px-3 text-center tabular-nums">
                         <span class="font-bold text-slate-900 dark:text-slate-100">{{ prop.totalRooms }}</span> phòng
-                        <div class="text-xs text-emerald-600 dark:text-emerald-400">Trống: {{ prop.availableRooms }}</div>
+                <div class="text-xs text-emerald-700 dark:text-emerald-300">Trống: {{ prop.availableRooms }}</div>
                       </td>
                       <td class="py-4 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {{ prop.revenue | vndCurrency }}
@@ -640,7 +642,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           <!-- Detailed Distribution Charts & Insights -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Daily Revenue Comparison Chart (ChartCardComponent) -->
-            <div class="lg:col-span-2">
+            <div class="lg:col-span-3">
               <app-chart-card
                 title="Dòng doanh thu theo ngày giữa các chi nhánh"
                 subtitle="Tiến độ thu ngân theo ngày của từng khách sạn trong chuỗi"
@@ -656,34 +658,18 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               />
             </div>
 
-            <!-- Channel & Payment Mix -->
-            <div class="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-6 shadow-xs flex flex-col justify-between space-y-6">
-              <div class="space-y-3">
-                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Cơ cấu Kênh đặt phòng</h2>
-                <p class="text-xs text-slate-600 dark:text-slate-400">Tỷ trọng lượt khách giữa Website B2C, Lễ tân và Khách đoàn</p>
-
-                <div class="space-y-2.5 pt-1">
-                  @for (ch of group.channelDistribution; track ch.channel) {
-                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 space-y-1">
-                      <div class="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-100">
-                        <span>{{ ch.channel }}</span>
-                        <span class="font-mono text-indigo-700 dark:text-indigo-300 tabular-nums">{{ ch.revenue | vndCurrency }}</span>
-                      </div>
-                      <div class="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                        <span>{{ ch.bookingsCount }} lượt đặt</span>
-                        <span class="font-bold">{{ ch.percentage }}%</span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <div class="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                <i class="pi pi-shield text-indigo-600 dark:text-indigo-400 text-sm" aria-hidden="true"></i>
-                <span>Báo cáo chuỗi tự động đồng bộ thời gian thực chuẩn kế toán khách sạn quốc tế.</span>
-              </div>
-            </div>
           </div>
+
+          <app-revenue-charts
+            [loading]="isLoading()"
+            [performanceLabels]="groupPerformanceLabels()"
+            [performanceRevenue]="groupPerformanceRevenue()"
+            [performanceOccupancy]="groupPerformanceOccupancy()"
+            [paymentLabels]="groupPaymentLabels()"
+            [paymentValues]="groupPaymentValues()"
+            [sourceLabels]="groupSourceLabels()"
+            [sourceValues]="groupSourceValues()"
+          />
         }
       }
 
@@ -785,40 +771,11 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               />
             </div>
 
-            <!-- Payment Method Breakdown -->
-            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-6 shadow-xs flex flex-col justify-between">
-              <div>
-                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Phương thức thanh toán</h2>
-                <p class="text-xs text-slate-600 dark:text-slate-400 mb-4">Cơ cấu nguồn thu qua cổng online và quầy thu ngân</p>
-
-                @if (revenueSummary(); as summary) {
-                  <div class="space-y-4">
-                    @for (method of summary.paymentBreakdown; track method.method) {
-                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
-                        <div class="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-100">
-                          <span class="flex items-center gap-2">
-                            <i class="pi pi-credit-card text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                            {{ method.method }}
-                          </span>
-                          <span class="font-mono font-bold tabular-nums">{{ method.amount | vndCurrency }}</span>
-                        </div>
-                        <div class="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
-                          <span>{{ method.count }} giao dịch</span>
-                          <span>
-                            {{ summary.totalRevenue > 0 ? (method.amount / summary.totalRevenue * 100 | number:'1.1-1') : 0 }}%
-                          </span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-
-              <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                <i class="pi pi-shield text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                Dữ liệu đối soát tài chính chi nhánh được bảo mật
-              </div>
-            </div>
+            <app-revenue-charts
+              [loading]="isLoading()"
+              [paymentLabels]="branchPaymentLabels()"
+              [paymentValues]="branchPaymentValues()"
+            />
           </div>
         }
       }
@@ -889,6 +846,16 @@ export class ReportsPage implements OnInit {
       }
     ];
   });
+
+  readonly groupPerformanceLabels = computed(() => this.sortedProperties().map(property => property.propertyName));
+  readonly groupPerformanceRevenue = computed(() => this.sortedProperties().map(property => property.revenue));
+  readonly groupPerformanceOccupancy = computed(() => this.sortedProperties().map(property => property.occupancyRate));
+  readonly groupPaymentLabels = computed(() => (this.groupAnalytics()?.paymentDistribution ?? []).map(item => item.method));
+  readonly groupPaymentValues = computed(() => (this.groupAnalytics()?.paymentDistribution ?? []).map(item => item.amount));
+  readonly groupSourceLabels = computed(() => (this.groupAnalytics()?.channelDistribution ?? []).map(item => item.channel));
+  readonly groupSourceValues = computed(() => (this.groupAnalytics()?.channelDistribution ?? []).map(item => item.bookingsCount));
+  readonly branchPaymentLabels = computed(() => (this.revenueSummary()?.paymentBreakdown ?? []).map(item => item.method));
+  readonly branchPaymentValues = computed(() => (this.revenueSummary()?.paymentBreakdown ?? []).map(item => item.amount));
 
   readonly branchDailyChartLabels = computed<readonly string[]>(() =>
     (this.revenueSummary()?.dailySeries ?? []).slice(-31).map(point => point.displayDate)

@@ -38,6 +38,7 @@ import { AuditLogListItem } from '../../core/models/audit-log.model';
 import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
 import { TenantContractDto } from '../../core/models/admin-contract.model';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
+import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import {
   computePlatformMetrics,
@@ -65,7 +66,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, Button, ChartCardComponent, BusinessDatePipe, VndCurrencyPipe],
+  imports: [CommonModule, RouterLink, Button, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-10">
       <!-- ════════════════════════════════════════════════════════════════════════
@@ -236,7 +237,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loadingPlatform()) {
-                <div class="py-12 text-center text-slate-400">
+                <div role="status" aria-live="polite" class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
                   <p class="text-xs">Đang tải dữ liệu nền tảng...</p>
                 </div>
@@ -414,7 +415,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               [attr.aria-pressed]="viewMode() === 'PROPERTY'"
               class="min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngClass]="viewMode() === 'PROPERTY'
-                ? 'bg-emerald-600 text-white shadow-xs'
+                ? 'bg-emerald-700 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60 dark:hover:bg-slate-700'"
             >
               <i class="pi pi-building text-xs" aria-hidden="true"></i>
@@ -576,19 +577,12 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             </div>
           </div>
 
-          <!-- HQ Branch Revenue Comparison ChartCard -->
-          <app-chart-card
-            title="So sánh Doanh thu hôm nay theo từng Chi nhánh"
-            subtitle="Tổng hợp doanh thu ghi nhận trong ngày giữa các cơ sở trực thuộc"
-            chartType="bar"
-            [labels]="hqBranchChartLabels()"
-            [datasets]="hqBranchChartDatasets()"
+          <app-revenue-charts
             [loading]="loadingHq()"
-            valueUnit="₫"
-            [heightPx]="240"
-            emptyTitle="Chưa có dữ liệu chi nhánh"
-            emptyDescription="Hãy thêm chi nhánh để theo dõi biểu đồ so sánh doanh thu."
-            (retry)="loadChainHqData()"
+            [performanceLabels]="hqBranchChartLabels()"
+            [performanceRevenue]="hqBranchRevenueValues()"
+            [performanceOccupancy]="hqBranchOccupancyValues()"
+            performanceDescription="Doanh thu trong ngày và tỷ lệ phòng đang có khách theo từng chi nhánh."
           />
 
           <!-- HQ Main Grid: Branch Comparison Matrix (2 cols) + SaaS Quota & Audit Logs (1 col) -->
@@ -607,7 +601,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loadingHq()) {
-                <div class="py-12 text-center text-slate-400">
+                <div role="status" aria-live="polite" class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
                   <p class="text-xs">Đang tải danh sách chi nhánh toàn chuỗi...</p>
                 </div>
@@ -683,7 +677,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                           type="button"
                           (click)="enterBranchOperations(prop)"
                           [disabled]="switchingBranchId() === prop.id"
-                          class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                          class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                         >
                           @if (switchingBranchId() === prop.id) {
                             <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
@@ -992,12 +986,12 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loading()) {
-                <div class="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+                <div role="status" aria-live="polite" class="py-12 flex flex-col items-center justify-center text-slate-600 dark:text-slate-400 space-y-2">
                   <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
                   <span class="text-xs">Đang tải danh sách phòng...</span>
                 </div>
               } @else if (rooms().length === 0) {
-                <div class="py-12 text-center text-slate-400">
+                <div class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-building text-3xl text-slate-300 mb-2" aria-hidden="true"></i>
                   <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Chi nhánh này chưa có phòng nào.</p>
                   <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Hãy thêm loại phòng và phòng mới để bắt đầu quản lý.</p>
@@ -1064,7 +1058,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bấm để tạo đặt phòng hoặc nhận khách Walk-in</p>
                     <a
                       routerLink="/reservations"
-                      class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                      class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                     >
                       <i class="pi pi-plus text-xs" aria-hidden="true"></i>
                       <span>Tạo đặt phòng</span>
@@ -1268,18 +1262,15 @@ export class DashboardPage implements OnInit {
     this.chainProperties().map(p => p.code || p.name)
   );
 
-  readonly hqBranchChartDatasets = computed<readonly ChartCardDataset[]>(() => {
-    const props = this.chainProperties();
-    if (props.length === 0) return [];
-    return [
-      {
-        label: 'Doanh thu ngày',
-        data: props.map(p => p.todayRevenue || 0),
-        backgroundColor: '#059669',
-        borderColor: '#047857'
-      }
-    ];
-  });
+  readonly hqBranchRevenueValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.todayRevenue || 0)
+  );
+
+  readonly hqBranchOccupancyValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.totalRooms > 0
+      ? (property.occupiedRooms / property.totalRooms) * 100
+      : 0)
+  );
 
   // Property Operational state
   readonly propertySummary = signal<DashboardSummaryDto | null>(null);
