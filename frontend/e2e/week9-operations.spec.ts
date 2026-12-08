@@ -2,16 +2,150 @@ import { expect, test } from '@playwright/test';
 import { allowMutation, login } from './support';
 
 /**
- * Week 09 Operations E2E — Foundation-Independent Active Flows.
+ * Week 09 Operations E2E — Full End-to-End Flows (W9-01 .. W9-05).
  *
- * Active right now (no Week 9 Foundation entities required):
+ * - FLOW W9-01: CashierShift Open -> Live Expected Cash -> Close & Reconciliation (/payments & /api/cashier-shifts)
+ * - FLOW W9-02: GuestProfile DB CRM Update (CCCD/Nationality/Blacklist) & Warning Badge (/guests & /api/guests)
+ * - FLOW W9-03: SmartLockDevice Upsert, TestConnection & MaskedPin-only AccessLog (/rooms & /api/smart-locks)
  * - FLOW W9-04: Global A4 Invoice Print Preview Modal (<app-invoice-print-modal>) + POST /api/invoices/send-email
  * - FLOW W9-05: Mobile Responsive 375x812 across /housekeeping, /rooms, /payments, /guests (plus /reservations & /booking)
- *
- * Foundation-pending flows (W9-01 CashierShift, W9-02 GuestProfile DB, W9-03 SmartLockDevice/AccessLog)
- * are kept outside the active Playwright suite until An merges `chore/week9-foundation` so zero tests are skipped.
  */
-test.describe('Week 09 Operations — Independent Flows (W9-04 & W9-05)', () => {
+test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => {
+  test('W9-01 CashierShift Open, Live Expected Cash Reconciliation & Close Shift', async ({ page }) => {
+    allowMutation();
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await login(page, 'RECEPTIONIST');
+    await page.goto('/payments');
+    await expect(page).toHaveURL(/\/payments/);
+
+    // Ensure CashierShift panel is live (no prototype banner)
+    await expect(page.getByTestId('cashier-shift-prototype-banner')).toHaveCount(0);
+    const statusBadge = page.getByTestId('shift-status-badge');
+    await expect(statusBadge).toBeVisible({ timeout: 15_000 });
+
+    // Open a shift if not already open
+    const openBtn = page.getByTestId('open-shift-btn');
+    if (await openBtn.isVisible()) {
+      await page.getByTestId('opening-float-input').fill('1500000');
+      const openResponsePromise = page.waitForResponse(
+        (r) => r.url().includes('/api/cashier-shifts/open') && r.request().method() === 'POST'
+      );
+      await openBtn.click();
+      const openRes = await openResponsePromise;
+      expect(openRes.status(), 'POST /api/cashier-shifts/open must return 201').toBe(201);
+    }
+
+    await expect(page.getByTestId('expected-cash-value')).toBeVisible({ timeout: 15_000 });
+
+    // Open close shift modal and reconcile drawer
+    await page.getByTestId('open-close-modal-btn').click();
+    await expect(page.getByTestId('close-shift-modal')).toBeVisible();
+    await expect(page.getByTestId('computed-variance-value')).toBeVisible();
+
+    const closeResponsePromise = page.waitForResponse(
+      (r) => /\/api\/cashier-shifts\/[^/]+\/close/.test(r.url()) && r.request().method() === 'POST'
+    );
+    await page.getByTestId('confirm-close-shift-btn').click();
+    const closeRes = await closeResponsePromise;
+    expect(closeRes.status(), 'POST /api/cashier-shifts/{id}/close must return 200').toBe(200);
+
+    await expect(page.getByTestId('close-shift-modal')).toBeHidden();
+    expect(consoleErrors, 'No console errors during CashierShift flow').toEqual([]);
+  });
+
+  test('W9-02 GuestProfile DB CRM Persistence & Blacklist Warning Badge', async ({ page }) => {
+    allowMutation();
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await login(page, 'MANAGER');
+    await page.goto('/guests');
+    await expect(page).toHaveURL(/\/guests/);
+
+    // Open first guest detail modal
+    const historyBtn = page.getByRole('button', { name: /Lịch sử/i }).first();
+    await expect(historyBtn).toBeVisible({ timeout: 15_000 });
+    await historyBtn.click();
+
+    await expect(page.getByTestId('guest-profile-prototype-banner')).toHaveCount(0);
+    await expect(page.getByTestId('gp-fullname')).toBeVisible({ timeout: 15_000 });
+
+    await page.getByTestId('gp-idtype').selectOption('CCCD');
+    await page.getByTestId('gp-idnumber').fill('079200012345');
+    await page.getByTestId('gp-nationality').fill('Việt Nam');
+
+    const blacklistCheckbox = page.getByTestId('gp-blacklist-checkbox');
+    if (!(await blacklistCheckbox.isChecked())) {
+      await blacklistCheckbox.check();
+    }
+    await expect(page.getByTestId('blacklist-warning-banner')).toBeVisible();
+
+    const savePromise = page.waitForResponse(
+      (r) => (r.url().includes('/api/guests/profile') || r.url().includes('/api/guests/notes')) && r.request().method() === 'PUT'
+    );
+    await page.getByTestId('gp-save-btn').click();
+    const saveRes = await savePromise;
+    expect(saveRes.status(), 'PUT /api/guests/profile must return 200').toBe(200);
+
+    // Close modal and verify Blacklist badge appears in directory
+    await page.getByLabel('Đóng chi tiết khách hàng').click();
+    await expect(page.getByTestId('guest-blacklist-badge').first()).toBeVisible({ timeout: 10_000 });
+    expect(consoleErrors, 'No console errors during GuestProfile CRM flow').toEqual([]);
+  });
+
+  test('W9-03 SmartLockDevice Upsert, TestConnection & MaskedPin-only AccessLog', async ({ page }) => {
+    allowMutation();
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') consoleErrors.push(msg.text());
+    });
+
+    await login(page, 'MANAGER');
+    await page.goto('/rooms');
+    await expect(page).toHaveURL(/\/rooms/);
+
+    const smartLockBtn = page.getByTestId('room-smartlock-btn').first();
+    await expect(smartLockBtn).toBeVisible({ timeout: 15_000 });
+    await smartLockBtn.click();
+
+    await expect(page.getByTestId('smart-lock-drawer-overlay')).toBeVisible();
+    await expect(page.getByTestId('smart-lock-prototype-banner')).toHaveCount(0);
+
+    await page.getByTestId('sl-device-code').fill('MOCK-E2E-101');
+    await page.getByTestId('sl-provider').selectOption('MockVirtual');
+    await page.getByTestId('sl-battery').fill('88');
+
+    const upsertPromise = page.waitForResponse(
+      (r) => r.url().includes('/api/smart-locks/devices') && r.request().method() === 'PUT'
+    );
+    await page.getByTestId('sl-save-btn').click();
+    const upsertRes = await upsertPromise;
+    expect(upsertRes.status(), 'PUT /api/smart-locks/devices must return 200').toBe(200);
+
+    const testPromise = page.waitForResponse(
+      (r) => /\/api\/smart-locks\/devices\/[^/]+\/test/.test(r.url()) && r.request().method() === 'POST'
+    );
+    await page.getByTestId('sl-test-btn').click();
+    const testRes = await testPromise;
+    expect(testRes.status(), 'POST /api/smart-locks/devices/{roomId}/test must return 200').toBe(200);
+
+    await expect(page.getByTestId('sl-test-result')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('sl-simulated-badge')).toBeVisible();
+    await expect(page.getByTestId('sl-access-log-table')).toBeVisible();
+    const tableText = await page.getByTestId('sl-access-log-table').innerText();
+    expect(tableText).toContain('TestConnection');
+    expect(tableText).toContain('******');
+
+    await page.getByTestId('close-smart-lock-drawer-btn').click();
+    await expect(page.getByTestId('smart-lock-drawer-overlay')).toBeHidden();
+    expect(consoleErrors, 'No console errors during SmartLock flow').toEqual([]);
+  });
   test('W9-04 Global A4 Invoice Print Preview Modal & POST /api/invoices/send-email (PDF verified, zero real SMTP)', async ({ page }) => {
     allowMutation();
     const consoleErrors: string[] = [];

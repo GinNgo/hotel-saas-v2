@@ -1,7 +1,3 @@
-/**
- * PROVISIONAL — PENDING WEEK 09 FOUNDATION (`SmartLockDevice` / `SmartLockAccessLog` Entities & `SmartLocksController`).
- * Verify provider enum values and endpoint payloads against official Foundation PR before wiring HTTP calls.
- */
 export type SmartLockProvider = 'MockVirtual' | 'TTLock' | 'Yale' | 'GenericWebhook';
 
 export type SmartLockAccessAction =

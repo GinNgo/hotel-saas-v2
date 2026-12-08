@@ -1,12 +1,128 @@
 import type { TranslationDictionary } from './i18n.types';
 
 /**
- * Vietnamese translation dictionary skeleton for Operations & Guest Booking features
- * (`reservations`, `housekeeping`, `payments`, `guests`, `rooms`, `public-booking`).
+ * Vietnamese translation dictionary for Operations & Guest Booking features
+ * (`payments`, `guests`, `rooms`, `housekeeping`, `reservations`, `public-booking`).
  *
- * Owned by Trần Trọng Tân in Week 9 Step 1 (`GAP-W9-07`).
- * Keep keys 100% symmetric with `OPERATIONS_EN` and namespaced by feature domain
- * (e.g. `reservations.*`, `housekeeping.*`, `payments.*`, `guests.*`, `rooms.*`, `publicBooking.*`).
- * Already statically wired into `core/i18n/index.ts` and `I18nService` — do not edit those files in Step 1.
+ * Keep keys 100% symmetric with `OPERATIONS_EN`.
  */
-export const OPERATIONS_VI: TranslationDictionary = {};
+export const OPERATIONS_VI: TranslationDictionary = {
+  // Payments & Cashier Shift
+  'payments.title': 'Thu ngân & Nhật ký Giao dịch',
+  'payments.subtitle': 'Theo dõi tổng kết thực thu trong ngày, đối soát ca thu ngân và tra cứu lịch sử giao dịch tại quầy.',
+  'payments.tab.cashier': 'Thu ngân & Ca trực',
+  'payments.tab.refunds': 'Yêu cầu hoàn tiền',
+  'payments.shift.title': 'Ca Thu ngân & Đối soát Két tiền',
+  'payments.shift.openNew': 'Mở ca thu ngân mới',
+  'payments.shift.openAction': 'Mở ca thu ngân',
+  'payments.shift.closeAction': 'Đóng ca & Chốt két tiền',
+  'payments.shift.confirmClose': 'Xác nhận đóng ca',
+  'payments.shift.statusOpen': 'Đang mở ca ({code})',
+  'payments.shift.statusClosed': 'Đã đóng ca',
+  'payments.shift.noActiveShift': 'Chưa mở ca',
+  'payments.shift.openingFloat': 'Tiền quỹ đầu ca (VND)',
+  'payments.shift.cashRevenue': 'Thu tiền mặt',
+  'payments.shift.transferRevenue': 'Chuyển khoản / QR',
+  'payments.shift.refundPayout': 'Tổng hoàn trả',
+  'payments.shift.expectedCash': 'Két tiền dự kiến',
+  'payments.shift.actualCountedCash': 'Tiền mặt kiểm đếm thực tế (VND)',
+  'payments.shift.variance': 'Chênh lệch (Thực tế - Dự kiến)',
+  'payments.shift.handoverNotes': 'Ghi chú bàn giao',
+  'payments.shift.historyTitle': 'Lịch sử Ca Thu ngân',
+  'payments.shift.emptyHistory': 'Chưa có lịch sử ca thu ngân.',
+  'payments.summary.totalCollected': 'Tổng Thực Thu',
+  'payments.summary.completedCount': '{count} giao dịch hoàn tất',
+
+  // Guests & GuestProfile CRM
+  'guests.title': 'Quản lý Khách hàng & Hồ sơ Lưu trú (Guest CRM)',
+  'guests.subtitle': 'Tra cứu lịch sử đặt phòng, quản lý hồ sơ GuestProfile, hạng thành viên và cảnh báo lễ tân.',
+  'guests.searchPlaceholder': 'Tìm theo tên khách, số điện thoại, CCCD...',
+  'guests.totalGuests': 'Tổng khách hàng',
+  'guests.vipGuests': 'Khách VIP',
+  'guests.returningGuests': 'Khách quay lại',
+  'guests.blacklistBadge': 'Blacklist',
+  'guests.blacklistWarning': 'Cảnh báo lễ tân: Khách hàng này nằm trong danh sách Blacklist của chuỗi.',
+  'guests.profile.title': 'Hồ sơ Khách hàng GuestProfile',
+  'guests.profile.fullName': 'Họ và tên',
+  'guests.profile.phone': 'Số điện thoại',
+  'guests.profile.email': 'Email',
+  'guests.profile.idType': 'Loại giấy tờ tùy thân',
+  'guests.profile.idNumber': 'Số CCCD / Hộ chiếu',
+  'guests.profile.nationality': 'Quốc tịch',
+  'guests.profile.dateOfBirth': 'Ngày sinh',
+  'guests.profile.isVip': 'Khách VIP thủ công',
+  'guests.profile.isBlacklisted': 'Đánh dấu Blacklist',
+  'guests.profile.notes': 'Ghi chú nội bộ',
+  'guests.profile.saveAction': 'Lưu hồ sơ GuestProfile',
+  'guests.profile.totalStays': 'Tổng lượt lưu trú',
+  'guests.profile.totalSpent': 'Tổng chi tiêu',
+  'guests.history.title': 'Lịch sử các lần đặt phòng tại chuỗi',
+  'guests.history.empty': 'Chưa có lịch sử đặt phòng chi tiết.',
+
+  // Rooms & SmartLock
+  'rooms.title': 'Sơ đồ Phòng & Vận hành Lễ tân',
+  'rooms.subtitle': 'Quản lý sơ đồ Rack phòng, trạng thái buồng phòng, Timeline Gantt và thiết bị khóa SmartLock.',
+  'rooms.view.rack': 'Sơ đồ Rack',
+  'rooms.view.timeline': 'Timeline (Gantt)',
+  'rooms.view.table': 'Danh sách',
+  'rooms.status.clean': 'Sạch / Sẵn sàng',
+  'rooms.status.occupied': 'Đang có khách',
+  'rooms.status.dirty': 'Cần dọn phòng',
+  'rooms.status.maintenance': 'Đang bảo trì',
+  'rooms.action.walkIn': 'Tiếp khách Walk-in',
+  'rooms.smartLock.title': 'SmartLock — Phòng {roomNumber}',
+  'rooms.smartLock.subtitle': 'Quản trị thiết bị khóa cửa thông minh & nhật ký vòng đời PIN đã che.',
+  'rooms.smartLock.deviceCode': 'Mã thiết bị (DeviceCode)',
+  'rooms.smartLock.provider': 'Nhà cung cấp',
+  'rooms.smartLock.battery': 'Mức pin (0–100%)',
+  'rooms.smartLock.lowBattery': 'Pin yếu ({percent}%)',
+  'rooms.smartLock.online': 'Online',
+  'rooms.smartLock.offline': 'Offline',
+  'rooms.smartLock.unassigned': 'Chưa gán thiết bị',
+  'rooms.smartLock.saveDevice': 'Lưu thiết bị khóa',
+  'rooms.smartLock.testConnection': 'Kiểm tra kết nối (TestConnection)',
+  'rooms.smartLock.accessLogsTitle': 'Nhật ký truy cập (Chỉ hiển thị MaskedPin)',
+  'rooms.smartLock.emptyLogs': 'Chưa có sự kiện SmartLock nào.',
+
+  // Housekeeping
+  'housekeeping.title': 'Điều phối Buồng phòng (Housekeeping)',
+  'housekeeping.subtitle': 'Theo dõi hàng đợi dọn phòng, phân công nhân viên buồng phòng và cập nhật trạng thái vệ sinh.',
+  'housekeeping.queue.empty': 'Không có công việc dọn phòng nào đang chờ.',
+  'housekeeping.status.pending': 'Chờ xử lý',
+  'housekeeping.status.inProgress': 'Đang dọn dẹp',
+  'housekeeping.status.completed': 'Hoàn tất',
+  'housekeeping.priority.urgent': 'Khẩn cấp',
+  'housekeeping.priority.high': 'Ưu tiên cao',
+  'housekeeping.priority.normal': 'Bình thường',
+  'housekeeping.action.start': 'Bắt đầu dọn',
+  'housekeeping.action.complete': 'Hoàn tất dọn phòng',
+
+  // Reservations
+  'reservations.title': 'Quản lý Đặt phòng & Nhận/Trả phòng',
+  'reservations.subtitle': 'Theo dõi danh sách đặt phòng, check-in, check-out, mã PIN SmartLock và xuất hóa đơn A4.',
+  'reservations.status.pending': 'Chờ xác nhận',
+  'reservations.status.confirmed': 'Đã xác nhận',
+  'reservations.status.checkedIn': 'Đang lưu trú',
+  'reservations.status.checkedOut': 'Đã trả phòng',
+  'reservations.status.cancelled': 'Đã hủy',
+  'reservations.action.checkIn': 'Nhận phòng (Check-in)',
+  'reservations.action.checkOut': 'Trả phòng (Check-out)',
+  'reservations.action.printInvoice': 'In hóa đơn',
+  'reservations.action.sendInvoiceEmail': 'Gửi hóa đơn qua Email',
+  'reservations.action.regeneratePin': 'Cấp lại mã PIN SmartLock',
+  'reservations.action.revokePin': 'Thu hồi mã PIN SmartLock',
+
+  // Public Booking (B2C)
+  'publicBooking.title': 'Đặt phòng Trực tuyến',
+  'publicBooking.subtitle': 'Tìm kiếm phòng trống theo ngày nhận/trả phòng, giữ chỗ và thanh toán VietQR an toàn.',
+  'publicBooking.search.checkIn': 'Ngày nhận phòng',
+  'publicBooking.search.checkOut': 'Ngày trả phòng',
+  'publicBooking.search.guests': 'Số khách ({count})',
+  'publicBooking.search.action': 'Tìm phòng trống',
+  'publicBooking.checkout.title': 'Xác nhận Đặt phòng & Thanh toán',
+  'publicBooking.checkout.vietQr': 'Thanh toán chuyển khoản VietQR',
+  'publicBooking.checkout.payAtHotel': 'Thanh toán tại khách sạn',
+  'publicBooking.checkout.holdCountdown': 'Thời gian giữ phòng còn lại: {remaining}',
+  'publicBooking.lookup.title': 'Tra cứu Đơn đặt phòng',
+  'publicBooking.lookup.codePlaceholder': 'Nhập mã đặt phòng (VD: LX-2026...)',
+};

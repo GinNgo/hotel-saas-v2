@@ -5,15 +5,22 @@ public sealed record GuestDirectoryItemDto
     public string GuestKey { get; init; } = string.Empty;
     public bool? VipOverride { get; init; }
     public Guid Id { get; init; }
+    public Guid? GuestProfileId { get; init; }
     public Guid? UserId { get; init; }
     public string FullName { get; init; } = string.Empty;
     public string? Email { get; init; }
     public string PhoneNumber { get; init; } = string.Empty;
     public string? IdCardNumber { get; init; }
+    public string? IdType { get; init; }
+    public string? IdNumber { get; init; }
+    public string? Nationality { get; init; }
+    public DateOnly? DateOfBirth { get; init; }
     public int TotalBookings { get; init; }
     public int CompletedStays { get; init; }
+    public int TotalStays { get; init; }
     public int CancelledBookings { get; init; }
     public decimal TotalSpent { get; init; }
+    public decimal TotalSpentVnd { get; init; }
     public DateTime? LastStayDate { get; init; }
     public string LoyaltyTier { get; init; } = "None";
     public int PointsBalance { get; init; }
