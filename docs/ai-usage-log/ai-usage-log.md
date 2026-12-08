@@ -6,7 +6,7 @@
 * **Giảng viên hướng dẫn:** ThS. Phùng Hữu Xuân (`phunghx@hcmute.edu.vn`)
 * **Nhóm thực hiện:** 
   1. Ngô Võ Tuấn An (`24TX810001` - Trưởng nhóm)
-  2. Nguyễn Khởi Nguyên (`24TX810011`)
+  2. Nguyễn Khôi Nguyên (`24TX810011`)
   3. Trần Trọng Tân (`24TX810025`)
 * **Mục đích:** Ghi nhận minh chứng thực tế về việc áp dụng AI trợ lực phát triển phần mềm theo chuẩn Rubric môn học (Tiêu chí TC2.3 - Tận dụng AI có kiểm soát, có phản biện và kiểm thử độc lập).
 * **Kho lưu trữ GitHub chính thức:** [https://github.com/GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2) (Nhánh `develop`)
@@ -54,7 +54,7 @@
 | Tiêu chí | Nội dung chi tiết |
 |:---|:---|
 | **Thời gian thực hiện** | 06/10/2026 – 08/10/2026 |
-| **Thành viên thực hiện** | Nguyễn Khởi Nguyên (`24TX810011`) |
+| **Thành viên thực hiện** | Nguyễn Khôi Nguyên (`24TX810011`) |
 | **Công cụ AI sử dụng** | ChatGPT / Codex |
 | **Phiên bản / Model** | **Codex Astra 6.1** |
 | **Phạm vi công việc** | Xây dựng CRUD RoomType và Room theo mẫu CQRS, xây dựng UI Angular Catalog |
@@ -86,7 +86,7 @@
 | Tiêu chí | Nội dung chi tiết |
 |:---|:---|
 | **Thời gian thực hiện** | 05/12/2026 |
-| **Thành viên thực hiện** | Nguyễn Khởi Nguyên (`24TX810011`) |
+| **Thành viên thực hiện** | Nguyễn Khôi Nguyên (`24TX810011`) |
 | **Công cụ AI sử dụng** | ChatGPT / Codex |
 | **Phiên bản / Model** | GPT-6 (Codex) |
 | **Phạm vi công việc** | Tổng hợp báo cáo tuần 9 từ kết quả k6, kiểm tra read-only Staging và trạng thái mã nguồn; xử lý lỗi TypeScript ở tooltip Chart.js khi giá trị trục Y là `null`. |

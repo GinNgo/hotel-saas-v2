@@ -20,6 +20,7 @@ import {
   StatusBadgeComponent,
   VndCurrencyPipe
 } from '../../../../shared';
+import { TranslatePipe } from '../../../../core/i18n';
 
 /**
  * Displays the scoped Accounts Receivable KPI strip, filterable paginated invoice ledger,
@@ -35,26 +36,27 @@ import {
     BusinessDateTimePipe,
     PaginationComponent,
     StatusBadgeComponent,
-    EmptyStateComponent
+    EmptyStateComponent,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-6" aria-label="Sổ cái Hóa đơn và Công nợ">
+    <section class="space-y-6" [attr.aria-label]="'reports.invoices.sectionAria' | t">
       <!-- Monthly Accounts Receivable Strip -->
       <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-5 shadow-xs space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">
-              Tổng hợp Công nợ &amp; Phát hành Hóa đơn theo tháng
+              {{ 'reports.invoices.arTitle' | t }}
             </h2>
             <p class="text-xs text-slate-600 dark:text-slate-400">
-              Theo dõi doanh số xuất hóa đơn chính thức, thực thu và dư nợ còn phải thu trong kỳ
+              {{ 'reports.invoices.arSubtitle' | t }}
             </p>
           </div>
 
           <div class="flex items-center gap-2">
             <label for="ar-month-picker" class="text-xs font-semibold text-slate-600 dark:text-slate-300">
-              Kỳ công nợ:
+              {{ 'reports.invoices.billingMonthLabel' | t }}
             </label>
             <input
               id="ar-month-picker"
@@ -77,26 +79,26 @@ import {
               (click)="loadArSummary()"
               class="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
             >
-              Thử lại
+              {{ 'common.retry' | t }}
             </button>
           </div>
         } @else if (arSummary(); as summary) {
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="rounded-xl border border-indigo-100 dark:border-indigo-500/30 bg-indigo-50/40 dark:bg-slate-800/70 p-4">
               <div class="text-xs font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300">
-                Tổng phát hành
+                {{ 'reports.invoices.totalInvoiced' | t }}
               </div>
               <div class="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
                 {{ summary.totalInvoicedAmount | vndCurrency }}
               </div>
               <div class="mt-1 text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                {{ summary.issuedInvoicesCount }} hóa đơn chính thức
+                {{ 'reports.invoices.issuedCount' | t: { count: summary.issuedInvoicesCount } }}
               </div>
             </div>
 
             <div class="rounded-xl border border-emerald-100 dark:border-emerald-500/30 bg-emerald-50/40 dark:bg-slate-800/70 p-4">
               <div class="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                Đã thu ngân
+                {{ 'reports.invoices.totalCollected' | t }}
               </div>
               <div class="mt-2 text-2xl font-extrabold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
                 {{ summary.totalCollectedAmount | vndCurrency }}

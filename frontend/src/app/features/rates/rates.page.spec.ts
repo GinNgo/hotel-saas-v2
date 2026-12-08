@@ -591,7 +591,7 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     expect(comp.getActionBadgeClass('Trimmed_Head')).toContain('orange');
   });
 
-  it('17. should load AI Dynamic Pricing recommendations and support 1-click Apply', () => {
+  it('17. should require confirmation before applying AI Dynamic Pricing recommendation', () => {
     const comp = createComponent();
     comp.ngOnInit();
 
@@ -602,7 +602,14 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
 
     const rec = comp.aiPricingSummary()!.recommendations[0];
     expect(comp.formatPriceChangePercent(rec)).toBe('+20,0%');
+
+    // Step 1: Clicking Apply opens confirmation dialog without firing POST immediately
     comp.applyAiRecommendation(rec);
+    expect(comp.pendingAiRecommendation()).toEqual(rec);
+    expect(mockAiService.applyDynamicPricing).not.toHaveBeenCalled();
+
+    // Step 2: Confirming triggers POST /api/ai/dynamic-pricing/apply
+    comp.confirmApplyAiRecommendation();
 
     expect(mockAiService.applyDynamicPricing).toHaveBeenCalledWith({
       roomTypeId: 'rt-1111',
@@ -612,11 +619,12 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
       effectiveTo: addDaysToDateString(todayStr, 1),
       changeReason: 'Áp dụng AI Dynamic Pricing (Surge)'
     });
+    expect(comp.pendingAiRecommendation()).toBeNull();
     expect(mockAlertService.toastSuccess).toHaveBeenCalled();
     expect(mockRateService.getRates).toHaveBeenCalledTimes(2);
   });
 
-  it('18. should show error toast if 1-click AI Apply fails', () => {
+  it('18. should show error toast if confirmed AI Apply fails', () => {
     mockAiService.applyDynamicPricing.mockReturnValueOnce(
       throwError(() => ({ error: { message: 'Khoảng ngày bị khóa.' } }))
     );
@@ -627,8 +635,59 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
 
     const rec = comp.aiPricingSummary()!.recommendations[0];
     comp.applyAiRecommendation(rec);
+    comp.confirmApplyAiRecommendation();
 
     expect(comp.applyingAiRoomTypeId()).toBeNull();
     expect(mockAlertService.toastError).toHaveBeenCalledWith('Khoảng ngày bị khóa.', 'Lỗi áp dụng giá AI');
+  });
+
+  it('19. should dismiss AI confirmation modal on cancel or Escape without calling API', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    comp.toggleAiPricingPanel();
+
+    const rec = comp.aiPricingSummary()!.recommendations[0];
+    comp.applyAiRecommendation(rec);
+    expect(comp.pendingAiRecommendation()).toEqual(rec);
+
+    comp.cancelAiApplyConfirmation();
+    expect(comp.pendingAiRecommendation()).toBeNull();
+    expect(mockAiService.applyDynamicPricing).not.toHaveBeenCalled();
+
+    // Also closes on Escape key
+    comp.applyAiRecommendation(rec);
+    expect(comp.pendingAiRecommendation()).toEqual(rec);
+    comp.onDocumentEscape();
+    expect(comp.pendingAiRecommendation()).toBeNull();
+    expect(mockAiService.applyDynamicPricing).not.toHaveBeenCalled();
+  });
+
+  it('20. should flag price-bounds safety warning when suggested delta is >= 20% increase or decrease', () => {
+    const comp = createComponent();
+    const baseRec = {
+      roomTypeId: 'rt-1111',
+      roomTypeName: 'Phòng Deluxe Hướng Biển',
+      totalRooms: 10,
+      bookedRooms: 8,
+      occupancyRate: 80,
+      basePrice: 500000,
+      recommendedPrice: 600000,
+      surgeMultiplier: 1.2,
+      strategy: 'Surge',
+      rationale: 'Test'
+    };
+
+    // +20% triggers safety warning
+    expect(comp.exceedsSafePriceBounds(baseRec)).toBe(true);
+
+    // -25% triggers safety warning
+    expect(comp.exceedsSafePriceBounds({ ...baseRec, recommendedPrice: 375000 })).toBe(true);
+
+    // +10% and -15% stay within safe bounds
+    expect(comp.exceedsSafePriceBounds({ ...baseRec, recommendedPrice: 550000 })).toBe(false);
+    expect(comp.exceedsSafePriceBounds({ ...baseRec, recommendedPrice: 425000 })).toBe(false);
+
+    // Invalid base price does not throw or trigger warning
+    expect(comp.exceedsSafePriceBounds({ ...baseRec, basePrice: 0 })).toBe(false);
   });
 });

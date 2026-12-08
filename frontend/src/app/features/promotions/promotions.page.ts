@@ -37,6 +37,7 @@ import {
   PromotionType,
   UpdatePromotionRequest
 } from '../../core/models/promotion.model';
+import { TranslatePipe } from '../../core/i18n';
 
 function toVnDatetimeLocalInput(isoUtc: string): string {
   const date = new Date(isoUtc);
@@ -100,18 +101,19 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
     StatusBadgeComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
-    BusinessDateTimePipe
+    BusinessDateTimePipe,
+    TranslatePipe
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <app-page-header
-        title="Quản lý Khuyến mãi & Mã ưu đãi"
-        subtitle="Tạo và kiểm soát mã giảm giá theo phần trăm, số tiền cố định hoặc tặng đêm miễn phí cho toàn bộ chi nhánh."
+        [title]="'promotions.title' | t"
+        [subtitle]="'promotions.subtitle' | t"
       >
         <div class="flex items-center gap-2.5 flex-wrap">
           <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100/80 text-xs text-slate-600 font-medium border border-slate-200/70">
             <i class="pi pi-clock text-emerald-600" aria-hidden="true"></i>
-            <span>Múi giờ UTC+7</span>
+            <span>{{ 'promotions.timezoneBadge' | t }}</span>
           </div>
 
           @if (canCreate()) {
@@ -121,7 +123,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
               class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
             >
               <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-              <span>Tạo mã khuyến mãi</span>
+              <span>{{ 'promotions.createButton' | t }}</span>
             </button>
           }
         </div>
@@ -130,34 +132,34 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
       <!-- KPI Strip -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <app-stat-card
-          title="Tổng chiến dịch"
+          [title]="'promotions.kpi.totalCampaigns' | t"
           [value]="promotions().length"
-          subtitle="Toàn doanh nghiệp"
+          [subtitle]="'promotions.kpi.totalCampaignsSub' | t"
           variant="indigo"
         >
           <i icon class="pi pi-ticket text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Đang kích hoạt"
+          [title]="'promotions.kpi.active' | t"
           [value]="activeCount()"
-          subtitle="Sẵn sàng áp dụng"
+          [subtitle]="'promotions.kpi.activeSub' | t"
           variant="emerald"
         >
           <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Lượt đã sử dụng"
+          [title]="'promotions.kpi.totalUsage' | t"
           [value]="totalUsage()"
-          subtitle="Đơn giữ chỗ đã quy đổi"
+          [subtitle]="'promotions.kpi.totalUsageSub' | t"
           variant="amber"
         >
           <i icon class="pi pi-users text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Đang tạm ngừng"
+          [title]="'promotions.kpi.paused' | t"
           [value]="inactiveCount()"
           subtitle="Đã tắt hoặc chờ mở"
           variant="slate"
