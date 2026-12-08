@@ -281,7 +281,7 @@ fi
 EFFECTIVE_GEMINI_KEY="$(read_env_value GEMINI_API_KEY .env)"
 export GEMINI_API_KEY="${EFFECTIVE_GEMINI_KEY}"
 EFFECTIVE_GEMINI_MODEL="$(read_env_value GEMINI_MODEL .env)"
-export GEMINI_MODEL="${EFFECTIVE_GEMINI_MODEL:-gemini-2.5-flash}"
+export GEMINI_MODEL="${EFFECTIVE_GEMINI_MODEL:-gemini-3.5-flash-lite}"
 if [ -n "${EFFECTIVE_GEMINI_KEY}" ]; then
   echo "✔ Gemini AI key configured in VPS .env (model=${GEMINI_MODEL})."
 else

@@ -14,7 +14,7 @@ public sealed class GeminiOptions
     public string ApiKey { get; set; } = "";
 
     /// <summary>The model identifier sent to the Gemini API.</summary>
-    public string Model { get; set; } = "gemini-2.5-flash";
+    public string Model { get; set; } = "gemini-3.5-flash-lite";
 
     /// <summary>The maximum number of seconds to wait for one Gemini call.</summary>
     public int TimeoutSeconds { get; set; } = 10;
