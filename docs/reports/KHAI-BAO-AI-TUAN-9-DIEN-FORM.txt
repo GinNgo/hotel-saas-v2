@@ -1,0 +1,71 @@
+THÔNG TIN KHAI BÁO SỬ DỤNG AI TUẦN 09
+Đề tài 578 HCMUTE | GVHD: ThS. Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)
+Thời gian báo cáo: 01/12/2026 - 09/12/2026
+================================================================================
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 1: NGÔ VÕ TUẤN AN (MSSV: 24TX810001)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+Google Antigravity
+
+[Ô 2: Phiên bản / model]
+Gemini 2.5 Pro
+
+[Ô 3: Prompt đã dùng]
+1) Xây dựng DB Foundation Bước 0: tạo 4 thực thể Multi-Tenant (GuestProfile, CashierShift, SmartLockDevice, SmartLockAccessLog), 3 enum, cấu hình EF Core Fluent API, Global Query Filters trong ApplicationDbContext và migration AddGuestProfileCashierShiftAndSmartLock.
+2) Xây dựng khung đa ngôn ngữ VI/EN cốt lõi: I18nService dùng Angular Signals, TranslatePipe, LanguageSwitcherComponent, test đối xứng khóa i18n.service.spec.ts; gắn lên AdminLayout, GuestLayout, AuthLayout và chuyển nhãn auth, platform, audit-logs, ops-readiness, admin sang đa ngôn ngữ kèm semantic CSS tokens Sáng/Tối.
+3) Tạo .github/workflows/playwright-e2e.yml, đồng bộ docs/sdd (01-erd, 06-api-design, 08-deployment-diagram) và xử lý CVE mức Critical của websocket-driver (GHSA-v36f-rjg3-3v46) trong frontend/package-lock.json.
+4) Tích hợp nhánh Tuần 09 (--no-ff) kèm trailer Co-authored-by, bảo toàn nhánh giao diện thử nghiệm, cập nhật GeminiAiClient.cs và cấu hình mặc định sang gemini-3.5-flash-lite (bỏ thinkingConfig trên dòng gemini-3.*), kiểm chứng live Staging và tổng hợp báo cáo Tuần 09.
+
+[Ô 4: Nội dung AI tạo ra]
+Mã nguồn 4 entity, 4 EF Core configuration và migration 20261205102429_AddGuestProfileCashierShiftAndSmartLock; khung frontend/src/app/core/i18n và LanguageSwitcherComponent áp dụng trên 20 tệp layout/auth/admin; bản cập nhật GeminiAiClient.cs, GeminiOptions.cs và file compose deploy cho gemini-3.5-flash-lite; workflow playwright-e2e.yml, SDD cập nhật và bản nháp tổng hợp báo cáo Tuần 09.
+
+[Ô 5: Phần bạn đã sửa / hoàn thiện]
+Kiểm tra quét diff bảo toàn nhánh sao lưu feat/luxestay-ui-darkmode-and-bridge @ 593e83b không lọt khóa bí mật; dùng npm audit fix (không dùng --force) giữ nguyên tương thích firebase và xác nhận npm audit --audit-level=critical trả exit code 0; cấu hình GEMINI_API_KEY trong GitHub Secrets, tự test API Google AI Studio phát hiện gemini-2.5-flash trả 404 và gemini-3.5-flash-lite cần bỏ thinkingConfig, xác minh trực tiếp trên Staging (main @ 82fd642) cả 3 endpoint AI đều trả modelUsed: gemini-3.5-flash-lite, isFallback: false; kiểm chứng CI Run 48111831452 (283ec09) đạt Backend 1.074/1.074 PASS và Frontend 955/955 PASS; ghi nhận minh bạch các mục Staging chuyển tiếp sang Tuần 10 (k6 SignalR/VNPay, invoice fixture PDF/Email/VietQR).
+
+Minh chứng Commit GitHub: 10de337, 796977c, b85500f, 18a17ab, 09fb24f, f3544ee, da7ae18, 283ec09, 82fd642, 1d0ef89
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 2: NGUYỄN KHÔI NGUYÊN (MSSV: 24TX810011)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+Kiro và ChatGPT Codex
+
+[Ô 2: Phiên bản / model]
+Claude Sonnet 4 / OpenAI Codex (o3 / GPT-4.1)
+
+[Ô 3: Prompt đã dùng]
+1) Mở rộng scripts/load-tests/public-search.k6.js và runner PowerShell/Bash chạy mức load (50 VUs) và stress (100 VUs) trên Staging, bổ sung kiểm tra header x-total-count không phân biệt chữ hoa/thường.
+2) Tạo RevenueChartsComponent dùng Chart.js tích hợp vào Dashboard và Reports kèm bảng dữ liệu thay thế cho trình đọc màn hình; bổ sung panel AI Dynamic Pricing trên trang Rates kèm hộp thoại xác nhận (role="dialog", Escape) và cảnh báo khi biên độ giá đề xuất >= 20%.
+3) Điền đầy đủ từ điển đối xứng catalog-reports.{vi,en}.ts, áp dụng dịch đa ngôn ngữ cho reports, dashboard, rates, room-types, promotions và tổng hợp báo cáo cá nhân từ kết quả chạy k6 thực tế.
+
+[Ô 4: Nội dung AI tạo ra]
+Kịch bản k6 cập nhật, RevenueChartsComponent kèm file spec, giao diện hộp thoại xác nhận và cảnh báo biên độ giá trên rates.page.ts kèm file spec, bộ từ điển catalog-reports.{vi,en}.ts và bản nháp báo cáo cá nhân Tuần 09.
+
+[Ô 5: Phần bạn đã sửa / hoàn thiện]
+Tự sửa lỗi biên dịch TypeScript khi giá trị trục Y trong tooltip Chart.js có kiểu number | null bằng nhánh hiển thị dấu gạch ngang an toàn; đối chiếu số liệu chạy k6 thực tế trên Staging (mức load 50 VUs đạt ngưỡng, mức stress 100 VUs API tỉnh có p99 = 488,31 ms vượt ngưỡng 400 ms) và ghi nhận trung thực tình trạng chưa có invoice fixture trên Staging; kiểm chứng node --check scripts/load-tests/public-search.k6.js, build frontend và 67/67 bài kiểm thử Vitest thuộc phạm vi (i18n, revenue-charts, rates, reports, dashboard, invoice-ledger).
+
+Minh chứng Commit GitHub: e4c4d37, 4f59ac5, eaaf722, 6c9f1f8, 8c89a1d, 79ce34e, 8f46375, a7e8892
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 3: TRẦN TRỌNG TÂN (MSSV: 24TX810025)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+Google Antigravity
+
+[Ô 2: Phiên bản / model]
+Gemini 2.5 Pro
+
+[Ô 3: Prompt đã dùng]
+1) Phase 1 độc lập Foundation: xây dựng bộ tính toán đối soát ca thu ngân CashierShiftReconciliationCalculator, quy tắc kiểm tra và che PII GuestProfileValidationRules, bộ che mã PIN SmartLockPinMasker, các component trình bày (CashierShiftPanel, GuestProfileForm, SmartLockDrawer) và kiểm thử đơn vị độc lập.
+2) Phase 2 nối luồng đầu-cuối: triển khai CQRS Command/Query/Validator và thin Controllers (CashierShiftsController, GuestsController đọc/ghi bảng GuestProfiles, SmartLocksController), tự động ghi SmartLockAccessLogs khi cấp lại/thu hồi PIN, và kết nối giao diện vào /payments, /guests, /rooms.
+3) Hoàn thiện từ điển operations.{vi,en}.ts đối xứng 100% khóa và bổ sung 3 kịch bản Playwright W9-01, W9-02, W9-03 vào frontend/e2e/week9-operations.spec.ts.
+
+[Ô 4: Nội dung AI tạo ra]
+Mã nguồn pure calculators/validators, CQRS handlers, controllers, Angular services/components cho 3 phân hệ vận hành, bộ unit tests Backend/Frontend, từ điển operations.{vi,en}.ts và bộ kịch bản Playwright Tuần 09.
+
+[Ô 5: Phần bạn đã sửa / hoàn thiện]
+Kiểm soát chặt nguyên tắc bảo vệ PII và bảo mật PIN: không trả số CCCD/Passport nguyên bản ra danh sách khách hàng và chỉ trả MaskedPin trong GetSmartLockAccessLogsQuery cũng như SmartLockDrawer; kiểm soát cơ chế Multi-Tenant Fail-Closed (ICurrentTenantService) và quyền [RequirePermission] trên mọi endpoint mới, không nhận TenantId/PropertyId từ payload người dùng; xác minh trực tiếp kết quả kiểm thử Backend 206/206 (Application.Tests) và 8/8 (WebApi.Tests), Frontend 102/102 tests trên 8 file spec (i18n, payments, guests, rooms).
+
+Minh chứng Commit GitHub: 0791dbb, 352ec1f, 1ab6aae, 7feaa16
