@@ -3,7 +3,9 @@ import { RouterLink, RouterOutlet, NavigationEnd, Router } from '@angular/router
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs/operators';
 import { ThemeService } from '../../core/services/theme.service';
+import { TranslatePipe } from '../../core/i18n';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
+import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
 
 /**
  * Layout cho các trang xác thực (Đăng nhập, Đăng ký).
@@ -17,7 +19,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
 @Component({
   selector: 'app-auth-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, BrandLogoComponent],
+  imports: [RouterOutlet, RouterLink, BrandLogoComponent, LanguageSwitcherComponent, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .skip-link {
@@ -40,7 +42,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
   `],
   template: `
     <div class="min-h-screen flex flex-col justify-center items-center bg-[var(--surface-canvas)] dark:bg-slate-900 text-[var(--text-primary)] p-4 sm:p-6 transition-colors duration-200 relative">
-      <a href="#auth-main-content" class="skip-link">Đến nội dung chính</a>
+      <a href="#auth-main-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
 
       <!-- Top Left Back-to-storefront Link -->
       <div class="absolute top-4 left-4 z-20">
@@ -50,18 +52,19 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
           class="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-[var(--surface-card)] dark:bg-slate-800 border border-[var(--border-subtle)] dark:border-slate-700 text-xs sm:text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] shadow-xs transition-colors"
         >
           <span aria-hidden="true">←</span>
-          <span>Về trang chủ</span>
+          <span>{{ 'header.backHome' | t }}</span>
         </a>
       </div>
 
-      <!-- Top Right Floating Theme Toggle -->
-      <div class="absolute top-4 right-4 z-20">
+      <!-- Top Right Floating Language & Theme Controls -->
+      <div class="absolute top-4 right-4 z-20 flex items-center gap-2">
+        <app-language-switcher variant="compact" />
         <button
           type="button"
           (click)="themeService.toggleTheme()"
           class="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-card)] dark:bg-slate-800 hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] dark:border-slate-700 shadow-xs transition-all cursor-pointer"
-          [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
-          [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
+          [attr.aria-label]="(themeService.isDark() ? 'header.switchToLight' : 'header.switchToDark') | t"
+          [title]="(themeService.isDark() ? 'header.switchToLightTitle' : 'header.switchToDarkTitle') | t"
           data-testid="auth-theme-toggle-btn"
         >
           <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
@@ -71,7 +74,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
         <!-- Logo & Brand Header (LuxeStay storefront identity, emerald primary) -->
         <header class="text-center mb-6 flex flex-col items-center" data-testid="auth-brand">
           <app-brand-logo size="lg" [showTagline]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
-          <p class="text-xs sm:text-sm text-[var(--text-muted)] dark:text-slate-400 mt-2 font-medium">Đặt phòng khách sạn, nhà nghỉ & homestay trên LuxeStay</p>
+          <p class="text-xs sm:text-sm text-[var(--text-muted)] dark:text-slate-400 mt-2 font-medium">{{ 'header.authBrandSubtitle' | t }}</p>
         </header>
 
         <!-- Auth Card Container -->
@@ -86,7 +89,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
         <!-- Footer -->
         <footer class="text-center text-xs text-[var(--text-muted)] dark:text-slate-400 mt-6 space-y-1">
           <p>&copy; 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</p>
-          <p class="text-xs text-[var(--text-muted)] dark:text-slate-400/80">Bảo mật tài khoản &bull; Thanh toán an toàn &bull; Hỗ trợ 24/7</p>
+          <p class="text-xs text-[var(--text-muted)] dark:text-slate-400/80">{{ 'header.authFooterTrust' | t }}</p>
         </footer>
       </div>
     </div>

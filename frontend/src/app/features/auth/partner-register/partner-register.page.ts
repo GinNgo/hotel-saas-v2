@@ -11,6 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { SearchableSelectComponent, SearchableSelectItem } from '../../../shared/components/searchable-select/searchable-select.component';
 import { GoogleMapPickerComponent, LocationPickerResult } from '../../../shared/components/google-map-picker/google-map-picker.component';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
+import { TranslatePipe } from '../../../core/i18n';
 
 interface PartnerPropertyTypeOption {
   readonly value: number;
@@ -53,7 +54,8 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
     RouterLink,
     Password,
     SearchableSelectComponent,
-    GoogleMapPickerComponent
+    GoogleMapPickerComponent,
+    TranslatePipe
   ],
   template: `
     <div class="w-full max-w-4xl mx-auto py-6 px-4">
@@ -64,12 +66,10 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
           <span>Dành Cho Chủ Khách Sạn & Đối Tác</span>
         </div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
-          {{ isAuthenticated() ? 'Nâng Cấp Tài Khoản Mở Khách Sạn' : 'Đăng Ký Đối Tác Mở Khách Sạn' }}
+          {{ (isAuthenticated() ? 'auth.partnerUpgradeTitle' : 'auth.partnerRegisterTitle') | t }}
         </h1>
         <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-xl mx-auto">
-          {{ isAuthenticated()
-              ? 'Tài khoản của bạn sẽ được cấp quyền Quản lý Khách sạn. Hoàn tất vị trí để bắt đầu vận hành.'
-              : 'Gia nhập nền tảng quản trị khách sạn hiện đại. Thiết lập cơ sở lưu trú và định vị trên bản đồ chỉ trong 2 phút.' }}
+          {{ (isAuthenticated() ? 'auth.partnerUpgradeSubtitle' : 'auth.partnerRegisterSubtitle') | t }}
         </p>
       </div>
 

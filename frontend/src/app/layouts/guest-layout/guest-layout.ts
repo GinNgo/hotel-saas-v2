@@ -3,9 +3,11 @@ import { CommonModule } from '@angular/common';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { AiConciergeChatComponent } from '../../shared/components/ai-concierge-chat/ai-concierge-chat.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
+import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -18,7 +20,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
     RouterLinkActive,
     BrandLogoComponent,
     AiConciergeChatComponent,
-    SystemBannerBarComponent
+    SystemBannerBarComponent,
+    LanguageSwitcherComponent,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
@@ -31,7 +35,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
   `],
   template: `
     <div [attr.data-shell]="'marketplace'" class="min-h-screen overflow-x-clip flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)] font-sans transition-colors duration-200">
-      <a href="#booking-content" class="skip-link">Đến nội dung chính</a>
+      <a href="#booking-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
       <!-- 2. LIGHT/DARK LUXURY ARCHITECTURAL HEADER -->
       <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Top Micro Utility Bar -->
@@ -44,7 +48,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
               </a>
               <span class="hidden md:inline-flex items-center gap-1.5 text-[var(--text-secondary)] whitespace-nowrap">
                 <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>Chính sách hủy &amp; hoàn tiền minh bạch theo từng cơ sở</span>
+                <span>{{ 'header.policyNotice' | t }}</span>
               </span>
             </div>
 
@@ -68,14 +72,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
           </div>
 
           <!-- Center Navigation Links -->
-          <nav aria-label="Điều hướng chính" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+          <nav [attr.aria-label]="'header.guestNavAria' | t" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <a
               routerLink="/booking/explore"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-              <span>Tìm Phòng &amp; Bản Đồ</span>
+              <span>{{ 'header.findRoomsMap' | t }}</span>
             </a>
             <a
               routerLink="/booking/destinations"
@@ -83,7 +87,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-map text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>Khám Phá Địa Danh</span>
+              <span>{{ 'header.exploreDestinations' | t }}</span>
             </a>
             <a
               routerLink="/booking/brands"
@@ -91,7 +95,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-building text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>Chuỗi Thương Hiệu</span>
+              <span>{{ 'header.hotelBrands' | t }}</span>
             </a>
             <a
               routerLink="/booking/lookup"
@@ -99,19 +103,24 @@ import { toSignal } from '@angular/core/rxjs-interop';
               class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-search text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>Tra Cứu Đặt Phòng</span>
+              <span>{{ 'header.lookupBooking' | t }}</span>
             </a>
           </nav>
 
           <!-- Right Action Buttons -->
           <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
+            <!-- Language Switcher (VI / EN); below sm it moves into the menu -->
+            <div class="hidden sm:inline-flex">
+              <app-language-switcher variant="compact" />
+            </div>
+
             <!-- Theme Toggle Button (Light / Dark Mode); below sm it moves into the menu -->
             <button
               type="button"
               (click)="themeService.toggleTheme()"
               class="hidden sm:inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
-              [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
-              [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
+              [attr.aria-label]="(themeService.isDark() ? 'header.switchToLight' : 'header.switchToDark') | t"
+              [title]="(themeService.isDark() ? 'header.switchToLightTitle' : 'header.switchToDarkTitle') | t"
               data-testid="theme-toggle-btn"
             >
               <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
@@ -120,9 +129,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
             <!-- Tra Cứu Quick Button on Mobile -->
             <a
               routerLink="/booking/lookup"
-              aria-label="Tra cứu đặt phòng"
+              [attr.aria-label]="'header.lookupBooking' | t"
               class="hidden sm:inline-flex lg:hidden items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all text-xs"
-              title="Tra cứu đặt phòng"
+              [title]="'header.lookupBooking' | t"
             >
               <i class="pi pi-search" aria-hidden="true"></i>
             </a>
@@ -138,7 +147,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
               [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
             >
               <i [class]="isAuthenticated() ? 'pi pi-user-check text-[var(--brand-primary)] text-sm sm:text-xs' : 'pi pi-user text-sm sm:text-xs'" aria-hidden="true"></i>
-              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Cổng quản lý') : 'Đăng nhập' }}</span>
+              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : ('header.managementPortal' | t)) : ('header.login' | t) }}</span>
             </a>
 
             <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
@@ -151,7 +160,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
                 aria-controls="guest-navigation"
                 data-testid="guest-menu-toggle"
                 class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all cursor-pointer"
-                aria-label="Khám phá và danh mục"
+                [attr.aria-label]="'header.menuAria' | t"
               >
                 <i class="pi pi-bars text-sm" aria-hidden="true"></i>
                 <span class="hidden sm:inline lg:hidden xl:inline">Menu</span>
@@ -165,7 +174,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
                   (click)="menuOpen.set(false)"
                 >
                   <div class="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
-                    Điều Hướng Nhanh
+                    {{ 'header.quickNav' | t }}
                   </div>
                   @for (link of exploreLinks; track link.path) {
                     <a
@@ -174,10 +183,13 @@ import { toSignal } from '@angular/core/rxjs-interop';
                       [routerLinkActiveOptions]="{ exact: link.path === '/booking' }"
                       class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
                     >
-                      {{ link.label }}
+                      {{ link.labelKey | t }}
                     </a>
                   }
-                  <div class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-1">
+                  <div class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-2">
+                    <div class="px-2" (click)="$event.stopPropagation()">
+                      <app-language-switcher variant="segmented" />
+                    </div>
                     <button
                       type="button"
                       (click)="themeService.toggleTheme()"
@@ -185,7 +197,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
                       class="w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
                     >
                       <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-xs' : 'pi pi-moon text-xs'" aria-hidden="true"></i>
-                      <span>{{ themeService.isDark() ? 'Giao diện sáng' : 'Giao diện tối' }}</span>
+                      <span>{{ (themeService.isDark() ? 'header.lightModeLabel' : 'header.darkModeLabel') | t }}</span>
                     </button>
                   </div>
                 </nav>
@@ -242,18 +254,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
           <div>
             <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
-              Hỗ trợ Khách hàng
+              {{ 'header.footerCustomerSupport' | t }}
             </p>
             <ul class="space-y-2">
-              <li><a routerLink="/booking/lookup" class="hover:text-[var(--brand-primary)] transition-colors">Tra cứu mã giữ chỗ / Đặt phòng</a></li>
-              <li><a routerLink="/booking/profile" class="hover:text-[var(--brand-primary)] transition-colors">Tài khoản khách hàng</a></li>
-              <li><a routerLink="/auth/partner-register" class="hover:text-[var(--brand-primary)] transition-colors">Hợp tác khách sạn</a></li>
+              <li><a routerLink="/booking/lookup" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.lookupBooking' | t }}</a></li>
+              <li><a routerLink="/booking/profile" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.profile' | t }}</a></li>
+              <li><a routerLink="/auth/partner-register" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.footerPartnerLink' | t }}</a></li>
             </ul>
           </div>
         </div>
 
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-secondary)]">
-          <span>© 2026 LuxeStay. Bảo lưu mọi quyền.</span>
+          <span>{{ 'header.footerCopyright' | t }}</span>
           <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
         </div>
       </footer>
@@ -265,6 +277,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 })
 export class GuestLayoutComponent {
   private readonly authService = inject(AuthService);
+  private readonly i18n = inject(I18nService);
   readonly themeService = inject(ThemeService);
   @ViewChild('discoveryGroup') private discoveryGroup?: ElementRef<HTMLElement>;
 
@@ -278,12 +291,12 @@ export class GuestLayoutComponent {
 
   readonly menuOpen = signal(false);
   readonly exploreLinks = [
-    { path: '/booking', label: 'Tìm chỗ nghỉ' },
-    { path: '/booking/destinations', label: 'Khám phá điểm đến' },
-    { path: '/booking/brands', label: 'Thương hiệu khách sạn' },
-    { path: '/booking/deals', label: 'Mã khuyến mãi' },
-    { path: '/booking/lookup', label: 'Tra cứu đặt phòng' },
-    { path: '/booking/profile', label: 'Hồ sơ, ví điểm và hóa đơn' },
+    { path: '/booking', labelKey: 'header.mobileFindStay' },
+    { path: '/booking/destinations', labelKey: 'header.mobileDestinations' },
+    { path: '/booking/brands', labelKey: 'header.mobileBrands' },
+    { path: '/booking/deals', labelKey: 'header.mobileDeals' },
+    { path: '/booking/lookup', labelKey: 'header.lookupBooking' },
+    { path: '/booking/profile', labelKey: 'header.mobileProfile' },
   ];
   readonly currentUser = toSignal(this.authService.currentUser$, { initialValue: this.authService.currentUser });
   readonly isAuthenticated = computed(() => !!this.currentUser() && this.authService.isLoggedIn);
@@ -298,14 +311,16 @@ export class GuestLayoutComponent {
   });
   readonly userFirstName = computed<string>(() => {
     const name = this.currentUser()?.fullName;
-    if (!name) return 'Khách';
+    if (!name) return this.i18n.t('header.guestFallbackName');
     const cleaned = name.replace(/\([^)]*\)/g, '').trim();
     const parts = (cleaned || name.trim()).split(/\s+/);
     return parts[parts.length - 1];
   });
   /** Accessible name for the account button, which is icon-only on narrow screens. */
   readonly accountLabel = computed<string>(() => {
-    if (!this.isAuthenticated()) return 'Đăng nhập';
-    return this.isCustomer() ? `Tài khoản của ${this.userFirstName()}` : 'Cổng quản lý';
+    if (!this.isAuthenticated()) return this.i18n.t('header.login');
+    return this.isCustomer()
+      ? this.i18n.t('header.guestAccountOf', { name: this.userFirstName() })
+      : this.i18n.t('header.managementPortal');
   });
 }

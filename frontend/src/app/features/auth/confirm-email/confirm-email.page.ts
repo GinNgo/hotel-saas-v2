@@ -7,6 +7,7 @@ import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { TranslatePipe } from '../../../core/i18n';
 
 export type VerificationState = 'loading' | 'success' | 'error';
 
@@ -17,7 +18,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
 @Component({
   selector: 'app-confirm-email',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full text-center">
@@ -28,7 +29,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
             <i class="pi pi-spin pi-spinner text-3xl"></i>
           </div>
           <div class="space-y-1">
-            <h2 class="text-xl font-bold text-slate-800">Đang kích hoạt tài khoản...</h2>
+            <h2 class="text-xl font-bold text-slate-800">{{ 'auth.confirmEmailLoading' | t }}</h2>
             <p class="text-xs text-slate-500 max-w-sm mx-auto">
               Hệ thống đang kiểm tra chữ ký số và mã kích hoạt bảo mật của bạn. Vui lòng đợi trong giây lát.
             </p>
@@ -47,7 +48,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shadow-2xs">
               <i class="pi pi-shield text-[10px]"></i> ĐÃ XÁC THỰC DANH TÍNH
             </span>
-            <h2 class="text-xl font-bold text-slate-800">Kích hoạt tài khoản thành công!</h2>
+            <h2 class="text-xl font-bold text-slate-800">{{ 'auth.confirmEmailSuccessTitle' | t }}</h2>
             <p class="text-xs text-slate-600 max-w-md mx-auto leading-relaxed">
               @if (confirmedEmail()) {
                 Địa chỉ email <strong class="text-slate-900 font-semibold">{{ confirmedEmail() }}</strong> đã được chứng thực.
@@ -74,7 +75,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
               class="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/25 transition-all cursor-pointer"
             >
               <i class="pi pi-sign-in"></i>
-              <span>Đăng nhập ngay</span>
+              <span>{{ 'auth.signInNow' | t }}</span>
             </a>
           </div>
         </div>
@@ -91,7 +92,7 @@ export type VerificationState = 'loading' | 'success' | 'error';
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-rose-50 text-rose-700 border border-rose-200 shadow-2xs">
               <i class="pi pi-times-circle text-[10px]"></i> XÁC THỰC KHÔNG HỢP LỆ
             </span>
-            <h2 class="text-xl font-bold text-slate-800">Không thể xác thực email</h2>
+            <h2 class="text-xl font-bold text-slate-800">{{ 'auth.confirmEmailErrorTitle' | t }}</h2>
             <p class="text-xs text-rose-600 font-medium max-w-sm mx-auto">
               {{ errorMessage() }}
             </p>

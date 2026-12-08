@@ -13,6 +13,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
 import { LoginResponse, RegisterResponse } from '../../../core/models/auth.model';
 import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
+import { TranslatePipe } from '../../../core/i18n';
 
 function passwordComplexityValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value : '';
@@ -77,7 +78,8 @@ export type RegisterTab = 'email' | 'phone';
     InputText,
     Password,
     Button,
-    PhoneOtpModalComponent
+    PhoneOtpModalComponent,
+    TranslatePipe
   ],
   template: `
     <div class="w-full">
@@ -85,8 +87,8 @@ export type RegisterTab = 'email' | 'phone';
         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
           <i class="pi pi-sparkles text-[10px] text-amber-500"></i> HỘI VIÊN CHUỖI DI SẢN
         </span>
-        <h2 class="text-xl font-bold text-slate-800">Tạo tài khoản hội viên</h2>
-        <p class="text-xs text-slate-500 mt-1">Đăng ký để nhận ngay 50 điểm thưởng và quyền lợi lưu trú độc quyền</p>
+        <h2 class="text-xl font-bold text-slate-800">{{ 'auth.registerTitle' | t }}</h2>
+        <p class="text-xs text-slate-500 mt-1">{{ 'auth.registerSubtitle' | t }}</p>
       </div>
 
       <!-- 1. BỘ CHUYỂN TAB ĐĂNG KÝ (EMAIL vs SỐ ĐIỆN THOẠI) -->
@@ -98,7 +100,7 @@ export type RegisterTab = 'email' | 'phone';
           [ngClass]="activeTab() === 'email' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
           <i class="pi pi-envelope text-xs" [ngClass]="activeTab() === 'email' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>Đăng ký bằng Email</span>
+          <span>{{ 'auth.registerEmailTab' | t }}</span>
         </button>
 
         <button
@@ -108,7 +110,7 @@ export type RegisterTab = 'email' | 'phone';
           [ngClass]="activeTab() === 'phone' ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
         >
           <i class="pi pi-phone text-xs" [ngClass]="activeTab() === 'phone' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>Đăng ký bằng Số điện thoại</span>
+          <span>{{ 'auth.registerPhoneTab' | t }}</span>
         </button>
       </div>
 
@@ -125,7 +127,7 @@ export type RegisterTab = 'email' | 'phone';
           <!-- Full Name Field -->
           <div>
             <label for="fullName" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Họ và tên <span class="text-rose-500">*</span>
+              {{ 'auth.fullName' | t }} <span class="text-rose-500">*</span>
             </label>
             <input
               id="fullName"
@@ -165,7 +167,7 @@ export type RegisterTab = 'email' | 'phone';
           <!-- Password Field -->
           <div>
             <label for="password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Mật khẩu <span class="text-rose-500">*</span>
+              {{ 'auth.password' | t }} <span class="text-rose-500">*</span>
             </label>
             <p-password
               id="password"
@@ -203,7 +205,7 @@ export type RegisterTab = 'email' | 'phone';
           <!-- Confirm Password Field -->
           <div>
             <label for="confirmPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Xác nhận mật khẩu <span class="text-rose-500">*</span>
+              {{ 'auth.confirmPassword' | t }} <span class="text-rose-500">*</span>
             </label>
             <p-password
               id="confirmPassword"
@@ -232,7 +234,7 @@ export type RegisterTab = 'email' | 'phone';
           <div class="pt-2">
             <p-button
               type="submit"
-              label="Đăng ký bằng Email"
+              [label]="'auth.registerEmailTab' | t"
               icon="pi pi-user-plus"
               [loading]="loading()"
               [disabled]="loading() || emailRegisterForm.invalid"
@@ -310,7 +312,7 @@ export type RegisterTab = 'email' | 'phone';
               class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <i class="pi pi-send text-sm"></i>
-              <span>Gửi mã SMS OTP xác thực</span>
+              <span>{{ 'auth.sendSmsOtp' | t }}</span>
             </button>
           </div>
         </div>
@@ -323,7 +325,7 @@ export type RegisterTab = 'email' | 'phone';
             <div class="w-full border-t border-slate-200"></div>
           </div>
           <span class="relative z-10 bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-            Hoặc đăng ký nhanh với
+            {{ 'auth.orRegisterWith' | t }}
           </span>
         </div>
 
@@ -349,7 +351,7 @@ export type RegisterTab = 'email' | 'phone';
               <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
             </svg>
-            <span>Tiếp tục với Google</span>
+            <span>{{ 'auth.signInWithGoogle' | t }}</span>
           </button>
         }
       </div>
@@ -357,9 +359,9 @@ export type RegisterTab = 'email' | 'phone';
       <!-- 4. FOOTER LINKS -->
       <div class="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-500 space-y-2">
         <div>
-          <span>Đã có tài khoản? </span>
+          <span>{{ 'auth.haveAccount' | t }} </span>
           <a routerLink="/login" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
-            Đăng nhập ngay
+            {{ 'auth.signInNow' | t }}
           </a>
         </div>
         <div>

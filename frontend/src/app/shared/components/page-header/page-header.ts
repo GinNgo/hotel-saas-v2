@@ -8,11 +8,11 @@ import { ChangeDetectionStrategy, Component, input } from '@angular/core';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex flex-col md:flex-row md:items-center justify-between pb-4 mb-6 border-b border-slate-200 dark:border-slate-700/80 gap-4">
+    <div class="flex flex-col md:flex-row md:items-center justify-between pb-4 mb-6 border-b border-[var(--border-subtle)] gap-4 transition-colors">
       <div>
-        <h1 class="text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">{{ title() }}</h1>
+        <h1 class="text-2xl font-bold text-[var(--text-primary)] tracking-tight">{{ title() }}</h1>
         @if (subtitle()) {
-          <p class="text-sm text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">{{ subtitle() }}</p>
+          <p class="text-sm text-[var(--text-muted)] mt-1 leading-relaxed">{{ subtitle() }}</p>
         }
       </div>
       <div class="flex flex-wrap items-center gap-3">
