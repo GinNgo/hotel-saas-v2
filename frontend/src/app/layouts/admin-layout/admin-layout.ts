@@ -17,10 +17,12 @@ import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ThemeService } from '../../core/services/theme.service';
+import { TranslatePipe } from '../../core/i18n';
 import { ContextSelectorDialogComponent } from '../../features/auth/context-selector/context-selector.dialog';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
 import { BreadcrumbComponent } from '../../shared/components/breadcrumb/breadcrumb.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
+import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
 import { NotificationItem } from '../../shared/components/notification-bell/notification-bell.model';
 import { UserMembershipDto } from '../../core/models/auth.model';
 
@@ -40,7 +42,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
     ContextSelectorDialogComponent,
     NotificationBellComponent,
     BreadcrumbComponent,
-    SystemBannerBarComponent
+    SystemBannerBarComponent,
+    LanguageSwitcherComponent,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
@@ -67,7 +71,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
       [attr.data-shell]="isSuperAdmin() ? 'governance' : 'pms-ops'"
       class="flex h-screen w-full overflow-hidden bg-[var(--surface-canvas)] text-[var(--text-primary)]"
     >
-      <a href="#admin-main-content" class="skip-link">Đến nội dung chính</a>
+      <a href="#admin-main-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
 
       <!-- Mobile Sidebar Backdrop -->
       @if (isMobileSidebarOpen()) {
@@ -100,18 +104,18 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             <i class="pi pi-building text-base" aria-hidden="true"></i>
           </div>
           <div class="min-w-0">
-            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">Hotel SaaS</span>
+            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">{{ 'nav.brandTitle' | t }}</span>
             <span
               class="block text-xs font-medium"
               [class]="isSuperAdmin() ? 'text-indigo-600 dark:text-indigo-400' : 'text-emerald-700 dark:text-emerald-400'"
             >
-              {{ isSuperAdmin() ? 'Platform Governance' : 'Bản quyền 2026' }}
+              {{ (isSuperAdmin() ? 'nav.platformGovernance' : 'nav.licenseSubtitle') | t }}
             </span>
           </div>
           <button
             type="button"
             (click)="closeMobileSidebar()"
-            aria-label="Đóng thanh điều hướng"
+            [attr.aria-label]="'nav.closeMenu' | t"
             class="lg:hidden ml-auto inline-flex items-center justify-center min-h-11 min-w-11 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
             <i class="pi pi-times text-sm" aria-hidden="true"></i>
@@ -119,11 +123,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         </div>
 
         <!-- Navigation Menu -->
-        <nav aria-label="Menu quản trị" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto">
+        <nav [attr.aria-label]="'nav.adminMenuLabel' | t" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto">
           @if (!isSuperAdmin()) {
             <!-- Nhóm 1: Vận hành hằng ngày (Tenant PMS) -->
             <div class="space-y-1">
-              <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Vận hành hằng ngày</div>
+              <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupDailyOps' | t }}</div>
 
               <a
                 routerLink="/dashboard"
@@ -133,7 +137,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-home text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                <span>Tổng quan</span>
+                <span>{{ 'nav.dashboard' | t }}</span>
               </a>
 
               @if (hasReservationsPermission()) {
@@ -144,7 +148,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
                   <i class="pi pi-calendar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Đặt phòng</span>
+                  <span>{{ 'nav.reservations' | t }}</span>
                 </a>
               }
 
@@ -156,7 +160,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
                   <i class="pi pi-th-large text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Quản lý phòng</span>
+                  <span>{{ 'nav.rooms' | t }}</span>
                 </a>
               }
 
@@ -168,7 +172,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
                   <i class="pi pi-sparkles text-base text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
-                  <span>Buồng phòng</span>
+                  <span>{{ 'nav.housekeeping' | t }}</span>
                 </a>
               }
 
@@ -180,7 +184,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                 >
                   <i class="pi pi-wallet text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Thu ngân & Giao dịch</span>
+                  <span>{{ 'nav.payments' | t }}</span>
                 </a>
               }
             </div>
@@ -188,7 +192,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             <!-- Nhóm 2: Thiết lập cơ sở -->
             @if (hasPropertiesPermission() || hasRoomTypesPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Thiết lập cơ sở</div>
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupPropertySetup' | t }}</div>
 
                 @if (hasPropertiesPermission()) {
                   <a
@@ -198,7 +202,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Cơ sở & Chi nhánh</span>
+                    <span>{{ 'nav.properties' | t }}</span>
                     <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">HQ</span>
                   </a>
                 }
@@ -211,7 +215,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-tags text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Loại phòng</span>
+                    <span>{{ 'nav.roomTypes' | t }}</span>
                   </a>
                 }
 
@@ -223,7 +227,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-dollar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Bảng giá phòng</span>
+                    <span>{{ 'nav.rates' | t }}</span>
                   </a>
                 }
 
@@ -235,7 +239,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-sliders-h text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Chính sách & Mẫu in</span>
+                    <span>{{ 'nav.policies' | t }}</span>
                   </a>
                 }
               </div>
@@ -244,7 +248,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             <!-- Nhóm 3: Kinh doanh & Khách hàng -->
             @if (hasGuestsPermission() || hasPromotionsPermission() || hasReviewsPermission() || hasReportsPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Kinh doanh & Khách hàng</div>
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupSalesGuests' | t }}</div>
 
                 @if (hasGuestsPermission()) {
                   <a
@@ -254,7 +258,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-id-card text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Khách hàng (CRM)</span>
+                    <span>{{ 'nav.guests' | t }}</span>
                   </a>
                 }
 
@@ -266,7 +270,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-ticket text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Khuyến mãi &amp; Voucher</span>
+                    <span>{{ 'nav.promotions' | t }}</span>
                   </a>
                 }
 
@@ -278,7 +282,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-star text-base text-amber-500" aria-hidden="true"></i>
-                    <span>Đánh giá khách hàng</span>
+                    <span>{{ 'nav.reviews' | t }}</span>
                   </a>
                 }
 
@@ -290,7 +294,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-chart-bar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Báo cáo & Thống kê</span>
+                    <span>{{ 'nav.reports' | t }}</span>
                   </a>
                 }
               </div>
@@ -299,7 +303,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             <!-- Nhóm 4: Quản trị & Bảo mật -->
             @if (hasStaffPermission() || hasRolesPermission() || hasSubscriptionsPermission() || hasAuditLogsPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
-                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">Quản trị & Bảo mật</div>
+                <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupAdminSecurity' | t }}</div>
 
                 @if (hasStaffPermission()) {
                   <a
@@ -309,7 +313,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>Nhân sự & Phân quyền</span>
+                    <span>{{ 'nav.staff' | t }}</span>
                     <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">RBAC</span>
                   </a>
                 } @else if (hasRolesPermission()) {
@@ -321,7 +325,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>Phân quyền</span>
+                    <span>{{ 'nav.roles' | t }}</span>
                   </a>
                 }
 
@@ -333,7 +337,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Gói cước SaaS</span>
+                    <span>{{ 'nav.subscriptions' | t }}</span>
                   </a>
                   <a
                     routerLink="/support-grants"
@@ -342,7 +346,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-key text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
-                    <span>Ủy quyền hỗ trợ</span>
+                    <span>{{ 'nav.supportGrants' | t }}</span>
                   </a>
                 }
 
@@ -354,7 +358,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                     class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
                   >
                     <i class="pi pi-history text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
-                    <span>Nhật ký kiểm toán</span>
+                    <span>{{ 'nav.auditLogs' | t }}</span>
                     <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">Audit</span>
                   </a>
                 }
@@ -366,7 +370,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             <!-- Platform Administrator Management Group -->
             <div class="space-y-1">
               <div class="px-3 pb-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center justify-between">
-                <span>Quản trị Nền tảng</span>
+                <span>{{ 'nav.groupPlatformAdmin' | t }}</span>
                 <i class="pi pi-shield text-xs text-indigo-400" aria-hidden="true"></i>
               </div>
 
@@ -378,7 +382,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-chart-line text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Tổng quan Nền tảng</span>
+                <span>{{ 'nav.platformDashboard' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">SaaS</span>
               </a>
 
@@ -389,7 +393,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-building text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Đối tác &amp; Chi nhánh</span>
+                <span>{{ 'nav.platformTenants' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Tenant</span>
               </a>
 
@@ -400,7 +404,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-users text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Người dùng &amp; Admin</span>
+                <span>{{ 'nav.platformUsers' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">IAM</span>
               </a>
 
@@ -411,7 +415,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-sliders-v text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Cấu hình gói Tenant</span>
+                <span>{{ 'nav.adminPlans' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Admin</span>
               </a>
 
@@ -422,7 +426,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-file-edit text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Hợp đồng Đối tác</span>
+                <span>{{ 'nav.adminContracts' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Admin</span>
               </a>
 
@@ -433,7 +437,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-megaphone text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Banner Nền tảng</span>
+                <span>{{ 'nav.adminBanners' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">CMS</span>
               </a>
 
@@ -444,7 +448,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-history text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Nhật ký Nền tảng</span>
+                <span>{{ 'nav.platformAuditLogs' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">Audit</span>
               </a>
               <a
@@ -454,7 +458,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-server text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>Kiểm định & Giám sát</span>
+                <span>{{ 'nav.opsReadiness' | t }}</span>
                 <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">SRE</span>
               </a>
 
@@ -465,10 +469,10 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 (click)="onNavItemClick()"
                 data-testid="sidebar-grafana-shortcut"
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                title="Mở Grafana Giám sát & Tra cứu Log hệ thống"
+                [title]="'nav.grafanaTooltip' | t"
               >
                 <i class="pi pi-chart-bar text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span class="truncate">Grafana Giám sát &amp; Log</span>
+                <span class="truncate">{{ 'nav.grafanaShortcut' | t }}</span>
                 <i class="pi pi-external-link ml-auto text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true"></i>
               </a>
             </div>
@@ -477,7 +481,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
           <!-- Quick Navigation to Public Guest Portal -->
           <div class="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
             <div class="px-3 pb-1 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              Cổng Đặt phòng Công khai
+              {{ 'nav.groupPublicPortal' | t }}
             </div>
             <a
               routerLink="/booking"
@@ -486,7 +490,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             >
               <div class="flex items-center gap-2.5 truncate">
                 <i class="pi pi-globe text-sm text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                <span class="truncate font-medium">Trang Đặt phòng Khách</span>
+                <span class="truncate font-medium">{{ 'nav.guestBookingPortal' | t }}</span>
               </div>
               <i class="pi pi-external-link text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
             </a>
@@ -496,9 +500,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         <!-- Sidebar Footer -->
         <div class="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50">
           <div class="text-xs text-[var(--text-muted)] font-medium flex items-center justify-between">
-            <span>Phiên bản v2.0</span>
+            <span>{{ 'nav.versionLabel' | t: { version: 'v2.0' } }}</span>
             <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span> Online
+              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span> {{ 'nav.systemOnline' | t }}
             </span>
           </div>
         </div>
@@ -517,7 +521,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               [attr.aria-expanded]="isMobileSidebarOpen()"
               aria-controls="admin-sidebar-nav"
               class="lg:hidden inline-flex items-center justify-center min-h-11 min-w-11 p-2 rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors shrink-0 cursor-pointer"
-              aria-label="Mở thanh điều hướng"
+              [attr.aria-label]="'nav.openMenu' | t"
             >
               <i class="pi pi-bars text-base sm:text-lg" aria-hidden="true"></i>
             </button>
@@ -525,10 +529,10 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             @if (isSuperAdmin()) {
               <div class="flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200">
                 <div class="flex items-center justify-center px-2 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold">
-                  PLATFORM
+                  {{ 'header.platformBadge' | t }}
                 </div>
                 <div class="text-xs font-semibold truncate">
-                  Quản trị Nền tảng SaaS (SuperAdmin)
+                  {{ 'header.platformTitle' | t }}
                 </div>
               </div>
             } @else {
@@ -537,8 +541,8 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 type="button"
                 (click)="openBranchSwitcher()"
                 class="group flex items-center gap-2 sm:gap-2.5 min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-[200px] sm:max-w-[320px] lg:max-w-none min-w-0"
-                title="Nhấn để đổi chi nhánh làm việc hoặc chuyển sang HQ"
-                aria-label="Đổi chi nhánh làm việc hoặc chuyển sang HQ"
+                [title]="'header.switchBranchAria' | t"
+                [attr.aria-label]="'header.switchBranchAria' | t"
               >
                 <div class="flex items-center justify-center min-w-[26px] px-1.5 h-6 sm:h-7 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0 whitespace-nowrap shadow-xs">
                   {{ authService.activePropertyCode() || 'HQ' }}
@@ -549,11 +553,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                       {{ tenantBrandName }}
                     </span>
                     <span class="text-xs font-semibold text-[var(--text-primary)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
-                      {{ authService.activePropertyName() || 'Chế độ Chuỗi HQ' }}
+                      {{ authService.activePropertyName() || ('header.hqMode' | t) }}
                     </span>
                   </div>
                   <div class="text-xs text-[var(--text-muted)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate hidden sm:block">
-                    Nhấn để đổi chi nhánh
+                    {{ 'header.switchBranchHint' | t }}
                   </div>
                 </div>
                 <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
@@ -561,16 +565,19 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             }
           </div>
 
-          <!-- Right: User Avatar & Logout -->
+          <!-- Right: Language, Theme, Notifications, User Avatar & Logout -->
           @if (currentUser(); as user) {
             <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+              <!-- Language Switcher (VI / EN) -->
+              <app-language-switcher variant="compact" />
+
               <!-- Theme Toggle Button (Light / Dark Mode) -->
               <button
                 type="button"
                 (click)="themeService.toggleTheme()"
                 class="inline-flex items-center justify-center min-h-11 min-w-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
-                [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
-                [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
+                [attr.aria-label]="(themeService.isDark() ? 'header.switchToLight' : 'header.switchToDark') | t"
+                [title]="(themeService.isDark() ? 'header.switchToLightTitle' : 'header.switchToDarkTitle') | t"
                 data-testid="admin-theme-toggle-btn"
               >
                 <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
@@ -599,7 +606,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 <div class="hidden md:block text-right">
                   <div class="text-xs font-semibold text-[var(--text-primary)] leading-tight">{{ user.fullName }}</div>
                   <div class="text-xs text-[var(--text-muted)] leading-tight">
-                    {{ authService.activeRoleName() || user.globalRole || 'Nhân viên' }}
+                    {{ authService.activeRoleName() || user.globalRole || ('header.staffRoleFallback' | t) }}
                   </div>
                 </div>
               </div>
@@ -611,11 +618,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 type="button"
                 (click)="logout()"
                 class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 sm:px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-xl transition-colors border border-rose-200/80 dark:border-rose-500/30 cursor-pointer"
-                title="Đăng xuất khỏi hệ thống"
-                aria-label="Đăng xuất khỏi hệ thống"
+                [title]="'header.logoutAria' | t"
+                [attr.aria-label]="'header.logoutAria' | t"
               >
                 <i class="pi pi-sign-out" aria-hidden="true"></i>
-                <span class="hidden sm:inline">Đăng xuất</span>
+                <span class="hidden sm:inline">{{ 'header.logout' | t }}</span>
               </button>
             </div>
           }

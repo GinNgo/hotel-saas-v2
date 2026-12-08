@@ -1,6 +1,23 @@
-import { QuoteBreakdownItemDto } from './reservation.model';
+import { QuoteBreakdownItemDto, QuoteDto } from './reservation.model';
 
 export type RentalType = 'Hourly' | 'Overnight' | 'Daily';
+
+export interface PublicPropertyTypeFacetDto {
+  propertyType: string;
+  count: number;
+}
+
+export interface PublicTenantBrandFacetDto {
+  tenantId: string;
+  tenantBrandName: string;
+  tenantSlug: string;
+  branchCount: number;
+}
+
+export interface PublicPropertyFacetsDto {
+  propertyTypes: PublicPropertyTypeFacetDto[];
+  tenantBrands: PublicTenantBrandFacetDto[];
+}
 
 export type PropertyType =
   | 'Hotel'
@@ -474,6 +491,15 @@ export interface GuestBookingReviewSummaryDto {
   ownerReply?: string | null;
   repliedAtUtc?: string | null;
   createdAtUtc: string;
+}
+
+export interface PublicQuoteDto extends QuoteDto {
+  promoCode?: string | null;
+  promoDiscountAmount?: number | null;
+  depositRequired?: number;
+  depositRatePercent?: number;
+  freeCancellationHoursBeforeCheckIn?: number;
+  lateCancellationFeePercent?: number;
 }
 
 export interface CalculatePublicQuoteRequest {

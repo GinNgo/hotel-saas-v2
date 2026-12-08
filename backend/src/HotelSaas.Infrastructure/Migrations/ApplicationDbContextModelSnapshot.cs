@@ -172,6 +172,125 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.CashierShift", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal?>("ActualCountedCashVnd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("CashRevenueVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("CashierName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("CashierUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ClosedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("ExpectedCashVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("HandoverNotes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("OpenedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("OpeningFloatVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid>("PropertyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("RefundPayoutVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("ShiftCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("Status")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TransferRevenueVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal?>("VarianceVnd")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CashierUserId");
+
+                    b.HasIndex("PropertyId", "CashierUserId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CashierShifts_Property_Cashier_Open")
+                        .HasFilter("\"Status\" = 1");
+
+                    b.HasIndex("PropertyId", "ShiftCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_CashierShifts_PropertyId_ShiftCode");
+
+                    b.HasIndex("PropertyId", "Status")
+                        .HasDatabaseName("IX_CashierShifts_PropertyId_Status");
+
+                    b.HasIndex("TenantId", "PropertyId");
+
+                    b.HasIndex("PropertyId", "CashierUserId", "OpenedAtUtc")
+                        .HasDatabaseName("IX_CashierShifts_Property_Cashier_OpenedAt");
+
+                    b.ToTable("CashierShifts", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CashierShifts_CashRevenueVnd", "\"CashRevenueVnd\" >= 0");
+
+                            t.HasCheckConstraint("CK_CashierShifts_OpeningFloatVnd", "\"OpeningFloatVnd\" >= 0");
+
+                            t.HasCheckConstraint("CK_CashierShifts_RefundPayoutVnd", "\"RefundPayoutVnd\" >= 0");
+
+                            t.HasCheckConstraint("CK_CashierShifts_TransferRevenueVnd", "\"TransferRevenueVnd\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -231,6 +350,101 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasDatabaseName("UX_GuestLoyaltyMemberships_Tenant_User");
 
                     b.ToTable("GuestLoyaltyMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("DateOfBirth")
+                        .HasColumnType("date");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("IdNumber")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("IdType")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<bool>("IsBlacklisted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsVip")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("LastStayAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Nationality")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("character varying(256)");
+
+                    b.Property<string>("NormalizedPhone")
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("TotalSpentVnd")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<int>("TotalStays")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "IdNumber")
+                        .HasDatabaseName("IX_GuestProfiles_TenantId_IdNumber")
+                        .HasFilter("\"IdNumber\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "NormalizedEmail")
+                        .HasDatabaseName("IX_GuestProfiles_TenantId_NormalizedEmail")
+                        .HasFilter("\"NormalizedEmail\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "NormalizedPhone")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GuestProfiles_TenantId_NormalizedPhone")
+                        .HasFilter("\"NormalizedPhone\" IS NOT NULL");
+
+                    b.ToTable("GuestProfiles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuestProfiles_TotalSpentVnd", "\"TotalSpentVnd\" >= 0");
+
+                            t.HasCheckConstraint("CK_GuestProfiles_TotalStays", "\"TotalStays\" >= 0");
+                        });
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReview", b =>
@@ -1487,6 +1701,155 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.ToTable("RoomTypeRateAudits", (string)null);
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockAccessLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Action")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("ActorName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("ActorUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("MaskedPin")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("PropertyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SmartLockDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId");
+
+                    b.HasIndex("ReservationId");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("SmartLockDeviceId");
+
+                    b.HasIndex("TenantId", "PropertyId");
+
+                    b.HasIndex("PropertyId", "ReservationId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_SmartLockAccessLogs_Property_Res_CreatedAt");
+
+                    b.HasIndex("PropertyId", "RoomId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_SmartLockAccessLogs_Property_Room_CreatedAt");
+
+                    b.HasIndex("PropertyId", "SmartLockDeviceId", "CreatedAtUtc")
+                        .HasDatabaseName("IX_SmartLockAccessLogs_Property_Device_CreatedAt");
+
+                    b.ToTable("SmartLockAccessLogs", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockDevice", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("BatteryPercent")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(100);
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("DeviceCode")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("DeviceName")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("FirmwareVersion")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<bool>("IsOnline")
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
+                    b.Property<DateTime?>("LastHeartbeatUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PropertyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Provider")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(1);
+
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasAlternateKey("PropertyId", "Id")
+                        .HasName("UX_SmartLockDevices_PropertyId_Id");
+
+                    b.HasIndex("RoomId");
+
+                    b.HasIndex("PropertyId", "DeviceCode")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SmartLockDevices_PropertyId_DeviceCode");
+
+                    b.HasIndex("PropertyId", "RoomId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_SmartLockDevices_PropertyId_RoomId");
+
+                    b.HasIndex("TenantId", "PropertyId");
+
+                    b.ToTable("SmartLockDevices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SmartLockDevices_BatteryPercent", "\"BatteryPercent\" >= 0 AND \"BatteryPercent\" <= 100");
+                        });
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.SocialIdentity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2172,6 +2535,44 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Property");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.CashierShift", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.User", "CashierUser")
+                        .WithMany()
+                        .HasForeignKey("CashierUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_CashierShifts_Users_CashierUserId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_CashierShifts_Properties_PropertyId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_CashierShifts_Tenants_TenantId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PropertyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_CashierShifts_Properties_Tenant_Property");
+
+                    b.Navigation("CashierUser");
+
+                    b.Navigation("Property");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.Property", "EnrolledProperty")
@@ -2200,6 +2601,18 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestProfile", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_GuestProfiles_Tenants_TenantId");
+
+                    b.Navigation("Tenant");
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReview", b =>
@@ -2653,6 +3066,136 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockAccessLog", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.User", "ActorUser")
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.SetNull)
+                        .HasConstraintName("FK_SmartLockAccessLogs_Users_ActorUserId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockAccessLogs_Properties_PropertyId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Reservation", "Reservation")
+                        .WithMany()
+                        .HasForeignKey("ReservationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_SmartLockAccessLogs_Reservations_ReservationId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockAccessLogs_Rooms_RoomId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.SmartLockDevice", "SmartLockDevice")
+                        .WithMany("AccessLogs")
+                        .HasForeignKey("SmartLockDeviceId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_SmartLockAccessLogs_SmartLockDevices_SmartLockDeviceId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockAccessLogs_Tenants_TenantId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Reservation", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId", "ReservationId")
+                        .HasPrincipalKey("PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_SmartLockAccessLogs_Reservations_Property_Res");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId", "RoomId")
+                        .HasPrincipalKey("PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockAccessLogs_Rooms_Property_Room");
+
+                    b.HasOne("HotelSaas.Domain.Entities.SmartLockDevice", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId", "SmartLockDeviceId")
+                        .HasPrincipalKey("PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_SmartLockAccessLogs_SmartLockDevices_Property_Device");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PropertyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockAccessLogs_Properties_Tenant_Property");
+
+                    b.Navigation("ActorUser");
+
+                    b.Navigation("Property");
+
+                    b.Navigation("Reservation");
+
+                    b.Navigation("Room");
+
+                    b.Navigation("SmartLockDevice");
+
+                    b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockDevice", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.Property", "Property")
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockDevices_Properties_PropertyId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Room", "Room")
+                        .WithMany()
+                        .HasForeignKey("RoomId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockDevices_Rooms_RoomId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockDevices_Tenants_TenantId");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Room", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId", "RoomId")
+                        .HasPrincipalKey("PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockDevices_Rooms_Property_Room");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PropertyId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("FK_SmartLockDevices_Properties_Tenant_Property");
+
+                    b.Navigation("Property");
+
+                    b.Navigation("Room");
+
+                    b.Navigation("Tenant");
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.SocialIdentity", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.User", "User")
@@ -2832,6 +3375,11 @@ namespace HotelSaas.Infrastructure.Migrations
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypeRate", b =>
                 {
                     b.Navigation("Audits");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockDevice", b =>
+                {
+                    b.Navigation("AccessLogs");
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.Subscription", b =>

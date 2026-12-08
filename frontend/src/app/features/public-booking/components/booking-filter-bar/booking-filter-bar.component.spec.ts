@@ -288,4 +288,30 @@ describe('Destination picker dismissal', () => {
     expect(submitted.length).toBe(1);
     expect(cmp.hourlyDurationOptions).toEqual([1, 2, 3, 4, 5, 6, 8, 12]);
   });
+
+  it('hides secondary property-type and landmark chips by default and reveals them when showSecondaryChips is true', () => {
+    const fixture = setup();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(fixture.componentInstance.showSecondaryChips).toBe(false);
+    expect(element.querySelector('[data-testid="booking-filter-secondary-chips"]')).toBeNull();
+
+    fixture.componentRef.setInput('showSecondaryChips', true);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="booking-filter-secondary-chips"]')).not.toBeNull();
+    expect(element.textContent).toContain('Tất cả loại hình');
+  });
+
+  it('uses compact right padding on destination input when empty and expands to pr-11 when clear button is visible', () => {
+    const fixture = setup();
+    const element: HTMLElement = fixture.nativeElement;
+    const input = element.querySelector('#booking-destination') as HTMLInputElement;
+    expect(input).not.toBeNull();
+    expect(input.className).toContain('pr-3');
+    expect(input.className).not.toContain('pr-11');
+
+    fixture.componentInstance.onDestinationInput('Đà Lạt');
+    fixture.detectChanges();
+    expect(input.className).toContain('pr-11');
+    expect(input.className).not.toContain('pr-3');
+  });
 });

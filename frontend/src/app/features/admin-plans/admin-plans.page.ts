@@ -17,11 +17,12 @@ import { AlertService } from '../../core/services/alert.service';
 import { AdminSubscriptionPlanDto, CreateSubscriptionPlanRequest, UpdateSubscriptionPlanRequest } from '../../core/models/admin-plan.model';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { TranslatePipe } from '../../core/i18n';
 
 @Component({
   selector: 'app-admin-plans-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, PageHeaderComponent, VndCurrencyPipe],
+  imports: [CommonModule, FormsModule, A11yModule, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-8 max-w-7xl mx-auto pb-12">
@@ -35,8 +36,8 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
         </div>
 
         <app-page-header
-          title="Quản lý Gói dịch vụ Tenant (Subscription Plans)"
-          subtitle="Thiết lập hạn ngạch số phòng, chi nhánh cơ sở, tính năng báo cáo và đơn giá thuê phần mềm động."
+          [title]="'adminPlans.title' | t"
+          [subtitle]="'adminPlans.subtitle' | t"
         >
           <button
             type="button"
@@ -44,7 +45,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
-            <span>Làm mới</span>
+            <span>{{ 'common.refresh' | t }}</span>
           </button>
           <button
             type="button"
@@ -52,7 +53,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
-            <span>Tạo gói mới</span>
+            <span>{{ 'adminPlans.createPlan' | t }}</span>
           </button>
         </app-page-header>
       </div>
@@ -61,7 +62,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng số gói cước</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'adminPlans.totalPlans' | t }}</div>
             <div class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ plans().length }}</div>
           </div>
           <div class="w-11 h-11 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 flex items-center justify-center text-lg">
@@ -71,7 +72,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Đang kích hoạt</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'adminPlans.activePlans' | t }}</div>
             <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{{ activePlansCount() }}</div>
           </div>
           <div class="w-11 h-11 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 flex items-center justify-center text-lg">
@@ -81,7 +82,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Gói nổi bật nhất</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'adminPlans.mostPopularPlan' | t }}</div>
             <div class="text-base font-bold text-indigo-700 dark:text-indigo-300 mt-1 truncate max-w-[180px]">
               {{ popularPlanName() || 'Chưa thiết lập' }}
             </div>

@@ -305,6 +305,8 @@ public sealed class PricingCalculator : IPricingCalculator
             cancellationToken);
 
         totalAmount = Math.Max(0m, totalAmount - promoDiscountAmount);
+        var depositRequired = Math.Round(totalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
+        var freeCancellationHoursBeforeCheckIn = rentalType == RentalType.Hourly ? 2 : 24;
 
         return new QuoteDto
         {
@@ -313,6 +315,10 @@ public sealed class PricingCalculator : IPricingCalculator
             RoomTypeName = roomType.Name,
             RentalType = rentalType.ToString(),
             TotalAmount = totalAmount,
+            DepositRequired = depositRequired,
+            DepositRatePercent = 30m,
+            FreeCancellationHoursBeforeCheckIn = freeCancellationHoursBeforeCheckIn,
+            LateCancellationFeePercent = 30m,
             Currency = "VND",
             ExpiresAtUtc = DateTime.UtcNow.AddMinutes(5), // Decision D20: Quote TTL 5 minutes
             Breakdown = breakdown,

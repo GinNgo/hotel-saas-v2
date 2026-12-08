@@ -20,6 +20,8 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { BookingPageComponent } from './booking.page';
+import { PopularDestinationsComponent } from './components/popular-destinations/popular-destinations.component';
+import { VIETNAM_34_PROVINCES } from '../../core/data/vietnam-provinces.data';
 import { BookingHoldPage } from './booking-hold.page';
 import { BookingStatusPage } from './booking-status.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
@@ -582,6 +584,76 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
         'prop-expanded-far',
       ]);
       expect(component.filteredProperties()[1].isExpandedNearbySuggestion).toBe(true);
+    });
+
+    it('removes partner CTA banner/button, uses 4 hero tags without skipped h3, and renders retry UI on loadError', () => {
+      mockBookingService.getProperties.mockReturnValue(throwError(() => new Error('Network error')));
+      component.ngOnInit();
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('app-hotelier-cta-banner')).toBeNull();
+      expect(el.textContent).not.toContain('Đăng ký đối tác lưu trú mới');
+      expect(el.querySelectorAll('[data-testid="home-property-type-tab"]').length).toBe(0);
+
+      const errorBox = el.querySelector('[data-testid="booking-load-error"]');
+      expect(errorBox).not.toBeNull();
+      const retryBtn = errorBox?.querySelector('button') as HTMLButtonElement | null;
+      expect(retryBtn).not.toBeNull();
+      expect(retryBtn?.textContent).toContain('Thử lại');
+
+      mockBookingService.getProperties.mockReturnValue(of(sampleProperties));
+      retryBtn?.click();
+      fixture.detectChanges();
+
+      expect(component.loadError()).toBe(false);
+      expect(el.querySelector('[data-testid="booking-load-error"]')).toBeNull();
+      // Hero showcase property name should use <p> rather than <h3> so headings stay h1 -> h2 -> h3
+      const heroSection = el.querySelector('section');
+      expect(heroSection?.querySelectorAll('h3').length).toBe(0);
+    });
+  });
+
+  describe('1b. PopularDestinationsComponent & VIETNAM_34_PROVINCES', () => {
+    let fixture: ComponentFixture<PopularDestinationsComponent>;
+    let component: PopularDestinationsComponent;
+
+    beforeEach(async () => {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [PopularDestinationsComponent],
+      }).compileComponents();
+
+      fixture = TestBed.createComponent(PopularDestinationsComponent);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it('sums north + central + highlands + south accurately to 34 provinces with valid local images', () => {
+      expect(VIETNAM_34_PROVINCES.length).toBe(34);
+      expect(
+        component.northCount() +
+        component.centralCount() +
+        component.highlandsCount() +
+        component.southCount()
+      ).toBe(34);
+      expect(VIETNAM_34_PROVINCES.every((p) => /^\/images\/.+\.png$/.test(p.imageUrl))).toBe(true);
+    });
+
+    it('renders accessible search label and swaps broken image src once without hiding the img', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const input = el.querySelector('#popular-destinations-search') as HTMLInputElement | null;
+      const label = el.querySelector('label[for="popular-destinations-search"]');
+      expect(input).not.toBeNull();
+      expect(input?.getAttribute('name')).toBe('destinationSearch');
+      expect(label?.textContent?.trim()).toBe('Tìm kiếm địa danh');
+
+      const img = document.createElement('img');
+      img.setAttribute('src', '/images/missing-destination.png');
+      component.onDestinationImageError({ target: img } as unknown as Event);
+      expect(img.getAttribute('src')).toBe('/images/hanoi-old-quarter-hotel.png');
+      expect(img.style.display).not.toBe('none');
+      expect(img.dataset['fallbackApplied']).toBe('true');
     });
   });
 

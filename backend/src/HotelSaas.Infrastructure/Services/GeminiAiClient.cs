@@ -135,9 +135,13 @@ public sealed class GeminiAiClient : IGeminiAiClient
 
         var generationConfig = new Dictionary<string, object>
         {
-            ["thinkingConfig"] = new { thinkingBudget = 0 },
             ["temperature"] = 0.1
         };
+
+        if (_options.Model.StartsWith("gemini-2.5", StringComparison.OrdinalIgnoreCase))
+        {
+            generationConfig["thinkingConfig"] = new { thinkingBudget = 0 };
+        }
 
         if (responseSchema is { } schema)
         {

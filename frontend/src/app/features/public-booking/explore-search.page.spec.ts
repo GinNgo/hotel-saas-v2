@@ -760,5 +760,218 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       expect(fallbackBadge?.textContent).toContain('Tính từ địa danh gần nhất');
       expect(fallbackBadge?.textContent).toContain('Bật GPS của tôi');
     });
+
+    it('omits per-page facet counts when paginated total exceeds current page size', () => {
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(of({ items: sampleProperties, totalCount: 35 })),
+      });
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(comp.totalResultCount()).toBe(35);
+      expect(comp.hasPartialFacetCounts()).toBe(true);
+
+      const typeLabels = Array.from(el.querySelectorAll('[data-testid="sidebar-property-type"]')).map((l) =>
+        l.textContent?.replace(/\s+/g, ' ').trim()
+      );
+      expect(typeLabels).toEqual(['Khách sạn (Hotel)', 'Resort nghỉ dưỡng']);
+
+      const allBrandsLabel = el.querySelector('label[for="tenant-brand-all"]')?.textContent?.replace(/\s+/g, ' ').trim();
+      expect(allBrandsLabel).toBe('Tất cả chuỗi');
+    });
+
+    it('enforces 44px touch targets, valid label-for associations, and eager loading on top 4 property thumbnails', () => {
+      const fiveProps: PublicPropertyDto[] = Array.from({ length: 5 }, (_, idx) => ({
+        ...sampleProperties[0],
+        propertyId: `prop-${idx + 1}`,
+        slug: `prop-${idx + 1}`,
+        name: `Property ${idx + 1}`,
+        isExpandedNearbySuggestion: false,
+      }));
+      mockBookingService.getProperties.mockReturnValue(of(fiveProps));
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+
+      const aiSummary = el.querySelector('[data-testid="ai-search-disclosure"] > summary');
+      expect(aiSummary?.className).toContain('min-h-11');
+
+      const sortSelect = el.querySelector('#sortBySelect') as HTMLSelectElement | null;
+      expect(sortSelect).not.toBeNull();
+      expect(sortSelect?.className).toContain('min-h-11');
+      expect(el.querySelector('label[for="sortBySelect"]')).not.toBeNull();
+
+      const asideInputs = Array.from(el.querySelectorAll('aside input')) as HTMLInputElement[];
+      expect(asideInputs.length).toBeGreaterThan(0);
+      for (const input of asideInputs) {
+        expect(input.id).toBeTruthy();
+        const associatedLabel = el.querySelector(`aside label[for="${input.id}"]`);
+        expect(associatedLabel).not.toBeNull();
+        expect(associatedLabel?.className).toContain('min-h-11');
+      }
+
+      const cardImages = Array.from(el.querySelectorAll('main article img')) as HTMLImageElement[];
+      expect(cardImages.length).toBe(5);
+      expect(cardImages.slice(0, 4).map((img) => img.getAttribute('loading'))).toEqual([
+        'eager',
+        'eager',
+        'eager',
+        'eager',
+      ]);
+      expect(cardImages[4].getAttribute('loading')).toBe('lazy');
+    });
+
+    it('collapses filter sidebar by default on mobile, toggles via [data-testid="mobile-filters-toggle-btn"] with active count, and caps smart chips at <= 4 without rental-mode duplicates', () => {
+      mockBookingService.getProperties.mockReturnValue(of(landmarkProps));
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      const aside = el.querySelector('#explore-filters-panel') as HTMLElement | null;
+      const toggleBtn = el.querySelector('[data-testid="mobile-filters-toggle-btn"]') as HTMLButtonElement | null;
+      expect(aside).not.toBeNull();
+      expect(toggleBtn).not.toBeNull();
+      expect(aside?.className).toContain('hidden');
+      expect(aside?.className).toContain('lg:block');
+      expect(toggleBtn?.getAttribute('aria-expanded')).toBe('false');
+
+      toggleBtn?.click();
+      fixture.detectChanges();
+      expect(comp.mobileFiltersOpen()).toBe(true);
+      expect(aside?.className).not.toContain('hidden');
+      expect(aside?.className).toContain('max-lg:fixed');
+      expect(toggleBtn?.getAttribute('aria-expanded')).toBe('true');
+
+      const backdrop = el.querySelector('[data-testid="mobile-filters-backdrop"]') as HTMLElement | null;
+      expect(backdrop).not.toBeNull();
+
+      sidebarRadiusButton(el, '< 1 km').click();
+      fixture.detectChanges();
+      expect(el.querySelector('[data-testid="mobile-filters-count-badge"]')?.textContent?.trim()).toBe('1');
+
+      backdrop?.click();
+      fixture.detectChanges();
+      expect(comp.mobileFiltersOpen()).toBe(false);
+
+      const chips = comp.smartFilterChips();
+      expect(chips.length).toBeLessThanOrEqual(4);
+      expect(chips.some((c) => c.category === 'rentalType')).toBe(false);
+      // Without an active location scope, landmarks from individual properties should not appear in smart chips
+      expect(chips.some((c) => c.id.startsWith('chip-lm-'))).toBe(false);
+    });
+
+    it('uses pre-pagination global facets from getPropertiesPaged even when page items are fewer than totalCount', () => {
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(
+          of({
+            items: sampleProperties.slice(0, 1),
+            totalCount: 35,
+            facets: {
+              propertyTypes: [
+                { propertyType: 'Hotel', count: 20 },
+                { propertyType: 'Homestay', count: 10 },
+                { propertyType: 'Villa', count: 5 },
+              ],
+              tenantBrands: [
+                { tenantId: 'brand-a', tenantBrandName: 'Brand A', tenantSlug: 'brand-a', branchCount: 25 },
+                { tenantId: 'brand-b', tenantBrandName: 'Brand B', tenantSlug: 'brand-b', branchCount: 10 },
+              ],
+            },
+          })
+        ),
+      });
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(comp.hasPartialFacetCounts()).toBe(false);
+      expect(comp.visiblePropertyTypes().map((t) => `${t.value}:${t.count}`)).toEqual([
+        'Hotel:20',
+        'Homestay:10',
+        'Villa:5',
+      ]);
+      expect(comp.tenantBrandFacets().map((b) => `${b.tenantId}:${b.branchCount}`)).toEqual([
+        'brand-a:25',
+        'brand-b:10',
+      ]);
+      expect(el.querySelector('label[for="tenant-brand-all"]')?.textContent?.replace(/\s+/g, '')).toBe(
+        'Tấtcảchuỗi35'
+      );
+    });
+
+    it('keeps disjunctive All-Brands sum and filters 0-count server facets even when tenantSlug or propertyTypes is active', () => {
+      queryParamsSubject.next({ tenantSlug: 'brand-a', propertyTypes: 'Hotel' });
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(
+          of({
+            items: [{ ...sampleProperties[0], tenantId: 'brand-a', tenantSlug: 'brand-a', propertyType: 'Hotel' }],
+            totalCount: 20,
+            facets: {
+              propertyTypes: [
+                { propertyType: 'Hotel', count: 20 },
+                { propertyType: 'Villa', count: 5 },
+              ],
+              tenantBrands: [
+                { tenantId: 'brand-a', tenantBrandName: 'Brand A', tenantSlug: 'brand-a', branchCount: 25 },
+                { tenantId: 'brand-b', tenantBrandName: 'Brand B', tenantSlug: 'brand-b', branchCount: 10 },
+              ],
+            },
+          })
+        ),
+      });
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+      const el: HTMLElement = fixture.nativeElement;
+
+      expect(comp.totalResultCount()).toBe(20);
+      expect(comp.allBrandsFacetCount()).toBe(35);
+      expect(el.querySelector('label[for="tenant-brand-all"]')?.textContent?.replace(/\s+/g, '')).toBe(
+        'Tấtcảchuỗi35'
+      );
+      expect(comp.tenantBrandFacets().map((b) => `${b.tenantId}:${b.branchCount}`)).toEqual([
+        'brand-a:25',
+        'brand-b:10',
+      ]);
+      expect(comp.visiblePropertyTypes().map((t) => `${t.value}:${t.count}`)).toEqual([
+        'Hotel:20',
+        'Villa:5',
+      ]);
+    });
+
+    it('decrements server totalResultCount when client strips a synthetic k6 fixture returned on the page', () => {
+      const k6Fixture: PublicPropertyDto = {
+        ...sampleProperties[0],
+        propertyId: 'prop-k6-leak',
+        name: 'K6 LoadTest Property 123',
+        slug: 'k6-loadtest-property-123',
+      };
+      Object.assign(mockBookingService, {
+        getPropertiesPaged: vi.fn().mockReturnValue(
+          of({
+            items: [sampleProperties[0], k6Fixture],
+            totalCount: 12,
+            facets: {
+              propertyTypes: [{ propertyType: 'Hotel', count: 11 }],
+              tenantBrands: [{ tenantId: 't-1', tenantBrandName: 'Brand One', tenantSlug: 'brand-one', branchCount: 11 }],
+            },
+          })
+        ),
+      });
+
+      const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+      fixture.detectChanges();
+      const comp = fixture.componentInstance;
+
+      expect(comp.properties().length).toBe(1);
+      expect(comp.totalResultCount()).toBe(11);
+    });
   });
 });

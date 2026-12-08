@@ -37,6 +37,7 @@ import {
   PromotionType,
   UpdatePromotionRequest
 } from '../../core/models/promotion.model';
+import { TranslatePipe } from '../../core/i18n';
 
 function toVnDatetimeLocalInput(isoUtc: string): string {
   const date = new Date(isoUtc);
@@ -100,28 +101,29 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
     StatusBadgeComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
-    BusinessDateTimePipe
+    BusinessDateTimePipe,
+    TranslatePipe
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <app-page-header
-        title="Quản lý Khuyến mãi & Mã ưu đãi"
-        subtitle="Tạo và kiểm soát mã giảm giá theo phần trăm, số tiền cố định hoặc tặng đêm miễn phí cho toàn bộ chi nhánh."
+        [title]="'promotions.title' | t"
+        [subtitle]="'promotions.subtitle' | t"
       >
         <div class="flex items-center gap-2.5 flex-wrap">
           <div class="hidden sm:flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-100/80 text-xs text-slate-600 font-medium border border-slate-200/70">
             <i class="pi pi-clock text-emerald-600" aria-hidden="true"></i>
-            <span>Múi giờ UTC+7</span>
+            <span>{{ 'promotions.timezoneBadge' | t }}</span>
           </div>
 
           @if (canCreate()) {
             <button
               type="button"
               (click)="openCreateModal()"
-              class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+              class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
             >
               <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-              <span>Tạo mã khuyến mãi</span>
+              <span>{{ 'promotions.createButton' | t }}</span>
             </button>
           }
         </div>
@@ -130,34 +132,34 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
       <!-- KPI Strip -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <app-stat-card
-          title="Tổng chiến dịch"
+          [title]="'promotions.kpi.totalCampaigns' | t"
           [value]="promotions().length"
-          subtitle="Toàn doanh nghiệp"
+          [subtitle]="'promotions.kpi.totalCampaignsSub' | t"
           variant="indigo"
         >
           <i icon class="pi pi-ticket text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Đang kích hoạt"
+          [title]="'promotions.kpi.active' | t"
           [value]="activeCount()"
-          subtitle="Sẵn sàng áp dụng"
+          [subtitle]="'promotions.kpi.activeSub' | t"
           variant="emerald"
         >
           <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Lượt đã sử dụng"
+          [title]="'promotions.kpi.totalUsage' | t"
           [value]="totalUsage()"
-          subtitle="Đơn giữ chỗ đã quy đổi"
+          [subtitle]="'promotions.kpi.totalUsageSub' | t"
           variant="amber"
         >
           <i icon class="pi pi-users text-lg" aria-hidden="true"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Đang tạm ngừng"
+          [title]="'promotions.kpi.paused' | t"
           [value]="inactiveCount()"
           subtitle="Đã tắt hoặc chờ mở"
           variant="slate"
@@ -178,14 +180,15 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
               placeholder="Tìm theo mã (VD: SUMMER20) hoặc tên chương trình..."
-              class="min-h-[44px] w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 transition-all"
+              class="min-h-[44px] w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs sm:text-sm bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition-all"
             />
           </div>
 
-          <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
+          <div role="group" aria-label="Lọc trạng thái mã khuyến mãi" class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200">
             <button
               type="button"
               (click)="setStatusFilter('all')"
+              [attr.aria-pressed]="statusFilter() === 'all'"
               [ngClass]="statusFilter() === 'all' ? 'bg-white text-slate-900 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-[44px] px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
             >
@@ -194,6 +197,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             <button
               type="button"
               (click)="setStatusFilter('active')"
+              [attr.aria-pressed]="statusFilter() === 'active'"
               [ngClass]="statusFilter() === 'active' ? 'bg-white text-emerald-700 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-[44px] px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
             >
@@ -202,6 +206,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             <button
               type="button"
               (click)="setStatusFilter('inactive')"
+              [attr.aria-pressed]="statusFilter() === 'inactive'"
               [ngClass]="statusFilter() === 'inactive' ? 'bg-white text-slate-800 shadow-2xs font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-[44px] px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer"
             >
@@ -222,7 +227,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
       </div>
 
       @if (errorMessage()) {
-        <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs sm:text-sm text-rose-800 flex items-center justify-between gap-3">
+        <div role="alert" aria-live="assertive" class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-xs sm:text-sm text-rose-800 flex items-center justify-between gap-3">
           <div class="flex items-center gap-2">
             <i class="pi pi-exclamation-triangle text-rose-600 text-base" aria-hidden="true"></i>
             <span>{{ errorMessage() }}</span>
@@ -253,7 +258,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
               <button
                 type="button"
                 (click)="openCreateModal()"
-                class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+                class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
               >
                 <i class="pi pi-plus text-xs" aria-hidden="true"></i>
                 <span>Tạo mã khuyến mãi đầu tiên</span>
@@ -523,7 +528,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     formControlName="code"
                     (input)="normalizeCodeInput()"
                     placeholder="VD: SUMMER2026"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono uppercase focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                   <p class="text-[11px] text-slate-500 mt-1">Chỉ gồm chữ cái không dấu, số, dấu gạch ngang (-) hoặc gạch dưới (_).</p>
                 </div>
@@ -537,7 +542,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     type="text"
                     formControlName="name"
                     placeholder="VD: Ưu đãi mùa hè giảm 20%"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                 </div>
               </div>
@@ -550,7 +555,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                   <select
                     id="promo-type"
                     formControlName="type"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm bg-white focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   >
                     <option value="PercentDiscount">Giảm theo phần trăm (%)</option>
                     <option value="FixedDiscount">Giảm số tiền cố định (VND)</option>
@@ -574,7 +579,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     formControlName="value"
                     min="1"
                     [attr.max]="promoForm.get('type')?.value === 'PercentDiscount' ? 100 : null"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                 </div>
               </div>
@@ -589,7 +594,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     type="number"
                     formControlName="minNights"
                     min="1"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                 </div>
 
@@ -617,7 +622,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     id="promo-start"
                     type="datetime-local"
                     formControlName="startsAtLocal"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                 </div>
 
@@ -629,7 +634,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     id="promo-end"
                     type="datetime-local"
                     formControlName="endsAtLocal"
-                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500"
+                    class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                   />
                 </div>
               </div>
@@ -643,7 +648,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                   rows="2"
                   formControlName="description"
                   placeholder="Ghi chú phạm vi phòng áp dụng, mùa lễ hội hoặc quyền lợi kèm theo..."
-                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1"
                 ></textarea>
               </div>
 
@@ -669,7 +674,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                 <button
                   type="submit"
                   [disabled]="saving()"
-                  class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50"
+                  class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                 >
                   @if (saving()) {
                     <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>

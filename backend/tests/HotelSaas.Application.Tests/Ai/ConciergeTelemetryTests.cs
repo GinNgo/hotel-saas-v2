@@ -119,7 +119,7 @@ public sealed class ConciergeTelemetryTests
 
         Assert.Equal(expectedCalls, callCount);
         Assert.Equal(!replySucceeds, response.IsFallback);
-        Assert.Equal(replySucceeds ? "gemini-2.5-flash" : "rule-fallback", response.ModelUsed);
+        Assert.Equal(replySucceeds ? "gemini-3.5-flash-lite" : "rule-fallback", response.ModelUsed);
         var card = Assert.Single(response.RecommendedRooms);
         Assert.Equal(property.Id, card.PropertyId);
         Assert.Equal(roomType.Id, card.RoomTypeId);

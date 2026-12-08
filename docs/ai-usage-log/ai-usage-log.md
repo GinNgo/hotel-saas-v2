@@ -6,7 +6,7 @@
 * **Giảng viên hướng dẫn:** ThS. Phùng Hữu Xuân (`phunghx@hcmute.edu.vn`)
 * **Nhóm thực hiện:** 
   1. Ngô Võ Tuấn An (`24TX810001` - Trưởng nhóm)
-  2. Nguyễn Khởi Nguyên (`24TX810011`)
+  2. Nguyễn Khôi Nguyên (`24TX810011`)
   3. Trần Trọng Tân (`24TX810025`)
 * **Mục đích:** Ghi nhận minh chứng thực tế về việc áp dụng AI trợ lực phát triển phần mềm theo chuẩn Rubric môn học (Tiêu chí TC2.3 - Tận dụng AI có kiểm soát, có phản biện và kiểm thử độc lập).
 * **Kho lưu trữ GitHub chính thức:** [https://github.com/GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2) (Nhánh `develop`)
@@ -54,7 +54,7 @@
 | Tiêu chí | Nội dung chi tiết |
 |:---|:---|
 | **Thời gian thực hiện** | 06/10/2026 – 08/10/2026 |
-| **Thành viên thực hiện** | Nguyễn Khởi Nguyên (`24TX810011`) |
+| **Thành viên thực hiện** | Nguyễn Khôi Nguyên (`24TX810011`) |
 | **Công cụ AI sử dụng** | ChatGPT / Codex |
 | **Phiên bản / Model** | **Codex Astra 6.1** |
 | **Phạm vi công việc** | Xây dựng CRUD RoomType và Room theo mẫu CQRS, xây dựng UI Angular Catalog |
@@ -80,6 +80,21 @@
 | **Sinh viên kiểm tra & Sửa chữa** | Khi tôi dò lại bảng ma trận chuyển đổi trạng thái thì thấy AI bỏ sót mất trường hợp: phòng bảo dưỡng xong (OutOfService) chuyển về lại phòng sạch (Clean) để đón khách, nên tôi đã tự thêm rule này vào validator. Ở giao diện Angular, tôi bỏ thư viện ngoài và viết lại bằng Angular Signals thuần, đồng thời thêm cơ chế khóa nút bấm khi đang gọi API để tránh nhân viên click liên tục làm lỗi hệ thống. Tôi cũng tự viết thêm file tính tỷ lệ phần trăm phòng sạch để hiển thị KPI ở đầu trang. |
 | **Lỗi AI phát hiện (Hallucination)** | AI bỏ sót bước chuyển trạng thái từ Bảo trì (`OutOfService`) về Phòng sạch (`Clean`) và dùng thư viện thừa $\to$ Sinh viên đã bổ sung đầy đủ luật chuyển đổi và tối ưu hóa code nhẹ nhàng. |
 | **Commit Git đối chiếu** | [Commit 5e39c97](https://github.com/GinNgo/hotel-saas-v2/commit/5e39c97) / [Pull Request #4](https://github.com/GinNgo/hotel-saas-v2/pull/4) — *feat(housekeeping): Trần Trọng Tân - implement housekeeping board and state machine* |
+
+### ENTRY #005: Tổng hợp báo cáo tuần 9 và sửa tooltip biểu đồ
+
+| Tiêu chí | Nội dung chi tiết |
+|:---|:---|
+| **Thời gian thực hiện** | 05/12/2026 |
+| **Thành viên thực hiện** | Nguyễn Khôi Nguyên (`24TX810011`) |
+| **Công cụ AI sử dụng** | ChatGPT / Codex |
+| **Phiên bản / Model** | GPT-6 (Codex) |
+| **Phạm vi công việc** | Tổng hợp báo cáo tuần 9 từ kết quả k6, kiểm tra read-only Staging và trạng thái mã nguồn; xử lý lỗi TypeScript ở tooltip Chart.js khi giá trị trục Y là `null`. |
+| **Nội dung Prompt chính** | Yêu cầu tổng hợp báo cáo tuần 9, sau đó commit, push branch local và mở pull request vào `develop`. |
+| **Kết quả AI sinh ra** | Bản nháp `BAO-CAO-TUAN-9-NGUYEN-KHOI-NGUYEN-24TX810011.md` và thay đổi tooltip để hiển thị dấu gạch ngang khi giá trị biểu đồ là `null`. |
+| **Sinh viên kiểm tra & Sửa chữa** | Đối chiếu số liệu với các báo cáo load/stress hiện có và kết quả truy vấn Staging read-only. Build frontend đạt; backend build đạt 0 warning/0 error. Backend tests có 265/1.001 test thất bại vì PostgreSQL local tại `127.0.0.1:5435` không chạy; không chạy test trên Staging và không thay đổi dữ liệu DB. Báo cáo ghi rõ các phần nghiệm thu còn thiếu. |
+| **Lỗi AI phát hiện (Hallucination)** | Không áp dụng. TypeScript compiler phát hiện kiểu `number \| null` không tương thích với `Intl.NumberFormat`; đã thêm nhánh xử lý null và chạy lại frontend build thành công. |
+| **Commit Git đối chiếu** | `feature/nguyen-week9-k6-staging-charts-a11y` — báo cáo và thay đổi tooltip được chuẩn bị cho PR tuần 9 vào `develop`. |
 
 ---
 

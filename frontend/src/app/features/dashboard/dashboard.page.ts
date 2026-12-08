@@ -38,6 +38,7 @@ import { AuditLogListItem } from '../../core/models/audit-log.model';
 import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
 import { TenantContractDto } from '../../core/models/admin-contract.model';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
+import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import {
   computePlatformMetrics,
@@ -51,6 +52,7 @@ import {
   getFriendlyAuditSummary
 } from '../../core/utils/audit-log-display.util';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { TranslatePipe } from '../../core/i18n';
 
 export type DashboardViewMode = 'PLATFORM' | 'HQ' | 'PROPERTY';
 type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValue' | 'status';
@@ -65,7 +67,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, Button, ChartCardComponent, BusinessDatePipe, VndCurrencyPipe],
+  imports: [CommonModule, RouterLink, Button, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe, TranslatePipe],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-10">
       <!-- ════════════════════════════════════════════════════════════════════════
@@ -78,21 +80,21 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             <div class="flex items-center gap-2 flex-wrap">
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                 <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>PLATFORM CONTROL CENTER</span>
+                <span>{{ 'dashboard.platform.badge' | t }}</span>
               </span>
               <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Hệ sinh thái Quản trị Đa Thuê Bao (Multi-Tenant SaaS)
+                {{ 'dashboard.platform.ecosystem' | t }}
               </span>
             </div>
             <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-              Tổng quan Nền tảng Hotel SaaS — {{ currentUser()?.fullName || 'SuperAdmin' }}
+              {{ 'dashboard.platform.title' | t: { name: currentUser()?.fullName || 'SuperAdmin' } }}
             </h1>
             <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2 flex-wrap">
               <span class="capitalize">{{ todayDateString() }}</span>
               <span aria-hidden="true">&bull;</span>
               <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
                 <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                SLA Cam kết 99.9% Online
+                {{ 'dashboard.platform.sla' | t }}
               </span>
             </p>
           </div>
@@ -104,28 +106,28 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               class="inline-flex items-center gap-2 min-h-11 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <i class="pi pi-refresh text-xs" [class.animate-spin]="loadingPlatform()" aria-hidden="true"></i>
-              <span>Làm mới</span>
+              <span>{{ 'common.refresh' | t }}</span>
             </button>
             <a
               routerLink="/platform-tenants"
               class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <i class="pi pi-building text-xs" aria-hidden="true"></i>
-              <span>Thuê bao & Duyệt KS</span>
+              <span>{{ 'dashboard.platform.tenantsAndApprovals' | t }}</span>
             </a>
             <a
               routerLink="/plans"
               class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <i class="pi pi-sliders-v text-xs" aria-hidden="true"></i>
-              <span>Cấu hình Gói cước</span>
+              <span>{{ 'dashboard.platform.plansConfig' | t }}</span>
             </a>
             <a
               routerLink="/contracts"
               class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
             >
               <i class="pi pi-file-edit text-xs" aria-hidden="true"></i>
-              <span>Hợp đồng Đối tác</span>
+              <span>{{ 'dashboard.platform.partnerContracts' | t }}</span>
             </a>
           </div>
         </div>
@@ -134,7 +136,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Thuê bao & Chi nhánh</span>
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'dashboard.platform.kpi.tenantsBranches' | t }}</span>
               <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
                 <i class="pi pi-building text-lg" aria-hidden="true"></i>
               </div>
@@ -154,7 +156,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
 
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Doanh thu SaaS (MRR / Thực thu)</span>
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'dashboard.platform.kpi.saasRevenue' | t }}</span>
               <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-100 dark:border-emerald-800">
                 <i class="pi pi-wallet text-lg" aria-hidden="true"></i>
               </div>
@@ -236,7 +238,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loadingPlatform()) {
-                <div class="py-12 text-center text-slate-400">
+                <div role="status" aria-live="polite" class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
                   <p class="text-xs">Đang tải dữ liệu nền tảng...</p>
                 </div>
@@ -414,7 +416,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               [attr.aria-pressed]="viewMode() === 'PROPERTY'"
               class="min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngClass]="viewMode() === 'PROPERTY'
-                ? 'bg-emerald-600 text-white shadow-xs'
+                ? 'bg-emerald-700 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60 dark:hover:bg-slate-700'"
             >
               <i class="pi pi-building text-xs" aria-hidden="true"></i>
@@ -434,7 +436,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
           @if (branchMemberships().length > 1) {
             <div class="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
               <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 whitespace-nowrap mr-1 hidden md:inline">
-                Đổi nhanh cơ sở:
+                {{ 'dashboard.hq.quickSwitchBranch' | t }}
               </span>
               @for (m of branchMemberships(); track m.id) {
                 <button
@@ -468,17 +470,17 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
                   <i class="pi pi-crown text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>TRUNG TÂM ĐIỀU HÀNH CHUỖI (HQ)</span>
+                  <span>{{ 'dashboard.hq.badge' | t }}</span>
                 </span>
                 <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  Thương hiệu: <strong class="text-slate-900 dark:text-slate-100">{{ tenantBrandName() }}</strong>
+                  {{ 'dashboard.hq.brandLabel' | t }} <strong class="text-slate-900 dark:text-slate-100">{{ tenantBrandName() }}</strong>
                 </span>
               </div>
               <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-                Tổng quan Cơ sở tổng & Chuỗi Chi nhánh
+                {{ 'dashboard.hq.title' | t }}
               </h1>
               <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2 flex-wrap">
-                <span>Chủ sở hữu / Quản lý: <strong class="text-slate-900 dark:text-slate-100">{{ currentUser()?.fullName }}</strong></span>
+                <span>{{ 'dashboard.hq.ownerManagerLabel' | t }} <strong class="text-slate-900 dark:text-slate-100">{{ currentUser()?.fullName }}</strong></span>
                 <span aria-hidden="true">&bull;</span>
                 <span class="capitalize">{{ todayDateString() }}</span>
               </p>
@@ -491,21 +493,21 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                 class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <i class="pi pi-refresh text-xs" [class.animate-spin]="loadingHq()" aria-hidden="true"></i>
-                <span>Đồng bộ chuỗi</span>
+                <span>{{ 'dashboard.hq.syncChain' | t }}</span>
               </button>
               <a
                 routerLink="/properties"
                 class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-                <span>Quản lý Chi nhánh</span>
+                <span>{{ 'dashboard.hq.manageBranches' | t }}</span>
               </a>
               <a
                 routerLink="/reports"
                 class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <i class="pi pi-chart-bar text-xs" aria-hidden="true"></i>
-                <span>Báo cáo Doanh thu</span>
+                <span>{{ 'dashboard.hq.revenueReports' | t }}</span>
               </a>
             </div>
           </div>
@@ -514,7 +516,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng Cơ sở Trực thuộc</span>
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'dashboard.hq.kpi.totalProperties' | t }}</span>
                 <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
                   <i class="pi pi-sitemap text-lg" aria-hidden="true"></i>
                 </div>
@@ -576,19 +578,12 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             </div>
           </div>
 
-          <!-- HQ Branch Revenue Comparison ChartCard -->
-          <app-chart-card
-            title="So sánh Doanh thu hôm nay theo từng Chi nhánh"
-            subtitle="Tổng hợp doanh thu ghi nhận trong ngày giữa các cơ sở trực thuộc"
-            chartType="bar"
-            [labels]="hqBranchChartLabels()"
-            [datasets]="hqBranchChartDatasets()"
+          <app-revenue-charts
             [loading]="loadingHq()"
-            valueUnit="₫"
-            [heightPx]="240"
-            emptyTitle="Chưa có dữ liệu chi nhánh"
-            emptyDescription="Hãy thêm chi nhánh để theo dõi biểu đồ so sánh doanh thu."
-            (retry)="loadChainHqData()"
+            [performanceLabels]="hqBranchChartLabels()"
+            [performanceRevenue]="hqBranchRevenueValues()"
+            [performanceOccupancy]="hqBranchOccupancyValues()"
+            performanceDescription="Doanh thu trong ngày và tỷ lệ phòng đang có khách theo từng chi nhánh."
           />
 
           <!-- HQ Main Grid: Branch Comparison Matrix (2 cols) + SaaS Quota & Audit Logs (1 col) -->
@@ -607,7 +602,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loadingHq()) {
-                <div class="py-12 text-center text-slate-400">
+                <div role="status" aria-live="polite" class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
                   <p class="text-xs">Đang tải danh sách chi nhánh toàn chuỗi...</p>
                 </div>
@@ -683,7 +678,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                           type="button"
                           (click)="enterBranchOperations(prop)"
                           [disabled]="switchingBranchId() === prop.id"
-                          class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                          class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer shrink-0 shadow-2xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                         >
                           @if (switchingBranchId() === prop.id) {
                             <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
@@ -762,8 +757,8 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                       <i class="pi pi-history text-sm" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Nhật ký Kiểm toán Chuỗi</h3>
-                      <span class="text-xs text-slate-500 dark:text-slate-400">Hoạt động thay đổi dữ liệu gần đây</span>
+                      <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ 'dashboard.hq.auditLogsTitle' | t }}</h3>
+                      <span class="text-xs text-slate-500 dark:text-slate-400">{{ 'dashboard.hq.auditLogsSubtitle' | t }}</span>
                     </div>
                   </div>
                   <a routerLink="/audit-logs" class="min-h-11 inline-flex items-center text-xs font-semibold text-amber-700 dark:text-amber-300 hover:underline">
@@ -809,22 +804,22 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             <div>
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  Chi nhánh: {{ authService.activePropertyCode() || 'Chưa chọn' }}
+                  {{ 'dashboard.property.branchPrefix' | t }} {{ authService.activePropertyCode() || ('dashboard.property.unselected' | t) }}
                 </span>
                 <span class="text-xs text-slate-400" aria-hidden="true">&bull;</span>
                 <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  {{ authService.activePropertyName() || 'Tất cả chi nhánh' }}
+                  {{ authService.activePropertyName() || ('dashboard.property.allBranches' | t) }}
                 </span>
               </div>
               <h1 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1.5 tracking-tight">
-                Xin chào, {{ currentUser()?.fullName || 'Nhân viên' }}!
+                {{ 'dashboard.property.greeting' | t: { name: currentUser()?.fullName || 'Nhân viên' } }}
               </h1>
               <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
                 <span class="capitalize">{{ todayDateString() }}</span>
                 <span class="text-slate-300" aria-hidden="true">&bull;</span>
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 tabular-nums">
                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                  Sẵn sàng đón khách: {{ readyRate() }}%
+                  {{ 'dashboard.property.readyRate' | t: { rate: readyRate() } }}
                 </span>
               </p>
             </div>
@@ -837,13 +832,13 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                   class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer"
                 >
                   <i class="pi pi-sitemap text-xs" aria-hidden="true"></i>
-                  <span>Tổng quan Chuỗi (HQ)</span>
+                  <span>{{ 'dashboard.property.chainOverview' | t }}</span>
                 </button>
               }
               @if (canManageRooms()) {
                 <a routerLink="/rooms">
                   <p-button
-                    label="Sơ đồ Phòng"
+                    [label]="'dashboard.property.roomMap' | t"
                     icon="pi pi-th-large"
                     styleClass="p-button-success min-h-11"
                   />
@@ -852,7 +847,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               @if (canManageRoomTypes()) {
                 <a routerLink="/room-types">
                   <p-button
-                    label="Loại phòng"
+                    [label]="'dashboard.property.roomTypes' | t"
                     icon="pi pi-tags"
                     [outlined]="true"
                     severity="secondary"
@@ -992,12 +987,12 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               </div>
 
               @if (loading()) {
-                <div class="py-12 flex flex-col items-center justify-center text-slate-400 space-y-2">
+                <div role="status" aria-live="polite" class="py-12 flex flex-col items-center justify-center text-slate-600 dark:text-slate-400 space-y-2">
                   <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
                   <span class="text-xs">Đang tải danh sách phòng...</span>
                 </div>
               } @else if (rooms().length === 0) {
-                <div class="py-12 text-center text-slate-400">
+                <div class="py-12 text-center text-slate-600 dark:text-slate-400">
                   <i class="pi pi-building text-3xl text-slate-300 mb-2" aria-hidden="true"></i>
                   <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Chi nhánh này chưa có phòng nào.</p>
                   <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Hãy thêm loại phòng và phòng mới để bắt đầu quản lý.</p>
@@ -1064,7 +1059,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                     <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bấm để tạo đặt phòng hoặc nhận khách Walk-in</p>
                     <a
                       routerLink="/reservations"
-                      class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors"
+                      class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
                     >
                       <i class="pi pi-plus text-xs" aria-hidden="true"></i>
                       <span>Tạo đặt phòng</span>
@@ -1268,18 +1263,15 @@ export class DashboardPage implements OnInit {
     this.chainProperties().map(p => p.code || p.name)
   );
 
-  readonly hqBranchChartDatasets = computed<readonly ChartCardDataset[]>(() => {
-    const props = this.chainProperties();
-    if (props.length === 0) return [];
-    return [
-      {
-        label: 'Doanh thu ngày',
-        data: props.map(p => p.todayRevenue || 0),
-        backgroundColor: '#059669',
-        borderColor: '#047857'
-      }
-    ];
-  });
+  readonly hqBranchRevenueValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.todayRevenue || 0)
+  );
+
+  readonly hqBranchOccupancyValues = computed<readonly number[]>(() =>
+    this.chainProperties().map(property => property.totalRooms > 0
+      ? (property.occupiedRooms / property.totalRooms) * 100
+      : 0)
+  );
 
   // Property Operational state
   readonly propertySummary = signal<DashboardSummaryDto | null>(null);

@@ -5,6 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
+import { TranslatePipe } from '../../core/i18n';
 import { LoadingOverlayService } from '../../core/services/loading-overlay.service';
 import {
   LokiLogQueryResultDto,
@@ -24,14 +25,14 @@ import {
 @Component({
   selector: 'app-ops-readiness-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe],
+  imports: [CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       <!-- 1. PAGE HEADER -->
       <app-page-header
-        [title]="'Trung tâm Kiểm định & Giám sát SRE (Enterprise Readiness)'"
-        subtitle="Theo dõi trạng thái sẵn sàng thực tế (/health/ready), truy cập nhanh Grafana và đối chiếu kịch bản mô phỏng kiểm định kiến trúc"
+        [title]="'opsReadiness.title' | t"
+        [subtitle]="'opsReadiness.subtitle' | t"
       >
         <div class="flex flex-wrap items-center gap-2">
           <button
@@ -41,7 +42,7 @@ import {
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <i class="pi" [ngClass]="runningSuite() ? 'pi-spin pi-spinner' : 'pi-play'" aria-hidden="true"></i>
-            <span>{{ runningSuite() ? 'Đang chạy bộ kiểm định...' : 'Chạy Kiểm định Sandbox' }}</span>
+            <span>{{ (runningSuite() ? 'opsReadiness.runningSuite' : 'opsReadiness.runSandboxCheck') | t }}</span>
           </button>
         </div>
       </app-page-header>
@@ -92,7 +93,7 @@ import {
               </code>
             </div>
             <h2 class="text-base font-extrabold text-slate-900 dark:text-slate-100 tracking-tight">
-              Trạng thái Hệ thống Trực tiếp (Live)
+              {{ 'opsReadiness.liveHealthHeading' | t }}
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
               Kiểm tra kết nối trực tiếp tới WebAPI &amp; PostgreSQL thực tế, kèm lối tắt tới bảng điều khiển Grafana &amp; Loki.
@@ -108,7 +109,7 @@ import {
               class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <i class="pi pi-refresh text-xs" [class.pi-spin]="checkingHealth()" aria-hidden="true"></i>
-              <span>Làm mới trạng thái</span>
+              <span>{{ 'opsReadiness.refreshStatus' | t }}</span>
             </button>
 
             <a
@@ -119,7 +120,7 @@ import {
               class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <i class="pi pi-chart-bar text-xs" aria-hidden="true"></i>
-              <span>Mở Grafana Giám sát (/grafana/)</span>
+              <span>{{ 'opsReadiness.openGrafana' | t }} (/grafana/)</span>
               <i class="pi pi-external-link text-[11px]" aria-hidden="true"></i>
             </a>
 
@@ -131,7 +132,7 @@ import {
               class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             >
               <i class="pi pi-search text-xs" aria-hidden="true"></i>
-              <span>Tra cứu Log Lỗi (Grafana)</span>
+              <span>{{ 'opsReadiness.openGrafanaLogs' | t }}</span>
               <i class="pi pi-external-link text-[11px]" aria-hidden="true"></i>
             </a>
           </div>

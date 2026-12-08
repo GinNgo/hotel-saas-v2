@@ -24,11 +24,16 @@ namespace HotelSaas.Application.Public.Queries.GetPublicProperties;
 public sealed class PagedPropertyList : List<PublicPropertyDto>
 {
     public int TotalCount { get; }
+    public PublicPropertyFacetsDto? Facets { get; }
 
-    public PagedPropertyList(IEnumerable<PublicPropertyDto> items, int totalCount)
+    public PagedPropertyList(
+        IEnumerable<PublicPropertyDto> items,
+        int totalCount,
+        PublicPropertyFacetsDto? facets = null)
         : base(items)
     {
         TotalCount = totalCount;
+        Facets = facets;
     }
 }
 
@@ -104,6 +109,11 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         string? normalizedTenantSlug = string.IsNullOrWhiteSpace(request.TenantSlug)
             ? null
             : request.TenantSlug.Trim().ToLowerInvariant();
+        var isPaged = request.Page.HasValue && request.PageSize.HasValue && request.Page.Value > 0 && request.PageSize.Value > 0;
+        var hasTenantFilter = normalizedTenantSlug != null;
+        var hasPropertyTypeFilter = request.PropertyTypes != null && request.PropertyTypes.Count > 0;
+        var allowedTypes = hasPropertyTypeFilter ? request.PropertyTypes!.ToHashSet() : null;
+        var useDisjunctiveFacetPool = isPaged && (hasTenantFilter || hasPropertyTypeFilter);
 
         if (normalizedTenantSlug != null && tenantsAvailable)
         {
@@ -112,11 +122,20 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .Select(t => t.Id)
                 .ToList();
 
-            if (matchingTenantIds.Count == 0)
+            if (matchingTenantIds.Count == 0 && !isPaged)
             {
                 return Array.Empty<PublicPropertyDto>();
             }
         }
+
+        bool MatchesTenantProperty(Property p) =>
+            !hasTenantFilter ||
+            (tenantsAvailable
+                ? (matchingTenantIds != null && matchingTenantIds.Contains(p.TenantId))
+                : string.Equals(p.Slug, normalizedTenantSlug, StringComparison.OrdinalIgnoreCase));
+
+        bool MatchesTypeProperty(Property p) =>
+            !hasPropertyTypeFilter || allowedTypes!.Contains(p.PropertyType);
 
         // 2. Query active properties
         var query = _context.Properties
@@ -124,7 +143,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             .AsNoTracking()
             .Where(p => p.Status == PropertyStatus.Active && (!request.OnlyPublished || p.IsPublished));
 
-        if (matchingTenantIds != null)
+        if (!useDisjunctiveFacetPool && matchingTenantIds != null)
         {
             query = query.Where(p => matchingTenantIds.Contains(p.TenantId));
         }
@@ -135,11 +154,11 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             query = query.Where(p => p.TouristZoneSlug == effectiveZoneSlug);
         }
 
-        // Filter by PropertyTypes if specified
-        if (request.PropertyTypes != null && request.PropertyTypes.Count > 0)
+        // Filter by PropertyTypes if specified (retained post-query for paged disjunctive facet computation)
+        if (!useDisjunctiveFacetPool && allowedTypes != null)
         {
-            var allowedTypes = request.PropertyTypes.ToList();
-            query = query.Where(p => allowedTypes.Contains(p.PropertyType));
+            var allowedTypeList = allowedTypes.ToList();
+            query = query.Where(p => allowedTypeList.Contains(p.PropertyType));
         }
 
         // Filter by RentalType availability
@@ -165,8 +184,8 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             .ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);
 
-        // If filtering by zone returned empty and we had an effectiveZoneSlug, only fallback when GPS coordinates or a landmark are active
-        if (rawProperties.Count == 0 &&
+        // If filtering by zone returned no direct matches and we had an effectiveZoneSlug, only fallback when GPS coordinates or a landmark are active
+        if (!rawProperties.Any(p => MatchesTenantProperty(p) && MatchesTypeProperty(p)) &&
             !string.IsNullOrWhiteSpace(effectiveZoneSlug) &&
             ((request.UserLatitude.HasValue && request.UserLongitude.HasValue) || targetLandmark != null))
         {
@@ -175,7 +194,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .AsNoTracking()
                 .Where(p => p.Status == PropertyStatus.Active && (!request.OnlyPublished || p.IsPublished));
 
-            if (matchingTenantIds != null)
+            if (!useDisjunctiveFacetPool && matchingTenantIds != null)
             {
                 fallbackQuery = fallbackQuery.Where(p => matchingTenantIds.Contains(p.TenantId));
             }
@@ -189,7 +208,10 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                     case RentalType.Daily: fallbackQuery = fallbackQuery.Where(p => p.AllowDailyBooking); break;
                 }
             }
-            rawProperties = await fallbackQuery.ToListAsync(cancellationToken);
+            rawProperties = await fallbackQuery
+                .OrderBy(p => p.Name)
+                .ThenBy(p => p.Id)
+                .ToListAsync(cancellationToken);
         }
 
         if (tenantsAvailable && inactiveTenantIds.Count > 0)
@@ -199,28 +221,30 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .ToList();
         }
 
-        if (normalizedTenantSlug == null)
-        {
-            rawProperties = rawProperties
-                .Where(p =>
+        rawProperties = rawProperties
+            .Where(p =>
+            {
+                if (hasTenantFilter && MatchesTenantProperty(p))
                 {
-                    if (PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email))
-                    {
-                        return false;
-                    }
-
-                    if (tenantsAvailable && activeTenants.TryGetValue(p.TenantId, out var ownerTenant) &&
-                        PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(ownerTenant.Slug, ownerTenant.Name, ownerTenant.Email))
-                    {
-                        return false;
-                    }
-
                     return true;
-                })
-                .ToList();
-        }
+                }
 
-        if (normalizedTenantSlug != null && !tenantsAvailable)
+                if (PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email))
+                {
+                    return false;
+                }
+
+                if (tenantsAvailable && activeTenants.TryGetValue(p.TenantId, out var ownerTenant) &&
+                    PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(ownerTenant.Slug, ownerTenant.Name, ownerTenant.Email))
+                {
+                    return false;
+                }
+
+                return true;
+            })
+            .ToList();
+
+        if (!useDisjunctiveFacetPool && normalizedTenantSlug != null && !tenantsAvailable)
         {
             rawProperties = rawProperties
                 .Where(p => string.Equals(p.Slug, normalizedTenantSlug, StringComparison.OrdinalIgnoreCase))
@@ -229,7 +253,12 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
         if (rawProperties.Count == 0)
         {
-            return Array.Empty<PublicPropertyDto>();
+            return isPaged
+                ? new PagedPropertyList(
+                    Array.Empty<PublicPropertyDto>(),
+                    0,
+                    new PublicPropertyFacetsDto(Array.Empty<PublicPropertyTypeFacetDto>(), Array.Empty<PublicTenantBrandFacetDto>()))
+                : Array.Empty<PublicPropertyDto>();
         }
 
         var propertyIds = rawProperties.Select(p => p.Id).ToList();
@@ -258,7 +287,12 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
             if (rawProperties.Count == 0)
             {
-                return Array.Empty<PublicPropertyDto>();
+                return isPaged
+                    ? new PagedPropertyList(
+                        Array.Empty<PublicPropertyDto>(),
+                        0,
+                        new PublicPropertyFacetsDto(Array.Empty<PublicPropertyTypeFacetDto>(), Array.Empty<PublicTenantBrandFacetDto>()))
+                    : Array.Empty<PublicPropertyDto>();
             }
         }
 
@@ -352,6 +386,82 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .ToList();
         }
 
+        bool MatchesTenantDto(PublicPropertyDto d) =>
+            !hasTenantFilter ||
+            (tenantsAvailable
+                ? (matchingTenantIds != null && matchingTenantIds.Contains(d.TenantId))
+                : string.Equals(d.TenantSlug, normalizedTenantSlug, StringComparison.OrdinalIgnoreCase));
+
+        bool MatchesPropertyTypeDto(PublicPropertyDto d) =>
+            !hasPropertyTypeFilter || allowedTypes!.Contains(d.PropertyType);
+
+        static bool IsNonSyntheticDto(PublicPropertyDto d) =>
+            !PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(d.Slug, d.Name) &&
+            !PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(d.TenantSlug, d.TenantBrandName);
+
+        var matchedPool = useDisjunctiveFacetPool
+            ? allDtos.Where(d => MatchesTenantDto(d) && MatchesPropertyTypeDto(d)).ToList()
+            : allDtos;
+
+        var matched = ApplyProximityAndSearch(
+            matchedPool,
+            request,
+            targetLandmark,
+            effectiveZoneSlug,
+            refLat,
+            refLon,
+            markExpandedSuggestions: true);
+
+        if (!string.IsNullOrWhiteSpace(request.SortBy))
+        {
+            matched = PublicPropertyMappingHelper.ApplySort(matched, request.SortBy);
+        }
+
+        if (isPaged)
+        {
+            var totalCount = matched.Count;
+            var propertyTypesSource = hasPropertyTypeFilter
+                ? ApplyProximityAndSearch(
+                    allDtos.Where(MatchesTenantDto).ToList(),
+                    request,
+                    targetLandmark,
+                    effectiveZoneSlug,
+                    refLat,
+                    refLon,
+                    markExpandedSuggestions: false)
+                : matched;
+
+            var tenantBrandsSource = hasTenantFilter
+                ? ApplyProximityAndSearch(
+                    allDtos.Where(d => MatchesPropertyTypeDto(d) && IsNonSyntheticDto(d)).ToList(),
+                    request,
+                    targetLandmark,
+                    effectiveZoneSlug,
+                    refLat,
+                    refLon,
+                    markExpandedSuggestions: false)
+                : matched.Where(IsNonSyntheticDto).ToList();
+
+            var facets = BuildFacets(propertyTypesSource, tenantBrandsSource);
+            var paged = matched
+                .Skip((request.Page!.Value - 1) * request.PageSize!.Value)
+                .Take(request.PageSize.Value)
+                .ToList();
+            return new PagedPropertyList(paged, totalCount, facets);
+        }
+
+        return matched;
+    }
+
+    private IReadOnlyList<PublicPropertyDto> ApplyProximityAndSearch(
+        List<PublicPropertyDto> allDtos,
+        GetPublicPropertiesQuery request,
+        LandmarkDto? targetLandmark,
+        string? effectiveZoneSlug,
+        double? refLat,
+        double? refLon,
+        bool markExpandedSuggestions)
+    {
         // 4. Proximity distance constraint and Smart Radius Fallback
         double? maxAllowedMeters = request.MaxDistanceMeters;
         if (!maxAllowedMeters.HasValue && request.MaxDistanceKm.HasValue)
@@ -360,6 +470,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         }
 
         var resultList = new List<PublicPropertyDto>();
+        var expandedIds = new HashSet<Guid>();
 
         if (maxAllowedMeters.HasValue && refLat.HasValue && refLon.HasValue)
         {
@@ -388,7 +499,11 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
                 foreach (var fb in fallbackCandidates)
                 {
-                    fb.IsExpandedNearbySuggestion = true;
+                    expandedIds.Add(fb.Id);
+                    if (markExpandedSuggestions)
+                    {
+                        fb.IsExpandedNearbySuggestion = true;
+                    }
                     resultList.Add(fb);
                 }
             }
@@ -425,7 +540,11 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
             foreach (var fb in nationwideNearest)
             {
-                fb.IsExpandedNearbySuggestion = true;
+                expandedIds.Add(fb.Id);
+                if (markExpandedSuggestions)
+                {
+                    fb.IsExpandedNearbySuggestion = true;
+                }
                 resultList.Add(fb);
             }
         }
@@ -441,39 +560,37 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
              effectiveQuery.Contains("Vị trí hiện tại", StringComparison.OrdinalIgnoreCase) ||
              effectiveQuery.Contains("Gần tôi", StringComparison.OrdinalIgnoreCase));
 
-        IReadOnlyList<PublicPropertyDto> matched;
-
         if (isGpsPlaceholder)
         {
-            matched = resultList
-                .OrderBy(d => d.IsExpandedNearbySuggestion ? 1 : 0)
+            return resultList
+                .OrderBy(d => expandedIds.Contains(d.Id) ? 1 : 0)
                 .ThenBy(d => PublicPropertyMappingHelper.GetProximitySortDistance(d))
                 .ThenBy(d => d.Latitude.HasValue && d.Longitude.HasValue ? 0 : 1)
                 .ToList();
         }
-        else if (targetLandmark != null && !string.IsNullOrWhiteSpace(effectiveQuery) &&
+
+        if (targetLandmark != null && !string.IsNullOrWhiteSpace(effectiveQuery) &&
             VietnameseTextNormalizer.Matches(targetLandmark.Name, effectiveQuery.Trim()))
         {
             // If the query was purely a landmark name and we already resolved it, avoid over-filtering with text search
             if (refLat.HasValue && refLon.HasValue)
             {
-                matched = resultList
+                return resultList
                     .Where(d => (d.DistanceMeters.HasValue && d.DistanceMeters.Value <= 50000.0) ||
                                 (!d.DistanceMeters.HasValue &&
                                  !string.IsNullOrWhiteSpace(targetLandmark.TouristZoneSlug) &&
                                  string.Equals(d.TouristZoneSlug, targetLandmark.TouristZoneSlug, StringComparison.OrdinalIgnoreCase)))
                     .OrderBy(d => d.DistanceMeters.HasValue ? 0 : 1)
-                    .ThenBy(d => d.IsExpandedNearbySuggestion ? 1 : 0)
+                    .ThenBy(d => expandedIds.Contains(d.Id) ? 1 : 0)
                     .ThenBy(d => PublicPropertyMappingHelper.GetProximitySortDistance(d))
                     .ThenBy(d => d.Latitude.HasValue && d.Longitude.HasValue ? 0 : 1)
                     .ToList();
             }
-            else
-            {
-                matched = resultList;
-            }
+
+            return resultList;
         }
-        else if (string.IsNullOrWhiteSpace(request.ProvinceCode) &&
+
+        if (string.IsNullOrWhiteSpace(request.ProvinceCode) &&
             targetLandmark == null &&
             string.IsNullOrWhiteSpace(effectiveZoneSlug) &&
             !string.IsNullOrWhiteSpace(effectiveQuery) &&
@@ -496,29 +613,39 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 }
             }
 
-            matched = provinceMatches ?? FilterAndRank(resultList, effectiveQuery);
-        }
-        else
-        {
-            matched = FilterAndRank(resultList, effectiveQuery);
+            return provinceMatches ?? FilterAndRank(resultList, effectiveQuery);
         }
 
-        if (!string.IsNullOrWhiteSpace(request.SortBy))
-        {
-            matched = PublicPropertyMappingHelper.ApplySort(matched, request.SortBy);
-        }
+        return FilterAndRank(resultList, effectiveQuery);
+    }
 
-        if (request.Page.HasValue && request.PageSize.HasValue && request.Page.Value > 0 && request.PageSize.Value > 0)
-        {
-            var totalCount = matched.Count;
-            var paged = matched
-                .Skip((request.Page.Value - 1) * request.PageSize.Value)
-                .Take(request.PageSize.Value)
-                .ToList();
-            return new PagedPropertyList(paged, totalCount);
-        }
+    private static PublicPropertyFacetsDto BuildFacets(
+        IReadOnlyList<PublicPropertyDto> propertyTypeSource,
+        IReadOnlyList<PublicPropertyDto> tenantBrandSource)
+    {
+        var propertyTypes = propertyTypeSource
+            .GroupBy(p => p.PropertyType.ToString())
+            .Select(g => new PublicPropertyTypeFacetDto(g.Key, g.Count()))
+            .OrderByDescending(f => f.Count)
+            .ThenBy(f => f.PropertyType, StringComparer.Ordinal)
+            .ToList();
 
-        return matched;
+        var tenantBrands = tenantBrandSource
+            .Where(p => p.TenantId != Guid.Empty || !string.IsNullOrWhiteSpace(p.TenantSlug))
+            .GroupBy(p => (p.TenantId, Slug: p.TenantSlug ?? string.Empty))
+            .Select(g =>
+            {
+                var first = g.First();
+                var brandName = string.IsNullOrWhiteSpace(first.TenantBrandName)
+                    ? "Thương hiệu độc lập"
+                    : first.TenantBrandName;
+                return new PublicTenantBrandFacetDto(first.TenantId, brandName, g.Key.Slug, g.Count());
+            })
+            .OrderByDescending(b => b.BranchCount)
+            .ThenBy(b => b.TenantBrandName, StringComparer.Ordinal)
+            .ToList();
+
+        return new PublicPropertyFacetsDto(propertyTypes, tenantBrands);
     }
 
     public static string? SanitizeVietnameseText(string? text)
@@ -592,7 +719,8 @@ internal static class PublicPropertyMappingHelper
 
         var normalizedName = name?.Trim() ?? string.Empty;
         if (normalizedName.StartsWith("K6 SignalR ", StringComparison.OrdinalIgnoreCase) ||
-            normalizedName.StartsWith("K6 VNPay ", StringComparison.OrdinalIgnoreCase))
+            normalizedName.StartsWith("K6 VNPay ", StringComparison.OrdinalIgnoreCase) ||
+            normalizedName.StartsWith("K6 LoadTest ", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

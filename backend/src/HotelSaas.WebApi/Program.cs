@@ -241,6 +241,7 @@ builder.Services.AddCors(options =>
             .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
+            .WithExposedHeaders("X-Total-Count", "X-Property-Facets")
             .AllowCredentials()));
 
 var app = builder.Build();

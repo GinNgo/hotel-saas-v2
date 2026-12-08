@@ -2331,6 +2331,55 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(alertEl?.textContent).toContain('Chưa tạo được mã VietQR');
       expect(alertEl?.textContent).not.toContain('VNPay');
     });
+
+    it('should promote PendingPayment SePay VietQR hub before Stay Details with 160px+ QR and working download button', async () => {
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?acc=0345678910&bank=MBBank&amount=450000&des=DATPHONG%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 450000,
+        description: 'DATPHONG RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const hub = el.querySelector('[data-testid="pending-payment-hub"]');
+      const stayDetailsHeading = Array.from(el.querySelectorAll('h3')).find(h => h.textContent?.includes('Thông tin lưu trú'));
+      expect(hub).not.toBeNull();
+      expect(stayDetailsHeading).toBeDefined();
+      expect(
+        Boolean(hub && stayDetailsHeading && (hub.compareDocumentPosition(stayDetailsHeading) & Node.DOCUMENT_POSITION_FOLLOWING))
+      ).toBe(true);
+
+      const qrImg = hub?.querySelector('img[alt="Mã thanh toán VietQR"]') as HTMLImageElement | null;
+      expect(qrImg?.className).toContain('w-40');
+      expect(qrImg?.className).toContain('h-40');
+
+      const downloadBtn = hub?.querySelector('[data-testid="vietqr-download-btn"]') as HTMLButtonElement | null;
+      expect(downloadBtn).not.toBeNull();
+
+      const originalFetch = globalThis.fetch;
+      const openSpy = vi.spyOn(window, 'open').mockImplementation(() => null);
+      globalThis.fetch = vi.fn().mockRejectedValue(new Error('CORS fallback')) as unknown as typeof fetch;
+      try {
+        downloadBtn?.click();
+        await Promise.resolve();
+        await Promise.resolve();
+        expect(openSpy).toHaveBeenCalledWith(
+          'https://qr.sepay.vn/img?acc=0345678910&bank=MBBank&amount=450000&des=DATPHONG%20RES-A111',
+          '_blank',
+          'noopener,noreferrer'
+        );
+      } finally {
+        globalThis.fetch = originalFetch;
+        openSpy.mockRestore();
+      }
+    });
   });
 });
 });

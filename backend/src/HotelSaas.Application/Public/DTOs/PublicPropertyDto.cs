@@ -15,6 +15,23 @@ public sealed record PublicLandmarkDistanceDto(
 );
 
 /// <summary>
+/// Pre-pagination property type count across all matching properties.
+/// </summary>
+public sealed record PublicPropertyTypeFacetDto(string PropertyType, int Count);
+
+/// <summary>
+/// Pre-pagination tenant brand count across all matching properties.
+/// </summary>
+public sealed record PublicTenantBrandFacetDto(Guid TenantId, string TenantBrandName, string TenantSlug, int BranchCount);
+
+/// <summary>
+/// Global facets computed before server-side pagination slices the result page.
+/// </summary>
+public sealed record PublicPropertyFacetsDto(
+    IReadOnlyList<PublicPropertyTypeFacetDto> PropertyTypes,
+    IReadOnlyList<PublicTenantBrandFacetDto> TenantBrands);
+
+/// <summary>
 /// Public view of an active accommodation property for unauthenticated guest discovery.
 /// </summary>
 public sealed class PublicPropertyDto

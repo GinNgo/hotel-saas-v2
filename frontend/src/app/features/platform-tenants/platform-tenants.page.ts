@@ -26,6 +26,7 @@ import {
   SupportDiagnosticSnapshotDto
 } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
+import { TranslatePipe } from '../../core/i18n';
 
 type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
 
@@ -41,14 +42,15 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
     StatusBadgeComponent,
     EmptyStateComponent,
     BusinessDateTimePipe,
-    VndCurrencyPipe
+    VndCurrencyPipe,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6 max-w-7xl mx-auto pb-12">
       <app-page-header
-        title="Quản trị Thuê bao & Phê duyệt Chi nhánh (Tenants)"
-        subtitle="Giám sát vòng đời doanh nghiệp SaaS, hạn ngạch tài nguyên, duyệt xuất bản khách sạn lên cổng đặt phòng và kiểm tra Support Grants."
+        [title]="'platformTenants.title' | t"
+        [subtitle]="'platformTenants.subtitle' | t"
       >
         <button
           type="button"
@@ -56,23 +58,23 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
         >
           <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
-          <span>Làm mới</span>
+          <span>{{ 'common.refresh' | t }}</span>
         </button>
       </app-page-header>
 
       <!-- KPI Overview -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <app-stat-card title="Tổng số Tenant" [value]="tenants().length" variant="indigo">
+        <app-stat-card [title]="'platformTenants.totalTenants' | t" [value]="tenants().length" variant="indigo">
           <i icon class="pi pi-building text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Tenant hoạt động" [value]="activeCount()" variant="emerald">
+        <app-stat-card [title]="'platformTenants.activeTenants' | t" [value]="activeCount()" variant="emerald">
           <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Chi nhánh chờ duyệt" [value]="pendingPublishCount()" variant="amber">
+        <app-stat-card [title]="'platformTenants.pendingBranches' | t" [value]="pendingPublishCount()" variant="amber">
           <i icon class="pi pi-clock text-lg" aria-hidden="true"></i>
         </app-stat-card>
         <app-stat-card
-          title="Tổng thu SaaS đã nhận"
+          [title]="'platformTenants.totalSaasRevenue' | t"
           [value]="totalSaasCollected() | vndCurrency"
           variant="purple"
         >
@@ -84,15 +86,15 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
           <div class="relative flex-1 max-w-md">
-            <label for="platform-tenant-search" class="sr-only">Tìm kiếm tenant</label>
+            <label for="platform-tenant-search" class="sr-only">{{ 'common.search' | t }}</label>
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" aria-hidden="true"></i>
             <input
               id="platform-tenant-search"
               type="text"
               [ngModel]="searchKeyword()"
               (ngModelChange)="searchKeyword.set($event)"
-              aria-label="Tìm kiếm tenant"
-              placeholder="Tìm theo tên, mã code, thành phố, email..."
+              [attr.aria-label]="'common.search' | t"
+              [placeholder]="'platformTenants.searchPlaceholder' | t"
               class="w-full min-h-11 pl-10 pr-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
             />
           </div>
@@ -100,13 +102,13 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
           <select
             [ngModel]="statusFilter()"
             (ngModelChange)="statusFilter.set($event)"
-            aria-label="Lọc trạng thái tenant"
+            [attr.aria-label]="'platformTenants.filterStatus' | t"
             class="min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
-            <option value="ALL">Tất cả trạng thái</option>
-            <option value="Active">Đang hoạt động (Active)</option>
-            <option value="Suspended">Tạm đình chỉ (Suspended)</option>
-            <option value="PendingApproval">Chờ duyệt</option>
+            <option value="ALL">{{ 'common.all' | t }}</option>
+            <option value="Active">{{ 'common.active' | t }} (Active)</option>
+            <option value="Suspended">{{ 'platformTenants.suspend' | t }} (Suspended)</option>
+            <option value="PendingApproval">{{ 'common.pending' | t }}</option>
           </select>
         </div>
 
@@ -117,7 +119,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             (ngModelChange)="onlyPendingPublish.set($event)"
             class="w-4 h-4 accent-indigo-600 rounded"
           />
-          <span>Chỉ hiện Tenant có chi nhánh chờ duyệt xuất bản</span>
+          <span>{{ 'platformTenants.onlyPendingPublish' | t }}</span>
         </label>
       </div>
 

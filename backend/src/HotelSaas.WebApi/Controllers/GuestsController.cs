@@ -73,9 +73,10 @@ public sealed class GuestsController : ControllerBase
     }
 
     /// <summary>
-    /// Cập nhật ghi chú đặc biệt (sở thích, VIP, blacklist) của khách hàng.
+    /// Cập nhật hồ sơ CRM &amp; ghi chú đặc biệt (CCCD/Passport, quốc tịch, ngày sinh, VIP, blacklist) của khách hàng.
     /// </summary>
     [HttpPut("notes")]
+    [HttpPut("profile")]
     [RequirePermission("GUESTS", 4)]
     [ProducesResponseType(typeof(ApiResponse<bool>), StatusCodes.Status200OK)]
     public async Task<IActionResult> UpdateGuestNotes(
@@ -83,6 +84,6 @@ public sealed class GuestsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(command, cancellationToken);
-        return Ok(ApiResponse.Ok(result, "Cập nhật ghi chú khách hàng thành công."));
+        return Ok(ApiResponse.Ok(result, "Cập nhật hồ sơ khách hàng thành công."));
     }
 }

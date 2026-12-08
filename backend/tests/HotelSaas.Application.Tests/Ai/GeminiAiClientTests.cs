@@ -22,7 +22,7 @@ public sealed class GeminiAiClientTests
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.NotNull(request.RequestUri);
             Assert.Equal(
-                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
                 request.RequestUri.AbsoluteUri);
             Assert.Empty(request.RequestUri.Query);
             Assert.Equal("synthetic-test-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
@@ -34,7 +34,7 @@ public sealed class GeminiAiClientTests
             Assert.Equal("application/json", generation.GetProperty("responseMimeType").GetString());
             Assert.Equal("OBJECT", generation.GetProperty("responseSchema").GetProperty("type").GetString());
             Assert.Equal(0.1, generation.GetProperty("temperature").GetDouble());
-            Assert.Equal(0, generation.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32());
+            Assert.False(generation.TryGetProperty("thinkingConfig", out _));
             Assert.Equal("Extract intent", root.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString());
             Assert.Equal("rooms for 2 guests", root.GetProperty("contents")[0].GetProperty("parts")[0].GetProperty("text").GetString());
             Assert.DoesNotContain("synthetic-test-key", root.GetRawText(), StringComparison.Ordinal);
@@ -59,11 +59,40 @@ public sealed class GeminiAiClientTests
         Assert.True(client.IsAvailable);
         Assert.True(result.Success);
         Assert.Equal(2, result.Value?.Guests);
-        Assert.Equal("gemini-2.5-flash", result.ModelUsed);
+        Assert.Equal("gemini-3.5-flash-lite", result.ModelUsed);
         Assert.Equal(14, result.InputTokens);
         Assert.Equal(5, result.OutputTokens);
         Assert.True(result.DurationMs >= 0);
         Assert.Null(result.ErrorCode);
+    }
+
+    /// <summary>Verifies legacy Gemini 2.5 models retain zero thinkingBudget in generationConfig.</summary>
+    [Fact]
+    public async Task GenerateStructuredJsonAsync_Gemini25ModelIncludesZeroThinkingBudget()
+    {
+        using var httpClient = new HttpClient(new StubHandler(async (request, cancellationToken) =>
+        {
+            Assert.Equal(
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
+                request.RequestUri!.AbsoluteUri);
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
+            var generation = payload.RootElement.GetProperty("generationConfig");
+            Assert.Equal(0, generation.GetProperty("thinkingConfig").GetProperty("thinkingBudget").GetInt32());
+
+            return JsonResponse("""
+                {"candidates":[{"content":{"parts":[{"text":"{\"guests\":2}"}]}}]}
+                """);
+        }));
+        var client = new GeminiAiClient(
+            Options.Create(new GeminiOptions { ApiKey = "synthetic-test-key", Model = "gemini-2.5-flash" }),
+            httpClient);
+        using var schema = JsonDocument.Parse("""{"type":"OBJECT","properties":{"guests":{"type":"INTEGER"}}}""");
+
+        var result = await client.GenerateStructuredJsonAsync<GuestIntent>(
+            new GeminiStructuredRequest("Extract intent", "rooms for 2 guests", schema.RootElement));
+
+        Assert.True(result.Success);
+        Assert.Equal("gemini-2.5-flash", result.ModelUsed);
     }
 
     /// <summary>Verifies the client makes no outgoing request when both runtime key sources are empty.</summary>

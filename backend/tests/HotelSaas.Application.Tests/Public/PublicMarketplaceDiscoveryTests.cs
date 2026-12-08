@@ -1,13 +1,17 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Public.DTOs;
+using HotelSaas.Application.Public.Queries.CalculatePublicQuote;
 using HotelSaas.Application.Public.Queries.GetPublicBrands;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Public.Queries.GetPublicPropertyBySlug;
+using HotelSaas.Application.Quotes.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using HotelSaas.Infrastructure.Persistence;
@@ -17,6 +21,7 @@ using MediatR;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Query;
 
 namespace HotelSaas.Application.Tests.Public;
 
@@ -705,6 +710,485 @@ public sealed class PublicMarketplaceDiscoveryTests
         var brands = await brandsHandler.Handle(new GetPublicBrandsQuery(), CancellationToken.None);
         var singleBrand = Assert.Single(brands);
         Assert.Equal("Khách Sạn Sài Gòn Central Luxury", singleBrand.Name);
+    }
+
+    [Fact]
+    public async Task PricingCalculator_And_CalculatePublicQuote_ReturnAuthoritativeDepositAndCancellationPolicyFields()
+    {
+        var tenantId = Guid.NewGuid();
+        var propertyId = Guid.NewGuid();
+        var roomTypeId = Guid.NewGuid();
+
+        var property = new Property
+        {
+            Id = propertyId,
+            TenantId = tenantId,
+            Name = "Saigon Heritage Boutique",
+            Code = "SHB",
+            Slug = "saigon-heritage-boutique",
+            City = "TP. Hồ Chí Minh",
+            Address = "10 Đồng Khởi, Quận 1",
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            MaxHourlyHours = 8,
+            BufferMinutes = 30,
+            CheckInTime = new TimeOnly(14, 0),
+            CheckOutTime = new TimeOnly(12, 0),
+            AllowHourlyBooking = true,
+            AllowOvernightBooking = true,
+            AllowDailyBooking = true
+        };
+
+        var roomType = new RoomType
+        {
+            Id = roomTypeId,
+            TenantId = tenantId,
+            PropertyId = propertyId,
+            Name = "Deluxe River View",
+            Code = "DLX",
+            BasePrice = 680005m,
+            MaxOccupancy = 2
+        };
+
+        var rate = new RoomTypeRate
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PropertyId = propertyId,
+            RoomTypeId = roomTypeId,
+            FirstHours = 2,
+            FirstHoursPrice = 225005m,
+            AdditionalHourPrice = 50000m,
+            NightlyPrice = 680005m,
+            EffectiveFrom = new DateOnly(2027, 1, 1),
+            EffectiveTo = new DateOnly(2028, 1, 1),
+            IsActive = true
+        };
+
+        var context = new QuoteFakeDbContext(
+            new[] { property },
+            new[] { roomType },
+            new[] { rate });
+
+        var calculator = new PricingCalculator(context);
+        var queryHandler = new CalculatePublicQuoteQueryHandler(context, calculator);
+
+        // 1. Hourly stay: 2h free cancellation window, 30% deposit & late fee
+        var hourlyStartUtc = new DateTime(2027, 6, 10, 3, 0, 0, DateTimeKind.Utc); // 10:00 ICT
+        var hourlyEndUtc = new DateTime(2027, 6, 10, 6, 0, 0, DateTimeKind.Utc);   // 13:00 ICT (2h + 1h extra = 275,005 VND)
+        var hourlyQuote = await calculator.CalculateAsync(
+            property,
+            roomType,
+            RentalType.Hourly,
+            hourlyStartUtc,
+            hourlyEndUtc,
+            checkInDate: null,
+            checkOutDate: null,
+            CancellationToken.None);
+
+        Assert.Equal(275005m, hourlyQuote.TotalAmount);
+        Assert.Equal(Math.Round(275005m * 0.30m, 0, MidpointRounding.AwayFromZero), hourlyQuote.DepositRequired);
+        Assert.Equal(82502m, hourlyQuote.DepositRequired);
+        Assert.Equal(30m, hourlyQuote.DepositRatePercent);
+        Assert.Equal(2, hourlyQuote.FreeCancellationHoursBeforeCheckIn);
+        Assert.Equal(30m, hourlyQuote.LateCancellationFeePercent);
+
+        // 2. Overnight stay: 24h free cancellation window, 30% deposit & late fee
+        var overnightStartUtc = new DateTime(2027, 6, 10, 7, 0, 0, DateTimeKind.Utc); // 14:00 ICT
+        var overnightEndUtc = new DateTime(2027, 6, 11, 5, 0, 0, DateTimeKind.Utc);   // 12:00 ICT
+        var checkIn = new DateOnly(2027, 6, 10);
+        var checkOut = new DateOnly(2027, 6, 11);
+
+        var overnightQuote = await queryHandler.Handle(
+            new CalculatePublicQuoteQuery(
+                property.Slug,
+                roomTypeId,
+                RentalType.Overnight,
+                overnightStartUtc,
+                overnightEndUtc,
+                checkIn,
+                checkOut),
+            CancellationToken.None);
+
+        Assert.Equal(680005m, overnightQuote.TotalAmount);
+        Assert.Equal(Math.Round(680005m * 0.30m, 0, MidpointRounding.AwayFromZero), overnightQuote.DepositRequired);
+        Assert.Equal(204002m, overnightQuote.DepositRequired);
+        Assert.Equal(30m, overnightQuote.DepositRatePercent);
+        Assert.Equal(24, overnightQuote.FreeCancellationHoursBeforeCheckIn);
+        Assert.Equal(30m, overnightQuote.LateCancellationFeePercent);
+
+        // 3. Daily stay: 24h free cancellation window, 30% deposit & late fee
+        var dailyEndUtc = new DateTime(2027, 6, 12, 5, 0, 0, DateTimeKind.Utc); // 2 nights = 1,360,010 VND
+        var dailyQuote = await calculator.CalculateAsync(
+            property,
+            roomType,
+            RentalType.Daily,
+            overnightStartUtc,
+            dailyEndUtc,
+            checkIn,
+            new DateOnly(2027, 6, 12),
+            CancellationToken.None);
+
+        Assert.Equal(1360010m, dailyQuote.TotalAmount);
+        Assert.Equal(Math.Round(1360010m * 0.30m, 0, MidpointRounding.AwayFromZero), dailyQuote.DepositRequired);
+        Assert.Equal(408003m, dailyQuote.DepositRequired);
+        Assert.Equal(30m, dailyQuote.DepositRatePercent);
+        Assert.Equal(24, dailyQuote.FreeCancellationHoursBeforeCheckIn);
+        Assert.Equal(30m, dailyQuote.LateCancellationFeePercent);
+    }
+
+    private sealed class QuoteFakeDbContext : IApplicationDbContext
+    {
+        public QuoteFakeDbContext(
+            IEnumerable<Property> properties,
+            IEnumerable<RoomType> roomTypes,
+            IEnumerable<RoomTypeRate> rates)
+        {
+            Properties = new QuoteAsyncDbSet<Property>(properties);
+            RoomTypes = new QuoteAsyncDbSet<RoomType>(roomTypes);
+            RoomTypeRates = new QuoteAsyncDbSet<RoomTypeRate>(rates);
+            PropertySurchargePolicies = new QuoteAsyncDbSet<PropertySurchargePolicy>(Array.Empty<PropertySurchargePolicy>());
+            Promotions = new QuoteAsyncDbSet<Promotion>(Array.Empty<Promotion>());
+        }
+
+        public DbSet<Property> Properties { get; }
+        public DbSet<RoomType> RoomTypes { get; }
+        public DbSet<RoomTypeRate> RoomTypeRates { get; }
+        public DbSet<PropertySurchargePolicy> PropertySurchargePolicies { get; }
+        public DbSet<Promotion> Promotions { get; }
+
+        public DbSet<User> Users => throw new NotImplementedException();
+        public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();
+        public DbSet<Tenant> Tenants => throw new NotImplementedException();
+        public DbSet<AccessRole> AccessRoles => throw new NotImplementedException();
+        public DbSet<PermissionFunction> PermissionFunctions => throw new NotImplementedException();
+        public DbSet<RolePermission> RolePermissions => throw new NotImplementedException();
+        public DbSet<TenantStaff> TenantStaffMembers => throw new NotImplementedException();
+        public DbSet<Room> Rooms => throw new NotImplementedException();
+        public DbSet<Reservation> Reservations => throw new NotImplementedException();
+        public DbSet<Payment> Payments => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
+        public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
+        public DbSet<RoomTypeRateAudit> RoomTypeRateAudits => throw new NotImplementedException();
+        public DbSet<GuestReview> GuestReviews => throw new NotImplementedException();
+        public DbSet<Invoice> Invoices => throw new NotImplementedException();
+        public DbSet<InvoiceItem> InvoiceItems => throw new NotImplementedException();
+        public DbSet<GuestLoyaltyMembership> GuestLoyaltyMemberships => throw new NotImplementedException();
+        public DbSet<LoyaltyPointTransaction> LoyaltyPointTransactions => throw new NotImplementedException();
+        public DbSet<TenantContract> TenantContracts => throw new NotImplementedException();
+        public DbSet<PrintTemplateConfig> PrintTemplateConfigs => throw new NotImplementedException();
+        public DbSet<SocialIdentity> SocialIdentities => throw new NotImplementedException();
+        public DbSet<AiUsageLog> AiUsageLogs => throw new NotImplementedException();
+
+        public Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task LockUserRowAsync(Guid userId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task LockRoomTypeRowAsync(Guid roomTypeId, Guid tenantId, Guid propertyId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task LockRoomRowAsync(Guid roomId, Guid tenantId, Guid propertyId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task LockReservationRowAsync(Guid reservationId, Guid tenantId, Guid propertyId, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task LockIdempotencyKeyAsync(Guid propertyId, string idempotencyKey, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<int> UpdateRoomStatusAtomicAsync(Guid roomId, Guid tenantId, Guid propertyId, RoomStatus expectedOldStatus, RoomStatus newStatus, DateTime updatedAtUtc, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+    }
+
+    private sealed class QuoteAsyncDbSet<T> : DbSet<T>, IOrderedQueryable<T>, IAsyncEnumerable<T> where T : class
+    {
+        private readonly IQueryable<T> _source;
+        private readonly QuoteAsyncQueryProvider<T> _provider;
+
+        public QuoteAsyncDbSet(IEnumerable<T> data)
+        {
+            _source = data.AsQueryable();
+            _provider = new QuoteAsyncQueryProvider<T>(_source);
+        }
+
+        public override Microsoft.EntityFrameworkCore.Metadata.IEntityType EntityType => throw new NotImplementedException();
+
+        Type IQueryable.ElementType => typeof(T);
+        Expression IQueryable.Expression => _source.Expression;
+        IQueryProvider IQueryable.Provider => _provider;
+
+        IEnumerator<T> IEnumerable<T>.GetEnumerator() => _source.GetEnumerator();
+        IEnumerator IEnumerable.GetEnumerator() => _source.GetEnumerator();
+
+        public override IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default) =>
+            new GetPublicPropertiesSyntheticTests.TestAsyncEnumerator<T>(_source.GetEnumerator());
+    }
+
+    private sealed class QuoteAsyncQueryProvider<TEntity> : IAsyncQueryProvider where TEntity : class
+    {
+        private readonly IQueryable<TEntity> _source;
+
+        public QuoteAsyncQueryProvider(IQueryable<TEntity> source)
+        {
+            _source = source;
+        }
+
+        public IQueryable CreateQuery(Expression expression)
+        {
+            var elementType = expression.Type.GetGenericArguments().First();
+            return (IQueryable)Activator.CreateInstance(
+                typeof(QuoteAsyncQueryable<>).MakeGenericType(elementType),
+                expression, this)!;
+        }
+
+        public IQueryable<TElement> CreateQuery<TElement>(Expression expression) =>
+            new QuoteAsyncQueryable<TElement>(expression, this);
+
+        public object? Execute(Expression expression) =>
+            _source.Provider.Execute(QuoteEfExpressionRewriter.StripEfMethods(expression, _source));
+
+        public TResult Execute<TResult>(Expression expression) =>
+            _source.Provider.Execute<TResult>(QuoteEfExpressionRewriter.StripEfMethods(expression, _source));
+
+        public TResult ExecuteAsync<TResult>(Expression expression, CancellationToken cancellationToken = default)
+        {
+            var rewritten = QuoteEfExpressionRewriter.StripEfMethods(expression, _source);
+            if (typeof(TResult).IsGenericType && typeof(TResult).GetGenericTypeDefinition() == typeof(Task<>))
+            {
+                var resultType = typeof(TResult).GetGenericArguments()[0];
+                var result = _source.Provider.Execute(rewritten);
+                return (TResult)typeof(Task).GetMethod(nameof(Task.FromResult))!
+                    .MakeGenericMethod(resultType)
+                    .Invoke(null, new[] { result })!;
+            }
+
+            return _source.Provider.Execute<TResult>(rewritten);
+        }
+    }
+
+    private sealed class QuoteAsyncQueryable<TElement> : IOrderedQueryable<TElement>, IAsyncEnumerable<TElement>
+    {
+        private readonly Expression _expression;
+        private readonly IAsyncQueryProvider _provider;
+
+        public QuoteAsyncQueryable(Expression expression, IAsyncQueryProvider provider)
+        {
+            _expression = expression;
+            _provider = provider;
+        }
+
+        Type IQueryable.ElementType => typeof(TElement);
+        Expression IQueryable.Expression => _expression;
+        IQueryProvider IQueryable.Provider => _provider;
+
+        public IEnumerator<TElement> GetEnumerator() =>
+            _provider.Execute<IEnumerable<TElement>>(_expression).GetEnumerator();
+
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public IAsyncEnumerator<TElement> GetAsyncEnumerator(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new GetPublicPropertiesSyntheticTests.TestAsyncEnumerator<TElement>(GetEnumerator());
+        }
+    }
+
+    [Fact]
+    public async Task GetProperties_PagedResponse_EmitsGlobalPropertyTypeAndBrandFacetsHeaderBeforeSlicing()
+    {
+        var brandA = new Tenant { Id = Guid.NewGuid(), Name = "Grand Hotel Group", Slug = "grand-hotel", Status = TenantStatus.Active };
+        var brandB = new Tenant { Id = Guid.NewGuid(), Name = "Luxe Resort Collection", Slug = "luxe-resort", Status = TenantStatus.Active };
+
+        var props = new[]
+        {
+            new Property
+            {
+                Id = Guid.NewGuid(), TenantId = brandA.Id, Name = "Alpha Hotel", Code = "ALP-HTL", Slug = "alpha-hotel",
+                Address = "10 Lê Lợi, TP. Hồ Chí Minh", City = "TP. Hồ Chí Minh",
+                PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true,
+                AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
+            },
+            new Property
+            {
+                Id = Guid.NewGuid(), TenantId = brandB.Id, Name = "Beta Resort", Code = "BET-RST", Slug = "beta-resort",
+                Address = "20 Trần Phú, Nha Trang, Khánh Hòa", City = "Nha Trang",
+                PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, IsPublished = true,
+                AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
+            },
+            new Property
+            {
+                Id = Guid.NewGuid(), TenantId = brandB.Id, Name = "Gamma Homestay", Code = "GAM-HMS", Slug = "gamma-homestay",
+                Address = "30 Phan Chu Trinh, Đà Lạt, Lâm Đồng", City = "Đà Lạt",
+                PropertyType = PropertyType.Homestay, Status = PropertyStatus.Active, IsPublished = true,
+                AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
+            }
+        };
+
+        var db = new MarketplaceFakeDbContext(props, tenants: new[] { brandA, brandB });
+        var handler = new GetPublicPropertiesQueryHandler(db, LocationService);
+        var pagedResult = await handler.Handle(new GetPublicPropertiesQuery(Page: 1, PageSize: 1, OnlyPublished: true), CancellationToken.None);
+
+        var paged = Assert.IsType<PagedPropertyList>(pagedResult);
+        Assert.Single(paged);
+        Assert.Equal(3, paged.TotalCount);
+        Assert.NotNull(paged.Facets);
+        Assert.Equal(3, paged.Facets!.PropertyTypes.Count);
+        Assert.Contains(paged.Facets.PropertyTypes, f => f.PropertyType == "Homestay" && f.Count == 1);
+        Assert.Contains(paged.Facets.PropertyTypes, f => f.PropertyType == "Resort" && f.Count == 1);
+        Assert.Contains(paged.Facets.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 1);
+        Assert.Contains(paged.Facets.TenantBrands, b => b.TenantId == brandB.Id && b.BranchCount == 2);
+        Assert.Contains(paged.Facets.TenantBrands, b => b.TenantId == brandA.Id && b.BranchCount == 1);
+
+        var controller = new PublicController(new FacetReturningSender(paged))
+        {
+            ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
+        };
+        var actionResult = await controller.GetProperties(page: 1, pageSize: 1, onlyPublished: true, cancellationToken: CancellationToken.None);
+        Assert.IsType<OkObjectResult>(actionResult);
+        Assert.Equal("3", controller.HttpContext.Response.Headers["X-Total-Count"].ToString());
+        var facetsHeader = controller.HttpContext.Response.Headers["X-Property-Facets"].ToString();
+        Assert.False(string.IsNullOrWhiteSpace(facetsHeader));
+
+        var decodedJson = System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(facetsHeader));
+        Assert.Contains("\"propertyTypes\"", decodedJson);
+        Assert.Contains("\"tenantBrands\"", decodedJson);
+    }
+
+    [Fact]
+    public async Task GetProperties_PagedResponse_ComputesDisjunctiveFacets_AndExcludesSyntheticK6FixturesFromBrandFacets()
+    {
+        var brandA = new Tenant { Id = Guid.NewGuid(), Name = "Grand Hotel Group", Slug = "grand-hotel", Status = TenantStatus.Active };
+        var brandB = new Tenant { Id = Guid.NewGuid(), Name = "Luxe Resort Collection", Slug = "luxe-resort", Status = TenantStatus.Active };
+        var k6Tenant = new Tenant { Id = Guid.NewGuid(), Name = "K6 LoadTest Chain 999", Slug = "k6-loadtest-chain-999", Status = TenantStatus.Active };
+
+        static Property MakeProp(Guid tenantId, string name, string code, string slug, PropertyType type) => new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = name,
+            Code = code,
+            Slug = slug,
+            Address = "10 Lê Lợi, TP. Hồ Chí Minh",
+            City = "TP. Hồ Chí Minh",
+            PropertyType = type,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true,
+            CheckInTime = new TimeOnly(14, 0),
+            CheckOutTime = new TimeOnly(12, 0),
+            MaxHourlyHours = 6
+        };
+
+        var props = new[]
+        {
+            MakeProp(brandA.Id, "Grand Alpha Hotel", "GAH", "grand-alpha-hotel", PropertyType.Hotel),
+            MakeProp(brandA.Id, "Grand Beta Villa", "GBV", "grand-beta-villa", PropertyType.Villa),
+            MakeProp(brandB.Id, "Luxe One Hotel", "LOH", "luxe-one-hotel", PropertyType.Hotel),
+            MakeProp(brandB.Id, "Luxe Two Hotel", "LTH", "luxe-two-hotel", PropertyType.Hotel),
+            MakeProp(brandB.Id, "Luxe Coast Resort", "LCR", "luxe-coast-resort", PropertyType.Resort),
+            MakeProp(k6Tenant.Id, "K6 LoadTest Hotel 999", "K6H", "k6-loadtest-hotel-999", PropertyType.Hotel)
+        };
+
+        var db = new MarketplaceFakeDbContext(props, tenants: new[] { brandA, brandB, k6Tenant });
+        var handler = new GetPublicPropertiesQueryHandler(db, LocationService);
+
+        // 1. Filtering by TenantSlug keeps disjunctive TenantBrands (both real brands, never synthetic k6)
+        //    and narrows PropertyTypes to types operated by the selected brand.
+        var byBrandResult = await handler.Handle(
+            new GetPublicPropertiesQuery(TenantSlug: "grand-hotel", Page: 1, PageSize: 10, OnlyPublished: true),
+            CancellationToken.None);
+        var byBrandPaged = Assert.IsType<PagedPropertyList>(byBrandResult);
+        Assert.Equal(2, byBrandPaged.TotalCount);
+        Assert.Equal(2, byBrandPaged.Count);
+        Assert.NotNull(byBrandPaged.Facets);
+        Assert.Equal(2, byBrandPaged.Facets!.PropertyTypes.Count);
+        Assert.Contains(byBrandPaged.Facets.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 1);
+        Assert.Contains(byBrandPaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        Assert.Equal(2, byBrandPaged.Facets.TenantBrands.Count);
+        Assert.Contains(byBrandPaged.Facets.TenantBrands, b => b.TenantId == brandB.Id && b.BranchCount == 3);
+        Assert.Contains(byBrandPaged.Facets.TenantBrands, b => b.TenantId == brandA.Id && b.BranchCount == 2);
+        Assert.DoesNotContain(byBrandPaged.Facets.TenantBrands, b => b.TenantId == k6Tenant.Id);
+
+        // 2. Filtering by PropertyTypes keeps disjunctive PropertyTypes (Hotel, Villa, Resort)
+        //    and narrows TenantBrands to brands having Hotel properties (excluding k6).
+        var byTypeResult = await handler.Handle(
+            new GetPublicPropertiesQuery(PropertyTypes: new[] { PropertyType.Hotel }, Page: 1, PageSize: 10, OnlyPublished: true),
+            CancellationToken.None);
+        var byTypePaged = Assert.IsType<PagedPropertyList>(byTypeResult);
+        Assert.Equal(3, byTypePaged.TotalCount);
+        Assert.NotNull(byTypePaged.Facets);
+        Assert.Equal(3, byTypePaged.Facets!.PropertyTypes.Count);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 3);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        Assert.Contains(byTypePaged.Facets.PropertyTypes, f => f.PropertyType == "Resort" && f.Count == 1);
+        Assert.Equal(2, byTypePaged.Facets.TenantBrands.Count);
+        Assert.Contains(byTypePaged.Facets.TenantBrands, b => b.TenantId == brandB.Id && b.BranchCount == 2);
+        Assert.Contains(byTypePaged.Facets.TenantBrands, b => b.TenantId == brandA.Id && b.BranchCount == 1);
+        Assert.DoesNotContain(byTypePaged.Facets.TenantBrands, b => b.TenantId == k6Tenant.Id);
+
+        // 3. Incompatible TenantSlug + PropertyTypes returns empty page with TotalCount == 0,
+        //    yet still returns non-empty disjunctive facets for both dimensions.
+        var emptyComboResult = await handler.Handle(
+            new GetPublicPropertiesQuery(
+                TenantSlug: "grand-hotel",
+                PropertyTypes: new[] { PropertyType.Resort },
+                Page: 1,
+                PageSize: 10,
+                OnlyPublished: true),
+            CancellationToken.None);
+        var emptyComboPaged = Assert.IsType<PagedPropertyList>(emptyComboResult);
+        Assert.Empty(emptyComboPaged);
+        Assert.Equal(0, emptyComboPaged.TotalCount);
+        Assert.NotNull(emptyComboPaged.Facets);
+        Assert.Contains(emptyComboPaged.Facets!.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 1);
+        Assert.Contains(emptyComboPaged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 1);
+        var resortBrand = Assert.Single(emptyComboPaged.Facets.TenantBrands);
+        Assert.Equal(brandB.Id, resortBrand.TenantId);
+        Assert.Equal(1, resortBrand.BranchCount);
+    }
+
+    private sealed class FacetReturningSender : ISender
+    {
+        private readonly object _response;
+        public FacetReturningSender(object response) => _response = response;
+        public Task<TResponse> Send<TResponse>(IRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            Task.FromResult((TResponse)_response);
+        public Task Send<TRequest>(TRequest request, CancellationToken cancellationToken = default) where TRequest : IRequest =>
+            Task.CompletedTask;
+        public Task<object?> Send(object request, CancellationToken cancellationToken = default) =>
+            Task.FromResult<object?>(_response);
+        public IAsyncEnumerable<TResponse> CreateStream<TResponse>(IStreamRequest<TResponse> request, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+        public IAsyncEnumerable<object?> CreateStream(object request, CancellationToken cancellationToken = default) =>
+            throw new NotImplementedException();
+    }
+
+    private sealed class QuoteEfExpressionRewriter : ExpressionVisitor
+    {
+        private readonly IQueryable _rootQueryable;
+
+        private QuoteEfExpressionRewriter(IQueryable rootQueryable)
+        {
+            _rootQueryable = rootQueryable;
+        }
+
+        public static Expression StripEfMethods(Expression expression, IQueryable rootQueryable) =>
+            new QuoteEfExpressionRewriter(rootQueryable).Visit(expression);
+
+        protected override Expression VisitMethodCall(MethodCallExpression node)
+        {
+            if (node.Method.Name is "IgnoreQueryFilters" or "AsNoTracking")
+            {
+                return Visit(node.Arguments[0]);
+            }
+
+            return base.VisitMethodCall(node);
+        }
+
+        protected override Expression VisitConstant(ConstantExpression node)
+        {
+            if (node.Value != null && node.Value.GetType().IsGenericType)
+            {
+                var genDef = node.Value.GetType().GetGenericTypeDefinition();
+                if (genDef == typeof(QuoteAsyncDbSet<>) || genDef == typeof(QuoteAsyncQueryable<>))
+                {
+                    return _rootQueryable.Expression;
+                }
+            }
+
+            return base.VisitConstant(node);
+        }
     }
 }
 

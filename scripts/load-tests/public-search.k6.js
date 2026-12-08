@@ -6,6 +6,7 @@
  * standardized Vietnamese provinces:
  *   - GET /api/locations/provinces          (province picker, no rate limit)
  *   - GET /api/public/properties?...        (search, "public-api" rate limit)
+ *   - POST /api/ai/smart-search             (optional, "ai-chat" rate limit)
  *
  * Rate limiting:
  *   /api/public/* is protected by the "public-api" fixed-window policy
@@ -22,12 +23,19 @@
  *   - stress : ramp to 100 VUs over 1m, hold 3m, ramp down 1m
  *
  * Optional env:
- *   BASE_URL     (default http://localhost:5000)
+ *   BASE_URL     (default https://luxustay.duckdns.org)
  *   PAGE_SIZE    (default 12, matches the B2C explore grid)
  *   THINK_TIME_S (default 1, seconds between guest actions)
+ *   AI_SMART_SEARCH (default false; when true, each VU calls AI search once)
+ *   ALLOW_REMOTE_LOAD_TEST (must be true for remote HTTPS load/stress tiers)
+ *
+ * AI note: smart-search may call the configured AI provider. It is opt-in and
+ * limited to one request per VU so load/stress runs do not call it every loop.
+ * The endpoint has its own rate limit; HTTP 429 is measured separately.
  *
  * Run:
- *   k6 run -e BASE_URL=http://127.0.0.1:5055 -e TEST_TIER=smoke \
+ *   k6 run -e TEST_TIER=smoke scripts/load-tests/public-search.k6.js
+ *   k6 run -e TEST_TIER=load -e ALLOW_REMOTE_LOAD_TEST=true \
  *          scripts/load-tests/public-search.k6.js
  * ============================================================================
  */
@@ -37,10 +45,18 @@ import { check, group, sleep } from 'k6';
 import { Counter, Rate, Trend } from 'k6/metrics';
 
 const TEST_TIER = (__ENV.TEST_TIER || __ENV.PROFILE || 'smoke').trim().toLowerCase();
-const BASE_URL = (__ENV.BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
+const BASE_URL = (__ENV.BASE_URL || 'https://luxustay.duckdns.org').replace(/\/+$/, '');
 const PAGE_SIZE = Math.max(1, parseInt(__ENV.PAGE_SIZE || '12', 10) || 12);
 const THINK_TIME_S = Math.max(0, parseFloat(__ENV.THINK_TIME_S || '1') || 0);
+const AI_SMART_SEARCH = (__ENV.AI_SMART_SEARCH || 'false').trim().toLowerCase() === 'true';
+const ALLOW_REMOTE_LOAD_TEST = (__ENV.ALLOW_REMOTE_LOAD_TEST || 'false').trim().toLowerCase() === 'true';
 const EXPECTED_PROVINCE_COUNT = 34;
+
+if (/^https:\/\//i.test(BASE_URL) && TEST_TIER !== 'smoke' && !ALLOW_REMOTE_LOAD_TEST) {
+  throw new Error(
+    'Remote HTTPS load/stress is disabled by default. Set ALLOW_REMOTE_LOAD_TEST=true to confirm.'
+  );
+}
 
 function buildScenario(tier) {
   switch (tier) {
@@ -92,6 +108,9 @@ const searchDuration = new Trend('public_search_duration_ms', true);
 const searchRateLimited = new Rate('public_search_rate_limited');
 const searchServerErrors = new Counter('public_search_server_errors_total');
 const searchResultCount = new Trend('public_search_result_count');
+const aiSearchDuration = new Trend('ai_smart_search_duration_ms', true);
+const aiSearchRateLimited = new Rate('ai_smart_search_rate_limited');
+const aiSearchServerErrors = new Counter('ai_smart_search_server_errors_total');
 
 export const options = {
   scenarios: buildScenario(TEST_TIER),
@@ -178,6 +197,20 @@ function buildSearchQuery(provinceCode) {
   return params.join('&');
 }
 
+function searchWithNaturalLanguage(correlationId) {
+  return http.post(
+    `${BASE_URL}/api/ai/smart-search`,
+    JSON.stringify({ query: 'Khách sạn ở Đà Nẵng cho 2 người, giá dưới 2 triệu' }),
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Correlation-Id': correlationId,
+      },
+      tags: { endpoint: 'ai_smart_search' },
+    }
+  );
+}
+
 export default function (data) {
   const correlationId = `k6-pub-${__VU}-${__ITER}-${Date.now()}`;
 
@@ -231,9 +264,56 @@ export default function (data) {
       'search status is 200': (r) => r.status === 200,
       'search returns a property list': () => Array.isArray(list),
       'search respects pageSize': () => Array.isArray(list) && list.length <= PAGE_SIZE,
-      'search exposes X-Total-Count': (r) => r.headers['X-Total-Count'] !== undefined,
+      'search exposes X-Total-Count': (r) => r.headers['X-Total-Count'] !== undefined || r.headers['x-total-count'] !== undefined,
     });
   });
+
+  sleep(THINK_TIME_S);
+
+  // Keep AI calls bounded: at most one optional smart-search request per VU.
+  if (AI_SMART_SEARCH && __ITER === 0) {
+    group('search properties with natural language', function () {
+      const res = searchWithNaturalLanguage(`${correlationId}-ai`);
+      const rateLimited = res.status === 429;
+      aiSearchRateLimited.add(rateLimited);
+
+      if (res.status >= 500) {
+        aiSearchServerErrors.add(1);
+      }
+
+      if (rateLimited) {
+        check(res, {
+          'AI rate limit returns ERR_RATE_LIMITED': (r) => {
+            try {
+              return r.json('errorCode') === 'ERR_RATE_LIMITED';
+            } catch (_) {
+              return false;
+            }
+          },
+        });
+        return;
+      }
+
+      aiSearchDuration.add(res.timings.duration);
+      let properties = null;
+      let totalResults = null;
+      if (res.status === 200) {
+        try {
+          properties = res.json('properties');
+          totalResults = res.json('totalResults');
+        } catch (_) {
+          // The checks below report a malformed or non-JSON response.
+        }
+      }
+
+      check(res, {
+        'AI smart-search status is 200': (r) => r.status === 200,
+        'AI smart-search returns a property list': () => Array.isArray(properties),
+        'AI smart-search result count matches properties': () =>
+          Array.isArray(properties) && totalResults === properties.length,
+      });
+    });
+  }
 
   sleep(THINK_TIME_S);
 }

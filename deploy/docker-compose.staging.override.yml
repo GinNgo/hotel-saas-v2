@@ -21,7 +21,7 @@ services:
       - Smtp__SenderName=${SMTP_SENDER_NAME:-LuxeStay Hospitality Group}
       - Metrics__ApiKey=${METRICS_API_KEY:-}
       - Gemini__ApiKey=${GEMINI_API_KEY:-}
-      - Gemini__Model=${GEMINI_MODEL:-gemini-2.5-flash}
+      - Gemini__Model=${GEMINI_MODEL:-gemini-3.5-flash-lite}
       - Observability__LokiUrl=${OBSERVABILITY_LOKI_URL:-http://hotelsaas-loki:3100}
       - Observability__PrometheusUrl=${OBSERVABILITY_PROMETHEUS_URL:-http://hotelsaas-prometheus:9090}
       - Observability__GrafanaUrl=${OBSERVABILITY_GRAFANA_URL:-http://hotelsaas-grafana:3000}

@@ -29,6 +29,7 @@ import {
   VndCurrencyPipe
 } from '../../shared';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
+import { TranslatePipe } from '../../core/i18n';
 
 interface RoomTypeWithProperty extends RoomTypeDto {
   propertyId?: string;
@@ -62,35 +63,38 @@ interface PresetRoomImage {
     EmptyStateComponent,
     LoadingSpinnerComponent,
     ContextSelectorDialogComponent,
-    VndCurrencyPipe
+    VndCurrencyPipe,
+    TranslatePipe
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- 1. PAGE HEADER -->
       <app-page-header
-        title="Danh mục Loại phòng (Room Types)"
-        subtitle="Thiết lập các hạng phòng tiêu chuẩn của chi nhánh, giá cơ bản, sức chứa tối đa, cấu hình giường và diện tích."
+        [title]="'roomTypes.title' | t"
+        [subtitle]="'roomTypes.subtitle' | t"
       >
         <div class="flex items-center gap-2.5 flex-wrap">
           <!-- View Mode Switcher -->
-          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <div role="group" [attr.aria-label]="'roomTypes.viewModeAria' | t" class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               (click)="viewMode.set('grid')"
+              [attr.aria-pressed]="viewMode() === 'grid'"
               [ngClass]="viewMode() === 'grid' ? 'bg-white shadow-2xs text-slate-900 font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-th-large text-xs"></i>
-              <span>Thẻ hạng phòng</span>
+              <span>{{ 'roomTypes.viewMode.grid' | t }}</span>
             </button>
             <button
               type="button"
               (click)="viewMode.set('table')"
+              [attr.aria-pressed]="viewMode() === 'table'"
               [ngClass]="viewMode() === 'table' ? 'bg-white shadow-2xs text-slate-900 font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-list text-xs"></i>
-              <span>Bảng chi tiết</span>
+              <span>{{ 'roomTypes.viewMode.table' | t }}</span>
             </button>
           </div>
 
@@ -99,17 +103,17 @@ interface PresetRoomImage {
             class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs sm:text-sm shadow-2xs transition-colors"
           >
             <i class="pi pi-dollar text-xs text-emerald-600"></i>
-            <span>Bảng giá theo giờ/đêm</span>
+            <span>{{ 'roomTypes.ratesLink' | t }}</span>
           </a>
 
           @if (canCreate()) {
             <button
               type="button"
               (click)="openCreateModal()"
-              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
             >
               <i class="pi pi-plus text-xs"></i>
-              <span>Thêm loại phòng</span>
+              <span>{{ 'roomTypes.addButton' | t }}</span>
             </button>
           }
         </div>
@@ -121,9 +125,9 @@ interface PresetRoomImage {
           <div class="flex items-start gap-2.5 text-xs text-indigo-950">
             <i class="pi pi-building text-indigo-600 text-base mt-0.5 shrink-0"></i>
             <div>
-              <div class="font-bold">Đang xem chế độ Toàn chuỗi (HQ)</div>
+              <div class="font-bold">{{ 'roomTypes.hqBanner.title' | t }}</div>
               <p class="text-indigo-800/90 mt-0.5">
-                Danh mục hiển thị các hạng phòng trên toàn hệ thống kèm nhãn chi nhánh. Vui lòng chọn chi nhánh trước khi tạo mới hạng phòng.
+                {{ 'roomTypes.hqBanner.description' | t }}
               </p>
             </div>
           </div>
@@ -133,7 +137,7 @@ interface PresetRoomImage {
             class="min-h-11 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer shrink-0 inline-flex items-center gap-1.5"
           >
             <i class="pi pi-building text-xs"></i>
-            <span>Chọn chi nhánh làm việc</span>
+            <span>{{ 'roomTypes.hqBanner.selectBranch' | t }}</span>
           </button>
         </div>
       }
@@ -141,17 +145,17 @@ interface PresetRoomImage {
       <!-- 2. KPI SUMMARY STRIP -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <app-stat-card
-          title="Tổng hạng phòng"
+          [title]="'roomTypes.kpi.totalTypes' | t"
           [value]="roomTypes().length"
-          subtitle="Danh mục đang hoạt động"
+          [subtitle]="'roomTypes.kpi.totalTypesSub' | t"
           variant="emerald"
         >
           <i icon class="pi pi-tags text-lg"></i>
         </app-stat-card>
         <app-stat-card
-          title="Tổng số phòng vật lý"
+          [title]="'roomTypes.kpi.totalRooms' | t"
           [value]="totalPhysicalRooms()"
-          subtitle="Đã gán vào các hạng phòng"
+          [subtitle]="'roomTypes.kpi.totalRoomsSub' | t"
           variant="indigo"
         >
           <i icon class="pi pi-building text-lg"></i>
@@ -177,14 +181,16 @@ interface PresetRoomImage {
       <!-- 3. SEARCH & FILTER BAR -->
       <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div class="relative flex-1 max-w-md">
-          <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
+          <label for="room-type-search" class="sr-only">Tìm theo tên hoặc mã hạng phòng</label>
           <input
+            id="room-type-search"
             type="text"
             [ngModel]="searchQuery()"
             (ngModelChange)="searchQuery.set($event)"
             (keyup.enter)="loadRoomTypes()"
             placeholder="Tìm theo tên hoặc mã hạng phòng (VD: DLX, Deluxe, Suite...)"
-            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 transition-all"
+            class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition-all"
           />
         </div>
 
@@ -238,7 +244,7 @@ interface PresetRoomImage {
               <button
                 type="button"
                 (click)="openCreateModal()"
-                class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs shadow-sm transition-colors cursor-pointer"
+                class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs shadow-sm transition-colors cursor-pointer"
               >
                 <i class="pi pi-plus text-xs"></i>
                 <span>Tạo loại phòng đầu tiên</span>
@@ -270,7 +276,7 @@ interface PresetRoomImage {
                     <span class="px-2.5 py-1 rounded-lg bg-slate-900/85 backdrop-blur-xs text-white font-mono font-bold text-xs border border-white/15">
                       {{ rt.code }}
                     </span>
-                    <span class="px-2.5 py-1 rounded-lg bg-emerald-600/90 backdrop-blur-xs text-white font-bold text-xs shadow-xs">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-800/90 backdrop-blur-xs text-white font-bold text-xs shadow-xs">
                       {{ rt.roomCount }} phòng
                     </span>
                     @if (!authService.activePropertyId() && getPropertyName(rt); as propName) {
@@ -472,7 +478,7 @@ interface PresetRoomImage {
                     </td>
                     <td class="py-3.5 px-4 text-slate-700">
                       <div class="font-medium">{{ rt.bedType || '1 Giường Đôi King' }}</div>
-                      <div class="text-[11px] text-slate-400 font-mono tabular-nums">{{ rt.squareMeters || 28 }} m²</div>
+                      <div class="text-[11px] text-slate-600 font-mono tabular-nums">{{ rt.squareMeters || 28 }} m²</div>
                     </td>
                     <td class="py-3.5 px-4 text-center font-mono font-semibold text-slate-800 tabular-nums">
                       {{ rt.maxOccupancy }} người
@@ -562,27 +568,29 @@ interface PresetRoomImage {
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <!-- Mã hạng phòng -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-type-code" class="block text-xs font-bold text-slate-700">
                   Mã hạng phòng <span class="text-rose-500">*</span>
                 </label>
                 <input
+                  id="room-type-code"
                   type="text"
                   formControlName="code"
                   placeholder="VD: DLX, SUP, STD"
-                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono uppercase focus:border-emerald-600 focus:outline-hidden bg-white"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono uppercase focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
               </div>
 
               <!-- Tên hạng phòng -->
               <div class="sm:col-span-2 space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-type-name" class="block text-xs font-bold text-slate-700">
                   Tên hạng phòng <span class="text-rose-500">*</span>
                 </label>
                 <input
+                  id="room-type-name"
                   type="text"
                   formControlName="name"
                   placeholder="VD: Deluxe Double Hướng Biển"
-                  class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden bg-white"
+                  class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
               </div>
             </div>
@@ -590,58 +598,62 @@ interface PresetRoomImage {
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <!-- Giá cơ bản -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-type-base-price" class="block text-xs font-bold text-slate-700">
                   Giá cơ bản / Đêm (VND) <span class="text-rose-500">*</span>
                 </label>
                 <input
+                  id="room-type-base-price"
                   type="number"
                   min="50000"
                   step="50000"
                   formControlName="basePrice"
                   placeholder="850000"
-                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono font-bold text-emerald-700 focus:border-emerald-600 focus:outline-hidden bg-white"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono font-bold text-emerald-700 focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
               </div>
 
               <!-- Sức chứa tối đa -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-type-max-occupancy" class="block text-xs font-bold text-slate-700">
                   Sức chứa tối đa (khách) <span class="text-rose-500">*</span>
                 </label>
                 <input
+                  id="room-type-max-occupancy"
                   type="number"
                   min="1"
                   max="20"
                   formControlName="maxOccupancy"
-                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden bg-white"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
               </div>
 
               <!-- Diện tích -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-type-square-meters" class="block text-xs font-bold text-slate-700">
                   Diện tích (m²)
                 </label>
                 <input
+                  id="room-type-square-meters"
                   type="number"
                   min="10"
                   max="500"
                   formControlName="squareMeters"
                   placeholder="32"
-                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden bg-white"
+                  class="w-full h-10 px-3 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
                 />
               </div>
             </div>
 
             <!-- Cấu hình Giường -->
             <div class="space-y-1.5">
-              <label class="block text-xs font-bold text-slate-700">Loại giường tiêu chuẩn</label>
+              <label for="room-type-bed-type" class="block text-xs font-bold text-slate-700">Loại giường tiêu chuẩn</label>
               <div class="flex flex-wrap gap-1.5 mb-1.5">
                 @for (preset of bedTypePresets; track preset) {
                   <button
                     type="button"
                     (click)="roomTypeForm.patchValue({ bedType: preset })"
-                    [ngClass]="roomTypeForm.get('bedType')?.value === preset ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                    [attr.aria-pressed]="roomTypeForm.get('bedType')?.value === preset"
+                    [ngClass]="roomTypeForm.get('bedType')?.value === preset ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
                     class="min-h-11 px-3 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     {{ preset }}
@@ -649,29 +661,32 @@ interface PresetRoomImage {
                 }
               </div>
               <input
+                id="room-type-bed-type"
                 type="text"
                 formControlName="bedType"
                 placeholder="VD: 1 Giường Đôi King (1m8 x 2m)"
-                class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden bg-white"
+                class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
               />
             </div>
 
             <!-- Ảnh đại diện -->
             <div class="space-y-1.5">
-              <label class="block text-xs font-bold text-slate-700">Đường dẫn ảnh phòng (Image URL)</label>
+              <label for="room-type-image-url" class="block text-xs font-bold text-slate-700">Đường dẫn ảnh phòng (Image URL)</label>
               <input
+                id="room-type-image-url"
                 type="text"
                 formControlName="imageUrl"
                 placeholder="/images/deluxe-double-pine.png hoặc https://cdn.example.com/rooms/deluxe.jpg"
-                class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden bg-white"
+                class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
               />
               <div class="flex flex-wrap gap-1.5 pt-1">
                 @for (preset of presetRoomImages; track preset.url) {
                   <button
                     type="button"
                     (click)="roomTypeForm.patchValue({ imageUrl: preset.url })"
-                    [ngClass]="roomTypeForm.get('imageUrl')?.value === preset.url ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
-                    class="min-h-9 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
+                    [attr.aria-pressed]="roomTypeForm.get('imageUrl')?.value === preset.url"
+                    [ngClass]="roomTypeForm.get('imageUrl')?.value === preset.url ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
+                    class="min-h-11 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
                   >
                     {{ preset.label }}
                   </button>
@@ -695,12 +710,13 @@ interface PresetRoomImage {
 
             <!-- Mô tả tiện nghi -->
             <div class="space-y-1.5">
-              <label class="block text-xs font-bold text-slate-700">Mô tả tiện nghi & đặc điểm</label>
+              <label for="room-type-description" class="block text-xs font-bold text-slate-700">Mô tả tiện nghi & đặc điểm</label>
               <textarea
+                id="room-type-description"
                 rows="3"
                 formControlName="description"
                 placeholder="Mô tả tầm nhìn, nội thất, bồn tắm nằm, ban công, minibar..."
-                class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden bg-white"
+                class="w-full p-3 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
               ></textarea>
             </div>
 
@@ -715,7 +731,7 @@ interface PresetRoomImage {
               <button
                 type="submit"
                 [disabled]="roomTypeForm.invalid || isSubmitting()"
-                class="min-h-11 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all cursor-pointer inline-flex items-center gap-2"
+                class="min-h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all cursor-pointer inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
               >
                 @if (isSubmitting()) {
                   <i class="pi pi-spin pi-spinner text-xs"></i>

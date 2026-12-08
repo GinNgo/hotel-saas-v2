@@ -39,6 +39,7 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { DateRangeFilterComponent, DateRangeFilterValue } from '../../shared/components/date-range-filter/date-range-filter.component';
 import { BusinessDatePipe, BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
+import { TranslatePipe } from '../../core/i18n';
 
 type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
 
@@ -55,15 +56,16 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
     EmptyStateComponent,
     DateRangeFilterComponent,
     BusinessDatePipe,
-    BusinessDateTimePipe
+    BusinessDateTimePipe,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
       <!-- 1. PAGE HEADER -->
       <app-page-header
-        [title]="'Nhật ký kiểm toán (Audit Logs)'"
-        subtitle="Theo dõi và tra cứu toàn bộ lịch sử chỉnh sửa giá phòng, phụ thu và các thao tác quan trọng trong hệ thống"
+        [title]="'auditLogs.title' | t"
+        [subtitle]="'auditLogs.subtitle' | t"
       >
         @if (isSuperAdmin()) {
           <a
@@ -75,7 +77,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             title="Mở bảng tra cứu Log lỗi và hệ thống trên Grafana"
           >
             <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
-            <span>Mở Grafana Log</span>
+            <span>{{ 'auditLogs.openGrafanaLogs' | t }}</span>
           </a>
         }
 
@@ -84,10 +86,10 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
           (click)="loadAuditLogs()"
           [disabled]="loading()"
           class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 active:bg-slate-100 shadow-2xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-          title="Tải lại danh sách"
+          [title]="'common.refresh' | t"
         >
           <i class="pi pi-refresh text-xs text-indigo-600 dark:text-indigo-400" [class.pi-spin]="loading()" aria-hidden="true"></i>
-          <span>Làm mới</span>
+          <span>{{ 'common.refresh' | t }}</span>
         </button>
 
         <button
@@ -95,10 +97,10 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
           (click)="exportToCsv()"
           [disabled]="exporting() || loading() || auditLogs().length === 0"
           class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          title="Xuất dữ liệu nhật ký kiểm toán ra định dạng CSV phục vụ báo cáo"
+          [title]="'auditLogs.exportCsv' | t"
         >
           <i class="pi text-xs" [ngClass]="exporting() ? 'pi-spin pi-spinner' : 'pi-file-excel'" aria-hidden="true"></i>
-          <span>{{ exporting() ? 'Đang xuất CSV...' : 'Xuất CSV' }}</span>
+          <span>{{ (exporting() ? 'auditLogs.exportingCsv' : 'auditLogs.exportCsv') | t }}</span>
         </button>
       </app-page-header>
 
@@ -121,7 +123,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             <!-- Lọc Hành động -->
             <div>
               <label for="filter-action" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Hành động
+                {{ 'auditLogs.filterAction' | t }}
               </label>
               <select
                 id="filter-action"
@@ -139,7 +141,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             <!-- Lọc Loại đối tượng -->
             <div>
               <label for="filter-entity" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                Đối tượng thay đổi
+                {{ 'auditLogs.filterEntity' | t }}
               </label>
               <select
                 id="filter-entity"

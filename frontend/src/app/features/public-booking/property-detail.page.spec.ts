@@ -231,4 +231,133 @@ describe('Authoritative property availability and quote', () => {
     expect(component.selectedRoom()?.roomTypeId).toBe('r');
     expect(component.quote()?.totalAmount).toBe(1234000);
   });
+
+  it('renders balanced gallery mosaic for 2 and 3 photos with mobile count pill and clear bottom-right corner', () => {
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      thumbnailUrl: '/images/hanoi-old-quarter-hotel.png',
+      galleryUrls: ['/images/hanoi-old-quarter-hotel.png', '/images/dalat-pine-resort.png'],
+    } as PublicPropertyDto));
+
+    const fixture2 = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture2.detectChanges();
+    const el2 = fixture2.nativeElement as HTMLElement;
+    const grid2 = el2.querySelector('[data-testid="property-gallery-grid"]');
+    expect(grid2?.className).toContain('md:grid-cols-2');
+    expect(grid2?.querySelectorAll('button').length).toBe(2);
+    const mobilePill2 = el2.querySelector('[data-testid="mobile-gallery-count-pill"]');
+    expect(mobilePill2?.textContent?.trim()).toBe('1 / 2 ảnh');
+    expect(mobilePill2?.className).toContain('top-3');
+
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      thumbnailUrl: '/images/hanoi-old-quarter-hotel.png',
+      galleryUrls: [
+        '/images/hanoi-old-quarter-hotel.png',
+        '/images/dalat-pine-resort.png',
+        '/images/danang-ocean-suites.png',
+      ],
+    } as PublicPropertyDto));
+
+    const fixture3 = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture3.detectChanges();
+    const el3 = fixture3.nativeElement as HTMLElement;
+    const grid3 = el3.querySelector('[data-testid="property-gallery-grid"]');
+    expect(grid3?.className).toContain('md:grid-cols-3');
+    expect(grid3?.querySelectorAll('button').length).toBe(3);
+    expect(el3.querySelector('[data-testid="mobile-gallery-count-pill"]')?.textContent?.trim()).toBe('1 / 3 ảnh');
+  });
+
+  it('renders star-only review empty state when reviewCount > 0 and reviews list is empty', () => {
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      reviewCount: 4,
+      ratingAverage: 4.8,
+    } as PublicPropertyDto));
+    service.getPropertyReviewsSummary.mockReturnValue(of({
+      propertyId: 'p',
+      propertyName: 'Hotel',
+      propertySlug: 'hotel',
+      averageRating: 4.8,
+      totalReviews: 4,
+      cleanlinessAverage: 0,
+      locationAverage: 0,
+      serviceAverage: 0,
+      valueAverage: 0,
+      ratingDistribution: {},
+      reviews: [],
+    }));
+
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const emptyState = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="reviews-empty-state"]')?.textContent ?? '';
+    expect(emptyState).toContain('Khách hàng chỉ chấm điểm sao (chưa để lại nhận xét văn bản)');
+    expect(emptyState).not.toContain('Chưa có bình luận nào cho cơ sở này');
+  });
+
+  it('displays concrete cancellation policy and deposit transparency in room cards and sticky quote panel', () => {
+    service.calculateQuote.mockReturnValue(of({
+      ...price,
+      depositRequired: 370200,
+      depositRatePercent: 30,
+      freeCancellationHoursBeforeCheckIn: 24,
+      lateCancellationFeePercent: 30,
+    }));
+
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    const badgesText = el.querySelector('[data-testid="room-policy-badges"]')?.textContent ?? '';
+    expect(badgesText).toContain('Miễn phí hủy trước 24 giờ');
+    expect(badgesText).toContain('Phí hủy muộn 30%');
+    expect(badgesText).toContain('Hủy lượt giữ phòng chưa thanh toán 0đ');
+
+    component.selectRoom(room);
+    fixture.detectChanges();
+
+    const depositText = el.querySelector('[data-testid="sticky-quote-deposit-row"]')?.textContent ?? '';
+    expect(depositText).toContain('Đặt cọc giữ chỗ (30%)');
+    expect(depositText).toMatch(/370[.,]200/);
+
+    const policyText = el.querySelector('[data-testid="sticky-quote-cancellation-policy"]')?.textContent ?? '';
+    expect(policyText).toContain('Miễn phí hủy trước 24 giờ');
+    expect(policyText).toContain('30%');
+    expect(policyText).toContain('0đ');
+  });
+
+  it('auto pre-selects the first available room and loads quote immediately when no roomTypeId query param is present', () => {
+    const secondRoom = { ...room, roomTypeId: 'suite-2', roomTypeName: 'Suite Deluxe' } as PublicRoomTypeAvailabilityDto;
+    service.getAvailability.mockReturnValue(of([room, secondRoom]));
+    service.calculateQuote.mockClear().mockReturnValue(of(price));
+
+    const component = setup();
+    expect(component.selectedRoom()).toBe(room);
+    expect(component.quote()?.totalAmount).toBe(1234000);
+    expect(service.calculateQuote).toHaveBeenCalledTimes(1);
+    expect(service.calculateQuote).toHaveBeenCalledWith(expect.objectContaining({ roomTypeId: 'r' }));
+  });
+
+  it('formats breakdown ISO dates to dd/MM/yyyy, coordinates with dot decimal, and states VAT/service-fee inclusivity clearly', () => {
+    service.getPropertyBySlug.mockReturnValue(of({
+      ...property,
+      latitude: 10.8745,
+      longitude: 106.6985,
+      taxRatePercent: 8,
+      serviceFeeRatePercent: 5,
+    } as PublicPropertyDto));
+    service.calculateQuote.mockReturnValue(of({
+      ...price,
+      breakdown: [{ description: 'Tiền phòng đêm 2026-12-03', unitPrice: 1234000, quantity: 1, amount: 1234000, category: 'Room' }],
+    }));
+
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain('Tiền phòng đêm 03/12/2026');
+    expect(text).not.toContain('2026-12-03');
+    expect(text).toContain('10.8745, 106.6985');
+    expect(text).toContain('Giá niêm yết đã bao gồm thuế VAT 8% và phí dịch vụ 5%');
+  });
 });

@@ -1,4 +1,4 @@
-import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListener, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListener, Injector, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -28,6 +28,14 @@ import {
   VndCurrencyPipe
 } from '../../shared';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
+import { SmartLockDrawerComponent } from './components/smart-lock-drawer/smart-lock-drawer.component';
+import { SmartLockService } from '../../core/services/smart-lock.service';
+import {
+  SmartLockAccessLogDto,
+  SmartLockDeviceDto,
+  SmartLockTestResultDto,
+  UpsertSmartLockDeviceRequest
+} from '../../core/models/smart-lock.model';
 
 function optionalTrimmedEmailValidator(control: AbstractControl): ValidationErrors | null {
   const raw = typeof control.value === 'string' ? control.value.trim() : '';
@@ -73,6 +81,7 @@ export interface QuickMinibarCatalogItem {
     LoadingSpinnerComponent,
     DatePicker,
     ContextSelectorDialogComponent,
+    SmartLockDrawerComponent,
     VndCurrencyPipe
   ],
   template: `
@@ -386,15 +395,27 @@ export interface QuickMinibarCatalogItem {
                         </div>
                       </button>
 
-                      <button
-                        type="button"
-                        (click)="openEditRoomModal(room)"
-                        class="min-h-11 min-w-11 shrink-0 rounded-xl bg-white/95 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
-                        title="Chỉnh sửa thông tin phòng"
-                        [attr.aria-label]="'Chỉnh sửa phòng ' + room.roomNumber"
-                      >
-                        <i class="pi pi-pencil text-xs"></i>
-                      </button>
+                      <div class="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          data-testid="room-smartlock-btn"
+                          (click)="openSmartLockDrawer(room)"
+                          class="min-h-11 min-w-11 shrink-0 rounded-xl bg-white/95 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
+                          title="Quản lý khóa thông minh SmartLock"
+                          [attr.aria-label]="'Quản lý SmartLock phòng ' + room.roomNumber"
+                        >
+                          <i class="pi pi-key text-xs" aria-hidden="true"></i>
+                        </button>
+                        <button
+                          type="button"
+                          (click)="openEditRoomModal(room)"
+                          class="min-h-11 min-w-11 shrink-0 rounded-xl bg-white/95 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
+                          title="Chỉnh sửa thông tin phòng"
+                          [attr.aria-label]="'Chỉnh sửa phòng ' + room.roomNumber"
+                        >
+                          <i class="pi pi-pencil text-xs"></i>
+                        </button>
+                      </div>
                     </div>
 
                     <!-- Bottom: Mode Tag / Status Action Pill -->
@@ -1432,6 +1453,52 @@ export interface QuickMinibarCatalogItem {
       </div>
     }
 
+    @if (showSmartLockDrawer() && smartLockRoom(); as slRoom) {
+      <div
+        class="fixed inset-0 z-[70] flex items-center justify-end bg-slate-900/50 backdrop-blur-xs"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="'SmartLock phòng ' + slRoom.roomNumber"
+        data-testid="smart-lock-drawer-overlay"
+        (click)="closeSmartLockDrawer()"
+      >
+        <div
+          class="bg-white dark:bg-slate-900 w-full max-w-xl h-full overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-4"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="flex items-center justify-between pb-2 border-b border-slate-200 dark:border-slate-700">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-500">SmartLock IoT &amp; AccessLog</span>
+            <button
+              type="button"
+              data-testid="close-smart-lock-drawer-btn"
+              (click)="closeSmartLockDrawer()"
+              aria-label="Đóng bảng SmartLock"
+              class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+            >
+              <i class="pi pi-times text-sm" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <app-smart-lock-drawer
+            [roomId]="slRoom.id"
+            [roomNumber]="slRoom.roomNumber"
+            [device]="smartLockDevice()"
+            [accessLogs]="smartLockAccessLogs()"
+            [lastTestResult]="smartLockTestResult()"
+            [loading]="isLoadingSmartLock()"
+            [saving]="isSavingSmartLock()"
+            [testingConnection]="isTestingSmartLock()"
+            [canManage]="canManageSmartLock()"
+            [prototypeMode]="false"
+            [errorMessage]="smartLockError()"
+            [testErrorMessage]="smartLockTestError()"
+            (upsertRequested)="onUpsertSmartLockDevice($event)"
+            (testConnectionRequested)="onTestSmartLockConnection($event)"
+          />
+        </div>
+      </div>
+    }
+
     @if (showContextSelector()) {
       <app-context-selector-dialog
         [visible]="showContextSelector()"
@@ -1451,6 +1518,24 @@ export class RoomsPage implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly router = inject(Router, { optional: true });
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
+  private readonly injector = inject(Injector, { optional: true });
+
+  // SmartLock Drawer State (Week 9)
+  readonly showSmartLockDrawer = signal<boolean>(false);
+  readonly smartLockRoom = signal<ExtendedRoomDto | null>(null);
+  readonly smartLockDevice = signal<SmartLockDeviceDto | null>(null);
+  readonly smartLockAccessLogs = signal<SmartLockAccessLogDto[]>([]);
+  readonly smartLockTestResult = signal<SmartLockTestResultDto | null>(null);
+  readonly isLoadingSmartLock = signal<boolean>(false);
+  readonly isSavingSmartLock = signal<boolean>(false);
+  readonly isTestingSmartLock = signal<boolean>(false);
+  readonly smartLockError = signal<string | null>(null);
+  readonly smartLockTestError = signal<string | null>(null);
+  readonly canManageSmartLock = computed(() =>
+    typeof this.authService.hasPermission === 'function'
+      ? this.authService.hasPermission('ROOMS', 4)
+      : true
+  );
 
   private fallbackDestroyCallbacks: Array<() => void> = [];
   private isFallbackDestroyed = false;
@@ -1492,6 +1577,114 @@ export class RoomsPage implements OnInit, OnDestroy {
 
   openContextSelector(): void {
     this.showContextSelector.set(true);
+  }
+
+  private resolveSmartLockService(): SmartLockService | null {
+    try {
+      return this.injector?.get(SmartLockService, null) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  openSmartLockDrawer(room: ExtendedRoomDto): void {
+    this.smartLockRoom.set(room);
+    this.smartLockDevice.set(null);
+    this.smartLockAccessLogs.set([]);
+    this.smartLockTestResult.set(null);
+    this.smartLockError.set(null);
+    this.smartLockTestError.set(null);
+    this.showSmartLockDrawer.set(true);
+    this.loadSmartLockForRoom(room.id);
+  }
+
+  closeSmartLockDrawer(): void {
+    this.showSmartLockDrawer.set(false);
+    this.smartLockRoom.set(null);
+  }
+
+  loadSmartLockForRoom(roomId: string): void {
+    const svc = this.resolveSmartLockService();
+    if (!svc) return;
+
+    this.isLoadingSmartLock.set(true);
+    this.smartLockError.set(null);
+
+    svc.getDevices(roomId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: res => {
+          this.smartLockDevice.set(res.items.find(d => d.roomId === roomId) ?? null);
+          this.isLoadingSmartLock.set(false);
+          this.cdr?.markForCheck();
+        },
+        error: () => {
+          this.isLoadingSmartLock.set(false);
+          this.smartLockError.set('Không thể tải thông tin thiết bị SmartLock.');
+          this.cdr?.markForCheck();
+        }
+      });
+
+    svc.getAccessLogs(roomId, 50)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: logs => {
+          this.smartLockAccessLogs.set(logs);
+          this.cdr?.markForCheck();
+        },
+        error: () => {
+          this.smartLockAccessLogs.set([]);
+        }
+      });
+  }
+
+  onUpsertSmartLockDevice(payload: UpsertSmartLockDeviceRequest): void {
+    const svc = this.resolveSmartLockService();
+    if (!svc || this.isSavingSmartLock()) return;
+
+    this.isSavingSmartLock.set(true);
+    this.smartLockError.set(null);
+
+    svc.upsertDevice(payload)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: saved => {
+          this.smartLockDevice.set(saved);
+          this.isSavingSmartLock.set(false);
+          this.alertService.toastSuccess('Đã lưu thiết bị SmartLock thành công.');
+          this.loadSmartLockForRoom(payload.roomId);
+          this.cdr?.markForCheck();
+        },
+        error: err => {
+          this.isSavingSmartLock.set(false);
+          this.smartLockError.set(err?.error?.message || 'Không thể lưu thiết bị SmartLock.');
+          this.cdr?.markForCheck();
+        }
+      });
+  }
+
+  onTestSmartLockConnection(roomId: string): void {
+    const svc = this.resolveSmartLockService();
+    if (!svc || this.isTestingSmartLock()) return;
+
+    this.isTestingSmartLock.set(true);
+    this.smartLockTestError.set(null);
+
+    svc.triggerTestConnection(roomId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.smartLockTestResult.set(result);
+          this.isTestingSmartLock.set(false);
+          this.loadSmartLockForRoom(roomId);
+          this.cdr?.markForCheck();
+        },
+        error: err => {
+          this.isTestingSmartLock.set(false);
+          this.smartLockTestError.set(err?.error?.message || 'Không thể kiểm tra kết nối SmartLock.');
+          this.cdr?.markForCheck();
+        }
+      });
   }
 
   getRoomPropertyName(room: ExtendedRoomDto): string | null {

@@ -24,8 +24,10 @@ import { DateRangeFilterComponent, DateRangeFilterValue } from '../../shared/com
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
+import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { InvoiceLedgerComponent } from './components/invoice-ledger/invoice-ledger.component';
 import { formatCalendarDate } from '../../core/utils/date-time.util';
+import { TranslatePipe } from '../../core/i18n';
 
 type PropertySortField = 'propertyName' | 'totalRooms' | 'revenue' | 'occupancyRate' | 'adr' | 'revPar';
 type ReportsTab = 'group' | 'branch' | 'invoices';
@@ -40,7 +42,9 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
     VndCurrencyPipe,
     PageHeaderComponent,
     ChartCardComponent,
-    InvoiceLedgerComponent
+    RevenueChartsComponent,
+    InvoiceLedgerComponent,
+    TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -49,23 +53,23 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
       <div class="space-y-2">
         <div class="flex items-center gap-2">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-            <i class="pi pi-chart-line text-xs" aria-hidden="true"></i> PMS Analytics &amp; Accounting
+            <i class="pi pi-chart-line text-xs" aria-hidden="true"></i> {{ 'reports.badge' | t }}
           </span>
-          <span class="text-xs text-slate-600 dark:text-slate-400 font-medium">Báo cáo chuẩn Quốc tế</span>
+          <span class="text-xs text-slate-600 dark:text-slate-400 font-medium">{{ 'reports.standardLabel' | t }}</span>
         </div>
 
         <app-page-header
-          title="Báo cáo Doanh thu & Chỉ số Hiệu suất PMS"
-          subtitle="Phân tích tỷ lệ lấp đầy (Occupancy), giá phòng bình quân (ADR), hiệu suất doanh thu (RevPAR) và báo cáo chuỗi đa chi nhánh."
+          [title]="'reports.title' | t"
+          [subtitle]="'reports.subtitle' | t"
         >
           <div class="flex flex-wrap items-center gap-2">
-            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn nhanh kỳ báo cáo">
-              <button type="button" (click)="selectCalendarPeriod('week')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Tuần này</button>
-              <button type="button" (click)="selectCalendarPeriod('month')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Tháng này</button>
-              <button type="button" (click)="selectCalendarPeriod('quarter')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Quý này</button>
-              <button type="button" (click)="selectCalendarPeriod('year')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">Năm nay</button>
+            <div class="flex flex-wrap items-center gap-2" role="group" [attr.aria-label]="'reports.period.quickGroupAria' | t">
+              <button type="button" (click)="selectCalendarPeriod('week')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.week' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('month')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.month' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('quarter')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.quarter' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('year')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.year' | t }}</button>
             </div>
-            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Xuất báo cáo">
+            <div class="flex flex-wrap items-center gap-2" role="group" [attr.aria-label]="'reports.export.groupAria' | t">
               <button
                 type="button"
                 (click)="exportPdf()"
@@ -73,7 +77,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                 class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
               >
                 <i class="pi pi-file-pdf" [class.pi-spin]="isExporting()" aria-hidden="true"></i>
-                <span>{{ isExporting() ? 'Đang xuất PDF...' : 'Tải PDF' }}</span>
+                <span>{{ (isExporting() ? 'reports.export.pdfLoading' : 'reports.export.pdf') | t }}</span>
               </button>
               <button
                 type="button"
@@ -82,16 +86,16 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                 class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" aria-hidden="true"></i>
-                <span>{{ isExporting() ? 'Đang xuất Excel...' : 'Tải Excel (.xlsx)' }}</span>
+                <span>{{ (isExporting() ? 'reports.export.excelLoading' : 'reports.export.excel') | t }}</span>
               </button>
               <button
                 type="button"
                 (click)="exportCsv()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
                 <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" [class.pi-spinner]="isExporting()" aria-hidden="true"></i>
-                <span>{{ isExporting() ? 'Đang xuất CSV...' : 'Xuất Excel / CSV (BOM)' }}</span>
+                <span>{{ (isExporting() ? 'reports.export.csvLoading' : 'reports.export.csv') | t }}</span>
               </button>
             </div>
           </div>
@@ -99,7 +103,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
       </div>
 
       <!-- Navigation Tabs: Branch Level vs Multi-Property Group Portfolio -->
-      <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 overflow-x-auto" role="tablist" aria-label="Phạm vi báo cáo">
+      <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 overflow-x-auto" role="tablist" [attr.aria-label]="'reports.tab.scopeAria' | t">
         @if (authService.isTenantWide) {
           <button
             type="button"
@@ -114,8 +118,8 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
             [class.text-slate-500]="activeTab() !== 'group'"
           >
             <i class="pi pi-building text-base" aria-hidden="true"></i>
-            <span>Toàn bộ Chuỗi Khách sạn (Multi-Property Group)</span>
-            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">Mới</span>
+            <span>{{ 'reports.tab.group' | t }}</span>
+            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">{{ 'reports.tab.groupBadgeNew' | t }}</span>
           </button>
         }
 
@@ -132,7 +136,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           [class.text-slate-500]="activeTab() !== 'branch'"
         >
           <i class="pi pi-home text-base" aria-hidden="true"></i>
-          <span>Chi nhánh Hiện tại (Single Property)</span>
+          <span>{{ 'reports.tab.branch' | t }}</span>
         </button>
 
         <button
@@ -148,14 +152,14 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           [class.text-slate-500]="activeTab() !== 'invoices'"
         >
           <i class="pi pi-receipt text-base" aria-hidden="true"></i>
-          <span>Sổ cái Hóa đơn &amp; Công nợ</span>
+          <span>{{ 'reports.tab.invoices' | t }}</span>
         </button>
       </div>
 
       <!-- Date Range Filter Bar -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mr-2">Chọn nhanh:</span>
+          <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mr-2">{{ 'reports.period.quickLabel' | t }}</span>
           <button
             type="button"
             (click)="selectQuickPeriod(7)"
@@ -280,7 +284,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               <button
                 type="button"
                 (click)="loadAiSummary()"
-                class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer"
+                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-semibold cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500 focus-visible:ring-offset-2"
               >
                 Tải lại phân tích
               </button>
@@ -582,7 +586,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                       </td>
                       <td class="py-4 px-3 text-center tabular-nums">
                         <span class="font-bold text-slate-900 dark:text-slate-100">{{ prop.totalRooms }}</span> phòng
-                        <div class="text-xs text-emerald-600 dark:text-emerald-400">Trống: {{ prop.availableRooms }}</div>
+                <div class="text-xs text-emerald-700 dark:text-emerald-300">Trống: {{ prop.availableRooms }}</div>
                       </td>
                       <td class="py-4 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                         {{ prop.revenue | vndCurrency }}
@@ -640,7 +644,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           <!-- Detailed Distribution Charts & Insights -->
           <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
             <!-- Daily Revenue Comparison Chart (ChartCardComponent) -->
-            <div class="lg:col-span-2">
+            <div class="lg:col-span-3">
               <app-chart-card
                 title="Dòng doanh thu theo ngày giữa các chi nhánh"
                 subtitle="Tiến độ thu ngân theo ngày của từng khách sạn trong chuỗi"
@@ -656,34 +660,18 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               />
             </div>
 
-            <!-- Channel & Payment Mix -->
-            <div class="rounded-2xl border border-slate-200/90 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-6 shadow-xs flex flex-col justify-between space-y-6">
-              <div class="space-y-3">
-                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Cơ cấu Kênh đặt phòng</h2>
-                <p class="text-xs text-slate-600 dark:text-slate-400">Tỷ trọng lượt khách giữa Website B2C, Lễ tân và Khách đoàn</p>
-
-                <div class="space-y-2.5 pt-1">
-                  @for (ch of group.channelDistribution; track ch.channel) {
-                    <div class="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 space-y-1">
-                      <div class="flex justify-between items-center text-xs font-bold text-slate-800 dark:text-slate-100">
-                        <span>{{ ch.channel }}</span>
-                        <span class="font-mono text-indigo-700 dark:text-indigo-300 tabular-nums">{{ ch.revenue | vndCurrency }}</span>
-                      </div>
-                      <div class="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400 tabular-nums">
-                        <span>{{ ch.bookingsCount }} lượt đặt</span>
-                        <span class="font-bold">{{ ch.percentage }}%</span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <div class="pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-2">
-                <i class="pi pi-shield text-indigo-600 dark:text-indigo-400 text-sm" aria-hidden="true"></i>
-                <span>Báo cáo chuỗi tự động đồng bộ thời gian thực chuẩn kế toán khách sạn quốc tế.</span>
-              </div>
-            </div>
           </div>
+
+          <app-revenue-charts
+            [loading]="isLoading()"
+            [performanceLabels]="groupPerformanceLabels()"
+            [performanceRevenue]="groupPerformanceRevenue()"
+            [performanceOccupancy]="groupPerformanceOccupancy()"
+            [paymentLabels]="groupPaymentLabels()"
+            [paymentValues]="groupPaymentValues()"
+            [sourceLabels]="groupSourceLabels()"
+            [sourceValues]="groupSourceValues()"
+          />
         }
       }
 
@@ -785,40 +773,11 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               />
             </div>
 
-            <!-- Payment Method Breakdown -->
-            <div class="rounded-2xl border border-slate-200/80 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-6 shadow-xs flex flex-col justify-between">
-              <div>
-                <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Phương thức thanh toán</h2>
-                <p class="text-xs text-slate-600 dark:text-slate-400 mb-4">Cơ cấu nguồn thu qua cổng online và quầy thu ngân</p>
-
-                @if (revenueSummary(); as summary) {
-                  <div class="space-y-4">
-                    @for (method of summary.paymentBreakdown; track method.method) {
-                      <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
-                        <div class="flex items-center justify-between text-xs font-semibold text-slate-800 dark:text-slate-100">
-                          <span class="flex items-center gap-2">
-                            <i class="pi pi-credit-card text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                            {{ method.method }}
-                          </span>
-                          <span class="font-mono font-bold tabular-nums">{{ method.amount | vndCurrency }}</span>
-                        </div>
-                        <div class="flex justify-between items-center text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
-                          <span>{{ method.count }} giao dịch</span>
-                          <span>
-                            {{ summary.totalRevenue > 0 ? (method.amount / summary.totalRevenue * 100 | number:'1.1-1') : 0 }}%
-                          </span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-
-              <div class="mt-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-400 flex items-center gap-1.5">
-                <i class="pi pi-shield text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                Dữ liệu đối soát tài chính chi nhánh được bảo mật
-              </div>
-            </div>
+            <app-revenue-charts
+              [loading]="isLoading()"
+              [paymentLabels]="branchPaymentLabels()"
+              [paymentValues]="branchPaymentValues()"
+            />
           </div>
         }
       }
@@ -889,6 +848,16 @@ export class ReportsPage implements OnInit {
       }
     ];
   });
+
+  readonly groupPerformanceLabels = computed(() => this.sortedProperties().map(property => property.propertyName));
+  readonly groupPerformanceRevenue = computed(() => this.sortedProperties().map(property => property.revenue));
+  readonly groupPerformanceOccupancy = computed(() => this.sortedProperties().map(property => property.occupancyRate));
+  readonly groupPaymentLabels = computed(() => (this.groupAnalytics()?.paymentDistribution ?? []).map(item => item.method));
+  readonly groupPaymentValues = computed(() => (this.groupAnalytics()?.paymentDistribution ?? []).map(item => item.amount));
+  readonly groupSourceLabels = computed(() => (this.groupAnalytics()?.channelDistribution ?? []).map(item => item.channel));
+  readonly groupSourceValues = computed(() => (this.groupAnalytics()?.channelDistribution ?? []).map(item => item.bookingsCount));
+  readonly branchPaymentLabels = computed(() => (this.revenueSummary()?.paymentBreakdown ?? []).map(item => item.method));
+  readonly branchPaymentValues = computed(() => (this.revenueSummary()?.paymentBreakdown ?? []).map(item => item.amount));
 
   readonly branchDailyChartLabels = computed<readonly string[]>(() =>
     (this.revenueSummary()?.dailySeries ?? []).slice(-31).map(point => point.displayDate)

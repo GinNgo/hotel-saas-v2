@@ -8,6 +8,7 @@ import { InputText } from 'primeng/inputtext';
 import { Button } from 'primeng/button';
 import { AuthService } from '../../../core/services/auth.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { TranslatePipe } from '../../../core/i18n';
 
 /**
  * Trang Quên mật khẩu (Forgot Password Page).
@@ -16,7 +17,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
 @Component({
   selector: 'app-forgot-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, InputText, Button],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, InputText, Button, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="w-full space-y-5">
@@ -24,9 +25,9 @@ import { ApiResponse } from '../../../core/models/api-response.model';
         <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mb-1">
           <i class="pi pi-envelope text-xl"></i>
         </div>
-        <h2 class="text-xl font-bold text-slate-900">Khôi phục mật khẩu</h2>
+        <h2 class="text-xl font-bold text-slate-900">{{ 'auth.forgotPasswordTitle' | t }}</h2>
         <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-          Nhập địa chỉ email đã đăng ký. Hệ thống sẽ gửi liên kết đặt lại mật khẩu có hiệu lực trong 30 phút.
+          {{ 'auth.forgotPasswordSubtitle' | t }}
         </p>
       </div>
 
@@ -55,7 +56,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
             class="flex-1 min-h-11 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
           >
             <i class="pi pi-sign-in text-xs"></i>
-            <span>Quay lại đăng nhập</span>
+            <span>{{ 'auth.backToLogin' | t }}</span>
           </a>
         </div>
       } @else {
@@ -69,7 +70,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
         <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
           <div>
             <label for="forgot-email" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Email tài khoản <span class="text-rose-500">*</span>
+              {{ 'auth.email' | t }} <span class="text-rose-500">*</span>
             </label>
             <input
               pInputText
@@ -87,7 +88,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
 
           <p-button
             type="submit"
-            label="Gửi liên kết đặt lại mật khẩu"
+            [label]="'auth.sendResetLink' | t"
             icon="pi pi-send"
             [loading]="loading()"
             [disabled]="loading()"
@@ -99,7 +100,7 @@ import { ApiResponse } from '../../../core/models/api-response.model';
       <div class="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
         <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-semibold transition-colors">
           <i class="pi pi-arrow-left text-[10px]"></i>
-          <span>Quay về trang đăng nhập</span>
+          <span>{{ 'auth.backToLogin' | t }}</span>
         </a>
       </div>
     </div>
