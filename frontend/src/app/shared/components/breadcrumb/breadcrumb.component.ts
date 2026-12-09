@@ -1,9 +1,17 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
-import { Router, NavigationEnd, RouterLink } from '@angular/router';
+import { Router, NavigationEnd, Params, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs/operators';
 import { BreadcrumbItem, buildBreadcrumbItems } from '../../../core/services/breadcrumb.utils';
+
+declare module '../../../core/services/breadcrumb.utils' {
+  interface BreadcrumbItem {
+    queryParams?: Params | null;
+  }
+}
+
+export type { BreadcrumbItem };
 
 /**
  * Reusable, accessible Breadcrumb navigation component.
@@ -23,7 +31,7 @@ import { BreadcrumbItem, buildBreadcrumbItems } from '../../../core/services/bre
           <button
             type="button"
             (click)="navigateBack()"
-            class="mr-2.5 inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg border border-[var(--border-subtle,var(--surface-border))] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-emerald-700 hover:border-emerald-300 dark:hover:text-emerald-400 dark:hover:border-emerald-700 transition-all cursor-pointer shadow-2xs shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1"
+            class="mr-2.5 inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg border border-[var(--border-subtle,var(--surface-border))] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-1"
             title="Quay lại trang trước"
             aria-label="Quay lại trang trước"
             data-testid="breadcrumb-back-btn"
@@ -32,13 +40,20 @@ import { BreadcrumbItem, buildBreadcrumbItems } from '../../../core/services/bre
           </button>
         }
 
-        <ol class="flex items-center flex-wrap gap-1 sm:gap-1.5 text-xs sm:text-sm font-medium min-w-0">
+        <ol class="flex items-center flex-wrap gap-y-1 gap-x-1.5 text-xs sm:text-sm font-medium min-w-0">
           @for (item of items(); track item.url; let i = $index) {
-            <li class="inline-flex items-center gap-1 min-w-0">
+            <li class="inline-flex items-center gap-1.5 min-w-0">
+              @if (i > 0) {
+                <i
+                  class="pi pi-chevron-right text-xs text-[var(--text-muted)] opacity-60 select-none shrink-0"
+                  aria-hidden="true"
+                ></i>
+              }
               @if (!item.isLast) {
                 <a
                   [routerLink]="item.url"
-                  class="inline-flex items-center min-h-11 px-1.5 gap-1.5 text-[var(--text-muted)] hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-1"
+                  [queryParams]="item.queryParams ?? null"
+                  class="inline-flex items-center min-h-11 px-1.5 gap-1.5 text-[var(--text-muted)] hover:text-[var(--brand-primary)] transition-colors rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-1"
                   [attr.aria-label]="item.label"
                 >
                   @if (item.icon) {
@@ -46,17 +61,13 @@ import { BreadcrumbItem, buildBreadcrumbItems } from '../../../core/services/bre
                   }
                   <span class="truncate">{{ item.label }}</span>
                 </a>
-                <i
-                  class="pi pi-chevron-right text-xs text-[var(--text-muted)] opacity-60 select-none ml-0.5 shrink-0"
-                  aria-hidden="true"
-                ></i>
               } @else {
                 <span
-                  class="inline-flex items-center min-h-11 px-1 gap-1.5 text-[var(--text-primary,var(--text-main))] font-semibold truncate max-w-[240px] sm:max-w-md"
+                  class="inline-flex items-center py-1 px-1 gap-1.5 text-[var(--text-primary,var(--text-main))] font-semibold truncate max-w-[240px] sm:max-w-md"
                   aria-current="page"
                 >
                   @if (item.icon) {
-                    <i [class]="item.icon + ' text-xs text-emerald-600 dark:text-emerald-400'" aria-hidden="true"></i>
+                    <i [class]="item.icon + ' text-xs text-[var(--brand-primary)]'" aria-hidden="true"></i>
                   }
                   <span class="truncate">{{ item.label }}</span>
                 </span>
@@ -81,6 +92,11 @@ export class BreadcrumbComponent {
    * Whether to show the quick back-to-previous-level button when inside sub-routes.
    */
   readonly showBackButton = input<boolean>(true);
+
+  /**
+   * Optional query parameters preserved when navigating back to the parent breadcrumb route.
+   */
+  readonly backQueryParams = input<Params | null | undefined>(null);
 
   // Reactive URL tracking via Signals
   private readonly currentUrl = toSignal(
@@ -109,8 +125,9 @@ export class BreadcrumbComponent {
   navigateBack(): void {
     const list = this.items();
     if (list.length >= 2) {
-      const parentItem = list[list.length - 2];
-      void this.router.navigateByUrl(parentItem.url);
+      const targetItem = list[list.length - 2];
+      const queryParams = this.backQueryParams() ?? targetItem?.queryParams ?? undefined;
+      void this.router.navigate([targetItem.url], { queryParams });
     } else {
       this.location.back();
     }

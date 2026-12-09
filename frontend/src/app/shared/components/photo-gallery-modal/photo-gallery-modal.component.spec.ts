@@ -82,4 +82,24 @@ describe('Photo gallery modal', () => {
     fixture.detectChanges();
     expect(element.querySelector('img[loading="eager"]')?.getAttribute('src')).toBe('/two.jpg');
   });
+
+  it('maps English photo categories to Vietnamese labels and uses semantic shell tokens without indigo classes', () => {
+    const fixture = TestBed.createComponent(PhotoGalleryModalComponent);
+    fixture.componentRef.setInput('photos', [
+      { url: '/ext.jpg', title: 'Mặt tiền', category: 'Exterior' },
+      { url: '/pool.jpg', title: 'Hồ bơi', category: 'Pool' },
+    ]);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.textContent).toContain('Ảnh cơ sở');
+    expect(element.textContent).not.toContain('Exterior');
+    expect(element.textContent).not.toContain('EXTERIOR');
+    expect(element.innerHTML).not.toMatch(/\bindigo-/);
+
+    fixture.componentInstance.nextPhoto();
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Hồ bơi');
+  });
 });

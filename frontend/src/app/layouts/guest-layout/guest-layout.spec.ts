@@ -1,13 +1,16 @@
 import '@angular/compiler';
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GuestLayoutComponent } from './guest-layout';
 import { AuthService } from '../../core/services/auth.service';
+import { SystemBannerDto, SystemBannerService } from '../../core/services/system-banner.service';
 import { UserDto } from '../../core/models/auth.model';
+import { signal } from '@angular/core';
 
 if (typeof document === 'undefined') {
   const browser = new JSDOM('<html><body></body></html>', { url: 'http://localhost' });
@@ -17,6 +20,9 @@ if (typeof document === 'undefined') {
 try {
   TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
 } catch {}
+
+@Component({ standalone: true, template: '' })
+class RouteStub {}
 
 describe('Marketplace guest header', () => {
   let users: BehaviorSubject<UserDto | null>;
@@ -43,7 +49,6 @@ describe('Marketplace guest header', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     const header = element.querySelector('header');
-    const utilityBar = header?.firstElementChild;
 
     expect(header?.classList).toContain('sticky');
     expect(header?.classList).toContain('top-0');
@@ -52,9 +57,7 @@ describe('Marketplace guest header', () => {
     expect(header?.classList).toContain('bg-[var(--surface-card)]');
     expect(header?.className).not.toContain('bg-[var(--surface-card)]/');
     expect(header?.className).not.toContain('backdrop-blur');
-    expect(utilityBar?.classList).toContain('bg-[var(--surface-subtle)]');
-    expect(utilityBar?.className).not.toContain('bg-[var(--surface-subtle)]/');
-    expect(utilityBar?.className).not.toContain('backdrop-blur');
+    expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
   }, 20_000);
 
   it('keeps marketplace identity and guest sign-in without a global hold promise or B2B PMS/Cloud jargon', () => {
@@ -97,12 +100,21 @@ describe('Marketplace guest header', () => {
     fixture.componentInstance.menuOpen.set(true);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    for (const path of ['/booking/destinations', '/booking/brands', '/booking/deals', '/booking/lookup']) {
+    for (const path of ['/booking/explore', '/booking/destinations', '/booking/brands', '/booking/deals', '/booking/lookup']) {
       expect(element.querySelector('#guest-navigation a[href="' + path + '"]')).not.toBeNull();
     }
+    expect(element.querySelector('#guest-navigation a[href="/booking/explore"]')?.textContent?.trim()).toBe('Tìm phòng & bản đồ');
+    expect(element.querySelector('#guest-navigation a[href="/booking/destinations"]')?.textContent?.trim()).toBe('Khám phá địa danh');
+    expect(element.querySelector('#guest-navigation a[href="/booking/brands"]')?.textContent?.trim()).toBe('Chuỗi thương hiệu');
+    expect(element.querySelector('#guest-navigation a[href="/booking/deals"]')?.textContent?.trim()).toBe('Mã khuyến mãi');
     expect(element.querySelector('#guest-navigation a[href*="portal=admin"]')).toBeNull();
     expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).toBeNull();
     expect(element.querySelector('#guest-navigation')?.textContent).not.toContain('LuxeStay Cloud');
+
+    const groupHeading = element.querySelector<HTMLElement>('[data-testid="mobile-nav-group-explore"] div')!;
+    groupHeading.click();
+    expect(fixture.componentInstance.menuOpen()).toBe(true);
+
     element.querySelector<HTMLAnchorElement>('#guest-navigation a')!.click();
     expect(fixture.componentInstance.menuOpen()).toBe(false);
   });
@@ -138,7 +150,20 @@ describe('Marketplace guest header', () => {
     expect(desktopNavLinks.length).toBe(4);
     for (const link of desktopNavLinks) {
       expect(link.className).toContain('whitespace-nowrap');
+      expect(link.className).toContain('px-2.5');
+      expect(link.className).toContain('xl:px-3');
     }
+    expect(desktopNavLinks.map(link => link.textContent?.trim())).toEqual([
+      'Tìm phòng',
+      'Điểm đến',
+      'Ưu đãi',
+      'Tra cứu đơn',
+    ]);
+    for (const path of ['/booking/explore', '/booking/destinations', '/booking/deals', '/booking/lookup']) {
+      expect(element.querySelector('header nav[aria-label="Điều hướng chính"] a[href="' + path + '"]')).not.toBeNull();
+    }
+    expect(element.querySelector('header nav[aria-label="Điều hướng chính"] a[href="/booking/brands"]')).toBeNull();
+    expect(element.querySelector('footer a[href="/booking/brands"]')).not.toBeNull();
 
     expect(element.querySelector('header a[href="/auth/partner-register"]')).toBeNull();
 
@@ -147,47 +172,89 @@ describe('Marketplace guest header', () => {
     expect(authPill?.className).not.toContain('bg-indigo-50');
   });
 
-  it('adds pb-24 bottom clearance on main booking content wrapper and pb-20+ on footer for floating AI chat FAB', () => {
+  it('uses conditional mobile sticky bar clearance on #booking-content instead of unconditional pb-24 (F20)', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     const element = fixture.nativeElement as HTMLElement;
     const contentWrapper = element.querySelector('#booking-content');
     const footer = element.querySelector('footer');
-    expect(contentWrapper?.className).toContain('pb-24');
+    expect(contentWrapper?.className).toContain('pb-10');
+    expect(contentWrapper?.className).toContain("has-[[data-testid='mobile-sticky-quote-bar']]:pb-28");
+    expect(contentWrapper?.className).toContain('print:pb-0');
+    expect(contentWrapper?.className).not.toContain('pb-24');
     expect(footer?.className).toContain('pb-20');
   });
 
   /**
-   * Guards the 360–430px header budget: the utility bar stays on one line (owner link moves to the menu),
-   * the sign-in control collapses to an accessible icon, and the hamburger can never be squeezed out.
+   * Guards the 360–430px header budget: <640px shows only 2 clearly labeled buttons ([AI] + [Menu]),
+   * while account login moves into the mobile drawer and redundant utility bar is omitted.
    */
-  it('keeps the mobile header within the viewport with an always-visible hamburger', () => {
+  it('keeps the mobile header within the viewport with labeled AI and Menu buttons', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    const utilityBar = element.querySelector('[data-testid="guest-utility-bar"]');
-    expect(utilityBar?.className).toContain('flex-nowrap');
-    expect(utilityBar?.className).toContain('text-[var(--text-secondary)]');
-    expect(utilityBar?.textContent).toContain('VN');
-    expect(utilityBar?.querySelector('a[href="/auth/partner-register"]')).toBeNull();
+    expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
 
     const mainBar = element.querySelector('[data-testid="guest-main-bar"]');
     expect(mainBar?.className).toContain('flex-nowrap');
     expect(mainBar?.className).toContain('min-w-0');
 
+    const headerAiBtn = element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]');
+    expect(headerAiBtn?.className).toContain('min-h-11');
+    expect(headerAiBtn?.querySelector('svg')).not.toBeNull();
+    expect(headerAiBtn?.textContent).toContain('AI');
+
+    const headerLookup = element.querySelector<HTMLAnchorElement>('[data-testid="header-lookup-shortcut"]');
+    expect(headerLookup).not.toBeNull();
+    expect(headerLookup?.getAttribute('href')).toBe('/booking/lookup');
+    expect(headerLookup?.className).toContain('w-11');
+    expect(headerLookup?.className).toContain('h-11');
+    expect(headerLookup?.className).toContain('min-h-11');
+    expect(headerLookup?.className).toContain('inline-flex');
+    expect(headerLookup?.className).toContain('lg:hidden');
+    const lookupSvg = headerLookup?.querySelector('svg');
+    expect(lookupSvg).not.toBeNull();
+    expect(lookupSvg?.getAttribute('aria-hidden')).toBe('true');
+    expect(lookupSvg?.getAttribute('class')).toContain('w-4 h-4');
+    expect(headerLookup?.querySelector('i.pi')).toBeNull();
+    expect(headerLookup?.querySelector('span.sr-only')?.textContent).toBe('Tra cứu');
+
     const account = element.querySelector<HTMLAnchorElement>('[data-testid="guest-account-link"]');
     expect(account?.getAttribute('aria-label')).toBe('Đăng nhập');
-    expect(account?.className).toContain('min-w-11');
-    expect(account?.querySelector('span')?.className).toContain('hidden sm:inline');
+    expect(account?.className).toContain('hidden sm:inline-flex');
+    expect(account?.querySelector('svg')).not.toBeNull();
+    expect(account?.querySelector('i.pi')).toBeNull();
 
     const themeToggle = element.querySelector('[data-testid="theme-toggle-btn"]');
     expect(themeToggle?.className).toContain('hidden sm:inline-flex');
+    expect(themeToggle?.querySelector('svg')).not.toBeNull();
+    expect(themeToggle?.querySelector('i.pi')).toBeNull();
 
     const toggle = element.querySelector<HTMLButtonElement>('[data-testid="guest-menu-toggle"]');
     expect(toggle?.getAttribute('aria-label')).toBe('Khám phá và danh mục');
+    expect(toggle?.querySelector('svg')).not.toBeNull();
+    expect(toggle?.querySelector('i.pi')).toBeNull();
+    expect(toggle?.querySelector('span')?.textContent?.trim()).toBe('Menu');
+    expect(toggle?.querySelector('span')?.className ?? '').not.toContain('hidden sm:inline');
     expect(toggle?.parentElement?.className).toContain('shrink-0');
     expect(toggle?.parentElement?.className).not.toMatch(/(^|\s)hidden(\s|$)/);
+
+    fixture.componentInstance.menuOpen.set(true);
+    fixture.detectChanges();
+    const scrim = element.querySelector<HTMLDivElement>('[data-testid="mobile-menu-backdrop"]');
+    expect(scrim).not.toBeNull();
+    expect(scrim?.className).toContain('fixed inset-0 top-16 bg-[var(--surface-overlay)] z-30 md:hidden');
+
+    const drawerAccount = element.querySelector<HTMLAnchorElement>('[data-testid="mobile-drawer-account-link"]');
+    expect(drawerAccount).not.toBeNull();
+    expect(drawerAccount?.getAttribute('href')).toContain('portal=guest');
+    expect(drawerAccount?.textContent?.trim()).toBe('Đăng nhập / đăng ký');
+
+    scrim?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mobileMenuOpen()).toBe(false);
+    expect(element.querySelector('[data-testid="mobile-menu-backdrop"]')).toBeNull();
   });
 
   it('offers theme switching inside the mobile menu and keeps a single discreet partner link in the footer', () => {
@@ -212,13 +279,207 @@ describe('Marketplace guest header', () => {
     expect(account?.getAttribute('aria-label')).toBe('Tài khoản của An');
   });
 
-  it('shows the LuxeStay brand in the footer without exposing the technology stack', () => {
+  it('shows the LuxeStay brand and currency context in the footer without exposing the technology stack', () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     const footer = (fixture.nativeElement as HTMLElement).querySelector('footer');
     expect(footer?.textContent).toContain('LuxeStay');
+    expect(footer?.textContent).toContain('VN • VND');
+    expect(footer?.textContent).toContain('Thuê phòng theo giờ linh hoạt');
+    expect(footer?.textContent).not.toContain('(Nhà nghỉ / Motel)');
     expect(footer?.textContent).not.toContain('.NET');
     expect(footer?.textContent).not.toContain('Angular');
     expect(footer?.textContent).not.toContain('Hotel SaaS');
+  });
+
+  it('renders guest-scoped banners without SaaS plan badges or indigo styling', () => {
+    const banners = signal<SystemBannerDto[]>([
+      {
+        id: 'b-plan',
+        title: 'Nâng cấp gói Enterprise',
+        imageUrl: '',
+        targetUrl: '/admin/billing',
+        targetPlanCode: 'ENTERPRISE',
+        isActive: true,
+        createdAtUtc: '2026-01-01T00:00:00Z',
+        updatedAtUtc: '2026-01-01T00:00:00Z',
+      },
+      {
+        id: 'b-guest',
+        title: 'Ưu đãi đặt phòng cuối tuần tại Đà Lạt',
+        imageUrl: '',
+        targetUrl: '/booking/deals',
+        targetPlanCode: null,
+        isActive: true,
+        createdAtUtc: '2026-01-01T00:00:00Z',
+        updatedAtUtc: '2026-01-01T00:00:00Z',
+      },
+    ]);
+
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [GuestLayoutComponent],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { currentUser$: users.asObservable(), currentUser: null, isLoggedIn: false } },
+        {
+          provide: SystemBannerService,
+          useValue: {
+            visibleBanners: banners.asReadonly(),
+            refreshActiveBanners: () => {},
+            dismissForSession: () => {},
+          },
+        },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const bannerSection = (fixture.nativeElement as HTMLElement).querySelector('app-system-banner-bar');
+    expect(bannerSection?.textContent).toContain('Thông báo LuxeStay');
+    expect(bannerSection?.textContent).toContain('Ưu đãi đặt phòng cuối tuần tại Đà Lạt');
+    expect(bannerSection?.textContent).not.toContain('Nâng cấp gói Enterprise');
+    expect(bannerSection?.textContent).not.toContain('Gói ');
+    expect(bannerSection?.innerHTML).not.toContain('indigo-');
+  });
+
+  it('docks AI Concierge trigger into the header across routes with zero floating FAB and hides utility bar on /booking/explore (F2, F6)', async () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [GuestLayoutComponent],
+      providers: [
+        provideRouter([
+          { path: 'booking', component: RouteStub },
+          { path: 'booking/explore', component: RouteStub },
+          { path: 'booking/properties/:slug', component: RouteStub },
+          { path: 'booking/lookup', component: RouteStub },
+          { path: 'booking/status/:token', component: RouteStub },
+        ]),
+        {
+          provide: AuthService,
+          useValue: { currentUser$: users.asObservable(), currentUser: null, isLoggedIn: false },
+        },
+      ],
+    });
+
+    const router = TestBed.inject(Router);
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    const element = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(element);
+
+    for (const url of ['/booking', '/booking/properties/an-lam', '/booking/lookup', '/booking/status/tok-123']) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(element.querySelector('[data-testid="ai-fab"]')).toBeNull();
+      expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
+      const headerAiBtn = element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]');
+      expect(headerAiBtn).not.toBeNull();
+      expect(headerAiBtn?.className).toContain('min-h-11');
+      expect(headerAiBtn?.querySelector('svg')).not.toBeNull();
+      expect(headerAiBtn?.querySelector('span span')?.className).toContain('xl:inline');
+      expect(headerAiBtn?.textContent).toContain('Trợ lý AI');
+    }
+
+    await router.navigateByUrl('/booking/explore?rentalType=Daily');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
+    expect(element.querySelector('[data-testid="ai-fab"]')).toBeNull();
+
+    const headerAiBtn = element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]')!;
+    headerAiBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(headerAiBtn.getAttribute('aria-expanded')).toBe('true');
+
+    const closeBtn = element.querySelector<HTMLButtonElement>('button[aria-label="Đóng khung chat"]')!;
+    closeBtn.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(headerAiBtn);
+
+    element.remove();
+  });
+
+  it('sets data-shell="marketplace" on documentElement and body while mounted and cleans up on destroy', () => {
+    document.documentElement.removeAttribute('data-shell');
+    document.body.removeAttribute('data-shell');
+
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+
+    expect(document.documentElement.getAttribute('data-shell')).toBe('marketplace');
+    expect(document.body.getAttribute('data-shell')).toBe('marketplace');
+
+    fixture.destroy();
+
+    expect(document.documentElement.getAttribute('data-shell')).toBeNull();
+    expect(document.body.getAttribute('data-shell')).toBeNull();
+  });
+
+  it('removes the redundant top utility bar and keeps the 1900 6868 hotline in the mobile drawer and footer', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
+
+    const footerHotline = element.querySelector<HTMLAnchorElement>('footer a[href="tel:19006868"]');
+    expect(footerHotline).not.toBeNull();
+    expect(footerHotline?.textContent).toContain('1900 6868');
+
+    fixture.componentInstance.menuOpen.set(true);
+    fixture.detectChanges();
+
+    const exploreGroup = element.querySelector('[data-testid="mobile-nav-group-explore"]');
+    const supportGroup = element.querySelector('[data-testid="mobile-nav-group-support"]');
+    expect(exploreGroup).not.toBeNull();
+    expect(supportGroup).not.toBeNull();
+    expect(exploreGroup!.querySelectorAll('a, button').length).toBeLessThanOrEqual(4);
+    expect(supportGroup!.querySelectorAll('a, button').length).toBeLessThanOrEqual(4);
+
+    const drawerHotline = element.querySelector<HTMLAnchorElement>('#guest-navigation a[href="tel:19006868"]');
+    expect(drawerHotline).not.toBeNull();
+    expect(drawerHotline?.textContent).toContain('1900 6868');
+  });
+
+  it('links to #guest-faq in Hỗ trợ Khách hàng footer column with >=44px touch spacing and >=12px brand tagline (F18, F21)', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    const faqLink = element.querySelector<HTMLAnchorElement>('footer a[href="/booking/lookup#guest-faq"]');
+    expect(faqLink).not.toBeNull();
+    expect(faqLink?.textContent?.trim()).toBe('Câu hỏi thường gặp (VietQR & Hoàn hủy)');
+    expect(faqLink?.className).toContain('min-h-11');
+
+    expect(element.innerHTML).not.toMatch(/text-\[(9|10|11)px\]/);
+    expect(element.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-/);
+
+    // F18: Every footer accordion column has <= 4 links, auto-opens on desktop, and collapses compactly on mobile
+    const bookingCol = element.querySelector<HTMLDetailsElement>('[data-testid="footer-accordion-booking"]')!;
+    const destCol = element.querySelector<HTMLDetailsElement>('[data-testid="footer-accordion-destinations"]')!;
+    const supportCol = element.querySelector<HTMLDetailsElement>('[data-testid="footer-accordion-support"]')!;
+    for (const col of [bookingCol, destCol, supportCol]) {
+      expect(col).not.toBeNull();
+      expect(col.querySelectorAll('a').length).toBeLessThanOrEqual(4);
+      expect(col.hasAttribute('open')).toBe(true);
+    }
+
+    const bottomBar = element.querySelector('[data-testid="footer-bottom-bar"]')!;
+    expect(bottomBar.querySelector('a[href="/booking/deals"]')).not.toBeNull();
+    expect(bottomBar.querySelector('a[href="/auth/partner-register"]')).not.toBeNull();
+    const bulletSeparator = bottomBar.querySelector('span[aria-hidden="true"]');
+    expect(bulletSeparator?.className).toContain('hidden');
+    expect(bulletSeparator?.className).toContain('sm:inline');
+
+    fixture.componentInstance.isDesktopViewport.set(false);
+    fixture.detectChanges();
+    expect(bookingCol.hasAttribute('open')).toBe(false);
+    expect(destCol.hasAttribute('open')).toBe(false);
+    expect(supportCol.hasAttribute('open')).toBe(false);
   });
 });

@@ -1,19 +1,44 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, effect, inject, signal, viewChild } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
+  Component,
+  DestroyRef,
+  ElementRef,
+  NgZone,
+  OnInit,
+  computed,
+  effect,
+  inject,
+  signal,
+  viewChild
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
-import { InputText } from 'primeng/inputtext';
+import {
+  AbstractControl,
+  FormBuilder,
+  FormsModule,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators
+} from '@angular/forms';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { Title } from '@angular/platform-browser';
 import { Password } from 'primeng/password';
-import { Button } from 'primeng/button';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { LoginResponse, RegisterResponse } from '../../../core/models/auth.model';
 import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
-import { TranslatePipe } from '../../../core/i18n';
+import {
+  SORTED_PHONE_DIAL_CODES_BY_LENGTH,
+  SUPPORTED_PHONE_DIAL_CODES,
+  findPhoneDialCodeOption,
+  formatLocalPhoneForDisplay,
+} from '../../../core/constants/phone-dial-codes.constant';
 
 function passwordComplexityValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value : '';
@@ -60,6 +85,13 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 
 export type RegisterTab = 'email' | 'phone';
 
+const GOOGLE_GIS_BUTTON_OPTIONS = {
+  text: 'continue_with' as const,
+  locale: 'vi',
+  shape: 'rectangular' as const,
+  size: 'large' as const
+};
+
 /**
  * Trang Đăng ký tài khoản Hội viên Khách lưu trú (Guest Portal Registration) phân hệ kép:
  * - Tab 1: Đăng ký bằng Email (Tinh gọn: Họ tên, Email, Mật khẩu — không ép nhập SĐT ngay).
@@ -75,299 +107,368 @@ export type RegisterTab = 'email' | 'phone';
     FormsModule,
     ReactiveFormsModule,
     RouterLink,
-    InputText,
     Password,
-    Button,
-    PhoneOtpModalComponent,
-    TranslatePipe
+    PhoneOtpModalComponent
   ],
+  styles: [`
+    :host input::placeholder,
+    :host ::ng-deep .p-password-input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+  `],
   template: `
     <div class="w-full">
       <div class="text-center mb-5">
-        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
-          <i class="pi pi-sparkles text-[10px] text-amber-500"></i> HỘI VIÊN CHUỖI DI SẢN
-        </span>
-        <h2 class="text-xl font-bold text-slate-800">{{ 'auth.registerTitle' | t }}</h2>
-        <p class="text-xs text-slate-500 mt-1">{{ 'auth.registerSubtitle' | t }}</p>
+        <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance">Tạo tài khoản hội viên</h1>
+        <p class="text-xs text-[var(--text-secondary)] mt-1.5 max-w-xs mx-auto leading-relaxed text-pretty">
+          Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận&nbsp;nhanh
+        </p>
       </div>
 
       <!-- 1. BỘ CHUYỂN TAB ĐĂNG KÝ (EMAIL vs SỐ ĐIỆN THOẠI) -->
-      <div class="flex items-center p-1.5 mb-5 bg-slate-100/90 rounded-2xl border border-slate-200/80 shadow-2xs">
+      <div
+        role="tablist"
+        aria-label="Phương thức đăng ký"
+        class="flex items-center gap-1 bg-[var(--surface-subtle)] p-1 rounded-xl mb-5"
+      >
         <button
+          #emailTabBtn
           type="button"
+          role="tab"
+          id="register-tab-email"
+          aria-controls="register-tabpanel"
+          [attr.aria-selected]="activeTab() === 'email'"
+          [attr.tabindex]="activeTab() === 'email' ? 0 : -1"
           (click)="setTab('email')"
-          class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="activeTab() === 'email' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
+          (keydown)="onTabKeydown($event)"
+          class="flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs leading-snug transition-colors duration-200 cursor-pointer"
+          [ngClass]="activeTab() === 'email'
+            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
         >
-          <i class="pi pi-envelope text-xs" [ngClass]="activeTab() === 'email' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>{{ 'auth.registerEmailTab' | t }}</span>
+          <i
+            class="pi pi-envelope text-xs shrink-0"
+            [ngClass]="activeTab() === 'email' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
+            aria-hidden="true"
+          ></i>
+          <span class="text-balance">Đăng ký bằng&nbsp;Email</span>
         </button>
 
         <button
+          #phoneTabBtn
           type="button"
+          role="tab"
+          id="register-tab-phone"
+          aria-controls="register-tabpanel"
+          [attr.aria-selected]="activeTab() === 'phone'"
+          [attr.tabindex]="activeTab() === 'phone' ? 0 : -1"
           (click)="setTab('phone')"
-          class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="activeTab() === 'phone' ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
+          (keydown)="onTabKeydown($event)"
+          class="flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs leading-snug transition-colors duration-200 cursor-pointer"
+          [ngClass]="activeTab() === 'phone'
+            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold'
+            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
         >
-          <i class="pi pi-phone text-xs" [ngClass]="activeTab() === 'phone' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>{{ 'auth.registerPhoneTab' | t }}</span>
+          <i
+            class="pi pi-phone text-xs shrink-0"
+            [ngClass]="activeTab() === 'phone' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
+            aria-hidden="true"
+          ></i>
+          <span class="text-balance">Đăng ký bằng Số&nbsp;điện&nbsp;thoại</span>
         </button>
       </div>
 
       @if (errorMessage()) {
-        <div class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5 animate-fade-in">
-          <i class="pi pi-exclamation-triangle text-base text-rose-500 mt-0.5 shrink-0"></i>
+        <div
+          role="alert"
+          class="mb-5 p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
+        >
+          <i class="pi pi-exclamation-triangle text-base text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ errorMessage() }}</span>
         </div>
       }
 
+      <div
+        id="register-tabpanel"
+        role="tabpanel"
+        [attr.aria-labelledby]="activeTab() === 'email' ? 'register-tab-email' : 'register-tab-phone'"
+      >
       <!-- 2A. TAB 1: FORM ĐĂNG KÝ BẰNG EMAIL (TINH GỌN, KHÔNG ÉP SĐT) -->
       @if (activeTab() === 'email') {
-        <form [formGroup]="emailRegisterForm" (ngSubmit)="onEmailSubmit()" class="space-y-4">
+        <form
+          [formGroup]="emailRegisterForm"
+          (ngSubmit)="onEmailSubmit()"
+          [attr.aria-busy]="loading()"
+          novalidate
+          class="space-y-4"
+        >
           <!-- Full Name Field -->
-          <div>
-            <label for="fullName" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              {{ 'auth.fullName' | t }} <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="fullName" id="fullName-label" class="app-field-label">
+              Họ và tên <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <input
               id="fullName"
-              pInputText
               formControlName="fullName"
+              type="text"
+              autocomplete="name"
               placeholder="Ví dụ: Nguyễn Văn A"
-              class="w-full text-sm"
-              [class.ng-invalid]="emailRegisterForm.get('fullName')?.invalid && emailRegisterForm.get('fullName')?.touched"
+              class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [attr.aria-invalid]="fullNameError ? 'true' : null"
+              [attr.aria-describedby]="fullNameError ? 'fullName-error' : null"
             />
-            @if (emailRegisterForm.get('fullName')?.hasError('required') && emailRegisterForm.get('fullName')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Họ tên không được để trống</p>
+            @if (fullNameError) {
+              <p id="fullName-error" role="alert" class="app-field-error">{{ fullNameError }}</p>
             }
           </div>
 
           <!-- Email Field -->
-          <div>
-            <label for="email" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Email nhận thông báo & vé phòng <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="email" id="email-label" class="app-field-label">
+              Email nhận thông báo &amp; vé phòng <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <input
               id="email"
-              pInputText
               formControlName="email"
               type="email"
+              autocomplete="email"
               placeholder="ten@vidu.vn"
-              class="w-full text-sm"
-              [class.ng-invalid]="emailRegisterForm.get('email')?.invalid && emailRegisterForm.get('email')?.touched"
+              class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [attr.aria-invalid]="emailError ? 'true' : null"
+              [attr.aria-describedby]="emailError ? 'email-error' : null"
             />
-            @if (emailRegisterForm.get('email')?.hasError('required') && emailRegisterForm.get('email')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Email không được để trống</p>
-            }
-            @if (emailRegisterForm.get('email')?.hasError('email') && emailRegisterForm.get('email')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Email không đúng định dạng</p>
+            @if (emailError) {
+              <p id="email-error" role="alert" class="app-field-error">{{ emailError }}</p>
             }
           </div>
 
           <!-- Password Field -->
-          <div>
-            <label for="password" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              {{ 'auth.password' | t }} <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="password" id="password-label" class="app-field-label">
+              Mật khẩu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <p-password
-              id="password"
+              inputId="password"
               formControlName="password"
               [feedback]="true"
               [toggleMask]="true"
-              placeholder="Tối thiểu 8 ký tự (hoa, thường, số, ký tự đặc biệt)"
+              placeholder="Nhập mật khẩu của bạn"
               promptLabel="Nhập mật khẩu an toàn"
               weakLabel="Yếu"
               mediumLabel="Trung bình"
               strongLabel="Mạnh"
+              autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="w-full text-sm"
+              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [invalid]="!!passwordError"
+              [pt]="{ pcInputText: { root: { 'aria-describedby': passwordDescribedBy, 'aria-invalid': passwordError ? 'true' : undefined } } }"
             />
-            @if (emailRegisterForm.get('password')?.hasError('required') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu không được để trống</p>
-            }
-            @if (emailRegisterForm.get('password')?.hasError('minlength') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 8 ký tự</p>
-            }
-            @if (emailRegisterForm.get('password')?.hasError('requiresUppercase') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ hoa (A-Z)</p>
-            }
-            @if (emailRegisterForm.get('password')?.hasError('requiresLowercase') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ thường (a-z)</p>
-            }
-            @if (emailRegisterForm.get('password')?.hasError('requiresDigit') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ số (0-9)</p>
-            }
-            @if (emailRegisterForm.get('password')?.hasError('requiresSpecialChar') && emailRegisterForm.get('password')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 ký tự đặc biệt</p>
+            <p id="password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
+              Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
+            </p>
+            @if (passwordError) {
+              <p id="password-error" role="alert" class="app-field-error">{{ passwordError }}</p>
             }
           </div>
 
           <!-- Confirm Password Field -->
-          <div>
-            <label for="confirmPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              {{ 'auth.confirmPassword' | t }} <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="confirmPassword" id="confirmPassword-label" class="app-field-label">
+              Xác nhận mật khẩu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <p-password
-              id="confirmPassword"
+              inputId="confirmPassword"
               formControlName="confirmPassword"
               [feedback]="false"
               [toggleMask]="true"
               placeholder="Nhập lại mật khẩu"
+              autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="w-full text-sm"
+              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [invalid]="!!confirmPasswordError"
+              [pt]="{ pcInputText: { root: { 'aria-describedby': confirmPasswordError ? 'confirmPassword-error' : undefined, 'aria-invalid': confirmPasswordError ? 'true' : undefined } } }"
             />
-            @if (emailRegisterForm.get('confirmPassword')?.hasError('required') && emailRegisterForm.get('confirmPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Xác nhận mật khẩu không được để trống</p>
-            }
-            @if (emailRegisterForm.get('confirmPassword')?.hasError('passwordMismatch') && emailRegisterForm.get('confirmPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu xác nhận không khớp</p>
+            @if (confirmPasswordError) {
+              <p id="confirmPassword-error" role="alert" class="app-field-error">{{ confirmPasswordError }}</p>
             }
           </div>
 
-          <!-- Progressive Profiling Notice -->
-          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
-            <i class="pi pi-info-circle text-emerald-600 shrink-0"></i>
-            <span>Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS OTP nhanh gọn.</span>
-          </div>
+          <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
+          <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
+            <i class="pi pi-info-circle text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span class="text-pretty">Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS&nbsp;OTP&nbsp;nhanh&nbsp;gọn.</span>
+          </p>
 
           <!-- Submit Button -->
           <div class="pt-2">
-            <p-button
+            <button
               type="submit"
-              [label]="'auth.registerEmailTab' | t"
-              icon="pi pi-user-plus"
-              [loading]="loading()"
-              [disabled]="loading() || emailRegisterForm.invalid"
-              styleClass="w-full p-button-primary"
-            />
+              [disabled]="loading()"
+              class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+            >
+              @if (loading()) {
+                <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+                <span>Đang xử lý đăng ký...</span>
+              } @else {
+                <i class="pi pi-user-plus text-base" aria-hidden="true"></i>
+                <span>Đăng ký bằng Email</span>
+              }
+            </button>
           </div>
         </form>
       }
 
       <!-- 2B. TAB 2: FORM ĐĂNG KÝ BẰNG SỐ ĐIỆN THOẠI (SMS OTP FIREBASE) -->
       @if (activeTab() === 'phone') {
-        <div class="space-y-4">
+        <form
+          (ngSubmit)="startPhoneRegistration()"
+          novalidate
+          class="space-y-4"
+        >
           <!-- Full Name Field (Optional) -->
-          <div>
-            <label for="phoneFullName" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Họ và tên hiển thị <span class="text-slate-400 font-normal">(tùy chọn)</span>
+          <div class="app-form-field">
+            <label for="phoneFullName" class="app-field-label">
+              Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
             </label>
             <input
               id="phoneFullName"
-              pInputText
+              name="phoneFullName"
               [(ngModel)]="phoneFullName"
+              type="text"
+              autocomplete="name"
               placeholder="Ví dụ: Nguyễn Văn A"
-              class="w-full text-sm"
+              class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             />
           </div>
 
           <!-- Phone Number with Country Code -->
-          <div>
-            <label for="regPhoneNumber" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              Số điện thoại nhận mã OTP <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="regPhoneNumber" class="app-field-label">
+              Số điện thoại nhận mã OTP <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <div class="flex gap-2 items-center">
               <div class="relative shrink-0">
                 <select
+                  name="selectedDialCode"
                   [(ngModel)]="selectedDialCode"
-                  class="min-h-11 h-11 pl-3 pr-8 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 cursor-pointer appearance-none shadow-2xs transition-all"
+                  class="min-h-11 h-11 pl-3 pr-8 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] text-xs font-semibold focus:outline-none focus:border-[var(--focus-ring)] cursor-pointer appearance-none shadow-2xs transition-colors"
                   aria-label="Chọn mã vùng quốc gia"
                   title="Chọn mã vùng quốc gia"
                 >
                   @for (c of countryCodes; track c.code) {
-                    <option [value]="c.dialCode">
-                      {{ c.code }} ({{ c.dialCode }})
+                    <option [value]="c.dialCode" [title]="c.fullNameLabel" [attr.aria-label]="c.fullNameLabel">
+                      {{ c.compactLabel }}
                     </option>
                   }
                 </select>
-                <i class="pi pi-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-slate-400 pointer-events-none"></i>
+                <i class="pi pi-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)] pointer-events-none" aria-hidden="true"></i>
               </div>
 
               <div class="flex-1 min-w-0">
                 <input
                   id="regPhoneNumber"
-                  pInputText
+                  name="regPhoneNumber"
                   [(ngModel)]="rawPhoneNumber"
+                  (ngModelChange)="phoneError.set(null)"
+                  (blur)="onRegPhoneBlur()"
                   type="tel"
-                  placeholder="Ví dụ: 0912 345 678"
-                  class="w-full text-sm"
+                  autocomplete="tel"
+                  [placeholder]="regPhonePlaceholder"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [attr.aria-invalid]="phoneError() ? 'true' : null"
+                  [attr.aria-describedby]="phoneError() ? 'regPhoneNumber-hint regPhoneNumber-error' : 'regPhoneNumber-hint'"
                 />
               </div>
             </div>
-            <p class="text-[11px] text-slate-400 mt-1">Hệ thống sẽ gửi mã SMS OTP 6 chữ số để xác thực tức thì.</p>
+            <p id="regPhoneNumber-hint" class="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed text-pretty">
+              Hệ thống sẽ gửi mã SMS OTP 6 chữ số để xác&nbsp;thực&nbsp;tức&nbsp;thì.
+            </p>
+            @if (phoneError()) {
+              <p id="regPhoneNumber-error" role="alert" class="app-field-error">{{ phoneError() }}</p>
+            }
           </div>
 
-          <!-- Progressive Profiling Notice -->
-          <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
-            <i class="pi pi-bolt text-emerald-600 shrink-0"></i>
-            <span>Đăng ký 1-chạm không cần mật khẩu! Sau khi đăng nhập, hệ thống sẽ gợi ý thêm Email để nhận vé phòng PDF và hóa đơn VAT.</span>
-          </div>
+          <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
+          <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
+            <i class="pi pi-bolt text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
+            <span class="text-pretty">Đăng ký 1-chạm không cần mật khẩu! Sau khi đăng nhập, hệ thống sẽ gợi ý thêm Email để nhận vé phòng và Hóa đơn lưu trú&nbsp;PDF.</span>
+          </p>
 
           <!-- Action Button: Open SMS OTP Modal -->
           <div class="pt-2">
             <button
-              type="button"
-              (click)="startPhoneRegistration()"
-              [disabled]="loading() || !rawPhoneNumber.trim()"
-              class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-md shadow-emerald-600/25 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              type="submit"
+              [disabled]="loading()"
+              class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
             >
-              <i class="pi pi-send text-sm"></i>
-              <span>{{ 'auth.sendSmsOtp' | t }}</span>
+              <i class="pi pi-send text-sm" aria-hidden="true"></i>
+              <span>Gửi mã SMS OTP xác thực</span>
             </button>
           </div>
-        </div>
+        </form>
       }
+      </div>
 
       <!-- 3. SOCIAL REGISTRATION ONE-TAP BUTTON (GOOGLE OAUTH POPUP - G0-02) -->
       <div class="mt-5 space-y-3">
         <div class="relative flex items-center justify-center py-1">
           <div class="absolute inset-0 flex items-center" aria-hidden="true">
-            <div class="w-full border-t border-slate-200"></div>
+            <div class="w-full border-t border-[var(--border-subtle)]"></div>
           </div>
-          <span class="relative z-10 bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-            {{ 'auth.orRegisterWith' | t }}
+          <span class="relative z-10 bg-[var(--surface-card)] px-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
+            Hoặc tiếp tục với
           </span>
         </div>
 
-        <!-- Google GIS Official Button Container -->
-        <div
-          #googleBtnContainer
-          data-testid="google-gis-button-container"
-          class="w-full flex justify-center"
-          [class.min-h-11]="googleGisRendered()"
-        ></div>
+        <!-- Reserved 44px wrapper so fallback button and async Google GIS iframe share identical geometry -->
+        <div class="w-full min-h-11 flex items-center justify-center">
+          <div
+            #googleBtnContainer
+            data-testid="google-gis-button-container"
+            class="w-full flex items-center justify-center overflow-hidden"
+            [class.hidden]="!googleGisRendered()"
+            [class.min-h-11]="googleGisRendered()"
+          ></div>
 
-        <!-- Fallback Google Button -->
-        @if (!googleGisRendered()) {
-          <button
-            type="button"
-            (click)="registerWithGoogle()"
-            [disabled]="loading()"
-            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
-          >
-            <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-            </svg>
-            <span>{{ 'auth.signInWithGoogle' | t }}</span>
-          </button>
-        }
+          @if (!googleGisRendered()) {
+            <button
+              type="button"
+              (click)="registerWithGoogle()"
+              [disabled]="loading()"
+              class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.261 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+              </svg>
+              <span>Tiếp tục với Google</span>
+            </button>
+          }
+        </div>
       </div>
 
       <!-- 4. FOOTER LINKS -->
-      <div class="mt-6 pt-5 border-t border-slate-100 text-center text-xs text-slate-500 space-y-2">
+      <div class="mt-5 pt-4 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-secondary)] space-y-0.5">
         <div>
-          <span>{{ 'auth.haveAccount' | t }} </span>
-          <a routerLink="/login" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
-            {{ 'auth.signInNow' | t }}
+          <span>Đã có tài khoản? </span>
+          <a
+            routerLink="/auth/login"
+            [queryParams]="loginQueryParams()"
+            class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
+          >
+            Đăng nhập ngay
           </a>
         </div>
         <div>
-          <a routerLink="/partner-register" class="inline-flex items-center gap-1.5 text-xs text-emerald-700 hover:text-emerald-800 font-semibold hover:underline">
-            <i class="pi pi-building"></i>
-            <span>Bạn là chủ khách sạn? Đăng ký mở khách sạn tại đây</span>
+          <a
+            routerLink="/auth/partner-register"
+            class="inline-flex items-center min-h-11 px-2 gap-1.5 text-xs text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] font-semibold hover:underline"
+          >
+            <i class="pi pi-building text-xs shrink-0" aria-hidden="true"></i>
+            <span class="text-pretty">Bạn là chủ khách sạn? Đăng ký mở khách sạn tại&nbsp;đây</span>
           </a>
         </div>
       </div>
@@ -377,21 +478,31 @@ export type RegisterTab = 'email' | 'phone';
     <app-phone-otp-modal
       [visible]="showPhoneOtpModal()"
       (visibleChange)="showPhoneOtpModal.set($event)"
-      [mode]="'login'"
+      [mode]="'register'"
+      [dialCode]="selectedDialCode"
+      [initialFullName]="phoneFullName"
       [initialPhoneNumber]="formattedPhoneForModal"
+      [autoSendOnOpen]="true"
       (verified)="onPhoneRegistered($event)"
     />
   `
 })
-export class RegisterPage {
+export class RegisterPage implements OnInit {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly socialAuth = inject(SocialAuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notification = inject(NotificationService);
+  private readonly themeService = inject(ThemeService);
+  private readonly titleService = inject(Title);
   private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
+  readonly emailTabBtn = viewChild<ElementRef<HTMLButtonElement>>('emailTabBtn');
+  readonly phoneTabBtn = viewChild<ElementRef<HTMLButtonElement>>('phoneTabBtn');
   readonly googleBtnContainer = viewChild<ElementRef<HTMLElement>>('googleBtnContainer');
   readonly googleGisRendered = signal(false);
   private googleRenderVersion = 0;
@@ -399,27 +510,37 @@ export class RegisterPage {
   activeTab = signal<RegisterTab>('email');
   loading = signal(false);
   errorMessage = signal<string | null>(null);
+  phoneError = signal<string | null>(null);
   showPhoneOtpModal = signal(false);
+
+  readonly portalParam = signal<string | null>(null);
+  readonly returnUrl = signal<string | null>(null);
+  readonly loginQueryParams = computed<Record<string, string>>(() => {
+    const params: Record<string, string> = {};
+    const p = this.portalParam();
+    const ret = this.returnUrl();
+    if (p) params['portal'] = p;
+    if (ret) params['returnUrl'] = ret;
+    return params;
+  });
 
   phoneFullName: string = '';
   selectedDialCode: string = '+84';
   rawPhoneNumber: string = '';
   formattedPhoneForModal: string = '';
 
-  readonly countryCodes = [
-    { code: 'VN', dialCode: '+84', label: 'Việt Nam (+84)' },
-    { code: 'US', dialCode: '+1', label: 'Hoa Kỳ / Canada (+1)' },
-    { code: 'KR', dialCode: '+82', label: 'Hàn Quốc (+82)' },
-    { code: 'JP', dialCode: '+81', label: 'Nhật Bản (+81)' },
-    { code: 'SG', dialCode: '+65', label: 'Singapore (+65)' },
-    { code: 'TH', dialCode: '+66', label: 'Thái Lan (+66)' },
-    { code: 'CN', dialCode: '+86', label: 'Trung Quốc (+86)' },
-    { code: 'GB', dialCode: '+44', label: 'Vương quốc Anh (+44)' },
-    { code: 'AU', dialCode: '+61', label: 'Úc (+61)' },
-    { code: 'FR', dialCode: '+33', label: 'Pháp (+33)' },
-    { code: 'DE', dialCode: '+49', label: 'Đức (+49)' },
-    { code: 'RU', dialCode: '+7', label: 'Nga (+7)' },
-  ];
+  readonly countryCodes = SUPPORTED_PHONE_DIAL_CODES;
+
+  get regPhonePlaceholder(): string {
+    const opt = findPhoneDialCodeOption(this.selectedDialCode);
+    return opt ? `Ví dụ: ${opt.placeholder}` : 'Ví dụ: 912 345 678';
+  }
+
+  onRegPhoneBlur(): void {
+    const trimmed = this.rawPhoneNumber.trim();
+    if (!trimmed || trimmed.startsWith('+')) return;
+    this.rawPhoneNumber = formatLocalPhoneForDisplay(trimmed, this.selectedDialCode);
+  }
 
   emailRegisterForm = this.fb.group({
     fullName: ['', [Validators.required, Validators.maxLength(100)]],
@@ -428,23 +549,78 @@ export class RegisterPage {
     confirmPassword: ['', [Validators.required]]
   }, { validators: passwordMatchValidator });
 
+  get fullNameError(): string {
+    const control = this.emailRegisterForm.controls.fullName;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Họ tên không được để trống';
+    if (control.hasError('maxlength')) return 'Họ tên tối đa 100 ký tự';
+    return '';
+  }
+
+  get emailError(): string {
+    const control = this.emailRegisterForm.controls.email;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Email không được để trống';
+    if (control.hasError('email')) return 'Email không đúng định dạng';
+    return '';
+  }
+
+  get passwordError(): string {
+    const control = this.emailRegisterForm.controls.password;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Mật khẩu không được để trống';
+    if (control.hasError('minlength')) return 'Mật khẩu cần ít nhất 8 ký tự';
+    if (control.hasError('requiresUppercase')) return 'Mật khẩu cần ít nhất 1 chữ hoa (A-Z)';
+    if (control.hasError('requiresLowercase')) return 'Mật khẩu cần ít nhất 1 chữ thường (a-z)';
+    if (control.hasError('requiresDigit')) return 'Mật khẩu cần ít nhất 1 chữ số (0-9)';
+    if (control.hasError('requiresSpecialChar')) return 'Mật khẩu cần ít nhất 1 ký tự đặc biệt';
+    return '';
+  }
+
+  get passwordDescribedBy(): string {
+    return this.passwordError ? 'password-rules-hint password-error' : 'password-rules-hint';
+  }
+
+  get confirmPasswordError(): string {
+    const control = this.emailRegisterForm.controls.confirmPassword;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Xác nhận mật khẩu không được để trống';
+    if (control.hasError('passwordMismatch')) return 'Mật khẩu xác nhận không khớp';
+    return '';
+  }
+
   constructor() {
     effect(() => {
+      this.portalParam();
+      this.titleService.setTitle('Đăng ký tài khoản — LuxeStay');
+    });
+
+    effect(() => {
       const containerRef = this.googleBtnContainer();
+      const isDark = this.themeService.isDark();
       const version = ++this.googleRenderVersion;
       if (!containerRef?.nativeElement) {
         this.googleGisRendered.set(false);
         return;
       }
 
+      const container = containerRef.nativeElement;
+      container.innerHTML = '';
+      const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 360;
+      const width = Math.min(400, Math.max(240, Math.floor(measuredWidth)));
+
       this.googleGisRendered.set(false);
       void this.socialAuth
         .renderGoogleButton(
-          containerRef.nativeElement,
+          container,
           idToken => {
             this.ngZone.run(() => this.handleGoogleCredential(idToken));
           },
-          { text: 'signup_with' }
+          {
+            ...GOOGLE_GIS_BUTTON_OPTIONS,
+            width,
+            theme: isDark ? 'filled_black' : 'outline'
+          }
         )
         .then(rendered => {
           if (version === this.googleRenderVersion && !this.destroyRef.destroyed) {
@@ -454,14 +630,63 @@ export class RegisterPage {
     });
   }
 
+  ngOnInit(): void {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.portalParam.set(params.get('portal'));
+      this.returnUrl.set(params.get('returnUrl'));
+    });
+  }
+
   setTab(tab: RegisterTab): void {
     this.activeTab.set(tab);
     this.errorMessage.set(null);
+    this.phoneError.set(null);
+  }
+
+  onTabKeydown(event: KeyboardEvent): void {
+    const tabs: readonly RegisterTab[] = ['email', 'phone'];
+    const currentIndex = tabs.indexOf(this.activeTab());
+    let nextTab: RegisterTab | null = null;
+
+    switch (event.key) {
+      case 'ArrowRight':
+        nextTab = tabs[(currentIndex + 1) % tabs.length];
+        break;
+      case 'ArrowLeft':
+        nextTab = tabs[(currentIndex - 1 + tabs.length) % tabs.length];
+        break;
+      case 'Home':
+        nextTab = tabs[0];
+        break;
+      case 'End':
+        nextTab = tabs[tabs.length - 1];
+        break;
+      default:
+        return;
+    }
+
+    event.preventDefault();
+    this.setTab(nextTab);
+    const targetBtn =
+      nextTab === 'email'
+        ? (this.emailTabBtn()?.nativeElement ??
+          this.element.nativeElement.querySelector<HTMLButtonElement>('#register-tab-email'))
+        : (this.phoneTabBtn()?.nativeElement ??
+          this.element.nativeElement.querySelector<HTMLButtonElement>('#register-tab-phone'));
+    targetBtn?.focus();
   }
 
   onEmailSubmit(): void {
+    if (this.loading()) return;
     if (this.emailRegisterForm.invalid) {
       this.emailRegisterForm.markAllAsTouched();
+      this.cdr.markForCheck();
+      const firstInvalidField = (['fullName', 'email', 'password', 'confirmPassword'] as const).find(
+        key => this.emailRegisterForm.controls[key].invalid
+      );
+      if (firstInvalidField) {
+        this.element.nativeElement.querySelector<HTMLInputElement>(`#${firstInvalidField}`)?.focus();
+      }
       return;
     }
 
@@ -473,7 +698,7 @@ export class RegisterPage {
     this.authService.register({
       fullName: fullName!.trim(),
       email: email!.trim().toLowerCase(),
-      phoneNumber: undefined, // Không bắt buộc SĐT ở bước đăng ký Email
+      phoneNumber: undefined,
       password: password!,
       appUrl: typeof window !== 'undefined' ? window.location.origin : undefined
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -484,7 +709,12 @@ export class RegisterPage {
           this.notification.success(
             'Đăng ký tài khoản thành công! Thư xác thực tài khoản đã được gửi đến email của bạn. Vui lòng mở hộp thư để bấm liên kết kích hoạt.'
           );
-          this.router.navigate(['/login']);
+          const qp = this.loginQueryParams();
+          if (Object.keys(qp).length > 0) {
+            void this.router.navigate(['/auth/login'], { queryParams: qp });
+          } else {
+            void this.router.navigate(['/auth/login']);
+          }
         } else if (response?.message) {
           this.errorMessage.set(response.message);
         }
@@ -498,28 +728,43 @@ export class RegisterPage {
   }
 
   startPhoneRegistration(): void {
+    if (this.loading()) return;
     const raw = this.rawPhoneNumber.trim();
     if (!raw) {
-      this.errorMessage.set('Vui lòng nhập số điện thoại.');
+      this.phoneError.set('Vui lòng nhập số điện thoại.');
+      this.element.nativeElement.querySelector<HTMLInputElement>('#regPhoneNumber')?.focus();
       return;
     }
 
     const digits = raw.replace(/\D/g, '');
     if (digits.length < 8 || digits.length > 15) {
-      this.errorMessage.set('Số điện thoại không hợp lệ (từ 8 đến 15 chữ số).');
+      this.phoneError.set('Số điện thoại không hợp lệ (từ 8 đến 15 chữ số).');
+      this.element.nativeElement.querySelector<HTMLInputElement>('#regPhoneNumber')?.focus();
       return;
     }
 
-    const stripped = digits.startsWith('0') ? digits.substring(1) : digits;
-    this.formattedPhoneForModal = `${this.selectedDialCode}${stripped}`;
+    if (raw.startsWith('+')) {
+      const e164 = `+${digits}`;
+      const matched = SORTED_PHONE_DIAL_CODES_BY_LENGTH.find((c) => e164.startsWith(c.dialCode));
+      if (matched) {
+        this.selectedDialCode = matched.dialCode;
+      }
+      this.formattedPhoneForModal = e164;
+    } else {
+      const stripped = digits.startsWith('0') ? digits.substring(1) : digits;
+      this.rawPhoneNumber = formatLocalPhoneForDisplay(raw, this.selectedDialCode);
+      this.formattedPhoneForModal = `${this.selectedDialCode}${stripped}`;
+    }
+
     this.errorMessage.set(null);
+    this.phoneError.set(null);
     this.showPhoneOtpModal.set(true);
   }
 
   onPhoneRegistered(event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
     if (event.success) {
       this.notification.success(`Chào mừng quý khách! Đăng ký thành công số điện thoại ${event.phoneNumber}`);
-      this.router.navigate(['/booking/profile']);
+      void this.router.navigate([this.returnUrl() || '/booking/profile']);
     }
   }
 
@@ -535,7 +780,7 @@ export class RegisterPage {
       next: (response) => {
         this.loading.set(false);
         this.notification.success(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`);
-        this.router.navigate(['/booking/profile']);
+        void this.router.navigate([this.returnUrl() || '/booking/profile']);
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);

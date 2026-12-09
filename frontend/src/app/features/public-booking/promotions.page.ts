@@ -1,260 +1,419 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
+import { of } from 'rxjs';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PromotionDealDto } from '../../core/models/public-booking.model';
+import { readPublicStay } from '../../core/models/public-stay-context';
+import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
+import { toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
+import { BreadcrumbComponent, EmptyStateComponent } from '../../shared';
+
+interface DirectBookingBenefit {
+  readonly icon: string;
+  readonly label: string;
+}
 
 @Component({
   selector: 'app-promotions',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host ::ng-deep app-empty-state h3 {
+        text-wrap: balance;
+      }
+      :host ::ng-deep app-empty-state p {
+        text-wrap: pretty;
+      }
+    `,
+  ],
   template: `
-    <div class="min-h-screen bg-slate-50 py-6 sm:py-8 font-sans">
+    <div
+      data-shell="marketplace"
+      class="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] py-6 sm:py-8 font-sans"
+    >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <!-- 1. BREADCRUMB -->
-        <nav aria-label="Điều hướng phân cấp" class="flex items-center gap-2 text-xs text-slate-500">
-          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
-          <span aria-hidden="true">/</span>
-          <span class="text-slate-800 font-semibold">Ưu đãi &amp; Mã khuyến mãi</span>
-        </nav>
+        <app-breadcrumb [customItems]="breadcrumbItems" [showBackButton]="false" />
 
-        <!-- 2. HERO BANNER -->
-        <div class="relative rounded-3xl overflow-hidden bg-gradient-to-r from-teal-900 via-teal-950 to-slate-950 text-white p-8 sm:p-12 shadow-lg">
-          <div class="relative z-10 max-w-2xl space-y-3">
-            <h1 class="font-display text-2xl sm:text-4xl font-bold tracking-tight leading-tight">
-              Khuyến Mãi Đang Áp Dụng Từ Các Đối Tác Khách Sạn
-            </h1>
-            <p class="text-xs sm:text-sm text-teal-100 leading-relaxed">
-              Sao chép mã ưu đãi hợp lệ và áp dụng trực tiếp khi giữ phòng trực tuyến để được tính giảm giá theo chính sách niêm yết.
-            </p>
-          </div>
-        </div>
-
-        <!-- 3. TABS BỘ LỌC DANH MỤC ƯU ĐÃI -->
-        <div class="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-4">
-          <button
-            type="button"
-            (click)="selectedCategory.set('all')"
-            class="min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer border"
-            [class.bg-teal-700]="selectedCategory() === 'all'"
-            [class.text-white]="selectedCategory() === 'all'"
-            [class.border-teal-700]="selectedCategory() === 'all'"
-            [class.bg-white]="selectedCategory() !== 'all'"
-            [class.text-slate-700]="selectedCategory() !== 'all'"
-            [class.border-slate-200]="selectedCategory() !== 'all'"
-          >
-            Tất cả ưu đãi ({{ deals().length }})
-          </button>
-
-          <button
-            type="button"
-            (click)="selectedCategory.set('Percent')"
-            class="min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer border"
-            [class.bg-teal-700]="selectedCategory() === 'Percent'"
-            [class.text-white]="selectedCategory() === 'Percent'"
-            [class.border-teal-700]="selectedCategory() === 'Percent'"
-            [class.bg-white]="selectedCategory() !== 'Percent'"
-            [class.text-slate-700]="selectedCategory() !== 'Percent'"
-            [class.border-slate-200]="selectedCategory() !== 'Percent'"
-          >
-            Giảm theo phần trăm (%)
-          </button>
-
-          <button
-            type="button"
-            (click)="selectedCategory.set('FixedOrFree')"
-            class="min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer border"
-            [class.bg-teal-700]="selectedCategory() === 'FixedOrFree'"
-            [class.text-white]="selectedCategory() === 'FixedOrFree'"
-            [class.border-teal-700]="selectedCategory() === 'FixedOrFree'"
-            [class.bg-white]="selectedCategory() !== 'FixedOrFree'"
-            [class.text-slate-700]="selectedCategory() !== 'FixedOrFree'"
-            [class.border-slate-200]="selectedCategory() !== 'FixedOrFree'"
-          >
-            Giảm trực tiếp &amp; Tặng đêm
-          </button>
-
-          <button
-            type="button"
-            (click)="selectedCategory.set('destinations')"
-            class="min-h-[44px] px-4 py-2 rounded-2xl text-xs font-bold transition-all cursor-pointer border"
-            [class.bg-teal-700]="selectedCategory() === 'destinations'"
-            [class.text-white]="selectedCategory() === 'destinations'"
-            [class.border-teal-700]="selectedCategory() === 'destinations'"
-            [class.bg-white]="selectedCategory() !== 'destinations'"
-            [class.text-slate-700]="selectedCategory() !== 'destinations'"
-            [class.border-slate-200]="selectedCategory() !== 'destinations'"
-          >
-            Theo điểm đến
-          </button>
-        </div>
-
-        <!-- 4. LOADING / ERROR / EMPTY / DEALS GRID -->
-        @if (loading()) {
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            @for (item of [1, 2, 3, 4]; track item) {
-              <div class="bg-white rounded-3xl border border-slate-200 p-6 space-y-4 animate-pulse">
-                <div class="h-6 w-28 rounded-lg bg-slate-200"></div>
-                <div class="h-5 w-3/4 rounded-lg bg-slate-200"></div>
-                <div class="h-4 w-full rounded-lg bg-slate-100"></div>
-                <div class="h-10 w-full rounded-xl bg-slate-100"></div>
-              </div>
-            }
-          </div>
-        } @else if (errorMessage()) {
-          <div class="rounded-3xl border border-rose-200 bg-rose-50 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <div class="space-y-1">
-              <h2 class="text-sm font-bold text-rose-900">Không thể tải danh sách khuyến mãi</h2>
-              <p class="text-xs text-rose-700">{{ errorMessage() }}</p>
-            </div>
-            <button
-              type="button"
-              (click)="loadDeals()"
-              class="min-h-[44px] px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-xs transition-colors cursor-pointer shrink-0"
+        <!-- 2. WARM EDITORIAL HEADER -->
+        <header
+          data-testid="promotions-editorial-header"
+          class="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-6 sm:p-10"
+        >
+          <div class="max-w-3xl space-y-3">
+            <h1
+              class="max-w-3xl font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
             >
-              Thử lại
-            </button>
-          </div>
-        } @else if (filteredDeals().length === 0) {
-          <div class="rounded-3xl border border-slate-200 bg-white p-10 text-center space-y-3 shadow-xs">
-            <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center">
-              <i class="pi pi-ticket text-xl" aria-hidden="true"></i>
-            </div>
-            <h2 class="text-base sm:text-lg font-bold text-slate-900">
-              Hiện chưa có mã khuyến mãi phù hợp
-            </h2>
-            <p class="text-xs sm:text-sm text-slate-500 max-w-md mx-auto">
-              Các chương trình ưu đãi mới sẽ hiển thị tại đây ngay khi đối tác khách sạn kích hoạt chiến dịch.
+              Ưu Đãi &amp; Mã Khuyến&nbsp;Mãi Từ Đối Tác Lưu&nbsp;Trú
+            </h1>
+            <p
+              class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
+            >
+              Sao chép mã ưu đãi hợp lệ để tính giảm giá trực tiếp khi giữ phòng, hoặc đặt ngay theo
+              mức giá niêm yết công khai từ từng cơ&nbsp;sở.
             </p>
-            <div class="pt-2">
-              <a
-                routerLink="/booking/explore"
-                class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-semibold text-xs transition-colors"
-              >
-                <span>Khám phá phòng trống ngay</span>
-                <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
-              </a>
-            </div>
           </div>
-        } @else {
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-            @for (deal of filteredDeals(); track deal.id) {
-              <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between">
-                <!-- Top Banner -->
-                <div class="relative overflow-hidden bg-gradient-to-r from-teal-950 via-slate-900 to-emerald-950 p-6 text-white">
-                  @if (deal.bannerImageUrl) {
-                    <img
-                      [src]="deal.bannerImageUrl"
-                      [alt]="deal.title || deal.name || deal.code"
-                      width="600"
-                      height="220"
-                      loading="lazy"
-                      class="absolute inset-0 w-full h-full object-cover opacity-35"
-                    />
-                  }
-                  <div class="relative z-10 flex items-center justify-between gap-2 flex-wrap">
-                    <span class="px-3 py-1 rounded-xl text-xs font-black bg-amber-400 text-slate-950 shadow-sm">
-                      {{ deal.discountBadge }}
-                    </span>
-                    <div class="flex items-center gap-2 flex-wrap">
-                      @if (deal.tenantName) {
-                        <span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-white/15 text-white backdrop-blur-xs border border-white/20">
-                          {{ deal.tenantName }}
-                        </span>
-                      }
-                      @if ((deal.minNights ?? 1) > 1) {
-                        <span class="px-2.5 py-1 rounded-xl text-xs font-semibold bg-emerald-500/20 text-emerald-100 border border-emerald-400/30">
-                          Từ {{ deal.minNights }} đêm
-                        </span>
-                      }
-                    </div>
-                  </div>
+        </header>
+
+        <!-- 3. CATALOG SECTION -->
+        <section aria-labelledby="promotions-catalog-heading" class="space-y-5">
+          @if (loading() || deals().length > 0) {
+            <div data-testid="promotions-catalog-header" class="space-y-1">
+              <h2
+                id="promotions-catalog-heading"
+                class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
+              >
+                Chương Trình Ưu Đãi &amp; Đặt Phòng Trực&nbsp;Tiếp
+              </h2>
+              <p class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl text-pretty">
+                Báo giá minh bạch theo từng chế độ lưu trú, áp dụng tự động khi xác nhận giữ&nbsp;chỗ.
+              </p>
+            </div>
+          } @else {
+            <h2 id="promotions-catalog-heading" class="sr-only">Chương trình ưu đãi</h2>
+          }
+
+          <!-- TABS BỘ LỌC DANH MỤC ƯU ĐÃI (ẩn khi deals().length === 0) -->
+          @if (deals().length > 0) {
+            <div
+              role="group"
+              aria-label="Lọc danh mục khuyến mãi"
+              data-testid="promotions-category-tabs"
+              class="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-4"
+            >
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedCategory() === 'all'"
+                (click)="selectedCategory.set('all')"
+                class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border tabular-nums"
+                [class]="selectedCategory() === 'all' ? activeTabClass : inactiveTabClass"
+              >
+                Tất cả ưu đãi ({{ deals().length }})
+              </button>
+
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedCategory() === 'Percent'"
+                (click)="selectedCategory.set('Percent')"
+                class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
+                [class]="selectedCategory() === 'Percent' ? activeTabClass : inactiveTabClass"
+              >
+                Giảm theo phần trăm (%)
+              </button>
+
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedCategory() === 'FixedOrFree'"
+                (click)="selectedCategory.set('FixedOrFree')"
+                class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
+                [class]="selectedCategory() === 'FixedOrFree' ? activeTabClass : inactiveTabClass"
+              >
+                Giảm trực tiếp &amp; Tặng đêm
+              </button>
+
+              <button
+                type="button"
+                [attr.aria-pressed]="selectedCategory() === 'destinations'"
+                (click)="selectedCategory.set('destinations')"
+                class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
+                [class]="selectedCategory() === 'destinations' ? activeTabClass : inactiveTabClass"
+              >
+                Theo điểm đến
+              </button>
+            </div>
+          }
+
+          <!-- 4. LOADING / ERROR / EMPTY / DEALS GRID -->
+          @if (loading()) {
+            <div
+              role="status"
+              aria-live="polite"
+              aria-label="Đang tải danh sách khuyến mãi"
+              class="grid grid-cols-1 md:grid-cols-2 gap-6"
+            >
+              @for (item of [1, 2, 3, 4]; track item) {
+                <div
+                  class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-6 space-y-4 animate-pulse motion-reduce:animate-none"
+                >
+                  <div class="h-6 w-28 rounded-lg bg-[var(--surface-subtle)]"></div>
+                  <div class="h-5 w-3/4 rounded-lg bg-[var(--surface-subtle)]"></div>
+                  <div class="h-4 w-full rounded-lg bg-[var(--surface-subtle)]"></div>
+                  <div class="h-11 w-full rounded-xl bg-[var(--surface-subtle)]"></div>
                 </div>
+              }
+            </div>
+          } @else if (errorMessage()) {
+            <div
+              role="alert"
+              class="rounded-2xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+            >
+              <div class="space-y-1">
+                <h3 class="text-sm font-bold text-[var(--status-danger-fg)] text-balance">
+                  Không thể tải danh sách khuyến&nbsp;mãi
+                </h3>
+                <p class="text-xs text-[var(--status-danger-fg)] text-pretty">
+                  {{ errorMessage() }}
+                </p>
+              </div>
+              <button
+                type="button"
+                (click)="loadDeals()"
+                class="min-h-11 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-semibold text-xs transition-colors cursor-pointer shrink-0"
+              >
+                Thử lại
+              </button>
+            </div>
+          } @else if (filteredDeals().length === 0) {
+            <div
+              data-testid="promotions-empty-panel"
+              class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden"
+            >
+              <app-empty-state
+                icon="pi-tag"
+                [title]="emptyStateTitle()"
+                [description]="emptyStateDescription()"
+                [actionLabel]="emptyStateActionLabel()"
+                actionIcon="pi pi-arrow-right text-xs"
+                (actionClick)="onEmptyStateAction()"
+              />
 
-                <!-- Content details -->
-                <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
-                  <div class="space-y-2">
-                    <h2 class="text-base sm:text-lg font-bold text-slate-900 leading-snug">
-                      {{ deal.title || deal.name || deal.code }}
-                    </h2>
-                    <p class="text-xs text-slate-600 leading-relaxed">
-                      {{ deal.description || 'Áp dụng trực tiếp khi tính báo giá và giữ phòng trực tuyến.' }}
-                    </p>
+              <div class="pb-8 -mt-6 px-4 flex justify-center">
+                <a
+                  [routerLink]="['/booking/brands']"
+                  [queryParams]="stayQueryParams()"
+                  data-testid="promotions-brands-link"
+                  class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                >
+                  <span>Khám phá chuỗi thương hiệu đối tác</span>
+                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+              </div>
 
-                    <div class="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-1">
-                      <span class="inline-flex items-center gap-1 tabular-nums">
-                        <i class="pi pi-calendar text-[11px] text-slate-400" aria-hidden="true"></i>
-                        Hạn dùng: <strong class="text-slate-700">{{ formatExpiryDate(deal.endsAtUtc || deal.expiresAt) }}</strong>
+              <!-- 3-item direct-booking benefits strip -->
+              <div
+                data-testid="direct-booking-benefits-strip"
+                class="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-6 py-5"
+              >
+                <ul class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[var(--text-secondary)]">
+                  @for (benefit of directBookingBenefits; track benefit.label) {
+                    <li class="flex items-center gap-2.5">
+                      <i
+                        [class]="benefit.icon + ' text-[var(--brand-primary)] text-sm shrink-0'"
+                        aria-hidden="true"
+                      ></i>
+                      <span class="font-semibold text-[var(--text-primary)] text-pretty">{{
+                        benefit.label
+                      }}</span>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
+          } @else {
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              @for (deal of filteredDeals(); track deal.id) {
+                <article
+                  class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] overflow-hidden hover:shadow-md transition-all flex flex-col justify-between"
+                >
+                  <!-- Warm Tonal Deal Header -->
+                  <div
+                    class="relative overflow-hidden bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] px-6 py-4"
+                  >
+                    @if (resolveDealBannerUrl(deal.bannerImageUrl, deal.id); as bannerUrl) {
+                      <img
+                        [src]="bannerUrl"
+                        [alt]="deal.title || deal.name || deal.code"
+                        width="600"
+                        height="220"
+                        loading="lazy"
+                        (error)="onDealBannerError(deal.id)"
+                        class="w-full h-36 object-cover rounded-xl mb-3"
+                      />
+                    }
+                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                      <span
+                        class="px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
+                      >
+                        {{ deal.discountBadge }}
                       </span>
-                      @if (getRemainingUsageText(deal); as usageText) {
-                        <span class="inline-flex items-center gap-1 text-emerald-700 font-medium">
-                          <i class="pi pi-check-circle text-[11px]" aria-hidden="true"></i>
-                          {{ usageText }}
-                        </span>
-                      }
-                    </div>
-
-                    @if (deal.applicableDestinations && deal.applicableDestinations.length > 0) {
-                      <div class="flex flex-wrap gap-1.5 pt-1">
-                        @for (dest of deal.applicableDestinations; track dest) {
-                          <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[11px] font-semibold">
-                            {{ dest }}
+                      <div class="flex items-center gap-2 flex-wrap">
+                        @if (deal.tenantName) {
+                          <span
+                            class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--surface-card)] text-[var(--text-primary)]"
+                          >
+                            {{ deal.tenantName }}
+                          </span>
+                        }
+                        @if ((deal.minNights ?? 1) > 1) {
+                          <span
+                            class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] tabular-nums"
+                          >
+                            Từ {{ deal.minNights }} đêm
                           </span>
                         }
                       </div>
-                    }
+                    </div>
                   </div>
 
-                  <div class="pt-4 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="flex items-center gap-2">
-                      <span class="text-xs text-slate-500 font-medium">Mã:</span>
-                      <span class="px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200 font-mono font-black text-xs text-teal-700 tracking-wider">
-                        {{ deal.code }}
-                      </span>
+                  <!-- Content details -->
+                  <div class="p-6 flex-1 flex flex-col justify-between space-y-4">
+                    <div class="space-y-2">
+                      <h3
+                        class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] leading-snug text-balance"
+                      >
+                        {{ deal.title || deal.name || deal.code }}
+                      </h3>
+                      <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
+                        {{
+                          deal.description ||
+                            'Áp dụng trực tiếp khi tính báo giá và giữ phòng trực\u00A0tuyến.'
+                        }}
+                      </p>
+
+                      <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] pt-1">
+                        <span class="inline-flex items-center gap-1.5 tabular-nums">
+                          <i
+                            class="pi pi-calendar text-xs text-[var(--text-muted)]"
+                            aria-hidden="true"
+                          ></i>
+                          <span>Hạn dùng:</span>
+                          <strong class="text-[var(--text-primary)]">{{
+                            formatExpiryDate(deal.endsAtUtc || deal.expiresAt)
+                          }}</strong>
+                        </span>
+                        @if (getRemainingUsageText(deal); as usageText) {
+                          <span
+                            class="inline-flex items-center gap-1 text-[var(--status-success-fg)] font-semibold tabular-nums"
+                          >
+                            <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
+                            <span>{{ usageText }}</span>
+                          </span>
+                        }
+                      </div>
+
+                      @if (deal.applicableDestinations && deal.applicableDestinations.length > 0) {
+                        <div class="flex flex-wrap gap-1.5 pt-1">
+                          @for (dest of deal.applicableDestinations; track dest) {
+                            <span
+                              class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-semibold"
+                            >
+                              {{ dest }}
+                            </span>
+                          }
+                        </div>
+                      }
                     </div>
 
-                    <button
-                      type="button"
-                      (click)="applyAndBook(deal)"
-                      class="min-h-[44px] px-4 py-2.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold text-xs shadow-xs transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                    <div
+                      class="pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <span>Sao chép &amp; Chọn phòng</span>
-                      <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
-                    </button>
+                      <div class="flex items-center gap-2">
+                        <span class="text-xs text-[var(--text-secondary)] font-medium">Mã:</span>
+                        <span
+                          class="px-3 py-1.5 rounded-lg bg-[var(--surface-subtle)] font-mono font-bold text-xs text-[var(--brand-primary)] tracking-wider"
+                        >
+                          {{ deal.code }}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        (click)="applyAndBook(deal)"
+                        data-testid="apply-deal-btn"
+                        class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                      >
+                        <span>Sao chép &amp; Chọn phòng</span>
+                        <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              </div>
-            }
-          </div>
-        }
+                </article>
+              }
+            </div>
+          }
+        </section>
       </div>
     </div>
-  `
+  `,
 })
 export class PromotionsPageComponent implements OnInit {
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
+
+  readonly breadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false },
+    { label: 'Ưu đãi & Mã khuyến mãi', url: '/booking/deals', icon: 'pi pi-tag', isLast: true },
+  ];
+
+  readonly directBookingBenefits: readonly DirectBookingBenefit[] = [
+    { icon: 'pi pi-verified', label: 'Giá niêm yết trực tiếp từ cơ sở' },
+    { icon: 'pi pi-clock', label: 'Linh hoạt Theo giờ · Qua đêm · Theo ngày' },
+    { icon: 'pi pi-shield', label: 'Giữ phòng 15 phút & hủy 0đ trước thanh toán' },
+  ];
+
+  readonly activeTabClass =
+    'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]';
+  readonly inactiveTabClass =
+    'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--text-primary)]';
 
   readonly deals = signal<PromotionDealDto[]>([]);
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly selectedCategory = signal<string>('all');
+  readonly rawQueryParams = signal<Params>({});
+  private readonly erroredBannerDealIds = signal<ReadonlySet<string>>(new Set());
+
+  readonly stayQueryParams = computed<Record<string, string | number>>(() => {
+    const raw = this.rawQueryParams();
+    if (!raw || Object.keys(raw).length === 0) {
+      return {};
+    }
+    try {
+      const stay = readPublicStay(raw);
+      const out: Record<string, string | number> = {
+        rentalType: stay.rentalType,
+        checkInDate: stay.checkInDate,
+        checkOutDate: stay.checkOutDate,
+        guests: stay.guests,
+      };
+      if (stay.rentalType === 'Hourly') {
+        out['checkInTime'] = stay.checkInTime;
+        out['durationHours'] = stay.durationHours;
+      } else if (raw['checkInTime']) {
+        out['checkInTime'] = stay.checkInTime;
+      }
+      return out;
+    } catch {
+      return {};
+    }
+  });
 
   readonly filteredDeals = computed<PromotionDealDto[]>(() => {
     const cat = this.selectedCategory();
     if (cat === 'all') return this.deals();
     if (cat === 'Percent') {
-      return this.deals().filter(d => d.discountType === 'Percent' || d.type === 0);
+      return this.deals().filter((d) => d.discountType === 'Percent' || d.type === 0);
     }
     if (cat === 'FixedOrFree') {
       return this.deals().filter(
-        d =>
+        (d) =>
           d.discountType === 'Amount' ||
           d.discountType === 'FreeNight' ||
           d.type === 1 ||
@@ -262,12 +421,34 @@ export class PromotionsPageComponent implements OnInit {
       );
     }
     if (cat === 'destinations') {
-      return this.deals().filter(d => d.applicableDestinations && d.applicableDestinations.length > 0);
+      return this.deals().filter(
+        (d) => d.applicableDestinations && d.applicableDestinations.length > 0
+      );
     }
     return this.deals();
   });
 
+  readonly emptyStateTitle = computed<string>(() =>
+    this.deals().length === 0
+      ? 'Chưa có chiến dịch mã giảm giá đang\u00A0mở'
+      : 'Chưa có ưu đãi thuộc nhóm đang\u00A0chọn'
+  );
+
+  readonly emptyStateDescription = computed<string>(() =>
+    this.deals().length === 0
+      ? 'Quý khách vẫn hưởng trọn mức giá niêm yết trực tiếp từ cơ sở lưu trú mà không cần nhập mã\u00A0khuyến\u00A0mãi.'
+      : 'Vui lòng chuyển về danh mục tất cả ưu đãi hoặc khám phá phòng trống theo lịch lưu trú\u00A0hiện\u00A0tại.'
+  );
+
+  readonly emptyStateActionLabel = computed<string>(() =>
+    this.deals().length === 0 ? 'Khám phá phòng trống ngay' : 'Xem tất cả ưu đãi'
+  );
+
   ngOnInit(): void {
+    const qp$ = this.route?.queryParams ?? of(this.route?.snapshot?.queryParams ?? {});
+    qp$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      this.rawQueryParams.set(params ?? {});
+    });
     this.loadDeals();
   }
 
@@ -275,16 +456,43 @@ export class PromotionsPageComponent implements OnInit {
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.publicBookingService.getPromotions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: list => {
-        this.deals.set(list);
-        this.loading.set(false);
-      },
-      error: () => {
-        this.errorMessage.set('Hệ thống tạm thời chưa thể kết nối dữ liệu khuyến mãi. Vui lòng thử lại sau.');
-        this.loading.set(false);
-      }
+    this.publicBookingService
+      .getPromotions()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (list) => {
+          this.deals.set(list ?? []);
+          this.loading.set(false);
+        },
+        error: () => {
+          this.errorMessage.set(
+            'Hệ thống tạm thời chưa thể kết nối dữ liệu khuyến mãi. Vui lòng thử lại\u00A0sau.'
+          );
+          this.loading.set(false);
+        },
+      });
+  }
+
+  resolveDealBannerUrl(url?: string | null, dealId?: string): string {
+    if (!url) return '';
+    if (dealId && this.erroredBannerDealIds().has(dealId)) return '';
+    return toWebpLocalImageUrl(url);
+  }
+
+  onDealBannerError(dealId: string): void {
+    this.erroredBannerDealIds.update((prev) => {
+      const next = new Set(prev);
+      next.add(dealId);
+      return next;
     });
+  }
+
+  onEmptyStateAction(): void {
+    if (this.deals().length > 0 && this.selectedCategory() !== 'all') {
+      this.selectedCategory.set('all');
+      return;
+    }
+    void this.router.navigate(['/booking/explore'], { queryParams: this.stayQueryParams() });
   }
 
   formatExpiryDate(raw?: string | null): string {
@@ -295,7 +503,7 @@ export class PromotionsPageComponent implements OnInit {
       timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit',
       month: '2-digit',
-      year: 'numeric'
+      year: 'numeric',
     });
   }
 
@@ -311,18 +519,21 @@ export class PromotionsPageComponent implements OnInit {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(deal.code).catch(() => {});
     }
-    this.alertService.toastSuccess(`Đã sao chép mã ưu đãi ${deal.code}! Chuyển đến trang tìm phòng...`);
+    this.alertService.toastSuccess(
+      `Đã sao chép mã ưu đãi ${deal.code}! Chuyển đến trang tìm phòng...`
+    );
 
-    const queryParams: Record<string, string> = {
-      promoCode: deal.code
+    const queryParams: Record<string, string | number> = {
+      ...this.stayQueryParams(),
+      promoCode: deal.code,
     };
     if (deal.rentalType) {
       queryParams['rentalType'] = deal.rentalType;
     }
     if (deal.applicableDestinations && deal.applicableDestinations.length > 0) {
-      queryParams['search'] = deal.applicableDestinations[0];
+      queryParams['destinationKeyword'] = deal.applicableDestinations[0];
     }
 
-    this.router.navigate(['/booking/explore'], { queryParams });
+    void this.router.navigate(['/booking/explore'], { queryParams });
   }
 }

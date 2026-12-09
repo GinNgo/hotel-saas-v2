@@ -2,14 +2,28 @@ import { ChangeDetectionStrategy, Component, Output, EventEmitter, signal, compu
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from '../../../../core/data/vietnam-provinces.data';
+import { toWebpLocalImageUrl } from '../../../../core/utils/hotel-image.util';
+import { EmptyStateComponent } from '../../../../shared';
+
+export type PopularRegionTab = VietnamRegion | 'central-highlands';
+
+const CURATED_HUB_PRIORITY: readonly string[] = [
+  'danang',
+  'hcm',
+  'hanoi',
+  'lamdong',
+  'khanhhoa',
+  'angiang',
+];
 
 @Component({
   selector: 'app-popular-destinations',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
   template: `
-    <section class="mb-14 scroll-mt-20" id="popularDestinationsSection">
+    <section class="scroll-mt-20" id="popularDestinationsSection">
       <!-- Header Section with Title, Slogan & Region Filter Tabs -->
       <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
@@ -23,6 +37,17 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
 
         <!-- Search & Filter Controls -->
         <div class="flex flex-wrap sm:flex-nowrap items-center gap-2.5 w-full md:w-auto">
+          @if (visibleLimit() > initialLimit && !searchQuery().trim()) {
+            <button
+              type="button"
+              data-testid="popular-destinations-collapse-header"
+              (click)="collapseDestinations()"
+              class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 transition-colors"
+            >
+              <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
+              <span>Thu gọn</span>
+            </button>
+          }
           <!-- Live Search Input -->
           <div class="relative w-full sm:w-64">
             <label for="popular-destinations-search" class="sr-only">Tìm kiếm địa danh</label>
@@ -34,7 +59,7 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
               placeholder="Tìm tỉnh, vịnh, đèo, chợ..."
-              class="w-full min-h-11 pl-8 pr-11 py-2 rounded-xl text-xs bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)] focus:outline-none transition-all placeholder:text-slate-500 dark:placeholder:text-slate-400 font-medium"
+              class="w-full min-h-11 pl-8 pr-11 py-2 rounded-xl text-xs bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)] focus:outline-none transition-all placeholder:text-[var(--text-muted)] placeholder:opacity-100 font-medium"
             />
             @if (searchQuery()) {
               <button
@@ -50,21 +75,23 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
         </div>
       </div>
 
-      <!-- Region Filter Tabs -->
-      <div class="flex flex-wrap items-center gap-2 pb-3 mb-6 text-xs font-semibold">
+      <!-- Region Filter Group (<= 4 streamlined toggle pills across 3 regions) -->
+      <div class="flex flex-wrap items-center gap-2 pb-3 mb-6 text-xs font-semibold" role="group" aria-label="Lọc điểm đến theo vùng miền">
         <button
           type="button"
-          (click)="selectedRegion.set('all')"
+          [attr.aria-pressed]="selectedRegion() === 'all'"
+          (click)="selectRegion('all')"
           [class]="selectedRegion() === 'all' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Tất Cả</span>
+          <span>Tất cả</span>
           <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'all' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ totalCount() }}</span>
         </button>
 
         <button
           type="button"
-          (click)="selectedRegion.set('north')"
+          [attr.aria-pressed]="selectedRegion() === 'north'"
+          (click)="selectRegion('north')"
           [class]="selectedRegion() === 'north' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
@@ -74,27 +101,19 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
 
         <button
           type="button"
-          (click)="selectedRegion.set('central')"
-          [class]="selectedRegion() === 'central' ? activeTabClass : inactiveTabClass"
+          [attr.aria-pressed]="selectedRegion() === 'central-highlands'"
+          (click)="selectRegion('central-highlands')"
+          [class]="selectedRegion() === 'central-highlands' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Miền Trung</span>
-          <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'central' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ centralCount() }}</span>
+          <span>Miền Trung &amp; Tây Nguyên</span>
+          <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'central-highlands' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ centralHighlandsCount() }}</span>
         </button>
 
         <button
           type="button"
-          (click)="selectedRegion.set('highlands')"
-          [class]="selectedRegion() === 'highlands' ? activeTabClass : inactiveTabClass"
-          class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
-        >
-          <span>Tây Nguyên</span>
-          <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'highlands' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ highlandsCount() }}</span>
-        </button>
-
-        <button
-          type="button"
-          (click)="selectedRegion.set('south')"
+          [attr.aria-pressed]="selectedRegion() === 'south'"
+          (click)="selectRegion('south')"
           [class]="selectedRegion() === 'south' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
@@ -105,7 +124,7 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
 
       <!-- Responsive Grid of Destinations (Bright Photo-Top Cards) -->
       @if (filteredDestinations().length > 0) {
-        <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3.5 sm:gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           @for (dest of displayedDestinations(); track dest.id) {
             <button
               type="button"
@@ -116,23 +135,21 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
               <div class="relative h-36 sm:h-40 w-full overflow-hidden bg-[var(--surface-subtle)] shrink-0">
                 @if (dest.imageUrl) {
                   <img
-                    [src]="dest.imageUrl"
+                    [src]="resolveDestinationImageUrl(dest.imageUrl)"
                     [alt]="dest.name"
                     width="512"
                     height="512"
-                    decoding="async"
+                    [attr.loading]="$index < 4 ? 'eager' : 'lazy'"
+                    [attr.decoding]="$index < 4 ? 'sync' : 'async'"
                     (error)="onDestinationImageError($event)"
                     class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   />
                 }
 
-                <!-- Top Badges (Region & Tag) -->
-                <div class="absolute top-2.5 left-2.5 right-2.5 flex items-center justify-between gap-1">
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold tracking-tight bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs shrink-0">
+                <!-- Top Badge (Region) -->
+                <div class="absolute top-2.5 left-2.5 flex items-center">
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-tight bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs">
                     {{ dest.regionName }}
-                  </span>
-                  <span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold tracking-tight bg-slate-900/80 backdrop-blur-xs text-white truncate min-w-0">
-                    {{ dest.tag }}
                   </span>
                 </div>
               </div>
@@ -140,18 +157,18 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
               <!-- Bottom Card Content Details -->
               <div class="p-3.5 flex-1 flex flex-col justify-between bg-[var(--surface-card)] w-full min-w-0">
                 <div>
-                  <div class="flex items-baseline justify-between gap-1">
-                    <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)] tracking-tight leading-tight group-hover:text-[var(--brand-primary)] transition-colors truncate font-display text-balance">
-                      {{ dest.shortName }}
-                    </h3>
-                    <span class="text-xs font-semibold text-[var(--text-muted)] shrink-0 tabular-nums">
-                      #{{ dest.code }}
-                    </span>
-                  </div>
-
-                  <p class="text-xs text-[var(--text-secondary)] font-medium truncate mt-0.5">
-                    {{ dest.touristZone }}
+                  <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)] tracking-tight leading-snug group-hover:text-[var(--brand-primary)] transition-colors font-display text-balance">
+                    {{ dest.shortName }}
+                  </h3>
+                  <p class="text-xs font-semibold text-[var(--brand-primary)] mt-1 truncate">
+                    {{ dest.tag }}
                   </p>
+
+                  @if (formatDestinationZone(dest); as zoneSummary) {
+                    <p class="text-xs text-[var(--text-secondary)] font-medium line-clamp-2 leading-relaxed mt-0.5">
+                      {{ zoneSummary }}
+                    </p>
+                  }
 
                   <!-- Hot Landmark Snippet -->
                   <div class="mt-1 flex items-center gap-1 text-xs text-[var(--text-muted)] truncate">
@@ -172,32 +189,43 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
           }
         </div>
 
-        <!-- Show More / Collapse Button -->
-        @if (filteredDestinations().length > initialLimit) {
-          <div class="mt-8 text-center">
-            <button
-              type="button"
-              (click)="toggleShowAll()"
-              class="min-h-11 inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-2xs hover:shadow-sm transition-all cursor-pointer"
-            >
-              <span>{{ showAll() ? 'Thu Gọn Danh Sách' : 'Xem Thêm ' + (filteredDestinations().length - initialLimit) + ' Tỉnh Thành Khác' }}</span>
-              <i class="pi" [class]="showAll() ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
-            </button>
+        <!-- Paginated Show More (+8 per click) / Collapse Button -->
+        @if (!searchQuery().trim() && filteredDestinations().length > initialLimit && (remainingCount() > 0 || visibleLimit() > initialLimit)) {
+          <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
+            @if (remainingCount() > 0) {
+              <button
+                type="button"
+                data-testid="popular-destinations-show-more"
+                (click)="showMore()"
+                class="min-h-11 inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-2xs hover:shadow-sm transition-all cursor-pointer tabular-nums"
+              >
+                <span>Xem Thêm {{ nextBatchCount() }} Tỉnh Thành ({{ remainingCount() }} còn lại)</span>
+                <i class="pi pi-chevron-down" aria-hidden="true"></i>
+              </button>
+            }
+            @if (visibleLimit() > initialLimit) {
+              <button
+                type="button"
+                data-testid="popular-destinations-collapse-footer"
+                (click)="collapseDestinations()"
+                class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
+              >
+                <span>Thu gọn</span>
+                <i class="pi pi-chevron-up" aria-hidden="true"></i>
+              </button>
+            }
           </div>
         }
       } @else {
         <!-- Empty Search State -->
-        <div class="py-12 px-4 text-center bg-[var(--surface-card)] rounded-2xl border border-dashed border-[var(--border-strong)]">
-          <i class="pi pi-search text-3xl text-[var(--text-muted)] mb-2" aria-hidden="true"></i>
-          <p class="text-sm font-bold text-[var(--text-primary)] text-balance">Không tìm thấy địa danh nào phù hợp với "{{ searchQuery() }}"</p>
-          <p class="text-xs text-[var(--text-secondary)] mt-1 text-pretty">Vui lòng thử tìm kiếm với từ khóa khác như "Hà Nội", "Đà Lạt", "Vịnh Hạ Long", v.v.</p>
-          <button
-            type="button"
-            (click)="searchQuery.set('')"
-            class="min-h-11 mt-3 px-4 py-2 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
-          >
-            Xem toàn bộ 34 tỉnh thành
-          </button>
+        <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-2xs">
+          <app-empty-state
+            icon="pi-search"
+            [title]="emptySearchTitle()"
+            description="Vui lòng thử tìm kiếm với từ khóa khác như &quot;Hà Nội&quot;, &quot;Đà Lạt&quot;, &quot;Vịnh Hạ Long&quot;, v.v."
+            actionLabel="Xem toàn bộ 34 tỉnh thành"
+            (actionClick)="searchQuery.set('')"
+          />
         </div>
       }
     </section>
@@ -206,18 +234,30 @@ import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from 
 export class PopularDestinationsComponent {
   @Output() selectDestination = new EventEmitter<string>();
 
-  readonly allDestinations = VIETNAM_34_PROVINCES;
-  readonly initialLimit = 12;
+  readonly allDestinations: readonly VietnamProvinceDestination[] = [...VIETNAM_34_PROVINCES].sort((a, b) => {
+    const idxA = CURATED_HUB_PRIORITY.indexOf(a.id);
+    const idxB = CURATED_HUB_PRIORITY.indexOf(b.id);
+    if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+    if (idxA !== -1) return -1;
+    if (idxB !== -1) return 1;
+    return 0;
+  });
+  readonly initialLimit = 4;
+  readonly pageIncrement = 8;
 
   readonly totalCount = computed(() => this.allDestinations.length);
   readonly northCount = computed(() => this.allDestinations.filter(d => d.region === 'north').length);
   readonly centralCount = computed(() => this.allDestinations.filter(d => d.region === 'central').length);
   readonly highlandsCount = computed(() => this.allDestinations.filter(d => d.region === 'highlands').length);
+  readonly centralHighlandsCount = computed(() => this.centralCount() + this.highlandsCount());
   readonly southCount = computed(() => this.allDestinations.filter(d => d.region === 'south').length);
 
-  readonly selectedRegion = signal<VietnamRegion>('all');
+  readonly selectedRegion = signal<PopularRegionTab>('all');
   readonly searchQuery = signal<string>('');
-  readonly showAll = signal<boolean>(false);
+  readonly visibleLimit = signal<number>(this.initialLimit);
+  readonly emptySearchTitle = computed<string>(
+    () => `Không tìm thấy địa danh nào phù hợp với "${this.searchQuery()}"`
+  );
 
   readonly activeTabClass = 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-semibold shadow-2xs';
   readonly inactiveTabClass = 'bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]';
@@ -227,7 +267,11 @@ export class PopularDestinationsComponent {
     const query = this.searchQuery().trim().toLowerCase();
 
     return this.allDestinations.filter(d => {
-      const matchRegion = reg === 'all' || d.region === reg;
+      const matchRegion =
+        reg === 'all' ||
+        (reg === 'central-highlands'
+          ? d.region === 'central' || d.region === 'highlands'
+          : d.region === reg);
       if (!matchRegion) return false;
 
       if (!query) return true;
@@ -243,14 +287,52 @@ export class PopularDestinationsComponent {
 
   readonly displayedDestinations = computed(() => {
     const list = this.filteredDestinations();
-    if (this.showAll() || this.searchQuery().trim().length > 0) {
+    if (this.searchQuery().trim().length > 0) {
       return list;
     }
-    return list.slice(0, this.initialLimit);
+    return list.slice(0, this.visibleLimit());
   });
 
-  toggleShowAll(): void {
-    this.showAll.update(v => !v);
+  readonly remainingCount = computed(() =>
+    Math.max(0, this.filteredDestinations().length - this.displayedDestinations().length)
+  );
+
+  readonly nextBatchCount = computed(() =>
+    Math.min(this.pageIncrement, this.remainingCount())
+  );
+
+  selectRegion(region: PopularRegionTab): void {
+    this.selectedRegion.set(region);
+    this.visibleLimit.set(this.initialLimit);
+  }
+
+  showMore(): void {
+    this.visibleLimit.update(v => v + this.pageIncrement);
+  }
+
+  collapseDestinations(): void {
+    this.visibleLimit.set(this.initialLimit);
+  }
+
+  resolveDestinationImageUrl(url: string): string {
+    return toWebpLocalImageUrl(url);
+  }
+
+  formatDestinationZone(dest: VietnamProvinceDestination): string {
+    const rawZone = (dest.touristZone || '').trim();
+    if (!rawZone) return '';
+    const landmark = (dest.hotLandmarks?.[0] || '').trim().toLowerCase();
+    const parts = rawZone
+      .split(/\s*[,&]\s*/)
+      .map(p => p.trim())
+      .filter(Boolean)
+      .filter(p => !landmark || p.toLowerCase() !== landmark);
+    const deduped = parts.join(' · ');
+    if (!deduped) return rawZone;
+    if (deduped.toLowerCase() === (dest.tag || '').trim().toLowerCase()) {
+      return '';
+    }
+    return deduped;
   }
 
   onSelect(destination: VietnamProvinceDestination): void {
@@ -260,7 +342,7 @@ export class PopularDestinationsComponent {
   onDestinationImageError(event: Event): void {
     const img = event.target as HTMLImageElement | null;
     if (!img) return;
-    const fallback = '/images/hanoi-old-quarter-hotel.png';
+    const fallback = '/images/hanoi-old-quarter-hotel.webp';
     if (img.dataset['fallbackApplied'] === 'true' || img.getAttribute('src') === fallback) {
       return;
     }

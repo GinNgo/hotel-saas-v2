@@ -72,7 +72,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Cực Bắc Hùng Vĩ',
-    imageUrl: '/images/deluxe-double-pine.png',
+    imageUrl: '/images/dalat-pine-resort.webp',
     searchTerm: 'Hà Giang'
   },
   {
@@ -89,7 +89,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Chiến Trường Xưa',
-    imageUrl: '/images/standard-twin-heritage.png',
+    imageUrl: '/images/dalat-pine-resort.webp',
     searchTerm: 'Điện Biên'
   },
   {
@@ -123,7 +123,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Thiên Đường Săn Mây',
-    imageUrl: '/images/deluxe-double-pine.png',
+    imageUrl: '/images/dalat-pine-resort.webp',
     searchTerm: 'Mộc Châu'
   },
   {
@@ -157,7 +157,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Hồ Ngọc Đại Ngàn',
-    imageUrl: '/images/deluxe-double-pine.png',
+    imageUrl: '/images/riverside-garden-retreat.webp',
     searchTerm: 'Thái Nguyên'
   },
   {
@@ -208,7 +208,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Kinh Bắc Di Sản',
-    imageUrl: '/images/standard-twin-heritage.png',
+    imageUrl: '/images/riverside-garden-retreat.webp',
     searchTerm: 'Bắc Ninh'
   },
   {
@@ -242,7 +242,7 @@ export const VIETNAM_34_PROVINCES: VietnamProvinceDestination[] = [
     propertyCount: 0,
     rating: 0,
     tag: 'Thành Phố Cảng & Đặc Khu',
-    imageUrl: '/images/family-ocean-suite.png',
+    imageUrl: '/images/danang-ocean-suites.webp',
     searchTerm: 'Cát Bà'
   },
   {

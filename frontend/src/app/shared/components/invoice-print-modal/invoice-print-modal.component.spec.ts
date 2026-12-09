@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AlertService } from '../../../core/services/alert.service';
 import { InvoicePrintModalService } from '../../../core/services/invoice-print-modal.service';
@@ -153,5 +153,34 @@ describe('InvoicePrintModalComponent', () => {
     });
     expect(mockAlertService.toastSuccess).toHaveBeenCalled();
     expect(component.emailBarOpen()).toBe(false);
+  });
+
+  it('traps focus inside dialog, restores focus on close, and uses --status-danger-* tokens on retry', async () => {
+    const trigger = document.createElement('button');
+    trigger.type = 'button';
+    trigger.textContent = 'Mở hóa đơn';
+    document.body.appendChild(trigger);
+    trigger.focus();
+
+    mockPrintService.getInvoice.mockReturnValueOnce(throwError(() => new Error('Network error')));
+    modalService.open('res-modal-1');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const dialog = fixture.nativeElement.querySelector('[role="dialog"]') as HTMLElement;
+    expect(dialog.hasAttribute('cdktrapfocus') || dialog.getAttribute('ng-reflect-auto-capture') !== null || dialog.getAttribute('aria-modal') === 'true').toBe(true);
+
+    const retryBtn = Array.from(fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>)
+      .find(b => b.textContent?.trim() === 'Thử lại');
+    expect(retryBtn?.className).toContain('bg-[var(--status-danger-bg)]');
+    expect(retryBtn?.className).toContain('text-[var(--status-danger-fg)]');
+    expect(retryBtn?.className).not.toContain('bg-rose-600');
+
+    component.close();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(trigger);
+    trigger.remove();
   });
 });

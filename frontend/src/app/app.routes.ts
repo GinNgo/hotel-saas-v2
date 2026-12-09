@@ -32,27 +32,33 @@ export const routes: Routes = [
       { path: '', redirectTo: 'login', pathMatch: 'full' },
       {
         path: 'login',
+        title: 'Đăng nhập — LuxeStay',
         loadComponent: () => import('./features/auth/login/login.page').then(m => m.LoginPage)
       },
       {
         path: 'register',
+        title: 'Đăng ký tài khoản — LuxeStay',
         loadComponent: () => import('./features/auth/register/register.page').then(m => m.RegisterPage)
       },
       {
         path: 'confirm-email',
+        title: 'Xác thực email — LuxeStay',
         loadComponent: () => import('./features/auth/confirm-email/confirm-email.page').then(m => m.ConfirmEmailPage)
       },
       {
         path: 'partner-register',
+        title: 'Đăng ký đối tác lưu trú — LuxeStay',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/auth/partner-register/partner-register.page').then(m => m.PartnerRegisterPage)
       },
       {
         path: 'forgot-password',
+        title: 'Quên mật khẩu — LuxeStay',
         loadComponent: () => import('./features/auth/forgot-password/forgot-password.page').then(m => m.ForgotPasswordPage)
       },
       {
         path: 'reset-password',
+        title: 'Đặt lại mật khẩu — LuxeStay',
         loadComponent: () => import('./features/auth/reset-password/reset-password.page').then(m => m.ResetPasswordPage)
       }
     ]
@@ -74,11 +80,13 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        title: 'LuxeStay — Đặt phòng khách sạn, resort & homestay',
         loadComponent: () =>
           import('./features/public-booking/booking.page').then(m => m.BookingPageComponent)
       },
       {
         path: 'explore',
+        title: 'Tìm phòng & Bản đồ — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/explore-search.page').then(
             m => m.ExploreSearchPageComponent
@@ -86,6 +94,7 @@ export const routes: Routes = [
       },
       {
         path: 'destinations',
+        title: 'Khám phá địa danh — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/destination-explore.page').then(
             m => m.DestinationExplorePageComponent
@@ -93,6 +102,7 @@ export const routes: Routes = [
       },
       {
         path: 'destinations/:slug',
+        title: 'Khám phá địa danh — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/destination-explore.page').then(
             m => m.DestinationExplorePageComponent
@@ -100,6 +110,7 @@ export const routes: Routes = [
       },
       {
         path: 'brands',
+        title: 'Chuỗi thương hiệu — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/tenant-brand.page').then(
             m => m.TenantBrandPageComponent
@@ -107,6 +118,7 @@ export const routes: Routes = [
       },
       {
         path: 'brands/:tenantSlug',
+        title: 'Chuỗi thương hiệu — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/tenant-brand.page').then(
             m => m.TenantBrandPageComponent
@@ -114,6 +126,7 @@ export const routes: Routes = [
       },
       {
         path: 'properties/:slug',
+        title: 'Chi tiết cơ sở lưu trú — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/property-detail.page').then(
             m => m.PropertyDetailPageComponent
@@ -121,18 +134,21 @@ export const routes: Routes = [
       },
       {
         path: 'deals',
+        title: 'Ưu đãi & Mã khuyến mãi — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/promotions.page').then(m => m.PromotionsPageComponent)
       },
       {
         path: 'lookup',
+        title: 'Tra cứu & Quản lý đặt phòng — LuxeStay',
         loadComponent: () =>
-          import('./features/public-booking/booking-lookup.page').then(
-            m => m.BookingLookupPageComponent
+          import('./features/public-booking/booking-status.page').then(
+            m => m.BookingStatusPageComponent
           )
       },
       {
         path: 'hold',
+        title: 'Xác nhận giữ phòng — LuxeStay',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/public-booking/booking-hold.page').then(
@@ -141,6 +157,7 @@ export const routes: Routes = [
       },
       {
         path: 'hold/:token',
+        title: 'Xác nhận giữ phòng — LuxeStay',
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () =>
           import('./features/public-booking/booking-hold.page').then(
@@ -148,7 +165,13 @@ export const routes: Routes = [
           )
       },
       {
+        path: 'status',
+        redirectTo: 'lookup',
+        pathMatch: 'full'
+      },
+      {
         path: 'status/:token',
+        title: 'Tra cứu & Quản lý đặt phòng — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/booking-status.page').then(
             m => m.BookingStatusPageComponent
@@ -156,6 +179,7 @@ export const routes: Routes = [
       },
       {
         path: 'vnpay-return',
+        title: 'Tra cứu & Quản lý đặt phòng — LuxeStay',
         loadComponent: () =>
           import('./features/public-booking/booking-status.page').then(
             m => m.BookingStatusPageComponent
@@ -163,6 +187,7 @@ export const routes: Routes = [
       },
       {
         path: 'profile',
+        title: 'Tài khoản khách hàng — LuxeStay',
         canActivate: [guestProfileAuthGuard],
         loadComponent: () =>
           import('./features/public-booking/member/guest-profile.page').then(
@@ -172,6 +197,7 @@ export const routes: Routes = [
       {
         // Unknown /booking/* URLs render the public 404 inside the guest layout.
         path: '**',
+        title: 'Không tìm thấy trang — LuxeStay',
         loadComponent: () => import('./features/not-found/not-found.page').then(m => m.NotFoundPage)
       }
     ]

@@ -60,12 +60,12 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
             <div class="text-xs text-slate-500 font-mono">Mã đặt phòng: <span class="font-semibold text-slate-800">{{ inv.confirmationCode }}</span></div>
             <div class="text-xs text-slate-500">Ngày in: <span class="font-semibold text-slate-700 tabular-nums">{{ inv.issuedDate | businessDate }}</span></div>
             @if (inv.remainingAmount <= 0) {
-              <div class="text-xs text-emerald-700 font-semibold flex sm:justify-end items-center gap-1">
-                <i class="pi pi-check-circle text-[11px]" aria-hidden="true"></i> {{ getStatusLabel(inv.status) }} ({{ getPaymentMethodLabel(inv.paymentMethod) }})
+              <div class="text-xs text-[var(--status-success-fg)] font-semibold flex sm:justify-end items-center gap-1">
+                <i class="pi pi-check-circle text-xs" aria-hidden="true"></i> {{ getStatusLabel(inv.status) }} ({{ getPaymentMethodLabel(inv.paymentMethod) }})
               </div>
             } @else {
-              <div class="text-xs text-amber-700 font-semibold flex sm:justify-end items-center gap-1">
-                <i class="pi pi-clock text-[11px]" aria-hidden="true"></i> {{ getStatusLabel(inv.status) }} — Còn lại: <span class="tabular-nums">{{ inv.remainingAmount | vndCurrency }}</span>
+              <div class="text-xs text-[var(--status-warning-fg)] font-semibold flex sm:justify-end items-center gap-1">
+                <i class="pi pi-clock text-xs" aria-hidden="true"></i> {{ getStatusLabel(inv.status) }} — Còn lại: <span class="tabular-nums">{{ inv.remainingAmount | vndCurrency }}</span>
               </div>
             }
           </div>
@@ -74,7 +74,7 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
         <!-- Customer & Stay Info -->
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-6 border-b border-slate-200 text-xs">
           <div class="space-y-1.5 p-3 rounded-xl bg-slate-50/70 border border-slate-100">
-            <div class="font-bold text-slate-900 uppercase tracking-wider text-[11px] mb-1">Thông tin Khách hàng</div>
+            <div class="font-bold text-slate-900 uppercase tracking-wider text-xs mb-1">Thông tin Khách hàng</div>
             <div><span class="text-slate-500">Họ và tên:</span> <span class="font-bold text-slate-900 text-sm ml-1">{{ inv.guestName }}</span></div>
             <div><span class="text-slate-500">Số điện thoại:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.guestPhone || '—' }}</span></div>
             @if (inv.guestEmail) {
@@ -84,9 +84,9 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
           </div>
 
           <div class="space-y-1.5 p-3 rounded-xl bg-slate-50/70 border border-slate-100">
-            <div class="font-bold text-slate-900 uppercase tracking-wider text-[11px] mb-1">Thông tin Phòng lưu trú</div>
+            <div class="font-bold text-slate-900 uppercase tracking-wider text-xs mb-1">Thông tin Phòng lưu trú</div>
             <div class="flex justify-between">
-              <div><span class="text-slate-500">Số phòng:</span> <span class="font-extrabold text-indigo-700 text-sm ml-1">{{ inv.roomNumber || '—' }}</span></div>
+              <div><span class="text-slate-500">Số phòng:</span> <span class="font-extrabold text-[var(--brand-primary)] text-sm ml-1">{{ inv.roomNumber || '—' }}</span></div>
               <div><span class="text-slate-500">Hạng:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.roomTypeName || '—' }}</span></div>
             </div>
             <div><span class="text-slate-500">Thời gian ở:</span> <span class="font-semibold text-slate-800 ml-1 tabular-nums">{{ inv.checkInDate | businessDate }} — {{ inv.checkOutDate | businessDate }}</span></div>
@@ -98,7 +98,7 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
         <div class="py-6">
           <div class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">Chi tiết tiền phòng &amp; dịch vụ</div>
           <table class="w-full text-xs text-left border border-slate-200 rounded-xl overflow-hidden">
-            <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-[11px]">
+            <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-xs">
               <tr>
                 <th class="py-2.5 px-3">STT</th>
                 <th class="py-2.5 px-3">Nội dung thanh toán</th>
@@ -128,7 +128,7 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
           <!-- Left: VietQR Instant Transfer -->
           <div class="flex items-start gap-4 p-3.5 rounded-xl border border-slate-200 bg-slate-50/50">
             @if (inv.remainingAmount <= 0) {
-              <div class="text-xs space-y-1 text-emerald-700">
+              <div class="text-xs space-y-1 text-[var(--status-success-fg)]">
                 <div class="font-bold flex items-center gap-1.5">
                   <i class="pi pi-check-circle" aria-hidden="true"></i> Đã hoàn tất thanh toán
                 </div>
@@ -140,14 +140,14 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
               }
               <div class="text-xs space-y-1">
                 <div class="font-bold text-slate-900 flex items-center gap-1.5">
-                  <i class="pi pi-qrcode text-indigo-600" aria-hidden="true"></i> Thanh toán VietQR 24/7
+                  <i class="pi pi-qrcode text-[var(--brand-primary)]" aria-hidden="true"></i> Thanh toán VietQR 24/7
                 </div>
                 <div class="text-slate-600">Ngân hàng: <strong class="text-slate-900">{{ inv.bankName }}</strong></div>
-                <div class="text-slate-600">STK: <strong class="text-indigo-700 font-mono">{{ inv.bankAccountNumber }}</strong></div>
+                <div class="text-slate-600">STK: <strong class="text-[var(--brand-primary)] font-mono">{{ inv.bankAccountNumber }}</strong></div>
                 @if (inv.bankAccountHolder) {
                   <div class="text-slate-600">Chủ TK: <strong class="text-slate-900">{{ inv.bankAccountHolder }}</strong></div>
                 }
-                <div class="text-[11px] text-slate-500 pt-1">Quét mã bằng app ngân hàng bất kỳ để thanh toán phần còn lại.</div>
+                <div class="text-xs text-slate-500 pt-1">Quét mã bằng app ngân hàng bất kỳ để thanh toán phần còn lại.</div>
               </div>
             } @else {
               <div class="text-xs space-y-1 text-slate-600">
@@ -176,21 +176,21 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
               </div>
             }
             @if ((inv.discountAmount ?? 0) > 0) {
-              <div class="flex justify-between py-1 text-emerald-700 border-t border-slate-100" data-testid="invoice-discount-row">
+              <div class="flex justify-between py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-discount-row">
                 <span>Giảm giá / Điểm thưởng:</span>
-                <span class="font-semibold text-emerald-700 tabular-nums">-{{ inv.discountAmount | vndCurrency }}</span>
+                <span class="font-semibold text-[var(--status-success-fg)] tabular-nums">-{{ inv.discountAmount | vndCurrency }}</span>
               </div>
             }
             <div class="flex justify-between py-2 text-sm border-t-2 border-slate-900 font-black">
               <span class="text-slate-900 uppercase">TỔNG THANH TOÁN:</span>
-              <span class="text-indigo-700 text-base tabular-nums">{{ inv.totalAmount | vndCurrency }}</span>
+              <span class="text-[var(--brand-primary)] text-base tabular-nums">{{ inv.totalAmount | vndCurrency }}</span>
             </div>
             <div class="flex justify-between py-1 text-slate-600">
               <span>Đã thanh toán:</span>
-              <span class="font-bold text-emerald-600 tabular-nums">{{ inv.paidAmount | vndCurrency }}</span>
+              <span class="font-bold text-[var(--status-success-fg)] tabular-nums">{{ inv.paidAmount | vndCurrency }}</span>
             </div>
             @if (inv.remainingAmount > 0) {
-              <div class="flex justify-between py-1 text-rose-600 font-bold">
+              <div class="flex justify-between py-1 text-[var(--status-danger-fg)] font-bold">
                 <span>Còn lại cần thanh toán:</span>
                 <span class="tabular-nums">{{ inv.remainingAmount | vndCurrency }}</span>
               </div>
@@ -199,7 +199,7 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
         </div>
 
         <!-- Policies and Footer Note -->
-        <div class="pt-4 pb-8 border-b border-slate-200 text-[11px] text-slate-500 space-y-1">
+        <div class="pt-4 pb-8 border-b border-slate-200 text-xs text-slate-500 space-y-1">
           @if (inv.checkInPolicyText) {
             <div><strong class="text-slate-700">Quy định cơ sở:</strong> {{ inv.checkInPolicyText }}</div>
           }
@@ -212,21 +212,21 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
         <div class="grid grid-cols-2 gap-8 pt-8 text-center text-xs">
           <div>
             <div class="font-bold text-slate-900 uppercase tracking-wider">Khách Hàng</div>
-            <div class="text-[11px] text-slate-400 italic">(Ký và ghi rõ họ tên)</div>
+            <div class="text-xs text-slate-500 italic">(Ký và ghi rõ họ tên)</div>
             <div class="h-20"></div>
             <div class="font-semibold text-slate-800">{{ inv.guestName }}</div>
           </div>
 
           <div>
             <div class="font-bold text-slate-900 uppercase tracking-wider">Đại Diện Khách Sạn</div>
-            <div class="text-[11px] text-slate-400 italic">(Ký xác nhận &amp; đóng dấu)</div>
+            <div class="text-xs text-slate-500 italic">(Ký xác nhận &amp; đóng dấu)</div>
             <div class="h-20 flex items-center justify-center">
               @if (inv.remainingAmount <= 0) {
-                <div class="border-2 border-dashed border-emerald-500/60 rounded-full px-4 py-1 text-emerald-600 font-bold uppercase text-[10px] rotate-[-5deg]">
+                <div class="border-2 border-dashed border-[var(--status-success-border)] rounded-full px-4 py-1 text-[var(--status-success-fg)] font-bold uppercase text-xs rotate-[-5deg]">
                   ĐÃ XÁC NHẬN THANH TOÁN
                 </div>
               } @else {
-                <div class="border border-dashed border-amber-400 rounded-full px-4 py-1 text-amber-700 font-semibold uppercase text-[10px]">
+                <div class="border border-dashed border-[var(--status-warning-border)] rounded-full px-4 py-1 text-[var(--status-warning-fg)] font-semibold uppercase text-xs">
                   CHỜ THANH TOÁN ĐỦ
                 </div>
               }

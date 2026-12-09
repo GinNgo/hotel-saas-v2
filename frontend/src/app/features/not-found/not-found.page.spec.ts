@@ -32,6 +32,7 @@ describe('NotFoundPage', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(element.querySelector('h1')?.textContent).toContain('Không tìm thấy trang');
+    expect(element.querySelector('h1')?.className).toContain('font-display');
     const home = element.querySelector<HTMLAnchorElement>('[data-testid="not-found-home"]');
     const lookup = element.querySelector<HTMLAnchorElement>('[data-testid="not-found-lookup"]');
     expect(home?.getAttribute('href')).toBe('/booking');

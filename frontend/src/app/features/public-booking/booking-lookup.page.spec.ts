@@ -93,7 +93,26 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
 
   beforeEach(async () => {
     mockBookingService = {
-      getBookingByToken: vi.fn().mockReturnValue(of(sampleBookingA))
+      getBookingByToken: vi.fn().mockReturnValue(of(sampleBookingA)),
+      generateVietQr: vi.fn().mockReturnValue(of({
+        qrImageUrl: 'https://example.test/vietqr.png',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 450000,
+        description: 'DAT PHONG RES-AAA111',
+        confirmationCode: 'RES-AAA111',
+        quickPayDeepLink: 'vietqr://pay'
+      })),
+      verifyVnpayReturn: vi.fn().mockReturnValue(of({
+        success: false,
+        rspCode: '99',
+        message: 'Chưa xác nhận'
+      })),
+      extendHold: vi.fn(),
+      getCancellationPreview: vi.fn(),
+      cancelBooking: vi.fn()
     };
 
     mockAlertService = {
@@ -101,6 +120,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       success: vi.fn(),
       warning: vi.fn(),
       toastWarning: vi.fn(),
+      toastSuccess: vi.fn(),
       info: vi.fn()
     };
 
@@ -130,7 +150,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
   // 1. Mapping PendingPayment thành "Chờ thanh toán"
   it('1. should map PendingPayment status to "Chờ thanh toán" and proper badge style', () => {
     expect(component.getStatusLabel('PendingPayment')).toBe('Chờ thanh toán');
-    expect(component.getStatusBadgeClass('PendingPayment')).toContain('bg-amber-50');
+    expect(component.getStatusBadgeClass('PendingPayment')).toContain('var(--status-warning-bg)');
     expect(component.getStatusIcon('PendingPayment')).toBe('pi-clock');
   });
 
@@ -144,11 +164,11 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     expect(component.getStatusLabel('UnknownState')).toBe('Đang cập nhật trạng thái');
     expect(component.getStatusLabel(undefined)).toBe('Đang cập nhật trạng thái');
 
-    expect(component.getStatusBadgeClass('Confirmed')).toContain('bg-emerald-50');
-    expect(component.getStatusBadgeClass('CheckedIn')).toContain('bg-blue-50');
-    expect(component.getStatusBadgeClass('CheckedOut')).toContain('bg-slate-100');
-    expect(component.getStatusBadgeClass('Expired')).toContain('bg-rose-50');
-    expect(component.getStatusBadgeClass('Cancelled')).toContain('bg-rose-50');
+    expect(component.getStatusBadgeClass('Confirmed')).toContain('var(--status-success-bg)');
+    expect(component.getStatusBadgeClass('CheckedIn')).toContain('var(--status-info-bg)');
+    expect(component.getStatusBadgeClass('CheckedOut')).toContain('var(--surface-subtle)');
+    expect(component.getStatusBadgeClass('Expired')).toContain('var(--status-danger-bg)');
+    expect(component.getStatusBadgeClass('Cancelled')).toContain('var(--status-danger-bg)');
   });
 
   // 3. Token rỗng: inline validation, không gọi API
@@ -172,7 +192,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     expect(component.isLoading()).toBe(false);
     expect(component.booking()).toBeNull();
     expect(component.searchError()?.title).toBe('Không tìm thấy thông tin đặt phòng');
-    expect(component.searchError()?.message).toContain('Không tìm thấy đơn đặt phòng với mã tra cứu này');
+    expect(component.searchError()?.message).toContain('Không tìm thấy thông tin đặt phòng với mã tra cứu này');
     expect(mockAlertService.error).not.toHaveBeenCalled(); // Không hiển thị Toast trùng lặp
   });
 
@@ -193,7 +213,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     component.onSearch();
 
     expect(component.searchError()?.title).toBe('Hệ thống tạm thời gián đoạn');
-    expect(component.searchError()?.message).toContain('Máy chủ đang gặp sự cố khi xử lý tra cứu');
+    expect(component.searchError()?.message).toContain('Máy chủ đang gặp sự cố khi tải dữ liệu đơn');
     expect(component.searchError()?.message).not.toContain('stacktrace');
   });
 
@@ -326,8 +346,8 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     expect(compiled.textContent).toContain('090****567');
   });
 
-  // 13. Cấu trúc nút thao tác: Primary CTA "Xem chi tiết đặt phòng", Secondary CTA "Đặt phòng khác"
-  it('13. should render correct Primary and Secondary CTA buttons with proper routes and styling', () => {
+  // 13. Cấu trúc nút thao tác: PendingPayment hiển thị VietQR hub + "Tra cứu / Đặt khác" (<= 4 controls)
+  it('13. should render unified PendingPayment VietQR hub and <= 4 secondary footer controls with proper routes and styling', () => {
     mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
     component.searchToken = 'tok-token-aaa';
     component.onSearch();
@@ -335,22 +355,23 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    // Primary CTA
-    const primaryLink = compiled.querySelector('a[href*="/booking/status/tok-token-aaa"]');
-    expect(primaryLink).toBeTruthy();
-    expect(primaryLink?.textContent).toContain('Xem chi tiết đặt phòng');
+    expect(compiled.querySelector('[data-testid="pending-payment-hub"]')).not.toBeNull();
+
+    const footer = compiled.querySelector('[data-testid="booking-status-footer"]');
+    expect(footer?.querySelectorAll('button, a').length).toBeLessThanOrEqual(4);
 
     // Secondary CTA
     const allLinks = Array.from(compiled.querySelectorAll('a'));
-    const secondaryLink = allLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
+    const secondaryLink = allLinks.find(el => el.textContent?.includes('Tra cứu / Đặt khác'));
     expect(secondaryLink).toBeTruthy();
-    expect(secondaryLink?.textContent).toContain('Đặt phòng khác');
+    expect(secondaryLink?.textContent).toContain('Tra cứu / Đặt khác');
   });
 
   // 14. Nút chỉ đường an toàn: không đưa token/PIN vào URL bản đồ, xử lý an toàn khi thiếu dữ liệu
   it('14. should construct safe directions URL without leaking tokens/PINs and handle missing address', () => {
     expect(component.hasValidDirections(sampleBookingA)).toBe(true);
-    const urlA = component.getDirectionsUrl(sampleBookingA);
+    component.booking.set(sampleBookingA);
+    const urlA = component.getDirectionsUrl();
     expect(urlA).toContain('maps/search');
     expect(urlA).toContain(encodeURIComponent('Khách sạn LuxeStay Đà Lạt, 12 Hoàng Hoa Thám, TP. Đà Lạt'));
     expect(urlA).not.toContain('tok-token-aaa');
@@ -359,7 +380,8 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     // Thiếu cả địa chỉ lẫn tên
     const emptyPropBooking = { ...sampleBookingA, propertyAddress: '', propertyName: '' };
     expect(component.hasValidDirections(emptyPropBooking)).toBe(false);
-    expect(component.getDirectionsUrl(emptyPropBooking)).toBe('#');
+    component.booking.set(emptyPropBooking);
+    expect(component.getDirectionsUrl()).toBe('#');
     expect(component.hasValidDirections(null)).toBe(false);
   });
 
@@ -372,9 +394,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
 
-    // Chỉ có thông báo ở Bước tiếp theo, không có thông báo trùng lặp bên trong Chi tiết thanh toán
-    const nextStepsBox = compiled.querySelector('[data-testid="next-steps-box"]');
-    expect(nextStepsBox?.textContent).toContain('Bước tiếp theo');
+    expect(compiled.querySelector('[data-testid="pending-payment-hub"]')).not.toBeNull();
 
     // Card tài chính không lặp lại khối amber cảnh báo thanh toán
     const financialCard = compiled.querySelector('[data-testid="financial-summary-card"]');
@@ -590,7 +610,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       await Promise.resolve();
 
       expect(component.isCopied()).toBe(false);
-      expect(mockAlertService.toastWarning).toHaveBeenCalledWith('Không thể tự động sao chép mã. Vui lòng chọn và sao chép thủ công.');
+      expect(mockAlertService.toastWarning).toHaveBeenCalledWith('Không thể tự động sao chép mã tra cứu. Vui lòng chọn và sao chép thủ công.');
       expect(mockAlertService.toastWarning).not.toHaveBeenCalledWith(expect.stringContaining('tok-token-aaa'));
     });
 
@@ -761,7 +781,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       expect((component as any).copyTimeout).toBeUndefined();
     });
 
-    it('25. should link directly to booking status review section when CheckedIn or CheckedOut and not contain stale disabled text', () => {
+    it('25. should render inline review form in #review-section when CheckedIn or CheckedOut and not contain stale disabled text', () => {
       // CheckedIn without review
       component.booking.set({ ...sampleBookingA, status: 'CheckedIn', hasReviewed: false });
       fixture.detectChanges();
@@ -769,23 +789,18 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       let compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).not.toContain('chưa hỗ trợ gửi đánh giá');
       expect(compiled.textContent).not.toContain('chưa khả dụng');
-      expect(compiled.textContent).toContain('Gửi đánh giá ngay');
-
-      const reviewLinkCheckedIn = Array.from(compiled.querySelectorAll('a')).find(a =>
-        a.textContent?.includes('Gửi đánh giá ngay')
-      );
-      expect(reviewLinkCheckedIn?.getAttribute('href')).toContain('/booking/status/tok-token-aaa');
-      expect(reviewLinkCheckedIn?.getAttribute('href')).toContain('#review-section');
+      expect(compiled.querySelector('#review-section')).not.toBeNull();
+      expect(compiled.textContent).toContain('Gửi đánh giá xác thực');
 
       // CheckedOut without review
       component.booking.set({ ...sampleBookingA, status: 'CheckedOut', hasReviewed: false });
       fixture.detectChanges();
       compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.textContent).toContain('Gửi đánh giá ngay');
+      expect(compiled.textContent).toContain('Gửi đánh giá xác thực');
       expect(compiled.textContent).not.toContain('chưa khả dụng');
     });
 
-    it('26. should display existing review summary and owner reply with link to status page when hasReviewed is true', () => {
+    it('26. should display existing review summary and owner reply inline when hasReviewed is true', () => {
       component.booking.set({
         ...sampleBookingA,
         status: 'CheckedOut',
@@ -802,16 +817,11 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.textContent).toContain('Bạn đã gửi đánh giá xác thực (5/5 sao)');
+      expect(compiled.textContent).toContain('Cảm ơn bạn đã gửi đánh giá!');
+      expect(compiled.textContent).toContain('5/5 sao');
       expect(compiled.textContent).toContain('Tuyệt vời, sẽ quay lại!');
-      expect(compiled.textContent).toContain('Phản hồi từ cơ sở lưu trú:');
+      expect(compiled.textContent).toContain('Phản hồi từ cơ sở lưu trú');
       expect(compiled.textContent).toContain('Cảm ơn Quý khách rất nhiều!');
-      expect(compiled.textContent).toContain('Xem đánh giá & phản hồi');
-
-      const viewReviewLink = Array.from(compiled.querySelectorAll('a')).find(a =>
-        a.textContent?.includes('Xem đánh giá & phản hồi')
-      );
-      expect(viewReviewLink?.getAttribute('href')).toContain('/booking/status/tok-token-aaa#review-section');
     });
 
     it('27. should return correct print label and distinguish confirmed vs unconfirmed status', () => {
@@ -891,6 +901,106 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
         expect(span.className).toContain('font-sans');
         expect(span.className).not.toContain('font-mono');
       }
+    });
+
+    it('32. should display lookup code format guidance and apply neutral high-contrast disabled tokens on submit button (F9)', () => {
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const input = compiled.querySelector('#status-token-input') as HTMLInputElement | null;
+      const hint = compiled.querySelector('#lookup-token-hint');
+      expect(input?.getAttribute('aria-describedby')).toContain('lookup-token-hint');
+      expect(hint?.textContent).toContain('LS-2026...');
+      expect(hint?.textContent).toContain('trang xác nhận / email giữ phòng');
+
+      const submitBtn = compiled.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      expect(submitBtn).not.toBeNull();
+      expect(submitBtn?.disabled).toBe(false);
+      expect(submitBtn?.className).toContain('bg-[var(--brand-primary)]');
+      expect(submitBtn?.className).toContain('text-[var(--brand-primary-fg)]');
+      expect(submitBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
+      expect(submitBtn?.className).toContain('disabled:text-[var(--text-muted)]');
+      expect(submitBtn?.className).toContain('disabled:border-[var(--border-strong)]');
+      expect(submitBtn?.className).toContain('disabled:opacity-100');
+      expect(submitBtn?.className).toContain('disabled:shadow-none');
+      expect(submitBtn?.className).toContain('disabled:cursor-not-allowed');
+      expect(submitBtn?.className).not.toContain('disabled:opacity-50');
+      expect(input?.className).toContain('placeholder:font-sans');
+      expect(input?.getAttribute('placeholder')).toBe('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ');
+      const label = compiled.querySelector('label[for="status-token-input"]');
+      expect(label?.textContent).toContain('Mã đặt phòng hoặc mã tra cứu bảo mật');
+
+      const focusSpy = input ? vi.spyOn(input, 'focus') : null;
+      submitBtn?.click();
+      fixture.detectChanges();
+      const alertEl = compiled.querySelector('#status-token-error[role="alert"]');
+      expect(alertEl?.textContent).toContain('Vui lòng nhập mã tra cứu đặt phòng.');
+      expect(focusSpy).toHaveBeenCalled();
+    });
+
+    it('35. should render #guest-faq with 4 details items below recovery cards in lookup view and hide when booking loaded (F21)', () => {
+      fixture.detectChanges();
+      const compiled = fixture.nativeElement as HTMLElement;
+      const faqSection = compiled.querySelector('#guest-faq') as HTMLElement | null;
+      expect(faqSection).not.toBeNull();
+      expect(faqSection?.querySelector('h2')?.textContent).toContain(
+        'Câu hỏi thường gặp về Đặt phòng, VietQR & Hoàn hủy'
+      );
+      const detailsItems = Array.from(faqSection?.querySelectorAll('details') ?? []);
+      expect(detailsItems).toHaveLength(4);
+      const faqText = faqSection?.textContent ?? '';
+      expect(faqText).toContain('15 phút');
+      expect(faqText).toContain('+5 phút');
+      expect(faqText).toContain('SePay VietQR');
+      expect(faqText).toContain('2–5 giây');
+      expect(faqText).toContain('CCCD');
+      expect(faqText).toContain('Chính sách hủy phòng');
+
+      component.booking.set(sampleBookingA);
+      fixture.detectChanges();
+      expect(compiled.querySelector('#guest-faq')).toBeNull();
+    });
+
+    it('34. should render unified 3-card lookup-help-recovery-strip in empty state and hide when booking loaded (F9, F12)', () => {
+      fixture.detectChanges();
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="app-breadcrumb"]')).not.toBeNull();
+      expect(compiled.querySelector('[data-testid="lookup-forgot-code-recovery"]')).toBeNull();
+
+      const strip = compiled.querySelector('[data-testid="lookup-help-recovery-strip"]');
+      expect(strip).not.toBeNull();
+      expect(strip?.textContent).toContain('Quên hoặc mất mã tra cứu?');
+      expect(strip?.textContent).toContain('Tìm trong Email / SMS');
+      expect(strip?.textContent).toContain('Xác nhận đặt phòng LuxeStay');
+      expect(strip?.textContent).toContain('VietQR');
+      expect(strip?.textContent).toContain('1900');
+      const loginLink = strip?.querySelector('a[href*="/auth/login"]');
+      expect(loginLink?.getAttribute('href')).toContain('portal=guest');
+      expect(loginLink?.getAttribute('href')).toContain('returnUrl=%2Fbooking%2Fprofile');
+
+      component.booking.set(sampleBookingA);
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="lookup-help-recovery-strip"]')).toBeNull();
+    });
+
+    it('33. should render unified VietQR hub, Confirmed hero without emerald leak, and LuxeStay print footer', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      let compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="pending-payment-hub"]')).not.toBeNull();
+      expect(compiled.querySelector('[data-testid="vietqr-download-btn"]')?.className).toContain('bg-[var(--brand-primary)]');
+
+      const printSheet = compiled.querySelector('.print-sheet');
+      expect(printSheet?.textContent).toContain('Hệ thống đặt phòng LuxeStay');
+      expect(printSheet?.textContent).not.toContain('Hospitality Platform');
+
+      component.booking.set({ ...sampleBookingB, status: 'Confirmed' });
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Đặt phòng đã được xác nhận');
+      expect(compiled.innerHTML).not.toMatch(/\bemerald-/);
     });
   });
 });

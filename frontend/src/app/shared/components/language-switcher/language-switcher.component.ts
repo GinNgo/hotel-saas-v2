@@ -41,7 +41,7 @@ export type LanguageSwitcherVariant = 'segmented' | 'compact';
           data-testid="language-switcher-toggle"
         >
           <i
-            class="pi pi-globe text-sm text-emerald-700 dark:text-emerald-300 shrink-0"
+            class="pi pi-globe text-sm text-[var(--brand-primary)] shrink-0"
             aria-hidden="true"
           ></i>
           <span class="tracking-wide">{{ activeDisplayLabel() }}</span>
@@ -69,9 +69,8 @@ export type LanguageSwitcherVariant = 'segmented' | 'compact';
               @if (idx === 0 && showGlobeIcon()) {
                 <i
                   class="pi pi-globe text-xs shrink-0"
-                  [class.text-emerald-700]="isActive(option.code)"
-                  [class.dark:text-emerald-300]="isActive(option.code)"
-                  [class.text-[var(--text-muted)]]="!isActive(option.code)"
+                  [class.text-\[var\(--brand-primary\)\]]="isActive(option.code)"
+                  [class.text-\[var\(--text-muted\)\]]="!isActive(option.code)"
                   aria-hidden="true"
                 ></i>
               }
@@ -149,7 +148,7 @@ export class LanguageSwitcherComponent {
       'bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] ' +
       'border border-[var(--border-subtle)] text-xs font-semibold shadow-sm ' +
       'transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 ' +
-      'focus-visible:ring-emerald-600 dark:focus-visible:ring-emerald-400',
+      'focus-visible:ring-[var(--focus-ring)]',
   );
 
   isActive(code: SupportedLocale): boolean {
@@ -171,11 +170,11 @@ export class LanguageSwitcherComponent {
     const base =
       'inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 py-2 text-xs ' +
       'transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 ' +
-      'focus-visible:ring-inset focus-visible:ring-emerald-600 dark:focus-visible:ring-emerald-400';
+      'focus-visible:ring-inset focus-visible:ring-[var(--focus-ring)]';
 
     if (this.isActive(code)) {
       return (
-        `${base} bg-[var(--surface-card)] text-emerald-700 dark:text-emerald-300 font-bold`
+        `${base} bg-[var(--surface-card)] text-[var(--brand-primary)] font-bold`
       );
     }
 
