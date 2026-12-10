@@ -4,7 +4,7 @@
 # BÁO CÁO TIẾN ĐỘ TUẦN 09 VÀ KHAI BÁO SỬ DỤNG AI
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)  
-**GVHD:** ThS. Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)  
+**GVHD:** Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)  
 **Thời gian báo cáo:** 01/12/2026 – 09/12/2026  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
@@ -567,6 +567,7 @@ Chi tiết công cụ, model, prompt, nội dung AI tạo ra và phần sinh vi�
 - Bổ sung các bài kiểm thử đơn vị cho phần tối ưu hiệu năng.
 - Chạy lại k6 Public Search ở hai mức load và stress sau khi tối ưu API danh mục tỉnh, đối chiếu kết quả trước và sau khi thay đổi.
 - Thực hiện kiểm thử có bật AI Smart Search, theo dõi thời gian phản hồi, tỷ lệ lỗi, giới hạn tần suất và mức sử dụng API Gemini.
+- Chạy kiểm thử tải SignalR ở mức load và stress trên Staging, bảo đảm không để lộ token trong file kết quả.
 - Rà soát phạm vi hỗ trợ thanh toán VNPay trong hệ thống và thực hiện kiểm thử các chức năng còn thuộc phạm vi nghiệm thu của đề tài. Ưu tiên kiểm chứng quy trình thanh toán VietQR và đối soát giao dịch qua SePay.
 - Nghiệm thu chức năng xuất hóa đơn PDF có mã QR và đối chiếu thông tin hóa đơn với dữ liệu trên hệ thống.
 - Kiểm tra chức năng gửi email đính kèm hóa đơn PDF qua SMTP, xác nhận phản hồi gửi thành công và kiểm tra email thực tế tại hộp thư kiểm thử.
@@ -597,6 +598,10 @@ Thực hiện kiểm thử chấp nhận người dùng (UAT) trên Staging đ�
 | Thu ngân | Mở ca, thu tiền, hoàn tiền, kiểm tra trường hợp trùng lặp giao dịch, đóng ca, đối soát tiền cuối ca và in hóa đơn A4. |
 | Nhân viên buồng phòng | Nhận thông báo SignalR, cập nhật trạng thái dọn phòng và kiểm tra thời gian đệm dọn phòng 30 phút trên giao diện điện thoại `375×812`. |
 
+Đối với chức năng khóa phòng thông minh, kết quả kiểm thử và nghiệm thu được ghi nhận trong phạm vi mô phỏng nếu chưa có thiết bị khóa vật lý thực tế.
+
+Trong quá trình kiểm thử, các lỗi thuộc phạm vi công việc được rà soát và xử lý trên nhánh cá nhân. Những lỗi cần thay đổi mã nguồn ngoài phạm vi được ghi nhận kèm minh chứng và trao đổi với nhóm trưởng trước khi thực hiện.
+
 **Đo thời gian thực hiện nghiệp vụ và khảo sát người dùng**
 
 - Đo thời gian thao tác thực tế đối với chức năng tìm kiếm và giữ phòng trực tuyến, đối chiếu với mục tiêu `KPI-01 <= 3 phút`.
@@ -607,8 +612,6 @@ Thực hiện kiểm thử chấp nhận người dùng (UAT) trên Staging đ�
 
 Kết quả đo KPI và khảo sát SUS được ghi nhận theo quá trình trải nghiệm thực tế của người dùng, tách biệt với thời gian thực thi các bài kiểm thử tự động.
 
-Chi tiết phạm vi file, yêu cầu triển khai và tiêu chí nghiệm thu của từng thành viên được trình bày tại:
-
 **Tổng hợp kết quả và báo cáo**
 
 - Tổng hợp kết quả kiểm thử Local, Staging, UAT, KPI và khảo sát SUS.
@@ -616,6 +619,8 @@ Chi tiết phạm vi file, yêu cầu triển khai và tiêu chí nghiệm thu c
 - Lưu ảnh minh chứng và biên bản kiểm thử, bảo đảm không để lộ thông tin đăng nhập hoặc dữ liệu cá nhân.
 - Cập nhật báo cáo cá nhân và khai báo sử dụng AI Tuần 10.
 - Ghi nhận công việc bằng tài khoản GitHub cá nhân và phối hợp với An để tích hợp mã nguồn vào nhánh `develop`.
+
+Chi tiết phạm vi file, yêu cầu triển khai và tiêu chí nghiệm thu của từng thành viên được trình bày tại:
 
 - [KE-HOACH-CHI-TIET-TUAN-10.md](../team/KE-HOACH-CHI-TIET-TUAN-10.md).
 - [GIAO-VIEC-VA-PROMPT-TUAN-10.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt).
