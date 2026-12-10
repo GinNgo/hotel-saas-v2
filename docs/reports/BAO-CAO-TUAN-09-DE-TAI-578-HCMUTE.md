@@ -506,7 +506,6 @@ Nội dung prompt được tổng hợp theo từng nhiệm vụ đã thực hi�
 Chi tiết công cụ, model, prompt, nội dung AI tạo ra và phần sinh viên đã sửa hoặc hoàn thiện được trình bày tại:
 
 - [KHAI-BAO-AI-TUAN-09-DE-TAI-578.md](KHAI-BAO-AI-TUAN-09-DE-TAI-578.md).
-- [KHAI-BAO-AI-TUAN-9-DIEN-FORM.txt](KHAI-BAO-AI-TUAN-9-DIEN-FORM.txt).
 
 ---
 
