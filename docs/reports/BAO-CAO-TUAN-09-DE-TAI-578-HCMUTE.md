@@ -406,7 +406,7 @@ Trong Tuần 10, các nội dung cần tiếp tục gồm:
 - [Commit 352ec1f – Tích hợp giai đoạn 1](https://github.com/GinNgo/hotel-saas-v2/commit/352ec1f).
 - [Commit 1ab6aae – Phối hợp hoàn thiện giai đoạn 2](https://github.com/GinNgo/hotel-saas-v2/commit/1ab6aae).
 - [Commit 7feaa16 – Tích hợp giai đoạn 2](https://github.com/GinNgo/hotel-saas-v2/commit/7feaa16).
-- [Báo cáo cá nhân Trần Trọng Tân – Giai đoạn 1](BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md).
+- [Báo cáo cá nhân Trần Trọng Tân – Tuần 09](BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md).
 
 ---
 
