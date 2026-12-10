@@ -1,224 +1,30 @@
-================================================================================
-PHAN CONG NHIEM VU VA BO PROMPT THUC THI TUAN 10 (NFR, K6 & TAI CHINH STAGING, OWASP ZAP, DR POSTGRESQL 17, E2E STAGING, SUS & CODE FREEZE V2.0)
-DE TAI 578: HOTEL SAAS PLATFORM V2 (.NET 10 + ANGULAR 22 + POSTGRESQL 17)
-Truong DH Su pham Ky thuat TP.HCM (HCMUTE) - Khoa CNTT - Bo mon CNPM
-GVHD: ThS. Huynh Xuan Phung (phunghx@hcmute.edu.vn)
-Moi truong Staging: https://luxustay.duckdns.org/
-Baseline Git co so: origin/develop @ 283ec09 | origin/main @ 82fd642 (PR #48 DA MERGE, CI 48111831452 & CD 48126592681 XANH, Gemini AI live gemini-3.5-flash-lite)
-================================================================================
+Tôi là Trần Trọng Tân, MSSV 24TX810025, GitHub trantrongtan096.
 
-LUU Y BAT BUOC TRUOC KHI BAT DAU TUAN 10:
---------------------------------------------------------------------------------
-1. CAC HANG MUC DA HOAN THANH TAI TUAN 09 (KHONG LAM LAP LAI):
-   - DB Foundation: GuestProfile, CashierShift, SmartLockDevice, SmartLockAccessLog
-     + Migration 20261205102429_AddGuestProfileCashierShiftAndSmartLock (10de337).
-   - Song ngu VI/EN 3 mien (core, catalog-reports, operations) + <app-language-switcher>
-     + Semantic Dark/Light CSS tokens (796977c, 09fb24f, f3544ee, 8f46375, 1ab6aae).
-   - Nghiep vu dau-cuoi: CashierShiftsController + /payments, GuestsController + /guests
-     (GuestProfiles DB), SmartLocksController + /rooms (MaskedPin), Chart.js RevenueCharts,
-     AI Dynamic Pricing confirm dialog + canh bao >= 20%, k6 public-search load 50 VUs.
-   - Bao mat & AI: Va Critical CVE websocket-driver (18a17ab), kich hoat GEMINI_API_KEY
-     & gemini-3.5-flash-lite live tren Staging (283ec09, 82fd642).
+Hãy đọc toàn bộ các tài liệu:
 
-2. QUY TAC GIT, CO-AUTHORED-BY & ZERO-SECRETS (BAT BUOC THEO PHAN HOI GVHD):
-   - Luon kiem tra git status va pull moi nhat tu origin/develop truoc khi cat nhanh.
-   - Su dung dung tai khoan GitHub ca nhan (GinNgo, khoinguyen1310, trantrongtan096).
-   - Moi commit tich hop (--no-ff) hoac chinh sua phoi hop tren develop BAT BUOC
-     phai co dong trailer `Co-authored-by: <Ten> <email>` dung chuan.
-   - TUYET DOI KHONG commit plaintext API key, mat khau tai khoan test, token hay
-     chuoi ket noi DB vao bat ky file nao trong Git (ke ca bao cao va JSON k6).
+- docs/team/KE-HOACH-CHI-TIET-TUAN-10.md
+- docs/team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt
+- docs/reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md
+- docs/reports/BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md
 
-QUY TRINH GIT & KIEM THU CHUNG TRUOC KHI MO PR:
---------------------------------------------------------------------------------
-git status
-git checkout develop && git fetch origin && git pull origin develop
-git checkout -b <ten-nhanh-cua-ban>
+Thực hiện đầy đủ công việc của Trần Trọng Tân tại PHẦN D trong file GIAO-VIEC-VA-PROMPT-TUAN-10.txt và tuân thủ các quy định chung tại PHẦN A.
 
-# Kiem tra chat luong truoc khi push:
-dotnet build backend/HotelSaas.slnx --verbosity minimal
-dotnet test backend/HotelSaas.slnx --no-build
-npm --prefix frontend run build
-npm --prefix frontend test -- --watch=false
+Nhánh làm việc: feature/tan-week10-e2e-staging-uat-sus.
 
+Kiểm tra trạng thái Git và mã nguồn thực tế trước khi triển khai.
 
-================================================================================
-PHAN 1: NGO VO TUAN AN (24TX810001 - GinNgo)
-FIXTURE & PLAYWRIGHT CI STAGING, VA CVE HIGH, OWASP ZAP, DR POSTGRESQL 17 & CODE FREEZE V2.0
-================================================================================
-- Nhanh Git: feature/an-week10-security-dr-demo (re tu origin/develop @ 283ec09)
-- File bao cao can nop:
-  docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md (tao moi)
+Ưu tiên hoàn thành các công việc độc lập trên Local:
 
-ALLOWED FILES (Chi duoc phep sua/tao cac file nay):
-- .github/workflows/**
-- frontend/package.json
-- frontend/package-lock.json
-- deploy/**
-- scripts/demo/** (tao moi)
-- docs/reports/security/** (tao moi)
-- docs/reports/ops/** (tao moi)
-- docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md (tao moi)
-- docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md (tao moi)
+1. Khắc phục Flow 06.
+2. Điều chỉnh W9-04.
+3. Chạy lại toàn bộ 17 kịch bản Playwright.
+4. Kiểm tra phạm vi file.
+5. Tổng hợp kết quả và minh chứng thực tế.
 
-FORBIDDEN FILES:
-- Khong sua scripts/load-tests/**, docs/reports/load-tests/**, frontend/e2e/**,
-  backend/src/HotelSaas.Application/Locations/**,
-  backend/src/HotelSaas.Infrastructure/Services/LocationLookupService.cs,
-  docs/reports/a11y/**, docs/reports/uat/** va file bao cao cua Nguyen/Tan.
+Không cần chờ An hoàn thành toàn bộ công việc Tuần 10. Những nhiệm vụ phụ thuộc vào Staging thì ghi nhận điều kiện còn thiếu để tiếp tục sau.
 
-[PROMPT COPY-PASTE CHO AN - CHAY TREN feature/an-week10-security-dr-demo]:
---------------------------------------------------------------------------------
-Toi la Ngo Vo Tuan An (nhanh feature/an-week10-security-dr-demo, cat tu
-origin/develop @ 283ec09). Hay thuc hien cac nhiem vu Tuan 10 va CHI SUA CAC FILE
-TRONG ALLOWED FILES (tuyet doi khong lo secret/mat khau):
+Không chỉnh sửa mã nguồn ngoài ALLOWED FILES, không tạo số liệu hoặc minh chứng giả.
 
-1. P0 Staging Fixture & Kich hoat Playwright CI Gate:
-   - Xac minh bo tai khoan test sach (Guest, Receptionist, Housekeeper, Manager,
-     Owner) va it nhat 1 don da check-out co hoa don mau tren Staging de Nguyen
-     va Tan nghiem thu (khong commit mat khau vao Git; dung GitHub Secrets E2E_*).
-   - Kich hoat chay thuc te .github/workflows/playwright-e2e.yml tren GitHub
-     Actions nham vao https://luxustay.duckdns.org/ va luu URL run xanh.
+Chưa được commit hoặc push khi tôi chưa xác nhận.
 
-2. Va CVE High, OWASP ZAP Baseline & Dien tap DR PostgreSQL 17:
-   - Cap nhat frontend/package-lock.json de xu ly nhom advisory high con lai
-     (ws, vite, @grpc/grpc-js) khong gay breaking change; chay full build & Vitest.
-   - Chay OWASP ZAP Baseline (zap-baseline.py) len https://luxustay.duckdns.org/,
-     khac phuc cac canh bao Medium/High neu co va luu bien ban vao
-     docs/reports/security/OWASP-ZAP-WEEK10.md.
-   - Dien tap Backup/Restore PostgreSQL 17 bang pg_dump va pg_restore tren DB
-     kiem thu doc lap, kiem tra toan ven so ban ghi, do thuc te RTO/RPO va luu
-     bien ban vao docs/reports/ops/DR-BACKUP-RESTORE-WEEK10.md.
-
-3. Demo Seed Data 1 cham, Quyet dinh nhanh 593e83b & Dong goi Bao ve v2.0:
-   - Ra soat nhanh bao toan feat/luxestay-ui-darkmode-and-bridge @ 593e83b de
-     quyet dinh tich hop chon loc hoac dong bo luu tru rieng (bao toan 100% i18n
-     va Playwright E2E).
-   - Chuan hoa script Demo Seed Data sach 1 cham trong scripts/demo/ (du lieu
-     34 tinh sach, khong con ban ghi rac k6), dung khung Bao cao Tong ket do an
-     (docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md) va ghi bao cao ca nhan
-     vao docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md:
-     * dotnet build backend/HotelSaas.slnx --verbosity minimal
-     * dotnet test backend/HotelSaas.slnx --no-build
-     * npm --prefix frontend run build
-     * npm --prefix frontend test -- --watch=false
-     * npm --prefix frontend audit --audit-level=high
---------------------------------------------------------------------------------
-
-
-================================================================================
-PHAN 2: NGUYEN KHOI NGUYEN (24TX810011 - khoinguyen1310)
-TOI UU PROVINCES P99, K6 STAGING DAY DU, DOI SOAT PDF/EMAIL/VIETQR, WCAG & SUS
-================================================================================
-- Nhanh Git: feature/nguyen-week10-k6-invoice-wcag-sus (re tu origin/develop @ 283ec09)
-- File bao cao can nop:
-  docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md (tao moi)
-
-ALLOWED FILES (Chi duoc phep sua/tao cac file nay):
-- backend/src/HotelSaas.WebApi/Controllers/LocationsController.cs
-- backend/src/HotelSaas.Infrastructure/Services/LocationLookupService.cs
-- backend/tests/HotelSaas.WebApi.Tests/Controllers/LocationsAndAiChatTests.cs
-- scripts/load-tests/**
-- docs/reports/load-tests/**
-- docs/reports/a11y/** (tao moi)
-- docs/reports/evidence/week10/finance-*.png (tao moi)
-- docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md (tao moi)
-
-FORBIDDEN FILES:
-- Khong sua .github/workflows/**, frontend/package*.json, frontend/e2e/**,
-  deploy/**, scripts/demo/**, docs/reports/{security,ops,uat}/** va file bao
-  cao cua An/Tan.
-
-[PROMPT COPY-PASTE CHO NGUYEN - CHAY TREN feature/nguyen-week10-k6-invoice-wcag-sus]:
---------------------------------------------------------------------------------
-Toi la Nguyen Khoi Nguyen (nhanh feature/nguyen-week10-k6-invoice-wcag-sus,
-cat tu origin/develop @ 283ec09). Hay thuc hien cac nhiem vu Tuan 10 va CHI SUA
-CAC FILE TRONG ALLOWED FILES (khong de lo token/secret trong file JSON):
-
-1. P0 Toi uu API tinh & Chay k6 Staging day du (SignalR, VNPay, AI Search):
-   - Kiem tra LocationsController.cs & LocationLookupService.cs, toi uu cache
-     in-memory / static immutable cho danh muc 34 tinh thanh de GET
-     /api/locations/provinces dat p99 < 400 ms o muc stress 100 VUs; bo sung
-     test kiem tra tai LocationsAndAiChatTests.cs.
-   - Chay thuc te tren https://luxustay.duckdns.org/:
-     * public-search.k6.js muc stress (100 VUs) va 1 luot AI_SMART_SEARCH=true
-       do do tre gemini-3.5-flash-lite live.
-     * signalr-hub.k6.js va vnpay-checkout-ipn.k6.js muc load va stress len
-       Staging (che sach token thanh "<redacted>" trong JSON summary).
-   - Cap nhat docs/reports/load-tests/BENCHMARK-SIGNALR-VNPAY-REPORT.md kem bang
-     Before/After va chot ro Q-03: KPI-04 (P95 <= 300 ms) gan voi muc tai chuan
-     load (50 VUs).
-
-2. P0 Doi soat Tai chinh thuc te tren Staging (PDF QR, Email PDF, VietQR 2.000 d):
-   - Su dung fixture hoa don va tai khoan test Staging do An cung cap de kiem
-     chung thuc te tren https://luxustay.duckdns.org/:
-     * Xuat PDF hoa don co ma QR (QRCoder) khop ma don & so tien DB Staging.
-     * Gui Email dinh kem PDF (POST /api/invoices/send-email) xac nhan sent=true.
-     * Thuc hien 1 giao dich VietQR 2.000 VND va doi soat webhook SePay hop le
-       khop bang Payments / Reservations (ghi chu chot pham vi Q-02).
-   - Luu anh minh chung vao docs/reports/evidence/week10/finance-*.png.
-
-3. Bien ban WCAG 2.1 AA & Khao sat SUS (nhom Khach B2C & Quan ly):
-   - Lap bang kiem toan WCAG 2.1 AA day du (do tuong phan >= 4.5:1, keyboard
-     Tab/Enter/Escape, ARIA labels) cho Dashboard, Reports, Rates, RoomTypes,
-     Promotions, B2C Booking tai docs/reports/a11y/WCAG-21-AA-AUDIT-WEEK10.md.
-   - Thu thap toi thieu 5 phieu khao sat SUS va ghi tong hop ket qua vao
-     docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md:
-     * dotnet build backend/HotelSaas.slnx --verbosity minimal
-     * dotnet test backend/HotelSaas.slnx --no-build --filter "FullyQualifiedName~LocationsAndAiChat|FullyQualifiedName~Invoice|FullyQualifiedName~SepayWebhook|FullyQualifiedName~VnpayIntegration"
-     * node --check scripts/load-tests/public-search.k6.js
---------------------------------------------------------------------------------
-
-
-================================================================================
-PHAN 3: TRAN TRONG TAN (24TX810025 - trantrongtan096)
-SUA CORE-FLOWS E2E, CHAY PLAYWRIGHT XAC THUC TREN STAGING, UAT 3 VAI TRO & SUS
-================================================================================
-- Nhanh Git: feature/tan-week10-e2e-staging-uat-sus (re tu origin/develop @ 283ec09)
-- File bao cao can nop:
-  docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md (tao moi)
-
-ALLOWED FILES (Chi duoc phep sua/tao cac file nay):
-- frontend/e2e/**
-- docs/reports/evidence/week10/e2e-*.png (tao moi)
-- docs/reports/evidence/week10/uat-*.png (tao moi)
-- docs/reports/uat/** (tao moi)
-- docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md (tao moi)
-
-FORBIDDEN FILES:
-- Khong sua .github/workflows/**, frontend/package*.json, backend/src/**,
-  scripts/load-tests/**, scripts/demo/**, docs/reports/{security,ops,a11y,load-tests}/**
-  va file bao cao cua An/Nguyen.
-
-[PROMPT COPY-PASTE CHO TAN - CHAY TREN feature/tan-week10-e2e-staging-uat-sus]:
---------------------------------------------------------------------------------
-Toi la Tran Trong Tan (nhanh feature/tan-week10-e2e-staging-uat-sus, cat tu
-origin/develop @ 283ec09). Hay thuc hien cac nhiem vu Tuan 10 va CHI SUA CAC FILE
-TRONG ALLOWED FILES (su dung dung ten model AI thuc te trong bao cao):
-
-1. P0 Sua core-flows.spec.ts:177 & Chay Playwright E2E Co Xac Thuc Tren Staging:
-   - Sua loi hardcode checkInTime = '14:00' tai frontend/e2e/core-flows.spec.ts:177
-     (tinh gio nhan phong hop le trong tuong lai de Flow 06 khong bi fail neu
-     chay sau 14:30), chay pass 100% tron bo 17 kich ban (12 W8 + 5 W9) o Local.
-   - Su dung tai khoan va du lieu sach tren Staging (tu An) de chay bo Playwright
-     E2E co xac thuc tren https://luxustay.duckdns.org/, luu anh minh chung vao
-     docs/reports/evidence/week10/e2e-*.png.
-
-2. Nghiem thu UAT 3 Vai tro Van hanh & Do thuc te KPI-01 / KPI-02:
-   - Thuc hien UAT tren Staging va luu bien ban tai
-     docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md kem anh uat-*.png cho:
-     * Le tan: Dat phong tai quay, check-in, check-out, cap/doi PIN SmartLock,
-       xem canh bao khach Blacklist tu GuestProfile.
-     * Thu ngan: Mo ca (OpeningFloatVnd), thu/hoan tien khong trung, dong ca chot
-       ket (VarianceVnd), xem va in hoa don A4.
-     * Buong phong (Mobile 375x812): Nhan thong bao SignalR, cap nhat trang thai
-       Dirty -> Cleaning -> Clean, kiem tra khoang dem don phong 30 phut.
-   - Do thoi gian thao tac thuc te chung minh dat KPI-01 <= 3 phut (giu phong
-     online) va KPI-02 <= 2 phut (nhan/tra phong tai quay).
-
-3. Thu thap Khao sat SUS (nhom Nhan vien Van hanh) & Bao cao Ca nhan:
-   - Thu thap toi thieu 5 phieu khao sat SUS tu nguoi thu nghiem van hanh
-     (Le tan, Thu ngan, Buong phong) va ghi ket qua vao
-     docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md:
-     * npm --prefix frontend run build
-     * npx --prefix frontend playwright test frontend/e2e/core-flows.spec.ts frontend/e2e/housekeeping-crm.spec.ts frontend/e2e/week9-operations.spec.ts
---------------------------------------------------------------------------------
+Hãy trực tiếp thực hiện những công việc có thể thực hiện trong môi trường hiện tại, không chỉ dừng lại ở việc lập kế hoạch.
