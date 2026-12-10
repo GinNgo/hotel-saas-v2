@@ -524,8 +524,11 @@ Chi tiết công cụ, model, prompt, nội dung AI tạo ra và phần sinh vi�
 
 **Chuẩn bị dữ liệu và tài khoản kiểm thử trên Staging**
 
-- Tạo tài khoản kiểm thử riêng cho các vai trò khách hàng, lễ tân, nhân viên buồng phòng, quản lý và chủ khách sạn.
-- Bổ sung tối thiểu một đơn đặt phòng đã trả phòng và có phát sinh hóa đơn.
+- Tạo tài khoản kiểm thử riêng cho các vai trò khách hàng, lễ tân, thu ngân, nhân viên buồng phòng, quản lý, chủ khách sạn và quản trị viên hệ thống theo phạm vi phân quyền hiện tại.
+- Chuẩn bị dữ liệu đặt phòng, hóa đơn, thanh toán, hoàn tiền, hồ sơ khách hàng và phòng phục vụ kiểm thử các luồng nghiệp vụ.
+- Bổ sung dữ liệu phục vụ kiểm thử phân quyền và truy cập chéo chi nhánh.
+- Chuẩn bị hộp thư kiểm thử để xác nhận chức năng gửi và nhận email hóa đơn qua SMTP.
+- Bảo đảm dữ liệu kiểm thử được quản lý riêng và có thể khôi phục trạng thái phù hợp sau mỗi lần kiểm thử.
 - Kiểm tra xuất hóa đơn PDF có mã QR.
 - Kiểm tra gửi email đính kèm hóa đơn PDF qua SMTP, xác nhận `sent: true`.
 - Thực hiện đối soát giao dịch VietQR 2.000 đồng qua webhook SePay với dữ liệu trong bảng `Payments` và `Reservations`, phục vụ nghiệm thu tiêu chí `Q-02`.
@@ -533,42 +536,60 @@ Chi tiết công cụ, model, prompt, nội dung AI tạo ra và phần sinh vi�
 
 **Hoàn thiện kiểm thử Playwright E2E**
 
-- Khắc phục lỗi giờ nhận phòng cố định trong `core-flows.spec.ts:177`.
+- Khắc phục lỗi giờ nhận phòng cố định trong `core-flows.spec.ts:177`, bảo đảm kịch bản không phụ thuộc vào thời điểm chạy trong ngày.
+- Điều chỉnh kịch bản `W9-04` để hỗ trợ cấu hình địa chỉ email kiểm thử và phân biệt kết quả tạo hóa đơn PDF với kết quả gửi email qua SMTP.
 - Kiểm thử lại toàn bộ 17 kịch bản Playwright trên Local.
-- Thực hiện các kịch bản yêu cầu xác thực trên Staging.
+- Thực hiện các kịch bản công khai và yêu cầu xác thực trên Staging sau khi có tài khoản và dữ liệu kiểm thử phù hợp.
 - Kiểm chứng workflow `.github/workflows/playwright-e2e.yml` trên GitHub Actions.
+- Ghi nhận số lượng kịch bản thành công, thất bại, bị bỏ qua hoặc chưa thể thực hiện, kèm theo kết quả kiểm thử và minh chứng.
 
 ### 5.2. Phân công công việc Tuần 10
 
 #### a. Ngô Võ Tuấn An (`24TX810001`)
 
-- Chuẩn bị tài khoản kiểm thử và dữ liệu hóa đơn mẫu trên Staging. Thông tin đăng nhập được lưu trong GitHub Secrets, không đưa trực tiếp vào mã nguồn.
-- Hoàn thiện workflow Playwright E2E và kiểm tra khả năng chạy trên Staging.
+- Ưu tiên chuẩn bị tài khoản và dữ liệu kiểm thử trên Staging ngay đầu Tuần 10 để Nguyên và Tân có thể thực hiện các công việc nghiệm thu.
+- Bổ sung dữ liệu phục vụ kiểm thử đặt phòng, hóa đơn, thanh toán, hoàn tiền, quản lý khách hàng, buồng phòng và phân quyền giữa các chi nhánh.
+- Chuẩn bị hộp thư kiểm thử và cấu hình SMTP phục vụ việc kiểm chứng chức năng gửi email hóa đơn.
+- Quản lý thông tin đăng nhập và các cấu hình nhạy cảm bằng GitHub Secrets hoặc biến môi trường phù hợp, không đưa trực tiếp vào mã nguồn.
+- Phối hợp với Nguyên và Tân thống nhất cách sử dụng dữ liệu kiểm thử, tránh ảnh hưởng giữa các kịch bản.
+- Hoàn thiện workflow Playwright E2E, bổ sung các cấu hình cần thiết và kiểm chứng các kịch bản yêu cầu xác thực trên Staging.
 - Khắc phục các lỗ hổng bảo mật mức High còn lại liên quan đến `ws`, `vite` và `@grpc/grpc-js`.
 - Thực hiện quét bảo mật bằng OWASP ZAP Baseline và ghi nhận kết quả.
 - Diễn tập sao lưu và khôi phục PostgreSQL 17 bằng `pg_dump` và `pg_restore` trên cơ sở dữ liệu thử nghiệm.
 - Đối chiếu dữ liệu trước và sau khi khôi phục, ghi nhận thời gian khôi phục và mức mất dữ liệu thực tế để đánh giá theo mục tiêu RTO/RPO.
-- Rà soát nhánh giao diện thử nghiệm tại `593e83b` và chuẩn bị kịch bản tạo dữ liệu trình diễn cho 34 tỉnh/thành, tách biệt dữ liệu kiểm thử k6.
+- Rà soát nhánh giao diện thử nghiệm tại `593e83b` và đánh giá ảnh hưởng của các thay đổi đối với chức năng hiện tại. Chỉ tích hợp những nội dung cần thiết sau khi thống nhất với nhóm và kiểm thử lại.
+- Chuẩn bị kịch bản tạo dữ liệu trình diễn cho 34 tỉnh/thành, tách biệt với dữ liệu phục vụ kiểm thử k6.
 - Chuẩn bị phiên bản v2.0, khung báo cáo tổng kết và nội dung trình chiếu phục vụ bảo vệ đề tài.
 
 #### b. Nguyễn Khôi Nguyên (`24TX810011`)
 
 - Tối ưu bộ nhớ đệm trong `LocationsController.cs` và `LocationLookupService.cs`, hướng đến mục tiêu `p99 < 400 ms` ở mức stress 100 VUs.
 - Bổ sung các bài kiểm thử đơn vị cho phần tối ưu hiệu năng.
-- Chạy lại k6 Public Search sau khi tối ưu và thực hiện kiểm thử có bật AI Smart Search.
-- Chạy kiểm thử tải SignalR ở mức load và stress trên Staging, bảo đảm không để lộ token trong file kết quả.
-- Nghiệm thu chức năng xuất hóa đơn PDF có mã QR, gửi email PDF và đối soát VietQR 2.000 đồng qua SePay.
+- Chạy lại k6 Public Search ở hai mức load và stress sau khi tối ưu API danh mục tỉnh, đối chiếu kết quả trước và sau khi thay đổi.
+- Thực hiện kiểm thử có bật AI Smart Search, theo dõi thời gian phản hồi, tỷ lệ lỗi, giới hạn tần suất và mức sử dụng API Gemini.
+- Rà soát phạm vi hỗ trợ thanh toán VNPay trong hệ thống và thực hiện kiểm thử các chức năng còn thuộc phạm vi nghiệm thu của đề tài. Ưu tiên kiểm chứng quy trình thanh toán VietQR và đối soát giao dịch qua SePay.
+- Nghiệm thu chức năng xuất hóa đơn PDF có mã QR và đối chiếu thông tin hóa đơn với dữ liệu trên hệ thống.
+- Kiểm tra chức năng gửi email đính kèm hóa đơn PDF qua SMTP, xác nhận phản hồi gửi thành công và kiểm tra email thực tế tại hộp thư kiểm thử.
+- Thực hiện đối soát giao dịch VietQR 2.000 đồng qua SePay, kiểm tra trạng thái thanh toán và dữ liệu đặt phòng sau khi hệ thống xử lý webhook.
+- Lưu kết quả và ảnh minh chứng theo từng chức năng đã nghiệm thu.
 - Hoàn thiện bảng kiểm tra WCAG 2.1 AA cho các màn hình chính, tập trung vào độ tương phản, thao tác bàn phím và thuộc tính ARIA.
 - Thu thập tối thiểu 5 phiếu khảo sát SUS từ người dùng đóng vai khách đặt phòng và quản lý khách sạn.
 
 #### c. Trần Trọng Tân (`24TX810025`)
 
-- Sửa lỗi sử dụng giờ nhận phòng cố định tại `frontend/e2e/core-flows.spec.ts:177`.
+**Hoàn thiện kiểm thử Playwright E2E**
+
+- Khắc phục lỗi sử dụng giờ nhận phòng cố định tại `frontend/e2e/core-flows.spec.ts:177`, bảo đảm kịch bản kiểm thử không phụ thuộc vào thời điểm chạy trong ngày.
+- Rà soát kịch bản `W9-04` trong `week9-operations.spec.ts`, bổ sung cấu hình địa chỉ email kiểm thử thông qua biến môi trường và phân biệt kết quả tạo hóa đơn PDF với kết quả gửi email qua SMTP.
 - Kiểm thử lại toàn bộ 17 kịch bản Playwright, gồm 12 kịch bản Tuần 08 và 5 kịch bản Tuần 09, với mục tiêu đạt 17/17 trên Local.
-- Thực hiện kiểm thử Playwright có xác thực trên Staging bằng tài khoản do An cung cấp.
+- Thực hiện các kịch bản Playwright yêu cầu xác thực trên Staging sau khi An cung cấp tài khoản và dữ liệu kiểm thử phù hợp.
+- Phối hợp với An kiểm chứng workflow Playwright E2E trên GitHub Actions.
+- Ghi nhận đầy đủ số lượng kịch bản thành công, thất bại, bị bỏ qua hoặc chưa thể thực hiện.
 - Lưu ảnh minh chứng và kết quả kiểm thử theo từng luồng nghiệp vụ.
 
-Thực hiện kiểm thử chấp nhận người dùng (UAT) đối với ba nhóm nghiệp vụ vận hành:
+**Nghiệm thu các nghiệp vụ vận hành**
+
+Thực hiện kiểm thử chấp nhận người dùng (UAT) trên Staging đối với ba nhóm nghiệp vụ vận hành:
 
 | Vai trò | Nội dung kiểm thử |
 | :--- | :--- |
@@ -576,14 +597,25 @@ Thực hiện kiểm thử chấp nhận người dùng (UAT) đối với ba nh
 | Thu ngân | Mở ca, thu tiền, hoàn tiền, kiểm tra trường hợp trùng lặp giao dịch, đóng ca, đối soát tiền cuối ca và in hóa đơn A4. |
 | Nhân viên buồng phòng | Nhận thông báo SignalR, cập nhật trạng thái dọn phòng và kiểm tra thời gian đệm dọn phòng 30 phút trên giao diện điện thoại `375×812`. |
 
-Đo thời gian thực hiện các nghiệp vụ và đối chiếu với mục tiêu:
+**Đo thời gian thực hiện nghiệp vụ và khảo sát người dùng**
 
-- `KPI-01 <= 3 phút`: tìm kiếm và giữ phòng trực tuyến.
-- `KPI-02 <= 2 phút`: thực hiện nhận phòng hoặc trả phòng tại quầy.
+- Đo thời gian thao tác thực tế đối với chức năng tìm kiếm và giữ phòng trực tuyến, đối chiếu với mục tiêu `KPI-01 <= 3 phút`.
+- Đo thời gian thực hiện nghiệp vụ nhận phòng và trả phòng tại quầy, đối chiếu với mục tiêu `KPI-02 <= 2 phút`.
+- Ghi nhận thời gian thực hiện, kết quả hoàn thành và các lỗi phát sinh theo từng lượt thao tác.
+- Thu thập tối thiểu 5 phiếu khảo sát SUS từ người dùng trực tiếp trải nghiệm các nghiệp vụ lễ tân, thu ngân và buồng phòng.
+- Tổng hợp và phân tích kết quả khảo sát. Kết hợp với phần khảo sát của Nguyên, nhóm đặt mục tiêu thu thập ít nhất 10 phiếu và đạt điểm SUS từ 80 trở lên.
 
-Thu thập tối thiểu 5 phiếu khảo sát SUS từ nhóm người dùng đóng vai nhân viên vận hành. Kết hợp với phần khảo sát của Nguyên, nhóm đặt mục tiêu thu thập ít nhất 10 phiếu và đạt điểm SUS từ 80 trở lên.
+Kết quả đo KPI và khảo sát SUS được ghi nhận theo quá trình trải nghiệm thực tế của người dùng, tách biệt với thời gian thực thi các bài kiểm thử tự động.
 
 Chi tiết phạm vi file, yêu cầu triển khai và tiêu chí nghiệm thu của từng thành viên được trình bày tại:
+
+**Tổng hợp kết quả và báo cáo**
+
+- Tổng hợp kết quả kiểm thử Local, Staging, UAT, KPI và khảo sát SUS.
+- Ghi nhận các chức năng đã nghiệm thu, những lỗi đã khắc phục và những nội dung chưa hoàn thành.
+- Lưu ảnh minh chứng và biên bản kiểm thử, bảo đảm không để lộ thông tin đăng nhập hoặc dữ liệu cá nhân.
+- Cập nhật báo cáo cá nhân và khai báo sử dụng AI Tuần 10.
+- Ghi nhận công việc bằng tài khoản GitHub cá nhân và phối hợp với An để tích hợp mã nguồn vào nhánh `develop`.
 
 - [KE-HOACH-CHI-TIET-TUAN-10.md](../team/KE-HOACH-CHI-TIET-TUAN-10.md).
 - [GIAO-VIEC-VA-PROMPT-TUAN-10.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt).
