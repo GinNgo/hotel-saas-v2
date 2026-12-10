@@ -312,12 +312,10 @@ AI hỗ trợ xây dựng mã nguồn, phân tích lỗi và tổng hợp số l
 ### Ô 1. Công cụ AI
 
 - Google Antigravity.
-- ChatGPT.
 
 ### Ô 2. Phiên bản/model
 
 - Google Antigravity: Gemini 4 Neon.
-- ChatGPT: không ghi nhận đầy đủ phiên bản model theo từng phiên sử dụng.
 
 ### Ô 3. Prompt đã dùng
 
