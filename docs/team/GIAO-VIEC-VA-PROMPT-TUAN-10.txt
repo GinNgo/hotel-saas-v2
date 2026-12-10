@@ -1,30 +1,1813 @@
-Tôi là Trần Trọng Tân, MSSV 24TX810025, GitHub trantrongtan096.
+================================================================================
+TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH
+KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM
 
-Hãy đọc toàn bộ các tài liệu:
+PHÂN CÔNG NHIỆM VỤ VÀ BỘ PROMPT THỰC HIỆN TUẦN 10
+HOTEL SAAS PLATFORM V2 – LUXESTAY CLOUD
+================================================================================
+
+Đề tài 578: Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS.
+Công nghệ: .NET 10, Angular 22, PostgreSQL 17.
+GVHD: Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn).
+
+Repository:
+https://github.com/GinNgo/hotel-saas-v2
+
+Môi trường Staging:
+https://luxustay.duckdns.org/
+
+Tài liệu tham chiếu:
+- docs/team/KE-HOACH-CHI-TIET-TUAN-10.md
+- docs/reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md
+- YEU-CAU-DE-TAI-578-HCMUTE.md
+
+Mục tiêu Tuần 10:
+- Hoàn thiện những nội dung chưa được nghiệm thu trong Tuần 09.
+- Kiểm thử hồi quy và nghiệm thu các nghiệp vụ trên Staging.
+- Tối ưu hiệu năng và cải thiện bảo mật.
+- Hoàn thiện kiểm thử Playwright E2E, UAT, KPI và khảo sát SUS.
+- Chuẩn bị phiên bản v2.0, báo cáo tổng kết và nội dung bảo vệ đề tài.
+
+================================================================================
+PHẦN A. QUY ĐỊNH CHUNG CHO CẢ BA THÀNH VIÊN
+================================================================================
+
+1. MỐC MÃ NGUỒN THAM CHIẾU TUẦN 09
+
+- develop @ 283ec09.
+- main @ 82fd642.
+- PR #48 đã được hợp nhất.
+- Backend Tests: 1.074/1.074 PASS.
+- Frontend Vitest: 955/955 PASS trên 81 file.
+- CI Run: 48111831452.
+- CD Run: 48126592681, 3/3 job thành công.
+- Không còn lỗ hổng mức Critical theo kết quả npm audit tại mốc Tuần 09.
+- Theo kết quả kiểm tra của nhóm, Gemini trên Staging sử dụng model
+  gemini-3.5-flash-lite và isFallback: false.
+- Nhánh giao diện thử nghiệm:
+  feat/luxestay-ui-darkmode-and-bridge @ 593e83b.
+  Nhánh này chưa được tích hợp vào develop.
+
+Các commit trên là mốc tham chiếu của Tuần 09.
+
+Không mặc định đây là commit mới nhất của origin/develop hoặc origin/main
+tại thời điểm thực hiện công việc Tuần 10.
+
+Trước khi triển khai, phải kiểm tra trạng thái Git thực tế và ghi nhận
+commit dùng làm mốc bắt đầu.
+
+
+2. NHỮNG NỘI DUNG ĐÃ TRIỂN KHAI TRONG TUẦN 09
+
+Không thực hiện lại từ đầu những chức năng đã được tích hợp:
+
+- Cấu trúc cơ sở dữ liệu:
+  GuestProfile, CashierShift, SmartLockDevice, SmartLockAccessLog.
+- Migration:
+  20261205102429_AddGuestProfileCashierShiftAndSmartLock.
+- Khung đa ngôn ngữ:
+  I18nService, TranslatePipe, LanguageSwitcherComponent.
+- Ba cặp từ điển:
+  core, catalog-reports, operations.
+- Quản lý ca thu ngân:
+  CashierShiftsController và giao diện /payments.
+- Quản lý hồ sơ khách hàng:
+  GuestsController, GuestProfiles và giao diện /guests.
+- Quản lý khóa phòng thông minh:
+  SmartLocksController, SmartLockAccessLogs và giao diện /rooms.
+- Biểu đồ doanh thu RevenueChartsComponent.
+- AI Dynamic Pricing và hộp thoại xác nhận mức giá đề xuất.
+- Workflow .github/workflows/playwright-e2e.yml.
+- Năm kịch bản Playwright W9-01 đến W9-05.
+- Tích hợp Gemini trên Staging.
+- Khắc phục lỗ hổng Critical liên quan đến websocket-driver.
+
+Tuần 10 tập trung kiểm chứng, sửa lỗi phát sinh và hoàn thiện nghiệm thu.
+
+Không sử dụng việc đã có mã nguồn để kết luận chức năng đã được nghiệm thu
+đầy đủ trên Staging.
+
+
+3. PHÂN CÔNG VÀ NHÁNH LÀM VIỆC
+
+Thành viên 1:
+- Ngô Võ Tuấn An.
+- MSSV: 24TX810001.
+- GitHub: GinNgo.
+- Nhánh: feature/an-week10-security-dr-demo.
+- Nhiệm vụ: Staging, CI/CD, bảo mật, DR và chuẩn bị v2.0.
+
+Thành viên 2:
+- Nguyễn Khôi Nguyên.
+- MSSV: 24TX810011.
+- GitHub: khoinguyen1310.
+- Nhánh: feature/nguyen-week10-k6-invoice-wcag-sus.
+- Nhiệm vụ: Hiệu năng, k6, tài chính, WCAG 2.1 AA và SUS.
+
+Thành viên 3:
+- Trần Trọng Tân.
+- MSSV: 24TX810025.
+- GitHub: trantrongtan096.
+- Nhánh: feature/tan-week10-e2e-staging-uat-sus.
+- Nhiệm vụ: Playwright E2E, UAT, KPI-01, KPI-02 và SUS.
+
+
+4. TRÌNH TỰ TRIỂN KHAI
+
+GIAI ĐOẠN 1 – THỰC HIỆN SONG SONG
+
+An:
+- Chuẩn bị tài khoản và dữ liệu kiểm thử Staging.
+- Chuẩn bị SMTP.
+- Rà soát workflow Playwright.
+
+Nguyên:
+- Rà soát API danh mục tỉnh.
+- Tối ưu bộ nhớ đệm.
+- Bổ sung bài kiểm thử đơn vị.
+- Chuẩn bị các kịch bản k6.
+
+Tân:
+- Khắc phục Flow 06.
+- Điều chỉnh W9-04.
+- Chuẩn bị dữ liệu Local.
+- Chạy lại 17 kịch bản Playwright.
+
+Nguyên và Tân không cần chờ An hoàn thành toàn bộ công việc Tuần 10
+mới bắt đầu những nội dung độc lập.
+
+GIAI ĐOẠN 2 – KIỂM THỬ VÀ NGHIỆM THU STAGING
+
+Sau khi An chuẩn bị đầy đủ tài khoản, dữ liệu và cấu hình:
+
+- An thực hiện kiểm chứng CI/CD, bảo mật và vận hành hệ thống.
+- Nguyên thực hiện kiểm thử tải và nghiệm thu nghiệp vụ tài chính.
+- Tân thực hiện Playwright có xác thực, UAT và đo KPI.
+
+Phối hợp lịch thực hiện kiểm thử tải để không ảnh hưởng đến UAT,
+nghiệp vụ tài chính hoặc mức sử dụng API AI.
+
+
+5. QUY TẮC GIT BẮT BUỘC
+
+Trước khi thực hiện:
+
+- Kiểm tra repository hiện tại.
+- Kiểm tra git status.
+- Kiểm tra nhánh hiện tại.
+- Kiểm tra tài khoản Git được cấu hình.
+- Kiểm tra remote.
+- Đồng bộ thông tin từ origin.
+- Kiểm tra nhánh cá nhân Tuần 10 đã tồn tại hay chưa.
+- Ghi nhận commit thực tế dùng làm mốc bắt đầu.
+
+Các lệnh kiểm tra tham khảo:
+
+git status
+git branch --show-current
+git branch -a
+git remote -v
+git config user.name
+git config user.email
+git fetch origin
+git log -1 origin/develop
+
+Nếu nhánh cá nhân Tuần 10 chưa tồn tại:
+
+- Chỉ tạo nhánh từ mốc origin/develop phù hợp đã thống nhất.
+- Không tạo nhánh khi chưa kiểm tra những thay đổi đang thực hiện.
+
+Nếu nhánh cá nhân Tuần 10 đã tồn tại:
+
+- Tiếp tục trên nhánh hiện tại sau khi kiểm tra lịch sử.
+- Không tạo nhánh trùng lặp.
+- Không ghi đè công việc đã thực hiện.
+- Không tự động reset hoặc rebase làm thay đổi lịch sử commit.
+
+Không thực hiện:
+
+- git reset --hard khi chưa được phép.
+- git clean -fd khi chưa kiểm tra dữ liệu cần bảo toàn.
+- git push --force.
+- Xóa nhánh đang làm việc của thành viên khác.
+- Thay đổi thông tin tác giả của commit đã tồn tại.
+
+Mỗi thành viên sử dụng đúng tài khoản GitHub cá nhân.
+
+Các công việc phối hợp phải ghi nhận thông tin đồng tác giả theo trailer:
+
+Co-authored-by: Tên thành viên <email GitHub phù hợp>
+
+Chỉ ghi nhận đồng tác giả đối với thành viên thực tế tham gia.
+
+Khi hợp nhất nhánh cá nhân, thực hiện theo quy trình của nhóm trưởng,
+ưu tiên giữ nguyên lịch sử commit gốc bằng --no-ff khi phù hợp.
+
+
+6. QUY TẮC PHẠM VI FILE
+
+Chỉ chỉnh sửa những file nằm trong ALLOWED FILES của thành viên.
+
+Nếu phát hiện lỗi ngoài phạm vi:
+
+- Ghi nhận mô tả lỗi.
+- Ghi nhận commit và môi trường phát hiện.
+- Cung cấp các bước tái hiện.
+- Lưu ảnh hoặc kết quả kiểm thử.
+- Xác định mức độ ảnh hưởng.
+- Trao đổi với nhóm trưởng và thành viên phụ trách.
+- Chỉ mở rộng phạm vi sau khi đã thống nhất.
+
+Không tự sửa Backend, Frontend, workflow hoặc cấu hình do thành viên khác
+phụ trách để làm bài kiểm thử thành công.
+
+
+7. QUY TẮC BẢO MẬT VÀ DỮ LIỆU KIỂM THỬ
+
+Tuyệt đối không đưa vào Git:
+
+- Mật khẩu.
+- API Key.
+- Access token hoặc refresh token.
+- Chuỗi kết nối cơ sở dữ liệu.
+- Thông tin đăng nhập SMTP.
+- Mã PIN khóa phòng nguyên bản.
+- Dữ liệu cá nhân thực tế của khách hàng.
+- File sao lưu cơ sở dữ liệu chứa dữ liệu nhạy cảm.
+- File JSON, log hoặc ảnh minh chứng chứa các thông tin trên.
+
+Chỉ sử dụng tài khoản và dữ liệu kiểm thử được phép sử dụng.
+
+Không xóa hoặc thay đổi dữ liệu khách hàng thật.
+
+Không chạy các kịch bản thay đổi dữ liệu trên Staging khi chưa có dữ liệu
+kiểm thử được thống nhất.
+
+Không tự thực hiện giao dịch tài chính thật, kiểm thử tải có chi phí
+hoặc thay đổi môi trường triển khai khi chưa được phép.
+
+
+8. QUY TẮC KIỂM THỬ VÀ BÁO CÁO
+
+Không được:
+
+- Tạo kết quả kiểm thử giả.
+- Tạo ảnh minh chứng giả.
+- Tự tạo phiếu khảo sát SUS.
+- Tự điền số liệu KPI chưa đo.
+- Xóa assertion hoặc bỏ qua bài kiểm thử chỉ để đạt PASS.
+- Sử dụng kết quả CI của commit khác làm kết quả kiểm thử hiện tại.
+- Khẳng định nghiệm thu Staging dựa trên kết quả Local.
+- Khẳng định đã nghiệm thu thiết bị vật lý dựa trên kết quả mô phỏng.
+
+Mỗi kết quả kiểm thử phải ghi rõ:
+
+- Commit SHA.
+- Môi trường thực hiện.
+- Thời điểm thực hiện.
+- Điều kiện kiểm thử.
+- Lệnh kiểm thử.
+- Kết quả thực tế.
+- Số lượng Passed, Failed, Skipped và Blocked nếu có.
+- Nguyên nhân lỗi hoặc giới hạn chưa xử lý.
+- Minh chứng tương ứng.
+
+Nếu thiếu tài khoản, dữ liệu hoặc điều kiện hạ tầng:
+
+- Tiếp tục những công việc độc lập có thể thực hiện.
+- Ghi nhận phần còn thiếu là BLOCKED hoặc NOT RUN.
+- Không báo cáo phần chưa thực hiện là PASS.
+
+Tên công cụ và model AI trong báo cáo phải phản ánh đúng công cụ
+thực tế đã sử dụng.
+
+
+9. QUY TẮC BÀN GIAO
+
+Sau khi thực hiện công việc:
+
+- Kiểm tra git status.
+- Kiểm tra git diff.
+- Kiểm tra git diff --stat.
+- Kiểm tra danh sách file thay đổi.
+- Kiểm tra phạm vi ALLOWED FILES và FORBIDDEN FILES.
+- Rà soát thông tin nhạy cảm.
+- Tổng hợp kết quả kiểm thử và nội dung chưa hoàn thành.
+
+Chuẩn bị nội dung commit phù hợp.
+
+Không tự động commit, push, mở PR, merge hoặc triển khai lên VPS
+khi chưa được thành viên phụ trách hoặc nhóm trưởng xác nhận.
+
+
+================================================================================
+PHẦN B. PROMPT THỰC HIỆN TUẦN 10 – NGÔ VÕ TUẤN AN
+================================================================================
+
+Họ và tên: Ngô Võ Tuấn An.
+MSSV: 24TX810001.
+GitHub: GinNgo.
+
+Nhánh làm việc:
+feature/an-week10-security-dr-demo
+
+Tài liệu kết quả:
+docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md
+
+
+ALLOWED FILES:
+
+- .github/workflows/**
+- frontend/package.json
+- frontend/package-lock.json
+- deploy/**
+- scripts/demo/**
+- docs/reports/security/**
+- docs/reports/ops/**
+- docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md
+- docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md
+
+
+FORBIDDEN FILES:
+
+- scripts/load-tests/**
+- docs/reports/load-tests/**
+- frontend/e2e/**
+- backend/src/HotelSaas.Application/Locations/**
+- backend/src/HotelSaas.WebApi/Controllers/LocationsController.cs
+- backend/src/HotelSaas.Infrastructure/Services/LocationLookupService.cs
+- docs/reports/a11y/**
+- docs/reports/uat/**
+- Các file kiểm thử do Nguyên và Tân phụ trách.
+- Các file báo cáo cá nhân của Nguyên và Tân.
+
+Những file ngoài ALLOWED FILES chỉ được chỉnh sửa sau khi thống nhất
+mở rộng phạm vi với nhóm.
+
+
+--------------------------------------------------------------------------------
+PROMPT COPY-PASTE CHO AN
+--------------------------------------------------------------------------------
+
+Tôi là Ngô Võ Tuấn An, MSSV 24TX810001, GitHub GinNgo, nhóm trưởng
+đề tài 578 – Hotel SaaS Platform v2 (LuxeStay Cloud).
+
+Hãy thực hiện công việc Tuần 10 trên nhánh:
+
+feature/an-week10-security-dr-demo
+
+Đọc đầy đủ:
+
+- docs/team/KE-HOACH-CHI-TIET-TUAN-10.md
+- docs/team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt
+- docs/reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md
+
+Tuân thủ toàn bộ quy định chung tại PHẦN A và phạm vi file tại PHẦN B.
+
+Kiểm tra trạng thái Git trước khi thực hiện. Không mặc định rằng
+origin/develop vẫn đang ở commit 283ec09.
+
+Không triển khai lại những chức năng đã hoàn thành trong Tuần 09.
+
+
+NHIỆM VỤ 1 – GAP-W10-01 (P0)
+CHUẨN BỊ STAGING, DỮ LIỆU KIỂM THỬ VÀ PLAYWRIGHT CI
+
+Đây là nhiệm vụ ưu tiên đầu tiên để Nguyên và Tân có thể thực hiện
+nghiệm thu mà không phải chờ các nhiệm vụ bảo mật hoặc DR hoàn thành.
+
+1. Chuẩn bị tài khoản kiểm thử:
+
+- Guest.
+- Receptionist.
+- Housekeeper.
+- Manager.
+- Owner.
+- SuperAdmin.
+- Tài khoản có quyền thực hiện nghiệp vụ thu ngân theo RBAC hiện tại.
+
+Không tạo thêm vai trò hoặc sửa kiến trúc phân quyền nếu hệ thống
+đã có tài khoản với quyền tương ứng.
+
+2. Chuẩn bị dữ liệu kiểm thử:
+
+- Cơ sở lưu trú và phòng.
+- Đặt phòng và giữ phòng.
+- Nhận phòng và trả phòng.
+- Ít nhất một booking đã check-out và có hóa đơn hợp lệ.
+- Thanh toán và hoàn tiền.
+- Dữ liệu đối soát VietQR.
+- Hồ sơ khách hàng và danh sách đen.
+- Thiết bị khóa phòng mô phỏng.
+- Dữ liệu phục vụ kiểm thử housekeeping và SignalR.
+- Dữ liệu kiểm thử phân quyền và truy cập chéo chi nhánh.
+
+Kiểm tra các fixture được sử dụng thực tế trong frontend/e2e/**.
+
+Thống nhất cách tạo, sử dụng, đặt lại và khôi phục dữ liệu thử nghiệm.
+
+Không sử dụng dữ liệu khách hàng thật làm fixture.
+
+3. Chuẩn bị SMTP:
+
+- Xác minh cấu hình SMTP trên Staging.
+- Chuẩn bị hộp thư kiểm thử có khả năng nhận email thật.
+- Cung cấp phương án kiểm chứng email đính kèm hóa đơn PDF.
+- Quản lý thông tin đăng nhập qua Secrets hoặc biến môi trường.
+
+Phối hợp với Tân thống nhất biến môi trường nhận email W9-04.
+
+Tên biến đề xuất:
+
+E2E_INVOICE_EMAIL
+
+Biến hiện có phục vụ chế độ kiểm chứng SMTP:
+
+E2E_EXPECT_SMTP_DELIVERY
+
+Không tự sửa kịch bản W9-04 vì frontend/e2e/** thuộc phạm vi của Tân.
+
+4. Hoàn thiện workflow Playwright:
+
+Rà soát:
+
+.github/workflows/playwright-e2e.yml
+frontend/playwright.config.ts
+frontend/e2e/support.ts
+
+Kiểm tra các điều kiện tài khoản, dữ liệu và biến môi trường thực tế.
+
+Bổ sung GitHub Secrets hoặc cấu hình cần thiết cho workflow.
+
+Bảo đảm workflow có khả năng chạy:
+
+- Các kịch bản công khai.
+- Các kịch bản yêu cầu xác thực.
+- Các kịch bản vận hành sử dụng dữ liệu thử nghiệm.
+
+Chỉ bật E2E_ALLOW_MUTATIONS=true khi đã có dữ liệu kiểm thử được phép
+thay đổi.
+
+Không sử dụng trạng thái workflow xanh ở phạm vi @public để khẳng định
+toàn bộ kịch bản có xác thực đã thành công.
+
+5. Minh chứng cần bàn giao:
+
+- Commit SHA.
+- CI Run URL.
+- Phạm vi kịch bản thực hiện.
+- Số lượng Passed, Failed, Skipped, Blocked.
+- HTML Report hoặc artifact kết quả.
+- Danh sách điều kiện kiểm thử đã sẵn sàng.
+- Danh sách những điều kiện còn thiếu.
+
+Đối chiếu tiêu chí QA-01 và KPI-05 theo tài liệu yêu cầu đề tài.
+
+
+NHIỆM VỤ 2 – GAP-W10-05 (P1)
+KHẮC PHỤC CVE HIGH VÀ OWASP ZAP BASELINE
+
+1. Kiểm tra kết quả npm audit hiện tại.
+
+2. Rà soát các cảnh báo mức High liên quan đến:
+
+- ws.
+- vite.
+- @grpc/grpc-js.
+
+3. Cập nhật package.json hoặc package-lock.json theo phương án phù hợp.
+
+Không sử dụng npm audit fix --force khi chưa đánh giá ảnh hưởng.
+
+Không thay đổi phiên bản thư viện gây mất khả năng tương thích mà
+không có kiểm chứng.
+
+4. Chạy lại build và kiểm thử hồi quy.
+
+5. Thực hiện OWASP ZAP Baseline Scan trên Staging đã được phép kiểm thử:
+
+https://luxustay.duckdns.org/
+
+6. Rà soát các vấn đề:
+
+- Security headers.
+- Cookies.
+- CORS.
+- Các cảnh báo Medium/High.
+- Những cấu hình bảo mật liên quan.
+
+Chỉ xử lý trực tiếp các vấn đề thuộc ALLOWED FILES.
+
+Các vấn đề ngoài phạm vi phải được ghi nhận và thống nhất trước khi sửa.
+
+7. Lưu biên bản:
+
+docs/reports/security/OWASP-ZAP-WEEK10.md
+
+Báo cáo phải có kết quả trước và sau, mức độ cảnh báo, hướng xử lý
+và những cảnh báo chưa thể khắc phục.
+
+Không khẳng định toàn bộ hệ thống an toàn chỉ dựa vào Baseline Scan.
+
+
+NHIỆM VỤ 3 – GAP-W10-05 (P1)
+DIỄN TẬP SAO LƯU VÀ KHÔI PHỤC POSTGRESQL 17
+
+Thực hiện diễn tập:
+
+- pg_dump với định dạng custom.
+- pg_restore vào cơ sở dữ liệu kiểm thử độc lập.
+
+Không ghi đè cơ sở dữ liệu đang phục vụ hệ thống.
+
+Đối chiếu dữ liệu trước và sau khi khôi phục:
+
+- Properties.
+- Rooms.
+- Reservations.
+- Payments.
+- Invoices.
+- GuestProfiles.
+- CashierShifts.
+
+Kiểm tra:
+
+- Số lượng bản ghi.
+- Tính toàn vẹn dữ liệu.
+- Khả năng sử dụng hệ thống sau khôi phục.
+- Thời gian bắt đầu và kết thúc.
+- RTO thực tế.
+- Điểm dữ liệu khôi phục và RPO thực tế.
+
+Nếu chưa đủ điều kiện đo RTO hoặc RPO, ghi rõ giới hạn.
+
+Lưu biên bản tại:
+
+docs/reports/ops/DR-BACKUP-RESTORE-WEEK10.md
+
+Không đưa file backup chứa dữ liệu nhạy cảm lên GitHub.
+
+
+NHIỆM VỤ 4 – GAP-W10-06 (P1)
+RÀ SOÁT GIAO DIỆN, DEMO SEED DATA VÀ CHUẨN BỊ V2.0
+
+Rà soát nhánh:
+
+feat/luxestay-ui-darkmode-and-bridge @ 593e83b
+
+Thực hiện:
+
+- Đánh giá các thay đổi giao diện.
+- Kiểm tra ảnh hưởng đến đa ngôn ngữ.
+- Kiểm tra chế độ sáng/tối.
+- Đánh giá ảnh hưởng đến Playwright E2E.
+- Đề xuất tích hợp có chọn lọc hoặc giữ lại làm nhánh tham khảo.
+
+Không merge toàn bộ nhánh thử nghiệm khi chưa thống nhất với nhóm.
+
+Chuẩn bị kịch bản tạo dữ liệu trình diễn trong:
+
+scripts/demo/**
+
+Yêu cầu:
+
+- Dữ liệu trình diễn cho 34 tỉnh/thành.
+- Tách biệt dữ liệu trình diễn và dữ liệu k6.
+- Không xóa dữ liệu thực tế để tạo dữ liệu trình diễn.
+- Có phương án sử dụng lại hoặc đặt lại dữ liệu.
+
+Chuẩn bị:
+
+- Khung báo cáo tổng kết đề tài.
+- Nội dung trình chiếu bảo vệ.
+- Kịch bản trình diễn hệ thống.
+- Checklist kiểm chứng trước khi chốt phiên bản v2.0.
+
+File báo cáo tổng kết:
+
+docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md
+
+
+NHIỆM VỤ 5 – KIỂM THỬ VÀ TỔNG HỢP KẾT QUẢ
+
+Thực hiện các lệnh phù hợp từ thư mục gốc repository:
+
+dotnet build backend/HotelSaas.slnx --verbosity minimal
+dotnet test backend/HotelSaas.slnx --no-build
+npm --prefix frontend run build
+npm --prefix frontend test -- --watch=false
+npm --prefix frontend audit --audit-level=high
+npm --prefix frontend audit --audit-level=critical
+
+Lập báo cáo cá nhân:
+
+docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md
+
+Báo cáo phải phân biệt:
+
+- Nội dung đã thực hiện.
+- Nội dung đã kiểm chứng.
+- Nội dung chưa nghiệm thu.
+- Nội dung cần phối hợp với Nguyên và Tân.
+- Các vấn đề còn tồn tại.
+- Công cụ và model AI thực tế đã sử dụng.
+
+Cuối cùng, tổng hợp git diff, danh sách file thay đổi và kết quả kiểm thử.
+
+Không tự commit, push, merge hoặc triển khai nếu chưa được xác nhận.
+
+--------------------------------------------------------------------------------
+KẾT THÚC PROMPT CHO AN
+--------------------------------------------------------------------------------
+
+
+================================================================================
+PHẦN C. PROMPT THỰC HIỆN TUẦN 10 – NGUYỄN KHÔI NGUYÊN
+================================================================================
+
+Họ và tên: Nguyễn Khôi Nguyên.
+MSSV: 24TX810011.
+GitHub: khoinguyen1310.
+
+Nhánh làm việc:
+feature/nguyen-week10-k6-invoice-wcag-sus
+
+Tài liệu kết quả:
+docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md
+
+
+ALLOWED FILES:
+
+- backend/src/HotelSaas.WebApi/Controllers/LocationsController.cs
+- backend/src/HotelSaas.Infrastructure/Services/LocationLookupService.cs
+- backend/tests/HotelSaas.WebApi.Tests/Controllers/LocationsAndAiChatTests.cs
+- scripts/load-tests/**
+- docs/reports/load-tests/**
+- docs/reports/a11y/**
+- docs/reports/evidence/week10/finance-*.png
+- docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md
+
+
+FORBIDDEN FILES:
+
+- .github/workflows/**
+- frontend/package.json
+- frontend/package-lock.json
+- frontend/e2e/**
+- deploy/**
+- scripts/demo/**
+- docs/reports/security/**
+- docs/reports/ops/**
+- docs/reports/uat/**
+- docs/reports/evidence/week10/e2e-*.png
+- docs/reports/evidence/week10/uat-*.png
+- Các file báo cáo cá nhân của An và Tân.
+
+Không chỉnh sửa mã nguồn ngoài ALLOWED FILES khi chưa được thống nhất.
+
+
+--------------------------------------------------------------------------------
+PROMPT COPY-PASTE CHO NGUYÊN
+--------------------------------------------------------------------------------
+
+Tôi là Nguyễn Khôi Nguyên, MSSV 24TX810011, GitHub khoinguyen1310,
+thành viên đề tài 578 – Hotel SaaS Platform v2 (LuxeStay Cloud).
+
+Hãy thực hiện công việc Tuần 10 trên nhánh:
+
+feature/nguyen-week10-k6-invoice-wcag-sus
+
+Đọc đầy đủ:
+
+- docs/team/KE-HOACH-CHI-TIET-TUAN-10.md
+- docs/team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt
+- docs/reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md
+
+Tuân thủ toàn bộ quy định chung tại PHẦN A và phạm vi file tại PHẦN C.
+
+Kiểm tra trạng thái Git trước khi thực hiện.
+
+Ưu tiên triển khai các nội dung độc lập như tối ưu API, kiểm thử đơn vị
+và chuẩn bị kịch bản k6 trong khi An chuẩn bị Staging.
+
+Không cần chờ An hoàn thành toàn bộ nhiệm vụ Tuần 10.
+
+
+NHIỆM VỤ 1 – GAP-W10-02 (P0)
+TỐI ƯU API DANH MỤC TỈNH VÀ KIỂM THỬ TẢI K6
+
+1. Tối ưu API:
+
+GET /api/locations/provinces
+
+Rà soát:
+
+- LocationsController.cs.
+- LocationLookupService.cs.
+
+Phân tích nguyên nhân API chưa đạt ngưỡng p99 trong Tuần 09.
+
+Kết quả tham chiếu:
+
+- Stress: 100 VUs.
+- p99: 488,31 ms.
+- Ngưỡng yêu cầu: dưới 400 ms.
+
+Đánh giá các phương án:
+
+- IMemoryCache.
+- Danh sách dữ liệu bất biến.
+- Cache phản hồi phù hợp với đặc điểm API.
+
+Chọn phương án phù hợp với mã nguồn hiện tại.
+
+Không làm thay đổi dữ liệu trả về hoặc cơ chế phân quyền chỉ để
+cải thiện hiệu năng.
+
+Bổ sung bài kiểm thử tại:
+
+backend/tests/HotelSaas.WebApi.Tests/Controllers/LocationsAndAiChatTests.cs
+
+2. Kiểm thử Public Search:
+
+scripts/load-tests/public-search.k6.js
+
+Sau khi phiên bản tối ưu được triển khai trên Staging, chạy lại:
+
+- Load: 50 VUs.
+- Stress: 100 VUs.
+
+Ghi nhận:
+
+- Commit mã nguồn đã triển khai.
+- Thời điểm và thời lượng kiểm thử.
+- Số người dùng ảo.
+- Tổng số yêu cầu.
+- p95.
+- p99.
+- Số phản hồi HTTP 200.
+- Số phản hồi HTTP 429.
+- Các lỗi HTTP khác.
+- Kết quả từng threshold.
+- So sánh trước và sau tối ưu.
+
+Mục tiêu:
+
+- API danh mục tỉnh: p99 < 400 ms ở mức stress 100 VUs.
+- KPI-04: p95 <= 300 ms ở mức load chuẩn 50 VUs theo yêu cầu Q-03.
+
+Phân biệt HTTP 429 do rate limit với lỗi máy chủ.
+
+Không sử dụng chỉ số 0% lỗi HTTP của k6 để kết luận tất cả yêu cầu
+tìm kiếm đều thành công.
+
+3. Kiểm thử AI Smart Search:
+
+AI_SMART_SEARCH=true
+
+Theo dõi:
+
+- Thời gian phản hồi.
+- Số yêu cầu thành công và thất bại.
+- Model AI thực tế được sử dụng.
+- Trạng thái fallback.
+- Giới hạn tần suất.
+- Mức sử dụng quota API.
+- Chi phí phát sinh nếu có.
+
+Thống nhất giới hạn tải và điều kiện dừng với nhóm trưởng trước
+khi thực hiện.
+
+Không tự chạy kiểm thử tải AI vượt quá quota hoặc ngân sách.
+
+Ghi nhận riêng kết quả AI Smart Search với Public Search thông thường.
+
+4. Kiểm thử tải SignalR:
+
+scripts/load-tests/signalr-hub.k6.js
+
+Thực hiện ở hai mức load và stress trên Staging sau khi có đủ
+tài khoản, token và dữ liệu phù hợp.
+
+Ghi nhận kết nối, duy trì kết nối, nhận thông báo, thời gian phản hồi
+và lỗi theo phạm vi kịch bản thực tế.
+
+5. Kiểm thử VNPay:
+
+scripts/load-tests/vnpay-checkout-ipn.k6.js
+
+Rà soát với nhóm trưởng về phạm vi nghiệm thu VNPay.
+
+Nếu VNPay vẫn thuộc phạm vi nghiệm thu chính thức:
+
+- Thực hiện kiểm thử load và stress.
+- Sử dụng cấu hình và dữ liệu thanh toán thử nghiệm.
+- Kiểm chứng tạo URL thanh toán và xử lý IPN.
+- Không tạo hàng loạt giao dịch thanh toán thật.
+
+Nếu VNPay không còn thuộc phạm vi nghiệm thu chính thức:
+
+- Ghi nhận lý do.
+- Ghi nhận phạm vi kiểm thử thực tế.
+- Không kết luận đã nghiệm thu đầy đủ VNPay.
+
+Ưu tiên nghiệm thu VietQR và đối soát qua SePay.
+
+6. Báo cáo kiểm thử tải:
+
+docs/reports/load-tests/BENCHMARK-SIGNALR-VNPAY-REPORT.md
+
+Bổ sung các báo cáo Public Search và AI Smart Search tương ứng.
+
+Các file JSON và log phải được kiểm tra để không chứa token,
+API Key hoặc dữ liệu nhạy cảm.
+
+
+NHIỆM VỤ 2 – GAP-W10-03 (P0)
+NGHIỆM THU NGHIỆP VỤ TÀI CHÍNH TRÊN STAGING
+
+Sử dụng tài khoản và dữ liệu kiểm thử do An chuẩn bị.
+
+1. Xuất hóa đơn PDF có mã QR:
+
+- Sử dụng booking đã check-out và có hóa đơn hợp lệ.
+- Xuất file PDF.
+- Kiểm tra file PDF mở được.
+- Kiểm tra mã QR có xuất hiện và đọc được.
+- Đối chiếu mã hóa đơn, mã đặt phòng và số tiền với dữ liệu hệ thống.
+
+2. Kiểm tra gửi email hóa đơn:
+
+POST /api/invoices/send-email
+
+Kiểm chứng:
+
+- Phản hồi API.
+- hasPdfAttachment: true.
+- sent: true.
+- Hộp thư kiểm thử thực tế nhận được email.
+- File PDF đính kèm mở được.
+- Nội dung hóa đơn phù hợp với dữ liệu hệ thống.
+
+Không kết luận nghiệm thu SMTP chỉ vì API trả HTTP 200.
+
+Không sử dụng sent: false làm kết quả nghiệm thu thành công.
+
+3. Đối soát VietQR qua SePay:
+
+- Chuẩn bị giao dịch kiểm thử 2.000 đồng đã thống nhất.
+- Kiểm tra mã tham chiếu giao dịch.
+- Kiểm chứng webhook SePay theo cấu hình hiện tại.
+- Đối chiếu bảng Payments.
+- Đối chiếu bảng Reservations.
+- Kiểm tra trạng thái thanh toán sau khi xử lý webhook.
+- Ghi nhận kết quả phục vụ nghiệm thu Q-02.
+
+Phân biệt rõ giao dịch thật và webhook mô phỏng.
+
+Không thực hiện giao dịch tài chính thật khi chưa được xác nhận.
+
+4. Lưu ảnh minh chứng:
+
+docs/reports/evidence/week10/finance-*.png
+
+Các ảnh phải phản ánh kết quả thực tế và không chứa thông tin nhạy cảm.
+
+
+NHIỆM VỤ 3 – GAP-W10-06 (P1)
+KIỂM TRA WCAG 2.1 AA
+
+Thực hiện kiểm tra các màn hình:
+
+- Dashboard.
+- Reports.
+- Rates.
+- Room Types.
+- Promotions.
+- B2C Booking.
+
+Các tiêu chí cần rà soát:
+
+- Độ tương phản.
+- Tỷ lệ tương phản 4,5:1 đối với văn bản thông thường.
+- Các ngưỡng tương phản tương ứng với từng tiêu chí áp dụng.
+- Khả năng sử dụng bàn phím.
+- Thứ tự Tab.
+- Trạng thái focus.
+- Enter và Escape tại các thành phần phù hợp.
+- ARIA và nhãn biểu mẫu.
+- Thông báo lỗi.
+- Hộp thoại xác nhận áp dụng giá AI.
+
+Ghi nhận theo từng tiêu chí:
+
+- PASS.
+- FAIL.
+- NOT TESTED.
+
+Không kết luận toàn bộ hệ thống đạt WCAG 2.1 AA nếu chưa kiểm tra
+đầy đủ các tiêu chí áp dụng.
+
+Lưu biên bản tại:
+
+docs/reports/a11y/WCAG-21-AA-AUDIT-WEEK10.md
+
+Nếu cần thay đổi Frontend ngoài phạm vi được giao, lập danh sách lỗi
+và trao đổi với nhóm trưởng.
+
+
+NHIỆM VỤ 4 – GAP-W10-06 (P1)
+KHẢO SÁT SUS
+
+Thu thập tối thiểu 5 phiếu khảo sát hợp lệ từ người dùng trực tiếp
+trải nghiệm:
+
+- Khách đặt phòng trực tuyến.
+- Quản lý khách sạn hoặc quản lý doanh thu.
+
+Phối hợp với Tân sử dụng cùng bảng câu hỏi SUS gồm 10 câu hỏi,
+mỗi câu có mức đánh giá từ 1 đến 5.
+
+Phương pháp tính điểm:
+
+- Câu lẻ: Điểm lựa chọn trừ 1.
+- Câu chẵn: 5 trừ điểm lựa chọn.
+- Cộng điểm đã điều chỉnh của 10 câu.
+- Nhân tổng điểm với 2,5.
+
+Mục tiêu chung của nhóm:
+
+- Tối thiểu 10 phiếu hợp lệ.
+- Điểm SUS trung bình từ 80 trở lên.
+
+Đây là mục tiêu nghiệm thu, không phải kết quả đã đạt.
+
+Không tạo phiếu khảo sát giả.
+Không điều chỉnh kết quả để đạt điểm mục tiêu.
+
+
+NHIỆM VỤ 5 – KIỂM THỬ VÀ TỔNG HỢP KẾT QUẢ
+
+Thực hiện các lệnh:
+
+dotnet build backend/HotelSaas.slnx --verbosity minimal
+
+dotnet test backend/HotelSaas.slnx --no-build --filter "FullyQualifiedName~LocationsAndAiChat|FullyQualifiedName~Invoice|FullyQualifiedName~SepayWebhook|FullyQualifiedName~VnpayIntegration"
+
+node --check scripts/load-tests/public-search.k6.js
+node --check scripts/load-tests/signalr-hub.k6.js
+node --check scripts/load-tests/vnpay-checkout-ipn.k6.js
+
+Kiểm tra số lượng bài kiểm thử thực tế được thực hiện.
+
+Kiểm tra cú pháp JavaScript không thay thế cho kết quả chạy k6 thực tế.
+
+Lập báo cáo cá nhân tại:
+
+docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md
+
+Nội dung cần có:
+
+- Mốc Git bắt đầu.
+- Các file đã thay đổi.
+- Kết quả tối ưu API danh mục tỉnh.
+- Kết quả k6 trước và sau.
+- Kết quả tài chính PDF, SMTP, VietQR.
+- Biên bản WCAG 2.1 AA.
+- Kết quả khảo sát SUS thực tế.
+- Minh chứng GitHub.
+- Nội dung chưa hoàn thành.
+- Khai báo công cụ và model AI thực tế.
+
+Kiểm tra phạm vi file và thông tin nhạy cảm trước khi bàn giao.
+
+Không tự commit, push, merge hoặc triển khai nếu chưa được xác nhận.
+
+--------------------------------------------------------------------------------
+KẾT THÚC PROMPT CHO NGUYÊN
+--------------------------------------------------------------------------------
+
+
+================================================================================
+PHẦN D. PROMPT THỰC HIỆN TUẦN 10 – TRẦN TRỌNG TÂN
+================================================================================
+
+Họ và tên: Trần Trọng Tân.
+MSSV: 24TX810025.
+GitHub: trantrongtan096.
+
+Nhánh làm việc:
+feature/tan-week10-e2e-staging-uat-sus
+
+Tài liệu kết quả:
+docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md
+
+
+ALLOWED FILES:
+
+- frontend/e2e/**
+- docs/reports/evidence/week10/e2e-*.png
+- docs/reports/evidence/week10/uat-*.png
+- docs/reports/uat/**
+- docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md
+
+
+FORBIDDEN FILES:
+
+- .github/workflows/**
+- frontend/package.json
+- frontend/package-lock.json
+- frontend/src/**
+- backend/src/**
+- backend/tests/**
+- scripts/load-tests/**
+- scripts/demo/**
+- deploy/**
+- docs/reports/security/**
+- docs/reports/ops/**
+- docs/reports/a11y/**
+- docs/reports/load-tests/**
+- docs/reports/evidence/week10/finance-*.png
+- Các file báo cáo cá nhân của An và Nguyên.
+
+Không tự ý chỉnh sửa mã nguồn ngoài ALLOWED FILES.
+
+
+--------------------------------------------------------------------------------
+PROMPT COPY-PASTE CHO TÂN
+--------------------------------------------------------------------------------
+
+Tôi là Trần Trọng Tân, MSSV 24TX810025, GitHub trantrongtan096,
+thành viên đề tài 578 – Hotel SaaS Platform v2 (LuxeStay Cloud).
+
+Hãy đóng vai kỹ sư kiểm thử phần mềm và lập trình viên Playwright E2E
+để thực hiện công việc Tuần 10 trên nhánh:
+
+feature/tan-week10-e2e-staging-uat-sus
+
+Đọc đầy đủ:
 
 - docs/team/KE-HOACH-CHI-TIET-TUAN-10.md
 - docs/team/GIAO-VIEC-VA-PROMPT-TUAN-10.txt
 - docs/reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md
 - docs/reports/BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md
 
-Thực hiện đầy đủ công việc của Trần Trọng Tân tại PHẦN D trong file GIAO-VIEC-VA-PROMPT-TUAN-10.txt và tuân thủ các quy định chung tại PHẦN A.
+Tuân thủ toàn bộ quy định chung tại PHẦN A và phạm vi file tại PHẦN D.
 
-Nhánh làm việc: feature/tan-week10-e2e-staging-uat-sus.
+Không tự thay đổi mã nguồn Backend hoặc Frontend ngoài frontend/e2e/**.
 
-Kiểm tra trạng thái Git và mã nguồn thực tế trước khi triển khai.
+Mục tiêu là hoàn thiện kiểm thử các chức năng đã tích hợp từ Tuần 09,
+không triển khai lại CashierShift, GuestProfile hoặc SmartLock.
 
-Ưu tiên hoàn thành các công việc độc lập trên Local:
 
-1. Khắc phục Flow 06.
-2. Điều chỉnh W9-04.
-3. Chạy lại toàn bộ 17 kịch bản Playwright.
-4. Kiểm tra phạm vi file.
-5. Tổng hợp kết quả và minh chứng thực tế.
+BƯỚC 0 – KIỂM TRA TRẠNG THÁI BAN ĐẦU
 
-Không cần chờ An hoàn thành toàn bộ công việc Tuần 10. Những nhiệm vụ phụ thuộc vào Staging thì ghi nhận điều kiện còn thiếu để tiếp tục sau.
+Trước khi thay đổi mã nguồn:
 
-Không chỉnh sửa mã nguồn ngoài ALLOWED FILES, không tạo số liệu hoặc minh chứng giả.
+1. Kiểm tra git status.
+2. Kiểm tra nhánh Git hiện tại.
+3. Kiểm tra tài khoản Git cá nhân.
+4. Kiểm tra origin/develop và origin/main.
+5. Kiểm tra nhánh Tuần 10 đã tồn tại hay chưa.
+6. Ghi nhận baseline commit thực tế.
+7. Bảo toàn những thay đổi của các tuần trước.
+8. Kiểm tra cấu hình Playwright.
+9. Đọc các kịch bản E2E hiện tại.
+10. Kiểm tra những biến môi trường và fixture cần thiết.
 
-Chưa được commit hoặc push khi tôi chưa xác nhận.
+Các file cần rà soát:
 
-Hãy trực tiếp thực hiện những công việc có thể thực hiện trong môi trường hiện tại, không chỉ dừng lại ở việc lập kế hoạch.
+- frontend/playwright.config.ts
+- frontend/package.json
+- frontend/e2e/support.ts
+- frontend/e2e/core-flows.spec.ts
+- frontend/e2e/housekeeping-crm.spec.ts
+- frontend/e2e/week9-operations.spec.ts
+- .github/workflows/playwright-e2e.yml
+
+Chỉ đọc những file ngoài ALLOWED FILES.
+
+Nếu phát hiện lỗi cấu hình thuộc workflow hoặc Backend, ghi nhận
+và trao đổi với An.
+
+Không chờ An hoàn thành toàn bộ công việc Tuần 10.
+
+Ưu tiên hoàn thành những phần Local độc lập trước.
+
+
+NHIỆM VỤ 1 – GAP-W10-04 (P0)
+KHẮC PHỤC LỖI FLOW 06
+
+File cần xử lý:
+
+frontend/e2e/core-flows.spec.ts
+
+Vị trí tham chiếu Tuần 09:
+
+Dòng 177.
+
+Lỗi hiện tại:
+
+checkInTime = '14:00'
+
+Kịch bản Flow 06 sử dụng giờ nhận phòng cố định trong ngày hiện tại.
+
+Khi chạy sau 14:30, Backend có thể từ chối yêu cầu do vượt quá
+khoảng thời gian cho phép của quy tắc nhận phòng tại quầy.
+
+Yêu cầu thực hiện:
+
+1. Rà soát toàn bộ Flow 06 từ tạo booking, check-in đến check-out.
+
+2. Đọc quy tắc nghiệp vụ Backend liên quan đến ngày và giờ nhận phòng.
+
+3. Xác định nguyên nhân thực tế gây lỗi.
+
+4. Điều chỉnh dữ liệu thời gian trong kịch bản kiểm thử.
+
+5. Sử dụng thời gian nhận phòng phù hợp với thời điểm chạy kiểm thử.
+
+6. Bảo đảm các điều kiện:
+
+- Múi giờ Việt Nam.
+- Múi giờ của môi trường CI.
+- Thời điểm cuối ngày.
+- Thời điểm chuyển sang ngày mới.
+- Ngày và giờ trả phòng hợp lệ.
+- Khả năng nhận phòng ngay theo luồng walk-in.
+
+Không tự động chuyển ngày nhận phòng sang ngày mai nếu làm mất
+khả năng check-in ngay trong kịch bản.
+
+7. Giữ nguyên các điều kiện kiểm chứng nghiệp vụ.
+
+8. Chạy lại Flow 06.
+
+9. Ghi nhận kết quả trước và sau khi sửa.
+
+Không được:
+
+- Sửa quy tắc nghiệp vụ Backend chỉ để test PASS.
+- Tăng timeout một cách tùy tiện để che lỗi.
+- Xóa assertion quan trọng.
+- Thêm test.skip để bỏ qua lỗi.
+- Thay đổi luồng nghiệp vụ của hệ thống.
+
+
+NHIỆM VỤ 2 – GAP-W10-04 (P0)
+ĐIỀU CHỈNH KỊCH BẢN W9-04
+
+File cần xử lý:
+
+frontend/e2e/week9-operations.spec.ts
+
+Kịch bản W9-04 hiện sử dụng địa chỉ email cố định:
+
+e2e.invoice.sink@example.test
+
+Biến môi trường đang được sử dụng:
+
+E2E_EXPECT_SMTP_DELIVERY
+
+Yêu cầu:
+
+1. Đọc toàn bộ kịch bản W9-04.
+
+2. Kiểm tra cách tạo dữ liệu hóa đơn.
+
+3. Kiểm tra cách nhập email nhận hóa đơn.
+
+4. Bổ sung khả năng cấu hình địa chỉ email thông qua biến môi trường.
+
+Tên biến đề xuất:
+
+E2E_INVOICE_EMAIL
+
+Thống nhất tên biến với An trước khi áp dụng vào cấu hình dùng chung.
+
+5. Phân biệt hai chế độ kiểm thử:
+
+CHẾ ĐỘ A – LOCAL CHƯA CÓ SMTP THỰC TẾ
+
+- Sử dụng dữ liệu kiểm thử riêng.
+- Kiểm tra xem trước hóa đơn A4.
+- Kiểm tra API gửi email.
+- Kiểm tra thông tin hóa đơn.
+- Kiểm tra hasPdfAttachment: true.
+- Kiểm tra phản hồi và lý do gửi không thành công nếu sent: false.
+- Không thực hiện gửi email thật ngoài phạm vi kiểm thử.
+
+Kết quả PASS của chế độ này chỉ chứng minh phần tạo PDF và hành vi
+API tương ứng với điều kiện kiểm thử.
+
+Không được ghi là SMTP đã nghiệm thu thành công.
+
+CHẾ ĐỘ B – KIỂM CHỨNG SMTP THỰC TẾ
+
+- Sử dụng hộp thư kiểm thử đã được An cung cấp.
+- Sử dụng địa chỉ email được cấu hình qua biến môi trường.
+- E2E_EXPECT_SMTP_DELIVERY=true.
+- Kiểm tra hasPdfAttachment: true.
+- Kiểm tra sent: true.
+- Kiểm tra email được gửi đúng người nhận.
+- Phối hợp xác minh email thực tế tại hộp thư nhận.
+- Kiểm tra file PDF đính kèm.
+
+Nếu thiếu hộp thư hoặc cấu hình SMTP phù hợp, ghi nhận BLOCKED
+đối với nội dung gửi email thực tế.
+
+Không sử dụng địa chỉ email giả làm địa chỉ nhận trong chế độ
+yêu cầu gửi SMTP thành công.
+
+6. Phân chia trách nhiệm:
+
+Tân:
+- Sửa kịch bản Playwright W9-04.
+
+An:
+- Chuẩn bị SMTP.
+- Chuẩn bị GitHub Secrets.
+- Cập nhật workflow Playwright.
+
+Nguyên:
+- Nghiệm thu nghiệp vụ tài chính thực tế.
+
+Không tự sửa .github/workflows/playwright-e2e.yml.
+
+Không đưa thông tin đăng nhập SMTP vào mã nguồn.
+
+
+NHIỆM VỤ 3 – GAP-W10-04 (P0)
+KIỂM THỬ HỒI QUY 17 KỊCH BẢN PLAYWRIGHT TRÊN LOCAL
+
+Tổng số kịch bản theo kế hoạch:
+
+- Tuần 08: 12 kịch bản.
+- Tuần 09: 5 kịch bản.
+- Tổng cộng: 17 kịch bản.
+
+Các file:
+
+frontend/e2e/core-flows.spec.ts
+frontend/e2e/housekeeping-crm.spec.ts
+frontend/e2e/week9-operations.spec.ts
+
+Phạm vi kiểm thử Tuần 09:
+
+W9-01:
+- Mở ca thu ngân.
+- Kiểm tra tiền dự kiến.
+- Đóng ca và đối soát.
+
+W9-02:
+- Quản lý hồ sơ khách hàng.
+- Lưu trữ dữ liệu.
+- Cập nhật trạng thái danh sách đen.
+
+W9-03:
+- Quản lý thiết bị khóa phòng.
+- Kiểm tra kết nối mô phỏng.
+- Kiểm tra nhật ký và cơ chế che mã PIN.
+
+W9-04:
+- Xem trước hóa đơn A4.
+- Tạo PDF.
+- Kiểm tra gửi email theo điều kiện môi trường.
+
+W9-05:
+- Giao diện Mobile 375×812.
+- Kiểm tra tràn ngang.
+- Kiểm tra quyền truy cập các trang nghiệp vụ.
+
+Thực hiện:
+
+1. Kiểm tra môi trường Backend và Frontend Local.
+
+2. Chuẩn bị cơ sở dữ liệu kiểm thử cục bộ độc lập.
+
+3. Chuẩn bị đầy đủ tài khoản, fixture và biến môi trường.
+
+4. Kiểm tra danh sách kịch bản thực tế.
+
+5. Chạy lại toàn bộ 17 kịch bản.
+
+6. Mục tiêu đạt 17/17 PASS trên Local.
+
+7. Nếu chưa đạt, ghi nhận kết quả thực tế và nguyên nhân.
+
+8. Lưu HTML Report và ảnh minh chứng phù hợp.
+
+Các lệnh kiểm tra từ thư mục gốc repository:
+
+npm --prefix frontend run build
+
+npm --prefix frontend run e2e -- --list
+
+Ví dụ cấu hình chạy Local trong PowerShell:
+
+Chỉ thực hiện cấu hình dưới đây sau khi xác minh hệ thống Local
+đang sử dụng cơ sở dữ liệu kiểm thử độc lập.
+
+$env:BASE_URL = "http://localhost:4200"
+$env:E2E_ALLOW_MUTATIONS = "true"
+$env:E2E_EXPECT_SMTP_DELIVERY = "false"
+
+npm --prefix frontend run e2e -- e2e/core-flows.spec.ts e2e/housekeeping-crm.spec.ts e2e/week9-operations.spec.ts
+
+Sau khi kiểm thử hoàn thành hoặc gặp lỗi, tắt chế độ thay đổi dữ liệu:
+
+$env:E2E_ALLOW_MUTATIONS = "false"
+
+Không khẳng định đạt 17/17 nếu còn kịch bản bị skip do thiếu fixture
+hoặc tài khoản kiểm thử.
+
+Kết quả cần ghi nhận:
+
+- Tổng số kịch bản.
+- Passed.
+- Failed.
+- Skipped.
+- Blocked hoặc Not Run.
+- Thời lượng kiểm thử.
+- Nguyên nhân lỗi.
+- Commit SHA.
+- Điều kiện môi trường.
+- Minh chứng.
+
+
+NHIỆM VỤ 4 – GAP-W10-04 (P0)
+PLAYWRIGHT E2E CÓ XÁC THỰC TRÊN STAGING
+
+Môi trường:
+
+https://luxustay.duckdns.org/
+
+Chỉ thực hiện kiểm thử có xác thực và thay đổi dữ liệu sau khi An
+cung cấp đầy đủ điều kiện cần thiết.
+
+Bước 1:
+
+Kiểm tra các kịch bản công khai không yêu cầu thay đổi dữ liệu.
+
+Ví dụ PowerShell:
+
+$env:BASE_URL = "https://luxustay.duckdns.org"
+$env:E2E_ALLOW_MUTATIONS = "false"
+
+npm --prefix frontend run e2e -- --grep "@public"
+
+Bước 2:
+
+Kiểm tra tài khoản theo từng vai trò.
+
+Bước 3:
+
+Kiểm tra dữ liệu thử nghiệm được An cung cấp.
+
+Bước 4:
+
+Chạy các kịch bản yêu cầu xác thực phù hợp với điều kiện hiện tại.
+
+Chỉ bật E2E_ALLOW_MUTATIONS=true sau khi xác minh dữ liệu thử nghiệm
+và được phép thực hiện thay đổi.
+
+Bước 5:
+
+Phối hợp với An chạy workflow:
+
+.github/workflows/playwright-e2e.yml
+
+Bước 6:
+
+Lưu kết quả:
+
+- Commit SHA của mã nguồn kiểm thử.
+- Commit hoặc phiên bản ứng dụng đang triển khai trên Staging.
+- CI Run URL.
+- HTML Report.
+- Passed, Failed, Skipped, Blocked.
+- Ảnh minh chứng đã loại bỏ thông tin nhạy cảm.
+
+Thư mục minh chứng:
+
+docs/reports/evidence/week10/e2e-*.png
+
+Kết quả Local và Staging phải trình bày riêng.
+
+Workflow xanh không đồng nghĩa với toàn bộ 17 kịch bản đã chạy.
+
+Không báo cáo 17/17 Staging nếu chỉ thực hiện một phần kịch bản.
+
+
+NHIỆM VỤ 5 – GAP-W10-04 (P0)
+NGHIỆM THU UAT BA NHÓM NGHIỆP VỤ VẬN HÀNH
+
+Lập biên bản:
+
+docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md
+
+Thực hiện trên Staging sau khi có tài khoản và dữ liệu kiểm thử
+phù hợp.
+
+NHÓM 1 – LỄ TÂN
+
+Kiểm thử:
+
+- Đặt phòng tại quầy.
+- Kiểm tra thông tin khách hàng.
+- Nhận phòng.
+- Trả phòng.
+- Cấp hoặc đổi mã PIN khóa phòng.
+- Kiểm tra cảnh báo khách thuộc danh sách đen.
+- Kiểm tra quyền truy cập các chức năng của lễ tân.
+
+NHÓM 2 – THU NGÂN
+
+Kiểm thử:
+
+- Mở ca thu ngân.
+- Nhập OpeningFloatVnd.
+- Thu tiền.
+- Hoàn tiền.
+- Kiểm tra giao dịch trùng lặp.
+- Kiểm tra số tiền dự kiến cuối ca.
+- Kiểm đếm số tiền thực tế.
+- Kiểm tra VarianceVnd.
+- Đóng ca.
+- Xem và in hóa đơn A4.
+
+Nếu kiểm chứng khả năng xử lý đồng thời, chuẩn bị trường hợp thử nghiệm
+phù hợp và ghi rõ phạm vi kiểm chứng.
+
+Không khẳng định cơ chế pg_advisory_xact_lock đã được kiểm thử đầy đủ
+nếu chỉ thực hiện thao tác giao diện thông thường.
+
+NHÓM 3 – NHÂN VIÊN BUỒNG PHÒNG
+
+Kiểm thử trên giao diện Mobile:
+
+375×812
+
+Các nội dung:
+
+- Nhận thông báo SignalR.
+- Tiếp nhận công việc dọn phòng.
+- Cập nhật trạng thái Dirty -> Cleaning -> Clean.
+- Kiểm tra sự đồng bộ trạng thái giữa các màn hình.
+- Kiểm tra khoảng đệm dọn phòng 30 phút theo BR-HK01.
+- Kiểm tra bố cục và khả năng thao tác trên điện thoại.
+
+GIỚI HẠN SMARTLOCK
+
+Nếu chưa có thiết bị khóa vật lý thực tế:
+
+- Ghi nhận kết quả kiểm thử trong phạm vi mô phỏng.
+- Kiểm chứng chức năng mô phỏng và nhật ký thao tác.
+- Không khẳng định đã nghiệm thu thiết bị khóa vật lý.
+
+BIỂU MẪU BIÊN BẢN UAT
+
+Mỗi trường hợp kiểm thử phải có:
+
+- Mã trường hợp kiểm thử.
+- Vai trò.
+- Điều kiện ban đầu.
+- Các bước thao tác.
+- Kết quả mong đợi.
+- Kết quả thực tế.
+- Trạng thái PASS, FAIL hoặc BLOCKED.
+- Lỗi phát sinh nếu có.
+- Minh chứng tương ứng.
+
+Ảnh minh chứng:
+
+docs/reports/evidence/week10/uat-*.png
+
+Không tạo kết quả UAT giả.
+
+AI có thể hỗ trợ chuẩn bị checklist, kịch bản và biểu mẫu UAT,
+nhưng kết quả nghiệm thu người dùng phải dựa trên thao tác thực tế
+được ghi nhận.
+
+
+NHIỆM VỤ 6 – GAP-W10-04 (P0)
+ĐO KPI-01 VÀ KPI-02
+
+KPI-01:
+
+- Tìm kiếm và giữ phòng trực tuyến.
+- Mục tiêu: Không quá 3 phút.
+
+KPI-02:
+
+- Nhận phòng hoặc trả phòng tại quầy.
+- Mục tiêu: Không quá 2 phút cho từng nghiệp vụ.
+
+Yêu cầu:
+
+1. Chuẩn bị quy trình đo thống nhất.
+
+2. Xác định thời điểm bắt đầu và kết thúc của từng nghiệp vụ.
+
+3. Bố trí người dùng thực tế đóng vai tương ứng.
+
+4. Có thể phối hợp với Nguyên để sử dụng nhóm người dùng B2C
+   khi đo KPI-01.
+
+5. Ghi nhận từng lượt thao tác:
+
+- Mã người tham gia đã ẩn danh.
+- Nghiệp vụ.
+- Thời gian bắt đầu.
+- Thời gian kết thúc.
+- Tổng thời gian thực hiện.
+- Trạng thái hoàn thành.
+- Lỗi hoặc trở ngại.
+
+6. Tổng hợp số liệu và đối chiếu mục tiêu KPI.
+
+7. Ghi nhận cả những lượt thực hiện chưa đạt.
+
+Không sử dụng thời gian chạy Playwright thay cho thời gian thao tác
+thực tế của người dùng.
+
+Không tự tạo số liệu KPI.
+
+Nếu chưa có người tham gia, chuẩn bị biểu mẫu và ghi trạng thái
+chưa thực hiện đo KPI.
+
+
+NHIỆM VỤ 7 – GAP-W10-06 (P1)
+KHẢO SÁT SUS
+
+Thu thập tối thiểu 5 phiếu khảo sát hợp lệ từ người dùng trực tiếp
+trải nghiệm các nghiệp vụ:
+
+- Lễ tân.
+- Thu ngân.
+- Nhân viên buồng phòng.
+
+Phối hợp với Nguyên sử dụng cùng bảng câu hỏi SUS.
+
+Bảng khảo sát gồm 10 câu hỏi với thang điểm từ 1 đến 5.
+
+Phương pháp tính:
+
+- Câu lẻ: Điểm lựa chọn trừ 1.
+- Câu chẵn: 5 trừ điểm lựa chọn.
+- Cộng điểm đã điều chỉnh của 10 câu.
+- Nhân tổng điểm với 2,5.
+
+Tổng hợp điểm trung bình của các phiếu hợp lệ.
+
+Mục tiêu chung:
+
+- Nguyên: Tối thiểu 5 phiếu.
+- Tân: Tối thiểu 5 phiếu.
+- Cả nhóm: Tối thiểu 10 phiếu hợp lệ.
+- Điểm SUS trung bình mục tiêu: Từ 80 trở lên.
+
+Không tạo phiếu giả.
+Không tính trùng người tham gia.
+Không tự điều chỉnh điểm để đạt mục tiêu.
+
+Nếu chưa thu thập đủ phiếu:
+
+- Ghi số lượng thực tế.
+- Chuẩn bị biểu mẫu cho những lượt khảo sát còn thiếu.
+- Ghi rõ trạng thái chưa hoàn thành.
+
+
+NHIỆM VỤ 8 – TỔNG HỢP MINH CHỨNG VÀ BÁO CÁO CÁ NHÂN
+
+Tạo hoặc cập nhật:
+
+docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md
+
+Nội dung báo cáo:
+
+1. Thông tin sinh viên và đề tài.
+2. Phạm vi công việc Tuần 10.
+3. Trạng thái Git và mốc mã nguồn bắt đầu.
+4. Kết quả sửa Flow 06.
+5. Kết quả điều chỉnh W9-04.
+6. Kết quả Playwright Local.
+7. Kết quả Playwright Staging.
+8. Kết quả GitHub Actions.
+9. Biên bản UAT ba nhóm nghiệp vụ.
+10. Kết quả đo KPI-01 và KPI-02.
+11. Kết quả khảo sát SUS.
+12. Danh sách file thay đổi.
+13. Danh sách ảnh minh chứng.
+14. Các lỗi và giới hạn chưa hoàn thành.
+15. Công việc cần phối hợp với An và Nguyên.
+16. Khai báo sử dụng AI.
+17. Tổng kết công việc Tuần 10.
+
+Các ảnh minh chứng phải được lưu đúng phạm vi:
+
+docs/reports/evidence/week10/e2e-*.png
+docs/reports/evidence/week10/uat-*.png
+
+Yêu cầu đối với ảnh:
+
+- Là ảnh chụp kết quả thực tế.
+- Không chứa API Key, token hoặc mật khẩu.
+- Không chứa dữ liệu cá nhân thực tế.
+- Không chứa mã PIN nguyên bản.
+- Có tên ảnh rõ ràng.
+- Có chú thích tương ứng với kịch bản.
+- Phân biệt Local và Staging.
+
+Nhúng ảnh trực tiếp trong Markdown bằng đường dẫn tương đối sau khi
+xác minh ảnh đã tồn tại trong repository.
+
+Không sử dụng đường dẫn ổ đĩa cục bộ làm đường dẫn hiển thị ảnh.
+
+Không sửa báo cáo hoặc bổ sung ảnh minh chứng Tuần 09 trong nhiệm vụ
+Tuần 10 nếu chưa được thống nhất mở rộng phạm vi.
+
+
+BƯỚC CUỐI – KIỂM TRA TRƯỚC KHI BÀN GIAO
+
+Kiểm tra:
+
+git status
+git diff --check
+git diff --stat
+git diff --name-only
+
+Xác nhận:
+
+- Không có file nằm ngoài ALLOWED FILES.
+- Không thay đổi mã nguồn Backend.
+- Không thay đổi frontend/src/**.
+- Không thay đổi workflow hoặc package.json.
+- Không thay đổi công việc của An và Nguyên.
+- Không có thông tin nhạy cảm trong file mới.
+- Không có số liệu hoặc ảnh minh chứng giả.
+- Những phần chưa hoàn thành được ghi rõ.
+
+Cuối cùng, trả về báo cáo bàn giao gồm:
+
+1. Nhánh Git hiện tại.
+2. Baseline commit.
+3. Danh sách file thay đổi.
+4. Các nhiệm vụ đã hoàn thành.
+5. Các nhiệm vụ đang thực hiện.
+6. Các nhiệm vụ BLOCKED.
+7. Kết quả kiểm thử thực tế.
+8. Danh sách minh chứng.
+9. Các lỗi phát hiện ngoài phạm vi.
+10. Những nội dung cần An hỗ trợ.
+11. Những nội dung cần phối hợp với Nguyên.
+12. Đề xuất nội dung commit.
+
+Không tự động commit hoặc push khi tôi chưa xác nhận.
+
+Không chờ các nhiệm vụ Staging để hoàn thành phần Local.
+
+Nếu chưa đủ điều kiện nghiệm thu Staging, hoàn thành những phần
+độc lập, bảo toàn mã nguồn và ghi rõ công việc cần thực hiện tiếp.
+
+--------------------------------------------------------------------------------
+KẾT THÚC PROMPT CHO TÂN
+--------------------------------------------------------------------------------
+
+
+================================================================================
+PHẦN E. CHECKLIST TÍCH HỢP VÀ CHUẨN BỊ PHIÊN BẢN V2.0
+================================================================================
+
+1. TRÌNH TỰ TÍCH HỢP
+
+- An ưu tiên chuẩn bị môi trường và dữ liệu kiểm thử.
+- Nguyên và Tân thực hiện các nội dung độc lập song song.
+- Tích hợp các thay đổi cần thiết để kiểm chứng trên Staging.
+- Thực hiện k6, Playwright, UAT và nghiệm thu tài chính.
+- Tích hợp những thay đổi đã được kiểm tra.
+- Chạy kiểm thử hồi quy toàn bộ mã nguồn chung.
+- Tổng hợp báo cáo và chuẩn bị phiên bản v2.0.
+
+Nhóm trưởng quyết định thứ tự hợp nhất thực tế dựa trên sự phụ thuộc,
+tình trạng CI và điều kiện kiểm thử.
+
+Không bắt buộc chờ toàn bộ công việc của An hoàn thành trước khi
+tích hợp phần việc độc lập đã sẵn sàng của Nguyên hoặc Tân.
+
+
+2. CHECKLIST KIỂM THỬ TỰ ĐỘNG
+
+[ ] Backend Build thành công.
+[ ] Không phát sinh lỗi hoặc cảnh báo chưa được giải trình.
+[ ] Backend Tests được thực hiện đầy đủ.
+[ ] Frontend Build thành công.
+[ ] Frontend Vitest được thực hiện đầy đủ.
+[ ] Playwright Local đạt mục tiêu 17/17 hoặc giải trình phần chưa đạt.
+[ ] Playwright Staging có kết quả theo phạm vi được thống nhất.
+[ ] Các trường hợp Failed, Skipped, Blocked được ghi nhận.
+[ ] Có liên kết CI/CD tương ứng với commit được kiểm chứng.
+
+
+3. CHECKLIST HIỆU NĂNG
+
+[ ] Public Search Load 50 VUs.
+[ ] Public Search Stress 100 VUs.
+[ ] Đối chiếu API provinces p99 < 400 ms.
+[ ] Đối chiếu KPI-04 p95 <= 300 ms ở mức tải chuẩn.
+[ ] Có kết quả kiểm thử SignalR.
+[ ] Có kết quả kiểm thử AI Smart Search.
+[ ] Có kết quả VNPay hoặc giải trình phạm vi không thực hiện.
+[ ] Ghi nhận đầy đủ HTTP 429 và giới hạn kiểm thử.
+
+
+4. CHECKLIST TÀI CHÍNH
+
+[ ] Xuất hóa đơn PDF có mã QR.
+[ ] Đối chiếu thông tin hóa đơn với dữ liệu hệ thống.
+[ ] SMTP trả sent: true.
+[ ] Hộp thư kiểm thử nhận được PDF.
+[ ] Có minh chứng đối soát VietQR qua SePay.
+[ ] Phân biệt giao dịch thực tế và mô phỏng.
+
+
+5. CHECKLIST UAT, KPI VÀ SUS
+
+[ ] UAT lễ tân.
+[ ] UAT thu ngân.
+[ ] UAT nhân viên buồng phòng.
+[ ] Kiểm tra Mobile 375×812.
+[ ] Ghi rõ giới hạn mô phỏng SmartLock.
+[ ] Đo KPI-01 thực tế.
+[ ] Đo KPI-02 thực tế.
+[ ] Nguyên thu thập tối thiểu 5 phiếu SUS.
+[ ] Tân thu thập tối thiểu 5 phiếu SUS.
+[ ] Tổng hợp ít nhất 10 phiếu hợp lệ.
+[ ] Đối chiếu mục tiêu SUS >= 80.
+[ ] Có biên bản và ảnh minh chứng phù hợp.
+
+
+6. CHECKLIST BẢO MẬT VÀ VẬN HÀNH
+
+[ ] npm audit không còn lỗ hổng mức Critical.
+[ ] Các cảnh báo High được xử lý hoặc giải trình.
+[ ] Có kết quả OWASP ZAP Baseline.
+[ ] Có biên bản backup/restore PostgreSQL 17.
+[ ] Có kết quả đánh giá RTO/RPO.
+[ ] Rà soát thông tin nhạy cảm trong file mới.
+[ ] Rà soát nhánh giao diện thử nghiệm 593e83b.
+[ ] Có phương án tạo dữ liệu trình diễn.
+
+
+7. CHECKLIST BÁO CÁO
+
+[ ] Báo cáo cá nhân An.
+[ ] Báo cáo cá nhân Nguyên.
+[ ] Báo cáo cá nhân Tân.
+[ ] Báo cáo tiến độ chung Tuần 10.
+[ ] Khai báo sử dụng AI Tuần 10.
+[ ] Minh chứng commit cá nhân.
+[ ] Minh chứng Co-authored-by.
+[ ] Minh chứng CI/CD.
+[ ] Minh chứng kiểm thử Staging.
+[ ] Danh sách công việc chưa hoàn thành.
+[ ] Khung báo cáo tổng kết.
+[ ] Nội dung trình chiếu và kịch bản bảo vệ.
+
+Các file báo cáo chính:
+
+docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md
+
+docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md
+
+docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md
+
+docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md
+
+docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md
+
+docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md
+
+
+8. ĐỐI CHIẾU YÊU CẦU ĐỀ TÀI
+
+Đối chiếu với tài liệu YEU-CAU-DE-TAI-578-HCMUTE.md:
+
+- FR-01 đến FR-08.
+- NFR-01 đến NFR-04.
+- QA-01.
+- OPS-01.
+- KPI-01 đến KPI-05.
+- Q-01 đến Q-03.
+
+Chỉ đánh dấu hoàn thành đối với những nội dung đã có kết quả kiểm chứng
+và minh chứng phù hợp.
+
+Không sử dụng số liệu chưa kiểm chứng để thay thế kết quả nghiệm thu.
+
+Các nội dung chưa đạt phải được ghi nhận rõ trước khi nhóm quyết định
+chốt phiên bản v2.0.
+
+================================================================================
+KẾT THÚC TÀI LIỆU PHÂN CÔNG VÀ PROMPT THỰC HIỆN TUẦN 10
+================================================================================
