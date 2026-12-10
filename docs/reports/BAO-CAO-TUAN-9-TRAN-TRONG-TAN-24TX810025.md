@@ -762,27 +762,85 @@ Các kết quả kiểm thử cá nhân, kiểm thử trong phạm vi công vi�
 
 ## 12. Danh mục ảnh minh chứng giao diện và kiểm thử
 
-Trong giai đoạn 1, em lưu chín ảnh minh chứng tại thư mục cục bộ:
+Trong giai đoạn 1, em đã thu thập chín ảnh minh chứng về giao diện và kết quả kiểm thử trên môi trường Local ngày 07/12/2026.
 
-`D:\hotel-saas-v2-week9-preparation-artifacts\evidence\`
+Các ảnh được bổ sung vào kho mã nguồn trên nhánh `develop` tại commit [`e864bd0`](https://github.com/GinNgo/hotel-saas-v2/commit/e864bd0) bằng tài khoản GitHub cá nhân `trantrongtan096`.
 
-Các ảnh chưa được đưa vào commit `0791dbb` do phạm vi file được phân công tại thời điểm đó chưa bao gồm thư mục minh chứng Tuần 09.
+**Thư mục minh chứng:** [week9-tan](week9-tan/).
 
-| STT | Tên file ảnh | Kích thước | Nội dung minh chứng |
-| :---: | :--- | :---: | :--- |
-| 1 | `EARLY-INV-01-a4-print-preview.png` | 1440×900 | Hộp thoại xem trước hóa đơn A4 trong kịch bản W9-04. |
-| 2 | `EARLY-RESP-01-housekeeping-375.png` | 375×812 | Giao diện Housekeeping trên điện thoại. |
-| 3 | `EARLY-RESP-02-rooms-375.png` | 375×812 | Giao diện Rooms trên điện thoại. |
-| 4 | `EARLY-RESP-03-payments-375.png` | 375×812 | Giao diện Payments trên điện thoại. |
-| 5 | `EARLY-RESP-04-guests-375.png` | 375×812 | Giao diện Guests trên điện thoại. |
-| 6 | `EARLY-RESP-05-reservations-375.png` | 375×812 | Giao diện Reservations trên điện thoại. |
-| 7 | `EARLY-RESP-06-booking-375.png` | 375×812 | Giao diện đặt phòng công khai trên điện thoại. |
-| 8 | `EARLY-TEST-01-responsive-results.png` | 1440×900 | Kết quả Playwright W9-04 và W9-05 đạt 2/2 PASS. |
-| 9 | `EARLY-TEST-02-playwright-full-14-regression.png` | 1440×1000 | Kết quả kiểm thử tổng hợp 13/14 PASS, một kịch bản Flow 06 chưa đạt. |
+### 12.1. Minh chứng xem trước hóa đơn A4
 
-Theo kết quả rà soát tại thời điểm lưu ảnh, các minh chứng không chứa thông tin đăng nhập, khóa API hoặc thông tin cá nhân thực tế của khách hàng.
+![Hộp thoại xem trước hóa đơn A4](week9-tan/EARLY-INV-01-a4-print-preview.png)
 
-Danh mục trên ghi nhận các ảnh đang được lưu cục bộ, chưa sử dụng làm liên kết ảnh trực tiếp trên GitHub. Việc bổ sung ảnh vào kho mã nguồn cần thống nhất với nhóm trưởng.
+*Hình 1. Hộp thoại xem trước hóa đơn A4 trong kịch bản W9-04.*
+
+Kết quả kiểm thử xác nhận giao diện xem trước hóa đơn và phản hồi API ghi nhận có file PDF đính kèm. Chưa xác nhận gửi và nhận email thực tế qua SMTP.
+
+### 12.2. Minh chứng Responsive Mobile (375×812)
+
+#### a. Giao diện Housekeeping
+
+![Housekeeping Mobile](week9-tan/EARLY-RESP-01-housekeeping-375.png)
+
+*Hình 2. Giao diện quản lý buồng phòng trên điện thoại.*
+
+#### b. Giao diện Rooms
+
+![Rooms Mobile](week9-tan/EARLY-RESP-02-rooms-375.png)
+
+*Hình 3. Giao diện quản lý phòng trên điện thoại.*
+
+#### c. Giao diện Payments
+
+![Payments Mobile](week9-tan/EARLY-RESP-03-payments-375.png)
+
+*Hình 4. Giao diện quản lý thanh toán trên điện thoại.*
+
+#### d. Giao diện Guests
+
+![Guests Mobile](week9-tan/EARLY-RESP-04-guests-375.png)
+
+*Hình 5. Giao diện quản lý khách hàng trên điện thoại.*
+
+#### e. Giao diện Reservations
+
+![Reservations Mobile](week9-tan/EARLY-RESP-05-reservations-375.png)
+
+*Hình 6. Giao diện quản lý đặt phòng trên điện thoại.*
+
+#### f. Giao diện Booking
+
+![Booking Mobile](week9-tan/EARLY-RESP-06-booking-375.png)
+
+*Hình 7. Giao diện đặt phòng công khai trên điện thoại.*
+
+Kết quả kiểm thử Responsive ghi nhận 6/6 trang không bị tràn ngang tại kích thước màn hình 375×812.
+
+### 12.3. Minh chứng kết quả kiểm thử Playwright
+
+![Kết quả Playwright W9-04 và W9-05](week9-tan/EARLY-TEST-01-responsive-results.png)
+
+*Hình 8. Kết quả hai kịch bản Playwright Tuần 09 giai đoạn 1 đạt 2/2 PASS.*
+
+![Kết quả kiểm thử hồi quy Playwright](week9-tan/EARLY-TEST-02-playwright-full-14-regression.png)
+
+*Hình 9. Kết quả kiểm thử tổng hợp Tuần 08 và Tuần 09 đạt 13/14 PASS.*
+
+Kịch bản Flow 06 chưa đạt do dữ liệu thời gian nhận phòng cố định trong bài kiểm thử. Nội dung này được chuyển sang Tuần 10 để tiếp tục xử lý.
+
+### 12.4. Tổng hợp minh chứng
+
+| Hạng mục | Kết quả |
+| :--- | :--- |
+| Tổng số ảnh minh chứng | 9 ảnh |
+| Môi trường kiểm thử | Local |
+| Responsive Mobile | 6/6 trang không tràn ngang |
+| Playwright Tuần 09 giai đoạn 1 | 2/2 PASS |
+| Playwright tổng hợp | 13/14 PASS |
+| Lưu trữ minh chứng | GitHub – nhánh `develop` |
+| Commit bổ sung ảnh | [`e864bd0`](https://github.com/GinNgo/hotel-saas-v2/commit/e864bd0) |
+
+Các ảnh trên phản ánh kết quả thực hiện giai đoạn 1, không được sử dụng để khẳng định toàn bộ chức năng đã nghiệm thu thành công trên Staging.
 
 Trong Tuần 10, em tiếp tục thu thập minh chứng cho các chức năng đã tích hợp, bao gồm ca thu ngân, hồ sơ khách hàng, khóa phòng thông minh và kiểm thử Playwright trên Staging.
 
