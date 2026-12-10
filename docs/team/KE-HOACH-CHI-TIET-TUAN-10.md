@@ -895,11 +895,23 @@ Trước khi thực hiện kiểm thử, cần kiểm tra cấu hình `frontend/
 
 Ví dụ cấu hình chạy Local trong PowerShell:
 
+Chỉ thực hiện các kịch bản thay đổi dữ liệu trên cơ sở dữ liệu kiểm thử cục bộ độc lập. Chuẩn bị đầy đủ tài khoản, biến môi trường và dữ liệu kiểm thử theo yêu cầu của từng kịch bản trước khi chạy.
+
 ```powershell
 $env:BASE_URL = "http://localhost:4200"
+$env:E2E_ALLOW_MUTATIONS = "true"
+$env:E2E_EXPECT_SMTP_DELIVERY = "false"
 
 npm --prefix frontend run e2e -- e2e/core-flows.spec.ts e2e/housekeeping-crm.spec.ts e2e/week9-operations.spec.ts
 ```
+
+Sau khi kiểm thử hoàn thành, tắt chế độ cho phép thay đổi dữ liệu:
+
+```powershell
+$env:E2E_ALLOW_MUTATIONS = "false"
+```
+
+Cấu hình trên áp dụng cho môi trường Local sử dụng dữ liệu kiểm thử riêng và chưa yêu cầu gửi email SMTP thực tế. Nếu thiếu tài khoản hoặc dữ liệu kiểm thử, ghi nhận các kịch bản bị bỏ qua và không kết luận đã đạt mục tiêu 17/17.
 
 Ví dụ chạy các kịch bản công khai trên Staging:
 
