@@ -418,7 +418,7 @@ Các số liệu trên được trình bày riêng, không cộng thêm vào t�
 
 **Cập nhật tài liệu và minh chứng**
 
-Em sử dụng ChatGPT để hỗ trợ chuẩn bị prompt, đối chiếu số liệu và chỉnh sửa nội dung báo cáo. Tại mốc `94e6fc9`, phần đóng góp cá nhân gồm 23 commit cập nhật tài liệu Tuần 07–08 và một commit triển khai mã nguồn Tuần 09.
+Tại mốc thống kê `94e6fc9`, phần đóng góp cá nhân được ghi nhận qua 24 commit, gồm 23 commit cập nhật tài liệu Tuần 07–08 và một commit triển khai mã nguồn Tuần 09.
 
 Sau mốc thống kê, chín ảnh minh chứng được đưa lên GitHub tại commit `e864bd0` và hiển thị trực tiếp trong báo cáo cá nhân tại `c57a07d`.
 
