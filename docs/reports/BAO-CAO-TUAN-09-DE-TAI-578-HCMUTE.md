@@ -494,7 +494,7 @@ Kết quả do AI hỗ trợ được kiểm tra và điều chỉnh theo yêu c
 | Thành viên | Công cụ AI | Phiên bản / Model |
 | :--- | :--- | :--- |
 | Ngô Võ Tuấn An | Google Antigravity | Gemini 4 Neon |
-| Nguyễn Khôi Nguyên | ChatGPT / Codex và Kiro | GPT-6 (Codex) và Claude Opus 5.5 |
+| Nguyễn Khôi Nguyên | Kiro | Claude Opus 5.5 |
 | Trần Trọng Tân | Google Antigravity | Gemini 4 Neon |
 
 Các công cụ và model AI trong bảng trên được ghi nhận theo khai báo của từng thành viên, phục vụ quá trình phát triển đề tài.
