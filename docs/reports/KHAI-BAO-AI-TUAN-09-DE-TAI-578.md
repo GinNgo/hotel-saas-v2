@@ -311,8 +311,8 @@ AI hỗ trợ xây dựng mã nguồn, phân tích lỗi và tổng hợp số l
 
 ### Ô 1. Công cụ AI
 
-- Google Antigravity: hỗ trợ phát triển mã nguồn, xử lý lỗi và xây dựng bài kiểm thử.
-- ChatGPT: hỗ trợ chuẩn bị prompt, phân tích kết quả và chỉnh sửa tài liệu báo cáo.
+- Google Antigravity.
+- ChatGPT.
 
 ### Ô 2. Phiên bản/model
 
@@ -321,178 +321,92 @@ AI hỗ trợ xây dựng mã nguồn, phân tích lỗi và tổng hợp số l
 
 ### Ô 3. Prompt đã dùng
 
-**Prompt 1 – Xác định công việc có thể thực hiện trước Bước 0**
+**Prompt 1 – Xác định phạm vi công việc và phương án triển khai**
 
 - Đối chiếu kế hoạch Tuần 09 với trạng thái mã nguồn trên nhánh `develop`.
-- Xác định những chức năng phụ thuộc vào thực thể, migration và khung đa ngôn ngữ do nhóm trưởng phụ trách.
-- Triển khai trước các thành phần nghiệp vụ, giao diện và bài kiểm thử có thể hoạt động độc lập.
-- Không thay đổi Domain Entity, DbContext hoặc tạo migration ngoài nội dung được phân công.
-- Chuẩn bị phương án kết nối với API và cơ sở dữ liệu sau khi Bước 0 được tích hợp.
+- Xác định những chức năng có thể triển khai trước khi Bước 0 hoàn thành.
+- Xây dựng các thành phần nghiệp vụ và giao diện độc lập, không thay đổi Domain Entity, DbContext hoặc Migration do nhóm trưởng phụ trách.
+- Chuẩn bị phương án tích hợp sau khi cấu trúc cơ sở dữ liệu mới được hoàn thành.
 
-**Prompt 2 – Xây dựng chức năng quản lý ca thu ngân**
+**Prompt 2 – Phát triển chức năng quản lý ca thu ngân, khách hàng và khóa phòng thông minh**
 
-- Phân tích quy trình mở ca, đóng ca và đối soát tiền cuối ca dựa trên dữ liệu thanh toán hiện tại.
-- Xây dựng `CashierShiftReconciliationCalculator` và `CashierShiftValidationRules`.
-- Xử lý tiền đầu ca, doanh thu tiền mặt, chuyển khoản, hoàn tiền và số tiền chênh lệch.
-- Xem xét các trường hợp giao dịch trùng lặp hoặc dữ liệu đầu vào không hợp lệ.
-- Phát triển `CashierShiftPanelComponent` và các bài kiểm thử xUnit, Vitest tương ứng.
-- Giữ phần xử lý độc lập trong thời gian chờ cấu trúc cơ sở dữ liệu mới.
+- Xây dựng cơ chế tính toán đối soát tiền cuối ca, xử lý thanh toán, hoàn tiền và giao dịch trùng lặp.
+- Phát triển chức năng quản lý hồ sơ khách hàng, hỗ trợ khách không có số điện thoại và che thông tin CCCD, hộ chiếu.
+- Xây dựng quy tắc xác thực thiết bị khóa phòng và cơ chế che mã PIN.
+- Phát triển các thành phần giao diện Angular cùng bài kiểm thử xUnit và Vitest tương ứng.
+- Giữ chức năng khóa thông minh ở mức mô phỏng khi chưa có thiết bị vật lý.
 
-**Prompt 3 – Phát triển chức năng quản lý hồ sơ khách hàng**
+**Prompt 3 – Đa ngôn ngữ và kiểm thử Playwright E2E**
 
-- Xây dựng `GuestProfileValidationRules` dựa trên dữ liệu khách hàng và thông tin đặt phòng hiện có.
-- Hỗ trợ trường hợp khách hàng không có số điện thoại.
-- Che thông tin căn cước công dân và hộ chiếu đối với người dùng không có quyền xem đầy đủ.
-- Phát triển `GuestProfileFormComponent` để nhập, cập nhật hồ sơ, trạng thái VIP và danh sách đen.
-- Viết bài kiểm thử cho dữ liệu đầu vào và cơ chế bảo vệ thông tin cá nhân.
+- Thống kê các chuỗi văn bản thuộc phân hệ vận hành và chuẩn bị bộ từ điển Việt/Anh.
+- Đánh giá sáu màn hình tại kích thước điện thoại `375×812`.
+- Xây dựng `week9-operations.spec.ts`, ưu tiên hai kịch bản `W9-04` và `W9-05` có thể thực hiện độc lập.
+- Kiểm thử hồi quy các kịch bản Playwright Tuần 08.
+- Phân biệt kết quả tạo hóa đơn PDF và gửi email SMTP thực tế.
 
-**Prompt 4 – Phát triển chức năng quản lý khóa phòng thông minh**
+**Prompt 4 – Tích hợp các chức năng sau Bước 0**
 
-- Xây dựng `SmartLockPinMasker` để che mã PIN và `SmartLockDeviceValidationRules` để xác thực thông tin thiết bị.
-- Phát triển `SmartLockDrawerComponent` phục vụ quản lý thiết bị và các thao tác liên quan đến mã PIN.
-- Xác định những vị trí có thể làm lộ mã PIN nguyên bản trên giao diện hoặc dữ liệu trả về.
-- Viết bài kiểm thử cho cơ chế che mã PIN, thông tin thiết bị và trạng thái giao diện.
-- Giới hạn chức năng ở mức mô phỏng khi chưa có thiết bị khóa vật lý.
+- Kết nối những thành phần đã chuẩn bị với API và cơ sở dữ liệu mới.
+- Hoàn thiện CQRS, Controller và cơ chế phân quyền theo doanh nghiệp, chi nhánh.
+- Ghi nhật ký thao tác cấp lại hoặc thu hồi mã PIN trong `SmartLockAccessLogs`.
+- Tích hợp các chức năng vào `/payments`, `/guests` và `/rooms`.
+- Hoàn thiện bộ từ điển Operations i18n và ba kịch bản Playwright `W9-01`, `W9-02`, `W9-03`.
 
-**Prompt 5 – Đa ngôn ngữ và kiểm thử giao diện điện thoại**
+**Prompt 5 – Tổng hợp kết quả và chuẩn hóa báo cáo**
 
-- Thống kê các chuỗi văn bản thuộc phân hệ vận hành và chuẩn bị hai bộ từ điển Việt/Anh.
-- Bảo đảm các khóa dịch tương ứng giữa hai ngôn ngữ.
-- Lưu bản nháp riêng nếu khung `core/i18n` chưa được tích hợp.
-- Đánh giá giao diện Housekeeping, Rooms, Payments, Guests, Reservations và Booking tại kích thước `375×812`.
-- Phát hiện hiện tượng tràn ngang, nội dung hiển thị chưa phù hợp và lưu ảnh minh chứng.
-
-**Prompt 6 – Kiểm thử Playwright E2E Tuần 09**
-
-- Xây dựng `frontend/e2e/week9-operations.spec.ts` theo năm kịch bản được phân công.
-- Ưu tiên thực hiện `W9-04` về hóa đơn A4 và `W9-05` về Responsive Mobile trong thời gian chờ Bước 0.
-- Chuẩn bị các kịch bản quản lý ca thu ngân, hồ sơ khách hàng và khóa phòng thông minh để triển khai sau khi có API.
-- Chạy lại các kịch bản Playwright Tuần 08 và phân tích nguyên nhân nếu xuất hiện lỗi.
-- Phân biệt API gửi email trả HTTP 200, trạng thái tạo file PDF và kết quả gửi SMTP thực tế.
-- Không bỏ qua bài kiểm thử hoặc thay đổi quy tắc nghiệp vụ chỉ nhằm đạt kết quả PASS.
-
-**Prompt 7 – Tích hợp các chức năng sau Bước 0**
-
-- Kết nối những thành phần đã chuẩn bị với thực thể và cơ sở dữ liệu mới.
-- Hoàn thiện CQRS, `CashierShiftsController`, `GuestsController` và `SmartLocksController`.
-- Áp dụng phân quyền và giới hạn truy cập dữ liệu theo doanh nghiệp, chi nhánh.
-- Ghi nhật ký cấp lại và thu hồi mã PIN vào `SmartLockAccessLogs`.
-- Tích hợp dịch vụ Backend và Frontend tại `/payments`, `/guests` và `/rooms`.
-- Hoàn thiện hai bộ từ điển Operations i18n và các kịch bản `W9-01`, `W9-02`, `W9-03`.
-- Phân biệt kết quả trên nhánh cá nhân với những nội dung thực hiện cùng nhóm trưởng.
-
-**Prompt 8 – Đối chiếu kết quả và cập nhật báo cáo**
-
-- So sánh nội dung đã thực hiện với kế hoạch phân công, lịch sử Git và kết quả kiểm thử.
-- Phân biệt chức năng đã triển khai với những nội dung còn phụ thuộc vào môi trường nghiệm thu.
-- Đối chiếu số liệu Backend, Frontend, Playwright và liên kết minh chứng.
-- Chuẩn hóa văn phong, bố cục và nội dung khai báo AI trong các báo cáo Tuần 07–09.
-- Ghi nhận những hạn chế còn tồn tại và công việc chuyển tiếp sang Tuần 10.
+- Đối chiếu nội dung thực hiện với kế hoạch phân công, lịch sử commit và kết quả kiểm thử.
+- Phân tích nguyên nhân những bài kiểm thử chưa đạt.
+- Chuẩn hóa văn phong, số liệu và liên kết minh chứng trong các báo cáo Tuần 07–09.
+- Ghi nhận những chức năng chưa được nghiệm thu và công việc chuyển tiếp sang Tuần 10.
 
 ### Ô 4. Nội dung AI tạo ra
 
-- Mã nguồn `CashierShiftReconciliationCalculator`, `CashierShiftValidationRules` và `CashierShiftPanelComponent` phục vụ tính toán đối soát tiền cuối ca, xác thực dữ liệu và hiển thị giao diện quản lý ca thu ngân.
-- `GuestProfileValidationRules` và `GuestProfileFormComponent`, hỗ trợ quản lý thông tin khách hàng, trường hợp không có số điện thoại, trạng thái VIP, danh sách đen và bảo vệ thông tin định danh.
-- `SmartLockPinMasker`, `SmartLockDeviceValidationRules` và `SmartLockDrawerComponent`, phục vụ quản lý thiết bị và che mã PIN trong chức năng khóa thông minh mô phỏng.
-- Các bài kiểm thử đơn vị của ba nhóm chức năng, gồm 64 bài xUnit cho Backend và 12 bài Vitest cho Frontend.
-- Nội dung thống kê 1.143 chuỗi văn bản trên 26 file giao diện, bản nháp 353 cặp khóa dịch Việt/Anh và các kịch bản đánh giá Responsive Mobile.
-- Hai kịch bản Playwright `W9-04` và `W9-05`, phục vụ kiểm thử hóa đơn A4 và giao diện điện thoại.
-- Mã nguồn hỗ trợ tích hợp CQRS, Controller, dịch vụ, từ điển Operations i18n và ba kịch bản Playwright còn thiếu trong phần công việc phối hợp với An.
-- Nội dung hỗ trợ chuẩn bị prompt, phân tích kết quả thực hiện và chỉnh sửa tài liệu báo cáo.
+- Mã nguồn `CashierShiftReconciliationCalculator`, `CashierShiftValidationRules` và `CashierShiftPanelComponent` phục vụ quản lý ca thu ngân và đối soát tiền cuối ca.
+- `GuestProfileValidationRules` và `GuestProfileFormComponent` hỗ trợ quản lý hồ sơ khách hàng, trạng thái VIP, danh sách đen và bảo vệ thông tin cá nhân.
+- `SmartLockPinMasker`, `SmartLockDeviceValidationRules` và `SmartLockDrawerComponent` phục vụ quản lý khóa phòng thông minh trong phạm vi mô phỏng.
+- 76 bài kiểm thử đơn vị mới, gồm 64 bài xUnit cho Backend và 12 bài Vitest cho Frontend.
+- Nội dung thống kê 1.143 chuỗi văn bản trên 26 file giao diện, bản nháp 353 cặp khóa dịch Việt/Anh và các kịch bản kiểm thử Responsive Mobile.
+- Mã nguồn Playwright Tuần 09, các thành phần CQRS, Controller, dịch vụ và từ điển Operations i18n trong phần công việc phối hợp với An.
+- Nội dung hỗ trợ chuẩn bị prompt, phân tích kết quả kiểm thử và cập nhật tài liệu báo cáo.
 
 ### Ô 5. Phần bạn đã sửa / hoàn thiện
 
 **Điều chỉnh phương án triển khai**
 
-Ngày 07/12/2026, khi bắt đầu thực hiện công việc, em nhận thấy Bước 0 chưa được tích hợp vào `develop`.
+Tại thời điểm bắt đầu thực hiện ngày 07/12/2026, Bước 0 chưa được tích hợp vào `develop`. Em lựa chọn triển khai trước các thành phần có thể hoạt động độc lập và giữ riêng bản nháp từ điển để tránh xung đột với công việc của An.
 
-Thay vì chờ toàn bộ cơ sở dữ liệu mới hoặc tự triển khai thay phần công việc của nhóm trưởng, em chia quá trình thực hiện thành hai giai đoạn:
+Đối với mã nguồn do AI hỗ trợ, em đối chiếu quy tắc tính toán tiền cuối ca, xử lý giao dịch trùng lặp, dữ liệu khách hàng và cơ chế che CCCD, hộ chiếu, mã PIN. Chức năng khóa thông minh được giới hạn ở mức mô phỏng, chưa kết nối với thiết bị vật lý.
 
-- Giai đoạn 1: xây dựng các thành phần nghiệp vụ, giao diện và bài kiểm thử độc lập.
-- Giai đoạn 2: phối hợp với An để kết nối API, cơ sở dữ liệu và các chức năng còn thiếu.
+**Xử lý kết quả kiểm thử chưa đạt**
 
-Cách thực hiện này giúp ghi nhận tiến độ cá nhân mà không làm ảnh hưởng đến những file nền tảng do An phụ trách.
+Trong quá trình chạy Playwright, kịch bản Flow 06 tại `core-flows.spec.ts:177` gặp lỗi do sử dụng giờ nhận phòng cố định `14:00`. Khi chạy sau khoảng thời gian cho phép, Backend từ chối yêu cầu theo quy tắc nghiệp vụ.
 
-**Đối chiếu quy tắc nghiệp vụ và bảo vệ dữ liệu**
+Em giữ nguyên kết quả 13/14 PASS và chuyển việc điều chỉnh dữ liệu thời gian sang Tuần 10.
 
-Đối với các thành phần do AI hỗ trợ xây dựng, em tập trung vào những nội dung sau:
+Đối với `W9-04`, giao diện xem trước hóa đơn A4 hoạt động, API trả HTTP 200 và ghi nhận `hasPdfAttachment: true`. Tuy nhiên, phản hồi vẫn có `sent: false`, do đó chưa thể xác nhận việc gửi email qua SMTP thực tế đã thành công.
 
-| Chức năng | Nội dung được xem xét |
-| :--- | :--- |
-| CashierShift | Cách tính tiền đầu ca, doanh thu, hoàn tiền, giao dịch trùng lặp và chênh lệch cuối ca. |
-| GuestProfile | Khách không có số điện thoại, trạng thái VIP, danh sách đen và cơ chế che CCCD/hộ chiếu. |
-| SmartLock | Dữ liệu thiết bị, cơ chế che mã PIN và giới hạn của chức năng mô phỏng. |
-| Giao diện Angular | OnPush, TypeScript Strict và trạng thái hiển thị của các thành phần mới. |
-
-Những thành phần trên được giữ độc lập trong giai đoạn chuẩn bị. Kết quả kiểm thử đơn vị chưa được sử dụng để khẳng định toàn bộ quy trình nghiệp vụ đã nghiệm thu trên Staging.
-
-**Đa ngôn ngữ và Responsive Mobile**
-
-Em đối chiếu 353 cặp khóa dịch Việt/Anh được chuẩn bị từ 1.143 chuỗi văn bản trên 26 file giao diện.
-
-Do khung `core/i18n` chưa có tại thời điểm triển khai, bản nháp từ điển được lưu riêng để tránh xung đột với công việc của An. Hai bộ từ điển Operations chính thức được tích hợp trong giai đoạn 2.
-
-Kết quả đánh giá giao diện tại kích thước điện thoại `375×812` ghi nhận cả sáu màn hình đều không bị tràn ngang.
-
-**Phân tích lỗi Playwright Flow 06**
-
-Kịch bản Flow 06 tại `frontend/e2e/core-flows.spec.ts:177` sử dụng giờ nhận phòng cố định `14:00`.
-
-Khi chạy kiểm thử lúc 18:51 ngày 07/12/2026, Backend từ chối yêu cầu nhận phòng do vượt quá khoảng thời gian cho phép của quy tắc nghiệp vụ.
-
-Qua đối chiếu, nguyên nhân liên quan đến dữ liệu thời gian trong kịch bản kiểm thử. File này chưa được điều chỉnh vì nằm ngoài nội dung triển khai giai đoạn 1.
-
-Em giữ nguyên kết quả 13/14 PASS, không bỏ qua kịch bản chưa đạt hoặc thay đổi quy tắc nghiệp vụ của Backend. Việc xử lý Flow 06 được chuyển sang Tuần 10.
-
-**Kiểm chứng hóa đơn A4 và giới hạn gửi email**
-
-Đối với `W9-04`, em phân biệt các mức kiểm chứng như sau:
-
-| Nội dung | Kết quả |
-| :--- | :--- |
-| Hiển thị hộp thoại xem trước hóa đơn A4 | PASS |
-| API gửi email trả HTTP 200 | PASS |
-| Phản hồi `hasPdfAttachment: true` | PASS |
-| Dịch vụ SMTP tiếp nhận email | Chưa kiểm chứng |
-| Hộp thư nhận được email và file PDF | Chưa kiểm chứng |
-
-Môi trường Local chưa có cấu hình SMTP phù hợp nên phản hồi ghi nhận `sent: false`.
-
-Kết quả trên xác nhận chức năng xem trước hóa đơn, gọi API và trạng thái tạo file PDF trong phạm vi bài kiểm thử, chưa chứng minh việc gửi và nhận email thực tế đã thành công.
-
-**Kết quả kiểm thử trên nhánh cá nhân**
+**Kết quả kiểm thử giai đoạn 1**
 
 | Hạng mục | Kết quả |
 | :--- | :--- |
-| Backend Build | Thành công, 0 lỗi, 0 cảnh báo |
-| Domain.Tests | 1/1 PASS |
-| Application.Tests | 887/887 PASS |
-| WebApi.Tests | 177/177 PASS |
-| Backend Regression Tests | 1.065/1.065 PASS |
+| Số file thay đổi | 17 file |
 | Backend Unit Tests mới | 64/64 PASS |
 | Frontend Unit Tests mới | 12/12 PASS |
-| Tổng Unit Tests mới | 76/76 PASS |
-| Frontend Build | Thành công |
+| Backend Regression Tests | 1.065/1.065 PASS |
 | Frontend Vitest | 922/922 PASS trên 78 file |
-| Ma trận RBAC | 114/114 PASS |
-| Kiểm thử truy cập chéo chi nhánh | 7/7 PASS |
 | Playwright W9-04 và W9-05 | 2/2 PASS |
-| Playwright tổng hợp Tuần 08 và Tuần 09 | 13/14 PASS |
-| Responsive Mobile | 6/6 màn hình không tràn ngang |
+| Playwright tổng hợp | 13/14 PASS |
+| Responsive Mobile `375×812` | 6/6 màn hình không tràn ngang |
 
-Các số liệu trên được ghi nhận trên nhánh cá nhân `feature/tan-week9-shift-guestprofile-smartlock` ngày 07/12/2026. Những bài kiểm thử theo nhóm chức năng có thể nằm trong tổng số kiểm thử hồi quy nên không được cộng thêm vào tổng Backend hoặc Frontend.
+Mã nguồn được commit bằng tài khoản GitHub cá nhân `trantrongtan096` tại commit `0791dbb` ngày 07/12/2026. Ngày 08/12/2026, nhóm trưởng tích hợp vào `develop` tại commit `352ec1f` và ghi nhận thông tin đồng tác giả.
 
-Mã nguồn giai đoạn 1 được commit bằng tài khoản `trantrongtan096` tại `0791dbb`, gồm 17 file thay đổi.
+**Phối hợp hoàn thiện giai đoạn 2**
 
-Ngày 08/12/2026, nhóm trưởng tích hợp phần công việc này vào `develop` tại commit `352ec1f`, giữ nguyên lịch sử commit gốc và ghi nhận thông tin đồng tác giả.
+Sau khi Bước 0 được tích hợp, em phối hợp với An kết nối các chức năng quản lý ca thu ngân, hồ sơ khách hàng và khóa phòng thông minh với API, cơ sở dữ liệu và giao diện.
 
-**Phối hợp thực hiện giai đoạn 2**
+Hai bộ từ điển Operations i18n cùng ba kịch bản Playwright `W9-01`, `W9-02` và `W9-03` được đưa vào mã nguồn chung.
 
-Sau khi Bước 0 hoàn thành, em phối hợp với An kết nối ba nhóm chức năng với API và cơ sở dữ liệu, áp dụng phân quyền, tích hợp giao diện và hoàn thiện bộ từ điển Operations.
-
-Phần quản lý khóa thông minh được kết nối với `SmartLockAccessLogs` để ghi nhận các thao tác cấp lại hoặc thu hồi mã PIN. Ba kịch bản Playwright `W9-01`, `W9-02` và `W9-03` cũng được đưa vào mã nguồn chung.
-
-Kết quả kiểm thử trong đợt phối hợp được ghi nhận như sau:
+Kết quả kiểm thử trong phạm vi công việc phối hợp:
 
 | Hạng mục | Kết quả |
 | :--- | :--- |
@@ -500,37 +414,32 @@ Kết quả kiểm thử trong đợt phối hợp được ghi nhận như sau:
 | WebApi.Tests | 8/8 PASS |
 | Frontend Vitest | 102/102 PASS trên 8 file |
 
-Những thay đổi này được ghi nhận tại commit `1ab6aae`, do An thực hiện commit và có thông tin `Co-authored-by: Trần Trọng Tân`, sau đó hợp nhất vào `develop` tại `7feaa16`.
+Phần công việc này được ghi nhận tại commit `1ab6aae` với thông tin `Co-authored-by: Trần Trọng Tân` và tích hợp vào `develop` tại `7feaa16`.
 
-Đây là kết quả công việc phối hợp, không phải toàn bộ đóng góp độc lập của cá nhân. Việc có đủ mã nguồn của năm kịch bản Playwright Tuần 09 cũng chưa đồng nghĩa với toàn bộ 17 kịch bản của hai tuần đã chạy thành công.
+Các số liệu trên được trình bày riêng, không cộng thêm vào tổng số bài kiểm thử CI của nhóm.
 
 **Cập nhật tài liệu và minh chứng**
 
-Ngoài triển khai mã nguồn, em sử dụng AI hỗ trợ chỉnh sửa văn phong, bố cục, đối chiếu số liệu và liên kết trong các báo cáo Tuần 07–08.
+Em sử dụng ChatGPT để hỗ trợ chuẩn bị prompt, đối chiếu số liệu và chỉnh sửa nội dung báo cáo. Tại mốc `94e6fc9`, phần đóng góp cá nhân gồm 23 commit cập nhật tài liệu Tuần 07–08 và một commit triển khai mã nguồn Tuần 09.
 
-Tại mốc thống kê `94e6fc9`, phần đóng góp cá nhân gồm 23 commit cập nhật tài liệu và một commit triển khai mã nguồn Tuần 09. Những commit có sự phối hợp được ghi nhận riêng qua thông tin đồng tác giả.
+Sau mốc thống kê, chín ảnh minh chứng được đưa lên GitHub tại commit `e864bd0` và hiển thị trực tiếp trong báo cáo cá nhân tại `c57a07d`.
 
-Sau mốc chốt thống kê, chín ảnh minh chứng được đưa lên GitHub tại commit `e864bd0`. Báo cáo cá nhân tiếp tục được cập nhật tại `c57a07d` để hiển thị trực tiếp các ảnh.
+Trong Tuần 10, em tiếp tục xử lý Flow 06, điều chỉnh W9-04, chạy lại toàn bộ 17 kịch bản Playwright và nghiệm thu các nghiệp vụ vận hành trên Staging.
 
-Các minh chứng này phản ánh kết quả trên Local trong giai đoạn 1, gồm giao diện hóa đơn A4, sáu màn hình Responsive Mobile và hai ảnh kết quả Playwright.
-
-Trong Tuần 10, em tiếp tục xử lý Flow 06, điều chỉnh W9-04, chạy lại toàn bộ 17 kịch bản Playwright và nghiệm thu các nghiệp vụ vận hành trên Staging sau khi có đủ tài khoản, dữ liệu và cấu hình phù hợp.
-
-AI hỗ trợ phát triển mã nguồn, phân tích lỗi và chuẩn bị tài liệu. Em chịu trách nhiệm xác định nội dung thực hiện, lựa chọn phương án triển khai, đối chiếu kết quả và ghi nhận những giới hạn chưa được nghiệm thu.
+AI hỗ trợ phát triển mã nguồn, phân tích lỗi và chuẩn bị tài liệu. Em chịu trách nhiệm xác định phạm vi thực hiện, lựa chọn phương án triển khai và đối chiếu kết quả với yêu cầu nghiệp vụ.
 
 **Minh chứng:**
 
 - [Commit 0791dbb – Công việc cá nhân giai đoạn 1](https://github.com/GinNgo/hotel-saas-v2/commit/0791dbb).
 - [Commit 352ec1f – Tích hợp giai đoạn 1](https://github.com/GinNgo/hotel-saas-v2/commit/352ec1f).
-- [Commit 1ab6aae – Phối hợp thực hiện giai đoạn 2](https://github.com/GinNgo/hotel-saas-v2/commit/1ab6aae).
+- [Commit 1ab6aae – Phối hợp hoàn thiện giai đoạn 2](https://github.com/GinNgo/hotel-saas-v2/commit/1ab6aae).
 - [Commit 7feaa16 – Tích hợp giai đoạn 2](https://github.com/GinNgo/hotel-saas-v2/commit/7feaa16).
-- [Commit e864bd0 – Bổ sung chín ảnh minh chứng](https://github.com/GinNgo/hotel-saas-v2/commit/e864bd0).
+- [Commit e864bd0 – Bổ sung ảnh minh chứng](https://github.com/GinNgo/hotel-saas-v2/commit/e864bd0).
 - [Commit c57a07d – Cập nhật báo cáo cá nhân](https://github.com/GinNgo/hotel-saas-v2/commit/c57a07d).
 - [BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md](BAO-CAO-TUAN-9-TRAN-TRONG-TAN-24TX810025.md).
 - [Thư mục ảnh minh chứng Tuần 09](week9-tan/).
-- [Minh chứng xem trước hóa đơn A4](week9-tan/EARLY-INV-01-a4-print-preview.png).
 - [Kết quả Playwright W9-04 và W9-05](week9-tan/EARLY-TEST-01-responsive-results.png).
-- [Kết quả Playwright tổng hợp 13/14 PASS](week9-tan/EARLY-TEST-02-playwright-full-14-regression.png).
+- [Kết quả Playwright tổng hợp](week9-tan/EARLY-TEST-02-playwright-full-14-regression.png).
 
 ---
 
