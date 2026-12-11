@@ -18,20 +18,35 @@ export async function login(page: Page, role: string, returnUrl?: string): Promi
   await page.goto(`/auth/login?${query}`);
   await page.locator('[formControlName="email"]').fill(email);
   await page.locator('#password, [formControlName="password"] input').first().fill(password);
-  const response = page.waitForResponse(r => r.url().includes('/api/auth/login') && r.request().method() === 'POST');
-  await page.locator('button[type="submit"]').click();
-  const result = await response;
-  expect(result.ok()).toBeTruthy();
+  let result!: Awaited<ReturnType<Page['waitForResponse']>>;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = page.waitForResponse(r => r.url().includes('/api/auth/login') && r.request().method() === 'POST');
+    await page.locator('button[type="submit"]').click();
+    result = await response;
+    if (result.status() !== 429) break;
+    const retryAfterSec = Number(result.headers()['retry-after'] || '10');
+    await page.waitForTimeout(Math.min(Math.max(retryAfterSec, 2), 20) * 1000);
+  }
+  expect(result.ok(), `POST /api/auth/login returned HTTP ${result.status()}`).toBeTruthy();
   const auth = await result.json() as {
     memberships?: { propertyId?: string }[];
     user?: { globalRole?: string };
   };
   if ((auth.memberships?.filter(m => m.propertyId).length ?? 0) > 1) {
     const dialog = page.locator('app-context-selector-dialog');
-    if (role === 'OWNER') {
-      await dialog.getByRole('button', { name: /Tổng quan Cơ sở tổng/ }).first().click();
-    } else {
-      await dialog.getByRole('button').filter({ hasText: fixture(`E2E_${role}_BRANCH_NAME`) }).first().click();
+    const targetBtn = role === 'OWNER'
+      ? dialog.getByRole('button', { name: /Tổng quan Cơ sở tổng/ }).first()
+      : dialog.getByRole('button').filter({ hasText: fixture(`E2E_${role}_BRANCH_NAME`) }).first();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const switchRespPromise = page.waitForResponse(
+        r => r.url().includes('/api/auth/switch-context') && r.request().method() === 'POST',
+        { timeout: 15_000 }
+      ).catch(() => null);
+      await targetBtn.click();
+      const switchResp = await switchRespPromise;
+      if (!switchResp || switchResp.status() !== 429) break;
+      const retryAfterSec = Number(switchResp.headers()['retry-after'] || '10');
+      await page.waitForTimeout(Math.min(Math.max(retryAfterSec, 2), 20) * 1000);
     }
   }
   await expect(page).not.toHaveURL(/\/auth\/login/);
@@ -61,4 +76,138 @@ export async function expectMutation(page: Page, endpoint: string, action: () =>
   const response = page.waitForResponse(r => r.url().includes(endpoint) && ['POST', 'PUT', 'PATCH'].includes(r.request().method()));
   await action();
   expect((await response).ok(), `Mutation ${endpoint} must succeed`).toBeTruthy();
+}
+
+export const BUSINESS_TIMEZONE = 'Asia/Ho_Chi_Minh';
+export const DEFAULT_LOCAL_INVOICE_EMAIL = 'e2e.invoice.sink@example.test';
+
+export interface WalkInSchedule {
+  /** YYYY-MM-DD in Asia/Ho_Chi_Minh (matches backend DateOnly CheckInDate). */
+  checkInDateIso: string;
+  /** DD/MM/YYYY for PrimeNG p-datepicker input (dateFormat="dd/mm/yy"). */
+  checkInDateDisplay: string;
+  /** HH:mm in Asia/Ho_Chi_Minh within the 30-minute backend walk-in tolerance. */
+  checkInTime: string;
+  /** YYYY-MM-DD (next calendar day in Asia/Ho_Chi_Minh, handles month/year rollover). */
+  checkOutDateIso: string;
+  /** DD/MM/YYYY for PrimeNG p-datepicker input (dateFormat="dd/mm/yy"). */
+  checkOutDateDisplay: string;
+  /** Standard checkout time HH:mm on checkOutDate. */
+  checkOutTime: string;
+  /** ISO-8601 UTC start instant for assertions and diagnostics. */
+  startAtUtc: string;
+  /** ISO-8601 UTC end instant for assertions and diagnostics. */
+  endAtUtc: string;
+}
+
+/**
+ * Computes a deterministic walk-in overnight schedule anchored to Asia/Ho_Chi_Minh (+07:00),
+ * independent of host OS timezone (UTC CI runners or local workstations).
+ *
+ * Keeps checkInDate on "today" in Vietnam business time with checkInTime set to the current
+ * Vietnam minute so:
+ *  - StartAtUtc is always >= UtcNow - 30 minutes (backend CalculateQuoteQueryValidator rule)
+ *  - CheckInDate matches StartAtUtc in Asia/Ho_Chi_Minh (ERR_DATE_TIMEZONE_MISMATCH rule)
+ *  - CheckOutDate is strictly next calendar day (month-end / leap-year / year-end safe)
+ *  - Walk-in remains immediately eligible for check-in on today's date even near 23:55.
+ */
+export function buildWalkInSchedule(now: Date = new Date()): WalkInSchedule {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: BUSINESS_TIMEZONE,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(now);
+
+  const get = (type: Intl.DateTimeFormatPartTypes): string =>
+    parts.find((p) => p.type === type)?.value ?? '00';
+
+  const year = Number(get('year'));
+  const month = Number(get('month'));
+  const day = Number(get('day'));
+  const hour = get('hour').padStart(2, '0');
+  const minute = get('minute').padStart(2, '0');
+
+  const pad2 = (n: number): string => String(n).padStart(2, '0');
+  const checkInDateIso = `${year}-${pad2(month)}-${pad2(day)}`;
+  const checkInDateDisplay = `${pad2(day)}/${pad2(month)}/${year}`;
+  const checkInTime = `${hour}:${minute}`;
+
+  // Calendar-safe next-day calculation using UTC date arithmetic (no host TZ drift)
+  const nextDayUtc = new Date(Date.UTC(year, month - 1, day + 1));
+  const outYear = nextDayUtc.getUTCFullYear();
+  const outMonth = nextDayUtc.getUTCMonth() + 1;
+  const outDay = nextDayUtc.getUTCDate();
+  const checkOutDateIso = `${outYear}-${pad2(outMonth)}-${pad2(outDay)}`;
+  const checkOutDateDisplay = `${pad2(outDay)}/${pad2(outMonth)}/${outYear}`;
+  const checkOutTime = '12:00';
+
+  const startAtUtc = new Date(`${checkInDateIso}T${checkInTime}:00+07:00`).toISOString();
+  const endAtUtc = new Date(`${checkOutDateIso}T${checkOutTime}:00+07:00`).toISOString();
+
+  return {
+    checkInDateIso,
+    checkInDateDisplay,
+    checkInTime,
+    checkOutDateIso,
+    checkOutDateDisplay,
+    checkOutTime,
+    startAtUtc,
+    endAtUtc,
+  };
+}
+
+export interface InvoiceEmailTestConfig {
+  expectSmtpDelivery: boolean;
+  recipientEmail: string;
+  isConfiguredFromEnv: boolean;
+}
+
+const BASIC_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const NON_ROUTABLE_TEST_DOMAIN_REGEX = /\.(test|invalid|localhost|example)$/i;
+
+/**
+ * Resolves W9-04 invoice email verification mode and recipient safely:
+ * - Local mode (E2E_EXPECT_SMTP_DELIVERY !== 'true'): allows RFC 2606 .test sink by default
+ *   (or custom E2E_INVOICE_EMAIL if provided) and verifies preview + API 200 + PDF generation only.
+ * - Real SMTP mode (E2E_EXPECT_SMTP_DELIVERY === 'true'): strictly requires an approved,
+ *   routable E2E_INVOICE_EMAIL inbox; never falls back to .test placeholder addresses.
+ */
+export function resolveInvoiceEmailConfig(
+  env: Record<string, string | undefined> = process.env
+): InvoiceEmailTestConfig {
+  const expectSmtpDelivery = env['E2E_EXPECT_SMTP_DELIVERY'] === 'true';
+  const configured = (env['E2E_INVOICE_EMAIL'] ?? '').trim();
+
+  if (expectSmtpDelivery) {
+    const isValid = BASIC_EMAIL_REGEX.test(configured);
+    const domain = configured.split('@')[1] ?? '';
+    const isNonRoutable = NON_ROUTABLE_TEST_DOMAIN_REGEX.test(domain);
+    test.skip(
+      !configured || !isValid || isNonRoutable,
+      'BLOCKED: E2E_EXPECT_SMTP_DELIVERY=true requires a valid approved E2E_INVOICE_EMAIL test inbox (no .test fallback).'
+    );
+    return {
+      expectSmtpDelivery: true,
+      recipientEmail: configured,
+      isConfiguredFromEnv: true,
+    };
+  }
+
+  if (configured && BASIC_EMAIL_REGEX.test(configured)) {
+    return {
+      expectSmtpDelivery: false,
+      recipientEmail: configured,
+      isConfiguredFromEnv: true,
+    };
+  }
+
+  return {
+    expectSmtpDelivery: false,
+    recipientEmail: DEFAULT_LOCAL_INVOICE_EMAIL,
+    isConfiguredFromEnv: false,
+  };
 }

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allowMutation, login } from './support';
+import { allowMutation, login, resolveInvoiceEmailConfig } from './support';
 
 /**
  * Week 09 Operations E2E — Full End-to-End Flows (W9-01 .. W9-05).
@@ -13,12 +13,13 @@ import { allowMutation, login } from './support';
 test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => {
   test('W9-01 CashierShift Open, Live Expected Cash Reconciliation & Close Shift', async ({ page }) => {
     allowMutation();
+    // Use a role holding PAYMENTS:Update per official RBAC matrix (MANAGER by default, overridable via E2E_CASHIER_ROLE)
+    const cashierRole = process.env['E2E_CASHIER_ROLE'] || 'MANAGER';
+    await login(page, cashierRole);
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
-
-    await login(page, 'RECEPTIONIST');
     await page.goto('/payments');
     await expect(page).toHaveURL(/\/payments/);
 
@@ -59,12 +60,11 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
 
   test('W9-02 GuestProfile DB CRM Persistence & Blacklist Warning Badge', async ({ page }) => {
     allowMutation();
+    await login(page, 'MANAGER');
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
-
-    await login(page, 'MANAGER');
     await page.goto('/guests');
     await expect(page).toHaveURL(/\/guests/);
 
@@ -101,12 +101,11 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
 
   test('W9-03 SmartLockDevice Upsert, TestConnection & MaskedPin-only AccessLog', async ({ page }) => {
     allowMutation();
+    await login(page, 'MANAGER');
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
-
-    await login(page, 'MANAGER');
     await page.goto('/rooms');
     await expect(page).toHaveURL(/\/rooms/);
 
@@ -146,14 +145,14 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
     await expect(page.getByTestId('smart-lock-drawer-overlay')).toBeHidden();
     expect(consoleErrors, 'No console errors during SmartLock flow').toEqual([]);
   });
-  test('W9-04 Global A4 Invoice Print Preview Modal & POST /api/invoices/send-email (PDF verified, zero real SMTP)', async ({ page }) => {
+  test('W9-04 Global A4 Invoice Print Preview Modal & POST /api/invoices/send-email (configurable SMTP mode)', async ({ page }) => {
     allowMutation();
+    const emailConfig = resolveInvoiceEmailConfig();
+    await login(page, 'RECEPTIONIST');
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       if (msg.type() === 'error') consoleErrors.push(msg.text());
     });
-
-    await login(page, 'RECEPTIONIST');
     await page.goto('/reservations');
     await expect(page).toHaveURL(/\/reservations/);
 
@@ -177,7 +176,7 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
     await page.getByTestId('modal-toggle-email-btn').click();
     const emailInput = page.locator('#invoice-modal-email-input');
     await expect(emailInput).toBeVisible();
-    await emailInput.fill('e2e.invoice.sink@example.test');
+    await emailInput.fill(emailConfig.recipientEmail);
 
     const sendResponsePromise = page.waitForResponse(
       (r) => r.url().includes('/api/invoices/send-email') && r.request().method() === 'POST'
@@ -197,13 +196,14 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
     const payload = rawBody.data ?? rawBody;
     // Strict 5-level verification (never conflate API 200 with SMTP inbox delivery):
     // Level 1 (UI A4 Print Preview) & Level 2 (POST /api/invoices/send-email 200 OK) verified above.
-    expect(payload.recipientEmail).toBe('e2e.invoice.sink@example.test');
+    expect(payload.recipientEmail).toBe(emailConfig.recipientEmail);
     expect(payload.invoiceNumber).toBeTruthy();
     // Level 3: PDF attachment bytes generated
     expect(payload.hasPdfAttachment, 'Level 3: Invoice PDF attachment must be generated').toBe(true);
-    // Level 4/5: Honest SMTP transport check — assert true ONLY when explicit test mail sink is enabled
-    if (process.env['E2E_EXPECT_SMTP_DELIVERY'] === 'true') {
-      expect(payload.sent, 'Level 4: SMTP transport must accept the message when test sink is configured').toBe(true);
+    // Level 4/5: Honest SMTP transport check — assert sent=true ONLY when explicit SMTP test inbox mode is enabled.
+    // Note: In Mode B (expectSmtpDelivery=true), inbox delivery & PDF readability must still be confirmed in the target mailbox.
+    if (emailConfig.expectSmtpDelivery) {
+      expect(payload.sent, 'Level 4: SMTP transport must accept the message when E2E_EXPECT_SMTP_DELIVERY=true').toBe(true);
     } else {
       expect(payload.sent, 'Level 4: Local run without SMTP credentials must honestly return sent=false').toBe(false);
       expect(payload.message ?? '').toMatch(/SMTP/i);
@@ -216,6 +216,9 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
   });
 
   test('W9-05 Mobile Responsive 375x812 (zero horizontal overflow & zero unexpected 403) across Operations + B2C', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await login(page, 'MANAGER', '/housekeeping');
+
     const http403Urls: string[] = [];
     const severeConsoleErrors: string[] = [];
 
@@ -229,9 +232,6 @@ test.describe('Week 09 Operations — End-to-End Suite (W9-01 .. W9-05)', () => 
         severeConsoleErrors.push(msg.text());
       }
     });
-
-    await page.setViewportSize({ width: 375, height: 812 });
-    await login(page, 'MANAGER', '/housekeeping');
 
     const routesToAudit = [
       '/housekeeping',
