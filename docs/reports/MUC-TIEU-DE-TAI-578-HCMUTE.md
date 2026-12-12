@@ -240,11 +240,3 @@ Việc kết hợp hệ thống PMS với cổng đặt phòng trực tuyến tr
 Thông qua quá trình thực hiện, nhóm vận dụng kiến thức về phân tích yêu cầu, kiến trúc phần mềm, lập trình, cơ sở dữ liệu, bảo mật, trí tuệ nhân tạo, kiểm thử và triển khai hệ thống vào một sản phẩm hoàn chỉnh.
 
 Kết quả cuối cùng được đánh giá dựa trên chức năng đã triển khai, mức độ đáp ứng yêu cầu nghiệp vụ, kết quả kiểm thử thực nghiệm và trải nghiệm của người dùng.
-
----
-
-**Tài liệu tham chiếu:**
-
-- [Kho mã nguồn Hotel SaaS Platform v2](https://github.com/GinNgo/hotel-saas-v2).
-- [SRS-08 – KPI nghiệp vụ và bản cam kết sản phẩm](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/srs/08-kpi-commitment.md).
-- [Lộ trình triển khai hệ thống](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/implementation-phases.md).
