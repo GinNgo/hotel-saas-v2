@@ -5,13 +5,10 @@ export interface TravelLifestyle {
   id: string;
   title: string;
   tagline: string;
-  badge: string;
-  badgeColor: string;
-  cardGradient: string;
-  icon: string;
   filterType: string;
   destinationHint: string;
   imageUrl: string;
+  colSpanClass: string;
 }
 
 @Component({
@@ -19,8 +16,9 @@ export interface TravelLifestyle {
   standalone: true,
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: { class: 'block' },
   template: `
-    <section class="mt-14 mb-14" aria-label="Khám phá theo phong cách nghỉ dưỡng">
+    <section aria-label="Khám phá theo phong cách nghỉ dưỡng">
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-6">
         <div>
           <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
@@ -32,43 +30,44 @@ export interface TravelLifestyle {
         </div>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-4">
         @for (item of lifestyles; track item.id) {
           <button
             type="button"
-            [attr.aria-label]="'Khám phá ' + item.filterType"
+            [attr.data-testid]="'bento-card-' + item.filterType.toLowerCase()"
             (click)="onSelect(item)"
-            class="group rounded-2xl overflow-hidden bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] shadow-2xs hover:shadow-md transition-all duration-200 cursor-pointer flex flex-col text-left"
+            [class]="item.colSpanClass"
+            class="group relative overflow-hidden rounded-2xl border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] shadow-2xs hover:shadow-lg transition-all duration-300 cursor-pointer text-left min-h-[240px] sm:min-h-[270px] flex flex-col justify-end focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] bg-[var(--surface-subtle)]"
           >
-            <div class="relative h-40 w-full shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
-              <img
-                [src]="item.imageUrl"
-                [alt]="item.title"
-                width="512"
-                height="512"
-                decoding="async"
-                class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-              />
-              <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs">
-                {{ item.badge }}
-              </span>
-            </div>
+            <img
+              [src]="item.imageUrl"
+              alt=""
+              aria-hidden="true"
+              width="720"
+              height="420"
+              loading="eager"
+              decoding="sync"
+              (error)="onBentoImageError($event)"
+              class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+            />
+            <div
+              class="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/50 to-slate-950/15 pointer-events-none"
+              aria-hidden="true"
+            ></div>
 
-            <div class="p-4 flex-1 flex flex-col justify-between space-y-2 w-full">
-              <div>
-                <p class="text-xs font-medium text-[var(--brand-primary)] mb-1 flex items-center gap-1">
-                  <i class="pi pi-map-marker text-xs" aria-hidden="true"></i> {{ item.destinationHint }}
-                </p>
-                <h3 class="text-base font-bold text-[var(--text-primary)] tracking-tight leading-snug group-hover:text-[var(--brand-primary)] transition-colors text-balance">
-                  {{ item.title }}
-                </h3>
-                <p class="text-xs text-[var(--text-secondary)] mt-1 line-clamp-2 leading-relaxed text-pretty">
-                  {{ item.tagline }}
-                </p>
-              </div>
-
-              <div class="pt-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs font-semibold text-[var(--brand-primary)]">
-                <span>Lọc các cơ sở thực tế</span>
+            <div class="relative z-10 p-5 sm:p-6 flex flex-col gap-1.5 text-white">
+              <p class="text-xs font-medium text-slate-200 flex items-center gap-1.5">
+                <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
+                <span>{{ item.destinationHint }}</span>
+              </p>
+              <h3 class="font-display text-lg sm:text-xl font-bold text-white tracking-tight leading-snug text-balance">
+                {{ item.title }}
+              </h3>
+              <p class="text-xs sm:text-sm text-slate-200 line-clamp-2 leading-relaxed text-pretty max-w-xl">
+                {{ item.tagline }}
+              </p>
+              <div class="pt-2 inline-flex items-center gap-1.5 text-xs font-semibold text-white">
+                <span>Xem danh sách cơ sở</span>
                 <i class="pi pi-arrow-right text-xs group-hover:translate-x-1 transition-transform" aria-hidden="true"></i>
               </div>
             </div>
@@ -86,53 +85,52 @@ export class CuratedBentoGridComponent {
       id: 'resort-beach',
       title: 'Resort & Khu Nghỉ Dưỡng',
       tagline: 'Xem danh sách resort, tiện nghi và chính sách giá thực tế theo ngày hoặc qua đêm.',
-      badge: 'Resort',
-      badgeColor: 'bg-emerald-600/90',
-      cardGradient: 'bg-gradient-to-br from-emerald-950 via-teal-900 to-slate-900',
-      icon: 'pi-sun',
       filterType: 'Resort',
       destinationHint: 'Phú Quốc, Đà Nẵng, Nha Trang',
-      imageUrl: '/images/danang-ocean-suites.png'
+      imageUrl: '/images/riverside-garden-retreat.webp',
+      colSpanClass: 'lg:col-span-7',
     },
     {
       id: 'homestay-getaway',
       title: 'Homestay Bản Địa',
       tagline: 'Không gian lưu trú gần gũi, dễ dàng kiểm tra phòng trống và giữ chỗ trực tuyến.',
-      badge: 'Homestay',
-      badgeColor: 'bg-teal-700/90',
-      cardGradient: 'bg-gradient-to-br from-teal-950 via-slate-900 to-teal-900',
-      icon: 'pi-home',
       filterType: 'Homestay',
-      destinationHint: 'Đà Lạt, Sa Pa, Hội An',
-      imageUrl: '/images/dalat-pine-resort.png'
+      destinationHint: 'Hội An, Huế, Ninh Bình',
+      imageUrl: '/images/standard-twin-heritage.webp',
+      colSpanClass: 'lg:col-span-5',
     },
     {
       id: 'city-hotel',
       title: 'Khách Sạn Trung Tâm',
       tagline: 'Xem tiện nghi, hình thức lưu trú theo giờ, qua đêm hoặc theo ngày tại từng cơ sở.',
-      badge: 'Khách sạn',
-      badgeColor: 'bg-amber-600/90',
-      cardGradient: 'bg-gradient-to-br from-slate-900 via-stone-900 to-amber-950',
-      icon: 'pi-building',
       filterType: 'Hotel',
       destinationHint: 'TP. Hồ Chí Minh, Hà Nội, Đà Nẵng',
-      imageUrl: '/images/saigon-riverside-tower.png'
+      imageUrl: '/images/executive-suite-river.webp',
+      colSpanClass: 'lg:col-span-5',
     },
     {
       id: 'villa-group',
       title: 'Biệt Thự & Villa Nghỉ Dưỡng',
       tagline: 'Lựa chọn phù hợp cho gia đình và nhóm bạn với lịch phòng cập nhật từ cơ sở.',
-      badge: 'Villa',
-      badgeColor: 'bg-rose-600/90',
-      cardGradient: 'bg-gradient-to-br from-stone-900 via-rose-950 to-slate-900',
-      icon: 'pi-star',
       filterType: 'Villa',
-      destinationHint: 'Vũng Tàu, Đà Lạt, Phú Quốc',
-      imageUrl: '/images/family-ocean-suite.png'
+      destinationHint: 'Vũng Tàu, Phú Quốc, Đà Nẵng',
+      imageUrl: '/images/family-ocean-suite.webp',
+      colSpanClass: 'lg:col-span-7',
     }
   ];
 
   onSelect(item: TravelLifestyle): void {
     this.selectCategory.emit(item.filterType);
+  }
+
+  onBentoImageError(event: Event): void {
+    const img = event.target as HTMLImageElement | null;
+    if (!img) return;
+    const fallback = '/images/riverside-garden-retreat.webp';
+    if (img.dataset['fallbackApplied'] === 'true' || img.getAttribute('src') === fallback) {
+      return;
+    }
+    img.dataset['fallbackApplied'] = 'true';
+    img.src = fallback;
   }
 }

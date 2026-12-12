@@ -85,7 +85,7 @@ describe('LanguageSwitcherComponent', () => {
     expect(viBtn?.className).toContain('min-h-11');
     expect(enBtn?.className).toContain('min-h-11');
     expect(viBtn?.className).toContain('bg-[var(--surface-card)]');
-    expect(viBtn?.className).toContain('dark:text-emerald-300');
+    expect(viBtn?.className).toContain('text-[var(--brand-primary)]');
 
     expect(viBtn?.getAttribute('aria-pressed')).toBe('true');
     expect(enBtn?.getAttribute('aria-pressed')).toBe('false');

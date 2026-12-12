@@ -17,29 +17,29 @@ import { FormsModule } from '@angular/forms';
   template: `
     <nav
       aria-label="Phân trang dữ liệu"
-      class="flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-3 sm:px-4 bg-white dark:bg-slate-900 border-t border-slate-200/80 dark:border-slate-700/80 text-xs"
+      class="flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-3 sm:px-4 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] text-xs"
     >
       <!-- Records Count & Page Size Selector -->
-      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-slate-600 dark:text-slate-300 text-center sm:text-left">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-[var(--text-secondary)] text-center sm:text-left">
         <div class="tabular-nums">
           Hiển thị
-          <strong class="text-slate-800 dark:text-slate-100 tabular-nums">{{ fromRecord() }}</strong>
+          <strong class="text-[var(--text-primary)] tabular-nums">{{ fromRecord() }}</strong>
           -
-          <strong class="text-slate-800 dark:text-slate-100 tabular-nums">{{ toRecord() }}</strong>
+          <strong class="text-[var(--text-primary)] tabular-nums">{{ toRecord() }}</strong>
           trên tổng
-          <strong class="text-slate-800 dark:text-slate-100 tabular-nums">{{ totalCount() }}</strong>
-          bản ghi
+          <strong class="text-[var(--text-primary)] tabular-nums">{{ totalCount() }}</strong>
+          {{ unitLabel() }}
         </div>
 
         <div class="flex items-center gap-2 ml-1">
-          <label [for]="selectId" class="text-slate-600 dark:text-slate-300 font-medium">Số dòng:</label>
+          <label [for]="selectId" class="text-[var(--text-secondary)] font-medium">{{ pageSizeLabel() }}</label>
           <select
             [id]="selectId"
             name="pageSize"
             [ngModel]="pageSize()"
             (ngModelChange)="onPageSizeChange($event)"
-            aria-label="Chọn số dòng hiển thị mỗi trang"
-            class="min-h-11 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-slate-700 dark:text-slate-200 tabular-nums shadow-2xs text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:border-emerald-500"
+            [attr.aria-label]="'Chọn số ' + unitLabel() + ' hiển thị mỗi trang'"
+            class="min-h-11 rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] px-3 py-2 text-[var(--text-primary)] tabular-nums shadow-2xs text-xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)]"
           >
             @for (size of pageSizeOptions(); track size) {
               <option [value]="size">{{ size }} / trang</option>
@@ -55,7 +55,7 @@ import { FormsModule } from '@angular/forms';
           type="button"
           (click)="goToPage(1)"
           [disabled]="page() <= 1"
-          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           title="Trang đầu"
           aria-label="Trang đầu"
         >
@@ -67,7 +67,7 @@ import { FormsModule } from '@angular/forms';
           type="button"
           (click)="goToPage(page() - 1)"
           [disabled]="page() <= 1"
-          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           title="Trang trước"
           aria-label="Trang trước"
         >
@@ -77,15 +77,15 @@ import { FormsModule } from '@angular/forms';
         <!-- Page Numbers -->
         @for (p of pageList(); track $index) {
           @if (p === -1) {
-            <span class="px-1.5 text-slate-500 dark:text-slate-400 select-none" aria-hidden="true">...</span>
+            <span class="px-1.5 text-[var(--text-muted)] select-none" aria-hidden="true">...</span>
           } @else {
             <button
               type="button"
               (click)="goToPage(p)"
               class="min-h-11 min-w-11 px-2.5 inline-flex items-center justify-center rounded-lg font-medium transition-colors text-xs tabular-nums cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               [ngClass]="p === page()
-                ? 'bg-teal-700 text-white dark:bg-teal-400 dark:text-[#042F2E]'
-                : 'text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'"
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]'
+                : 'text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] border border-[var(--border-subtle)]'"
               [attr.aria-label]="'Đến trang ' + p"
               [attr.aria-current]="p === page() ? 'page' : null"
             >
@@ -99,7 +99,7 @@ import { FormsModule } from '@angular/forms';
           type="button"
           (click)="goToPage(page() + 1)"
           [disabled]="page() >= totalPages()"
-          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           title="Trang sau"
           aria-label="Trang sau"
         >
@@ -111,7 +111,7 @@ import { FormsModule } from '@angular/forms';
           type="button"
           (click)="goToPage(totalPages())"
           [disabled]="page() >= totalPages()"
-          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg border border-[var(--border-subtle)] bg-[var(--surface-card)] text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           title="Trang cuối"
           aria-label="Trang cuối"
         >
@@ -129,6 +129,8 @@ export class PaginationComponent {
   readonly pageSize = input<number>(20);
   readonly totalCount = input<number>(0);
   readonly pageSizeOptions = input<number[]>([10, 20, 50]);
+  readonly unitLabel = input<string>('bản ghi');
+  readonly pageSizeLabel = input<string>('Số dòng:');
 
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();

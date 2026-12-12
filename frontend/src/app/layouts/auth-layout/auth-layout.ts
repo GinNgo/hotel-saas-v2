@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { ChangeDetectionStrategy, Component, DestroyRef, effect, inject, signal } from '@angular/core';
 import { RouterLink, RouterOutlet, NavigationEnd, Router } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs/operators';
 import { ThemeService } from '../../core/services/theme.service';
-import { TranslatePipe } from '../../core/i18n';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
 
@@ -19,7 +19,7 @@ import { LanguageSwitcherComponent } from '../../shared/components/language-swit
 @Component({
   selector: 'app-auth-layout',
   standalone: true,
-  imports: [RouterOutlet, RouterLink, BrandLogoComponent, LanguageSwitcherComponent, TranslatePipe],
+  imports: [RouterOutlet, RouterLink, BrandLogoComponent, LanguageSwitcherComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     .skip-link {
@@ -41,18 +41,21 @@ import { LanguageSwitcherComponent } from '../../shared/components/language-swit
     }
   `],
   template: `
-    <div class="min-h-screen flex flex-col justify-center items-center bg-[var(--surface-canvas)] dark:bg-slate-900 text-[var(--text-primary)] p-4 sm:p-6 transition-colors duration-200 relative">
-      <a href="#auth-main-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
+    <div
+      [attr.data-shell]="isAdminPortal() ? 'pms-ops' : 'marketplace'"
+      class="min-h-screen flex flex-col justify-center items-center bg-[var(--surface-canvas)] text-[var(--text-primary)] px-4 py-4 sm:px-6 sm:py-6 transition-colors duration-200 relative"
+    >
+      <a href="#auth-main-content" class="skip-link">Đến nội dung chính</a>
 
       <!-- Top Left Back-to-storefront Link -->
       <div class="absolute top-4 left-4 z-20">
         <a
           routerLink="/booking"
           data-testid="auth-back-home"
-          class="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-[var(--surface-card)] dark:bg-slate-800 border border-[var(--border-subtle)] dark:border-slate-700 text-xs sm:text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] shadow-xs transition-colors"
+          class="inline-flex items-center gap-1.5 min-h-11 px-3 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs sm:text-sm font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] shadow-xs transition-colors"
         >
-          <span aria-hidden="true">←</span>
-          <span>{{ 'header.backHome' | t }}</span>
+          <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
+          <span>Về trang chủ</span>
         </a>
       </div>
 
@@ -62,34 +65,49 @@ import { LanguageSwitcherComponent } from '../../shared/components/language-swit
         <button
           type="button"
           (click)="themeService.toggleTheme()"
-          class="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-card)] dark:bg-slate-800 hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] dark:border-slate-700 shadow-xs transition-all cursor-pointer"
-          [attr.aria-label]="(themeService.isDark() ? 'header.switchToLight' : 'header.switchToDark') | t"
-          [title]="(themeService.isDark() ? 'header.switchToLightTitle' : 'header.switchToDarkTitle') | t"
+          class="inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-xs transition-all cursor-pointer"
+          [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
+          [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
           data-testid="auth-theme-toggle-btn"
         >
-          <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
+          <i [class]="themeService.isDark() ? 'pi pi-sun text-[var(--status-warning-fg)] text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
         </button>
       </div>
       <div class="w-full pt-14 sm:pt-0" [class.max-w-md]="!wide()" [class.max-w-4xl]="wide()">
-        <!-- Logo & Brand Header (LuxeStay storefront identity, emerald primary) -->
-        <header class="text-center mb-6 flex flex-col items-center" data-testid="auth-brand">
-          <app-brand-logo size="lg" [showTagline]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
-          <p class="text-xs sm:text-sm text-[var(--text-muted)] dark:text-slate-400 mt-2 font-medium">{{ 'header.authBrandSubtitle' | t }}</p>
+        <!-- Logo & Brand Header -->
+        <header class="text-center mb-4 flex flex-col items-center" data-testid="auth-brand">
+          <app-brand-logo
+            size="lg"
+            [showTagline]="false"
+            [showCloudBadge]="isAdminPortal()"
+            [variant]="themeService.isDark() ? 'light' : 'dark'"
+          />
+          <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-1.5 font-medium text-balance">
+            {{ isAdminPortal() ? 'Hệ thống quản trị vận hành khách sạn & chuỗi lưu trú' : 'Đặt phòng khách sạn, nhà nghỉ & homestay trên LuxeStay' }}
+          </p>
         </header>
 
         <!-- Auth Card Container -->
         <main
           id="auth-main-content"
           tabindex="-1"
-          class="bg-[var(--surface-card)] dark:bg-slate-800 rounded-3xl shadow-xl shadow-slate-200/70 dark:shadow-slate-950/60 border border-[var(--border-subtle)] dark:border-slate-700 p-6 sm:p-8 focus:outline-none"
+          class="bg-[var(--surface-card)] rounded-3xl shadow-[var(--shadow-luxury)] border border-[var(--border-subtle)] focus:outline-none"
+          [class.p-5]="!wide()"
+          [class.sm:p-6]="!wide()"
+          [class.p-6]="wide()"
+          [class.sm:p-8]="wide()"
         >
           <router-outlet></router-outlet>
         </main>
 
         <!-- Footer -->
-        <footer class="text-center text-xs text-[var(--text-muted)] dark:text-slate-400 mt-6 space-y-1">
-          <p>&copy; 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</p>
-          <p class="text-xs text-[var(--text-muted)] dark:text-slate-400/80">{{ 'header.authFooterTrust' | t }}</p>
+        <footer class="text-center text-xs text-[var(--text-muted)] mt-4 space-y-1">
+          @if (isAdminPortal()) {
+            <p class="text-balance">&copy; 2026 LuxeStay Cloud. Bảo lưu mọi quyền.</p>
+          } @else {
+            <p class="text-balance">&copy; 2026 LuxeStay. Bảo lưu mọi quyền.</p>
+          }
+          <p class="text-xs text-[var(--text-muted)] text-balance">Bảo mật tài khoản &bull; Thanh toán an toàn &bull; Hỗ trợ 24/7</p>
         </footer>
       </div>
     </div>
@@ -97,22 +115,77 @@ import { LanguageSwitcherComponent } from '../../shared/components/language-swit
 })
 export class AuthLayoutComponent {
   readonly themeService = inject(ThemeService);
-  wide = signal(false);
+  readonly wide = signal(false);
+  readonly isAdminPortal = signal(false);
 
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly destroyRef = inject(DestroyRef);
 
   constructor() {
-    // Detect wide mode on navigation
+    const rootEl = this.document?.documentElement;
+    const bodyEl = this.document?.body;
+    const prevRootShell = rootEl?.getAttribute('data-shell') ?? null;
+    const prevBodyShell = bodyEl?.getAttribute('data-shell') ?? null;
+    let appliedShell: 'pms-ops' | 'marketplace' = 'marketplace';
+
     this.router.events.pipe(
       filter((e): e is NavigationEnd => e instanceof NavigationEnd),
       takeUntilDestroyed(this.destroyRef)
     ).subscribe((e) => {
-      this.wide.set(e.urlAfterRedirects.includes('/partner-register'));
+      this.syncPortalFromUrl(e.urlAfterRedirects || e.url);
     });
 
-    // Also check initial URL on first load
-    this.wide.set(this.router.url.includes('/partner-register'));
+    this.syncPortalFromUrl(this.router.url);
+
+    effect(() => {
+      const shell: 'pms-ops' | 'marketplace' = this.isAdminPortal() ? 'pms-ops' : 'marketplace';
+      appliedShell = shell;
+      rootEl?.setAttribute('data-shell', shell);
+      bodyEl?.setAttribute('data-shell', shell);
+    });
+
+    this.destroyRef.onDestroy(() => {
+      if (rootEl) {
+        if (prevRootShell !== null) {
+          rootEl.setAttribute('data-shell', prevRootShell);
+        } else if (rootEl.getAttribute('data-shell') === appliedShell) {
+          rootEl.removeAttribute('data-shell');
+        }
+      }
+      if (bodyEl) {
+        if (prevBodyShell !== null) {
+          bodyEl.setAttribute('data-shell', prevBodyShell);
+        } else if (bodyEl.getAttribute('data-shell') === appliedShell) {
+          bodyEl.removeAttribute('data-shell');
+        }
+      }
+    });
+  }
+
+  private syncPortalFromUrl(rawUrl: string): void {
+    const normalized = rawUrl || '/';
+    const cleanPath = normalized.split(/[?#]/)[0] || '/';
+    const isPartnerRegister = cleanPath.includes('/partner-register');
+    this.wide.set(isPartnerRegister);
+
+    let portalParam = '';
+    let returnUrlParam = '';
+    try {
+      const tree = this.router.parseUrl(normalized);
+      portalParam = String(tree.queryParams['portal'] ?? '').trim().toLowerCase();
+      returnUrlParam = String(tree.queryParams['returnUrl'] ?? '').trim();
+    } catch {
+      // Fallback safely when testing unparsed route stubs
+    }
+
+    if (isPartnerRegister) {
+      this.isAdminPortal.set(true);
+    } else if (returnUrlParam.startsWith('/booking')) {
+      this.isAdminPortal.set(false);
+    } else {
+      this.isAdminPortal.set(portalParam === 'admin');
+    }
   }
 }
 

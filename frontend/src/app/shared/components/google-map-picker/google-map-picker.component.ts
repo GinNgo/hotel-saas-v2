@@ -1,21 +1,29 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
   EventEmitter,
+  HostListener,
   Input,
   OnChanges,
   OnInit,
   Output,
   SimpleChanges,
   computed,
+  effect,
   inject,
-  signal
+  signal,
+  untracked
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { removeVietnameseAccents } from '../../../core/models/location.model';
 import { VIETNAM_34_PROVINCES } from '../../../core/data/vietnam-provinces.data';
+import { LocationService } from '../../../core/services/location.service';
+import { LoadingOverlayService } from '../../../core/services/loading-overlay.service';
 import { MapMarker, OsmTileMapComponent } from './osm-tile-map.component';
 
 export interface LocationPickerResult {
@@ -80,36 +88,51 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
   standalone: true,
   imports: [CommonModule, FormsModule, OsmTileMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host input::placeholder {
+        color: var(--text-muted);
+        opacity: 1;
+      }
+    `
+  ],
   template: `
     <div class="space-y-3">
       <!-- Search Input Bar with Google Maps Icon -->
       <div class="relative">
         <div class="relative flex items-center">
-          <span class="absolute left-3 text-red-500 flex items-center">
-            <i class="pi pi-map-marker text-base"></i>
+          <span class="absolute left-3 text-[var(--status-danger-fg)] flex items-center pointer-events-none">
+            <i class="pi pi-map-marker text-base" aria-hidden="true"></i>
           </span>
           <input
             #searchBox
             type="text"
+            role="combobox"
+            aria-label="Tìm địa chỉ hoặc dán tọa độ, link Google Maps"
+            aria-autocomplete="list"
+            [attr.aria-expanded]="suggestions().length > 0 && showSuggestions()"
+            [attr.aria-controls]="suggestions().length > 0 && showSuggestions() ? suggestionsListId : null"
             [ngModel]="searchQuery()"
             (ngModelChange)="onSearchQueryChange($event)"
             (keydown.enter)="onSearchEnter($event)"
+            (keydown.escape)="onSearchEscape($event)"
             [ngModelOptions]="{standalone: true}"
             placeholder="Tìm 34 tỉnh/khu du lịch, dán tọa độ (10.77, 106.69) hoặc link Google Maps..."
-            class="w-full pl-9 pr-24 py-2.5 text-xs sm:text-sm border border-slate-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 shadow-2xs transition-all"
+            class="w-full min-h-11 pl-9 pr-28 py-2.5 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 border border-[var(--border-strong)] rounded-xl bg-[var(--surface-card)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)] shadow-2xs transition-all"
           />
-          <div class="absolute right-2 flex items-center gap-1">
+          <div class="absolute right-1.5 flex items-center gap-1">
             @if (searchQuery()) {
               <button
                 type="button"
                 (click)="clearSearch()"
-                class="p-1 text-slate-400 hover:text-slate-600 rounded-full cursor-pointer"
+                class="min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-full cursor-pointer"
                 title="Xóa tìm kiếm"
+                aria-label="Xóa tìm kiếm"
               >
-                <i class="pi pi-times text-xs"></i>
+                <i class="pi pi-times text-xs" aria-hidden="true"></i>
               </button>
             }
-            <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+            <span class="text-xs font-bold px-2 py-1 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
               Maps
             </span>
           </div>
@@ -118,20 +141,24 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
         <!-- Autocomplete Suggestions Dropdown -->
         @if (suggestions().length > 0 && showSuggestions()) {
           <div
-            class="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden divide-y divide-slate-100 max-h-56 overflow-y-auto"
+            [id]="suggestionsListId"
+            role="listbox"
+            aria-label="Gợi ý địa điểm bản đồ"
+            class="absolute z-50 left-0 right-0 mt-1 bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-xl shadow-xl overflow-hidden divide-y divide-[var(--border-subtle)] max-h-56 overflow-y-auto"
           >
             @for (sug of suggestions(); track sug.name + '-' + sug.lat + '-' + sug.lng) {
               <button
                 type="button"
+                role="option"
                 (click)="applySuggestion(sug)"
-                class="w-full text-left p-2.5 text-xs hover:bg-indigo-50/70 transition-colors flex items-start gap-2.5 cursor-pointer"
+                class="w-full min-h-11 text-left p-2.5 text-xs hover:bg-[var(--surface-subtle)] transition-colors flex items-start gap-2.5 cursor-pointer"
               >
-                <i class="pi pi-map-marker text-rose-500 mt-0.5 shrink-0"></i>
+                <i class="pi pi-map-marker text-[var(--status-danger-fg)] mt-0.5 shrink-0 text-xs" aria-hidden="true"></i>
                 <div class="flex-1 min-w-0">
-                  <div class="font-semibold text-slate-800 truncate">{{ sug.name }}</div>
-                  <div class="text-[11px] text-slate-500 truncate">{{ sug.address }}</div>
+                  <div class="font-semibold text-[var(--text-primary)] truncate">{{ sug.name }}</div>
+                  <div class="text-xs text-[var(--text-secondary)] truncate">{{ sug.address }}</div>
                 </div>
-                <span class="text-[10px] px-1.5 py-0.5 bg-slate-100 text-slate-600 rounded shrink-0">
+                <span class="text-xs px-2 py-1 bg-[var(--surface-subtle)] text-[var(--text-secondary)] rounded-md shrink-0">
                   {{ sug.provinceName }}
                 </span>
               </button>
@@ -141,29 +168,31 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
       </div>
 
       <!-- Quick Location Presets & GPS Row -->
-      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+      <div data-testid="map-picker-presets-row" class="flex flex-wrap items-center gap-1.5 text-xs">
         <button
           type="button"
           (click)="useCurrentLocation()"
           [disabled]="locatingGps()"
-          class="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-60 flex items-center gap-1"
+          class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--status-success-bg)] hover:opacity-90 text-[var(--status-success-fg)] border border-[var(--status-success-border)] text-xs font-semibold shrink-0 transition-colors cursor-pointer disabled:opacity-60 inline-flex items-center gap-1.5 whitespace-nowrap"
         >
           @if (locatingGps()) {
-            <i class="pi pi-spin pi-spinner text-[10px]" aria-hidden="true"></i>
+            <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
             <span>Đang định vị...</span>
           } @else {
-            <i class="pi pi-map-marker text-[11px]" aria-hidden="true"></i>
+            <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
             <span>Vị trí hiện tại</span>
           }
         </button>
-        <span class="text-[11px] text-slate-400 shrink-0 font-medium flex items-center gap-1 ml-1">
-          <i class="pi pi-bolt text-amber-500 text-[10px]"></i> Gợi ý nhanh:
+        <span class="text-xs text-[var(--text-secondary)] shrink-0 font-medium inline-flex items-center gap-1 ml-1 whitespace-nowrap">
+          <i class="pi pi-bolt text-[var(--status-warning-fg)] text-xs" aria-hidden="true"></i>
+          <span>Gợi ý nhanh:</span>
         </span>
         @for (preset of presets; track preset.name) {
           <button
             type="button"
+            data-testid="map-picker-city-preset"
             (click)="selectPreset(preset)"
-            class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-700 text-[11px] font-medium shrink-0 transition-colors border border-slate-200/60 cursor-pointer"
+            class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-medium shrink-0 transition-colors border border-[var(--border-subtle)] cursor-pointer whitespace-nowrap"
           >
             {{ preset.name }}
           </button>
@@ -171,15 +200,15 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
       </div>
 
       @if (geoError()) {
-        <div role="alert" class="text-[11px] text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2">
-          <span>{{ geoError() }}</span>
+        <div role="alert" class="text-xs text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] rounded-lg pl-3 pr-1 py-1 flex items-center justify-between gap-2">
+          <span class="py-1">{{ geoError() }}</span>
           <button
             type="button"
             (click)="geoError.set(null)"
-            class="text-rose-500 hover:text-rose-700 cursor-pointer"
+            class="min-w-11 min-h-11 inline-flex items-center justify-center text-[var(--status-danger-fg)] hover:opacity-80 rounded-lg cursor-pointer shrink-0"
             aria-label="Đóng thông báo lỗi vị trí"
           >
-            <i class="pi pi-times text-[10px]"></i>
+            <i class="pi pi-times text-xs" aria-hidden="true"></i>
           </button>
         </div>
       }
@@ -187,7 +216,7 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
       <!-- Compact Numeric Coordinate Inputs -->
       <div class="grid grid-cols-2 gap-2.5">
         <div>
-          <label class="block text-[11px] font-semibold text-slate-600 mb-1" for="map-picker-lat">
+          <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="map-picker-lat">
             Vĩ độ (Lat)
           </label>
           <input
@@ -196,14 +225,15 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
             step="0.0001"
             min="-90"
             max="90"
-            [ngModel]="currentLat()"
+            placeholder="Chưa ghim"
+            [ngModel]="hasUserPinned() ? currentLat() : null"
             (ngModelChange)="onManualLatChange($event)"
             [ngModelOptions]="{standalone: true}"
-            class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full min-h-11 px-3 py-2 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 border border-[var(--border-strong)] rounded-lg bg-[var(--surface-card)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
           />
         </div>
         <div>
-          <label class="block text-[11px] font-semibold text-slate-600 mb-1" for="map-picker-lng">
+          <label class="block text-xs font-semibold text-[var(--text-secondary)] mb-1" for="map-picker-lng">
             Kinh độ (Lng)
           </label>
           <input
@@ -212,41 +242,65 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
             step="0.0001"
             min="-180"
             max="180"
-            [ngModel]="currentLng()"
+            placeholder="Chưa ghim"
+            [ngModel]="hasUserPinned() ? currentLng() : null"
             (ngModelChange)="onManualLngChange($event)"
             [ngModelOptions]="{standalone: true}"
-            class="w-full px-2.5 py-1.5 text-xs font-mono border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            class="w-full min-h-11 px-3 py-2 text-xs font-mono text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 border border-[var(--border-strong)] rounded-lg bg-[var(--surface-card)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
           />
         </div>
       </div>
 
-      <!-- Interactive Map Frame & Marker Container -->
+      <!-- Interactive Map Frame & Non-Overlapping Footer Info Bar -->
       <div
-        class="relative w-full h-52 sm:h-64 rounded-2xl border border-slate-200 bg-slate-100 overflow-hidden shadow-inner flex flex-col"
+        class="relative w-full rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] overflow-hidden shadow-inner flex flex-col"
       >
         <!-- Map Canvas: Real OpenStreetMap Tiles -->
-        <app-osm-tile-map
-          [markers]="pickerMarkers()"
-          [selectedId]="'picker'"
-          [singleZoom]="15"
-          ariaLabel="Bản đồ vị trí cơ sở lưu trú"
-        />
+        <div class="relative w-full h-72 sm:h-80">
+          <app-osm-tile-map
+            [markers]="pickerMarkers()"
+            [selectedId]="'picker'"
+            [singleZoom]="15"
+            [showDirectionsFallback]="false"
+            [interactivePin]="true"
+            [showCenterPin]="hasUserPinned()"
+            [offlineHint]="'Không tải được nền bản đồ — chạm chọn trên khung phác thảo hoặc dán link Google Maps'"
+            (mapClick)="onMapCanvasClick($event)"
+            ariaLabel="Bản đồ vị trí cơ sở lưu trú"
+          />
+        </div>
 
-        <!-- Map Info Overlay Bar -->
+        <!-- Map Info Footer Bar (non-overlapping below canvas & offline strip) -->
         <div
-          class="absolute bottom-2 left-2 right-2 z-30 bg-white/95 backdrop-blur-md rounded-xl p-2.5 border border-slate-200 shadow-md flex items-center justify-between gap-2 text-xs"
+          data-testid="map-picker-info-bar"
+          class="w-full bg-[var(--surface-card)] p-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs"
         >
-          <div class="flex items-center gap-2 truncate min-w-0 flex-1">
-            <div class="w-6 h-6 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
-              <i class="pi pi-map-marker text-xs"></i>
+          <div class="flex items-start sm:items-center gap-2 min-w-0 flex-1 basis-48">
+            <div class="w-7 h-7 rounded-lg bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] flex items-center justify-center shrink-0 mt-0.5 sm:mt-0">
+              <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
             </div>
-            <div class="truncate min-w-0">
-              <div class="font-bold text-slate-800 truncate text-[11px] sm:text-xs">
-                {{ currentAddress() || 'Đã ghim vị trí trên Google Maps' }}
+            <div class="flex flex-col gap-0.5 min-w-0 flex-1">
+              <div
+                data-testid="map-picker-status-text"
+                class="font-bold text-[var(--text-primary)] leading-snug text-pretty break-words max-w-full text-xs"
+              >
+                {{ statusDisplayText() }}
               </div>
-              <div class="text-[10px] text-slate-500 font-mono">
-                GPS: {{ currentLat().toFixed(4) }}, {{ currentLng().toFixed(4) }}
-              </div>
+              @if (hasUserPinned()) {
+                <div
+                  data-testid="map-picker-gps-readout"
+                  class="text-xs text-[var(--text-secondary)] font-mono break-words truncate max-w-full"
+                >
+                  GPS: {{ currentLat().toFixed(4) }}, {{ currentLng().toFixed(4) }}
+                </div>
+              } @else {
+                <div
+                  data-testid="map-picker-unpinned-hint"
+                  class="text-xs text-[var(--text-muted)] truncate max-w-full"
+                >
+                  {{ unpinnedFooterHint() }}
+                </div>
+              }
             </div>
           </div>
 
@@ -255,11 +309,12 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
               [href]="externalGoogleMapsUrl()"
               target="_blank"
               rel="noopener noreferrer"
-              class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded-lg text-[11px] font-semibold flex items-center gap-1 transition-colors"
+              class="min-h-11 px-3 py-1.5 bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
               title="Mở toàn màn hình trong Google Maps"
             >
-              <i class="pi pi-external-link text-[10px]"></i>
+              <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
               <span class="hidden sm:inline">Xem Google Maps</span>
+              <span class="sm:hidden">Mở Maps</span>
             </a>
           </div>
         </div>
@@ -268,61 +323,93 @@ const PROVINCE_COORDINATES: Readonly<Record<string, { lat: number; lng: number }
   `
 })
 export class GoogleMapPickerComponent implements OnInit, OnChanges {
+  private static nextPickerId = 0;
+  private static readonly DEFAULT_VIEW_CENTER = { lat: 10.7769, lng: 106.7009 } as const;
+  readonly suggestionsListId = `map-picker-suggestions-${++GoogleMapPickerComponent.nextPickerId}`;
+
   @Input() initialAddress = '';
-  @Input() initialLat = 10.7769; // TP. Hồ Chí Minh
-  @Input() initialLng = 106.7009;
+  @Input() initialLat?: number | null;
+  @Input() initialLng?: number | null;
+  @Input() focusProvinceName?: string | null;
 
   @Output() locationSelected = new EventEmitter<LocationPickerResult>();
 
+  readonly viewCenter = signal<{ lat: number; lng: number }>({
+    lat: GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lat,
+    lng: GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lng,
+  });
   readonly currentLat = signal(10.7769);
   readonly currentLng = signal(106.7009);
   readonly currentAddress = signal('');
+  readonly hasUserPinned = signal(false);
+  readonly focusedProvinceLabel = signal<string | null>(null);
   readonly searchQuery = signal('');
   readonly showSuggestions = signal(false);
   readonly suggestions = signal<PopularLocationPreset[]>([]);
   readonly locatingGps = signal(false);
   readonly geoError = signal<string | null>(null);
 
+  readonly statusDisplayText = computed<string>(() => {
+    if (!this.hasUserPinned()) {
+      return 'Chạm lên bản đồ, dán link Google Maps hoặc tìm địa chỉ để ghim tọa độ';
+    }
+    const addr = this.currentAddress().trim();
+    return addr ? `Đã ghim tọa độ vị trí cơ sở · ${addr}` : 'Đã ghim tọa độ vị trí cơ sở';
+  });
+
+  readonly unpinnedFooterHint = computed<string>(() => {
+    const prov = this.focusedProvinceLabel();
+    return prov ? `Chưa ghim tọa độ · Khung nhìn: ${prov}` : 'Chưa ghim tọa độ GPS';
+  });
+
   readonly presets: PopularLocationPreset[] = [
     {
-      name: 'TP. Hồ Chí Minh (Bến Thành)',
+      name: 'TP.HCM',
       provinceName: 'Thành phố Hồ Chí Minh',
       provinceCode: '79',
       address: 'Đường Lê Lợi, Phường Bến Thành, TP. Hồ Chí Minh',
       lat: 10.7725,
-      lng: 106.6980
+      lng: 106.6980,
+      keywords: 'TP. Hồ Chí Minh Sài Gòn Bến Thành'
     },
     {
-      name: 'Hà Nội (Hồ Gươm)',
+      name: 'Hà Nội',
       provinceName: 'Thành phố Hà Nội',
       provinceCode: '01',
       address: 'Phố Đinh Tiên Hoàng, Phường Hoàn Kiếm, Hà Nội',
       lat: 21.0285,
-      lng: 105.8542
+      lng: 105.8542,
+      keywords: 'Hà Nội Hồ Gươm Hoàn Kiếm'
     },
     {
-      name: 'Đà Nẵng (Biển Mỹ Khê)',
+      name: 'Đà Nẵng',
       provinceName: 'Thành phố Đà Nẵng',
       provinceCode: '48',
       address: 'Đường Võ Nguyên Giáp, Phường An Hải, Đà Nẵng',
       lat: 16.0601,
-      lng: 108.2464
+      lng: 108.2464,
+      keywords: 'Đà Nẵng Biển Mỹ Khê'
     },
     {
-      name: 'Đà Lạt (Hồ Xuân Hương)',
+      name: 'Đà Lạt',
       provinceName: 'Tỉnh Lâm Đồng',
       provinceCode: '68',
       address: 'Đường Trần Quốc Toản, Phường Xuân Hương - Đà Lạt, Lâm Đồng',
       lat: 11.9404,
-      lng: 108.4452
-    },
+      lng: 108.4452,
+      keywords: 'Đà Lạt Hồ Xuân Hương Lâm Đồng'
+    }
+  ];
+
+  private readonly additionalSearchLandmarks: PopularLocationPreset[] = [
     {
       name: 'Nha Trang (Đường Trần Phú)',
       provinceName: 'Tỉnh Khánh Hòa',
       provinceCode: '56',
       address: 'Đường Trần Phú, Phường Nha Trang, Khánh Hòa',
       lat: 12.2388,
-      lng: 109.1967
+      lng: 109.1967,
+      keywords: 'Nha Trang Trần Phú Khánh Hòa'
     },
     {
       name: 'Vũng Tàu (Bãi Sau)',
@@ -330,7 +417,8 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
       provinceCode: '79',
       address: 'Đường Thùy Vân, Phường Vũng Tàu, TP. Hồ Chí Minh',
       lat: 10.3347,
-      lng: 107.0898
+      lng: 107.0898,
+      keywords: 'Vũng Tàu Bãi Sau Thùy Vân'
     },
     {
       name: 'Phú Quốc (Bãi Trường)',
@@ -338,12 +426,14 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
       provinceCode: '91',
       address: 'Đường Trần Hưng Đạo, Đặc khu Phú Quốc, Tỉnh An Giang',
       lat: 10.1698,
-      lng: 103.9930
+      lng: 103.9930,
+      keywords: 'Phú Quốc Bãi Trường An Giang'
     }
   ];
 
   readonly searchableCatalog: PopularLocationPreset[] = [
     ...this.presets,
+    ...this.additionalSearchLandmarks,
     ...VIETNAM_34_PROVINCES.map((prov): PopularLocationPreset => {
       const coords = PROVINCE_COORDINATES[prov.id] ?? { lat: 10.7769, lng: 106.7009 };
       const label =
@@ -363,18 +453,48 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
   ];
 
   private readonly sanitizer = inject(DomSanitizer);
+  private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly locationService = inject(LocationService, { optional: true });
+  private readonly loadingOverlay = inject(LoadingOverlayService, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+
+  constructor() {
+    effect(() => {
+      const tasks = this.loadingOverlay?.tasks() ?? [];
+      for (const task of tasks) {
+        if (task.url?.toLowerCase().includes('/locations/')) {
+          untracked(() => this.loadingOverlay?.end(task.id));
+        }
+      }
+    });
+  }
+
+  @HostListener('document:mousedown', ['$event'])
+  onDocumentMouseDown(event: MouseEvent): void {
+    if (this.showSuggestions() && !this.elementRef.nativeElement.contains(event.target as Node)) {
+      this.showSuggestions.set(false);
+    }
+  }
 
   ngOnInit(): void {
-    this.syncInitialCoords();
+    this.syncInitialCoords(true);
     if (this.initialAddress) {
       this.currentAddress.set(this.initialAddress);
       this.searchQuery.set(this.initialAddress);
+    }
+    if (!this.hasUserPinned() && this.focusProvinceName) {
+      this.panViewToProvince(this.focusProvinceName);
     }
   }
 
   ngOnChanges(changes: SimpleChanges): void {
     if (changes['initialLat'] || changes['initialLng']) {
-      this.syncInitialCoords();
+      const isFirst =
+        (changes['initialLat']?.firstChange ?? true) && (changes['initialLng']?.firstChange ?? true);
+      this.syncInitialCoords(isFirst);
+    }
+    if (changes['focusProvinceName'] && !this.hasUserPinned()) {
+      this.panViewToProvince(this.focusProvinceName);
     }
     if (changes['initialAddress'] && this.initialAddress !== this.currentAddress()) {
       const addr = this.initialAddress ?? '';
@@ -386,22 +506,28 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
   }
 
   readonly pickerMarkers = computed<MapMarker[]>(() => {
-    const lat = this.currentLat();
-    const lng = this.currentLng();
+    const pinned = this.hasUserPinned();
+    const center = this.viewCenter();
+    const lat = pinned ? this.currentLat() : center.lat;
+    const lng = pinned ? this.currentLng() : center.lng;
     const addr = this.currentAddress() || `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
     return [{ id: 'picker', lat, lng, label: `${lat.toFixed(4)}, ${lng.toFixed(4)}`, title: addr }];
   });
 
   readonly mapEmbedUrl = computed<SafeResourceUrl>(() => {
-    const lat = this.currentLat();
-    const lng = this.currentLng();
+    const pinned = this.hasUserPinned();
+    const center = this.viewCenter();
+    const lat = pinned ? this.currentLat() : center.lat;
+    const lng = pinned ? this.currentLng() : center.lng;
     const url = `https://maps.google.com/maps?q=${lat},${lng}&hl=vi&z=15&output=embed`;
     return this.sanitizer.bypassSecurityTrustResourceUrl(url);
   });
 
   readonly externalGoogleMapsUrl = computed(() => {
-    const lat = this.currentLat();
-    const lng = this.currentLng();
+    const pinned = this.hasUserPinned();
+    const center = this.viewCenter();
+    const lat = pinned ? this.currentLat() : center.lat;
+    const lng = pinned ? this.currentLng() : center.lng;
     return `https://www.google.com/maps/search/?api=1&query=${lat},${lng}`;
   });
 
@@ -456,6 +582,14 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
     }
   }
 
+  onSearchEscape(event: Event): void {
+    if (this.showSuggestions()) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.showSuggestions.set(false);
+    }
+  }
+
   applySuggestion(item: PopularLocationPreset): void {
     this.selectPreset(item);
     this.showSuggestions.set(false);
@@ -463,6 +597,8 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
 
   selectPreset(preset: PopularLocationPreset): void {
     this.geoError.set(null);
+    this.hasUserPinned.set(true);
+    this.viewCenter.set({ lat: preset.lat, lng: preset.lng });
     this.currentLat.set(preset.lat);
     this.currentLng.set(preset.lng);
     this.currentAddress.set(preset.address);
@@ -479,16 +615,28 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
     });
   }
 
-  onManualLatChange(value: number | string): void {
-    const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value));
-    if (!this.isValidCoord(parsed, this.currentLng())) return;
-    this.updateCoordinates(parsed, this.currentLng());
+  onMapCanvasClick(coords: { lat: number; lng: number }): void {
+    const lat = Number(coords.lat.toFixed(6));
+    const lng = Number(coords.lng.toFixed(6));
+    if (!this.isValidCoord(lat, lng)) return;
+    this.showSuggestions.set(false);
+    this.updateCoordinates(lat, lng, true);
   }
 
-  onManualLngChange(value: number | string): void {
+  onManualLatChange(value: number | string | null): void {
+    if (value === null || value === '') return;
     const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value));
-    if (!this.isValidCoord(this.currentLat(), parsed)) return;
-    this.updateCoordinates(this.currentLat(), parsed);
+    const fallbackLng = this.hasUserPinned() ? this.currentLng() : this.viewCenter().lng;
+    if (!this.isValidCoord(parsed, fallbackLng)) return;
+    this.updateCoordinates(parsed, fallbackLng);
+  }
+
+  onManualLngChange(value: number | string | null): void {
+    if (value === null || value === '') return;
+    const parsed = typeof value === 'number' ? value : Number.parseFloat(String(value));
+    const fallbackLat = this.hasUserPinned() ? this.currentLat() : this.viewCenter().lat;
+    if (!this.isValidCoord(fallbackLat, parsed)) return;
+    this.updateCoordinates(fallbackLat, parsed);
   }
 
   useCurrentLocation(): void {
@@ -508,7 +656,7 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
         this.geoError.set('Tọa độ GPS trả về không hợp lệ.');
         return;
       }
-      this.updateCoordinates(lat, lng);
+      this.updateCoordinates(lat, lng, true);
     };
 
     const handleFinalError = (err: GeolocationPositionError): void => {
@@ -558,28 +706,117 @@ export class GoogleMapPickerComponent implements OnInit, OnChanges {
         (p.keywords ? removeVietnameseAccents(p.keywords).split(' ').some(k => k.length > 2 && norm.includes(k)) : false)
     );
     if (match) {
+      this.viewCenter.set({ lat: match.lat, lng: match.lng });
       this.currentLat.set(match.lat);
       this.currentLng.set(match.lng);
     }
   }
 
-  private updateCoordinates(lat: number, lng: number): void {
+  private updateCoordinates(lat: number, lng: number, shouldReverseGeocode = false): void {
     this.geoError.set(null);
+    this.hasUserPinned.set(true);
+    this.viewCenter.set({ lat, lng });
     this.currentLat.set(lat);
     this.currentLng.set(lng);
-    const addr = this.currentAddress().trim() || `Vị trí GPS (${lat.toFixed(4)}, ${lng.toFixed(4)})`;
-    this.currentAddress.set(addr);
+
+    const existingAddress = this.currentAddress().trim();
+    const nearestProvince = this.findNearestProvince(lat, lng);
+
     this.locationSelected.emit({
-      address: addr,
+      address: existingAddress,
       latitude: lat,
-      longitude: lng
+      longitude: lng,
+      provinceCode: nearestProvince?.code,
+      provinceName: nearestProvince?.name
     });
+
+    if (shouldReverseGeocode && this.locationService?.reverseGeocode) {
+      this.locationService
+        .reverseGeocode(lat, lng)
+        .pipe(takeUntilDestroyed(this.destroyRef))
+        .subscribe((info) => {
+          if (this.currentLat() !== lat || this.currentLng() !== lng || !info) {
+            return;
+          }
+          const resolvedAddress = existingAddress || info.displayLabel?.trim() || '';
+          if (resolvedAddress && !existingAddress) {
+            this.currentAddress.set(resolvedAddress);
+          }
+          this.locationSelected.emit({
+            address: resolvedAddress,
+            latitude: lat,
+            longitude: lng,
+            provinceCode: info.provinceCode || nearestProvince?.code,
+            provinceName: info.provinceName || nearestProvince?.name
+          });
+        });
+    }
   }
 
-  private syncInitialCoords(): void {
-    if (this.isValidCoord(this.initialLat, this.initialLng)) {
-      this.currentLat.set(this.initialLat);
-      this.currentLng.set(this.initialLng);
+  private findNearestProvince(lat: number, lng: number): { code: string; name: string } | null {
+    let best: { code: string; name: string; dist: number } | null = null;
+    for (const prov of VIETNAM_34_PROVINCES) {
+      const coords = PROVINCE_COORDINATES[prov.id];
+      if (!coords) continue;
+      const dist = Math.hypot(lat - coords.lat, lng - coords.lng);
+      if (dist <= 0.45 && (!best || dist < best.dist)) {
+        best = { code: prov.code, name: prov.name, dist };
+      }
+    }
+    return best ? { code: best.code, name: best.name } : null;
+  }
+
+  private panViewToProvince(provinceName?: string | null): void {
+    const trimmed = (provinceName ?? '').trim();
+    if (!trimmed) {
+      this.focusedProvinceLabel.set(null);
+      return;
+    }
+    const normInput = removeVietnameseAccents(trimmed);
+    const matchedProvince =
+      VIETNAM_34_PROVINCES.find(
+        (p) =>
+          removeVietnameseAccents(p.name) === normInput ||
+          removeVietnameseAccents(p.shortName) === normInput
+      ) ??
+      VIETNAM_34_PROVINCES.find(
+        (p) =>
+          normInput.includes(removeVietnameseAccents(p.shortName)) ||
+          removeVietnameseAccents(p.name).includes(normInput)
+      );
+    if (!matchedProvince) return;
+    const coords = PROVINCE_COORDINATES[matchedProvince.id];
+    if (!coords) return;
+    this.focusedProvinceLabel.set(matchedProvince.shortName);
+    this.viewCenter.set({ lat: coords.lat, lng: coords.lng });
+    if (!this.hasUserPinned()) {
+      this.currentLat.set(coords.lat);
+      this.currentLng.set(coords.lng);
+    }
+  }
+
+  private syncInitialCoords(isFirstChange: boolean): void {
+    const lat = this.initialLat;
+    const lng = this.initialLng;
+    if (typeof lat === 'number' && typeof lng === 'number' && this.isValidCoord(lat, lng)) {
+      this.viewCenter.set({ lat, lng });
+      this.currentLat.set(lat);
+      this.currentLng.set(lng);
+      const isDefaultFallback =
+        lat === GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lat &&
+        lng === GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lng;
+      if (!isFirstChange || !isDefaultFallback) {
+        this.hasUserPinned.set(true);
+      }
+      return;
+    }
+    if (isFirstChange && !this.hasUserPinned()) {
+      this.viewCenter.set({
+        lat: GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lat,
+        lng: GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lng,
+      });
+      this.currentLat.set(GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lat);
+      this.currentLng.set(GoogleMapPickerComponent.DEFAULT_VIEW_CENTER.lng);
     }
   }
 

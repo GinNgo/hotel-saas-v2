@@ -91,7 +91,11 @@ describe('AiConciergeChatComponent', () => {
       imports: [AiConciergeChatComponent],
       providers: [
         provideRouter([
+          { path: 'booking', component: BookingRouteStub },
+          { path: 'booking/explore', component: BookingRouteStub },
           { path: 'booking/properties/:slug', component: BookingRouteStub },
+          { path: 'booking/lookup', component: BookingRouteStub },
+          { path: 'booking/status/:token', component: BookingRouteStub },
           { path: 'booking/hold', component: BookingRouteStub },
         ]),
         { provide: AiService, useValue: { sendChatMessage } },
@@ -184,7 +188,7 @@ describe('AiConciergeChatComponent', () => {
 
     const hold = getElement<HTMLAnchorElement>('article a[href^="/booking/hold"]');
     const params = TestBed.inject(Router).parseUrl(hold.getAttribute('href') ?? '').queryParams;
-    expect(params).toEqual({ ...bookingParams, propertySlug: room.propertySlug, checkOutDate: '2099-12-25', guests: '2' });
+    expect(params).toEqual({ ...bookingParams, rentalType: 'Daily', propertySlug: room.propertySlug, checkOutDate: '2099-12-25', guests: '2' });
     const card = getElement('article');
     expect(card.querySelector('img')).toBeNull();
     expect(card.querySelector('.pi-image')).not.toBeNull();
@@ -249,7 +253,7 @@ describe('AiConciergeChatComponent', () => {
     expect(document.activeElement).toBe(getElement('button[aria-haspopup="dialog"]'));
   });
 
-  it('renders a compact 48x48 round LuxeStay FAB below 2xl with a single-line label only from 2xl', async () => {
+  it('renders an Indochine Jade FAB pill with inline SVG and label from xl', async () => {
     getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -259,19 +263,155 @@ describe('AiConciergeChatComponent', () => {
     expect(fab.className).toContain('w-12');
     expect(fab.className).toContain('h-12');
     expect(fab.className).toContain('rounded-full');
-    expect(fab.className).toContain('2xl:w-auto');
-    expect(fab.className).not.toContain('lg:w-auto');
+    expect(fab.className).toContain('xl:w-auto');
+    expect(fab.className).toContain('xl:h-auto');
+    expect(fab.className).toContain('xl:px-3.5');
+    expect(fab.className).toContain('xl:py-2.5');
+    expect(fab.className).toContain('bg-[var(--brand-primary)]');
+    expect(fab.className).toContain('text-[var(--brand-primary-fg)]');
+    expect(fab.className).not.toContain('bg-slate-900');
+    expect(fab.querySelector('svg')).not.toBeNull();
+    expect(fab.querySelector('i.pi')).toBeNull();
 
     const label = getElement('[data-testid="ai-fab-label"]');
-    expect(label.className).toContain('hidden 2xl:inline');
+    expect(label.className).toContain('hidden xl:inline');
     expect(label.className).toContain('whitespace-nowrap');
-    expect(label.textContent?.trim()).toBe('Trợ lý AI LuxeStay');
+    expect(label.textContent?.trim()).toBe('Trợ lý AI');
     expect(root.textContent).not.toContain('Hotel SaaS');
 
     // The fixed anchor lets taps fall through around the FAB and uses the safe-area offset class.
     const anchor = getElement('[data-testid="ai-fab-container"]');
     expect(anchor.className).toContain('ai-fab-anchor');
     expect(anchor.className).toContain('pointer-events-none');
+    expect(anchor.className).toContain('z-30');
+    expect(anchor.className).not.toContain('z-50');
     expect(fab.className).toContain('pointer-events-auto');
+
+    fab.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(anchor.className).toContain('bottom-3');
+    expect(anchor.className).toContain('right-3');
+    expect(anchor.className).toContain('sm:bottom-3');
+    expect(anchor.className).toContain('sm:right-6');
+    expect(anchor.className).toContain('z-50');
+  });
+
+  it('hides the closed AI FAB only below lg on /booking/explore while preserving open chat access across routes', async () => {
+    getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const router = TestBed.inject(Router);
+    for (const url of ['/booking', '/booking/properties/luxestay-da-lat', '/booking/lookup', '/booking/status/tok-123']) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const fab = getElement('[data-testid="ai-fab"]');
+      expect(fab.className).toContain('flex');
+      expect(fab.className).not.toContain('hidden');
+    }
+
+    await router.navigateByUrl('/booking/explore?rentalType=Daily');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const exploreFab = getElement('[data-testid="ai-fab"]');
+    expect(exploreFab.className).toContain('hidden');
+    expect(exploreFab.className).toContain('lg:flex');
+
+    exploreFab.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(root.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it('supports docked header mode (showFloatingTrigger=false) with bottom-right dialog anchor and focus restoration to external trigger (F10)', async () => {
+    getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentRef.setInput('showFloatingTrigger', false);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(root.querySelector('[data-testid="ai-fab"]')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-fab-container"]')).toBeNull();
+
+    const externalBtn = document.createElement('button');
+    externalBtn.type = 'button';
+    externalBtn.textContent = 'Trợ lý AI';
+    document.body.appendChild(externalBtn);
+
+    fixture.componentInstance.toggle(externalBtn);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const anchor = getElement('[data-testid="ai-fab-container"]');
+    expect(anchor.className).toContain('bottom-3');
+    expect(anchor.className).toContain('right-3');
+    expect(anchor.className).toContain('sm:bottom-3');
+    expect(anchor.className).toContain('sm:right-6');
+    expect(anchor.className).toContain('z-50');
+    expect(anchor.className).not.toContain('top-20');
+    const dialog = getElement('[role="dialog"]');
+    expect(dialog.className).toContain('max-w-[calc(100vw-1.5rem)]');
+    expect(dialog.className).toContain('sm:w-[400px]');
+
+    fixture.componentInstance.toggle(externalBtn);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(externalBtn);
+    externalBtn.remove();
+  });
+
+  it('renders single-line unclipped mobile input, wrapped unclipped quick-prompt chips, zero-FOUT inline SVGs, concise subtitle, and >=12px tabular timestamps (F9, F10, F17)', () => {
+    const header = getElement('[data-testid="ai-chat-header"]');
+    expect(header.className).toContain('bg-[var(--brand-primary)]');
+    expect(header.className).toContain('text-[var(--brand-primary-fg)]');
+    expect(header.className).not.toContain('from-teal-800');
+    expect(header.className).not.toContain('to-slate-900');
+    expect(header.textContent).toContain('Tư vấn phòng & điểm lân cận');
+    expect(header.querySelectorAll('svg').length).toBe(3);
+    expect(header.querySelector('i.pi')).toBeNull();
+
+    const input = getElement<HTMLTextAreaElement>('textarea');
+    expect(input.getAttribute('placeholder')).toBe('Nhập yêu cầu tìm phòng...');
+    expect(input.className).toContain('overflow-y-hidden');
+
+    const sendBtn = getElement<HTMLButtonElement>('button[aria-label="Gửi tin nhắn"]');
+    expect(sendBtn.querySelector('svg')).not.toBeNull();
+    expect(sendBtn.querySelector('i.pi')).toBeNull();
+
+    const promptsBar = getElement('[data-testid="ai-quick-prompts"]');
+    expect(promptsBar.className).toContain('flex-wrap');
+    expect(promptsBar.className).toContain('gap-1.5');
+    expect(promptsBar.className).not.toContain('flex-nowrap');
+    expect(promptsBar.className).not.toContain('overflow-x-auto');
+    expect(promptsBar.querySelector('svg')).not.toBeNull();
+    expect(promptsBar.querySelector('i.pi')).toBeNull();
+    expect(root.querySelector('[data-testid="ai-quick-prompts-fade"]')).toBeNull();
+
+    // Cognitive Load <= 4: 1 GPS button + 3 top quick prompt pills = 4 total buttons max
+    const allStripButtons = Array.from(promptsBar.querySelectorAll('button'));
+    expect(allStripButtons.length).toBeLessThanOrEqual(4);
+    const promptButtons = allStripButtons.slice(1);
+    expect(promptButtons.length).toBe(3);
+    expect(promptButtons.map((b) => b.textContent?.trim())).toEqual([
+      'Đà Lạt dưới 1 triệu',
+      'Đà Nẵng gần biển',
+      'Phòng theo giờ TP.HCM',
+    ]);
+
+    const timestamp = getElement('[data-testid="ai-msg-timestamp"]');
+    expect(timestamp.className).toContain('text-xs');
+    expect(timestamp.className).toContain('tabular-nums');
+    expect(timestamp.className).not.toContain('text-[9px]');
+    expect(root.innerHTML).not.toMatch(/\bindigo-|\bemerald-/);
+
+    sendChatMessage.mockReturnValue(of(reply));
+    submitMessage('Tìm phòng Đà Lạt');
+    expect(root.querySelector('[data-testid="ai-quick-prompts"]')).toBeNull();
   });
 });

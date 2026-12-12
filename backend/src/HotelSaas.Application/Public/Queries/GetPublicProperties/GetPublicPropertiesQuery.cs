@@ -221,22 +221,23 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .ToList();
         }
 
+        var syntheticPropertyIds = new HashSet<Guid>();
         rawProperties = rawProperties
             .Where(p =>
             {
-                if (hasTenantFilter && MatchesTenantProperty(p))
-                {
-                    return true;
-                }
+                bool isSynthetic = PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email) ||
+                    (tenantsAvailable &&
+                     activeTenants.TryGetValue(p.TenantId, out var ownerTenant) &&
+                     PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(ownerTenant.Slug, ownerTenant.Name, ownerTenant.Email));
 
-                if (PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(p.Slug, p.Name, p.Email))
+                if (isSynthetic)
                 {
-                    return false;
-                }
+                    if (hasTenantFilter && MatchesTenantProperty(p))
+                    {
+                        syntheticPropertyIds.Add(p.Id);
+                        return true;
+                    }
 
-                if (tenantsAvailable && activeTenants.TryGetValue(p.TenantId, out var ownerTenant) &&
-                    PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(ownerTenant.Slug, ownerTenant.Name, ownerTenant.Email))
-                {
                     return false;
                 }
 
@@ -395,7 +396,8 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         bool MatchesPropertyTypeDto(PublicPropertyDto d) =>
             !hasPropertyTypeFilter || allowedTypes!.Contains(d.PropertyType);
 
-        static bool IsNonSyntheticDto(PublicPropertyDto d) =>
+        bool IsNonSyntheticDto(PublicPropertyDto d) =>
+            !syntheticPropertyIds.Contains(d.Id) &&
             !PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(d.Slug, d.Name) &&
             !PublicPropertyMappingHelper.IsSyntheticLoadTestFixture(d.TenantSlug, d.TenantBrandName);
 
@@ -420,26 +422,26 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         if (isPaged)
         {
             var totalCount = matched.Count;
-            var propertyTypesSource = hasPropertyTypeFilter
+            var baseMatchedAllDtos = useDisjunctiveFacetPool
                 ? ApplyProximityAndSearch(
-                    allDtos.Where(MatchesTenantDto).ToList(),
+                    allDtos,
                     request,
                     targetLandmark,
                     effectiveZoneSlug,
                     refLat,
                     refLon,
-                    markExpandedSuggestions: false)
-                : matched;
+                    markExpandedSuggestions: false,
+                    enableSmartFallback: false)
+                : Array.Empty<PublicPropertyDto>();
+
+            var propertyTypesSource = hasPropertyTypeFilter
+                ? baseMatchedAllDtos.Where(MatchesTenantDto).UnionBy(matched, d => d.Id).ToList()
+                : matched.ToList();
 
             var tenantBrandsSource = hasTenantFilter
-                ? ApplyProximityAndSearch(
-                    allDtos.Where(d => MatchesPropertyTypeDto(d) && IsNonSyntheticDto(d)).ToList(),
-                    request,
-                    targetLandmark,
-                    effectiveZoneSlug,
-                    refLat,
-                    refLon,
-                    markExpandedSuggestions: false)
+                ? baseMatchedAllDtos.Where(d => MatchesPropertyTypeDto(d) && IsNonSyntheticDto(d))
+                    .UnionBy(matched.Where(IsNonSyntheticDto), d => d.Id)
+                    .ToList()
                 : matched.Where(IsNonSyntheticDto).ToList();
 
             var facets = BuildFacets(propertyTypesSource, tenantBrandsSource);
@@ -460,7 +462,8 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         string? effectiveZoneSlug,
         double? refLat,
         double? refLon,
-        bool markExpandedSuggestions)
+        bool markExpandedSuggestions,
+        bool enableSmartFallback = true)
     {
         // 4. Proximity distance constraint and Smart Radius Fallback
         double? maxAllowedMeters = request.MaxDistanceMeters;
@@ -485,7 +488,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             // Smart Radius Fallback: If narrow radius returns fewer than 2 properties,
             // only include expanded suggestions within a realistic local radius (max 50km)
             // or same province/city, NEVER far away cities like Da Lat (300km) when user is in HCM!
-            if (directMatches.Count < 2)
+            if (enableSmartFallback && directMatches.Count < 2)
             {
                 const double maxFallbackRadiusMeters = 50000.0; // 50km metropolitan limit
                 var fallbackCandidates = allDtos
@@ -526,7 +529,8 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
         // Pure-GPS nationwide safety net: if a GPS user is >50km from all properties,
         // return the 6 closest active properties as expanded suggestions instead of an empty list.
-        if (resultList.Count == 0 &&
+        if (enableSmartFallback &&
+            resultList.Count == 0 &&
             request.UserLatitude.HasValue &&
             request.UserLongitude.HasValue &&
             targetLandmark == null)

@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { JSDOM } from 'jsdom';
@@ -9,6 +10,9 @@ import { FirebaseAuthService } from '../../../core/services/firebase-auth.servic
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoginResponse } from '../../../core/models/auth.model';
+import { environment } from '../../../../environments/environment';
+
+type EnvWithQuickFill = typeof environment & { enableDevQuickFill?: boolean };
 
 if (typeof document === 'undefined') {
   const browser = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -31,8 +35,12 @@ describe('PhoneOtpModalComponent', () => {
     error: vi.fn(),
     info: vi.fn()
   };
+  const envFlags = environment as EnvWithQuickFill;
+  let originalQuickFillFlag: boolean | undefined;
 
   beforeEach(() => {
+    originalQuickFillFlag = envFlags.enableDevQuickFill;
+    delete envFlags.enableDevQuickFill;
     vi.clearAllMocks();
     TestBed.configureTestingModule({
       imports: [PhoneOtpModalComponent],
@@ -59,9 +67,16 @@ describe('PhoneOtpModalComponent', () => {
     });
   });
 
-  afterEach(() => TestBed.resetTestingModule());
+  afterEach(() => {
+    if (originalQuickFillFlag === undefined) {
+      delete envFlags.enableDevQuickFill;
+    } else {
+      envFlags.enableDevQuickFill = originalQuickFillFlag;
+    }
+    TestBed.resetTestingModule();
+  });
 
-  it('renders dialog accessibility attributes and close button aria-label', () => {
+  it('renders dialog semantics, explicit label/input pairs, 44px targets, semantic tokens, and zero developer jargon (F3)', () => {
     const fixture = TestBed.createComponent(PhoneOtpModalComponent);
     fixture.componentInstance.visible = true;
     fixture.detectChanges();
@@ -70,12 +85,63 @@ describe('PhoneOtpModalComponent', () => {
     const dialog = el.querySelector('[role="dialog"]');
     expect(dialog).not.toBeNull();
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
-    const closeBtn = el.querySelector('button[aria-label]');
-    expect(closeBtn?.getAttribute('aria-label')).toBeTruthy();
+    expect(dialog?.getAttribute('aria-labelledby')).toBe('phone-otp-modal-title');
+    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe('Đăng nhập qua SMS OTP');
 
-    expect(fixture.componentInstance.step()).toBe('phone');
+    const closeBtn = el.querySelector('button[aria-label="Đóng hộp thoại xác thực OTP"]');
+    expect(closeBtn).not.toBeNull();
+    expect(closeBtn?.className).toContain('min-h-11');
+
+    expect(el.querySelector('label[for="phone-otp-number"]')).not.toBeNull();
+    expect(el.querySelector('input#phone-otp-number')?.className).toContain('min-h-11');
+    expect(el.querySelector('label[for="phone-otp-fullname"]')).not.toBeNull();
+    expect(el.querySelector('input#phone-otp-fullname')?.className).toContain('min-h-11');
+
+    expect(el.textContent).toContain('Xác thực bảo mật qua tin nhắn SMS');
+    expect(el.textContent).not.toMatch(/Firebase|reCAPTCHA|Google Identity Platform/);
+    expect(el.innerHTML).not.toMatch(/\bbg-white\b|\bslate-|\bemerald-|\bindigo-|text-\[(9|10|11)px\]|\bh-10\b|\bmin-h-10\b/);
+
+    fixture.componentInstance.errorMessage.set('Số điện thoại chưa đúng định dạng.');
+    fixture.detectChanges();
+    const alertEl = el.querySelector('[role="alert"]');
+    expect(alertEl?.textContent).toContain('Số điện thoại chưa đúng định dạng.');
+  });
+
+  it('gates demo quick-fill controls behind environment.enableDevQuickFill instead of runtime isDevMode (F16)', () => {
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    fixture.componentInstance.visible = true;
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Default (enableDevQuickFill unset / false): hidden and no-op
+    expect(el.querySelector('[data-testid="otp-dev-quick-fill-phone"]')).toBeNull();
     fixture.componentInstance.quickFillDemoPhone();
-    expect(fixture.componentInstance.phoneNumber).toBe('0123456789');
+    expect(fixture.componentInstance.phoneNumber).toBe('');
+    fixture.componentInstance.quickFillOtp('123456');
+    expect(fixture.componentInstance.otpCode).toBe('');
+
+    // Explicitly enabled in dev config
+    envFlags.enableDevQuickFill = true;
+    const devFixture = TestBed.createComponent(PhoneOtpModalComponent);
+    devFixture.componentInstance.visible = true;
+    devFixture.detectChanges();
+    const devEl = devFixture.nativeElement as HTMLElement;
+
+    const demoPhoneBtn = devEl.querySelector<HTMLButtonElement>('[data-testid="otp-dev-quick-fill-phone"]');
+    expect(demoPhoneBtn).not.toBeNull();
+    expect(demoPhoneBtn?.className).toContain('min-h-11');
+    demoPhoneBtn?.click();
+    expect(devFixture.componentInstance.phoneNumber).toBe('0123456789');
+
+    devFixture.componentInstance.step.set('otp');
+    devFixture.detectChanges();
+    expect(devEl.querySelector('label[for="phone-otp-code"]')).not.toBeNull();
+    expect(devEl.querySelector('input#phone-otp-code')).not.toBeNull();
+
+    const demoOtpBtn = devEl.querySelector<HTMLButtonElement>('[data-testid="otp-dev-quick-fill-code"]');
+    expect(demoOtpBtn).not.toBeNull();
+    demoOtpBtn?.click();
+    expect(devFixture.componentInstance.otpCode).toBe('123456');
   });
 
   it('transitions to otp step when sendOtp succeeds', async () => {
@@ -102,12 +168,13 @@ describe('PhoneOtpModalComponent', () => {
     fixture.componentInstance.closeModal();
   });
 
-  it('verifies otp and completes login workflow', async () => {
-    mockVerifyPhoneOtp.mockResolvedValue({
-      success: true,
-      idToken: 'dev-mock-token:+84987654321',
-      phoneNumber: '+84987654321'
-    });
+  it('verifies otp with localized loading copy and completes login workflow', async () => {
+    let resolveVerify!: (val: { success: boolean; idToken: string; phoneNumber: string }) => void;
+    mockVerifyPhoneOtp.mockReturnValue(
+      new Promise((resolve) => {
+        resolveVerify = resolve;
+      })
+    );
 
     const mockLoginResponse: LoginResponse = {
       accessToken: 'test-token',
@@ -129,13 +196,26 @@ describe('PhoneOtpModalComponent', () => {
     fixture.componentInstance.phoneNumber = '0987654321';
     fixture.componentInstance.otpCode = '123456';
     fixture.componentInstance.step.set('otp');
+    fixture.detectChanges();
 
     const emittedResults: Array<{ success: boolean; loginResponse?: LoginResponse; phoneNumber: string }> = [];
     fixture.componentInstance.verified.subscribe((res) => {
       emittedResults.push(res);
     });
 
-    await fixture.componentInstance.verifyOtp();
+    const verifyPromise = fixture.componentInstance.verifyOtp();
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Đang kiểm tra mã xác thực...');
+    expect(el.textContent).not.toMatch(/Firebase|reCAPTCHA|Google Identity Platform/);
+    expect(el.innerHTML).not.toMatch(/\bbg-white\b|\bslate-|\bemerald-|\bindigo-|text-\[(9|10|11)px\]/);
+
+    resolveVerify({
+      success: true,
+      idToken: 'dev-mock-token:+84987654321',
+      phoneNumber: '+84987654321'
+    });
+    await verifyPromise;
 
     expect(mockVerifyPhoneOtp).toHaveBeenCalledWith('123456');
     expect(mockVerifyPhoneFirebase).toHaveBeenCalledWith({
@@ -147,7 +227,7 @@ describe('PhoneOtpModalComponent', () => {
     expect(fixture.componentInstance.visible).toBe(false);
   });
 
-  it('releases cdkTrapFocus/backdrop pointer-events during pending reCAPTCHA and exposes cancel button after 8s', async () => {
+  it('releases cdkTrapFocus/backdrop pointer-events during pending security check and exposes 44px cancel button after 8s', async () => {
     vi.useFakeTimers();
     try {
       let resolvePendingSend!: (val: { success: boolean; isMock: boolean; phoneNumber: string; message?: string }) => void;
@@ -177,7 +257,10 @@ describe('PhoneOtpModalComponent', () => {
       expect(dialogDuring?.classList.contains('pointer-events-none')).toBe(true);
       expect(dialogDuring?.classList.contains('backdrop-blur-xs')).toBe(false);
       expect(dialogDuring?.firstElementChild?.classList.contains('pointer-events-auto')).toBe(true);
-      expect(el.textContent).toContain('Nếu khung xác minh reCAPTCHA hiện ra, vui lòng hoàn thành để nhận mã SMS.');
+      expect(el.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Nếu khung xác minh bảo mật hiện ra, vui lòng hoàn thành để nhận mã SMS.'
+      );
+      expect(el.textContent).not.toMatch(/reCAPTCHA|Firebase|Google Identity Platform/);
       expect(el.textContent).not.toContain('Hủy & Thử lại');
 
       vi.advanceTimersByTime(8000);
@@ -188,6 +271,7 @@ describe('PhoneOtpModalComponent', () => {
         b.textContent?.includes('Hủy & Thử lại')
       );
       expect(cancelBtn).toBeDefined();
+      expect(cancelBtn?.className).toContain('min-h-11');
 
       cancelBtn?.click();
       fixture.detectChanges();
@@ -205,5 +289,123 @@ describe('PhoneOtpModalComponent', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('parses international E.164 initialPhoneNumber, renders register title & dial-code select, prefills fullName, and styles disabled CTAs with high-contrast tokens (F3, F15)', async () => {
+    mockSendPhoneOtp.mockResolvedValue({
+      success: true,
+      isMock: true,
+      phoneNumber: '+821012345678',
+      message: 'Mã OTP đã gửi'
+    });
+
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const cmp = fixture.componentInstance;
+    cmp.visible = true;
+    cmp.mode = 'register';
+    cmp.dialCode = '+82';
+    cmp.initialFullName = 'Kim Minji';
+    cmp.initialPhoneNumber = '+821012345678';
+    cmp.ngOnChanges({
+      visible: new SimpleChange(false, true, true),
+      dialCode: new SimpleChange('+84', '+82', true),
+      initialFullName: new SimpleChange('', 'Kim Minji', true),
+      initialPhoneNumber: new SimpleChange(undefined, '+821012345678', true)
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe(
+      'Xác thực SĐT đăng ký tài khoản'
+    );
+
+    const dialSelect = el.querySelector<HTMLSelectElement>('select#phone-otp-dial-code');
+    expect(dialSelect).not.toBeNull();
+    expect(dialSelect?.className).toContain('min-h-11');
+    const optionValues = Array.from(dialSelect?.options ?? []).map((o) => o.value);
+    for (const code of ['+84', '+82', '+81', '+65', '+60', '+66', '+86', '+886', '+852', '+61', '+44', '+33', '+49', '+1', '+7']) {
+      expect(optionValues).toContain(code);
+    }
+
+    expect(cmp.selectedDialCode).toBe('+82');
+    expect(cmp.phoneNumber).toBe('10 1234 5678');
+    expect(cmp.fullName).toBe('Kim Minji');
+    expect(el.querySelector('#phone-otp-number-hint')?.textContent?.trim()).toBe(
+      'Nhập số điện thoại theo mã vùng đã chọn'
+    );
+
+    // Primary CTA button uses high-contrast neutral disabled tokens and international copy without "0đ" for +82 (F15, F21)
+    const sendBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Gửi mã xác thực OTP')
+    )!;
+    expect(sendBtn.textContent).toContain('Gửi mã xác thực OTP (Miễn phí SMS)');
+    expect(sendBtn.textContent).not.toContain('0đ');
+    expect(sendBtn.className).toContain('disabled:bg-[var(--surface-subtle)]');
+    expect(sendBtn.className).toContain('disabled:text-[var(--text-muted)]');
+    expect(sendBtn.className).toContain('disabled:border-[var(--border-subtle)]');
+    expect(sendBtn.className).toContain('disabled:opacity-100');
+    expect(sendBtn.className).not.toContain('disabled:opacity-50');
+
+    await cmp.sendOtp();
+    fixture.detectChanges();
+
+    expect(mockSendPhoneOtp).toHaveBeenCalledWith('+821012345678', 'recaptcha-phone-modal');
+    expect(cmp.step()).toBe('otp');
+
+    const verifyBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Xác nhận & Hoàn tất đăng ký')
+    )!;
+    expect(verifyBtn).toBeDefined();
+    expect(verifyBtn.className).toContain('disabled:bg-[var(--surface-subtle)]');
+    expect(verifyBtn.className).toContain('disabled:text-[var(--text-muted)]');
+    expect(verifyBtn.className).toContain('disabled:opacity-100');
+
+    cmp.closeModal();
+  });
+
+  it('auto-sends OTP when autoSendOnOpen=true on false->true open transition, lands on otp step, and stays on phone step with error if send fails (Run-13 F11)', async () => {
+    mockSendPhoneOtp.mockResolvedValueOnce({
+      success: true,
+      isMock: true,
+      phoneNumber: '+60123456789',
+      message: 'Mã OTP đã gửi'
+    });
+
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const cmp = fixture.componentInstance;
+    cmp.mode = 'verify-for-booking';
+    cmp.autoSendOnOpen = true;
+    cmp.dialCode = '+60';
+    cmp.initialPhoneNumber = '+60123456789';
+    cmp.visible = true;
+    cmp.ngOnChanges({
+      visible: new SimpleChange(false, true, false),
+      dialCode: new SimpleChange('+84', '+60', true),
+      initialPhoneNumber: new SimpleChange(undefined, '+60123456789', true)
+    });
+    fixture.detectChanges();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(mockSendPhoneOtp).toHaveBeenCalledWith('+60123456789', 'recaptcha-phone-modal');
+    expect(cmp.step()).toBe('otp');
+    expect(cmp.normalizedPhone()).toBe('+60123456789');
+    cmp.closeModal();
+
+    // Error during auto-send keeps user gracefully on phone step with inline error message
+    mockSendPhoneOtp.mockRejectedValueOnce(new Error('Dịch vụ SMS tạm thời gián đoạn.'));
+    cmp.visible = true;
+    cmp.ngOnChanges({
+      visible: new SimpleChange(false, true, false)
+    });
+    fixture.detectChanges();
+    await Promise.resolve();
+    await Promise.resolve();
+    fixture.detectChanges();
+
+    expect(cmp.step()).toBe('phone');
+    expect(cmp.errorMessage()).toBe('Dịch vụ SMS tạm thời gián đoạn.');
+    cmp.closeModal();
   });
 });

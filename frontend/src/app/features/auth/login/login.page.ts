@@ -1,22 +1,29 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, NgZone, OnInit, effect, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, NgZone, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { A11yModule } from '@angular/cdk/a11y';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
+import { Title } from '@angular/platform-browser';
 import { Password } from 'primeng/password';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ThemeService } from '../../../core/services/theme.service';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ContextSelectorDialogComponent } from '../context-selector/context-selector.dialog';
 import { LoginResponse, UserMembershipDto } from '../../../core/models/auth.model';
 import { FormFieldComponent, FormControlDirective } from '../../../shared/components/form-field/form-field.component';
 import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
-import { TranslatePipe } from '../../../core/i18n';
 import { environment } from '../../../../environments/environment';
 
 export type PortalType = 'guest' | 'admin';
+
+const GOOGLE_GIS_BUTTON_OPTIONS = {
+  text: 'continue_with' as const,
+  locale: 'vi',
+  shape: 'rectangular' as const,
+  size: 'large' as const
+};
 
 /**
  * Trang Đăng nhập hệ thống LuxeStay phân hệ kép (Dual-Portal Architecture).
@@ -34,95 +41,98 @@ export type PortalType = 'guest' | 'admin';
     ReactiveFormsModule,
     RouterLink,
     Password,
-    A11yModule,
     ContextSelectorDialogComponent,
     FormFieldComponent,
     FormControlDirective,
-    PhoneOtpModalComponent,
-    TranslatePipe
+    PhoneOtpModalComponent
   ],
+  styles: [`
+    :host input::placeholder,
+    :host ::ng-deep .p-password-input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+  `],
   template: `
-    <div class="w-full">
-      <!-- 1. BỘ CHUYỂN ĐỔI PHÂN HỆ CỔNG ĐĂNG NHẬP (DUAL-PORTAL TAB SWITCHER) -->
-      <div class="flex items-center p-1.5 mb-5 bg-slate-100/90 rounded-2xl border border-slate-200/80 shadow-2xs">
-        <button
-          type="button"
-          (click)="setPortal('guest')"
-          class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="portal() === 'guest' ? 'bg-white text-emerald-700 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
-        >
-          <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>{{ 'auth.guestPortalTab' | t }}</span>
-        </button>
+    <div class="w-full" [attr.data-shell]="portal() === 'guest' ? 'marketplace' : 'pms-ops'">
+      <!-- 1. BỘ CHUYỂN ĐỔI PHÂN HỆ CỔNG ĐĂNG NHẬP (CHỈ HIỂN THỊ KHI Ở CỔNG ĐỐI TÁC / ADMIN) -->
+      @if (portal() === 'admin' && !isGuestBookingReturnUrl()) {
+        <div class="flex items-center gap-1 p-1 mb-5 bg-[var(--surface-subtle)] rounded-xl">
+          <button
+            type="button"
+            (click)="setPortal('guest')"
+            class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs transition-colors duration-200 cursor-pointer"
+            [ngClass]="portal() === 'guest' ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] font-semibold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+          >
+            <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'" aria-hidden="true"></i>
+            <span>Khách hàng Lưu trú</span>
+          </button>
 
-        <button
-          type="button"
-          (click)="setPortal('admin')"
-          class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer"
-          [ngClass]="portal() === 'admin' ? 'bg-white text-emerald-800 shadow-sm border border-slate-200/80 ring-1 ring-black/5' : 'text-slate-500 hover:text-slate-800'"
-        >
-          <i class="pi pi-shield text-xs" [ngClass]="portal() === 'admin' ? 'text-emerald-600' : 'text-slate-400'"></i>
-          <span>{{ 'auth.adminPortalTab' | t }}</span>
-        </button>
-      </div>
+          <button
+            type="button"
+            (click)="setPortal('admin')"
+            class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs transition-colors duration-200 cursor-pointer"
+            [ngClass]="portal() === 'admin' ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] font-semibold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+          >
+            <i class="pi pi-shield text-xs" [ngClass]="portal() === 'admin' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'" aria-hidden="true"></i>
+            <span>Quản trị Khách sạn (PMS)</span>
+          </button>
+        </div>
+      }
 
       <!-- 2. HEADER TIÊU ĐỀ THEO TỪNG CỔNG -->
-      <div class="text-center mb-5">
-        @if (portal() === 'guest') {
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/80 mb-2 shadow-2xs">
-            <i class="pi pi-sparkles text-[10px] text-amber-500"></i> {{ 'auth.guestPortalBadge' | t }}
-          </span>
-          <h2 class="text-xl font-bold text-slate-800 mb-1">{{ 'auth.guestLoginTitle' | t }}</h2>
-          <p class="text-xs text-slate-500">{{ 'auth.guestLoginSubtitle' | t }}</p>
+      <div class="text-center mb-4">
+        @if (!isAdminPortal()) {
+          <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance mb-1">Đăng nhập Khách hàng</h1>
+          <p class="text-xs text-[var(--text-secondary)] text-balance">Tra cứu đơn đặt phòng, quản lý thẻ thành viên chuỗi &amp; ví điểm thưởng</p>
         } @else {
-          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200/80 mb-2 shadow-2xs">
-            <i class="pi pi-building text-[10px] text-emerald-600"></i> {{ 'auth.adminPortalBadge' | t }}
-          </span>
-          <h2 class="text-xl font-bold text-slate-800 mb-1">{{ 'auth.adminLoginTitle' | t }}</h2>
-          <p class="text-xs text-slate-500">{{ 'auth.adminLoginSubtitle' | t }}</p>
+          <h1 class="text-2xl font-bold text-[var(--text-primary)] text-balance mb-1">Quản trị Khách sạn &amp; Nền tảng</h1>
+          <p class="text-xs text-[var(--text-secondary)] text-balance">Bảng điều khiển quản lý phòng, lễ tân, buồng phòng &amp; cấu hình SaaS</p>
         }
       </div>
 
       <!-- 3. THÔNG BÁO LỖI NẾU CÓ -->
       @if (errorMessage()) {
-        <div role="alert" class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm flex items-start gap-2.5 animate-fade-in">
-          <i class="pi pi-exclamation-triangle text-base text-rose-500 mt-0.5 shrink-0"></i>
+        <div role="alert" class="mb-4 p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in">
+          <i class="pi pi-exclamation-triangle text-base text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ errorMessage() }}</span>
         </div>
       }
 
       <!-- 4. FORM NHẬP EMAIL & MẬT KHẨU -->
-      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" class="space-y-4">
+      <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" novalidate class="space-y-3.5">
         <!-- Email Field -->
-        <app-form-field #emailField controlId="email" [label]="'auth.email' | t" [required]="true" [error]="emailError">
+        <app-form-field #emailField controlId="email" label="Email" [required]="true" [error]="emailError">
           <input
             [appFormControl]="emailField"
             formControlName="email"
             type="email"
-            [placeholder]="'auth.emailPlaceholder' | t"
+            placeholder="ten@vidu.vn"
             autocomplete="username"
+            class="placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             required
           />
         </app-form-field>
 
         <!-- Password Field -->
-        <app-form-field #passwordField controlId="password" [label]="'auth.password' | t" [required]="true" [error]="passwordError">
+        <app-form-field #passwordField controlId="password" label="Mật khẩu" [required]="true" [error]="passwordError">
           <button
+            #forgotPasswordBtn
             slot="action"
             type="button"
-            (click)="openForgotPasswordModal()"
-            class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 hover:underline transition-colors cursor-pointer"
+            (click)="navigateToForgotPassword()"
+            class="inline-flex items-center min-h-11 px-1 text-xs font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline transition-colors cursor-pointer"
           >
-            {{ 'auth.forgotPasswordLink' | t }}
+            Quên mật khẩu?
           </button>
           <p-password
             inputId="password"
             formControlName="password"
             [feedback]="false"
             [toggleMask]="true"
-            placeholder="••••••••"
+            placeholder="Nhập mật khẩu của bạn"
             styleClass="w-full"
-            inputStyleClass="app-form-control"
+            inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             autocomplete="current-password"
             [required]="true"
             [invalid]="!!passwordError"
@@ -131,21 +141,18 @@ export type PortalType = 'guest' | 'admin';
         </app-form-field>
 
         <!-- Submit Button (Consistent brand token colors) -->
-        <div class="pt-2">
+        <div class="pt-1">
           <button
             type="submit"
-            [disabled]="loading() || loginForm.invalid"
-            class="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold text-white shadow-md transition-all duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-            [ngClass]="portal() === 'guest'
-              ? 'bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 shadow-emerald-600/25 hover:shadow-emerald-600/35 ring-1 ring-emerald-500/20'
-              : 'bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-900 shadow-emerald-700/25 hover:shadow-emerald-700/35 ring-1 ring-emerald-600/20'"
+            [disabled]="loading()"
+            class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
           >
             @if (loading()) {
-              <i class="pi pi-spin pi-spinner text-base"></i>
-              <span>{{ 'auth.signingIn' | t }}</span>
+              <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+              <span>Đang xử lý đăng nhập...</span>
             } @else {
-              <i [class]="portal() === 'guest' ? 'pi pi-user text-base' : 'pi pi-sign-in text-base'"></i>
-              <span>{{ (portal() === 'guest' ? 'auth.signInGuest' : 'auth.signInAdmin') | t }}</span>
+              <i [class]="portal() === 'guest' ? 'pi pi-user text-base' : 'pi pi-sign-in text-base'" aria-hidden="true"></i>
+              <span>{{ portal() === 'guest' ? 'Đăng nhập Khách hàng' : 'Đăng nhập Ban quản lý (PMS)' }}</span>
             }
           </button>
         </div>
@@ -153,173 +160,176 @@ export type PortalType = 'guest' | 'admin';
 
       <!-- 4B. SOCIAL LOGIN BUTTONS (GOOGLE & SMS OTP CHO CỔNG KHÁCH HÀNG - G0-02 Ẩn Facebook) -->
       @if (portal() === 'guest') {
-        <div class="mt-4 space-y-3">
+        <div class="mt-3.5 space-y-2.5">
           <div class="relative flex items-center justify-center py-1">
             <div class="absolute inset-0 flex items-center" aria-hidden="true">
-              <div class="w-full border-t border-slate-200"></div>
+              <div class="w-full border-t border-[var(--border-subtle)]"></div>
             </div>
-            <span class="relative z-10 bg-white px-3 text-[11px] font-semibold text-slate-400 uppercase tracking-wider whitespace-nowrap">
-              {{ 'auth.orContinueWith' | t }}
+            <span class="relative z-10 bg-[var(--surface-card)] px-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
+              Hoặc tiếp tục với
             </span>
           </div>
 
-          <!-- Google GIS Official Button Container (hoạt động ổn định ngay cả khi One Tap bị chặn) -->
-          <div
-            #googleBtnContainer
-            data-testid="google-gis-button-container"
-            class="w-full flex justify-center"
-            [class.min-h-11]="googleGisRendered()"
-          ></div>
+          <!-- Reserved 44px wrapper so fallback button and async Google GIS iframe share identical geometry -->
+          <div class="w-full min-h-11 flex items-center justify-center">
+            <div
+              #googleBtnContainer
+              data-testid="google-gis-button-container"
+              class="w-full flex items-center justify-center overflow-hidden"
+              [class.hidden]="!googleGisRendered()"
+              [class.min-h-11]="googleGisRendered()"
+            ></div>
 
-          <!-- Fallback Google Button (khi SDK chưa tải xong hoặc bị chặn bởi trình duyệt) -->
-          @if (!googleGisRendered()) {
-            <button
-              type="button"
-              (click)="loginWithGoogle()"
-              [disabled]="loading()"
-              class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-2xs hover:border-slate-300 transition-all cursor-pointer"
-            >
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span>{{ 'auth.signInWithGoogle' | t }}</span>
-            </button>
-          }
+            <!-- Fallback Google Button (khi SDK chưa tải xong hoặc bị chặn bởi trình duyệt) -->
+            @if (!googleGisRendered()) {
+              <button
+                type="button"
+                (click)="loginWithGoogle()"
+                [disabled]="loading()"
+                class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+                </svg>
+                <span>Tiếp tục với Google</span>
+              </button>
+            }
+          </div>
 
           <!-- Nút Đăng nhập nhanh bằng SĐT qua SMS OTP (Firebase Phone Auth) -->
           <button
             type="button"
             (click)="showPhoneOtpModal.set(true)"
             [disabled]="loading()"
-            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/70 text-emerald-900 text-xs font-bold shadow-2xs hover:border-emerald-300 transition-all cursor-pointer"
+            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            <i class="pi pi-phone text-emerald-600 text-xs"></i>
-            <span>{{ 'auth.signInWithPhoneOtp' | t }}</span>
+            <i class="pi pi-phone text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+            <span>Đăng nhập bằng Số điện thoại (SMS OTP)</span>
           </button>
         </div>
       }
 
       <!-- 5. TÀI KHOẢN KIỂM THỬ (CHỈ HIỂN THỊ TRONG MÔI TRƯỜNG DEV) -->
       @if (isDevDemoVisible) {
-        <div class="mt-5 pt-4 border-t border-slate-100" data-testid="dev-quick-accounts">
-          <div class="flex items-center justify-between mb-2.5">
-            <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1.5">
-              <i class="pi pi-key text-xs text-amber-500"></i>
+        <div class="mt-5 pt-4 border-t border-[var(--border-subtle)]" data-testid="dev-quick-accounts">
+          <div class="flex items-center justify-between mb-2.5 gap-2">
+            <span class="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
+              <i class="pi pi-key text-xs text-[var(--status-warning-fg)]" aria-hidden="true"></i>
               <span>Điền nhanh Email kiểm thử (Dev Mode)</span>
             </span>
-            <span class="text-[10px] text-slate-400">Không lưu mật khẩu</span>
+            <span class="text-xs text-[var(--text-muted)]">Không lưu mật khẩu</span>
           </div>
 
           @if (portal() === 'guest') {
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 flex items-center justify-between gap-3">
+            <div class="p-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
               <div class="flex items-center gap-2.5 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                  <i class="pi pi-star text-amber-300 text-xs"></i>
+                <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold text-xs shrink-0">
+                  <i class="pi pi-star text-xs" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-emerald-950 truncate">Khách hàng VIP (Guest)</div>
-                  <div class="text-[10px] text-emerald-700 truncate">guest.vip&#64;hotelsaas.local</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)] truncate">Khách hàng VIP (Guest)</div>
+                  <div class="text-xs text-[var(--brand-primary)] truncate">guest.vip&#64;hotelsaas.local</div>
                 </div>
               </div>
               <button
                 type="button"
                 (click)="quickFill('guest.vip@hotelsaas.local')"
                 [disabled]="loading()"
-                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
               >
                 Điền email
               </button>
             </div>
           } @else {
             <div class="space-y-2">
-              <div class="p-2.5 rounded-xl bg-teal-50/60 border border-teal-200/90 flex items-center justify-between gap-3 hover:bg-teal-50 transition-colors">
+              <div class="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-teal-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                    <i class="pi pi-shield text-xs"></i>
+                  <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold text-xs shrink-0">
+                    <i class="pi pi-shield text-xs" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-emerald-950 truncate">Admin Nền tảng (SuperAdmin)</span>
-                      <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-teal-200 text-teal-900">SaaS</span>
+                      <span class="text-xs font-bold text-[var(--text-primary)] truncate">Admin Nền tảng (SuperAdmin)</span>
+                      <span class="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--status-info-bg)] text-[var(--status-info-fg)]">SaaS</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 truncate">superadmin&#64;hotelsaas.platform</div>
+                    <div class="text-xs text-[var(--text-muted)] truncate">superadmin&#64;hotelsaas.platform</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   (click)="quickFill('superadmin@hotelsaas.platform')"
                   [disabled]="loading()"
-                  class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   Điền email
                 </button>
               </div>
 
-              <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-200/90 flex items-center justify-between gap-3 hover:bg-emerald-50 transition-colors">
+              <div class="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
-                    <i class="pi pi-building text-xs"></i>
+                  <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold text-xs shrink-0">
+                    <i class="pi pi-building text-xs" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-emerald-950 truncate">Chủ Khách sạn (Owner / HQ)</span>
-                      <span class="px-1.5 py-0.2 rounded text-[9px] font-extrabold bg-emerald-200 text-emerald-800">Toàn chuỗi</span>
+                      <span class="text-xs font-bold text-[var(--text-primary)] truncate">Chủ Khách sạn (Owner / HQ)</span>
+                      <span class="px-1.5 py-0.5 rounded text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">Toàn chuỗi</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 truncate">owner&#64;hotelsaas.local</div>
+                    <div class="text-xs text-[var(--text-muted)] truncate">owner&#64;hotelsaas.local</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   (click)="quickFill('owner@hotelsaas.local')"
                   [disabled]="loading()"
-                  class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   Điền email
                 </button>
               </div>
 
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 hover:bg-slate-100/70 transition-colors">
+              <div class="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-slate-700 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                    <i class="pi pi-briefcase text-xs"></i>
+                  <div class="w-8 h-8 rounded-lg bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--text-primary)] flex items-center justify-center font-bold text-xs shrink-0">
+                    <i class="pi pi-briefcase text-xs" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-slate-800 truncate">Quản lý Chi nhánh (Manager)</span>
+                      <span class="text-xs font-bold text-[var(--text-primary)] truncate">Quản lý Chi nhánh (Manager)</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 truncate">manager.both&#64;hotelsaas.local</div>
+                    <div class="text-xs text-[var(--text-muted)] truncate">manager.both&#64;hotelsaas.local</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   (click)="quickFill('manager.both@hotelsaas.local')"
                   [disabled]="loading()"
-                  class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  class="min-h-11 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   Điền email
                 </button>
               </div>
 
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 hover:bg-slate-100/70 transition-colors">
+              <div class="p-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
                 <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-8 h-8 rounded-lg bg-teal-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
-                    <i class="pi pi-id-card text-xs"></i>
+                  <div class="w-8 h-8 rounded-lg bg-[var(--surface-card)] border border-[var(--border-strong)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-xs shrink-0">
+                    <i class="pi pi-id-card text-xs" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
                     <div class="flex items-center gap-1.5">
-                      <span class="text-xs font-bold text-slate-800 truncate">Lễ tân Cơ sở Q1</span>
+                      <span class="text-xs font-bold text-[var(--text-primary)] truncate">Lễ tân Cơ sở Q1</span>
                     </div>
-                    <div class="text-[10px] text-slate-500 truncate">staff.single&#64;hotelsaas.local</div>
+                    <div class="text-xs text-[var(--text-muted)] truncate">staff.single&#64;hotelsaas.local</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   (click)="quickFill('staff.single@hotelsaas.local')"
                   [disabled]="loading()"
-                  class="px-3 py-1.5 rounded-lg bg-teal-700 hover:bg-teal-800 text-white text-[11px] font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  class="min-h-11 px-3 py-1.5 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                 >
                   Điền email
                 </button>
@@ -329,54 +339,58 @@ export type PortalType = 'guest' | 'admin';
         </div>
       }
 
-      <!-- Banner chuyển sang Cổng Quản trị PMS -->
-      @if (portal() === 'guest') {
-        <div class="mt-4 p-3 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center">
-          <div class="text-xs text-slate-600 font-medium mb-1.5">
-            {{ 'auth.switchToAdminPrompt' | t }}
-          </div>
-          <button
-            type="button"
-            (click)="setPortal('admin')"
-            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors cursor-pointer"
-          >
-            <i class="pi pi-shield text-xs"></i>
-            <span>{{ 'auth.switchToAdminBtn' | t }}</span>
-            <i class="pi pi-arrow-right text-[11px]"></i>
-          </button>
-        </div>
-      }
-
       <!-- 6. LIÊN KẾT ĐIỀU HƯỚNG PHỤ TRỢ (FOOTER LINKS) -->
-      <div class="mt-4 pt-3 border-t border-slate-100 text-center text-xs text-slate-500 space-y-2">
+      <div class="mt-3.5 pt-2.5 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-secondary)] space-y-0.5">
         @if (portal() === 'guest') {
           <div>
             <span>Chưa có tài khoản khách lưu trú? </span>
-            <a routerLink="/register" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
+            <a
+              routerLink="/register"
+              [queryParams]="registerQueryParams()"
+              class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
+            >
               Đăng ký tài khoản
             </a>
           </div>
           <div>
             <span>Cần tra cứu nhanh đơn đặt phòng? </span>
-            <a routerLink="/booking/lookup" class="font-semibold text-slate-700 hover:text-emerald-600 hover:underline">
+            <a
+              routerLink="/booking/lookup"
+              class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline"
+            >
               Tra cứu bằng mã đặt phòng
             </a>
           </div>
+          @if (!returnUrl()) {
+            <div>
+              <button
+                type="button"
+                data-testid="partner-login-switch"
+                (click)="setPortal('admin')"
+                class="inline-flex items-center min-h-11 px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:underline transition-colors cursor-pointer"
+              >
+                Đăng nhập đối tác khách sạn
+              </button>
+            </div>
+          }
         } @else {
           <div>
             <span>Bạn là chủ khách sạn / nhà nghỉ mới? </span>
-            <a routerLink="/partner-register" class="font-semibold text-emerald-700 hover:text-emerald-800 hover:underline">
+            <a
+              routerLink="/auth/partner-register"
+              class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
+            >
               Đăng ký mở cơ sở / chuỗi
             </a>
           </div>
-          <div class="pt-0.5">
+          <div>
             <button
               type="button"
               (click)="setPortal('guest')"
-              class="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-emerald-600 font-medium cursor-pointer"
+              class="inline-flex items-center min-h-11 px-2 gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--brand-primary)] font-medium cursor-pointer"
             >
-              <i class="pi pi-arrow-left text-[10px]"></i>
-              <span>{{ 'auth.backToGuestPortal' | t }}</span>
+              <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
+              <span>Quay lại Cổng Khách hàng Lưu trú</span>
             </button>
           </div>
         }
@@ -389,6 +403,7 @@ export type PortalType = 'guest' | 'admin';
       (visibleChange)="showBranchSelector.set($event)"
       [requireSelection]="true"
       (contextSwitched)="onBranchSelected($event)"
+      (cancel)="onBranchSelectCancelled()"
     />
 
     <!-- Modal Đăng nhập / Xác thực SĐT qua SMS OTP (Firebase Phone Auth) -->
@@ -398,94 +413,6 @@ export type PortalType = 'guest' | 'admin';
       [mode]="'login'"
       (verified)="onPhoneLoginSuccess($event)"
     />
-
-    <!-- Modal Hướng dẫn Khôi phục Mật khẩu / Tài khoản -->
-    @if (showForgotPasswordModal()) {
-      <div
-        cdkTrapFocus
-        [cdkTrapFocusAutoCapture]="true"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-xs"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="forgot-password-title"
-        (keydown.escape)="closeForgotPasswordModal()"
-      >
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6 space-y-4">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                <i class="pi pi-lock-open text-sm"></i>
-              </div>
-              <h3 id="forgot-password-title" class="text-sm font-bold text-slate-900">
-                Hướng dẫn khôi phục truy cập tài khoản
-              </h3>
-            </div>
-            <button
-              type="button"
-              (click)="closeForgotPasswordModal()"
-              aria-label="Đóng hướng dẫn khôi phục mật khẩu"
-              class="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
-            >
-              <i class="pi pi-times text-xs"></i>
-            </button>
-          </div>
-
-          <div class="space-y-3 text-xs text-slate-600 leading-relaxed">
-            <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-2">
-              <div class="font-bold">Đặt lại mật khẩu tự động qua Email:</div>
-              <p>
-                Bạn có thể yêu cầu gửi liên kết đặt lại mật khẩu an toàn trực tiếp tới email đã đăng ký tài khoản.
-              </p>
-              <a
-                routerLink="/auth/forgot-password"
-                (click)="closeForgotPasswordModal()"
-                class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-2xs transition-colors"
-              >
-                <i class="pi pi-envelope text-xs"></i>
-                <span>Khôi phục mật khẩu qua Email</span>
-                <i class="pi pi-arrow-right text-[11px]"></i>
-              </a>
-            </div>
-            @if (portal() === 'guest') {
-              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 space-y-1.5">
-                <div class="font-bold">Lựa chọn nhanh khác cho Khách lưu trú:</div>
-                <ul class="list-disc list-inside space-y-1">
-                  <li>Đăng nhập nhanh bằng <strong>Google</strong> hoặc <strong>Số điện thoại (SMS OTP)</strong> nếu đã liên kết tài khoản.</li>
-                  <li>Hoặc tra cứu nhanh đơn giữ chỗ ở mục <strong>Tra cứu mã giữ chỗ / SĐT</strong> bên dưới.</li>
-                </ul>
-              </div>
-            } @else {
-              <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-950 space-y-1.5">
-                <div class="font-bold">Lưu ý cho Nhân sự &amp; Chủ khách sạn (PMS):</div>
-                <ul class="list-disc list-inside space-y-1">
-                  <li>Sử dụng liên kết khôi phục qua email công việc ở trên nếu tự quên mật khẩu.</li>
-                  <li>Nhân sự chi nhánh cũng có thể nhờ <strong>Chủ cơ sở (Owner)</strong> hoặc <strong>Quản lý</strong> cấp lại tài khoản khi cần.</li>
-                </ul>
-              </div>
-            }
-          </div>
-
-          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
-            @if (portal() === 'guest') {
-              <button
-                type="button"
-                (click)="closeForgotPasswordModal(); showPhoneOtpModal.set(true)"
-                class="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-bold border border-emerald-200 cursor-pointer"
-              >
-                Đăng nhập SMS OTP
-              </button>
-            }
-            <button
-              type="button"
-              (click)="closeForgotPasswordModal()"
-              class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-            >
-              Đã hiểu
-            </button>
-          </div>
-        </div>
-      </div>
-    }
   `
 })
 export class LoginPage implements OnInit {
@@ -495,10 +422,14 @@ export class LoginPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notification = inject(NotificationService);
+  private readonly themeService = inject(ThemeService);
+  private readonly titleService = inject(Title);
   private readonly ngZone = inject(NgZone);
+  private readonly cdr = inject(ChangeDetectorRef);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly googleBtnContainer = viewChild<ElementRef<HTMLElement>>('googleBtnContainer');
+  readonly forgotPasswordBtn = viewChild<ElementRef<HTMLButtonElement>>('forgotPasswordBtn');
   readonly googleGisRendered = signal(false);
   private googleRenderVersion = 0;
 
@@ -516,11 +447,22 @@ export class LoginPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   readonly isDevDemoVisible = !environment.production;
   portal = signal<PortalType>('guest');
+  readonly isAdminPortal = computed(() => this.portal() === 'admin');
+  readonly portalQueryParam = signal<string | null>(null);
+  readonly returnUrl = signal<string | null>(null);
+  readonly registerQueryParams = computed<Record<string, string>>(() => {
+    const params: Record<string, string> = {};
+    const p = this.portalQueryParam();
+    const ret = this.returnUrl();
+    if (p) params['portal'] = p;
+    if (ret) params['returnUrl'] = ret;
+    return params;
+  });
+  readonly isGuestBookingReturnUrl = computed(() => (this.returnUrl() ?? '').trim().startsWith('/booking'));
   loading = signal(false);
   errorMessage = signal<string | null>(null);
   showBranchSelector = signal(false);
   showPhoneOtpModal = signal(false);
-  showForgotPasswordModal = signal(false);
 
   onPhoneLoginSuccess(_event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
     const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
@@ -534,18 +476,40 @@ export class LoginPage implements OnInit {
 
   constructor() {
     effect(() => {
+      this.titleService.setTitle(
+        this.portal() === 'admin'
+          ? 'Đăng nhập Quản trị — LuxeStay Cloud'
+          : 'Đăng nhập — LuxeStay'
+      );
+    });
+
+    effect(() => {
       const containerRef = this.googleBtnContainer();
+      const isDark = this.themeService.isDark();
       const version = ++this.googleRenderVersion;
       if (!containerRef?.nativeElement) {
         this.googleGisRendered.set(false);
         return;
       }
 
+      const container = containerRef.nativeElement;
+      container.innerHTML = '';
+      const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 360;
+      const width = Math.min(400, Math.max(240, Math.floor(measuredWidth)));
+
       this.googleGisRendered.set(false);
       void this.socialAuth
-        .renderGoogleButton(containerRef.nativeElement, idToken => {
-          this.ngZone.run(() => this.handleGoogleCredential(idToken));
-        })
+        .renderGoogleButton(
+          container,
+          idToken => {
+            this.ngZone.run(() => this.handleGoogleCredential(idToken));
+          },
+          {
+            ...GOOGLE_GIS_BUTTON_OPTIONS,
+            width,
+            theme: isDark ? 'filled_black' : 'outline'
+          }
+        )
         .then(rendered => {
           if (version === this.googleRenderVersion && !this.destroyRef.destroyed) {
             this.googleGisRendered.set(rendered);
@@ -555,12 +519,14 @@ export class LoginPage implements OnInit {
   }
 
   ngOnInit(): void {
-    // Đọc query param 'portal' nếu có trên URL (e.g. /auth/login?portal=admin)
+    // Đọc query param 'portal' và 'returnUrl' nếu có trên URL
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const p = params.get('portal');
+      this.portalQueryParam.set(p);
       if (p === 'admin' || p === 'guest') {
         this.setPortal(p, false);
       }
+      this.returnUrl.set(params.get('returnUrl'));
     });
   }
 
@@ -570,6 +536,13 @@ export class LoginPage implements OnInit {
 
     if (resetPassword) {
       this.loginForm.patchValue({ password: '' });
+      if (this.router.url.includes('/login')) {
+        void this.router.navigateByUrl(
+          this.router.createUrlTree(['/auth/login'], {
+            queryParams: { ...this.route.snapshot?.queryParams, portal: type },
+          })
+        ).catch(() => undefined);
+      }
     }
   }
 
@@ -582,18 +555,23 @@ export class LoginPage implements OnInit {
     this.element.nativeElement.querySelector<HTMLInputElement>('#password')?.focus();
   }
 
-  openForgotPasswordModal(): void {
-    this.showForgotPasswordModal.set(true);
-  }
-
-  closeForgotPasswordModal(): void {
-    this.showForgotPasswordModal.set(false);
+  navigateToForgotPassword(): void {
+    const trimmedEmail = this.loginForm.controls.email.value?.trim() ?? '';
+    const ret = this.returnUrl()?.trim() ?? '';
+    void this.router.navigate(['/auth/forgot-password'], {
+      queryParams: {
+        portal: this.isAdminPortal() ? 'admin' : 'guest',
+        ...(ret ? { returnUrl: ret } : {}),
+        ...(trimmedEmail ? { email: trimmedEmail } : {})
+      }
+    });
   }
 
   onSubmit(): void {
     if (this.loading()) return;
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
+      this.cdr.markForCheck();
       const field = this.loginForm.controls.email.invalid ? 'email' : 'password';
       this.element.nativeElement.querySelector<HTMLInputElement>(`#${field}`)?.focus();
       return;
@@ -669,6 +647,17 @@ export class LoginPage implements OnInit {
   onBranchSelected(_membership: UserMembershipDto): void {
     this.showBranchSelector.set(false);
     this.router.navigate(['/dashboard']);
+  }
+
+  onBranchSelectCancelled(): void {
+    this.showBranchSelector.set(false);
+    this.loading.set(false);
+    this.errorMessage.set(null);
+    this.loginForm.patchValue({ password: '' });
+    if (this.isAdminPortal()) {
+      void this.router.navigate(['/auth/login'], { queryParams: { portal: 'admin' } }).catch(() => undefined);
+    }
+    this.element.nativeElement.querySelector<HTMLInputElement>('#email')?.focus();
   }
 
   private handleGoogleCredential(idToken: string): void {
