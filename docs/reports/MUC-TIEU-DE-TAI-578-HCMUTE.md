@@ -100,8 +100,6 @@ Mức độ đáp ứng mục tiêu được đánh giá thông qua kết quả 
 - Phát triển AI Dynamic Pricing như một chức năng mở rộng, hỗ trợ đề xuất mức giá để người quản lý xem xét trước khi áp dụng.
 - Xây dựng cơ chế xử lý dự phòng khi dịch vụ AI gặp lỗi hoặc không khả dụng.
 
-AI đóng vai trò hỗ trợ tìm kiếm, tư vấn và đề xuất. Những quyết định liên quan đến thay đổi giá phòng, giao dịch tài chính và các thao tác quan trọng vẫn thuộc quyền của người dùng có thẩm quyền.
-
 ### 3.6. Xây dựng kiến trúc, phân quyền và bảo mật hệ thống
 
 - Phát triển Backend bằng .NET 10 theo Clean Architecture kết hợp CQRS.
@@ -166,10 +164,6 @@ Nhóm sử dụng các chỉ số định lượng và tiêu chí nghiệm thu �
 | 7 | Độ chính xác của AI Smart Search | Giá phòng và tình trạng phòng được lấy từ dữ liệu Backend, không tự tạo thông tin ngoài hệ thống |
 | 8 | Khả năng triển khai | Có môi trường VPS, quy trình CI/CD và cơ chế giám sát hoạt động |
 
-Các chỉ tiêu trên là mục tiêu hướng đến trong quá trình thực hiện đồ án, không phải kết quả đã đạt được. Phạm vi nghiệm thu chính thức được xác định theo nội dung đã thống nhất với giảng viên hướng dẫn.
-
-Kết quả kiểm thử trên Local, CI/CD và Staging được ghi nhận riêng. Những chỉ tiêu chưa đạt hoặc chưa có đủ điều kiện đánh giá cần được trình bày rõ trong báo cáo nghiệm thu.
-
 ---
 
 ## 5. Phạm vi và giới hạn của đề tài
@@ -192,7 +186,7 @@ Những nội dung sau được giới hạn hoặc xem xét phát triển ở g
 
 7. **Trí tuệ nhân tạo:** AI hỗ trợ tìm kiếm, tư vấn và đề xuất, không tự quyết định các giao dịch tài chính hoặc thay đổi giá phòng khi chưa được người có thẩm quyền xác nhận.
 
-8. **Chức năng mở rộng:** Quản lý thuê bao SaaS, báo cáo nâng cao, AI Concierge, AI Chat, AI Dynamic Pricing và các chức năng bổ sung được triển khai theo tiến độ và phạm vi thống nhất với giảng viên hướng dẫn.
+8. **Chức năng mở rộng:** Quản lý thuê bao SaaS, báo cáo nâng cao, AI Concierge, AI Chat, AI Dynamic Pricing.
 
 9. **Hạ tầng thực nghiệm:** Hệ thống được triển khai nhằm phục vụ kiểm thử và trình diễn đồ án. Kết quả đánh giá chưa đại diện cho khả năng vận hành thương mại ở quy mô lớn hoặc những điều kiện tải chưa được kiểm chứng.
 
