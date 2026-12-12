@@ -60,7 +60,8 @@ Mức độ đáp ứng mục tiêu được đánh giá thông qua kết quả 
 - Hỗ trợ thuê phòng theo giờ và qua đêm trên cùng một lịch phòng.
 - Lưu thông tin giá và chính sách tại thời điểm đặt phòng, tránh ảnh hưởng đến đơn phòng đã được ghi nhận khi bảng giá thay đổi.
 - Cung cấp công cụ theo dõi và quản lý tập trung cho chủ khách sạn.
-
+- Hỗ trợ quản trị viên nền tảng quản lý tài khoản doanh nghiệp, trạng thái hoạt động và phạm vi sử dụng hệ thống.
+  
 ### 3.2. Phát triển cổng đặt phòng trực tuyến
 
 - Cho phép khách hàng tìm kiếm cơ sở lưu trú theo địa điểm, thời gian, mức giá và nhu cầu sử dụng.
@@ -145,7 +146,7 @@ Nhóm sử dụng các chỉ số định lượng và tiêu chí nghiệm thu �
 | :---: | :--- | :--- | :--- |
 | 1 | Thời gian tìm kiếm và giữ phòng trực tuyến | Không quá 3 phút | Đo thời gian từ khi người dùng bắt đầu tìm kiếm đến khi giữ phòng thành công |
 | 2 | Thời gian nhận phòng hoặc trả phòng tại quầy | Không quá 2 phút cho từng nghiệp vụ | Thực hiện kịch bản Check-in và Check-out với người dùng thử nghiệm |
-| 3 | Thời gian phản hồi API (P95) | Không quá 300 ms trong kịch bản tải chuẩn | Đo bằng k6, ghi nhận mức tải và điều kiện môi trường |
+| 3 | Thời gian phản hồi API (P95) | Không quá 300 ms đối với các API thuộc phạm vi kiểm thử ở mức tải 50 người dùng ảo (VUs) | Đo bằng k6 trên Staging, phân tích riêng các yêu cầu thành công, lỗi và phản hồi bị giới hạn tần suất |
 | 4 | Độ chính xác dữ liệu tồn phòng | Hướng đến tối thiểu 99% | Đối chiếu dữ liệu phòng trống, lịch đặt phòng và trạng thái phòng với dữ liệu đối chứng |
 | 5 | Tỷ lệ hoàn thành thao tác | Tối thiểu 85% | Tính tỷ lệ nhiệm vụ được hoàn thành thành công trong quá trình UAT |
 | 6 | Điểm đánh giá khả năng sử dụng SUS | Tối thiểu 68, hướng đến 80 điểm trở lên | Khảo sát SUS với ít nhất 10 người tham gia |
