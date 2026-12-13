@@ -12,3 +12,7 @@ TestResults/
 .gitignore
 .runsettings
 tests/
+secrets/
+**/secrets/
+*firebase*adminsdk*.json
+**/*firebase*adminsdk*.json

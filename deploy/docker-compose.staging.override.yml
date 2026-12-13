@@ -1,6 +1,8 @@
 services:
   backend:
     environment:
+      - ASPNETCORE_ENVIRONMENT=Staging
+      - FIREBASE_CONFIG_PATH=/app/secrets/firebase-adminsdk.json
       - JwtSettings__SecretKey=${JWT_SECRET_KEY}
       - AllowCloudStartupDatabaseInit=true
       - SkipStartupDatabaseInit=false
@@ -25,3 +27,5 @@ services:
       - Observability__LokiUrl=${OBSERVABILITY_LOKI_URL:-http://hotelsaas-loki:3100}
       - Observability__PrometheusUrl=${OBSERVABILITY_PROMETHEUS_URL:-http://hotelsaas-prometheus:9090}
       - Observability__GrafanaUrl=${OBSERVABILITY_GRAFANA_URL:-http://hotelsaas-grafana:3000}
+    volumes:
+      - /opt/hotel-saas/secrets:/app/secrets:ro
