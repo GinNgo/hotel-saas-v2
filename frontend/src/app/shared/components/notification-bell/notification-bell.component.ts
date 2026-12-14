@@ -73,7 +73,7 @@ export * from './notification-bell.model';
         <!-- Badge số lượng thông báo chưa đọc -->
         @if (unreadCount() > 0) {
           <span
-            class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none border-2 border-white shadow-2xs"
+            class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold leading-none border-2 border-white shadow-2xs"
             data-testid="notification-unread-badge"
             aria-hidden="true"
           >
@@ -110,7 +110,7 @@ export * from './notification-bell.model';
                 <!-- Badge số lượng chưa đọc ngay cạnh tiêu đề -->
                 @if (unreadCount() > 0) {
                   <span
-                    class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-bold leading-none shrink-0 shadow-2xs"
+                    class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold leading-none shrink-0 shadow-2xs"
                     data-testid="notification-header-unread-pill"
                     title="{{ unreadCount() }} thông báo chưa đọc"
                   >
@@ -226,7 +226,7 @@ export * from './notification-bell.model';
                 >
                   <span>Chưa đọc</span>
                   @if (unreadCount() > 0) {
-                    <span class="inline-flex items-center px-1 rounded-full text-[9px] font-bold bg-emerald-600 text-white">
+                    <span class="inline-flex items-center px-1 rounded-full text-[9px] font-bold bg-emerald-700 text-white">
                       {{ unreadCount() }}
                     </span>
                   }

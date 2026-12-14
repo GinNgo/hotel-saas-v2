@@ -150,6 +150,11 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                 }
 
                 var verification = await _firebaseAuthService.VerifyIdTokenAsync(request.FirebaseIdToken, cancellationToken);
+                if (verification.IsServiceUnavailable)
+                {
+                    throw new ServiceUnavailableException("ERR_FIREBASE_UNAVAILABLE",
+                        verification.ErrorMessage ?? "Dịch vụ xác thực Firebase tạm thời không khả dụng. Vui lòng thử lại sau.");
+                }
                 if (!verification.IsValid || string.IsNullOrWhiteSpace(verification.PhoneNumber))
                 {
                     throw new BadRequestException("ERR_INVALID_FIREBASE_TOKEN",

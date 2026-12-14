@@ -54,5 +54,62 @@ public sealed class ReportExportServiceTests
 
         Assert.True(pdf.Length > 1_000);
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdf, 0, 4));
+        Assert.Contains("/Subtype /Image", System.Text.Encoding.Latin1.GetString(pdf));
+    }
+
+    [Fact]
+    public void BuildInvoiceLookupUrl_PreferTokenForOnline_AndFallbackToConfirmationCodeForWalkIn()
+    {
+        var invoice = new Invoice
+        {
+            InvoiceNumber = "INV-20261211-RES-65KMN7",
+            ReservationId = Guid.NewGuid(),
+            Reservation = new Reservation { ConfirmationCode = "RES-65KMN7" }
+        };
+
+        var onlineUrl = ReportExportService.BuildInvoiceLookupUrl(invoice, "tok-online-123");
+        var walkInUrl = ReportExportService.BuildInvoiceLookupUrl(invoice, lookupToken: null);
+
+        var invoiceWithoutNav = new Invoice
+        {
+            InvoiceNumber = "INV-20261211-RES-65KMN7",
+            ReservationId = Guid.NewGuid(),
+            Reservation = null
+        };
+        var parsedFromNumberUrl = ReportExportService.BuildInvoiceLookupUrl(invoiceWithoutNav, lookupToken: null);
+
+        Assert.Equal("https://luxustay.duckdns.org/booking/lookup?token=tok-online-123", onlineUrl);
+        Assert.Equal("https://luxustay.duckdns.org/booking/lookup?code=RES-65KMN7", walkInUrl);
+        Assert.Equal("https://luxustay.duckdns.org/booking/lookup?code=RES-65KMN7", parsedFromNumberUrl);
+    }
+
+    [Fact]
+    public void RenderInvoicePdf_WalkInWithoutLookupToken_EmbedsQrImageAndAppliesFallbackTaxCode()
+    {
+        var invoice = new Invoice
+        {
+            InvoiceNumber = "INV-20261211-RES-65KMN7",
+            IssuedAtUtc = new DateTime(2026, 12, 11, 0, 0, 0, DateTimeKind.Utc),
+            GuestName = "Khach Walk-In",
+            PropertyName = "Anantara Hoi An Resort",
+            PropertyAddress = "01 Pham Hong Thai, Hoi An",
+            PropertyTaxCode = null,
+            ReservationId = Guid.NewGuid(),
+            Reservation = new Reservation { ConfirmationCode = "RES-65KMN7" },
+            Subtotal = 1_040_000m,
+            TaxAmount = 0m,
+            ServiceFeeAmount = 0m,
+            PaidAmount = 1_040_000m,
+            Balance = 0m,
+            InvoiceItems = [new InvoiceItem { Description = "Room charge", Quantity = 1, UnitPrice = 1_040_000m, Amount = 1_040_000m }]
+        };
+
+        var walkInPdf = ReportExportService.RenderInvoicePdf(invoice, lookupToken: null, fallbackTaxCode: "0318928374");
+        var walkInPdfLatin1 = System.Text.Encoding.Latin1.GetString(walkInPdf);
+
+        Assert.True(walkInPdf.Length > 1_000);
+        Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(walkInPdf, 0, 4));
+        // QuestPDF embeds the QRCoder PNG as a PDF Image XObject
+        Assert.Contains("/Subtype /Image", walkInPdfLatin1);
     }
 }

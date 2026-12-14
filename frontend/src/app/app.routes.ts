@@ -247,10 +247,12 @@ export const routes: Routes = [
     children: [
       {
         path: 'dashboard',
+        title: 'Tổng quan vận hành — LuxeStay',
         loadComponent: () => import('./features/dashboard/dashboard.page').then(m => m.DashboardPage)
       },
       {
         path: 'properties',
+        title: 'Cơ sở & Chi nhánh — LuxeStay',
         canActivate: [permissionGuard],
         canDeactivate: [unsavedChangesGuard],
         data: { permission: 'PROPERTIES', action: 1 },
@@ -258,24 +260,28 @@ export const routes: Routes = [
       },
       {
         path: 'rooms',
+        title: 'Quản lý phòng & Sơ đồ Rack — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'ROOMS', action: 1 },
         loadComponent: () => import('./features/rooms/rooms.page').then(m => m.RoomsPage)
       },
       {
         path: 'room-types',
+        title: 'Danh mục loại phòng — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'ROOM_TYPES', action: 1 },
         loadComponent: () => import('./features/room-types/room-types.page').then(m => m.RoomTypesPage)
       },
       {
         path: 'housekeeping',
+        title: 'Quản lý buồng phòng — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'HOUSEKEEPING', action: 1 },
         loadComponent: () => import('./features/housekeeping/housekeeping.page').then(m => m.HousekeepingPage)
       },
       {
         path: 'policies',
+        title: 'Chính sách & Mẫu in — LuxeStay',
         canActivate: [permissionGuard],
         canDeactivate: [unsavedChangesGuard],
         data: { permission: 'PROPERTIES', action: 1 },
@@ -283,6 +289,7 @@ export const routes: Routes = [
       },
       {
         path: 'rates',
+        title: 'Bảng giá phòng & Lịch sử hiệu lực — LuxeStay',
         canActivate: [permissionGuard],
         canDeactivate: [unsavedChangesGuard],
         data: { permission: 'ROOM_TYPES', action: 1 },
@@ -290,82 +297,96 @@ export const routes: Routes = [
       },
       {
         path: 'reservations',
+        title: 'Quản lý đặt phòng — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'RESERVATIONS', action: 1 },
         loadComponent: () => import('./features/reservations/reservations.page').then(m => m.ReservationsPage)
       },
       {
         path: 'payments',
+        title: 'Thu ngân & Giao dịch — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'PAYMENTS', action: 1 },
         loadComponent: () => import('./features/payments/payments.page').then(m => m.PaymentsPage)
       },
       {
         path: 'reports',
+        title: 'Báo cáo & Thống kê — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'REPORTS', action: 1 },
         loadComponent: () => import('./features/reports/reports.page').then(m => m.ReportsPage)
       },
       {
         path: 'subscriptions',
+        title: 'Gói cước SaaS — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'SUBSCRIPTIONS', action: 1 },
         loadComponent: () => import('./features/subscriptions/subscriptions.page').then(m => m.SubscriptionsPage)
       },
       {
         path: 'audit-logs',
+        title: 'Nhật ký kiểm toán — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'AUDIT_LOGS', action: 1 },
         loadComponent: () => import('./features/audit-logs/audit-logs.page').then(m => m.AuditLogsPage)
       },
       {
         path: 'ops-readiness',
+        title: 'Kiểm định & Giám sát vận hành — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/ops-readiness/ops-readiness.page').then(m => m.OpsReadinessPage)
       },
       {
         path: 'staff',
+        title: 'Nhân sự & Phân quyền — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'STAFF', action: 1 },
         loadComponent: () => import('./features/staff/staff.page').then(m => m.StaffPage)
       },
       {
         path: 'roles',
+        title: 'Quản lý phân quyền — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'ROLES', action: 1 },
         loadComponent: () => import('./features/staff/roles-management.component').then(m => m.RolesManagementComponent)
       },
       {
         path: 'guests',
+        title: 'Quản lý khách hàng (CRM) — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'GUESTS', action: 1 },
         loadComponent: () => import('./features/guests/guests.page').then(m => m.GuestsPage)
       },
       {
         path: 'promotions',
+        title: 'Khuyến mãi & Mã ưu đãi — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'PROMOTIONS', action: 1 },
         loadComponent: () => import('./features/promotions/promotions.page').then(m => m.PromotionsPageComponent)
       },
       {
         path: 'reviews',
+        title: 'Đánh giá khách hàng — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'REVIEWS', action: 1 },
         loadComponent: () => import('./features/reviews/reviews.page').then(m => m.ReviewsPage)
       },
       {
         path: 'plans',
+        title: 'Cấu hình gói Tenant — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/admin-plans/admin-plans.page').then(m => m.AdminPlansPage)
       },
       {
         path: 'contracts',
+        title: 'Hợp đồng đối tác — LuxeStay',
         canActivate: [platformAdminGuard],
         canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/admin-contracts/admin-contracts.page').then(m => m.AdminContractsPage)
       },
       {
         path: 'platform-tenants',
+        title: 'Quản trị đối tác & Chi nhánh — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/platform-tenants/platform-tenants.page').then(m => m.PlatformTenantsPage)
       },
@@ -376,11 +397,13 @@ export const routes: Routes = [
       },
       {
         path: 'platform-users',
+        title: 'Quản trị người dùng & Admin — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/platform-users/platform-users.page').then(m => m.PlatformUsersPage)
       },
       {
         path: 'admin-banners',
+        title: 'Banner thông báo nền tảng — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/admin-banners/admin-banners.page').then(m => m.AdminBannersPage)
       },
@@ -391,6 +414,7 @@ export const routes: Routes = [
       },
       {
         path: 'support-grants',
+        title: 'Ủy quyền hỗ trợ — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'SUBSCRIPTIONS', action: 1 },
         loadComponent: () => import('./features/support-grants/support-grants.page').then(m => m.SupportGrantsPage)
@@ -406,20 +430,24 @@ export const routes: Routes = [
   // 7. Printable Documents Routes (Standalone sheets)
   {
     path: 'print/invoice/:id',
+    title: 'In hóa đơn — LuxeStay',
     loadComponent: () => import('./features/print/print-invoice.page').then(m => m.PrintInvoicePage)
   },
   {
     path: 'print/voucher/:token',
+    title: 'In phiếu xác nhận đặt phòng — LuxeStay',
     loadComponent: () => import('./features/print/print-voucher.page').then(m => m.PrintVoucherPage)
   },
   {
     path: 'print/contract/:id',
+    title: 'In hợp đồng đối tác — LuxeStay',
     loadComponent: () => import('./features/print/print-contract.page').then(m => m.PrintContractPage)
   },
 
   // 8. Forbidden Route
   {
     path: 'forbidden',
+    title: 'Không có quyền truy cập — LuxeStay',
     loadComponent: () => import('./features/forbidden/forbidden.page').then(m => m.ForbiddenPage)
   },
 
@@ -431,6 +459,7 @@ export const routes: Routes = [
     children: [
       {
         path: '',
+        title: 'Không tìm thấy trang — LuxeStay',
         loadComponent: () => import('./features/not-found/not-found.page').then(m => m.NotFoundPage)
       }
     ]

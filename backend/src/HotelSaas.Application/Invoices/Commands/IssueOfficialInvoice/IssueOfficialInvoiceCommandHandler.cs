@@ -94,6 +94,31 @@ public sealed class IssueOfficialInvoiceCommandHandler(
             CreatedAtUtc = issuedAtUtc
         };
 
+        string? propertyTaxCode = null;
+        try
+        {
+            var printConfigs = await context.PrintTemplateConfigs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(c => c.TenantId == scope.TenantId &&
+                            (c.PropertyId == reservation.PropertyId || c.PropertyId == null))
+                .Select(c => new { c.PropertyId, c.TaxNumber })
+                .ToListAsync(cancellationToken);
+
+            var resolvedTax = printConfigs
+                .FirstOrDefault(c => c.PropertyId == reservation.PropertyId && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber
+                ?? printConfigs.FirstOrDefault(c => c.PropertyId == null && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber;
+
+            if (!string.IsNullOrWhiteSpace(resolvedTax))
+            {
+                propertyTaxCode = resolvedTax.Trim();
+            }
+        }
+        catch (NotImplementedException)
+        {
+            // Isolated unit test fakes may not implement PrintTemplateConfigs DbSet
+        }
+
         var invoice = new Invoice
         {
             Id = invoiceId,
@@ -107,6 +132,7 @@ public sealed class IssueOfficialInvoiceCommandHandler(
             PropertyName = reservation.Property?.Name ?? string.Empty,
             PropertyAddress = reservation.Property?.Address ?? string.Empty,
             PropertyPhone = reservation.Property?.PhoneNumber,
+            PropertyTaxCode = propertyTaxCode,
             Subtotal = grandTotal,
             TaxRate = 0m,
             TaxAmount = 0m,

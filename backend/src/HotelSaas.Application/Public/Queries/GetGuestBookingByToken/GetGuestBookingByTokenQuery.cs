@@ -47,32 +47,57 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             throw new NotFoundException("Không tìm thấy thông tin đặt phòng với mã tra cứu này.");
 
         var snapshot = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
-        bool isTokenMatch = snapshot != null && string.Equals(snapshot.LookupToken, token, StringComparison.OrdinalIgnoreCase);
-        bool isCodeMatch = string.Equals(reservation.ConfirmationCode, token, StringComparison.OrdinalIgnoreCase);
+        bool hasLookupToken = snapshot != null && !string.IsNullOrWhiteSpace(snapshot.LookupToken);
+        bool isTokenMatch = hasLookupToken && string.Equals(snapshot!.LookupToken, token, StringComparison.OrdinalIgnoreCase);
+        bool isCodeMatch = !string.IsNullOrWhiteSpace(reservation.ConfirmationCode) &&
+                           string.Equals(reservation.ConfirmationCode, token, StringComparison.OrdinalIgnoreCase);
 
-        if (snapshot == null || (!isTokenMatch && !isCodeMatch))
+        if (!isTokenMatch && !isCodeMatch)
             throw new NotFoundException("Không tìm thấy thông tin đặt phòng với mã tra cứu này.");
 
-        // Decision D21: Fail-closed if token is revoked, missing TTL, or expired
-        if (snapshot.IsTokenRevoked)
+        // Decision D21: Fail-closed if token is revoked, or if an online lookup token has missing/expired TTL.
+        if (snapshot is { IsTokenRevoked: true })
             throw new NotFoundException("Mã tra cứu đã bị thu hồi hoặc không còn hiệu lực.");
 
-        if (!snapshot.TokenExpiresAtUtc.HasValue || snapshot.TokenExpiresAtUtc.Value <= DateTime.UtcNow)
+        if (hasLookupToken || isTokenMatch)
+        {
+            if (snapshot == null || !snapshot.TokenExpiresAtUtc.HasValue || snapshot.TokenExpiresAtUtc.Value <= DateTime.UtcNow)
+                throw new NotFoundException("Mã tra cứu đặt phòng đã hết hạn hoặc không có thời hạn hợp lệ.");
+        }
+        else if (snapshot is { TokenExpiresAtUtc: not null } && snapshot.TokenExpiresAtUtc.Value <= DateTime.UtcNow)
+        {
             throw new NotFoundException("Mã tra cứu đặt phòng đã hết hạn hoặc không có thời hạn hợp lệ.");
+        }
 
         var property = await _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
             .FirstOrDefaultAsync(p => p.Id == reservation.PropertyId, cancellationToken);
 
-        string roomTypeName = snapshot.RoomTypeName;
+        string roomTypeName = snapshot?.RoomTypeName ?? string.Empty;
         if (string.IsNullOrWhiteSpace(roomTypeName))
         {
-            var roomType = await _context.RoomTypes
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .FirstOrDefaultAsync(rt => rt.Id == snapshot.RoomTypeId, cancellationToken);
-            roomTypeName = roomType?.Name ?? "Tiêu chuẩn";
+            if (snapshot != null && snapshot.RoomTypeId != Guid.Empty)
+            {
+                var roomType = await _context.RoomTypes
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(rt => rt.Id == snapshot.RoomTypeId, cancellationToken);
+                roomTypeName = roomType?.Name ?? "Tiêu chuẩn";
+            }
+            else if (reservation.RoomId != Guid.Empty)
+            {
+                var roomWithType = await _context.Rooms
+                    .IgnoreQueryFilters()
+                    .AsNoTracking()
+                    .Include(r => r.RoomType)
+                    .FirstOrDefaultAsync(r => r.Id == reservation.RoomId, cancellationToken);
+                roomTypeName = roomWithType?.RoomType?.Name ?? "Tiêu chuẩn";
+            }
+            else
+            {
+                roomTypeName = "Tiêu chuẩn";
+            }
         }
 
         var paidAmount = await _context.Payments
@@ -85,16 +110,16 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
 
         var nowUtc = DateTime.UtcNow;
         int? secondsRemaining = null;
-        if (snapshot.HoldExpiresAtUtc.HasValue)
+        if (snapshot?.HoldExpiresAtUtc.HasValue == true)
         {
             secondsRemaining = Math.Max(0, (int)(snapshot.HoldExpiresAtUtc.Value - nowUtc).TotalSeconds);
         }
 
         bool isHoldExpired = reservation.Status == ReservationStatus.PendingPayment &&
-                             snapshot.HoldExpiresAtUtc.HasValue &&
+                             snapshot?.HoldExpiresAtUtc.HasValue == true &&
                              snapshot.HoldExpiresAtUtc.Value <= nowUtc;
 
-        if (isHoldExpired && !snapshot.HoldExpiredNotifiedAtUtc.HasValue && _notificationDispatcher != null)
+        if (isHoldExpired && snapshot != null && !snapshot.HoldExpiredNotifiedAtUtc.HasValue && _notificationDispatcher != null)
         {
             try
             {
@@ -125,12 +150,13 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
         }
 
         var statusDisplay = isHoldExpired ? "Expired" : reservation.Status.ToString();
-        var depositRequired = snapshot.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
+        var depositRequired = snapshot?.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
         var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
         var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
 
-        // Security / IoT Policy: Only disclose door PIN when reservation is Confirmed or CheckedIn AND smart lock is Active
-        bool isPinPermitted = (reservation.Status == ReservationStatus.Confirmed || reservation.Status == ReservationStatus.CheckedIn) &&
+        // Security / IoT Policy: Only disclose door PIN when reservation has an active online LookupToken AND is Confirmed/CheckedIn with Active smart lock
+        bool isPinPermitted = hasLookupToken &&
+                              (reservation.Status == ReservationStatus.Confirmed || reservation.Status == ReservationStatus.CheckedIn) &&
                               string.Equals(reservation.SmartLockStatus, "Active", StringComparison.OrdinalIgnoreCase);
 
         // Authoritative hold state: Once confirmed/checked-in/checked-out/cancelled, temporary hold is fulfilled and not active.
@@ -140,7 +166,7 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
                          reservation.Status == ReservationStatus.CheckedOut ||
                          reservation.Status == ReservationStatus.Cancelled;
 
-        DateTime? effectiveHoldExpiresAtUtc = isSettled ? null : snapshot.HoldExpiresAtUtc;
+        DateTime? effectiveHoldExpiresAtUtc = isSettled ? null : snapshot?.HoldExpiresAtUtc;
         int? effectiveSecondsRemaining = isSettled ? null : secondsRemaining;
 
         decimal? cancellationFee = null;
@@ -214,18 +240,21 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             // Graceful fallback for isolated unit test DbContext stubs that do not implement GuestReviews
         }
 
+        var fallbackStartUtc = reservation.CheckInDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var fallbackEndUtc = reservation.CheckOutDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+
         return new GuestBookingDetailDto
         {
             ReservationId = reservation.Id,
             ConfirmationCode = reservation.ConfirmationCode,
-            LookupToken = snapshot.LookupToken ?? string.Empty,
+            LookupToken = snapshot?.LookupToken ?? string.Empty,
             PropertyId = reservation.PropertyId,
             PropertyName = property?.Name ?? string.Empty,
             PropertyAddress = property?.Address ?? string.Empty,
             RoomTypeName = roomTypeName,
-            RentalType = snapshot.RentalType.ToString(),
-            StartAtUtc = snapshot.StartAtUtc,
-            EndAtUtc = snapshot.EndAtUtc,
+            RentalType = (snapshot?.RentalType ?? RentalType.Daily).ToString(),
+            StartAtUtc = snapshot?.StartAtUtc ?? fallbackStartUtc,
+            EndAtUtc = snapshot?.EndAtUtc ?? fallbackEndUtc,
             CheckInDate = reservation.CheckInDate,
             CheckOutDate = reservation.CheckOutDate,
             NumberOfGuests = reservation.NumberOfGuests,
@@ -240,9 +269,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             MaskedGuestPhone = PiiMaskingHelper.MaskPhone(reservation.GuestPhone),
             HoldExpiresAtUtc = effectiveHoldExpiresAtUtc,
             SecondsRemaining = effectiveSecondsRemaining,
-            HoldExtensionCount = snapshot.HoldExtensionCount,
-            HoldExtendedAtUtc = snapshot.HoldExtendedAtUtc,
-            CanExtendHold = !isSettled && !isHoldExpired && snapshot.IsOnlineHold && snapshot.HoldExtensionCount < 1 && effectiveSecondsRemaining.HasValue && effectiveSecondsRemaining.Value > 0 && effectiveSecondsRemaining.Value <= 180,
+            HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
+            HoldExtendedAtUtc = snapshot?.HoldExtendedAtUtc,
+            CanExtendHold = !isSettled && !isHoldExpired && snapshot is { IsOnlineHold: true, HoldExtensionCount: < 1 } && effectiveSecondsRemaining.HasValue && effectiveSecondsRemaining.Value > 0 && effectiveSecondsRemaining.Value <= 180,
             SmartLockPin = isPinPermitted ? reservation.SmartLockPin : null,
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
@@ -251,10 +280,10 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             CancellationFee = cancellationFee,
             RefundableAmount = refundableAmount,
             RefundStatus = refundStatus,
-            IsPhoneVerified = snapshot.IsPhoneVerified,
+            IsPhoneVerified = snapshot?.IsPhoneVerified ?? false,
             HasReviewed = existingReview != null,
             ExistingReview = existingReview,
-            Breakdown = snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
+            Breakdown = snapshot?.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }
 }
