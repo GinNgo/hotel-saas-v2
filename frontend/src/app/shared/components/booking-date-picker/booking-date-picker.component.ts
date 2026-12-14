@@ -15,6 +15,11 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DatePicker } from 'primeng/datepicker';
 import { RentalType } from '../../../core/models/public-booking.model';
+import {
+  formatVnIsoDate,
+  isElapsedHourlySlot,
+  resolveNextValidHourlySlot,
+} from '../../../core/models/public-stay-context';
 
 export interface BookingDateRange {
   checkInDate: string; // YYYY-MM-DD
@@ -34,13 +39,20 @@ export interface BookingDateRange {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
           <!-- Cột Từ ngày (Check-in) -->
           <div class="relative flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="checkInInputId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Nhận phòng
               </label>
+              <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
               <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">Từ {{ checkInTimeHint() }}</span>
             </div>
             <div class="relative">
@@ -54,31 +66,47 @@ export interface BookingDateRange {
                 [minDate]="minDate"
                 [touchUI]="isMobileViewport()"
                 appendTo="body"
+                [panelStyleClass]="'luxestay-datepicker-panel'"
+                (onShow)="onDatePickerShow($event)"
+                (onMonthChange)="onDatePickerNavigate()"
+                (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
                 ariaLabel="Ngày nhận phòng"
                 styleClass="w-full"
-                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 transition-colors cursor-pointer shadow-2xs tabular-nums"
+                [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
+                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
               />
               <i class="pi pi-calendar absolute left-3 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4 tabular-nums">
-              {{ getFormattedDayOfWeek(inDateObject()) }}
-            </p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4 tabular-nums"
+              >
+                {{ getFormattedDayOfWeek(inDateObject()) }}
+              </p>
+            }
           </div>
 
           <!-- Cột Đến ngày (Check-out) -->
           <div class="relative flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="checkOutInputId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Trả phòng
               </label>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0 tabular-nums">
-                {{ computedNights() }} đêm
-              </span>
+              <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
+              <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">Trước {{ checkOutTimeHint() }}</span>
             </div>
             <div class="relative">
               <p-datepicker
@@ -91,30 +119,47 @@ export interface BookingDateRange {
                 [minDate]="minCheckOutDate()"
                 [touchUI]="isMobileViewport()"
                 appendTo="body"
+                [panelStyleClass]="'luxestay-datepicker-panel'"
+                (onShow)="onDatePickerShow($event)"
+                (onMonthChange)="onDatePickerNavigate()"
+                (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
                 ariaLabel="Ngày trả phòng"
                 styleClass="w-full"
-                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 transition-colors cursor-pointer shadow-2xs tabular-nums"
+                [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
+                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
               />
-              <i class="pi pi-calendar-times absolute left-3 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
+              <i class="pi pi-calendar absolute left-3 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4 tabular-nums">
-              {{ getFormattedDayOfWeek(outDateObject()) }}
-            </p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4 tabular-nums"
+              >
+                {{ getFormattedDayOfWeek(outDateObject()) }}
+              </p>
+            }
           </div>
         </div>
       }
 
       <!-- 2. CHẾ ĐỘ THUÊ THEO GIỜ (HOURLY) -->
       @else if (normalizedRentalType() === 'Hourly') {
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-start">
+        <div class="grid grid-cols-1 sm:grid-cols-[1.35fr_1fr_1fr] gap-2 sm:gap-2.5 items-start">
           <!-- Ngày sử dụng -->
-          <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+          <div class="flex flex-col min-w-0">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="hourlyDateInputId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Ngày sử dụng
               </label>
@@ -130,25 +175,42 @@ export interface BookingDateRange {
                 [minDate]="minDate"
                 [touchUI]="isMobileViewport()"
                 appendTo="body"
+                [panelStyleClass]="'luxestay-datepicker-panel'"
+                (onShow)="onDatePickerShow($event)"
+                (onMonthChange)="onDatePickerNavigate()"
+                (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
                 ariaLabel="Ngày nhận phòng theo giờ"
                 styleClass="w-full"
-                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 transition-colors cursor-pointer shadow-2xs tabular-nums"
+                [inputStyle]="{ paddingInlineStart: '2.25rem', paddingInlineEnd: '0.625rem' }"
+                inputStyleClass="w-full min-h-11 h-11 pl-9 pr-2.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
               />
-              <i class="pi pi-calendar absolute left-3 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
+              <i class="pi pi-calendar absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4 tabular-nums">
-              {{ getFormattedDayOfWeek(inDateObject()) }}
-            </p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4 tabular-nums"
+              >
+                {{ getFormattedDayOfWeek(inDateObject()) }}
+              </p>
+            }
           </div>
 
           <!-- Giờ nhận phòng -->
           <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="checkInTimeSelectId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Giờ nhận
               </label>
@@ -160,24 +222,40 @@ export interface BookingDateRange {
                 [ngModel]="checkInTime()"
                 (ngModelChange)="onCheckInTimeChange($event)"
                 aria-label="Giờ nhận phòng"
-                class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
+                class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
               >
-                @for (slot of hourlyTimeSlots; track slot) {
-                  <option [value]="slot">{{ slot }}</option>
+                @for (group of hourlyTimeSlotGroups; track group.label) {
+                  <optgroup [label]="group.label">
+                    @for (slot of group.slots; track slot) {
+                      <option [value]="slot" [disabled]="isPastHourSlot(slot)">{{ slot }}</option>
+                    }
+                  </optgroup>
                 }
               </select>
               <i class="pi pi-clock absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
-              <i class="pi pi-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none text-xs z-10" aria-hidden="true"></i>
+              <i class="pi pi-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none text-xs z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4">Khung giờ nhận phòng</p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
+              >Khung giờ nhận phòng</p>
+            }
           </div>
 
           <!-- Số giờ sử dụng -->
           <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="durationHoursSelectId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Thời lượng
               </label>
@@ -189,16 +267,26 @@ export interface BookingDateRange {
                 [ngModel]="durationHours()"
                 (ngModelChange)="onDurationHoursChange($event)"
                 aria-label="Thời lượng lưu trú theo giờ"
-                class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
+                class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
               >
-                @for (h of durationOptions; track h) {
-                  <option [value]="h">{{ h }} giờ</option>
+                @for (group of durationOptionGroups; track group.label) {
+                  <optgroup [label]="group.label">
+                    @for (h of group.hours; track h) {
+                      <option [value]="h">{{ h }} giờ</option>
+                    }
+                  </optgroup>
                 }
               </select>
               <i class="pi pi-hourglass absolute left-2.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
-              <i class="pi pi-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-500 dark:text-slate-400 pointer-events-none text-xs z-10" aria-hidden="true"></i>
+              <i class="pi pi-chevron-down absolute right-3 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] pointer-events-none text-xs z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4">Thời gian lưu trú</p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
+              >Thời gian lưu trú</p>
+            }
           </div>
         </div>
       }
@@ -208,13 +296,20 @@ export interface BookingDateRange {
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start">
           <!-- Đêm nhận phòng -->
           <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="overnightDateInputId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Đêm nhận phòng
               </label>
+              <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
               <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">{{ overnightWindowHint() }}</span>
             </div>
             <div class="relative">
@@ -228,46 +323,69 @@ export interface BookingDateRange {
                 [minDate]="minDate"
                 [touchUI]="isMobileViewport()"
                 appendTo="body"
+                [panelStyleClass]="'luxestay-datepicker-panel'"
+                (onShow)="onDatePickerShow($event)"
+                (onMonthChange)="onDatePickerNavigate()"
+                (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
                 ariaLabel="Đêm nhận phòng qua đêm"
                 styleClass="w-full"
-                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold text-slate-800 dark:text-slate-100 bg-white dark:bg-slate-900 hover:border-slate-400 dark:hover:border-slate-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:border-indigo-500 cursor-pointer shadow-2xs transition-colors tabular-nums"
+                [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
+                inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer shadow-2xs transition-colors tabular-nums"
               />
               <i class="pi pi-moon absolute left-3 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none text-sm z-10" aria-hidden="true"></i>
             </div>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4 tabular-nums">
-              {{ getFormattedDayOfWeek(inDateObject()) }}
-            </p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4 tabular-nums"
+              >
+                {{ getFormattedDayOfWeek(inDateObject()) }}
+              </p>
+            }
           </div>
 
           <!-- Trả phòng sáng hôm sau -->
           <div class="flex flex-col">
-            <div class="flex items-center justify-between mb-1.5 min-h-11">
+            <div
+              class="flex items-baseline justify-start gap-1.5"
+              [class.min-h-6]="compact()"
+              [class.mb-1]="compact()"
+              [class.min-h-11]="!compact()"
+              [class.mb-1.5]="!compact()"
+            >
               <label
                 [for]="overnightCheckOutId"
-                class="block text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300 truncate"
+                class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
                 Trả phòng sáng hôm sau
               </label>
-              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 shrink-0 tabular-nums">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 tabular-nums">
                 1 Đêm
               </span>
             </div>
             <output
               [id]="overnightCheckOutId"
               [attr.for]="overnightDateInputId"
-              class="w-full min-h-11 h-11 px-3.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm font-semibold text-slate-700 dark:text-slate-200 flex items-center justify-between shadow-2xs tabular-nums"
+              class="w-full min-h-11 h-11 px-3.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-sm font-semibold text-[var(--text-primary)] flex items-center justify-between shadow-2xs tabular-nums"
             >
               <span class="flex items-center gap-2 truncate">
-                <i class="pi pi-sun text-amber-500 dark:text-amber-400" aria-hidden="true"></i>
+                <i class="pi pi-sun text-[var(--brand-gold-500)]" aria-hidden="true"></i>
                 <span class="truncate">{{ overnightCheckOutDateStr() }}</span>
               </span>
-              <span class="text-xs text-slate-600 dark:text-slate-400 shrink-0 tabular-nums">Trước {{ checkOutTimeHint() }}</span>
+              <span class="text-xs text-[var(--text-secondary)] shrink-0 tabular-nums">Trước {{ checkOutTimeHint() }}</span>
             </output>
-            <p class="text-xs text-slate-600 dark:text-slate-400 mt-1 truncate h-4">
-              Khung giờ trả phòng tiêu chuẩn qua đêm
-            </p>
+            @if (showCaptions()) {
+              <p
+                [class.hidden]="compact()"
+                [class.sm:block]="compact()"
+                class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
+              >
+                Khung giờ trả phòng tiêu chuẩn qua đêm
+              </p>
+            }
           </div>
         </div>
       }
@@ -276,12 +394,6 @@ export interface BookingDateRange {
   styles: [`
     :host {
       display: block;
-    }
-    :host ::ng-deep .p-datepicker-input {
-      padding-left: 2.5rem !important;
-      padding-inline-start: 2.5rem !important;
-      padding-right: 0.875rem !important;
-      padding-inline-end: 0.875rem !important;
     }
   `]
 })
@@ -299,9 +411,11 @@ export class BookingDatePickerComponent implements OnInit {
   readonly overnightCheckOutId = `booking-overnight-checkout-${this.uid}`;
 
   readonly rentalType = input<RentalType | string | number>('Daily');
+  readonly compact = input<boolean>(false);
+  readonly showCaptions = input<boolean>(true);
   readonly checkInDate = input<string>('');
   readonly checkOutDate = input<string>('');
-  readonly checkInTime = input<string>('12:00');
+  readonly checkInTime = input<string>('14:00');
   readonly durationHours = input<number>(2);
   readonly checkInTimeHint = input<string>('14:00');
   readonly checkOutTimeHint = input<string>('12:00');
@@ -326,7 +440,18 @@ export class BookingDatePickerComponent implements OnInit {
     '19:00', '20:00', '21:00', '22:00', '23:00'
   ];
 
+  readonly hourlyTimeSlotGroups: ReadonlyArray<{ label: string; slots: readonly string[] }> = [
+    { label: 'Buổi sáng', slots: ['07:00', '08:00', '09:00', '10:00', '11:00'] },
+    { label: 'Buổi chiều', slots: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'] },
+    { label: 'Buổi tối', slots: ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'] },
+  ];
+
   readonly durationOptions: readonly number[] = [1, 2, 3, 4, 5, 6, 8, 12];
+
+  readonly durationOptionGroups: ReadonlyArray<{ label: string; hours: readonly number[] }> = [
+    { label: 'Gói phổ biến (1–4 giờ)', hours: [1, 2, 3, 4] },
+    { label: 'Lưu trú dài hơn (5–12 giờ)', hours: [5, 6, 8, 12] },
+  ];
 
   readonly normalizedRentalType = computed<'Daily' | 'Hourly' | 'Overnight'>(() => {
     const val = this.rentalType();
@@ -391,10 +516,77 @@ export class BookingDatePickerComponent implements OnInit {
         }
       }
     });
+
+    effect(() => {
+      const mode = this.normalizedRentalType();
+      const inStr =
+        this.checkInDate() ||
+        (this.inDateObject() ? this.formatDateString(this.inDateObject()!) : '');
+      const timeStr = this.checkInTime();
+      if (mode !== 'Hourly' || !inStr) return;
+
+      const todayVn = formatVnIsoDate();
+      if (inStr === todayVn && isElapsedHourlySlot(inStr, timeStr)) {
+        const nextSlot = resolveNextValidHourlySlot();
+        if (nextSlot.checkInDate !== inStr) {
+          const nextDateObj = this.parseDateString(nextSlot.checkInDate);
+          if (nextDateObj) {
+            untracked(() => this.inDateObject.set(nextDateObj));
+            untracked(() => this.outDateObject.set(nextDateObj));
+          }
+          this.checkInDateChange.emit(nextSlot.checkInDate);
+          this.checkOutDateChange.emit(nextSlot.checkInDate);
+        }
+        if (nextSlot.checkInTime !== timeStr) {
+          this.checkInTimeChange.emit(nextSlot.checkInTime);
+        }
+      }
+    });
+  }
+
+  isPastHourSlot(slot: string): boolean {
+    if (this.normalizedRentalType() !== 'Hourly') return false;
+    const activeDate =
+      this.checkInDate() ||
+      (this.inDateObject() ? this.formatDateString(this.inDateObject()!) : '');
+    return isElapsedHourlySlot(activeDate, slot);
   }
 
   ngOnInit(): void {
     this.syncInitialDates();
+  }
+
+  onDatePickerShow(panelEl?: unknown): void {
+    this.applyDatePickerPanelA11y(panelEl instanceof HTMLElement ? panelEl : undefined);
+  }
+
+  onDatePickerNavigate(): void {
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(() => this.applyDatePickerPanelA11y());
+    } else {
+      this.applyDatePickerPanelA11y();
+    }
+  }
+
+  private applyDatePickerPanelA11y(targetPanel?: HTMLElement): void {
+    if (typeof document === 'undefined' || !document.body) {
+      return;
+    }
+    const panels = new Set<HTMLElement>();
+    if (targetPanel) {
+      panels.add(targetPanel);
+    }
+    document.body
+      .querySelectorAll<HTMLElement>('.luxestay-datepicker-panel, .p-datepicker-panel')
+      .forEach((el) => panels.add(el));
+
+    for (const panel of panels) {
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', 'Chọn ngày lưu trú');
+      panel
+        .querySelectorAll<HTMLElement>('.p-disabled, [data-p-disabled="true"]')
+        .forEach((disabledEl) => disabledEl.setAttribute('aria-disabled', 'true'));
+    }
   }
 
   private detectMobileViewport(): boolean {
@@ -459,17 +651,42 @@ export class BookingDatePickerComponent implements OnInit {
 
   onInDateChange(date: Date | null): void {
     if (!date) return;
-    this.inDateObject.set(date);
-    const inStr = this.formatDateString(date);
+    let effectiveDate = date;
+    let inStr = this.formatDateString(effectiveDate);
+
+    if (
+      this.normalizedRentalType() === 'Hourly' &&
+      inStr === formatVnIsoDate() &&
+      isElapsedHourlySlot(inStr, this.checkInTime())
+    ) {
+      const nextSlot = resolveNextValidHourlySlot();
+      if (nextSlot.checkInDate !== inStr) {
+        const rolled = this.parseDateString(nextSlot.checkInDate);
+        if (rolled) {
+          effectiveDate = rolled;
+          inStr = nextSlot.checkInDate;
+        }
+      }
+      if (nextSlot.checkInTime !== this.checkInTime()) {
+        this.checkInTimeChange.emit(nextSlot.checkInTime);
+      }
+    }
+
+    this.inDateObject.set(effectiveDate);
     this.checkInDateChange.emit(inStr);
 
-    // If checkOut is before or equal to checkIn, advance checkOut by 1 day
-    const curOut = this.outDateObject();
-    if (!curOut || curOut.getTime() <= date.getTime()) {
-      const newOut = this.calculateDefaultCheckOut(date);
-      this.outDateObject.set(newOut);
-      const outStr = this.formatDateString(newOut);
-      this.checkOutDateChange.emit(outStr);
+    if (this.normalizedRentalType() === 'Hourly') {
+      this.outDateObject.set(effectiveDate);
+      this.checkOutDateChange.emit(inStr);
+    } else {
+      // If checkOut is before or equal to checkIn, advance checkOut by 1 day
+      const curOut = this.outDateObject();
+      if (!curOut || curOut.getTime() <= effectiveDate.getTime()) {
+        const newOut = this.calculateDefaultCheckOut(effectiveDate);
+        this.outDateObject.set(newOut);
+        const outStr = this.formatDateString(newOut);
+        this.checkOutDateChange.emit(outStr);
+      }
     }
 
     this.emitRange();

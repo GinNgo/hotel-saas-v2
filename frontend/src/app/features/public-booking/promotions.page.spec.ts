@@ -1,0 +1,172 @@
+import '@angular/compiler';
+import { JSDOM } from 'jsdom';
+
+if (typeof document === 'undefined') {
+  const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', {
+    url: 'http://localhost',
+  });
+  Object.assign(globalThis, {
+    window: dom.window,
+    document: dom.window.document,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+  });
+}
+
+import { TestBed } from '@angular/core/testing';
+import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
+import { BehaviorSubject, of, throwError } from 'rxjs';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PromotionsPageComponent } from './promotions.page';
+import { PublicBookingService } from '../../core/services/public-booking.service';
+import { AlertService } from '../../core/services/alert.service';
+import { PromotionDealDto } from '../../core/models/public-booking.model';
+
+try {
+  TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting());
+} catch {}
+
+describe('PromotionsPageComponent', () => {
+  let mockBookingService: {
+    getPromotions: ReturnType<typeof vi.fn>;
+  };
+  let mockAlertService: {
+    toastSuccess: ReturnType<typeof vi.fn>;
+  };
+  let queryParams$: BehaviorSubject<Record<string, string>>;
+
+  const sampleDeal: PromotionDealDto = {
+    id: 'deal-1',
+    code: 'LUXE20',
+    title: 'Ưu đãi kỳ nghỉ di sản 20%',
+    description: 'Giảm 20% cho đơn đặt phòng từ 2 đêm tại Hội An và Đà Nẵng.',
+    discountBadge: 'Giảm 20%',
+    discountType: 'Percent',
+    discountValue: 20,
+    minNights: 2,
+    maxUsage: 100,
+    currentUsage: 25,
+    tenantName: 'An Lâm Retreats',
+    rentalType: 'Daily',
+    applicableDestinations: ['Hội An', 'Đà Nẵng'],
+    expiresAt: '2027-06-30T23:59:59Z',
+  };
+
+  beforeEach(async () => {
+    TestBed.resetTestingModule();
+    queryParams$ = new BehaviorSubject<Record<string, string>>({});
+    mockBookingService = {
+      getPromotions: vi.fn().mockReturnValue(of([])),
+    };
+    mockAlertService = {
+      toastSuccess: vi.fn(),
+    };
+
+    await TestBed.configureTestingModule({
+      imports: [PromotionsPageComponent],
+      providers: [
+        provideRouter([]),
+        { provide: PublicBookingService, useValue: mockBookingService },
+        { provide: AlertService, useValue: mockAlertService },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParams: queryParams$.asObservable(),
+            snapshot: { queryParams: {} },
+          },
+        },
+      ],
+    }).compileComponents();
+  });
+
+  it('hides category filter tabs and renders smart empty state with 3 direct-booking benefits + /booking/brands link when deals are empty', () => {
+    mockBookingService.getPromotions.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const h1 = host.querySelector<HTMLHeadingElement>('[data-testid="promotions-editorial-header"] h1');
+    expect(h1).not.toBeNull();
+    expect(h1?.className).toContain('max-w-3xl');
+    expect(h1?.className).toContain('text-balance');
+    expect(h1?.textContent).toContain('Khuyến\u00A0Mãi');
+    const breadcrumb = host.querySelector('[data-testid="app-breadcrumb"]');
+    expect(breadcrumb).not.toBeNull();
+    expect(breadcrumb?.querySelector('.pi-home')).not.toBeNull();
+    expect(breadcrumb?.querySelector('.pi-globe')).toBeNull();
+    expect(breadcrumb?.querySelector('[data-testid="breadcrumb-back-btn"]')).toBeNull();
+    expect(host.querySelector('[data-testid="promotions-catalog-header"]')).toBeNull();
+    expect(host.querySelector('#promotions-catalog-heading')?.className).toContain('sr-only');
+    expect(host.querySelector('[data-testid="promotions-category-tabs"]')).toBeNull();
+    expect(host.querySelector('app-empty-state')).not.toBeNull();
+
+    const benefitsStrip = host.querySelector('[data-testid="direct-booking-benefits-strip"]');
+    expect(benefitsStrip).not.toBeNull();
+    expect(benefitsStrip?.textContent).toContain('Giá niêm yết trực tiếp từ cơ sở');
+    expect(benefitsStrip?.textContent).toContain('Linh hoạt Theo giờ · Qua đêm · Theo ngày');
+    expect(benefitsStrip?.textContent).toContain('Giữ phòng 15 phút & hủy 0đ trước thanh toán');
+
+    const brandsLink = host.querySelector<HTMLAnchorElement>('[data-testid="promotions-brands-link"]');
+    expect(brandsLink).not.toBeNull();
+    expect(brandsLink?.getAttribute('href')).toContain('/booking/brands');
+  });
+
+  it('shows category filter tabs when deals exist and navigates with destinationKeyword (not search) in applyAndBook', () => {
+    mockBookingService.getPromotions.mockReturnValue(of([sampleDeal]));
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="promotions-catalog-header"]')).not.toBeNull();
+    expect(host.querySelector('#promotions-catalog-heading')?.className).not.toContain('sr-only');
+    expect(host.querySelector('#promotions-catalog-heading')?.textContent).toContain('Chương Trình Ưu Đãi');
+    const filterGroup = host.querySelector('[data-testid="promotions-category-tabs"]');
+    expect(filterGroup).not.toBeNull();
+    expect(filterGroup?.getAttribute('role')).toBe('group');
+    expect(filterGroup?.querySelectorAll('[role="tab"]').length).toBe(0);
+    const filterButtons = filterGroup?.querySelectorAll('button') ?? [];
+    expect(filterButtons.length).toBe(4);
+    expect(filterButtons[0].getAttribute('aria-pressed')).toBe('true');
+    expect(filterButtons[1].getAttribute('aria-pressed')).toBe('false');
+    expect(host.textContent).toContain('LUXE20');
+    expect(host.textContent).toContain('Còn 75/100 lượt');
+
+    const applyBtn = host.querySelector<HTMLButtonElement>('[data-testid="apply-deal-btn"]');
+    expect(applyBtn).not.toBeNull();
+    applyBtn!.click();
+
+    expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1);
+    expect(navigateSpy).toHaveBeenCalledWith(['/booking/explore'], {
+      queryParams: {
+        promoCode: 'LUXE20',
+        rentalType: 'Daily',
+        destinationKeyword: 'Hội An',
+      },
+    });
+    const passedParams = navigateSpy.mock.calls[0][1]?.queryParams as Record<string, unknown>;
+    expect(passedParams['search']).toBeUndefined();
+  });
+
+  it('renders accessible retry alert when getPromotions fails', () => {
+    mockBookingService.getPromotions.mockReturnValue(throwError(() => new Error('Network error')));
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const alertEl = host.querySelector('[role="alert"]');
+    expect(alertEl).not.toBeNull();
+    expect(alertEl?.textContent).toContain('Không thể tải danh sách khuyến');
+
+    mockBookingService.getPromotions.mockReturnValue(of([sampleDeal]));
+    const retryBtn = alertEl?.querySelector('button');
+    retryBtn?.click();
+    fixture.detectChanges();
+
+    expect(mockBookingService.getPromotions).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain('LUXE20');
+  });
+});

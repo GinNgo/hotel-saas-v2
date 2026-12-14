@@ -1,9 +1,9 @@
-import { ChangeDetectionStrategy, Component, computed, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
+import { CommonModule, DOCUMENT } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { I18nService, TranslatePipe } from '../../core/i18n';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { AiConciergeChatComponent } from '../../shared/components/ai-concierge-chat/ai-concierge-chat.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
@@ -15,18 +15,18 @@ import { toSignal } from '@angular/core/rxjs-interop';
   standalone: true,
   imports: [
     CommonModule,
+    A11yModule,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
     BrandLogoComponent,
     AiConciergeChatComponent,
     SystemBannerBarComponent,
-    LanguageSwitcherComponent,
-    TranslatePipe
+    LanguageSwitcherComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
-    :host a:focus-visible, :host button:focus-visible {
+    :host a:focus-visible, :host button:focus-visible, :host summary:focus-visible {
       outline: 2px solid var(--focus-ring, #0D2E28);
       outline-offset: 3px;
     }
@@ -35,81 +35,80 @@ import { toSignal } from '@angular/core/rxjs-interop';
   `],
   template: `
     <div [attr.data-shell]="'marketplace'" class="min-h-screen overflow-x-clip flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)] font-sans transition-colors duration-200">
-      <a href="#booking-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
+      <a href="#booking-content" class="skip-link">Đến nội dung chính</a>
       <!-- 2. LIGHT/DARK LUXURY ARCHITECTURAL HEADER -->
       <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
-        <!-- Top Micro Utility Bar -->
-        <div class="border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
-          <div data-testid="guest-utility-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-9 py-1 flex flex-nowrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)] min-w-0">
-            <div class="flex items-center gap-4 min-w-0">
-              <a href="tel:19006868" class="inline-flex items-center gap-1.5 text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors whitespace-nowrap" aria-label="Gọi hotline 24/7: 1900 6868">
-                <i class="pi pi-phone text-xs text-[var(--text-secondary)]" aria-hidden="true"></i>
-                <span><span class="hidden sm:inline">Hotline 24/7: </span><strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
-              </a>
-              <span class="hidden md:inline-flex items-center gap-1.5 text-[var(--text-secondary)] whitespace-nowrap">
-                <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>{{ 'header.policyNotice' | t }}</span>
-              </span>
-            </div>
-
-            <div class="flex items-center gap-3.5 shrink-0">
-              <span class="inline-flex items-center gap-1.5 text-[var(--text-secondary)] font-semibold cursor-default whitespace-nowrap">
-                <i class="pi pi-globe text-xs" aria-hidden="true"></i>
-                <span>VN &bull; VND</span>
-              </span>
-            </div>
-          </div>
-        </div>
-
         <!-- Main Navigation Bar -->
-        <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
-          <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit at 360px -->
-          <div class="shrink min-w-0 sm:hidden">
+        <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
+          <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit unclipped at 360-390px -->
+          <div class="shrink-0 sm:hidden">
             <app-brand-logo size="sm" [showTagline]="false" [showCloudBadge]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
           <div class="shrink-0 hidden sm:block">
             <app-brand-logo size="md" [showCloudBadge]="false" tagline="Đặt phòng &amp; Nghỉ dưỡng" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
 
-          <!-- Center Navigation Links -->
-          <nav [attr.aria-label]="'header.guestNavAria' | t" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+          <!-- Center Navigation Links (4 concise primary links for Cognitive Load <= 4) -->
+          <nav aria-label="Điều hướng chính" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <a
               routerLink="/booking/explore"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
-              class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-              <span>{{ 'header.findRoomsMap' | t }}</span>
+              <span>Tìm phòng</span>
             </a>
             <a
               routerLink="/booking/destinations"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
-              class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-map text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>{{ 'header.exploreDestinations' | t }}</span>
+              <span>Điểm đến</span>
             </a>
             <a
-              routerLink="/booking/brands"
+              routerLink="/booking/deals"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
-              class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-building text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>{{ 'header.hotelBrands' | t }}</span>
+              <i class="pi pi-tag text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <span>Ưu đãi</span>
             </a>
             <a
               routerLink="/booking/lookup"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
-              class="px-2.5 xl:px-3.5 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
+              class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
               <i class="pi pi-search text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-              <span>{{ 'header.lookupBooking' | t }}</span>
+              <span>Tra cứu đơn</span>
             </a>
           </nav>
 
           <!-- Right Action Buttons -->
           <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
-            <!-- Language Switcher (VI / EN); below sm it moves into the menu -->
+            <!-- Docked AI Concierge Trigger (replaces floating FAB so it never overlaps cards/reviews/bars) -->
+            <button
+              #headerAiBtn
+              type="button"
+              (click)="aiChat.toggle(headerAiBtn)"
+              [attr.aria-expanded]="aiChat.isOpen()"
+              aria-haspopup="dialog"
+              aria-label="Mở Trợ lý AI LuxeStay"
+              title="Trợ lý AI LuxeStay"
+              data-testid="header-ai-concierge-btn"
+              class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 xl:px-3.5 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+                <path d="M20 3v4"/>
+                <path d="M22 5h-4"/>
+                <path d="M4 17v2"/>
+                <path d="M5 18H3"/>
+              </svg>
+              <span><span class="hidden xl:inline">Trợ lý </span>AI</span>
+            </button>
+
+            <!-- Language Switcher (VI / EN); below sm it moves into the menu so 390px header stays unclipped -->
             <div class="hidden sm:inline-flex">
               <app-language-switcher variant="compact" />
             </div>
@@ -119,35 +118,71 @@ import { toSignal } from '@angular/core/rxjs-interop';
               type="button"
               (click)="themeService.toggleTheme()"
               class="hidden sm:inline-flex items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
-              [attr.aria-label]="(themeService.isDark() ? 'header.switchToLight' : 'header.switchToDark') | t"
-              [title]="(themeService.isDark() ? 'header.switchToLightTitle' : 'header.switchToDarkTitle') | t"
+              [attr.aria-label]="themeService.isDark() ? 'Chuyển sang giao diện sáng' : 'Chuyển sang giao diện tối'"
+              [title]="themeService.isDark() ? 'Chuyển sang chế độ Sáng (Light Mode)' : 'Chuyển sang chế độ Tối (Dark Mode)'"
               data-testid="theme-toggle-btn"
             >
-              <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-sm' : 'pi pi-moon text-[var(--text-primary)] text-sm'" aria-hidden="true"></i>
+              @if (themeService.isDark()) {
+                <svg class="w-4 h-4 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="4"/>
+                  <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/>
+                </svg>
+              } @else {
+                <svg class="w-4 h-4 text-[var(--text-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>
+                </svg>
+              }
             </button>
 
-            <!-- Tra Cứu Quick Button on Mobile -->
+            <!-- Tra cứu Quick Button on Mobile & Tablet (< lg) -->
             <a
               routerLink="/booking/lookup"
-              [attr.aria-label]="'header.lookupBooking' | t"
-              class="hidden sm:inline-flex lg:hidden items-center justify-center min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all text-xs"
-              [title]="'header.lookupBooking' | t"
+              data-testid="header-lookup-shortcut"
+              aria-label="Tra cứu đặt phòng"
+              title="Tra cứu đặt phòng"
+              class="inline-flex lg:hidden items-center justify-center w-11 h-11 min-w-11 min-h-11 px-0 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold transition-all shrink-0"
             >
-              <i class="pi pi-search" aria-hidden="true"></i>
+              <svg
+                class="w-4 h-4 shrink-0 text-[var(--brand-primary)]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
+                <path d="M8 8h8" />
+                <path d="M8 12h8" />
+                <path d="M8 16h5" />
+              </svg>
+              <span class="sr-only">Tra cứu</span>
             </a>
 
-            <!-- User Auth / Profile Button (icon-only below sm) -->
+            <!-- User Auth / Profile Button (moved to mobile drawer below sm) -->
             <a
               data-testid="guest-account-link"
               [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
               [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
               [attr.aria-label]="accountLabel()"
               [title]="accountLabel()"
-              class="inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-0 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
+              class="hidden sm:inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
               [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
             >
-              <i [class]="isAuthenticated() ? 'pi pi-user-check text-[var(--brand-primary)] text-sm sm:text-xs' : 'pi pi-user text-sm sm:text-xs'" aria-hidden="true"></i>
-              <span class="hidden sm:inline truncate max-w-28">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : ('header.managementPortal' | t)) : ('header.login' | t) }}</span>
+              @if (isAuthenticated()) {
+                <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <polyline points="16 11 18 13 22 9"/>
+                </svg>
+              } @else {
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              }
+              <span class="hidden sm:inline max-w-32 truncate">{{ isAuthenticated() ? (isCustomer() ? userFirstName() : 'Cổng quản lý') : 'Đăng nhập' }}</span>
             </a>
 
             <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
@@ -160,45 +195,90 @@ import { toSignal } from '@angular/core/rxjs-interop';
                 aria-controls="guest-navigation"
                 data-testid="guest-menu-toggle"
                 class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 rounded-xl bg-[var(--surface-subtle)] hover:opacity-90 border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all cursor-pointer"
-                [attr.aria-label]="'header.menuAria' | t"
+                aria-label="Khám phá và danh mục"
               >
-                <i class="pi pi-bars text-sm" aria-hidden="true"></i>
-                <span class="hidden sm:inline lg:hidden xl:inline">Menu</span>
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="4" x2="20" y1="6" y2="6"/>
+                  <line x1="4" x2="20" y1="12" y2="12"/>
+                  <line x1="4" x2="20" y1="18" y2="18"/>
+                </svg>
+                <span>Menu</span>
               </button>
 
               @if (menuOpen()) {
                 <nav
                   id="guest-navigation"
+                  [cdkTrapFocus]="menuOpen()"
+                  [cdkTrapFocusAutoCapture]="menuOpen()"
                   aria-label="Khám phá và hỗ trợ"
                   class="absolute right-0 mt-3 w-64 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl p-2.5 text-[var(--text-primary)] z-50 animate-fade-in"
-                  (click)="menuOpen.set(false)"
                 >
-                  <div class="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
-                    {{ 'header.quickNav' | t }}
-                  </div>
-                  @for (link of exploreLinks; track link.path) {
-                    <a
-                      [routerLink]="link.path"
-                      routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
-                      [routerLinkActiveOptions]="{ exact: link.path === '/booking' }"
-                      class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
-                    >
-                      {{ link.labelKey | t }}
-                    </a>
-                  }
-                  <div class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-2">
-                    <div class="px-2" (click)="$event.stopPropagation()">
-                      <app-language-switcher variant="segmented" />
+                  <div data-testid="mobile-nav-group-explore" class="space-y-0.5">
+                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
+                      Khám phá
                     </div>
+                    @for (link of exploreDiscoveryLinks; track link.path) {
+                      <a
+                        [routerLink]="link.path"
+                        routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
+                        (click)="menuOpen.set(false)"
+                        class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
+                      >
+                        {{ link.label }}
+                      </a>
+                    }
+                  </div>
+                  <div data-testid="mobile-nav-group-support" class="border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-0.5">
+                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
+                      Đặt phòng &amp; hỗ trợ
+                    </div>
+                    @for (link of exploreSupportLinks; track link.path) {
+                      <a
+                        [routerLink]="link.path"
+                        routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
+                        (click)="menuOpen.set(false)"
+                        class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
+                      >
+                        {{ link.label }}
+                      </a>
+                    }
+                    <a
+                      href="tel:19006868"
+                      (click)="menuOpen.set(false)"
+                      aria-label="Gọi hotline 24/7: 1900 6868"
+                      class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
+                    >
+                      <i class="pi pi-phone text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                      <span>Hotline 24/7: <strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
+                    </a>
                     <button
                       type="button"
-                      (click)="themeService.toggleTheme()"
+                      (click)="themeService.toggleTheme(); menuOpen.set(false)"
                       data-testid="menu-theme-toggle-btn"
-                      class="w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
+                      class="sm:hidden w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
                     >
                       <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-xs' : 'pi pi-moon text-xs'" aria-hidden="true"></i>
-                      <span>{{ (themeService.isDark() ? 'header.lightModeLabel' : 'header.darkModeLabel') | t }}</span>
+                      <span>{{ themeService.isDark() ? 'Giao diện sáng' : 'Giao diện tối' }}</span>
                     </button>
+                  </div>
+                  <div data-testid="mobile-nav-group-account" class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-0.5">
+                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
+                      Tài khoản
+                    </div>
+                    <div class="flex items-center justify-between min-h-11 px-3 text-xs text-[var(--text-secondary)]">
+                      <span>Ngôn ngữ (VI / EN)</span>
+                      <app-language-switcher variant="compact" />
+                    </div>
+                    <a
+                      data-testid="mobile-drawer-account-link"
+                      [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
+                      [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
+                      (click)="menuOpen.set(false)"
+                      class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                    >
+                      <i class="pi pi-user text-xs" aria-hidden="true"></i>
+                      <span>{{ isAuthenticated() ? (isCustomer() ? 'Tài khoản của ' + userFirstName() : 'Cổng quản lý') : 'Đăng nhập / đăng ký' }}</span>
+                    </a>
                   </div>
                 </nav>
               }
@@ -207,18 +287,27 @@ import { toSignal } from '@angular/core/rxjs-interop';
         </div>
       </header>
 
+      @if (mobileMenuOpen()) {
+        <div
+          data-testid="mobile-menu-backdrop"
+          aria-hidden="true"
+          (click)="mobileMenuOpen.set(false)"
+          class="fixed inset-0 top-16 bg-[var(--surface-overlay)] z-30 md:hidden"
+        ></div>
+      }
+
       <!-- 3. NỘI DUNG TRANG CON -->
-      <div id="booking-content" tabindex="-1" class="flex-1 pb-24 print:pb-0">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 empty:hidden">
-          <app-system-banner-bar />
+      <div id="booking-content" tabindex="-1" class="flex-1 pb-10 has-[[data-testid='mobile-sticky-quote-bar']]:pb-28 print:pb-0">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 has-[section]:pt-4">
+          <app-system-banner-bar audience="guest" />
         </div>
         <router-outlet />
       </div>
 
       <!-- 4. FOOTER CHUYÊN NGHIỆP -->
-      <footer class="bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs pt-12 pb-24 sm:pb-20 border-t border-[var(--border-subtle)] transition-colors duration-200">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-8 mb-8">
-          <div>
+      <footer class="bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs pt-8 sm:pt-12 pb-20 border-t border-[var(--border-subtle)] transition-colors duration-200">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 grid grid-cols-1 md:grid-cols-4 gap-3 md:gap-8 mb-6 md:mb-8">
+          <div class="pb-2 md:pb-0">
             <div class="mb-3">
               <app-brand-logo size="md" [variant]="themeService.isDark() ? 'light' : 'dark'" [showTagline]="false" [showCloudBadge]="false" />
             </div>
@@ -227,59 +316,122 @@ import { toSignal } from '@angular/core/rxjs-interop';
             </p>
           </div>
 
-          <div>
-            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
-              Hình thức Đặt phòng
-            </p>
-            <ul class="space-y-2">
-              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Hourly' }" class="hover:text-[var(--brand-primary)] transition-colors">Thuê phòng theo giờ (Nhà nghỉ / Motel)</a></li>
-              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Overnight' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt phòng qua đêm theo chính sách cơ sở</a></li>
-              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Daily' }" class="hover:text-[var(--brand-primary)] transition-colors">Đặt khách sạn &amp; resort theo ngày</a></li>
-              <li><a routerLink="/booking/brands" class="hover:text-[var(--brand-primary)] transition-colors">Đặt theo chuỗi thương hiệu</a></li>
-              <li><a routerLink="/booking/deals" class="hover:text-[var(--brand-primary)] transition-colors">Mã khuyến mãi từ cơ sở</a></li>
+          <details
+            data-testid="footer-accordion-booking"
+            class="group border-b md:border-b-0 border-[var(--border-subtle)] pb-1 md:pb-0"
+            [attr.open]="isDesktopViewport() ? '' : null"
+          >
+            <summary class="min-h-11 md:min-h-0 flex items-center justify-between cursor-pointer md:cursor-default md:pointer-events-none list-none [&::-webkit-details-marker]:hidden text-[var(--text-primary)] font-bold uppercase tracking-wider md:mb-1.5 rounded-md">
+              <span>Hình thức Đặt phòng</span>
+              <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform duration-200 group-open:rotate-180 md:hidden" aria-hidden="true"></i>
+            </summary>
+            <ul class="space-y-0 pb-2 md:pb-0">
+              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Hourly' }" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Thuê phòng theo giờ linh hoạt</a></li>
+              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Overnight' }" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Đặt phòng qua đêm theo chính sách cơ sở</a></li>
+              <li><a routerLink="/booking" [queryParams]="{ rentalType: 'Daily' }" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Đặt khách sạn &amp; resort theo ngày</a></li>
+              <li><a routerLink="/booking/brands" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Đặt theo chuỗi thương hiệu</a></li>
             </ul>
-          </div>
+          </details>
 
-          <div>
-            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
-              Địa danh Du lịch Nổi bật
-            </p>
-            <ul class="space-y-2">
-              <li><a routerLink="/booking/destinations/cho-dem-da-lat" class="hover:text-[var(--brand-primary)] transition-colors">Gần Chợ đêm Đà Lạt & Hồ Xuân Hương</a></li>
-              <li><a routerLink="/booking/destinations/bai-sau-vung-tau" class="hover:text-[var(--brand-primary)] transition-colors">Gần Bãi Sau & Bãi Trước Vũng Tàu</a></li>
-              <li><a routerLink="/booking/destinations/pho-di-bo-nguyen-hue" class="hover:text-[var(--brand-primary)] transition-colors">Gần Phố đi bộ Nguyễn Huệ & Bùi Viện</a></li>
-              <li><a routerLink="/booking/destinations/cau-rong-da-nang" class="hover:text-[var(--brand-primary)] transition-colors">Gần Cầu Rồng & Biển Mỹ Khê Đà Nẵng</a></li>
+          <details
+            data-testid="footer-accordion-destinations"
+            class="group border-b md:border-b-0 border-[var(--border-subtle)] pb-1 md:pb-0"
+            [attr.open]="isDesktopViewport() ? '' : null"
+          >
+            <summary class="min-h-11 md:min-h-0 flex items-center justify-between cursor-pointer md:cursor-default md:pointer-events-none list-none [&::-webkit-details-marker]:hidden text-[var(--text-primary)] font-bold uppercase tracking-wider md:mb-1.5 rounded-md">
+              <span>Địa danh Du lịch Nổi bật</span>
+              <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform duration-200 group-open:rotate-180 md:hidden" aria-hidden="true"></i>
+            </summary>
+            <ul class="space-y-0 pb-2 md:pb-0">
+              <li><a routerLink="/booking/destinations/cho-dem-da-lat" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Gần Chợ đêm Đà Lạt &amp; Hồ Xuân Hương</a></li>
+              <li><a routerLink="/booking/destinations/bai-sau-vung-tau" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Gần Bãi Sau &amp; Bãi Trước Vũng Tàu</a></li>
+              <li><a routerLink="/booking/destinations/pho-di-bo-nguyen-hue" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Gần Phố đi bộ Nguyễn Huệ &amp; Bùi Viện</a></li>
+              <li><a routerLink="/booking/destinations/cau-rong-da-nang" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Gần Cầu Rồng &amp; Biển Mỹ Khê Đà Nẵng</a></li>
             </ul>
-          </div>
+          </details>
 
-          <div>
-            <p class="text-[var(--text-primary)] font-bold uppercase tracking-wider mb-3">
-              {{ 'header.footerCustomerSupport' | t }}
-            </p>
-            <ul class="space-y-2">
-              <li><a routerLink="/booking/lookup" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.lookupBooking' | t }}</a></li>
-              <li><a routerLink="/booking/profile" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.profile' | t }}</a></li>
-              <li><a routerLink="/auth/partner-register" class="hover:text-[var(--brand-primary)] transition-colors">{{ 'header.footerPartnerLink' | t }}</a></li>
+          <details
+            data-testid="footer-accordion-support"
+            class="group border-b md:border-b-0 border-[var(--border-subtle)] pb-1 md:pb-0"
+            [attr.open]="isDesktopViewport() ? '' : null"
+          >
+            <summary class="min-h-11 md:min-h-0 flex items-center justify-between cursor-pointer md:cursor-default md:pointer-events-none list-none [&::-webkit-details-marker]:hidden text-[var(--text-primary)] font-bold uppercase tracking-wider md:mb-1.5 rounded-md">
+              <span>Hỗ trợ Khách hàng</span>
+              <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform duration-200 group-open:rotate-180 md:hidden" aria-hidden="true"></i>
+            </summary>
+            <ul class="space-y-0 pb-2 md:pb-0">
+              <li><a routerLink="/booking/lookup" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Tra cứu mã giữ chỗ / Đặt phòng</a></li>
+              <li><a [routerLink]="['/booking/lookup']" fragment="guest-faq" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Câu hỏi thường gặp (VietQR &amp; Hoàn hủy)</a></li>
+              <li><a routerLink="/booking/profile" class="inline-flex items-center min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Tài khoản khách hàng</a></li>
+              <li><a href="tel:19006868" aria-label="Gọi hotline 24/7: 1900 6868" class="inline-flex items-center gap-1.5 min-h-11 py-1 hover:text-[var(--brand-primary)] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"><i class="pi pi-phone text-xs text-[var(--brand-primary)]" aria-hidden="true"></i><span>Hotline 24/7: <strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span></a></li>
             </ul>
-          </div>
+          </details>
         </div>
 
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 border-t border-[var(--border-subtle)] flex flex-wrap justify-between items-center gap-4 text-[var(--text-secondary)]">
-          <span>{{ 'header.footerCopyright' | t }}</span>
-          <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
+        <div data-testid="footer-bottom-bar" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 md:pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-3 text-[var(--text-secondary)]">
+          <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span>© 2026 LuxeStay. Bảo lưu mọi quyền.</span>
+            <a routerLink="/booking/deals" class="inline-flex items-center min-h-11 px-1 hover:text-[var(--brand-primary)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Mã khuyến mãi từ cơ sở</a>
+            <a routerLink="/auth/partner-register" class="inline-flex items-center min-h-11 px-1 hover:text-[var(--brand-primary)] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md">Hợp tác khách sạn</a>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <span>Xem phòng trống và giá theo lịch lưu trú bạn chọn</span>
+            <span class="hidden sm:inline" aria-hidden="true">&bull;</span>
+            <span class="font-semibold text-[var(--text-primary)] whitespace-nowrap">VN &bull; VND</span>
+          </div>
         </div>
       </footer>
 
-      <!-- AI Concierge Floating Chatbot (Gemini + Maps Data) -->
-      <app-ai-concierge-chat />
+      <!-- AI Concierge Chat Dialog (triggered from docked header button) -->
+      <app-ai-concierge-chat #aiChat [showFloatingTrigger]="false" />
     </div>
   `,
 })
 export class GuestLayoutComponent {
   private readonly authService = inject(AuthService);
-  private readonly i18n = inject(I18nService);
+  private readonly document = inject(DOCUMENT);
+  private readonly destroyRef = inject(DestroyRef);
   readonly themeService = inject(ThemeService);
+  readonly isDesktopViewport = signal(true);
   @ViewChild('discoveryGroup') private discoveryGroup?: ElementRef<HTMLElement>;
+
+  constructor() {
+    const win = this.document?.defaultView;
+    if (win && typeof win.matchMedia === 'function') {
+      const mql = win.matchMedia('(min-width: 768px)');
+      this.isDesktopViewport.set(mql.matches);
+      const handleViewportChange = (event: MediaQueryListEvent) => {
+        this.isDesktopViewport.set(event.matches);
+      };
+      mql.addEventListener?.('change', handleViewportChange);
+      this.destroyRef.onDestroy(() => mql.removeEventListener?.('change', handleViewportChange));
+    }
+
+    const rootEl = this.document?.documentElement;
+    const bodyEl = this.document?.body;
+    const prevRootShell = rootEl?.getAttribute('data-shell') ?? null;
+    const prevBodyShell = bodyEl?.getAttribute('data-shell') ?? null;
+
+    rootEl?.setAttribute('data-shell', 'marketplace');
+    bodyEl?.setAttribute('data-shell', 'marketplace');
+
+    this.destroyRef.onDestroy(() => {
+      if (rootEl) {
+        if (prevRootShell !== null) {
+          rootEl.setAttribute('data-shell', prevRootShell);
+        } else if (rootEl.getAttribute('data-shell') === 'marketplace') {
+          rootEl.removeAttribute('data-shell');
+        }
+      }
+      if (bodyEl) {
+        if (prevBodyShell !== null) {
+          bodyEl.setAttribute('data-shell', prevBodyShell);
+        } else if (bodyEl.getAttribute('data-shell') === 'marketplace') {
+          bodyEl.removeAttribute('data-shell');
+        }
+      }
+    });
+  }
 
   @HostListener('document:pointerdown', ['$event'])
   @HostListener('document:focusin', ['$event'])
@@ -290,14 +442,18 @@ export class GuestLayoutComponent {
   }
 
   readonly menuOpen = signal(false);
-  readonly exploreLinks = [
-    { path: '/booking', labelKey: 'header.mobileFindStay' },
-    { path: '/booking/destinations', labelKey: 'header.mobileDestinations' },
-    { path: '/booking/brands', labelKey: 'header.mobileBrands' },
-    { path: '/booking/deals', labelKey: 'header.mobileDeals' },
-    { path: '/booking/lookup', labelKey: 'header.lookupBooking' },
-    { path: '/booking/profile', labelKey: 'header.mobileProfile' },
+  readonly mobileMenuOpen = this.menuOpen;
+  readonly exploreDiscoveryLinks = [
+    { path: '/booking/explore', label: 'Tìm phòng & bản đồ' },
+    { path: '/booking/destinations', label: 'Khám phá địa danh' },
+    { path: '/booking/brands', label: 'Chuỗi thương hiệu' },
+    { path: '/booking/deals', label: 'Mã khuyến mãi' },
   ];
+  readonly exploreSupportLinks = [
+    { path: '/booking/lookup', label: 'Tra cứu đặt phòng' },
+    { path: '/booking/profile', label: 'Hồ sơ, ví điểm và hóa đơn' },
+  ];
+  readonly exploreLinks = [...this.exploreDiscoveryLinks, ...this.exploreSupportLinks];
   readonly currentUser = toSignal(this.authService.currentUser$, { initialValue: this.authService.currentUser });
   readonly isAuthenticated = computed(() => !!this.currentUser() && this.authService.isLoggedIn);
 
@@ -311,16 +467,14 @@ export class GuestLayoutComponent {
   });
   readonly userFirstName = computed<string>(() => {
     const name = this.currentUser()?.fullName;
-    if (!name) return this.i18n.t('header.guestFallbackName');
+    if (!name) return 'Khách';
     const cleaned = name.replace(/\([^)]*\)/g, '').trim();
     const parts = (cleaned || name.trim()).split(/\s+/);
     return parts[parts.length - 1];
   });
   /** Accessible name for the account button, which is icon-only on narrow screens. */
   readonly accountLabel = computed<string>(() => {
-    if (!this.isAuthenticated()) return this.i18n.t('header.login');
-    return this.isCustomer()
-      ? this.i18n.t('header.guestAccountOf', { name: this.userFirstName() })
-      : this.i18n.t('header.managementPortal');
+    if (!this.isAuthenticated()) return 'Đăng nhập';
+    return this.isCustomer() ? `Tài khoản của ${this.userFirstName()}` : 'Cổng quản lý';
   });
 }

@@ -34,8 +34,8 @@ export interface GalleryPhotoItem {
         <header class="px-5 py-4 border-b border-slate-800 flex items-center justify-between text-white shrink-0 bg-slate-950/60">
           <div class="min-w-0 pr-4">
             <div class="flex items-center gap-2">
-              <span *ngIf="currentPhoto()?.category" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                {{ currentPhoto()?.category }}
+              <span *ngIf="currentPhoto()?.category" class="px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-wide bg-white/15 text-slate-100 border border-white/25">
+                {{ getCategoryLabel(currentPhoto()?.category) }}
               </span>
               <span *ngIf="photos.length" class="text-xs text-slate-300 font-medium" aria-live="polite" aria-atomic="true">
                 Ảnh {{ currentIndex() + 1 }} / {{ photos.length }}
@@ -51,7 +51,7 @@ export interface GalleryPhotoItem {
             type="button"
             (click)="closeModal()"
             cdkFocusInitial
-            class="w-11 h-11 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="w-11 h-11 rounded-full bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white flex items-center justify-center transition-colors shrink-0 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
             aria-label="Đóng bộ sưu tập ảnh">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
@@ -66,7 +66,7 @@ export interface GalleryPhotoItem {
             *ngIf="photos.length > 1"
             type="button"
             (click)="prevPhoto()"
-            class="absolute left-3 sm:left-5 z-20 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-indigo-600 border border-slate-700/80 text-white flex items-center justify-center backdrop-blur-xs transition-all shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="absolute left-3 sm:left-5 z-20 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-fg)] border border-slate-700/80 text-white flex items-center justify-center backdrop-blur-xs transition-all shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
             aria-label="Xem ảnh trước">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/>
@@ -93,7 +93,7 @@ export interface GalleryPhotoItem {
             *ngIf="photos.length > 1"
             type="button"
             (click)="nextPhoto()"
-            class="absolute right-3 sm:right-5 z-20 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-indigo-600 border border-slate-700/80 text-white flex items-center justify-center backdrop-blur-xs transition-all shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+            class="absolute right-3 sm:right-5 z-20 w-11 h-11 rounded-full bg-slate-900/80 hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-fg)] border border-slate-700/80 text-white flex items-center justify-center backdrop-blur-xs transition-all shadow-lg active:scale-95 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
             aria-label="Xem ảnh tiếp theo">
             <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/>
@@ -118,10 +118,10 @@ export interface GalleryPhotoItem {
               [attr.aria-label]="'Xem ảnh ' + (i + 1) + ': ' + (photo.title || title || 'Ảnh cơ sở')"
               [attr.aria-current]="currentIndex() === i ? 'true' : null"
               [class.ring-2]="currentIndex() === i"
-              [class.ring-indigo-500]="currentIndex() === i"
+              [class.ring-[var(--brand-primary)]]="currentIndex() === i"
               [class.opacity-100]="currentIndex() === i"
               [class.opacity-45]="currentIndex() !== i"
-              class="relative w-16 h-12 sm:w-20 sm:h-14 rounded-xl overflow-hidden shrink-0 border border-slate-700 hover:opacity-100 transition-all focus-visible:outline-2 focus-visible:outline-indigo-300">
+              class="relative w-16 h-12 sm:w-20 sm:h-14 rounded-xl overflow-hidden shrink-0 border border-slate-700 hover:opacity-100 transition-all focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]">
               <img
                 [src]="photo.url"
                 [alt]="photo.title"
@@ -180,6 +180,21 @@ export class PhotoGalleryModalComponent {
   });
 
   readonly currentImageFailed = computed(() => this.failedUrls().includes(this.currentPhoto()?.url ?? ''));
+
+  private static readonly CATEGORY_LABELS: Record<string, string> = {
+    exterior: 'Ảnh cơ sở',
+    lobby: 'Sảnh đón',
+    room: 'Phòng nghỉ',
+    bathroom: 'Phòng tắm',
+    dining: 'Ẩm thực',
+    pool: 'Hồ bơi',
+  };
+
+  getCategoryLabel(category?: string | null): string {
+    const trimmed = category?.trim();
+    if (!trimmed) return '';
+    return PhotoGalleryModalComponent.CATEGORY_LABELS[trimmed.toLowerCase()] ?? trimmed;
+  }
 
   onImageError(event: Event): void {
     const url = (event.target as HTMLImageElement).getAttribute('src');

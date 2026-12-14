@@ -264,30 +264,30 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
 
     // 3. Từ chối chuỗi chỉ đủ số lượng nhưng sai cấu trúc
     component.guestPhone = '23456354367';
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('23456354367')).toBe(false);
 
     // 4. Từ chối chuỗi chứa ký tự chữ cái
     component.guestPhone = 'abc1234567';
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('abc1234567')).toBe(false);
 
     // 5. Từ chối số quá ngắn
     component.guestPhone = '09123';
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('09123')).toBe(false);
 
     // 6. Số quốc tế sai quy tắc: không suy đoán mọi số có dấu + đều hợp lệ
     component.guestPhone = '+012345678'; // Mã quốc gia không được bắt đầu bằng 0
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('+012345678')).toBe(false);
 
     component.guestPhone = '+84123456789012'; // +84 nhưng sai cấu trúc di động VN
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('+84123456789012')).toBe(false);
 
     component.guestPhone = '+123'; // Quá ngắn
-    expect(component.fieldError('phone', true)).toBe('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại.');
+    expect(component.fieldError('phone', true)).toContain('Số điện thoại không hợp lệ.');
     expect(component.isValidPhoneNumber('+123')).toBe(false);
 
     // 7. Để trống: hiển thị lỗi bắt buộc
@@ -346,10 +346,11 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
     component.confirmBooking();
     expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
 
-    // Hoàn tất request 1
+    // Hoàn tất request 1 — chuyển thẳng sang trang trạng thái VietQR (/booking/status/:token) và lưu holdDetail
     holdSubject.next({ lookupToken: 'tok-hold-abc-123' } as any);
     expect(component.isSubmitting()).toBe(false);
-    expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/hold', 'tok-hold-abc-123'], {
+    expect(component.holdDetail()?.lookupToken).toBe('tok-hold-abc-123');
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/status', 'tok-hold-abc-123'], {
       queryParams: { paymentMethod: 'VietQR' }
     });
   });
@@ -628,8 +629,8 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
     expect(component.statusLabel(undefined)).toBe('Đang xử lý');
 
     expect(component.statusBadgeClass('PendingPayment')).toContain('bg-amber-50');
-    expect(component.statusBadgeClass('Confirmed')).toContain('bg-emerald-50');
-    expect(component.statusBadgeClass('Expired')).toContain('bg-rose-50');
+    expect(component.statusBadgeClass('Confirmed')).toContain('var(--status-success-bg)');
+    expect(component.statusBadgeClass('Expired')).toContain('var(--status-danger-bg)');
   });
 
   // 14. Đổi route token A -> B trong cùng component: dọn dữ liệu A, timer cũ, tải B, bỏ qua phản hồi A về muộn
@@ -1283,11 +1284,20 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
 
       const policyBox = compiled.querySelector('[data-testid="pre-hold-deposit-policy-box"]');
       expect(policyBox).not.toBeNull();
-      expect(policyBox?.textContent).toContain('Đặt cọc giữ chỗ (30%)');
+      expect(policyBox?.textContent).toContain('Chính sách hủy & giữ phòng (30% cọc)');
       expect(policyBox?.textContent).toMatch(/450[.,]000/);
-      expect(policyBox?.textContent).toContain('Miễn phí hủy trước 24 giờ');
+      expect(policyBox?.textContent?.replace(/\s+/g, ' ')).toContain('Miễn phí hủy đến 24 giờ trước giờ nhận phòng');
       expect(policyBox?.textContent).toContain('30%');
       expect(policyBox?.textContent).toContain('0đ');
+
+      // F11: left column keeps only compact lg:hidden mobile reminder and removes redundant 15-min info banner
+      const formEl = compiled.querySelector('form');
+      expect(formEl?.textContent).not.toContain('Máy chủ giữ phòng tạm trong 15 phút');
+      expect(formEl?.querySelector('[data-testid="pre-hold-deposit-policy-box"]')).toBeNull();
+      expect(formEl?.querySelector('[data-testid="sepay-vietqr-method-card"]')).toBeNull();
+      const mobileReminder = formEl?.querySelector('[data-testid="mobile-hold-policy-reminder"]');
+      expect(mobileReminder).not.toBeNull();
+      expect(mobileReminder?.className).toContain('lg:hidden');
 
       // When loyalty points are redeemed, deposit scales cleanly with estimatedFinalTotal()
       component.guestMemberships.set([{
@@ -1319,6 +1329,583 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(link).not.toBeNull();
       expect(link?.className).toContain('min-h-12');
       expect(link?.textContent).toContain('Mở hướng dẫn VietQR');
+    });
+
+    it('should display 2-step OTP -> VietQR banner and restyle SePay VietQR method card in calm Indochine Jade (F13)', () => {
+      component.booking.set(null);
+      fillValidContactForm();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const stepBanner = compiled.querySelector('[data-testid="hold-two-step-banner"]');
+      expect(stepBanner).not.toBeNull();
+      expect(stepBanner?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Bước 1: Nhập thông tin & xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15 phút'
+      );
+      expect(stepBanner?.className).not.toContain('border');
+
+      const sepayCard = compiled.querySelector('[data-testid="sepay-vietqr-method-card"]');
+      expect(sepayCard?.className).toContain('border-t');
+      expect(sepayCard?.className).toContain('border-[var(--border-subtle)]');
+      expect(sepayCard?.className).not.toContain('rounded-2xl');
+      expect(sepayCard?.className).not.toContain('border-[var(--brand-primary)]');
+      expect(sepayCard?.className).not.toContain('status-warning');
+      const qrIcon = sepayCard?.querySelector('i.pi-qrcode');
+      expect(qrIcon?.className).toContain('text-[var(--brand-primary)]');
+      expect(qrIcon?.className).not.toContain('text-amber-500');
+    });
+
+    it('should render unified compact country codes (including MY +60), calm single-CTA OTP helper copy, Sentence-case submit CTA with neutral disabled tokens, and details progressive disclosure (F10, F11, F15)', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.verifiedFirebaseIdToken.set(null);
+      component.isPhoneOtpVerified.set(false);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const countrySelect = compiled.querySelector('select[name="countryCode"]') as HTMLSelectElement | null;
+      expect(countrySelect?.className).toContain('w-28');
+      expect(countrySelect?.className).toContain('sm:w-32');
+      const optgroups = Array.from(compiled.querySelectorAll('select[name="countryCode"] optgroup'));
+      expect(optgroups.map(g => g.getAttribute('label'))).toEqual(['Phổ biến', 'Quốc gia khác']);
+      expect(optgroups[0]?.querySelectorAll('option').length).toBe(5);
+      expect(optgroups[1]?.querySelectorAll('option').length).toBe(10);
+      expect(compiled.textContent).toContain('VN (+84)');
+      expect(compiled.textContent).toContain('KR (+82)');
+      expect(compiled.textContent).toContain('MY (+60)');
+      expect(compiled.textContent).toContain('RU (+7)');
+
+      // F11 Option 2A: single-CTA calm helper copy without competing mid-form OTP button
+      expect(compiled.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ phòng'
+      );
+      const formButtons = Array.from(compiled.querySelectorAll('form button'));
+      expect(formButtons.some(b => b.textContent?.includes('Xác thực SĐT (OTP)'))).toBe(false);
+
+      const submitBtn = compiled.querySelector('button[type="submit"]');
+      expect(submitBtn?.textContent).toContain('Tiếp tục xác thực OTP & giữ phòng');
+      expect(submitBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
+      expect(submitBtn?.className).toContain('disabled:text-[var(--text-muted)]');
+      expect(submitBtn?.className).toContain('disabled:border-[var(--border-subtle)]');
+      expect(submitBtn?.className).toContain('disabled:opacity-100');
+      expect(submitBtn?.className).not.toContain('disabled:opacity-50');
+
+      component.isPhoneOtpVerified.set(true);
+      fixture.detectChanges();
+      expect(submitBtn?.textContent).toContain('Xác nhận giữ phòng ngay');
+
+      const specialDetails = compiled.querySelector('[data-testid="hold-special-requests-details"]') as HTMLDetailsElement | null;
+      const promoDetails = compiled.querySelector('[data-testid="hold-promo-details"]') as HTMLDetailsElement | null;
+      expect(specialDetails).not.toBeNull();
+      expect(promoDetails).not.toBeNull();
+      expect(specialDetails?.querySelector('#hold-special-requests')).not.toBeNull();
+      expect(promoDetails?.querySelector('#hold-promo-input')).not.toBeNull();
+      expect(specialDetails?.hasAttribute('open')).toBe(false);
+      expect(promoDetails?.hasAttribute('open')).toBe(false);
+
+      component.specialRequests.set('Nhận phòng trễ');
+      component.appliedPromoCode.set('SUMMER20');
+      fixture.detectChanges();
+      expect(specialDetails?.hasAttribute('open')).toBe(true);
+      expect(promoDetails?.hasAttribute('open')).toBe(true);
+    });
+
+    it('should save and restore sessionStorage draft by slug/roomId, clear it on hold success, and localize token & icons (F7, F15, F16, F22)', () => {
+      const draftKey = 'luxestay_hold_draft_luxestay-da-lat_rt-deluxe-1';
+      sessionStorage.removeItem(draftKey);
+      try {
+        component.booking.set(null);
+        component.property.set(sampleProperty);
+        component.quote.set(sampleQuote);
+        fixture.detectChanges();
+
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.querySelector('.pi-bed')).toBeNull();
+        expect(compiled.querySelector('.pi-home')).not.toBeNull();
+        expect(compiled.textContent?.replace(/\s+/g, ' ')).toContain(
+          'Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ phòng'
+        );
+
+        component.guestName = 'Trần Minh Anh';
+        component.guestPhone = '0987654321';
+        component.guestEmail = 'anh.tran@example.com';
+        component.onCountryCodeChange('+82');
+        component.specialRequests.set('Tầng cao yên tĩnh');
+        component.markUserInputDirty();
+
+        const saved = JSON.parse(sessionStorage.getItem(draftKey) || '{}');
+        expect(saved.guestName).toBe('Trần Minh Anh');
+        expect(saved.selectedCountryCode).toBe('+82');
+        expect(saved.specialRequests).toBe('Tầng cao yên tĩnh');
+
+        // Reset fields and restore from sessionStorage
+        component.guestName = '';
+        component.guestPhone = '';
+        component.guestEmail = '';
+        component.selectedCountryCode.set('+84');
+        component.specialRequests.set('');
+        (component as any).restoredDraftKey = null;
+        (component as any).restoreDraftFromSessionStorage({ propertySlug: 'luxestay-da-lat', roomTypeId: 'rt-deluxe-1' });
+        expect(component.guestName).toBe('Trần Minh Anh');
+        expect(component.guestPhone).toBe('0987654321');
+        expect(component.guestEmail).toBe('anh.tran@example.com');
+        expect(component.selectedCountryCode()).toBe('+82');
+        expect(component.specialRequests()).toBe('Tầng cao yên tĩnh');
+
+        // Duplicate error toast is suppressed when holdError is active
+        component.holdError.set({
+          title: 'Lỗi test',
+          message: 'Chi tiết lỗi',
+          type: 'server',
+          isRetryable: true,
+        });
+        component.showToast('Lỗi test', 'Chi tiết lỗi', 'error');
+        expect(component.toast()).toBeNull();
+        component.holdError.set(null);
+
+        // Hold success clears sessionStorage draft and uses localized label + font-sans timer
+        component.verifiedFirebaseIdToken.set('mock-firebase-token');
+        component.isPhoneOtpVerified.set(true);
+        component.confirmBooking();
+        expect(sessionStorage.getItem(draftKey)).toBeNull();
+
+        component.booking.set(sampleBookingDetail);
+        fixture.detectChanges();
+        const postHoldText = (fixture.nativeElement as HTMLElement).textContent || '';
+        expect(postHoldText).toContain('Mã tra cứu bảo mật');
+        expect(postHoldText).not.toContain('(Lookup Token)');
+      } finally {
+        sessionStorage.removeItem(draftKey);
+      }
+    });
+
+    it('should format checkInDate and checkOutDate as dd/MM/yyyy on stay summary (F11)', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.stay.set({
+        rentalType: 'Daily',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-22',
+        checkInTime: '14:00',
+        durationHours: 2,
+        guests: 2
+      });
+      fixture.detectChanges();
+
+      const summaryEl = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="hold-stay-date-summary"]');
+      expect(summaryEl?.textContent).toContain('20/10/2099');
+      expect(summaryEl?.textContent).toContain('22/10/2099');
+      expect(summaryEl?.textContent).not.toContain('2099-10-20');
+      expect(summaryEl?.textContent).not.toContain('2099-10-22');
+    });
+
+    it('uses semantic control-invalid border, accent-[var(--brand-primary)], and terracotta --brand-cta on hold submit button (F9, Option 2A)', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.guestName = '';
+      component.guestPhone = '';
+      component.guestEmail = '';
+      component.submitted.set(true);
+      component.guestMemberships.set([{
+        tenantId: 'tenant-1',
+        tenantName: 'LuxeStay',
+        tier: 'Gold',
+        pointsBalance: 500,
+        lifetimePoints: 1000
+      } as any]);
+      component.useLoyaltyPoints.set(true);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const submitBtn = compiled.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      expect(submitBtn?.className).toContain('bg-[var(--brand-cta)]');
+      expect(submitBtn?.className).toContain('hover:bg-[var(--brand-cta-hover)]');
+      expect(submitBtn?.className).toContain('text-[var(--brand-cta-fg,#FFFFFF)]');
+
+      const nameInput = compiled.querySelector('#hold-name') as HTMLInputElement | null;
+      expect(nameInput?.className).toContain('!border-[var(--control-invalid)]');
+      expect(compiled.innerHTML).not.toContain('!border-rose-400');
+
+      const rangeInput = compiled.querySelector('input[type="range"]') as HTMLInputElement | null;
+      expect(rangeInput?.className).toContain('accent-[var(--brand-primary)]');
+      expect(rangeInput?.className).not.toContain('accent-teal-600');
+    });
+
+    it('renders enabled "Làm mới báo giá phòng" CTA when quote expires, <= 4 summary groups without duplicate deposit line, and brand-primary extend hold button (F9 Option 2A + Chunking)', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.stay.set({
+        rentalType: 'Daily',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-22',
+        checkInTime: '14:00',
+        durationHours: 2,
+        guests: 2
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const summaryGroups = compiled.querySelector('[data-testid="hold-summary-groups"]');
+      expect(summaryGroups).not.toBeNull();
+      expect(summaryGroups?.children.length).toBeLessThanOrEqual(4);
+      expect(summaryGroups?.textContent).not.toContain('Đặt cọc giữ chỗ');
+      expect(summaryGroups?.querySelector('[data-testid="pre-hold-deposit-policy-box"]')?.textContent).toContain(
+        'Chính sách hủy & giữ phòng (30% cọc)'
+      );
+
+      // When quote expires, main submit area switches to an enabled "Làm mới báo giá phòng" button calling loadPreview()
+      component.isQuoteExpired.set(true);
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('form button[type="submit"]')).toBeNull();
+      const refreshBtn = compiled.querySelector('[data-testid="hold-refresh-expired-quote-btn"]') as HTMLButtonElement | null;
+      expect(refreshBtn).not.toBeNull();
+      expect(refreshBtn?.disabled).toBe(false);
+      expect(refreshBtn?.textContent).toContain('Làm mới báo giá phòng');
+
+      mockBookingService.calculateQuote.mockClear().mockReturnValue(of(sampleQuote));
+      refreshBtn?.click();
+      fixture.detectChanges();
+      expect(mockBookingService.calculateQuote).toHaveBeenCalledTimes(1);
+      expect(component.isQuoteExpired()).toBe(false);
+
+      // Post-hold "Gia hạn thêm 5 phút" button uses --brand-primary tokens (no bg-amber-600)
+      component.booking.set({
+        ...sampleBookingDetail,
+        holdExtensionCount: 0,
+        status: 'PendingPayment'
+      });
+      component.isExpired.set(false);
+      component.secondsRemaining.set(120);
+      fixture.detectChanges();
+
+      const extendBtn = Array.from(compiled.querySelectorAll('button')).find(btn =>
+        btn.textContent?.includes('Gia hạn thêm 5 phút')
+      );
+      expect(extendBtn).toBeDefined();
+      expect(extendBtn?.className).toContain('bg-[var(--brand-primary)]');
+      expect(extendBtn?.className).toContain('hover:bg-[var(--brand-primary-hover)]');
+      expect(extendBtn?.className).toContain('text-[var(--brand-primary-fg)]');
+      expect(extendBtn?.className).not.toContain('bg-amber-600');
+    });
+
+    it('preserves propertySlug and stayQueryParams on the back escape link, and removes nested borders & double phone borders (F7, F15)', async () => {
+      component.ngOnInit();
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.appliedPromoCode.set('SUMMER20');
+      component.stay.set({
+        rentalType: 'Hourly',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-20',
+        checkInTime: '15:00',
+        durationHours: 3,
+        guests: 2
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const backLink = compiled.querySelector('[data-testid="hold-back-link"]') as HTMLAnchorElement | null;
+      expect(backLink).not.toBeNull();
+      expect(component.propertySlug()).toBe('luxestay-da-lat');
+      expect(backLink?.textContent?.trim()).toBe('Quay lại chọn hạng phòng');
+      expect(component.stayQueryParams()).toEqual({
+        rentalType: 'Hourly',
+        checkInDate: '2099-10-20',
+        checkOutDate: '2099-10-20',
+        checkInTime: '15:00',
+        durationHours: 3,
+        guests: 2,
+        promoCode: 'SUMMER20'
+      });
+
+      const phoneWrapper = compiled.querySelector('[data-testid="hold-phone-compound-wrapper"]') as HTMLElement | null;
+      const phoneInput = compiled.querySelector('#hold-phone') as HTMLInputElement | null;
+      const specialDetails = compiled.querySelector('[data-testid="hold-special-requests-details"]') as HTMLElement | null;
+      expect(phoneWrapper?.className).toContain('focus-within:ring-2');
+      expect(phoneInput?.className).toContain('!border-0');
+      expect(phoneInput?.className).toContain('!rounded-none');
+      expect(phoneInput?.className).toContain('!bg-transparent');
+      expect(phoneInput?.className).toContain('!shadow-none');
+      expect(specialDetails?.className).not.toContain('border');
+
+      // Fallback when propertySlug is absent -> navigates to /booking/explore with "Quay lại danh sách chỗ nghỉ"
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [BookingHoldPageComponent, FormFieldComponent, FormControlDirective],
+        providers: [
+          { provide: PublicBookingService, useValue: mockBookingService },
+          { provide: AlertService, useValue: mockAlertService },
+          { provide: Router, useValue: mockRouter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParams: { rentalType: 'Daily', checkInDate: '2099-11-01', checkOutDate: '2099-11-03', guests: 4 },
+                paramMap: { get: vi.fn().mockReturnValue(null) }
+              }
+            }
+          }
+        ]
+      }).compileComponents();
+
+      const noSlugFixture = TestBed.createComponent(BookingHoldPageComponent);
+      noSlugFixture.componentInstance.ngOnInit();
+      noSlugFixture.detectChanges();
+      const noSlugBackLink = (noSlugFixture.nativeElement as HTMLElement).querySelector('[data-testid="hold-back-link"]');
+      expect(noSlugFixture.componentInstance.propertySlug()).toBe('');
+      expect(noSlugBackLink?.textContent?.trim()).toBe('Quay lại danh sách chỗ nghỉ');
+      expect(noSlugFixture.componentInstance.stayQueryParams()).toMatchObject({
+        rentalType: 'Daily',
+        checkInDate: '2099-11-01',
+        checkOutDate: '2099-11-03',
+        guests: 4
+      });
+    });
+
+    it('gates parameterless /booking/hold behind Warm Linen <app-empty-state> instead of rendering active checkout form beneath an error banner (F5)', async () => {
+      TestBed.resetTestingModule();
+      mockBookingService.getPropertyBySlug.mockClear();
+      mockBookingService.calculateQuote.mockClear();
+      mockRouter.navigate.mockClear();
+
+      await TestBed.configureTestingModule({
+        imports: [BookingHoldPageComponent, FormFieldComponent, FormControlDirective],
+        providers: [
+          { provide: PublicBookingService, useValue: mockBookingService },
+          { provide: AlertService, useValue: mockAlertService },
+          { provide: Router, useValue: mockRouter },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              snapshot: {
+                queryParams: {},
+                paramMap: { get: vi.fn().mockReturnValue(null) }
+              }
+            }
+          }
+        ]
+      }).compileComponents();
+
+      const emptyFixture = TestBed.createComponent(BookingHoldPageComponent);
+      const emptyComp = emptyFixture.componentInstance;
+      emptyComp.ngOnInit();
+      emptyFixture.detectChanges();
+
+      const el = emptyFixture.nativeElement as HTMLElement;
+      expect(emptyComp.hasRequiredBookingSelection()).toBe(false);
+      expect(emptyComp.error()).toBe('');
+      expect(mockBookingService.getPropertyBySlug).not.toHaveBeenCalled();
+      expect(mockBookingService.calculateQuote).not.toHaveBeenCalled();
+
+      // Checkout form, OTP controls, error alert, and looping quote-recheck button must NOT render
+      expect(el.querySelector('form')).toBeNull();
+      expect(el.querySelector('#hold-name')).toBeNull();
+      expect(el.querySelector('#hold-phone')).toBeNull();
+      expect(el.querySelector('[role="alert"]')).toBeNull();
+      expect(el.textContent).not.toContain('Kiểm tra lại giá phòng');
+
+      // Renders <app-empty-state> with required Vietnamese guidance + primary & secondary recovery actions
+      const emptySection = el.querySelector('[data-testid="hold-empty-selection-state"]');
+      expect(emptySection).not.toBeNull();
+      const emptyState = emptySection?.querySelector('app-empty-state');
+      expect(emptyState).not.toBeNull();
+      expect(emptyState?.textContent).toContain('Chưa chọn hạng phòng để giữ chỗ');
+      expect(emptyState?.textContent).toContain(
+        'Vui lòng chọn cơ sở lưu trú và hạng phòng trước khi nhập thông tin đặt phòng, hoặc tra cứu đơn đã đặt bằng mã tra cứu.'
+      );
+
+      const exploreBtn = emptyState?.querySelector('button') as HTMLButtonElement | null;
+      expect(exploreBtn).not.toBeNull();
+      expect(exploreBtn?.className).toContain('min-h-11');
+      expect(exploreBtn?.textContent).toContain('Tìm chỗ nghỉ ngay');
+      exploreBtn?.click();
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/explore']);
+
+      const lookupLink = emptySection?.querySelector('[data-testid="hold-empty-lookup-link"]') as HTMLAnchorElement | null;
+      expect(lookupLink).not.toBeNull();
+      expect(lookupLink?.className).toContain('min-h-11');
+      expect(lookupLink?.textContent).toContain('Tra cứu đơn đã đặt');
+      expect(lookupLink?.getAttribute('routerlink') ?? lookupLink?.getAttribute('href')).toContain('/booking/lookup');
+    });
+
+    it('normalizes +84 912 345 678 / 0912 345 678 and +82 1012345678, updates dynamic phone placeholders, styles Warm Linen select & invalid focus-within ring, scopes openPhoneVerifyModal(), and formats breakdown ISO dates (Run-12 F1, F4, F12, F14, F22)', () => {
+      const isoBreakdownQuote: QuoteDto = {
+        ...sampleQuote,
+        breakdown: [
+          { description: 'Tiền phòng đêm 2026-12-08', unitPrice: 750000, quantity: 1, amount: 750000 },
+          { description: 'Tiền phòng đêm 2026-12-09', unitPrice: 750000, quantity: 1, amount: 750000 },
+        ],
+      };
+      mockBookingService.calculateQuote.mockReturnValue(of(isoBreakdownQuote));
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(isoBreakdownQuote);
+      component.guestName = '';
+      component.guestEmail = '';
+      component.guestPhone = '';
+      component.submitted.set(false);
+      component.phoneVerifyAttempted.set(false);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const phoneInput = el.querySelector('#hold-phone') as HTMLInputElement | null;
+      const countrySelect = el.querySelector('select[name="countryCode"]') as HTMLSelectElement | null;
+      const phoneWrapper = el.querySelector('[data-testid="hold-phone-compound-wrapper"]') as HTMLElement | null;
+
+      // F12: Warm Linen unified input chrome on country select & compound wrapper
+      expect(countrySelect?.className).toContain('bg-[var(--control-bg)]');
+      expect(countrySelect?.className).toContain('border-r');
+      expect(countrySelect?.className).toContain('border-[var(--border-subtle)]');
+      expect(countrySelect?.className).not.toContain('bg-[var(--surface-subtle)]');
+
+      // F1 & F10: Dynamic compact phone placeholder by country code (unclipped on 390x844 mobile)
+      expect(phoneInput?.getAttribute('placeholder')).toBe('912 345 678');
+      component.onCountryCodeChange('+82');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('10 1234 5678');
+      component.onCountryCodeChange('+81');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('90 1234 5678');
+      component.onCountryCodeChange('+65');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('8123 4567');
+      component.onCountryCodeChange('+60');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('12 345 6789');
+      component.onCountryCodeChange('+1');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('202 555 0143');
+      component.onCountryCodeChange('+44');
+      fixture.detectChanges();
+      expect(phoneInput?.getAttribute('placeholder')).toBe('7700 900123');
+
+      // F1: Both 912 345 678 and 0912 345 678 under +84 normalize to +84912345678 and pass validation
+      component.onCountryCodeChange('+84');
+      component.guestPhone = '912 345 678';
+      expect(component.getNormalizedPhone()).toBe('+84912345678');
+      expect(component.fieldError('phone', true)).toBe('');
+
+      component.guestPhone = '0912 345 678';
+      expect(component.getNormalizedPhone()).toBe('+84912345678');
+      expect(component.fieldError('phone', true)).toBe('');
+
+      // Firebase test numbers remain accepted
+      for (const testNum of ['0123456789', '123456789', '+84123456789']) {
+        component.guestPhone = testNum;
+        expect(component.getNormalizedPhone()).toBe('+84123456789');
+        expect(component.fieldError('phone', true)).toBe('');
+      }
+
+      // International domestic numbers under +82 normalize cleanly to +821012345678 and pass validation
+      component.onCountryCodeChange('+82');
+      for (const krPhone of ['1012345678', '10 1234 5678', '010 1234 5678']) {
+        component.guestPhone = krPhone;
+        expect(component.getNormalizedPhone()).toBe('+821012345678');
+        expect(component.fieldError('phone', true)).toBe('');
+      }
+
+      // Explicit leading + E.164 is preserved stripped of spaces/dots/hyphens regardless of selectedCountryCode
+      component.onCountryCodeChange('+84');
+      component.guestPhone = '+82 10-1234.5678';
+      expect(component.getNormalizedPhone()).toBe('+821012345678');
+      expect(component.fieldError('phone', true)).toBe('');
+
+      // F4: openPhoneVerifyModal() validates ONLY phone without setting submitted() or triggering Name/Email alerts
+      component.guestName = '';
+      component.guestEmail = '';
+      component.guestPhone = '123';
+      component.openPhoneVerifyModal();
+      fixture.detectChanges();
+
+      expect(component.phoneVerifyAttempted()).toBe(true);
+      expect(component.submitted()).toBe(false);
+      expect(component.showPhoneOtpModal()).toBe(false);
+      expect(el.querySelector('#hold-name-error')).toBeNull();
+      expect(el.querySelector('#hold-email-error')).toBeNull();
+      expect(el.querySelector('#hold-phone-error')?.getAttribute('role')).toBe('alert');
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(1);
+
+      // F1: Focus-within invalid ring replaces normal focus-ring when phone is invalid
+      expect(phoneWrapper?.className).toContain('border-[var(--control-invalid)]');
+      expect(phoneWrapper?.className).toContain('focus-within:ring-[var(--control-invalid)]');
+      expect(phoneWrapper?.className).toContain('focus-within:border-[var(--control-invalid)]');
+      expect(phoneWrapper?.className).not.toContain('focus-within:ring-[var(--focus-ring)]');
+
+      // Fixing phone to '912 345 678' and clicking OTP opens modal while Name & Email remain error-free
+      component.guestPhone = '912 345 678';
+      component.openPhoneVerifyModal();
+      fixture.detectChanges();
+      expect(component.showPhoneOtpModal()).toBe(true);
+      expect(component.submitted()).toBe(false);
+      expect(el.querySelectorAll('[role="alert"]')).toHaveLength(0);
+
+      // F14 & F22: Breakdown ISO dates render as DD/MM/YYYY, non-breaking Hotline 1900 6868, and TD-4 copy
+      const pricingText = el.querySelector('[data-testid="hold-summary-pricing-group"]')?.textContent ?? '';
+      expect(pricingText).toContain('Tiền phòng đêm 08/12/2026');
+      expect(pricingText).toContain('Tiền phòng đêm 09/12/2026');
+      expect(pricingText).not.toContain('2026-12-08');
+
+      const sepaySection = el.querySelector('[data-testid="sepay-vietqr-method-card"]');
+      expect(sepaySection?.querySelector('p')?.textContent).toContain('Hotline\u00a01900\u00a06868');
+      expect(sepaySection?.querySelector('p')?.className).toContain('text-pretty');
+    });
+
+    it('resets verified OTP state immediately when phone or country code changes, and validates full form before auto-creating hold on OTP callback (Run-13 F2)', () => {
+      component.booking.set(null);
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      component.onCountryCodeChange('+84');
+      component.guestPhone = '0912 345 678';
+      component.guestName = '';
+      component.guestEmail = '';
+      fixture.detectChanges();
+
+      // 1. OTP verified while Name/Email are still empty -> keeps green verified token & focuses #hold-name without calling createHold
+      component.onPhoneVerifiedForHold({
+        success: true,
+        phoneNumber: '+84912345678',
+        firebaseIdToken: 'verified-tok-1',
+      });
+      fixture.detectChanges();
+
+      expect(mockBookingService.createHold).not.toHaveBeenCalled();
+      expect(component.isPhoneOtpVerified()).toBe(true);
+      expect(component.verifiedFirebaseIdToken()).toBe('verified-tok-1');
+      expect(component.verifiedE164Phone()).toBe('+84912345678');
+      expect(component.fieldError('name', true)).toBe('Vui lòng nhập họ và tên.');
+
+      // 2. Re-formatting spaces on the SAME E.164 phone keeps verification intact
+      component.guestPhone = '912345678';
+      expect(component.isPhoneOtpVerified()).toBe(true);
+      expect(component.verifiedFirebaseIdToken()).toBe('verified-tok-1');
+
+      // 3. Editing phone digits immediately clears stale green verified badge & token
+      component.guestPhone = '0912 345 679';
+      expect(component.isPhoneOtpVerified()).toBe(false);
+      expect(component.verifiedFirebaseIdToken()).toBeNull();
+      expect(component.verifiedE164Phone()).toBeNull();
+
+      // 4. Re-verify with complete valid form -> immediately executes createHold
+      component.guestName = 'Nguyễn Văn Hoàng';
+      component.guestEmail = 'hoang.nguyen@example.com';
+      component.onPhoneVerifiedForHold({
+        success: true,
+        phoneNumber: '+84912345679',
+        firebaseIdToken: 'verified-tok-2',
+      });
+      expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
+
+      // 5. Changing country code also invalidates verified E.164 phone
+      component.onCountryCodeChange('+60');
+      expect(component.isPhoneOtpVerified()).toBe(false);
+      expect(component.verifiedFirebaseIdToken()).toBeNull();
+      expect(component.verifiedE164Phone()).toBeNull();
     });
   });
 });

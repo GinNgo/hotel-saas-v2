@@ -1,8 +1,11 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Text.Json;
 using HotelSaas.Application.Common.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace HotelSaas.WebApi.Controllers;
 
@@ -15,14 +18,24 @@ namespace HotelSaas.WebApi.Controllers;
 [AllowAnonymous]
 public sealed class LocationsController : ControllerBase
 {
+    private static readonly JsonSerializerOptions DefaultJsonSerializerOptions = new(JsonSerializerDefaults.Web);
+    private static readonly ConditionalWeakTable<
+        IReadOnlyList<ProvinceDto>,
+        ConditionalWeakTable<JsonSerializerOptions, CachedProvinceResponse>> ProvinceResponseCache = new();
+
     private readonly ILocationLookupService _locationService;
+    private readonly JsonSerializerOptions _jsonSerializerOptions;
 
     /// <summary>
     /// Initializes a new instance of <see cref="LocationsController"/>.
     /// </summary>
-    public LocationsController(ILocationLookupService locationService)
+    public LocationsController(
+        ILocationLookupService locationService,
+        IOptions<JsonOptions>? jsonOptions = null)
     {
         _locationService = locationService;
+        _jsonSerializerOptions = jsonOptions?.Value.JsonSerializerOptions
+            ?? DefaultJsonSerializerOptions;
     }
 
     /// <summary>
@@ -34,8 +47,18 @@ public sealed class LocationsController : ControllerBase
     public IActionResult GetProvinces()
     {
         var provinces = _locationService.GetProvinces();
-        return Ok(new { success = true, data = provinces });
+        var responsesByOptions = ProvinceResponseCache.GetValue(
+            provinces,
+            _ => new ConditionalWeakTable<JsonSerializerOptions, CachedProvinceResponse>());
+        var response = responsesByOptions.GetValue(
+            _jsonSerializerOptions,
+            options => new CachedProvinceResponse(
+                JsonSerializer.SerializeToUtf8Bytes(new { success = true, data = provinces }, options)));
+
+        return File(response.JsonUtf8, "application/json");
     }
+
+    private sealed record CachedProvinceResponse(byte[] JsonUtf8);
 
     /// <summary>
     /// Gets all administrative wards, communes, and special zones directly under the specified province (2-level model).

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, OnInit, inject, signal, computed, effect, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
@@ -6,18 +6,57 @@ import { RouterLink } from '@angular/router';
 import { Password } from 'primeng/password';
 import { AuthService } from '../../../core/services/auth.service';
 import { LocationService } from '../../../core/services/location.service';
+import { LoadingOverlayService } from '../../../core/services/loading-overlay.service';
 import { Province, Ward } from '../../../core/models/location.model';
+import { VIETNAM_34_PROVINCES } from '../../../core/data/vietnam-provinces.data';
 import { HttpErrorResponse } from '@angular/common/http';
 import { SearchableSelectComponent, SearchableSelectItem } from '../../../shared/components/searchable-select/searchable-select.component';
 import { GoogleMapPickerComponent, LocationPickerResult } from '../../../shared/components/google-map-picker/google-map-picker.component';
 import { HasUnsavedChanges } from '../../../core/guards/unsaved-changes.guard';
-import { TranslatePipe } from '../../../core/i18n';
 
 interface PartnerPropertyTypeOption {
   readonly value: number;
   readonly label: string;
   readonly description: string;
   readonly icon: string;
+}
+
+const BUNDLED_34_PROVINCES: readonly Province[] = VIETNAM_34_PROVINCES
+  .map((p): Province => ({
+    code: p.code,
+    name: p.name,
+    type: p.name.startsWith('Thành phố ') ? 'thành phố trung ương' : 'tỉnh'
+  }))
+  .sort((a, b) => {
+    const aIsTop = a.code === '79' || a.code === '01';
+    const bIsTop = b.code === '79' || b.code === '01';
+    if (aIsTop !== bIsTop) {
+      return aIsTop ? -1 : 1;
+    }
+    return a.name.localeCompare(b.name, 'vi');
+  });
+
+function passwordComplexityValidator(control: AbstractControl): ValidationErrors | null {
+  const value = typeof control.value === 'string' ? control.value : '';
+  if (!value) {
+    return null;
+  }
+
+  const errors: ValidationErrors = {};
+  if (!/[A-Z]/.test(value)) {
+    errors['requiresUppercase'] = true;
+  }
+  if (!/[a-z]/.test(value)) {
+    errors['requiresLowercase'] = true;
+  }
+  if (!/[0-9]/.test(value)) {
+    errors['requiresDigit'] = true;
+  }
+  if (!/[^a-zA-Z0-9]/.test(value)) {
+    errors['requiresSpecialChar'] = true;
+  }
+
+  return Object.keys(errors).length > 0 ? errors : null;
 }
 
 function passwordMatchValidator(control: AbstractControl): ValidationErrors | null {
@@ -54,465 +93,539 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
     RouterLink,
     Password,
     SearchableSelectComponent,
-    GoogleMapPickerComponent,
-    TranslatePipe
+    GoogleMapPickerComponent
   ],
+  styles: [`
+    :host input::placeholder,
+    :host textarea::placeholder,
+    :host ::ng-deep .p-password-input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+  `],
   template: `
-    <div class="w-full max-w-4xl mx-auto py-6 px-4">
-      <!-- Header Tinh Gọn -->
+    <div class="w-full">
+      <!-- Header -->
       <div class="text-center mb-6">
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-100 text-emerald-700 text-xs font-semibold mb-2">
-          <i class="pi pi-building"></i>
-          <span>Dành Cho Chủ Khách Sạn & Đối Tác</span>
-        </div>
-        <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-800 tracking-tight">
-          {{ (isAuthenticated() ? 'auth.partnerUpgradeTitle' : 'auth.partnerRegisterTitle') | t }}
+        <h1 class="font-sans text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
+          {{ isAuthenticated() ? 'Nâng cấp tài khoản mở khách sạn' : 'Đăng ký đối tác mở khách sạn' }}
         </h1>
-        <p class="text-xs sm:text-sm text-slate-500 mt-1 max-w-xl mx-auto">
-          {{ (isAuthenticated() ? 'auth.partnerUpgradeSubtitle' : 'auth.partnerRegisterSubtitle') | t }}
+        <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 max-w-xl mx-auto leading-relaxed text-pretty">
+          {{ isAuthenticated()
+              ? 'Tài khoản của bạn sẽ được cấp quyền Quản lý Khách sạn. Hoàn tất thông tin cơ sở và vị trí để bắt đầu vận\u00a0hành.'
+              : 'Thiết lập hồ sơ cơ sở lưu trú, hạng sao, khung giá khởi điểm và định vị bản đồ trực quan chỉ trong vài\u00a0phút.' }}
         </p>
       </div>
 
       @if (isAuthenticated()) {
-        <div class="mb-5 p-3.5 rounded-xl bg-emerald-50/90 border border-emerald-200/90 text-emerald-950 text-xs sm:text-sm shadow-2xs flex items-center justify-between gap-3">
-          <div class="flex items-center gap-2.5">
-            <div class="w-8 h-8 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold shrink-0">
-              <i class="pi pi-user-check text-sm"></i>
+        <div
+          role="status"
+          class="mb-6 px-4 py-3.5 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold shrink-0" aria-hidden="true">
+              <i class="pi pi-user-check text-sm" aria-hidden="true"></i>
             </div>
-            <div>
-              <span class="font-bold text-slate-800">Tài khoản khách hàng: </span>
-              <span class="text-emerald-700 font-medium">{{ currentEmail() }}</span>
+            <div class="min-w-0">
+              <span class="font-bold text-[var(--text-primary)]">Tài khoản hiện tại: </span>
+              <span class="text-[var(--status-success-fg)] font-semibold break-all">{{ currentEmail() }}</span>
             </div>
           </div>
-          <span class="px-2 py-0.5 bg-emerald-200 text-emerald-900 text-xs font-bold rounded-md shrink-0">
+          <span class="px-2.5 py-1 bg-[var(--surface-card)] text-[var(--status-success-fg)] text-xs font-bold rounded-md shrink-0">
             Đã đăng nhập
           </span>
         </div>
       }
 
       @if (errorMessage()) {
-        <div class="mb-5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs sm:text-sm flex items-start gap-2.5 shadow-2xs">
-          <i class="pi pi-exclamation-triangle text-base text-rose-500 mt-0.5 shrink-0"></i>
+        <div
+          role="alert"
+          class="mb-6 px-4 py-3.5 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs sm:text-sm flex items-start gap-2.5"
+        >
+          <i class="pi pi-exclamation-triangle text-base mt-0.5 shrink-0" aria-hidden="true"></i>
           <div>
             <span class="font-bold">Chưa thể hoàn tất đăng ký:</span>
-            <p class="mt-0.5">{{ errorMessage() }}</p>
+            <p class="mt-0.5 text-pretty">{{ errorMessage() }}</p>
           </div>
         </div>
       }
 
       @if (successMessage()) {
-        <div class="mb-5 p-6 sm:p-8 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm shadow-sm flex flex-col items-center text-center">
-          <i class="pi pi-check-circle text-4xl text-emerald-600 mb-2"></i>
-          <h2 class="font-bold text-lg text-emerald-900">Chúc mừng bạn đã hoàn tất đăng ký đối tác!</h2>
-          <p class="mt-1 text-emerald-700 max-w-lg">{{ successMessage() }}</p>
+        <div
+          role="status"
+          class="mb-6 p-6 rounded-2xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-sm flex flex-col items-center text-center"
+        >
+          <i class="pi pi-check-circle text-3xl mb-2" aria-hidden="true"></i>
+          <h2 class="font-bold text-lg text-[var(--text-primary)] text-balance">
+            Chúc mừng bạn đã hoàn tất đăng ký đối tác!
+          </h2>
+          <p class="mt-1.5 text-[var(--status-success-fg)] max-w-lg text-pretty">{{ successMessage() }}</p>
           <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             <a
               [routerLink]="registeredPropertySlug() ? ['/booking/properties', registeredPropertySlug()] : ['/booking/explore']"
-              class="px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl text-sm shadow transition-colors flex items-center gap-2"
+              class="min-h-11 px-5 py-2.5 bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold rounded-xl text-sm shadow-xs transition-colors inline-flex items-center gap-2"
             >
-              <i class="pi pi-external-link"></i>
-              Xem cơ sở vừa đăng ký trên Cổng Đặt Phòng
+              <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
+              <span>Xem cơ sở vừa đăng ký trên Cổng Đặt Phòng</span>
             </a>
             <a
-              routerLink="/login"
-              class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl text-sm shadow transition-colors flex items-center gap-2"
+              routerLink="/auth/login"
+              [queryParams]="{ portal: 'admin' }"
+              class="min-h-11 px-5 py-2.5 bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2"
             >
-              <i class="pi pi-sign-in"></i>
-              Đăng nhập trang Quản trị PMS
+              <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
+              <span>Đăng nhập trang Quản trị PMS</span>
             </a>
           </div>
           @if (registeredTenantSlug()) {
             <a
               [routerLink]="['/booking/brands', registeredTenantSlug()]"
-              class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-emerald-700 hover:underline"
+              class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-3 text-xs font-semibold text-[var(--status-success-fg)] underline underline-offset-4 hover:opacity-80"
             >
               <span>Xem trang thương hiệu đối tác</span>
-              <i class="pi pi-arrow-right text-[10px]"></i>
+              <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           }
         </div>
       } @else {
-        <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" class="space-y-6">
-          <!-- Hàng 1: Hai cột cân xứng - Thông tin người đại diện & Thông tin cơ sở -->
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
-            <!-- Cột 1: Thông tin Đại diện Chủ sở hữu -->
-            <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4.5 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100">
-                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                    <i class="pi pi-user"></i>
-                  </div>
-                  <div>
-                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">1. Thông tin Chủ sở hữu</h3>
-                    <p class="text-[11px] text-slate-400">Người đại diện pháp lý và nhận thông báo vận hành</p>
-                  </div>
-                </div>
-
-                <div class="space-y-3.5">
-                  <!-- Full Name Field -->
-                  <div>
-                    <label for="fullName" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Họ và tên người đại diện <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="fullName"
-                      type="text"
-                      formControlName="fullName"
-                      placeholder="Ví dụ: Nguyễn Văn Hoàng"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                      [class.border-rose-400]="isFieldInvalid('fullName')"
-                      [class.ring-2]="isFieldInvalid('fullName')"
-                      [class.ring-rose-100]="isFieldInvalid('fullName')"
-                    />
-                    @if (isFieldInvalid('fullName')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng nhập họ và tên của bạn.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Email Field -->
-                  <div>
-                    <label for="email" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Email liên hệ &amp; đăng nhập <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="email"
-                      type="email"
-                      formControlName="email"
-                      [readonly]="isAuthenticated()"
-                      placeholder="chu.khachsan@example.com"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                      [class.bg-slate-100]="isAuthenticated()"
-                      [class.border-rose-400]="isFieldInvalid('email')"
-                      [class.ring-2]="isFieldInvalid('email')"
-                      [class.ring-rose-100]="isFieldInvalid('email')"
-                    />
-                    @if (isFieldInvalid('email')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng nhập địa chỉ email hợp lệ.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Phone Field -->
-                  <div>
-                    <label for="phoneNumber" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Số điện thoại liên hệ <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="phoneNumber"
-                      type="tel"
-                      formControlName="phoneNumber"
-                      placeholder="0912345678"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                      [class.border-rose-400]="isFieldInvalid('phoneNumber')"
-                      [class.ring-2]="isFieldInvalid('phoneNumber')"
-                      [class.ring-rose-100]="isFieldInvalid('phoneNumber')"
-                    />
-                    @if (isFieldInvalid('phoneNumber')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng nhập số điện thoại liên hệ.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Password Fields (Chỉ hiển thị với khách chưa đăng nhập) -->
-                  @if (!isAuthenticated()) {
-                    <div>
-                      <label for="password" class="block text-xs font-semibold text-slate-700 mb-1">
-                        Mật khẩu tài khoản <span class="text-rose-500">*</span>
-                      </label>
-                      <p-password
-                        id="password"
-                        formControlName="password"
-                        [feedback]="true"
-                        [toggleMask]="true"
-                        placeholder="Tối thiểu 8 ký tự"
-                        promptLabel="Nhập mật khẩu an toàn"
-                        weakLabel="Yếu"
-                        mediumLabel="Trung bình"
-                        strongLabel="Mạnh"
-                        styleClass="w-full"
-                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
-                      />
-                      @if (isFieldInvalid('password')) {
-                        <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                          <i class="pi pi-exclamation-circle text-[10px]"></i> Mật khẩu tối thiểu phải từ 8 ký tự.
-                        </p>
-                      }
-                    </div>
-
-                    <div>
-                      <label for="confirmPassword" class="block text-xs font-semibold text-slate-700 mb-1">
-                        Xác nhận mật khẩu <span class="text-rose-500">*</span>
-                      </label>
-                      <p-password
-                        id="confirmPassword"
-                        formControlName="confirmPassword"
-                        [feedback]="false"
-                        [toggleMask]="true"
-                        placeholder="Nhập lại chính xác mật khẩu"
-                        styleClass="w-full"
-                        inputStyleClass="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 border border-slate-300 rounded-xl focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20"
-                      />
-                      @if (registerForm.get('confirmPassword')?.touched && registerForm.get('confirmPassword')?.errors?.['passwordMismatch']) {
-                        <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                          <i class="pi pi-exclamation-circle text-[10px]"></i> Mật khẩu xác nhận không khớp.
-                        </p>
-                      }
-                    </div>
-                  }
-                </div>
-              </div>
-
-              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-slate-400 text-[11px]">
-                <i class="pi pi-shield text-emerald-600"></i>
-                <span>Mọi dữ liệu được bảo mật chuẩn mã hóa đa tầng Multi-Tenant</span>
-              </div>
-            </div>
-
-            <!-- Cột 2: Thông tin Cơ sở lưu trú -->
-            <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4.5 flex flex-col justify-between">
-              <div>
-                <div class="flex items-center gap-2 pb-3 mb-4 border-b border-slate-100">
-                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                    <i class="pi pi-building"></i>
-                  </div>
-                  <div>
-                    <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">2. Thông tin Cơ sở Lưu trú</h3>
-                    <p class="text-[11px] text-slate-400">Tên thương hiệu và địa chỉ hành chính của khách sạn</p>
-                  </div>
-                </div>
-
-                <div class="space-y-3.5">
-                  <!-- Brand Name Field -->
-                  <div>
-                    <label for="brandName" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Tên hệ thống / Chuỗi thương hiệu <span class="text-slate-400 font-normal">(Tùy chọn)</span>
-                    </label>
-                    <input
-                      id="brandName"
-                      type="text"
-                      formControlName="brandName"
-                      placeholder="Ví dụ: Anantara Hospitality Group"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                    />
-                    <p class="text-[11px] text-slate-400 mt-1">
-                      Nếu là cơ sở độc lập, có thể để trống hoặc trùng tên cơ sở.
-                    </p>
-                  </div>
-
-                  <!-- Property Name Field -->
-                  <div>
-                    <label for="propertyName" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Tên Khách sạn / Homestay / Resort <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="propertyName"
-                      type="text"
-                      formControlName="propertyName"
-                      placeholder="Ví dụ: Khách Sạn Biển Xanh Grand"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                      [class.border-rose-400]="isFieldInvalid('propertyName')"
-                      [class.ring-2]="isFieldInvalid('propertyName')"
-                      [class.ring-rose-100]="isFieldInvalid('propertyName')"
-                    />
-                    @if (isFieldInvalid('propertyName')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng nhập tên khách sạn hoặc cơ sở lưu trú.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Tỉnh / Thành phố Searchable Dropdown (Đủ 34 tỉnh thành 2 cấp có tìm kiếm) -->
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <label for="provinceCode" class="block text-xs font-semibold text-slate-700">
-                        Tỉnh / Thành phố (34 đơn vị) <span class="text-rose-500">*</span>
-                      </label>
-                      <span class="text-[10px] text-emerald-600 font-medium">Tìm kiếm nhanh</span>
-                    </div>
-                    <app-searchable-select
-                      [items]="provinceItems()"
-                      placeholder="-- Chọn hoặc gõ tìm Tỉnh / Thành phố --"
-                      searchPlaceholder="Tìm theo tên tỉnh/thành phố..."
-                      formControlName="provinceCode"
-                      [invalid]="isFieldInvalid('provinceCode')"
-                      (selectionChange)="onProvinceChange($event)"
-                    />
-                    @if (isFieldInvalid('provinceCode')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng chọn Tỉnh/Thành phố nơi khách sạn tọa lạc.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Phường / Xã / Đặc khu Searchable Dropdown -->
-                  <div>
-                    <div class="flex items-center justify-between mb-1">
-                      <label for="wardCode" class="block text-xs font-semibold text-slate-700">
-                        Phường / Xã / Đặc khu <span class="text-rose-500">*</span>
-                      </label>
-                      @if (wardsLoading()) {
-                        <span class="text-[11px] text-emerald-600 flex items-center gap-1 font-medium">
-                          <i class="pi pi-spin pi-spinner text-xs"></i> Đang tải...
-                        </span>
-                      }
-                    </div>
-                    <app-searchable-select
-                      [items]="wardItems()"
-                      [placeholder]="selectedProvinceCode ? '-- Chọn hoặc gõ tìm Phường / Xã / Đặc khu --' : '-- Chọn Tỉnh/Thành trước --'"
-                      searchPlaceholder="Tìm kiếm phường, xã, đặc khu..."
-                      formControlName="wardCode"
-                      [loading]="wardsLoading()"
-                      [invalid]="isFieldInvalid('wardCode')"
-                    />
-                    @if (!selectedProvinceCode) {
-                      <p class="text-[11px] text-slate-400 mt-1">Hãy chọn Tỉnh/Thành phố trước để tải danh sách Phường / Xã / Đặc khu.</p>
-                    } @else if (isFieldInvalid('wardCode')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng chọn Phường / Xã / Đặc khu.
-                      </p>
-                    }
-                  </div>
-
-                  <!-- Street Address Field -->
-                  <div>
-                    <label for="address" class="block text-xs font-semibold text-slate-700 mb-1">
-                      Địa chỉ số nhà, tên đường chi tiết <span class="text-rose-500">*</span>
-                    </label>
-                    <input
-                      id="address"
-                      type="text"
-                      formControlName="address"
-                      placeholder="Ví dụ: 123 Võ Nguyên Giáp"
-                      class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
-                      [class.border-rose-400]="isFieldInvalid('address')"
-                      [class.ring-2]="isFieldInvalid('address')"
-                      [class.ring-rose-100]="isFieldInvalid('address')"
-                    />
-                    @if (isFieldInvalid('address')) {
-                      <p class="text-[11px] text-rose-500 mt-1 flex items-center gap-1">
-                        <i class="pi pi-exclamation-circle text-[10px]"></i> Vui lòng nhập địa chỉ chi tiết số nhà, tên đường.
-                      </p>
-                    }
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-2 text-slate-400 text-[11px]">
-                <i class="pi pi-check-circle text-emerald-500"></i>
-                <span>Tự động phân bổ mã phòng và chuỗi hợp đồng sau khi kích hoạt</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Phần 3: Loại hình Cơ sở & Hạng sao -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-5">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center font-bold text-xs">
-                  <i class="pi pi-th-large"></i>
+        <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="isLoading()" novalidate class="space-y-6">
+          <!-- Phần 1: Thông tin Chủ sở hữu -->
+          <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded-lg bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-xs shrink-0"
+                  aria-hidden="true"
+                >
+                  <i class="pi pi-user text-xs" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">3. Loại hình Cơ sở &amp; Hạng sao</h3>
-                  <p class="text-[11px] text-slate-500">Chọn đúng mô hình lưu trú để hiển thị chính xác trên cổng đặt phòng công khai</p>
+                  <h2 class="font-bold text-[var(--text-primary)] text-sm text-balance">1. Thông tin Chủ sở hữu</h2>
+                  <p class="text-xs text-[var(--text-secondary)] text-pretty">
+                    Người đại diện pháp lý và nhận thông báo vận&nbsp;hành
+                  </p>
                 </div>
               </div>
+              <div class="flex items-center gap-1.5 text-[var(--text-secondary)] text-xs">
+                <i class="pi pi-shield text-[var(--status-success-fg)] text-xs shrink-0" aria-hidden="true"></i>
+                <span class="text-pretty">Quản lý tập trung chuỗi &amp; đa chi&nbsp;nhánh</span>
+              </div>
+            </div>
 
-              <!-- Hạng sao selector -->
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs font-semibold text-slate-700 mr-1">Hạng sao:</span>
-                @for (star of starRatingOptions; track star) {
-                  <button
-                    type="button"
-                    (click)="selectStarRating(star)"
-                    [attr.aria-label]="'Chọn hạng ' + star + ' sao'"
-                    class="min-h-11 min-w-11 px-3 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer flex items-center justify-center gap-1"
-                    [class]="registerForm.get('starRating')?.value === star
-                      ? 'bg-amber-400 text-slate-950 border-amber-500 shadow-2xs'
-                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-amber-300'"
-                  >
-                    <span>{{ star }}</span>
-                    <i class="pi pi-star-fill text-[10px]"></i>
-                  </button>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Full Name Field -->
+              <div class="app-form-field">
+                <label for="fullName" class="app-field-label">
+                  Họ và tên người đại diện <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                </label>
+                <input
+                  id="fullName"
+                  type="text"
+                  autocomplete="name"
+                  formControlName="fullName"
+                  placeholder="Ví dụ: Nguyễn Văn Hoàng"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [attr.aria-invalid]="isFieldInvalid('fullName') ? 'true' : null"
+                  [attr.aria-describedby]="isFieldInvalid('fullName') ? 'partner-fullName-error' : null"
+                />
+                @if (isFieldInvalid('fullName')) {
+                  <p id="partner-fullName-error" role="alert" class="app-field-error">
+                    Vui lòng nhập họ và tên người đại diện.
+                  </p>
+                }
+              </div>
+
+              <!-- Email Field -->
+              <div class="app-form-field">
+                <label for="email" class="app-field-label">
+                  Email liên hệ &amp; đăng nhập <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                </label>
+                <input
+                  id="email"
+                  type="email"
+                  autocomplete="email"
+                  formControlName="email"
+                  [readonly]="isAuthenticated()"
+                  placeholder="chu.khachsan@vidu.vn"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [class.bg-[var(--surface-subtle)]]="isAuthenticated()"
+                  [attr.aria-invalid]="isFieldInvalid('email') ? 'true' : null"
+                  [attr.aria-describedby]="isFieldInvalid('email') ? 'partner-email-error' : null"
+                />
+                @if (isFieldInvalid('email')) {
+                  <p id="partner-email-error" role="alert" class="app-field-error">
+                    Vui lòng nhập địa chỉ email hợp lệ.
+                  </p>
+                }
+              </div>
+
+              <!-- Phone Field -->
+              <div class="app-form-field" [class.md:col-span-2]="isAuthenticated()">
+                <label for="phoneNumber" class="app-field-label">
+                  Số điện thoại liên hệ <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                </label>
+                <input
+                  id="phoneNumber"
+                  type="tel"
+                  autocomplete="tel"
+                  formControlName="phoneNumber"
+                  placeholder="Ví dụ: 0912 345 678"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [attr.aria-invalid]="isFieldInvalid('phoneNumber') ? 'true' : null"
+                  [attr.aria-describedby]="isFieldInvalid('phoneNumber') ? 'partner-phone-error' : null"
+                />
+                @if (isFieldInvalid('phoneNumber')) {
+                  <p id="partner-phone-error" role="alert" class="app-field-error">
+                    Vui lòng nhập số điện thoại liên hệ.
+                  </p>
+                }
+              </div>
+
+              <!-- Password Fields (Chỉ hiển thị với khách chưa đăng nhập) -->
+              @if (!isAuthenticated()) {
+                <div class="app-form-field">
+                  <label for="password" class="app-field-label">
+                    Mật khẩu tài khoản <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  </label>
+                  <p-password
+                    inputId="password"
+                    formControlName="password"
+                    [feedback]="true"
+                    [toggleMask]="true"
+                    placeholder="Nhập mật khẩu an toàn"
+                    promptLabel="Nhập mật khẩu an toàn"
+                    weakLabel="Yếu"
+                    mediumLabel="Trung bình"
+                    strongLabel="Mạnh"
+                    autocomplete="new-password"
+                    styleClass="w-full"
+                    inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                    [invalid]="!!passwordError"
+                    [pt]="{ pcInputText: { root: { 'aria-describedby': passwordDescribedBy, 'aria-invalid': passwordError ? 'true' : undefined } } }"
+                  />
+                  <p id="partner-password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
+                    Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
+                  </p>
+                  @if (passwordError) {
+                    <p id="partner-password-error" role="alert" class="app-field-error">
+                      {{ passwordError }}
+                    </p>
+                  }
+                </div>
+
+                <div class="app-form-field md:col-span-2">
+                  <label for="confirmPassword" class="app-field-label">
+                    Xác nhận mật khẩu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  </label>
+                  <p-password
+                    inputId="confirmPassword"
+                    formControlName="confirmPassword"
+                    [feedback]="false"
+                    [toggleMask]="true"
+                    placeholder="Nhập lại chính xác mật khẩu"
+                    autocomplete="new-password"
+                    styleClass="w-full"
+                    inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                    [invalid]="!!confirmPasswordError"
+                    [pt]="{ pcInputText: { root: { 'aria-describedby': confirmPasswordError ? 'partner-confirmPassword-error' : undefined, 'aria-invalid': confirmPasswordError ? 'true' : undefined } } }"
+                  />
+                  @if (confirmPasswordError) {
+                    <p id="partner-confirmPassword-error" role="alert" class="app-field-error">
+                      {{ confirmPasswordError }}
+                    </p>
+                  }
+                </div>
+              }
+            </div>
+          </section>
+
+          <!-- Phần 2: Thông tin Cơ sở lưu trú -->
+          <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
+            <div class="flex items-start justify-between gap-3 flex-wrap">
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded-lg bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-xs shrink-0"
+                  aria-hidden="true"
+                >
+                  <i class="pi pi-building text-xs" aria-hidden="true"></i>
+                </div>
+                <div>
+                  <h2 class="font-bold text-[var(--text-primary)] text-sm text-balance">2. Thông tin Cơ sở Lưu trú</h2>
+                  <p class="text-xs text-[var(--text-secondary)] text-pretty">
+                    Tên thương hiệu và địa chỉ hành chính 34 tỉnh/thành của cơ&nbsp;sở
+                  </p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 text-[var(--text-secondary)] text-xs">
+                <i class="pi pi-check-circle text-[var(--status-success-fg)] text-xs shrink-0" aria-hidden="true"></i>
+                <span class="text-pretty">Tự động khởi tạo cấu hình phòng sau khi kích&nbsp;hoạt</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <!-- Brand Name Field -->
+              <div class="app-form-field">
+                <label for="brandName" class="app-field-label">
+                  Tên hệ thống / Chuỗi thương hiệu <span class="text-[var(--text-muted)] font-normal">(Tùy chọn)</span>
+                </label>
+                <input
+                  id="brandName"
+                  type="text"
+                  formControlName="brandName"
+                  placeholder="Ví dụ: Anantara Hospitality Group"
+                  aria-describedby="partner-brandName-hint"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                />
+                <p id="partner-brandName-hint" class="app-field-hint text-pretty">
+                  Nếu là cơ sở độc lập, có thể để trống hoặc điền trùng tên cơ&nbsp;sở.
+                </p>
+              </div>
+
+              <!-- Property Name Field -->
+              <div class="app-form-field">
+                <label for="propertyName" class="app-field-label">
+                  Tên Khách sạn / Homestay / Resort <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                </label>
+                <input
+                  id="propertyName"
+                  type="text"
+                  formControlName="propertyName"
+                  placeholder="Ví dụ: Khách Sạn Biển Xanh Grand"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [attr.aria-invalid]="isFieldInvalid('propertyName') ? 'true' : null"
+                  [attr.aria-describedby]="isFieldInvalid('propertyName') ? 'partner-propertyName-error' : null"
+                />
+                @if (isFieldInvalid('propertyName')) {
+                  <p id="partner-propertyName-error" role="alert" class="app-field-error">
+                    Vui lòng nhập tên khách sạn hoặc cơ sở lưu trú.
+                  </p>
+                }
+              </div>
+
+              <!-- Tỉnh / Thành phố Searchable Dropdown -->
+              <div class="app-form-field">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="provinceCode" class="text-xs font-semibold text-[var(--text-secondary)]">
+                    Tỉnh / Thành phố (34 đơn vị) <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  </label>
+                  <span class="text-xs text-[var(--text-secondary)] font-medium">Tìm kiếm nhanh</span>
+                </div>
+                <app-searchable-select
+                  controlId="provinceCode"
+                  label="Tỉnh / Thành phố (34 đơn vị)"
+                  [describedBy]="isFieldInvalid('provinceCode') ? 'partner-provinceCode-error' : ''"
+                  [items]="provinceItems()"
+                  [loading]="provincesLoading()"
+                  placeholder="-- Chọn hoặc gõ tìm Tỉnh / Thành phố --"
+                  searchPlaceholder="Tìm theo tên tỉnh/thành phố..."
+                  formControlName="provinceCode"
+                  [invalid]="isFieldInvalid('provinceCode')"
+                  (selectionChange)="onProvinceChange($event)"
+                />
+                @if (isFieldInvalid('provinceCode')) {
+                  <p id="partner-provinceCode-error" role="alert" class="app-field-error">
+                    Vui lòng chọn Tỉnh/Thành phố nơi cơ sở tọa lạc.
+                  </p>
+                }
+              </div>
+
+              <!-- Phường / Xã / Đặc khu Searchable Dropdown -->
+              <div class="app-form-field">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                  <label for="wardCode" class="text-xs font-semibold text-[var(--text-secondary)]">
+                    Phường / Xã / Đặc khu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  </label>
+                  @if (wardsLoading()) {
+                    <span class="text-xs text-[var(--text-secondary)] flex items-center gap-1 font-medium">
+                      <i class="pi pi-spin pi-spinner text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                      <span>Đang tải...</span>
+                    </span>
+                  }
+                </div>
+                <app-searchable-select
+                  controlId="wardCode"
+                  label="Phường / Xã / Đặc khu"
+                  [describedBy]="!selectedProvinceCode ? 'partner-wardCode-hint' : (isFieldInvalid('wardCode') ? 'partner-wardCode-error' : '')"
+                  [items]="wardItems()"
+                  [placeholder]="selectedProvinceCode ? '-- Chọn hoặc gõ tìm Phường / Xã / Đặc khu --' : '-- Chọn Tỉnh/Thành trước --'"
+                  searchPlaceholder="Tìm kiếm phường, xã, đặc khu..."
+                  formControlName="wardCode"
+                  [loading]="wardsLoading()"
+                  [invalid]="isFieldInvalid('wardCode')"
+                />
+                @if (!selectedProvinceCode) {
+                  <p id="partner-wardCode-hint" class="app-field-hint text-pretty">
+                    Chọn Tỉnh/Thành phố trước để tải danh sách Phường / Xã / Đặc&nbsp;khu.
+                  </p>
+                } @else if (isFieldInvalid('wardCode')) {
+                  <p id="partner-wardCode-error" role="alert" class="app-field-error">
+                    Vui lòng chọn Phường / Xã / Đặc khu.
+                  </p>
+                }
+              </div>
+
+              <!-- Street Address Field -->
+              <div class="app-form-field md:col-span-2">
+                <label for="address" class="app-field-label">
+                  Địa chỉ số nhà, tên đường chi tiết <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                </label>
+                <input
+                  id="address"
+                  type="text"
+                  autocomplete="street-address"
+                  formControlName="address"
+                  placeholder="Ví dụ: 123 Võ Nguyên Giáp"
+                  class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                  [attr.aria-invalid]="isFieldInvalid('address') ? 'true' : null"
+                  [attr.aria-describedby]="isFieldInvalid('address') ? 'partner-address-error' : null"
+                />
+                @if (isFieldInvalid('address')) {
+                  <p id="partner-address-error" role="alert" class="app-field-error">
+                    Vui lòng nhập địa chỉ chi tiết số nhà, tên đường.
+                  </p>
                 }
               </div>
             </div>
+          </section>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" role="radiogroup" aria-label="Chọn loại hình cơ sở lưu trú">
-              @for (opt of propertyTypeOptions; track opt.value) {
+          <!-- Phần 3: Loại hình Cơ sở & Hạng sao -->
+          <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center font-bold text-xs shrink-0"
+                aria-hidden="true"
+              >
+                <i class="pi pi-th-large text-xs" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-[var(--text-primary)] text-sm text-balance">3. Loại hình Cơ sở &amp; Hạng sao</h2>
+                <p class="text-xs text-[var(--text-secondary)] text-pretty">
+                  Chọn đúng mô hình lưu trú để hiển thị chính xác trên cổng đặt phòng công&nbsp;khai
+                </p>
+              </div>
+            </div>
+
+            <!-- Hạng sao selector (own full-width flex-wrap group so 1★–5★ sit on a single row) -->
+            <div class="flex flex-wrap items-center gap-2" role="group" aria-label="Chọn hạng sao cơ sở lưu trú">
+              <span class="w-full sm:w-auto text-xs font-semibold text-[var(--text-secondary)] sm:mr-1">Hạng sao:</span>
+              @for (star of starRatingOptions; track star) {
+                <button
+                  type="button"
+                  (click)="selectStarRating(star)"
+                  [attr.aria-label]="'Chọn hạng ' + star + ' sao'"
+                  [attr.aria-pressed]="registerForm.get('starRating')?.value === star"
+                  class="min-h-11 min-w-11 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer inline-flex items-center justify-center gap-1 tabular-nums"
+                  [ngClass]="registerForm.get('starRating')?.value === star
+                    ? 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-fg)]'
+                    : 'bg-[var(--surface-subtle)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
+                >
+                  <span>{{ star }}</span>
+                  <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
+                </button>
+              }
+            </div>
+
+            <div
+              id="partner-property-types-grid"
+              class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"
+              role="radiogroup"
+              aria-label="Chọn loại hình cơ sở lưu trú"
+            >
+              @for (opt of visiblePropertyTypeOptions(); track opt.value) {
                 <button
                   type="button"
                   role="radio"
                   [attr.aria-checked]="registerForm.get('propertyType')?.value === opt.value"
                   (click)="selectPropertyType(opt.value)"
-                  class="text-left p-3.5 rounded-xl border transition-all cursor-pointer flex items-start gap-2.5"
-                  [class]="registerForm.get('propertyType')?.value === opt.value
-                    ? 'bg-emerald-50/90 border-emerald-600 ring-2 ring-emerald-500/20 shadow-2xs'
-                    : 'bg-white border-slate-200 hover:border-emerald-300 hover:bg-slate-50'"
+                  class="text-left p-3.5 rounded-xl border transition-colors cursor-pointer flex items-start gap-2.5"
+                  [ngClass]="registerForm.get('propertyType')?.value === opt.value
+                    ? 'bg-[var(--status-success-bg)] border-[var(--brand-primary)]'
+                    : 'bg-[var(--surface-subtle)] border-transparent hover:border-[var(--border-strong)]'"
                 >
                   <div
                     class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 mt-0.5"
-                    [class]="registerForm.get('propertyType')?.value === opt.value
-                      ? 'bg-emerald-600 text-white'
-                      : 'bg-slate-100 text-slate-600'"
+                    [ngClass]="registerForm.get('propertyType')?.value === opt.value
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]'
+                      : 'bg-[var(--surface-card)] text-[var(--text-secondary)]'"
+                    aria-hidden="true"
                   >
-                    <i [class]="'pi ' + opt.icon + ' text-xs'"></i>
+                    <i [class]="'pi ' + opt.icon + ' text-xs'" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
-                    <div class="text-xs font-bold text-slate-900">{{ opt.label }}</div>
-                    <p class="text-[11px] text-slate-500 mt-0.5 leading-snug">{{ opt.description }}</p>
+                    <div class="text-xs font-bold text-[var(--text-primary)] text-balance">{{ opt.label }}</div>
+                    <p class="text-xs text-[var(--text-secondary)] mt-0.5 leading-snug text-pretty">{{ opt.description }}</p>
                   </div>
                 </button>
               }
             </div>
-          </div>
+
+            @if (!isSecondaryPropertyTypeSelected()) {
+              <div>
+                <button
+                  type="button"
+                  data-testid="toggle-more-property-types"
+                  (click)="toggleMorePropertyTypes()"
+                  [attr.aria-expanded]="isPropertyTypesExpanded()"
+                  aria-controls="partner-property-types-grid"
+                  class="min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-2 transition-colors cursor-pointer"
+                >
+                  <span>{{ isPropertyTypesExpanded() ? 'Thu gọn loại hình lưu trú khác' : 'Loại hình lưu trú khác (4)' }}</span>
+                  <i
+                    class="pi text-xs transition-transform duration-200"
+                    [ngClass]="isPropertyTypesExpanded() ? 'pi-chevron-up' : 'pi-chevron-down'"
+                    aria-hidden="true"
+                  ></i>
+                </button>
+              </div>
+            }
+          </section>
 
           <!-- Phần 4: Cấu hình Giá & Hình thức Đặt phòng ban đầu -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold text-xs">
-                  <i class="pi pi-wallet"></i>
-                </div>
-                <div>
-                  <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">4. Cấu hình Giá &amp; Hình thức Đặt phòng</h3>
-                  <p class="text-[11px] text-slate-500">Thiết lập mức giá khởi tạo giúp cơ sở hiển thị giá minh bạch ngay sau khi tạo</p>
-                </div>
+          <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
+            <div class="flex items-center gap-2.5">
+              <div
+                class="w-8 h-8 rounded-lg bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-xs shrink-0"
+                aria-hidden="true"
+              >
+                <i class="pi pi-wallet text-xs" aria-hidden="true"></i>
+              </div>
+              <div>
+                <h2 class="font-bold text-[var(--text-primary)] text-sm text-balance">4. Cấu hình Giá &amp; Hình thức Đặt phòng</h2>
+                <p class="text-xs text-[var(--text-secondary)] text-pretty">
+                  Thiết lập mức giá khởi tạo giúp cơ sở hiển thị giá minh bạch ngay sau khi&nbsp;tạo
+                </p>
               </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
-                <input type="checkbox" formControlName="allowDailyBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+              <label class="min-h-11 flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] cursor-pointer hover:opacity-90 transition-opacity">
+                <input type="checkbox" formControlName="allowDailyBooking" class="w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0" />
                 <div>
-                  <span class="block text-xs font-bold text-slate-800">Nhận đặt theo ngày</span>
-                  <span class="block text-[11px] text-slate-500">Check-in 14:00, trả 12:00</span>
+                  <span class="block text-xs font-bold text-[var(--text-primary)]">Nhận đặt theo ngày</span>
+                  <span class="block text-xs text-[var(--text-secondary)] tabular-nums">Nhận 14:00, trả 12:00</span>
                 </div>
               </label>
 
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
-                <input type="checkbox" formControlName="allowOvernightBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+              <label class="min-h-11 flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] cursor-pointer hover:opacity-90 transition-opacity">
+                <input type="checkbox" formControlName="allowOvernightBooking" class="w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0" />
                 <div>
-                  <span class="block text-xs font-bold text-slate-800">Nhận đặt qua đêm</span>
-                  <span class="block text-[11px] text-slate-500">Nghỉ đêm linh hoạt từ 21:00</span>
+                  <span class="block text-xs font-bold text-[var(--text-primary)]">Nhận đặt qua đêm</span>
+                  <span class="block text-xs text-[var(--text-secondary)] tabular-nums">Nghỉ đêm linh hoạt từ 21:00</span>
                 </div>
               </label>
 
-              <label class="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 bg-slate-50/60 cursor-pointer hover:border-emerald-300 transition-colors">
-                <input type="checkbox" formControlName="allowHourlyBooking" class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500" />
+              <label class="min-h-11 flex items-center gap-3 px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] cursor-pointer hover:opacity-90 transition-opacity">
+                <input type="checkbox" formControlName="allowHourlyBooking" class="w-4 h-4 rounded accent-[var(--brand-primary)] shrink-0" />
                 <div>
-                  <span class="block text-xs font-bold text-slate-800">Nhận đặt theo giờ</span>
-                  <span class="block text-[11px] text-slate-500">Tối ưu công suất phòng trống</span>
+                  <span class="block text-xs font-bold text-[var(--text-primary)]">Nhận đặt theo giờ</span>
+                  <span class="block text-xs text-[var(--text-secondary)]">Tối ưu công suất phòng trống</span>
                 </div>
               </label>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              <div>
-                <label for="defaultNightlyPrice" class="block text-xs font-semibold text-slate-700 mb-1">
+              <div class="app-form-field">
+                <label for="defaultNightlyPrice" class="app-field-label">
                   Giá khởi điểm theo đêm / ngày (VNĐ)
                 </label>
                 <input
@@ -522,12 +635,12 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   step="10000"
                   formControlName="defaultNightlyPrice"
                   placeholder="500000"
-                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
+                  class="app-form-control tabular-nums placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                 />
               </div>
 
-              <div>
-                <label for="defaultHourlyPrice" class="block text-xs font-semibold text-slate-700 mb-1">
+              <div class="app-form-field">
+                <label for="defaultHourlyPrice" class="app-field-label">
                   Giá khởi điểm theo giờ (VNĐ)
                 </label>
                 <input
@@ -537,75 +650,90 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   step="10000"
                   formControlName="defaultHourlyPrice"
                   placeholder="150000"
-                  class="w-full h-10 sm:h-11 text-xs sm:text-sm px-3.5 rounded-xl border border-slate-300 bg-white text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 shadow-2xs transition-all"
+                  class="app-form-control tabular-nums placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                 />
               </div>
             </div>
-          </div>
+          </section>
 
-          <!-- Phần 5: Định vị Google Maps (Trải rộng toàn màn hình, cân đối, thoáng đãng) -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200/90 shadow-sm space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-slate-100 gap-2">
-              <div class="flex items-center gap-2">
-                <div class="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center font-bold text-xs">
-                  <i class="pi pi-map-marker"></i>
+          <!-- Phần 5: Định vị Tọa độ Bản đồ -->
+          <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="flex items-center gap-2.5">
+                <div
+                  class="w-8 h-8 rounded-lg bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] flex items-center justify-center font-bold text-xs shrink-0"
+                  aria-hidden="true"
+                >
+                  <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h3 class="font-bold text-slate-800 text-xs uppercase tracking-wider">5. Định Vị Bản Đồ Google Maps</h3>
-                  <p class="text-[11px] text-slate-500">Tìm kiếm hoặc chọn địa điểm trên bản đồ để tự động điền địa chỉ &amp; lưu tọa độ GPS chính xác</p>
+                  <h2 class="font-bold text-[var(--text-primary)] text-sm text-balance">5. Định vị Tọa độ Bản đồ</h2>
+                  <p class="text-xs text-[var(--text-secondary)] text-pretty">
+                    Tìm địa chỉ, chạm chọn điểm trên bản đồ (OpenStreetMap) hoặc dán link Google Maps để điền tọa độ&nbsp;GPS
+                  </p>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 @if (selectedLatitude() !== null && selectedLongitude() !== null) {
-                  <span class="text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shrink-0 inline-flex items-center gap-1">
-                    <i class="pi pi-compass text-[10px]"></i>
-                    {{ selectedLatitude() | number:'1.4-4' }}, {{ selectedLongitude() | number:'1.4-4' }}
+                  <span class="text-xs text-[var(--status-success-fg)] font-semibold bg-[var(--status-success-bg)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5 tabular-nums">
+                    <i class="pi pi-compass text-xs" aria-hidden="true"></i>
+                    <span>{{ selectedLatitude() | number:'1.4-4' }}, {{ selectedLongitude() | number:'1.4-4' }}</span>
                   </span>
                 }
-                <span class="text-[11px] text-emerald-700 font-semibold bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 shrink-0 inline-flex items-center gap-1">
-                  <i class="pi pi-sparkles text-[10px]"></i> Tự động điền biểu mẫu
+                <span class="text-xs text-[var(--text-secondary)] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5">
+                  <i class="pi pi-sparkles text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                  <span>Tự động điền biểu mẫu</span>
                 </span>
               </div>
             </div>
 
             <app-google-map-picker
               [initialAddress]="registerForm.get('address')?.value || ''"
+              [focusProvinceName]="selectedProvinceName()"
               (locationSelected)="onGoogleMapLocationSelected($event)"
             />
-          </div>
+          </section>
 
           <!-- Submit Button -->
-          <div class="pt-2">
+          <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
+            @if (invalidFieldCount() > 0) {
+              <div
+                role="alert"
+                data-testid="partner-validation-summary"
+                class="px-4 py-3 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs sm:text-sm font-semibold flex items-start gap-2.5"
+              >
+                <i class="pi pi-exclamation-circle text-base mt-0.5 shrink-0" aria-hidden="true"></i>
+                <span class="text-pretty">
+                  Vui lòng kiểm tra và hoàn thiện {{ invalidFieldCount() }} thông tin bắt buộc được đánh dấu phía trên.
+                </span>
+              </div>
+            }
             <button
               type="submit"
-              [disabled]="isLoading() || registerForm.invalid"
-              class="w-full py-3.5 px-6 rounded-xl font-bold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
+              [disabled]="isLoading()"
+              class="w-full min-h-11 py-3.5 px-6 rounded-xl font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed shadow-xs transition-colors flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
             >
               @if (isLoading()) {
-                <i class="pi pi-spin pi-spinner text-lg"></i>
+                <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
                 <span>Đang khởi tạo khách sạn của bạn...</span>
               } @else {
-                <i class="pi pi-building text-base"></i>
-                <span>{{ isAuthenticated() ? 'Xác Nhận Nâng Cấp & Mở Khách Sạn' : 'Đăng Ký & Thiết Lập Khách Sạn Ngay' }}</span>
+                <i class="pi pi-building text-base" aria-hidden="true"></i>
+                <span>{{ isAuthenticated() ? 'Xác nhận nâng cấp & mở khách sạn' : 'Đăng ký & thiết lập khách sạn ngay' }}</span>
               }
             </button>
           </div>
         </form>
       }
 
-      <div class="text-center mt-6 text-xs text-slate-500 space-y-1.5">
-        <div>
-          <span>Đã có tài khoản? </span>
-          <a routerLink="/login" class="font-semibold text-emerald-600 hover:text-emerald-700 hover:underline">
-            Đăng nhập ngay
-          </a>
-        </div>
-        <div>
-          Quay lại cổng đặt phòng?
-          <a routerLink="/booking" class="text-emerald-600 font-semibold hover:underline ml-1">
-            Trang chủ đặt phòng
-          </a>
-        </div>
+      <div class="text-center mt-6 pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+        <span>Đã có tài khoản đối tác? </span>
+        <a
+          routerLink="/auth/login"
+          [queryParams]="{ portal: 'admin' }"
+          class="inline-flex items-center min-h-11 px-1.5 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
+        >
+          Đăng nhập ngay
+        </a>
       </div>
     </div>
   `
@@ -614,7 +742,21 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly locationService = inject(LocationService);
+  private readonly loadingOverlay = inject(LoadingOverlayService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+  private readonly elementRef: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  constructor() {
+    effect(() => {
+      const tasks = this.loadingOverlay?.tasks() ?? [];
+      for (const task of tasks) {
+        if (task.url?.toLowerCase().includes('/locations/')) {
+          untracked(() => this.loadingOverlay?.end(task.id));
+        }
+      }
+    });
+  }
 
   hasUnsavedChanges(): boolean {
     return this.registerForm.dirty && !this.successMessage();
@@ -623,11 +765,15 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   readonly isLoading = signal(false);
   readonly errorMessage = signal('');
   readonly successMessage = signal('');
+  readonly submitAttempted = signal(false);
+  readonly invalidFieldCount = signal(0);
   readonly registeredPropertySlug = signal('');
   readonly registeredTenantSlug = signal('');
   readonly selectedLatitude = signal<number | null>(null);
   readonly selectedLongitude = signal<number | null>(null);
-  readonly provinces = signal<Province[]>([]);
+  readonly selectedProvinceCodeSignal = signal<string>('');
+  readonly provinces = signal<Province[]>([...BUNDLED_34_PROVINCES]);
+  readonly provincesLoading = signal(false);
   readonly wards = signal<Ward[]>([]);
   readonly wardsLoading = signal(false);
 
@@ -644,8 +790,21 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
     { value: 6, label: 'Căn hộ dịch vụ (Apartment)', description: 'Studio, căn hộ du lịch đầy đủ bếp & tiện nghi', icon: 'pi-key' },
     { value: 7, label: 'Nhà nghỉ / Motel', description: 'Thuận tiện qua đêm, thuê giờ linh hoạt & dừng chân', icon: 'pi-moon' },
     { value: 3, label: 'Hostel / Dorm', description: 'Giường tầng cộng đồng, tiết kiệm cho khách trẻ', icon: 'pi-users' },
-    { value: 4, label: 'Bed & Breakfast / Nhà khách', description: 'Lưu trú kèm bữa sáng, nhà khách quy mô vừa', icon: 'pi-coffee' },
+    { value: 4, label: 'Bed & Breakfast / Nhà khách', description: 'Lưu trú kèm bữa sáng, nhà khách quy mô vừa', icon: 'pi-home' },
   ];
+
+  private readonly primaryPropertyTypeValues = new Set<number>([1, 2, 8, 5]);
+  readonly showMorePropertyTypes = signal(false);
+  readonly selectedPropertyType = signal<number>(1);
+  readonly isSecondaryPropertyTypeSelected = computed(
+    () => !this.primaryPropertyTypeValues.has(this.selectedPropertyType())
+  );
+  readonly isPropertyTypesExpanded = computed(
+    () => this.showMorePropertyTypes() || this.isSecondaryPropertyTypeSelected()
+  );
+  readonly visiblePropertyTypeOptions = computed<readonly PartnerPropertyTypeOption[]>(() =>
+    this.isPropertyTypesExpanded() ? this.propertyTypeOptions : this.propertyTypeOptions.slice(0, 4)
+  );
 
   readonly starRatingOptions: readonly number[] = [1, 2, 3, 4, 5];
 
@@ -653,7 +812,7 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
     fullName: ['', [Validators.required, Validators.maxLength(150)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(200)]],
     phoneNumber: ['', [Validators.required, Validators.maxLength(20)]],
-    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100)]],
+    password: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100), passwordComplexityValidator]],
     confirmPassword: ['', [Validators.required]],
     brandName: ['', [Validators.maxLength(150)]],
     propertyName: ['', [Validators.required, Validators.maxLength(200)]],
@@ -673,6 +832,12 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
     return this.registerForm.get('provinceCode')?.value || '';
   }
 
+  readonly selectedProvinceName = computed<string | null>(() => {
+    const code = this.selectedProvinceCodeSignal();
+    if (!code) return null;
+    return this.provinces().find((p) => p.code === code)?.name ?? null;
+  });
+
   readonly provinceItems = computed<SearchableSelectItem[]>(() => {
     return this.provinces().map(p => ({
       value: p.code,
@@ -691,6 +856,29 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
 
   ngOnInit(): void {
     this.registerForm.get('wardCode')?.disable();
+    this.selectedProvinceCodeSignal.set(this.selectedProvinceCode);
+    this.registerForm
+      .get('provinceCode')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((code) => {
+        this.selectedProvinceCodeSignal.set(code || '');
+      });
+    this.registerForm.statusChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      if (this.submitAttempted()) {
+        this.invalidFieldCount.set(this.countInvalidFields());
+      }
+    });
+    this.selectedPropertyType.set(Number(this.registerForm.get('propertyType')?.value ?? 1));
+    this.registerForm
+      .get('propertyType')
+      ?.valueChanges.pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((val) => {
+        const nextType = Number(val ?? 1);
+        this.selectedPropertyType.set(nextType);
+        if (!this.primaryPropertyTypeValues.has(nextType)) {
+          this.showMorePropertyTypes.set(true);
+        }
+      });
     this.checkAuthenticatedStatus();
     this.loadProvinces();
   }
@@ -721,18 +909,28 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   }
 
   loadProvinces(): void {
+    if (this.provinces().length === 0) {
+      this.provincesLoading.set(true);
+    }
     this.locationService.getProvinces().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (list) => {
-        this.provinces.set(list);
+        this.provincesLoading.set(false);
+        if (list && list.length > 0) {
+          this.provinces.set(list);
+        }
       },
       error: () => {
-        this.errorMessage.set('Không thể tải danh mục Tỉnh/Thành phố. Vui lòng tải lại trang.');
+        this.provincesLoading.set(false);
+        if (this.provinces().length === 0) {
+          this.errorMessage.set('Không thể tải danh mục Tỉnh/Thành phố. Vui lòng tải lại trang.');
+        }
       }
     });
   }
 
   onProvinceChange(code?: string): void {
     const provinceCode = code !== undefined ? code : this.selectedProvinceCode;
+    this.selectedProvinceCodeSignal.set(provinceCode || '');
     this.registerForm.patchValue({ wardCode: '' });
     this.wards.set([]);
 
@@ -756,7 +954,19 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   }
 
   selectPropertyType(propertyType: number): void {
+    this.selectedPropertyType.set(propertyType);
+    if (!this.primaryPropertyTypeValues.has(propertyType)) {
+      this.showMorePropertyTypes.set(true);
+    }
     this.registerForm.patchValue({ propertyType });
+  }
+
+  toggleMorePropertyTypes(): void {
+    if (this.isSecondaryPropertyTypeSelected()) {
+      this.showMorePropertyTypes.set(true);
+      return;
+    }
+    this.showMorePropertyTypes.update((v) => !v);
   }
 
   selectStarRating(starRating: number): void {
@@ -794,12 +1004,83 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
     return !!(field && field.invalid && field.touched);
   }
 
+  get passwordError(): string {
+    const control = this.registerForm.get('password');
+    if (!control?.touched) return '';
+    if (control.hasError('required')) return 'Mật khẩu không được để trống';
+    if (control.hasError('minlength')) return 'Mật khẩu cần ít nhất 8 ký tự';
+    if (control.hasError('requiresUppercase')) return 'Mật khẩu cần ít nhất 1 chữ hoa (A-Z)';
+    if (control.hasError('requiresLowercase')) return 'Mật khẩu cần ít nhất 1 chữ thường (a-z)';
+    if (control.hasError('requiresDigit')) return 'Mật khẩu cần ít nhất 1 chữ số (0-9)';
+    if (control.hasError('requiresSpecialChar')) return 'Mật khẩu cần ít nhất 1 ký tự đặc biệt';
+    return '';
+  }
+
+  get passwordDescribedBy(): string {
+    return this.passwordError ? 'partner-password-rules-hint partner-password-error' : 'partner-password-rules-hint';
+  }
+
+  get confirmPasswordError(): string {
+    const control = this.registerForm.get('confirmPassword');
+    if (!control?.touched) return '';
+    if (control.hasError('required')) return 'Vui lòng xác nhận lại mật khẩu.';
+    if (control.hasError('passwordMismatch')) return 'Mật khẩu xác nhận không khớp.';
+    return '';
+  }
+
+  private countInvalidFields(): number {
+    return Object.values(this.registerForm.controls).filter((ctrl) => ctrl.invalid).length;
+  }
+
+  private focusFirstInvalidControl(): void {
+    const orderedIds = [
+      'fullName',
+      'email',
+      'phoneNumber',
+      'password',
+      'confirmPassword',
+      'propertyName',
+      'provinceCode',
+      'wardCode',
+      'address',
+    ] as const;
+    const host = this.elementRef.nativeElement;
+    let target: HTMLElement | null = null;
+    for (const id of orderedIds) {
+      const ctrl = this.registerForm.get(id);
+      if (ctrl && ctrl.invalid) {
+        target = host.querySelector<HTMLElement>(`#${id}`);
+        if (target) break;
+      }
+    }
+    if (!target) {
+      target = host.querySelector<HTMLElement>(
+        'form input.ng-invalid, form select.ng-invalid, form textarea.ng-invalid, form .ng-invalid button, form .ng-invalid input'
+      );
+    }
+    if (target) {
+      if (typeof target.scrollIntoView === 'function') {
+        target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      try {
+        target.focus({ preventScroll: true });
+      } catch {
+        target.focus();
+      }
+    }
+  }
+
   onSubmit(): void {
+    this.submitAttempted.set(true);
     if (this.registerForm.invalid) {
       this.registerForm.markAllAsTouched();
+      this.invalidFieldCount.set(this.countInvalidFields());
+      this.cdr.markForCheck();
+      this.focusFirstInvalidControl();
       return;
     }
 
+    this.invalidFieldCount.set(0);
     this.isLoading.set(true);
     this.errorMessage.set('');
     this.successMessage.set('');

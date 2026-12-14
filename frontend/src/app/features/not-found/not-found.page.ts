@@ -21,7 +21,7 @@ export const NOT_FOUND_TITLE = 'Không tìm thấy trang | LuxeStay';
         class="w-full max-w-lg bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] shadow-sm p-8 sm:p-10 text-center"
       >
         <p class="text-5xl sm:text-6xl font-black tracking-tight text-[var(--brand-primary)] num-tabular" aria-hidden="true">404</p>
-        <h1 id="not-found-heading" class="mt-3 text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+        <h1 id="not-found-heading" class="mt-3 font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
           Không tìm thấy trang
         </h1>
         <p class="mt-2 text-sm text-[var(--text-muted)] leading-relaxed">

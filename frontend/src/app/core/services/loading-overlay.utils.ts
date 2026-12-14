@@ -21,7 +21,13 @@ const SILENT_URL_PATTERNS: readonly string[] = [
   '/api/banners/active',
   '/api/auth/me/memberships',
   '/api/notifications',
-  '/api/platform/support-grants'
+  '/api/platform/support-grants',
+  '/api/public/properties',
+  '/api/public/quotes',
+  '/api/public/brands',
+  '/api/public/tourist-zones',
+  '/api/public/landmarks',
+  '/api/public/promotions'
 ];
 
 /**
@@ -77,6 +83,12 @@ export function resolveContextualLoadingLabel(method: string, url: string): stri
   }
   if (u.includes('/api/ai/chat')) {
     return 'Trợ lý AI Concierge đang phản hồi...';
+  }
+  if (u.includes('/api/public/quotes')) {
+    return 'Đang tính báo giá phòng...';
+  }
+  if (u.includes('/api/public/properties')) {
+    return 'Đang tải thông tin cơ sở lưu trú...';
   }
 
   if (m === 'POST') return 'Đang khởi tạo dữ liệu mới...';

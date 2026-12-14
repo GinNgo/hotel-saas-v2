@@ -19,101 +19,103 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
   standalone: true,
   imports: [CommonModule, RouterLink],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '[class.hidden]': '!loading() && deals().length === 0',
+    'class': 'block',
+  },
   template: `
     @if (loading() || deals().length > 0) {
-    <section class="mb-12 scroll-mt-24" id="flashDealsSection" aria-label="Ưu đãi & Mã khuyến mãi trực tuyến">
+    <section class="scroll-mt-24" id="flashDealsSection" aria-label="Ưu đãi & Mã khuyến mãi trực tuyến">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-slate-200/80 pb-4">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-[var(--border-subtle)] pb-4">
         <div>
-          <h2 class="font-display text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
+          <h2 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
             Mã Giảm Giá &amp; Ưu Đãi Đang Hoạt Động
           </h2>
-          <p class="text-xs sm:text-sm text-slate-600 mt-1 max-w-2xl leading-relaxed">
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl leading-relaxed text-pretty">
             Dữ liệu ưu đãi được cập nhật trực tiếp từ các cơ sở lưu trú đang hoạt động và áp dụng ngay khi giữ phòng.
           </p>
         </div>
 
         <a
           routerLink="/booking/deals"
-          class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-bold text-slate-800 transition-colors shrink-0"
+          class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0"
         >
           <span>Xem tất cả ưu đãi</span>
-          <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
+          <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
         </a>
       </div>
 
       @if (loading()) {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           @for (item of [1, 2, 3]; track item) {
-            <div class="rounded-2xl border border-slate-200 bg-white p-5 space-y-3 animate-pulse motion-reduce:animate-none">
-              <div class="h-5 w-24 rounded-full bg-slate-200"></div>
-              <div class="h-5 w-3/4 rounded bg-slate-200"></div>
-              <div class="h-4 w-full rounded bg-slate-100"></div>
-              <div class="h-10 w-full rounded-xl bg-slate-100"></div>
+            <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-5 space-y-3 animate-pulse motion-reduce:animate-none">
+              <div class="h-5 w-24 rounded-full bg-[var(--surface-subtle)]"></div>
+              <div class="h-5 w-3/4 rounded bg-[var(--surface-subtle)]"></div>
+              <div class="h-4 w-full rounded bg-[var(--surface-subtle)]"></div>
+              <div class="h-10 w-full rounded-xl bg-[var(--surface-subtle)]"></div>
             </div>
           }
         </div>
       } @else {
         <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
           @for (deal of deals(); track deal.id) {
-            <div class="group relative rounded-2xl p-0.5 bg-gradient-to-b from-amber-400/25 via-slate-200 to-slate-200/50 hover:from-amber-400 hover:via-amber-300 hover:to-amber-500/40 transition-all duration-300 shadow-xs hover:shadow-xl flex flex-col justify-between">
-              <div class="rounded-[14px] bg-white p-5 h-full flex flex-col justify-between relative overflow-hidden">
-                <div>
-                  <div class="flex items-center justify-between gap-2 mb-3">
-                    <span
-                      class="px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border flex items-center gap-1.5"
-                      [ngClass]="getBadgeClass(deal)"
-                    >
-                      <i [class]="getCategoryIcon(deal)" class="text-[10px]" aria-hidden="true"></i>
-                      {{ deal.discountBadge }}
-                    </span>
-
-                    <span class="text-[11px] font-semibold text-slate-600 tabular-nums">
-                      Hết hạn: {{ formatExpiryDate(deal.endsAtUtc || deal.expiresAt) }}
-                    </span>
-                  </div>
-
-                  <h3 class="text-base font-extrabold text-slate-900 group-hover:text-amber-700 transition-colors leading-snug">
-                    {{ deal.title || deal.name || deal.code }}
-                  </h3>
-
-                  @if (deal.tenantName) {
-                    <p class="mt-1 text-xs font-semibold text-[var(--brand-primary)]">
-                      {{ deal.tenantName }}
-                    </p>
-                  }
-
-                  <p class="mt-2 text-xs text-slate-600 leading-relaxed line-clamp-2">
-                    {{ deal.description || 'Áp dụng trực tiếp khi nhập mã ở bước xác nhận giữ phòng.' }}
-                  </p>
-
-                  @if (getUsageLabel(deal); as usageLabel) {
-                    <p class="mt-2 text-[11px] font-medium text-emerald-700">
-                      {{ usageLabel }}
-                    </p>
-                  }
-                </div>
-
-                <div class="mt-5 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2.5">
-                  <div class="flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-3 py-2 rounded-xl font-mono text-xs font-black text-slate-800 tracking-wider">
-                    <i class="pi pi-ticket text-[11px] text-amber-600" aria-hidden="true"></i>
-                    <span>{{ deal.code }}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    (click)="applyDeal(deal)"
-                    class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95 text-white"
-                    [class.bg-emerald-600]="copiedCode() === deal.code"
-                    [class.bg-slate-900]="copiedCode() !== deal.code"
-                    [class.hover:bg-amber-600]="copiedCode() !== deal.code"
+            <article class="group rounded-2xl border border-[var(--border-subtle)] hover:border-amber-500/70 bg-[var(--surface-card)] p-5 transition-all duration-300 shadow-2xs hover:shadow-xl flex flex-col justify-between relative overflow-hidden">
+              <div>
+                <div class="flex items-center justify-between gap-2 mb-3">
+                  <span
+                    class="px-2.5 py-0.5 rounded-full text-xs font-black tracking-wider uppercase border flex items-center gap-1.5"
+                    [ngClass]="getBadgeClass(deal)"
                   >
-                    <i [class]="copiedCode() === deal.code ? 'pi pi-check' : 'pi pi-arrow-right'" class="text-[10px]" aria-hidden="true"></i>
-                    <span>{{ copiedCode() === deal.code ? 'Đang chuyển...' : 'Dùng mã này' }}</span>
-                  </button>
+                    <i [class]="getCategoryIcon(deal)" class="text-xs" aria-hidden="true"></i>
+                    {{ deal.discountBadge }}
+                  </span>
+
+                  <span class="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
+                    Hết hạn: {{ formatExpiryDate(deal.endsAtUtc || deal.expiresAt) }}
+                  </span>
                 </div>
+
+                <h3 class="text-base font-extrabold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors leading-snug text-balance">
+                  {{ deal.title || deal.name || deal.code }}
+                </h3>
+
+                @if (deal.tenantName) {
+                  <p class="mt-1 text-xs font-semibold text-[var(--brand-primary)]">
+                    {{ deal.tenantName }}
+                  </p>
+                }
+
+                <p class="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2 text-pretty">
+                  {{ deal.description || 'Áp dụng trực tiếp khi nhập mã ở bước xác nhận giữ phòng.' }}
+                </p>
+
+                @if (getUsageLabel(deal); as usageLabel) {
+                  <p class="mt-2 text-xs font-medium text-[var(--status-success-fg)]">
+                    {{ usageLabel }}
+                  </p>
+                }
               </div>
-            </div>
+
+              <div class="mt-5 pt-3.5 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2 bg-[var(--surface-subtle)] px-3 py-2 rounded-xl font-mono text-xs font-black text-[var(--text-primary)] tracking-wider">
+                  <i class="pi pi-ticket text-xs text-amber-600 dark:text-amber-400" aria-hidden="true"></i>
+                  <span>{{ deal.code }}</span>
+                </div>
+
+                <button
+                  type="button"
+                  (click)="applyDeal(deal)"
+                  class="min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer flex items-center gap-1.5 shadow-2xs active:scale-95"
+                  [ngClass]="copiedCode() === deal.code
+                    ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]'
+                    : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)]'"
+                >
+                  <i [class]="copiedCode() === deal.code ? 'pi pi-check' : 'pi pi-arrow-right'" class="text-xs" aria-hidden="true"></i>
+                  <span>{{ copiedCode() === deal.code ? 'Đang chuyển...' : 'Dùng mã này' }}</span>
+                </button>
+              </div>
+            </article>
           }
         </div>
       }
@@ -153,12 +155,12 @@ export class FlashDealsBannerComponent implements OnInit {
 
   getBadgeClass(deal: PromotionDealDto): string {
     if (deal.discountType === 'Amount' || deal.type === 1) {
-      return 'bg-teal-50 text-teal-800 border-teal-200/80';
+      return 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]';
     }
     if (deal.discountType === 'FreeNight' || deal.type === 2) {
-      return 'bg-emerald-50 text-emerald-800 border-emerald-200/80';
+      return 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]';
     }
-    return 'bg-amber-50 text-amber-800 border-amber-200/80';
+    return 'bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border-[var(--status-warning-border)]';
   }
 
   getCategoryIcon(deal: PromotionDealDto): string {
@@ -200,9 +202,12 @@ export class FlashDealsBannerComponent implements OnInit {
       navigator.clipboard.writeText(deal.code).catch(() => {});
     }
     this.copiedCode.set(deal.code);
-    this.applyCode.emit(deal.code);
+    if (this.applyCode.observed) {
+      this.applyCode.emit(deal.code);
+      return;
+    }
 
-    this.router?.navigate(['/booking/explore'], {
+    void this.router?.navigate(['/booking/explore'], {
       queryParams: { promoCode: deal.code }
     });
   }

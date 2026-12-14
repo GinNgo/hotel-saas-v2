@@ -9,18 +9,108 @@ export interface PublicStayContext {
   guests: number;
 }
 
+const VN_TZ = 'Asia/Ho_Chi_Minh';
+const HOURLY_BUFFER_MS = 15 * 60 * 1000;
+
+export function formatVnIsoDate(date: Date = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: VN_TZ }).format(date);
+}
+
+function addUtcDaysIso(isoDate: string, days: number): string {
+  const next = new Date(`${isoDate}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + days);
+  return next.toISOString().slice(0, 10);
+}
+
+/**
+ * Resolves the next bookable hourly slot (`07:00`..`23:00`) in `Asia/Ho_Chi_Minh` timezone
+ * with a 15-minute lead buffer:
+ * - Past `22:45` Vietnam time (`now + 15 min > 23:00`): rolls `checkInDate` to tomorrow at `'08:00'`.
+ * - Before `07:00` (`now + 15 min <= 07:00`): returns today at `'07:00'`.
+ * - Otherwise snaps to the next integer hour slot (`'07:00'`..`'23:00'`) `>= now + 15 min`.
+ */
+export function resolveNextValidHourlySlot(now: Date = new Date()): {
+  checkInDate: string;
+  checkInTime: string;
+} {
+  const todayVn = formatVnIsoDate(now);
+  const tomorrowVn = addUtcDaysIso(todayVn, 1);
+  const targetMs = now.getTime() + HOURLY_BUFFER_MS;
+
+  for (let hour = 7; hour <= 23; hour++) {
+    const slot = `${String(hour).padStart(2, '0')}:00`;
+    const slotMs = Date.parse(`${todayVn}T${slot}:00+07:00`);
+    if (slotMs >= targetMs) {
+      return { checkInDate: todayVn, checkInTime: slot };
+    }
+  }
+
+  return { checkInDate: tomorrowVn, checkInTime: '08:00' };
+}
+
+/**
+ * True when an hourly `HH:mm` slot on `checkInDate` (`Asia/Ho_Chi_Minh`) is already in the past
+ * or within the 15-minute lead buffer (`slotStart < now + 15 min`).
+ */
+export function isElapsedHourlySlot(
+  checkInDate: string,
+  checkInTime: string,
+  now: Date = new Date()
+): boolean {
+  const todayVn = formatVnIsoDate(now);
+  if (!checkInDate || checkInDate > todayVn) return false;
+  if (checkInDate < todayVn) return true;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(checkInTime)) return false;
+  const slotMs = Date.parse(`${checkInDate}T${checkInTime}:00+07:00`);
+  if (!Number.isFinite(slotMs)) return false;
+  return slotMs < now.getTime() + HOURLY_BUFFER_MS;
+}
+
 export function readPublicStay(params: Record<string, unknown>): PublicStayContext {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());
-  const tomorrow = new Date(`${today}T00:00:00Z`);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const rentalType = params['rentalType'] ?? 'Daily';
+  const now = new Date();
+  const today = formatVnIsoDate(now);
+  const pickNonEmpty = (val: unknown): unknown =>
+    val != null && String(val).trim() !== '' ? val : undefined;
+  const rawMode =
+    pickNonEmpty(params['rentalType']) ??
+    pickNonEmpty(params['stayMode']) ??
+    pickNonEmpty(params['mode']) ??
+    'Daily';
+  const normalizedMode = String(rawMode).trim().toLowerCase();
+  const rentalType: RentalType | null =
+    normalizedMode === 'hourly'
+      ? 'Hourly'
+      : normalizedMode === 'overnight'
+        ? 'Overnight'
+        : normalizedMode === 'daily'
+          ? 'Daily'
+          : null;
   if (Number(params['roomsCount'] ?? 1) !== 1) throw new Error('Hiện mỗi lượt đặt hỗ trợ một phòng.');
-  if (!['Hourly', 'Overnight', 'Daily'].includes(String(rentalType))) throw new Error('Hình thức thuê không hợp lệ.');
+  if (!rentalType) throw new Error('Hình thức thuê không hợp lệ.');
+
+  const hasCheckInDate = params['checkInDate'] != null && String(params['checkInDate']).trim() !== '';
+  const hasCheckOutDate = params['checkOutDate'] != null && String(params['checkOutDate']).trim() !== '';
+  const hasCheckInTime = params['checkInTime'] != null && String(params['checkInTime']).trim() !== '';
+
+  const nextHourly = rentalType === 'Hourly' && !hasCheckInTime ? resolveNextValidHourlySlot(now) : null;
+  const resolvedCheckInDate = hasCheckInDate
+    ? String(params['checkInDate'])
+    : (nextHourly?.checkInDate ?? today);
+  const defaultCheckOutBase = /^\d{4}-\d{2}-\d{2}$/.test(resolvedCheckInDate) ? resolvedCheckInDate : today;
+  const resolvedCheckOutDate = hasCheckOutDate
+    ? String(params['checkOutDate'])
+    : rentalType === 'Hourly' && nextHourly
+      ? resolvedCheckInDate
+      : addUtcDaysIso(defaultCheckOutBase, 1);
+  const resolvedCheckInTime = hasCheckInTime
+    ? String(params['checkInTime'])
+    : (nextHourly?.checkInTime ?? '14:00');
+
   const stay: PublicStayContext = {
     rentalType: rentalType as RentalType,
-    checkInDate: String(params['checkInDate'] ?? today),
-    checkOutDate: String(params['checkOutDate'] ?? tomorrow.toISOString().slice(0, 10)),
-    checkInTime: String(params['checkInTime'] ?? '14:00'),
+    checkInDate: resolvedCheckInDate,
+    checkOutDate: resolvedCheckOutDate,
+    checkInTime: resolvedCheckInTime,
     durationHours: Number(params['durationHours'] ?? params['hours'] ?? 2),
     guests: Number(params['guests'] ?? 2),
   };
@@ -36,22 +126,44 @@ export function readPublicStay(params: Record<string, unknown>): PublicStayConte
   return stay;
 }
 
-export function publicStayInterval(stay: PublicStayContext, property: PublicPropertyDto) {
+export type PublicStayPropertyTiming = Omit<
+  PublicPropertyDto,
+  'overnightCheckInTime' | 'overnightCheckOutTime'
+> & {
+  overnightCheckInTime?: string | null;
+  overnightCheckOutTime?: string | null;
+};
+
+export function publicStayInterval(stay: PublicStayContext, property: PublicStayPropertyTiming) {
   const supported = property.allowedRentalTypes?.includes(stay.rentalType) ??
     (stay.rentalType === 'Hourly' ? property.allowHourlyBooking : stay.rentalType === 'Overnight' ? property.allowOvernightBooking : property.allowDailyBooking);
   if (!supported) throw new Error('Cơ sở không hỗ trợ hình thức thuê này.');
-  const startClock = stay.rentalType === 'Hourly' ? stay.checkInTime : property.checkInTime?.slice(0, 5);
-  const endClock = property.checkOutTime?.slice(0, 5);
+  const startClock =
+    stay.rentalType === 'Hourly'
+      ? stay.checkInTime
+      : stay.rentalType === 'Overnight'
+        ? (property.overnightCheckInTime?.trim().slice(0, 5) || '21:00')
+        : property.checkInTime?.slice(0, 5);
+  const endClock =
+    stay.rentalType === 'Overnight'
+      ? (property.overnightCheckOutTime?.trim().slice(0, 5) || '10:00')
+      : property.checkOutTime?.slice(0, 5);
   if (!startClock || (stay.rentalType !== 'Hourly' && !endClock)) throw new Error('Cơ sở chưa công bố giờ nhận/trả phòng.');
   let start = new Date(`${stay.checkInDate}T${startClock}:00+07:00`);
-  const end = stay.rentalType === 'Hourly'
+  let end = stay.rentalType === 'Hourly'
     ? new Date(start.getTime() + stay.durationHours * 3600000)
     : new Date(`${stay.checkOutDate}T${endClock}:00+07:00`);
   const now = new Date();
-  if (stay.rentalType !== 'Hourly' && Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && start <= now && now < end) {
-    const todayVn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(now);
+  const todayVn = formatVnIsoDate(now);
+  if (stay.rentalType === 'Hourly' && Number.isFinite(start.getTime()) && stay.checkInDate === todayVn && start <= now) {
+    const shiftedStart = new Date(now.getTime() + HOURLY_BUFFER_MS);
+    if (formatVnIsoDate(shiftedStart) === todayVn) {
+      start = shiftedStart;
+      end = new Date(start.getTime() + stay.durationHours * 3600000);
+    }
+  } else if (stay.rentalType !== 'Hourly' && Number.isFinite(start.getTime()) && Number.isFinite(end.getTime()) && start <= now && now < end) {
     const immediateStart = new Date(now.getTime() + 5 * 60 * 1000);
-    const immediateDateVn = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(immediateStart);
+    const immediateDateVn = formatVnIsoDate(immediateStart);
     if (stay.checkInDate === todayVn && immediateDateVn === stay.checkInDate && immediateStart < end) {
       start = immediateStart;
     }

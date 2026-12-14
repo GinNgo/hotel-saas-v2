@@ -6,6 +6,8 @@ using HotelSaas.Application.Platform.Commands.ApprovePropertyPublish;
 using HotelSaas.Application.Platform.Commands.ToggleTenantStatus;
 using HotelSaas.Application.Platform.DTOs;
 using HotelSaas.Application.Platform.Queries.GetPlatformTenants;
+using HotelSaas.Application.Subscriptions.Commands.ConfirmSubscriptionPayment;
+using HotelSaas.Application.Subscriptions.DTOs;
 using HotelSaas.Application.SupportGrants.Commands.LogSupportDiagnosticAccess;
 using HotelSaas.Application.SupportGrants.DTOs;
 using HotelSaas.Application.SupportGrants.Queries.GetPlatformSupportGrants;
@@ -103,6 +105,28 @@ public sealed class PlatformTenantsController : ControllerBase
             cancellationToken);
         return Ok(result);
     }
+
+    /// <summary>
+    /// Official Platform Admin endpoint for manually confirming a Pending SaaS subscription upgrade payment
+    /// (platform billing governance without bypassing Group 4 tenant operational isolation).
+    /// </summary>
+    [HttpPost("subscriptions/payments/{paymentId:guid}/confirm")]
+    [ProducesResponseType(typeof(ConfirmSubscriptionPaymentResultDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status409Conflict)]
+    public async Task<IActionResult> ConfirmSubscriptionPayment(
+        Guid paymentId,
+        [FromBody] PlatformConfirmSubscriptionPaymentRequest? request,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(
+            new ConfirmSubscriptionPaymentCommand(
+                PaymentId: paymentId,
+                GatewayTransactionNo: request?.GatewayTransactionNo),
+            cancellationToken);
+        return Ok(result);
+    }
 }
 
 public sealed record ToggleTenantStatusRequest(
@@ -113,4 +137,8 @@ public sealed record ToggleTenantStatusRequest(
 public sealed record ApprovePropertyPublishRequest(
     bool IsPublished,
     string? Note = null
+);
+
+public sealed record PlatformConfirmSubscriptionPaymentRequest(
+    string? GatewayTransactionNo = null
 );

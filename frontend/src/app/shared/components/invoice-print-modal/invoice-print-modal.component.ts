@@ -1,13 +1,16 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   effect,
   HostListener,
   inject,
+  Injector,
   signal,
   untracked
 } from '@angular/core';
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -27,7 +30,7 @@ import {
 @Component({
   selector: 'app-invoice-print-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule, InvoicePrintSheetComponent],
+  imports: [CommonModule, FormsModule, A11yModule, InvoicePrintSheetComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (modalService.isOpen()) {
@@ -40,20 +43,22 @@ import {
           role="dialog"
           aria-modal="true"
           aria-labelledby="invoice-print-modal-title"
-          class="w-full max-w-4xl max-h-[92vh] bg-slate-100 rounded-3xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden"
+          cdkTrapFocus
+          [cdkTrapFocusAutoCapture]="true"
+          class="w-full max-w-4xl max-h-[92vh] bg-[var(--surface-subtle)] text-[var(--text-primary)] rounded-3xl shadow-2xl border border-[var(--border-subtle)] flex flex-col overflow-hidden"
           (click)="$event.stopPropagation()"
         >
           <!-- Modal Action Chrome (Hidden during window.print()) -->
-          <div class="invoice-modal-chrome px-4 sm:px-6 py-3.5 bg-white border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div class="invoice-modal-chrome px-4 sm:px-6 py-3.5 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 shrink-0">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-700 flex items-center justify-center shrink-0">
+              <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
                 <i class="pi pi-receipt text-base" aria-hidden="true"></i>
               </div>
               <div class="min-w-0">
-                <h2 id="invoice-print-modal-title" class="text-sm sm:text-base font-bold text-slate-900 truncate">
+                <h2 id="invoice-print-modal-title" class="text-sm sm:text-base font-bold text-[var(--text-primary)] truncate">
                   Xem trước &amp; In Hóa đơn {{ invoice()?.invoiceNumber ?? '' }}
                 </h2>
-                <p class="text-[11px] text-slate-500 truncate">
+                <p class="text-xs text-[var(--text-muted)] truncate">
                   Kiểm tra thông tin trước khi in A4, tải PDF hoặc gửi email cho khách
                 </p>
               </div>
@@ -65,9 +70,9 @@ import {
                 data-testid="modal-toggle-email-btn"
                 [disabled]="!invoice() || isLoading()"
                 (click)="toggleEmailComposer()"
-                class="min-h-10 px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                class="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-secondary)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
-                <i class="pi pi-envelope text-xs text-indigo-600" aria-hidden="true"></i>
+                <i class="pi pi-envelope text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <span>Gửi Email</span>
               </button>
 
@@ -76,7 +81,7 @@ import {
                 data-testid="modal-download-pdf-btn"
                 [disabled]="!invoice() || isDownloadingPdf()"
                 (click)="downloadPdf()"
-                class="min-h-10 px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                class="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] hover:opacity-90 text-xs font-semibold text-[var(--status-danger-fg)] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 @if (isDownloadingPdf()) {
                   <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
@@ -91,7 +96,7 @@ import {
                 data-testid="modal-print-invoice-btn"
                 [disabled]="!invoice() || isLoading()"
                 (click)="printInvoice()"
-                class="min-h-10 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary,#0F766E)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 <i class="pi pi-print text-xs" aria-hidden="true"></i>
                 <span>In hóa đơn</span>
@@ -101,7 +106,7 @@ import {
                 type="button"
                 (click)="close()"
                 aria-label="Đóng xem trước hóa đơn"
-                class="w-10 h-10 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-500 hover:text-slate-800 flex items-center justify-center cursor-pointer"
+                class="w-11 h-11 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
               >
                 <i class="pi pi-times text-xs" aria-hidden="true"></i>
               </button>
@@ -112,9 +117,9 @@ import {
           @if (emailBarOpen()) {
             <form
               (ngSubmit)="sendEmail()"
-              class="invoice-modal-chrome px-4 sm:px-6 py-3 bg-indigo-50/70 border-b border-indigo-200/80 flex flex-wrap items-center gap-2.5 shrink-0"
+              class="invoice-modal-chrome px-4 sm:px-6 py-3 bg-[var(--brand-primary-50)] border-b border-[var(--border-subtle)] flex flex-wrap items-center gap-2.5 shrink-0"
             >
-              <label for="invoice-modal-email-input" class="text-xs font-bold text-indigo-900">
+              <label for="invoice-modal-email-input" class="text-xs font-bold text-[var(--text-primary)]">
                 Email nhận hóa đơn (kèm PDF):
               </label>
               <input
@@ -124,13 +129,13 @@ import {
                 [ngModel]="recipientEmail()"
                 (ngModelChange)="recipientEmail.set($event); emailError.set(null)"
                 placeholder="khachhang@congty.vn"
-                class="flex-1 min-w-[220px] px-3 py-2 rounded-xl border border-indigo-200 bg-white text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                class="flex-1 min-w-[220px] min-h-11 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] text-xs text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring,#0F766E)]"
               />
               <button
                 type="submit"
                 data-testid="modal-send-email-submit"
                 [disabled]="isSendingEmail()"
-                class="min-h-9 px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
               >
                 @if (isSendingEmail()) {
                   <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
@@ -141,7 +146,7 @@ import {
                 }
               </button>
               @if (emailError()) {
-                <span role="alert" class="w-full text-[11px] font-semibold text-rose-700">
+                <span role="alert" class="w-full text-xs font-semibold text-[var(--status-danger-fg)]">
                   {{ emailError() }}
                 </span>
               }
@@ -151,18 +156,18 @@ import {
           <!-- Printable Content Scroll Container -->
           <div id="invoice-print-modal-body" class="flex-1 overflow-y-auto p-4 sm:p-6">
             @if (isLoading()) {
-              <div class="bg-white rounded-2xl p-12 text-center text-slate-500 space-y-2">
-                <i class="pi pi-spin pi-spinner text-3xl text-indigo-600" aria-hidden="true"></i>
+              <div class="bg-[var(--surface-card)] rounded-2xl p-12 text-center text-[var(--text-muted)] space-y-2">
+                <i class="pi pi-spin pi-spinner text-3xl text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <div class="text-xs font-medium">Đang tải bản xem trước hóa đơn A4...</div>
               </div>
             } @else if (loadError(); as err) {
-              <div role="alert" class="bg-white rounded-2xl border border-rose-200 p-8 text-center space-y-3">
-                <i class="pi pi-exclamation-triangle text-3xl text-rose-500" aria-hidden="true"></i>
-                <div class="text-sm font-semibold text-rose-700">{{ err }}</div>
+              <div role="alert" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--status-danger-border)] p-8 text-center space-y-3">
+                <i class="pi pi-exclamation-triangle text-3xl text-[var(--status-danger-fg)]" aria-hidden="true"></i>
+                <div class="text-sm font-semibold text-[var(--status-danger-fg)]">{{ err }}</div>
                 <button
                   type="button"
                   (click)="reload()"
-                  class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                  class="min-h-11 px-4 py-2 rounded-xl bg-[var(--status-danger-bg)] hover:opacity-90 border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs font-bold cursor-pointer"
                 >
                   Thử lại
                 </button>
@@ -184,6 +189,9 @@ export class InvoicePrintModalComponent {
   private readonly invoiceService = inject(InvoiceService);
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly injector = inject(Injector);
+  private previouslyFocusedElement: HTMLElement | null = null;
+  private wasOpen = false;
 
   readonly invoice = signal<PrintableInvoiceView | null>(null);
   readonly isLoading = signal(false);
@@ -202,6 +210,11 @@ export class InvoicePrintModalComponent {
       const code = this.modalService.lookupCode();
 
       untracked(() => {
+        if (open && !this.wasOpen && typeof document !== 'undefined') {
+          this.previouslyFocusedElement = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }
+        this.wasOpen = open;
+
         if (!open || !reservationId) {
           this.resetState();
           return;
@@ -219,10 +232,20 @@ export class InvoicePrintModalComponent {
     }
   }
 
-  /** Closes the preview modal and clears any active print class. */
+  /** Closes the preview modal, clears any active print class, and restores trigger focus. */
   close(): void {
     this.cleanupPrintBodyClass();
+    const restoreTarget = this.previouslyFocusedElement;
+    this.previouslyFocusedElement = null;
     this.modalService.close();
+    if (restoreTarget?.isConnected) {
+      afterNextRender(
+        {
+          write: () => restoreTarget.focus({ preventScroll: true })
+        },
+        { injector: this.injector }
+      );
+    }
   }
 
   /** Re-fetches the printable invoice document after a load error. */

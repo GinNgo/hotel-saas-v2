@@ -120,7 +120,8 @@ public sealed class SubscriptionsController : ControllerBase
 
     /// <summary>
     /// Confirms an already-settled or VNPay-signed subscription payment for the authenticated tenant.
-    /// Manual activation of a Pending payment without signed VNPay parameters requires SuperAdmin role.
+    /// SuperAdmin manual activation of a Pending payment without signed VNPay parameters must use
+    /// <c>POST /api/platform/subscriptions/payments/{paymentId}/confirm</c>.
     /// </summary>
     [HttpPost("payments/{paymentId:guid}/confirm")]
     [RequirePermission("SUBSCRIPTIONS", PermissionAction.Update)]

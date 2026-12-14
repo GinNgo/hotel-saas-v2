@@ -1,223 +1,536 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal, computed } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  OnInit,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, forkJoin, of } from 'rxjs';
-import { catchError, switchMap, tap } from 'rxjs/operators';
+import { catchError, finalize, shareReplay, switchMap, tap } from 'rxjs/operators';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import {
   TouristZoneDto,
   LandmarkDto,
+  PropertyType,
   PublicPropertyDto,
-  PublicPropertiesFilter
+  PublicPropertiesFilter,
 } from '../../core/models/public-booking.model';
-import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
+import { PublicStayContext, readPublicStay } from '../../core/models/public-stay-context';
+import { VIETNAM_34_PROVINCES } from '../../core/data/vietnam-provinces.data';
+import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import {
+  getPropertyMonogram,
+  isSystemFallbackImageUrl,
+  toWebpLocalImageUrl,
+} from '../../core/utils/hotel-image.util';
+import { BreadcrumbComponent, EmptyStateComponent, VndCurrencyPipe } from '../../shared';
+import {
+  formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
+  formatPropertyLocationBadge,
   getEffectiveDistanceMeters,
   isSyntheticLoadTestListing,
+  normalizeProvinceTo34Standard,
   normalizePublicDisplayName,
+  resolveInvariantPropertyCardMedia,
+  translateLandmarkCategory,
 } from './public-booking-display.util';
+
+export { translateLandmarkCategory } from './public-booking-display.util';
+
+export interface PropertyPriceDisplay {
+  readonly amount: number;
+  readonly unitLabel: string;
+}
+
+const PROVINCE_CODE_TO_NAME: ReadonlyMap<string, string> = new Map(
+  VIETNAM_34_PROVINCES.map((p) => [p.code, normalizeProvinceTo34Standard(p.name)])
+);
+
+const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
+  '02': '08',
+  '10': '15',
+  '22': '22',
+  '37': '37',
+  '44': '44',
+  '46': '46',
+  '48': '48',
+  '49': '48',
+  '51': '51',
+  '52': '52',
+  '54': '66',
+  '56': '56',
+  '58': '56',
+  '60': '68',
+  '62': '51',
+  '64': '52',
+  '66': '66',
+  '68': '68',
+  '74': '79',
+  '77': '79',
+  '79': '79',
+  '83': '86',
+  '91': '91',
+  '92': '92',
+};
 
 @Component({
   selector: 'app-destination-explore',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, VndCurrencyPipe],
+  imports: [
+    CommonModule,
+    FormsModule,
+    RouterLink,
+    BreadcrumbComponent,
+    EmptyStateComponent,
+    VndCurrencyPipe,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [
+    `
+      :host input::placeholder {
+        color: var(--text-muted);
+        opacity: 1;
+      }
+      :host ::ng-deep app-empty-state h3 {
+        text-wrap: balance;
+      }
+      :host ::ng-deep app-empty-state p {
+        text-wrap: pretty;
+      }
+    `,
+  ],
   template: `
-    <div class="min-h-screen bg-slate-50 py-6 sm:py-8 font-sans">
+    <div
+      data-shell="marketplace"
+      class="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-primary)] py-6 sm:py-8 font-sans"
+    >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-
         <!-- 1. BREADCRUMB -->
-        <nav class="flex items-center gap-2 text-xs text-slate-500">
-          <a routerLink="/booking" class="hover:text-teal-700 transition-colors">Trang chủ</a>
-          <span>/</span>
-          @if (currentSlug()) {
-            <a routerLink="/booking/destinations" class="hover:text-teal-700 transition-colors">Địa danh &amp; Khu du lịch</a>
-            <span>/</span>
-            <span class="text-slate-800 font-semibold truncate">{{ activeTitle() }}</span>
-          } @else {
-            <span class="text-slate-800 font-semibold">Khám phá Địa danh &amp; Khu du lịch</span>
-          }
-        </nav>
+        <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="!!currentSlug()" [backQueryParams]="stayQueryParams()" />
 
         <!-- 2. NẾU KHÔNG CÓ SLUG: TRANG TỔNG HỢP TOÀN QUỐC -->
         @if (!currentSlug()) {
-          <!-- HERO BANNER -->
-          <div class="relative rounded-3xl overflow-hidden bg-slate-900 text-white p-8 sm:p-12 shadow-md">
-            <div class="relative z-10 max-w-2xl space-y-3">
-              <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-400 text-slate-950 uppercase tracking-wider">
-                Điểm đến nổi tiếng
-              </span>
-              <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight">
-                Khám phá Khách sạn &amp; Nhà nghỉ quanh các Địa danh Du lịch
-              </h1>
-              <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Tìm kiếm phòng nghỉ theo giờ, qua đêm hoặc theo ngày ngay sát bãi biển, chợ đêm, phố đi bộ và các danh thắng hàng đầu Việt Nam.
-              </p>
-            </div>
-          </div>
-
-          <!-- A. DANH MỤC KHU DU LỊCH TRỌNG ĐIỂM -->
-          <section class="space-y-4">
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Khu du lịch &amp; Thành phố nổi bật</h2>
-              <p class="text-xs text-slate-500">Các điểm đến có mật độ cơ sở lưu trú và địa danh phong phú nhất</p>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-              @for (zone of touristZones(); track zone.slug) {
-                <a
-                  [routerLink]="['/booking/destinations', zone.slug]"
-                  class="group bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md hover:border-teal-300 transition-all flex flex-col cursor-pointer"
+          <!-- WARM EDITORIAL HEADER (NO EYEBROW PILL, NO DARK SLAB) -->
+          <header
+            data-testid="destinations-editorial-header"
+            class="rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] p-6 sm:p-10"
+          >
+            <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+              <div class="max-w-2xl space-y-3">
+                <h1
+                  class="font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
                 >
-                  <div class="h-40 overflow-hidden relative bg-gradient-to-br from-slate-900 via-teal-950 to-slate-800 flex flex-col justify-between p-4">
-                    @if (zone.imageUrl) {
-                      <img
-                        [src]="zone.imageUrl"
-                        [alt]="zone.name"
-                        width="512"
-                        height="512"
-                        decoding="async"
-                        class="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      />
-                      <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-900/30 to-transparent" aria-hidden="true"></div>
-                    }
-                    <div class="relative flex items-center justify-between">
-                      <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/10 text-teal-100 border border-white/15">
-                        {{ zone.provinceName || 'Điểm đến' }}
-                      </span>
-                      <i class="pi pi-compass text-teal-200/80 text-lg"></i>
+                  Khám Phá Lưu Trú Quanh Các Địa Danh Du&nbsp;Lịch
+                </h1>
+                <p
+                  class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
+                >
+                  Tìm kiếm phòng nghỉ theo giờ, qua đêm hoặc theo ngày ngay sát bãi biển, chợ đêm,
+                  phố cổ và danh thắng hàng đầu Việt&nbsp;Nam.
+                </p>
+              </div>
+
+              <div class="shrink-0">
+                <a
+                  [routerLink]="['/booking/explore']"
+                  [queryParams]="stayQueryParams()"
+                  data-testid="destinations-to-explore-link"
+                  class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors"
+                >
+                  <i class="pi pi-search text-xs" aria-hidden="true"></i>
+                  <span>Tìm phòng trên bản đồ</span>
+                </a>
+              </div>
+            </div>
+          </header>
+
+          @if (!currentSlug() && catalogLoading()) {
+            <div
+              role="status"
+              aria-live="polite"
+              data-testid="destinations-overview-skeleton"
+              aria-label="Đang tải danh mục khu du lịch và địa danh"
+              class="space-y-8"
+            >
+              <section aria-labelledby="tourist-zones-skeleton-heading" class="space-y-4">
+                <div>
+                  <h2
+                    id="tourist-zones-skeleton-heading"
+                    class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
+                  >
+                    Khu Du Lịch &amp; Thành Phố Nổi&nbsp;Bật
+                  </h2>
+                  <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
+                    Đang tải danh mục điểm đến toàn&nbsp;quốc...
+                  </p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+                    <div
+                      class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden animate-pulse motion-reduce:animate-none"
+                    >
+                      <div class="h-40 w-full bg-[var(--surface-subtle)]"></div>
+                      <div class="p-4 space-y-3">
+                        <div class="h-4 bg-[var(--surface-subtle)] rounded w-2/3"></div>
+                        <div class="h-3 bg-[var(--surface-subtle)] rounded w-1/2"></div>
+                        <div class="h-3 bg-[var(--surface-subtle)] rounded w-full"></div>
+                      </div>
                     </div>
-                    <div class="relative">
-                      <span class="text-white font-extrabold text-base block leading-snug">{{ zone.name }}</span>
-                      @if (zone.landmarksCount) {
-                        <span class="text-[11px] text-teal-100/80 mt-0.5 block">{{ zone.landmarksCount }} địa danh nổi bật</span>
+                  }
+                </div>
+              </section>
+
+              <section aria-labelledby="landmarks-skeleton-heading" class="space-y-4 pt-2">
+                <div>
+                  <h2
+                    id="landmarks-skeleton-heading"
+                    class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
+                  >
+                    Địa Danh &amp; Thắng Cảnh Hút&nbsp;Khách
+                  </h2>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                  @for (item of [1, 2, 3, 4, 5, 6, 7, 8]; track item) {
+                    <div
+                      class="min-h-11 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] flex items-center gap-3 animate-pulse motion-reduce:animate-none"
+                    >
+                      <div class="w-9 h-9 rounded-xl bg-[var(--surface-subtle)] shrink-0"></div>
+                      <div class="flex-1 space-y-2">
+                        <div class="h-3.5 bg-[var(--surface-subtle)] rounded w-3/4"></div>
+                        <div class="h-3 bg-[var(--surface-subtle)] rounded w-1/2"></div>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </section>
+            </div>
+          } @else {
+          <!-- A. DANH MỤC KHU DU LỊCH TRỌNG ĐIỂM -->
+          <section aria-labelledby="tourist-zones-heading" class="space-y-4">
+            <div class="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2
+                  id="tourist-zones-heading"
+                  class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
+                >
+                  Khu Du Lịch &amp; Thành Phố Nổi&nbsp;Bật
+                </h2>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
+                  Các điểm đến có mật độ cơ sở lưu trú và địa danh tham quan phong phú&nbsp;nhất.
+                </p>
+              </div>
+            </div>
+
+            @if (displayedTouristZones().length > 0) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                @for (zone of displayedTouristZones(); track zone.slug) {
+                  <a
+                    [routerLink]="['/booking/destinations', zone.slug]"
+                    [queryParams]="stayQueryParams()"
+                    data-testid="tourist-zone-card"
+                    class="group bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] overflow-hidden hover:shadow-md transition-all flex flex-col cursor-pointer"
+                  >
+                    <div class="h-40 w-full overflow-hidden relative bg-[var(--surface-subtle)] shrink-0">
+                      @if (resolveZoneImageUrl(zone); as zoneImgUrl) {
+                        <img
+                          [src]="zoneImgUrl"
+                          [alt]="zone.name"
+                          width="512"
+                          height="320"
+                          loading="eager"
+                          decoding="sync"
+                          (error)="onZoneImageError(zone)"
+                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      } @else {
+                        <div
+                          data-testid="zone-monogram-fallback"
+                          class="w-full h-full flex flex-col items-center justify-center bg-[var(--surface-subtle)] text-[var(--text-secondary)] p-4 text-center"
+                        >
+                          <span
+                            class="w-12 h-12 rounded-2xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-display font-bold text-base flex items-center justify-center mb-1.5"
+                          >
+                            {{ getMonogram(zone.name) }}
+                          </span>
+                          <span class="text-xs font-semibold text-[var(--text-primary)]">{{
+                            resolveZoneProvince(zone)
+                          }}</span>
+                        </div>
                       }
                     </div>
-                  </div>
 
-                  <div class="p-4 flex-1 flex flex-col justify-between space-y-2">
-                    <p class="text-xs text-slate-600 line-clamp-2">{{ zone.description || 'Khám phá các điểm nghỉ chân hấp dẫn' }}</p>
-                    <div class="flex items-center justify-between text-[11px] text-teal-700 font-semibold pt-2 border-t border-slate-100">
-                      <span>Xem khách sạn gần đó</span>
-                      <i class="pi pi-arrow-right text-[10px] group-hover:translate-x-1 transition-transform"></i>
+                    <div class="p-4 flex-1 flex flex-col justify-between space-y-2.5">
+                      <div>
+                        <h3
+                          class="font-display font-bold text-base text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors leading-snug text-balance"
+                        >
+                          {{ zone.name }}
+                        </h3>
+                        <p class="text-xs font-semibold text-[var(--brand-primary)] mt-1 flex items-center gap-1.5 flex-wrap">
+                          <span>{{ resolveZoneProvince(zone) }}</span>
+                          @if (resolveZoneLandmarksCount(zone); as lmCount) {
+                            <span aria-hidden="true">·</span>
+                            <span class="tabular-nums">{{ lmCount }} địa danh</span>
+                          }
+                        </p>
+                        <p class="text-xs text-[var(--text-secondary)] line-clamp-2 mt-1.5 leading-relaxed text-pretty">
+                          {{ zone.description || 'Khám phá các điểm nghỉ chân thuận tiện gần danh\u00A0thắng.' }}
+                        </p>
+                      </div>
+
+                      <div
+                        class="flex items-center justify-between text-xs text-[var(--brand-primary)] font-semibold pt-2.5 border-t border-[var(--border-subtle)]"
+                      >
+                        <span>Xem khách sạn gần đó</span>
+                        <i
+                          class="pi pi-arrow-right text-xs group-hover:translate-x-1 transition-transform"
+                          aria-hidden="true"
+                        ></i>
+                      </div>
                     </div>
-                  </div>
-                </a>
+                  </a>
+                }
+              </div>
+
+              @if (remainingZonesCount() > 0 || visibleZonesLimit() > initialZonesLimit) {
+                <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+                  @if (remainingZonesCount() > 0) {
+                    <button
+                      type="button"
+                      data-testid="show-more-zones-btn"
+                      (click)="showMoreZones()"
+                      class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] transition-colors cursor-pointer tabular-nums"
+                    >
+                      <span>Xem thêm {{ remainingZonesCount() }} điểm đến</span>
+                      <i class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
+                    </button>
+                  }
+                  @if (visibleZonesLimit() > initialZonesLimit) {
+                    <button
+                      type="button"
+                      data-testid="collapse-zones-btn"
+                      (click)="collapseZones()"
+                      class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
+                    >
+                      <span>Thu gọn</span>
+                      <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
+                    </button>
+                  }
+                </div>
               }
-            </div>
+            }
           </section>
 
           <!-- B. DANH MỤC ĐỊA DANH NỔI TIẾNG (LANDMARKS) -->
-          <section class="space-y-4 pt-4">
-            <div>
-              <h2 class="text-xl font-extrabold text-slate-900 tracking-tight">Top Địa danh &amp; Thắng cảnh Hút Khách</h2>
-              <p class="text-xs text-slate-500">Bấm vào địa danh để xem khách sạn trong bán kính đi bộ &lt; 500m</p>
+          <section aria-labelledby="landmarks-heading" class="space-y-4 pt-2">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+              <div>
+                <h2
+                  id="landmarks-heading"
+                  class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
+                >
+                  Địa Danh &amp; Thắng Cảnh Hút&nbsp;Khách
+                </h2>
+                <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
+                  Chọn địa danh để xem cơ sở lưu trú trong bán kính đi bộ dưới&nbsp;500m.
+                </p>
+              </div>
+
+              <!-- Quick Search Input -->
+              <div class="relative w-full sm:w-72 shrink-0">
+                <label for="destination-landmark-search" class="sr-only">
+                  Tìm nhanh địa danh hoặc thắng cảnh
+                </label>
+                <i
+                  class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs pointer-events-none"
+                  aria-hidden="true"
+                ></i>
+                <input
+                  id="destination-landmark-search"
+                  data-testid="landmark-quick-search"
+                  type="text"
+                  [ngModel]="landmarkSearchQuery()"
+                  (ngModelChange)="onLandmarkSearchChange($event)"
+                  placeholder="Tìm chợ đêm, bãi biển, phố cổ..."
+                  class="w-full min-h-11 pl-9 pr-11 py-2 rounded-xl text-xs font-medium bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-strong)] focus:border-[var(--brand-primary)] focus:outline-none transition-colors placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                />
+                @if (landmarkSearchQuery()) {
+                  <button
+                    type="button"
+                    (click)="onLandmarkSearchChange('')"
+                    aria-label="Xóa từ khóa tìm địa danh"
+                    class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs cursor-pointer"
+                  >
+                    <i class="pi pi-times-circle text-xs" aria-hidden="true"></i>
+                  </button>
+                }
+              </div>
             </div>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-              @for (lm of landmarks(); track lm.slug) {
-                <a
-                  [routerLink]="['/booking/destinations', lm.slug]"
-                  class="p-3.5 rounded-2xl bg-white border border-slate-200 hover:border-teal-500 hover:bg-teal-50/20 transition-all flex items-center justify-between gap-3 shadow-2xs group cursor-pointer"
-                >
-                  <div class="flex items-center gap-3 truncate">
-                    <div class="w-8 h-8 rounded-xl bg-teal-50 group-hover:bg-teal-100 text-teal-700 flex items-center justify-center font-bold text-xs shrink-0 transition-colors">
-                      <i class="pi pi-map-marker text-xs"></i>
+            @if (displayedLandmarks().length > 0) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                @for (lm of displayedLandmarks(); track lm.slug) {
+                  <a
+                    [routerLink]="['/booking/destinations', lm.slug]"
+                    [queryParams]="stayQueryParams()"
+                    data-testid="landmark-card"
+                    class="min-h-11 p-3.5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:shadow-sm transition-all flex items-center justify-between gap-3 group cursor-pointer"
+                  >
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div
+                        class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-xs shrink-0"
+                      >
+                        <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <h3
+                          class="text-xs sm:text-sm font-bold text-[var(--text-primary)] truncate group-hover:text-[var(--brand-primary)] transition-colors text-balance"
+                        >
+                          {{ lm.name }}
+                        </h3>
+                        <p class="text-xs text-[var(--text-secondary)] truncate">
+                          {{ formatLandmarkCategory(lm.category) }}
+                        </p>
+                      </div>
                     </div>
-                    <div class="truncate">
-                      <span class="text-xs font-bold text-slate-900 block truncate group-hover:text-teal-700 transition-colors">{{ lm.name }}</span>
-                      <span class="text-[10px] text-slate-500">{{ lm.category || 'Địa danh du lịch' }}</span>
-                    </div>
-                  </div>
-                  <i class="pi pi-angle-right text-xs text-slate-300 group-hover:text-teal-700 transition-colors"></i>
-                </a>
+                    <i
+                      class="pi pi-angle-right text-xs text-[var(--text-muted)] group-hover:text-[var(--brand-primary)] transition-colors shrink-0"
+                      aria-hidden="true"
+                    ></i>
+                  </a>
+                }
+              </div>
+
+              @if (
+                !landmarkSearchQuery().trim() &&
+                (remainingLandmarksCount() > 0 || visibleLandmarksLimit() > initialLandmarksLimit)
+              ) {
+                <div class="pt-2 flex flex-wrap items-center justify-center gap-3">
+                  @if (remainingLandmarksCount() > 0) {
+                    <button
+                      type="button"
+                      data-testid="show-more-landmarks-btn"
+                      (click)="showMoreLandmarks()"
+                      class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] transition-colors cursor-pointer tabular-nums"
+                    >
+                      <span>Xem thêm {{ remainingLandmarksCount() }} địa danh</span>
+                      <i class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
+                    </button>
+                  }
+                  @if (visibleLandmarksLimit() > initialLandmarksLimit) {
+                    <button
+                      type="button"
+                      data-testid="collapse-landmarks-btn"
+                      (click)="collapseLandmarks()"
+                      class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
+                    >
+                      <span>Thu gọn</span>
+                      <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
+                    </button>
+                  }
+                </div>
               }
-            </div>
+            } @else if (landmarkSearchQuery().trim()) {
+              <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                <app-empty-state
+                  icon="pi-search"
+                  title="Không tìm thấy địa danh phù&nbsp;hợp"
+                  description="Vui lòng thử từ khóa khác như Chợ Bến Thành, Mỹ Khê, Phố Cổ Hội An hoặc xóa bộ lọc tìm&nbsp;kiếm."
+                  actionLabel="Xem tất cả địa danh"
+                  (actionClick)="onLandmarkSearchChange('')"
+                />
+              </div>
+            }
           </section>
+          }
         }
 
         <!-- 3. NẾU CÓ SLUG: XEM CƠ SỞ THEO BÁN KÍNH ĐỊA DANH / KHU DU LỊCH ĐÃ CHỌN -->
         @if (currentSlug()) {
-          <!-- HEADER ĐỊA DANH ĐƯỢC CHỌN -->
-          <div class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-8 shadow-xs space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 inline-flex items-center gap-1.5 mb-2">
-                  <i class="pi pi-map-marker text-[11px]"></i>
-                  <span>Điểm đến du lịch</span>
-                </span>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-                  Khách sạn &amp; Nhà nghỉ quanh {{ activeTitle() }}
+          <!-- HEADER ĐỊA DANH ĐƯỢC CHỌN (NO EYEBROW PILL ABOVE H1) -->
+          <header
+            class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-6 sm:p-8 space-y-5"
+          >
+            <div class="flex flex-wrap items-end justify-between gap-4">
+              <div class="max-w-2xl space-y-2">
+                <h1
+                  class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
+                >
+                  Lưu Trú Quanh {{ activeTitle() }}
                 </h1>
-                <p class="text-xs sm:text-sm text-slate-500 mt-1">
-                  Hiển thị các cơ sở lưu trú gần nhất, hỗ trợ thuê theo giờ, qua đêm và theo ngày.
+                <p
+                  class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
+                >
+                  Hiển thị các cơ sở lưu trú gần nhất, đồng bộ mức giá theo chế độ thuê theo giờ,
+                  qua đêm và theo&nbsp;ngày.
                 </p>
               </div>
 
-              <a routerLink="/booking/destinations" class="min-h-11 inline-flex items-center gap-1.5 text-xs text-teal-700 hover:underline font-bold">
-                <i class="pi pi-arrow-left text-[10px]"></i>
-                <span>Chọn địa danh khác</span>
-              </a>
+              <div class="flex flex-wrap items-center gap-3">
+                <a
+                  [routerLink]="['/booking/explore']"
+                  [queryParams]="exploreDestinationQueryParams()"
+                  data-testid="destination-detail-explore-link"
+                  class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary)] text-[var(--text-primary)] hover:text-[var(--brand-primary-fg)] transition-colors"
+                >
+                  <i class="pi pi-map text-xs" aria-hidden="true"></i>
+                  <span>Mở trên bản đồ</span>
+                </a>
+                <a
+                  [routerLink]="['/booking/destinations']"
+                  [queryParams]="stayQueryParams()"
+                  class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] font-bold transition-colors"
+                >
+                  <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
+                  <span>Chọn địa danh khác</span>
+                </a>
+              </div>
             </div>
 
-            <!-- BỘ LỌC BÁN KÍNH & LOẠI HÌNH & SẮP XẾP -->
-            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+            <!-- BỘ LỌC BÁN KÍNH & SẮP XẾP -->
+            <div
+              class="pt-4 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-4"
+            >
               <!-- Bán kính pills -->
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-xs font-bold text-slate-700 mr-1">Bán kính:</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs font-bold text-[var(--text-secondary)] mr-1">Bán kính:</span>
                 <button
                   type="button"
                   (click)="setRadius(null)"
-                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-teal-700]="selectedRadiusMeters() === null"
-                  [class.text-white]="selectedRadiusMeters() === null"
-                  [class.border-teal-700]="selectedRadiusMeters() === null"
-                  [class.bg-white]="selectedRadiusMeters() !== null"
-                  [class.text-slate-700]="selectedRadiusMeters() !== null"
-                  [class.border-slate-200]="selectedRadiusMeters() !== null"
+                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
+                  [class]="selectedRadiusMeters() === null ? activeFilterClass : inactiveFilterClass"
                 >
                   Tất cả
                 </button>
                 <button
                   type="button"
                   (click)="setRadius(500)"
-                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border inline-flex items-center gap-1"
-                  [class.bg-teal-700]="selectedRadiusMeters() === 500"
-                  [class.text-white]="selectedRadiusMeters() === 500"
-                  [class.border-teal-700]="selectedRadiusMeters() === 500"
-                  [class.bg-white]="selectedRadiusMeters() !== 500"
-                  [class.text-slate-700]="selectedRadiusMeters() !== 500"
-                  [class.border-slate-200]="selectedRadiusMeters() !== 500"
+                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border inline-flex items-center gap-1.5"
+                  [class]="selectedRadiusMeters() === 500 ? activeFilterClass : inactiveFilterClass"
                 >
-                  <i class="pi pi-directions-alt text-[11px]"></i>
+                  <i class="pi pi-directions-alt text-xs" aria-hidden="true"></i>
                   <span>Ngay sát (&lt; 500m)</span>
                 </button>
                 <button
                   type="button"
                   (click)="setRadius(1000)"
-                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-teal-700]="selectedRadiusMeters() === 1000"
-                  [class.text-white]="selectedRadiusMeters() === 1000"
-                  [class.border-teal-700]="selectedRadiusMeters() === 1000"
-                  [class.bg-white]="selectedRadiusMeters() !== 1000"
-                  [class.text-slate-700]="selectedRadiusMeters() !== 1000"
-                  [class.border-slate-200]="selectedRadiusMeters() !== 1000"
+                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
+                  [class]="selectedRadiusMeters() === 1000 ? activeFilterClass : inactiveFilterClass"
                 >
                   Đi bộ (&lt; 1 km)
                 </button>
                 <button
                   type="button"
                   (click)="setRadius(3000)"
-                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
-                  [class.bg-teal-700]="selectedRadiusMeters() === 3000"
-                  [class.text-white]="selectedRadiusMeters() === 3000"
-                  [class.border-teal-700]="selectedRadiusMeters() === 3000"
-                  [class.bg-white]="selectedRadiusMeters() !== 3000"
-                  [class.text-slate-700]="selectedRadiusMeters() !== 3000"
-                  [class.border-slate-200]="selectedRadiusMeters() !== 3000"
+                  class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
+                  [class]="selectedRadiusMeters() === 3000 ? activeFilterClass : inactiveFilterClass"
                 >
                   Lân cận (&lt; 3 km)
                 </button>
@@ -225,93 +538,111 @@ import {
 
               <!-- Sắp xếp -->
               <div class="flex items-center gap-2">
-                <span class="text-xs font-semibold text-slate-500">Sắp xếp:</span>
+                <label
+                  for="destination-sort-select"
+                  class="text-xs font-semibold text-[var(--text-secondary)]"
+                >
+                  Sắp xếp:
+                </label>
                 <select
+                  id="destination-sort-select"
                   [ngModel]="sortBy()"
                   (ngModelChange)="sortBy.set($event)"
                   aria-label="Sắp xếp kết quả cơ sở lưu trú"
-                  class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-800 focus:outline-teal-600"
+                  class="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
                 >
                   <option value="distance">Gần nhất</option>
-                  <option value="price_asc">Giá rẻ nhất</option>
+                  <option value="price_asc">Giá thấp nhất</option>
                   <option value="rating">Đánh giá cao nhất</option>
                 </select>
               </div>
             </div>
-          </div>
+          </header>
 
           <!-- KẾT QUẢ TÌM THẤY -->
-          <div class="space-y-4">
-            <div class="flex items-center justify-between text-xs text-slate-500">
-              <span>Tìm thấy <b class="tabular-nums">{{ filteredProperties().length }}</b> cơ sở lưu trú phù hợp:</span>
+          <section aria-labelledby="destination-results-heading" class="space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2
+                id="destination-results-heading"
+                class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] text-balance"
+              >
+                @if (catalogLoading() || isLoading()) {
+                  Đang tải cơ sở lưu trú phù&nbsp;hợp...
+                } @else {
+                  Tìm thấy <span class="tabular-nums">{{ filteredProperties().length }}</span> cơ sở
+                  lưu trú phù&nbsp;hợp
+                }
+              </h2>
             </div>
 
-            @if (isLoading()) {
-              <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            @if (currentSlug() && (catalogLoading() || isLoading())) {
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="destinations-detail-skeleton"
+                aria-label="Đang tải cơ sở lưu trú gần địa danh"
+                class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              >
                 @for (item of [1, 2, 3]; track item) {
-                  <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs animate-pulse motion-reduce:animate-none">
-                    <div class="h-48 bg-slate-200"></div>
+                  <div
+                    class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden animate-pulse motion-reduce:animate-none"
+                  >
+                    <div class="h-48 bg-[var(--surface-subtle)]"></div>
                     <div class="p-5 space-y-3">
-                      <div class="h-4 bg-slate-200 rounded w-3/4"></div>
-                      <div class="h-3 bg-slate-200 rounded w-1/2"></div>
+                      <div class="h-4 bg-[var(--surface-subtle)] rounded w-3/4"></div>
+                      <div class="h-3 bg-[var(--surface-subtle)] rounded w-1/2"></div>
                     </div>
                   </div>
                 }
               </div>
             } @else if (filteredProperties().length === 0) {
-              <div class="bg-white rounded-3xl border border-slate-200 p-12 text-center space-y-3">
-                <div class="w-12 h-12 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center mx-auto text-xl">
-                  <i class="pi pi-building text-lg"></i>
-                </div>
-                <h3 class="text-sm font-bold text-slate-800">Chưa có cơ sở lưu trú trong bán kính này</h3>
-                <p class="text-xs text-slate-500 max-w-sm mx-auto">
-                  Quý khách vui lòng chọn bán kính rộng hơn (&lt; 3km) hoặc khám phá các địa danh lân cận.
-                </p>
-                <button
-                  type="button"
-                  (click)="setRadius(null)"
-                  class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-teal-700 text-white hover:bg-teal-800 transition-colors cursor-pointer"
-                >
-                  Xem mọi khoảng cách
-                </button>
+              <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
+                <app-empty-state
+                  icon="pi-building"
+                  title="Chưa có cơ sở lưu trú trong bán kính&nbsp;này"
+                  description="Quý khách vui lòng mở rộng khoảng cách tìm kiếm hoặc xem toàn bộ khu vực lân&nbsp;cận."
+                  actionLabel="Xem mọi khoảng cách"
+                  (actionClick)="setRadius(null)"
+                />
               </div>
             } @else {
               <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                @for (prop of filteredProperties(); track (prop.propertyId || prop.id || prop.slug)) {
-                  <div class="bg-white rounded-3xl border border-slate-200 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col">
-                    <div class="h-48 overflow-hidden relative bg-slate-100">
-                      @if (prop.thumbnailUrl || prop.imageUrl) {
+                @for (
+                  prop of filteredProperties();
+                  track prop.propertyId || prop.id || prop.slug;
+                  let propIdx = $index
+                ) {
+                  <article
+                    data-testid="destination-property-card"
+                    class="group bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] hover:border-[var(--border-strong)] overflow-hidden hover:shadow-md transition-all flex flex-col"
+                  >
+                    <div class="h-48 overflow-hidden relative bg-[var(--surface-subtle)] shrink-0">
+                      @if (getPropertyDisplayImage(prop); as propImgUrl) {
                         <img
-                          [src]="prop.thumbnailUrl || prop.imageUrl"
+                          [src]="propImgUrl"
                           [alt]="prop.name"
                           width="400"
                           height="192"
-                          loading="lazy"
-                          class="w-full h-full object-cover"
+                          [attr.loading]="propIdx < 6 ? 'eager' : 'lazy'"
+                          [attr.decoding]="propIdx < 6 ? 'sync' : 'async'"
+                          (error)="onPropertyImageError(prop)"
+                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
                       } @else {
-                        <div class="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400">
-                          <i class="pi pi-building text-3xl mb-1.5"></i>
-                          <span class="text-xs font-medium text-slate-500">Chưa có ảnh đại diện</span>
-                        </div>
-                      }
-                      <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-900/80 backdrop-blur-xs text-white">
-                          {{ prop.propertyTypeName || 'Khách sạn' }}
-                        </span>
-                        @if (prop.starRating && prop.starRating > 0) {
-                          <span class="px-2 py-1 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 flex items-center gap-0.5">
-                            <i class="pi pi-star-fill text-[9px]"></i>
-                            <span>{{ prop.starRating }}</span>
+                        <div
+                          data-testid="property-monogram-fallback"
+                          class="w-full h-full flex flex-col items-center justify-center bg-[var(--surface-subtle)] text-[var(--text-secondary)] p-4 text-center"
+                        >
+                          <span
+                            class="w-12 h-12 rounded-2xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-display font-bold text-base flex items-center justify-center mb-2"
+                          >
+                            {{ getMonogram(prop.name) }}
                           </span>
-                        }
-                      </div>
-
-                      @if (prop.distanceFormatted) {
-                        <div class="absolute bottom-3 left-3">
-                          <span class="px-2.5 py-1 rounded-full text-[11px] font-extrabold bg-teal-700 text-white shadow-xs inline-flex items-center gap-1">
-                            <i class="pi pi-map-marker text-[10px]"></i>
-                            <span>{{ prop.distanceFormatted }}</span>
+                          <span class="text-xs font-semibold text-[var(--text-primary)]">
+                            Chưa có ảnh thực tế từ cơ sở
+                          </span>
+                          <span class="text-xs text-[var(--text-muted)] mt-0.5 truncate max-w-full">
+                            {{ formatLocationBadge(prop) || 'Đối tác LuxeStay' }}
                           </span>
                         </div>
                       }
@@ -319,138 +650,441 @@ import {
 
                     <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
                       <div>
-                        <h3 class="font-bold text-slate-900 text-sm hover:text-teal-700 transition-colors line-clamp-1">
-                          {{ prop.name }}
+                        <h3
+                          class="font-display font-bold text-[var(--text-primary)] text-base leading-snug line-clamp-1 text-balance"
+                        >
+                          <a
+                            [routerLink]="['/booking/properties', prop.slug]"
+                            [queryParams]="stayQueryParams()"
+                            class="hover:text-[var(--brand-primary)] transition-colors"
+                          >
+                            {{ prop.name }}
+                          </a>
                         </h3>
-                        <p class="text-xs text-slate-500 mt-1 line-clamp-1">
+                        <p class="text-xs text-[var(--text-secondary)] mt-1 line-clamp-1 text-pretty">
                           {{ formatPropertyAddress(prop) }}
                         </p>
-                        <div class="mt-2 flex items-center gap-1.5 text-xs">
-                          @if (prop.reviewCount && prop.reviewCount > 0 && prop.ratingAverage > 0) {
-                            <span class="inline-flex items-center gap-1 font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-200 tabular-nums">
-                              <i class="pi pi-star-fill text-amber-500 text-[10px]"></i>
-                              <span>{{ prop.ratingAverage.toFixed(1) }}</span>
+
+                        <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-xs">
+                          <span
+                            class="px-2.5 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-semibold"
+                          >
+                            {{ getPropertyTypeLabel(prop.propertyTypeName || prop.propertyType) }}
+                          </span>
+                          @if (formatLocationBadge(prop); as locationBadge) {
+                            <span
+                              data-testid="property-location-badge"
+                              class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-semibold inline-flex items-center gap-1"
+                            >
+                              <i class="pi pi-compass text-xs" aria-hidden="true"></i>
+                              <span>{{ locationBadge }}</span>
                             </span>
-                            <span class="text-slate-500 tabular-nums">({{ prop.reviewCount }} đánh giá)</span>
+                          }
+                          @if (prop.starRating && prop.starRating > 0) {
+                            <span
+                              class="px-2 py-1 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-bold tabular-nums inline-flex items-center gap-1"
+                            >
+                              <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
+                              <span>{{ prop.starRating }} sao</span>
+                            </span>
+                          }
+                          @if (prop.distanceFormatted) {
+                            <span
+                              class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-semibold tabular-nums inline-flex items-center gap-1"
+                            >
+                              <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
+                              <span>{{ prop.distanceFormatted }}</span>
+                            </span>
+                          }
+                          @if (prop.reviewCount && prop.reviewCount > 0 && prop.ratingAverage > 0) {
+                            <span
+                              class="inline-flex items-center gap-1 font-bold text-[var(--status-success-fg)] bg-[var(--status-success-bg)] px-2 py-1 rounded-full tabular-nums"
+                            >
+                              <span>{{ prop.ratingAverage.toFixed(1) }}</span>
+                              <span class="font-medium">({{ prop.reviewCount }})</span>
+                            </span>
                           } @else {
-                            <span class="text-slate-500 italic">Chưa có đánh giá</span>
+                            <span class="text-[var(--text-muted)]">Chưa có đánh giá</span>
                           }
                         </div>
                       </div>
 
                       <!-- Rental modes -->
-                      <div class="flex flex-wrap gap-1 text-[10px] font-medium text-slate-600">
+                      <div class="flex flex-wrap gap-1.5 text-xs font-medium text-[var(--text-secondary)]">
                         @if (prop.allowHourlyBooking) {
-                          <span class="px-2 py-0.5 rounded-md bg-slate-100 inline-flex items-center gap-1">
-                            <i class="pi pi-clock text-[9px]"></i>
-                            <span>Thuê giờ</span>
+                          <span
+                            class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
+                          >
+                            <i class="pi pi-clock text-xs" aria-hidden="true"></i>
+                            <span>Theo giờ</span>
                           </span>
                         }
                         @if (prop.allowOvernightBooking) {
-                          <span class="px-2 py-0.5 rounded-md bg-slate-100 inline-flex items-center gap-1">
-                            <i class="pi pi-moon text-[9px]"></i>
+                          <span
+                            class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
+                          >
+                            <i class="pi pi-moon text-xs" aria-hidden="true"></i>
                             <span>Qua đêm</span>
                           </span>
                         }
                         @if (prop.allowDailyBooking) {
-                          <span class="px-2 py-0.5 rounded-md bg-slate-100 inline-flex items-center gap-1">
-                            <i class="pi pi-sun text-[9px]"></i>
+                          <span
+                            class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
+                          >
+                            <i class="pi pi-sun text-xs" aria-hidden="true"></i>
                             <span>Theo ngày</span>
                           </span>
                         }
                       </div>
 
-                      <div class="pt-3 border-t border-slate-100 flex items-center justify-between">
+                      <div
+                        class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2"
+                      >
                         <div>
-                          <span class="text-[10px] text-slate-400 block">Giá khởi điểm từ</span>
-                          @if ((prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice || 0) > 0) {
-                            <span class="text-base font-extrabold text-teal-700 tabular-nums whitespace-nowrap">
-                              {{ (prop.hourlyStartingPrice || prop.startingPriceForSelectedMode || prop.startingPrice) | vndCurrency }}
-                            </span>
+                          <span class="text-xs text-[var(--text-muted)] block">Giá khởi điểm từ</span>
+                          @if (getPropertyPriceInfo(prop).amount > 0) {
+                            <div class="flex items-baseline gap-1 flex-wrap">
+                              <span
+                                data-testid="property-starting-price"
+                                class="text-base font-extrabold text-[var(--brand-primary)] tabular-nums whitespace-nowrap"
+                              >
+                                {{ getPropertyPriceInfo(prop).amount | vndCurrency }}
+                              </span>
+                              <span
+                                data-testid="property-rate-unit"
+                                class="text-xs font-normal text-[var(--text-secondary)] whitespace-nowrap"
+                              >
+                                {{ getPropertyPriceInfo(prop).unitLabel }}
+                              </span>
+                            </div>
                           } @else {
-                            <span class="text-xs font-semibold text-slate-500">Liên hệ báo giá</span>
+                            <span class="text-xs font-semibold text-[var(--text-secondary)]">
+                              Liên hệ báo giá
+                            </span>
                           }
                         </div>
 
                         <a
                           [routerLink]="['/booking/properties', prop.slug]"
-                          class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold bg-teal-700 hover:bg-teal-800 text-white shadow-xs transition-colors inline-flex items-center gap-1.5"
+                          [queryParams]="stayQueryParams()"
+                          data-testid="property-detail-cta"
+                          class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors inline-flex items-center gap-1.5 shrink-0"
                         >
                           <span>Xem phòng</span>
-                          <i class="pi pi-arrow-right text-[10px]"></i>
+                          <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                         </a>
                       </div>
                     </div>
-                  </div>
+                  </article>
                 }
               </div>
             }
-          </div>
+          </section>
         }
-
       </div>
     </div>
-  `
+  `,
 })
 export class DestinationExplorePageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly currentSlug = signal<string | null>(null);
-  readonly isLoading = signal<boolean>(false);
+  readonly initialZonesLimit = 6;
+  readonly initialLandmarksLimit = 8;
+
+  readonly activeFilterClass =
+    'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]';
+  readonly inactiveFilterClass =
+    'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--text-primary)]';
+
+  readonly currentSlug = signal<string | null>(this.route.snapshot?.paramMap?.get('slug') ?? null);
+  readonly catalogLoading = signal<boolean>(true);
+  readonly isLoading = signal<boolean>(Boolean(this.route.snapshot?.paramMap?.get('slug')));
   readonly touristZones = signal<TouristZoneDto[]>([]);
   readonly landmarks = signal<LandmarkDto[]>([]);
   readonly allProperties = signal<PublicPropertyDto[]>([]);
 
+  readonly visibleZonesLimit = signal<number>(this.initialZonesLimit);
+  readonly visibleLandmarksLimit = signal<number>(this.initialLandmarksLimit);
+  readonly landmarkSearchQuery = signal<string>('');
+
   readonly selectedRadiusMeters = signal<number | null>(null);
   readonly sortBy = signal<'distance' | 'price_asc' | 'rating'>('distance');
+  readonly rawQueryParams = signal<Params>({});
+
+  private readonly retriedZoneSlugs = signal<ReadonlySet<string>>(new Set());
+  private readonly erroredZoneSlugs = signal<ReadonlySet<string>>(new Set());
+  private readonly erroredPropertyKeys = signal<ReadonlySet<string>>(new Set());
+
+  readonly activeStay = computed<PublicStayContext>(() => {
+    try {
+      return readPublicStay(this.rawQueryParams());
+    } catch {
+      return readPublicStay({});
+    }
+  });
+
+  readonly stayQueryParams = computed<Record<string, string | number>>(() => {
+    const stay = this.activeStay();
+    const raw = this.rawQueryParams();
+    const params: Record<string, string | number> = {
+      rentalType: stay.rentalType,
+      checkInDate: stay.checkInDate,
+      checkOutDate: stay.checkOutDate,
+      guests: stay.guests,
+    };
+    if (stay.rentalType === 'Hourly') {
+      params['checkInTime'] = stay.checkInTime;
+      params['durationHours'] = stay.durationHours;
+    } else if (typeof raw['checkInTime'] === 'string' && raw['checkInTime']) {
+      params['checkInTime'] = stay.checkInTime;
+    }
+    if (typeof raw['promoCode'] === 'string' && raw['promoCode'].trim()) {
+      params['promoCode'] = raw['promoCode'].trim().toUpperCase();
+    }
+    return params;
+  });
+
+  readonly exploreDestinationQueryParams = computed<Record<string, string | number>>(() => {
+    const base = { ...this.stayQueryParams() };
+    const slug = this.currentSlug();
+    if (!slug) return base;
+    if (this.touristZones().some((z) => z.slug === slug)) {
+      base['touristZoneSlug'] = slug;
+    } else if (this.landmarks().some((l) => l.slug === slug)) {
+      base['landmarkSlug'] = slug;
+    } else {
+      base['destinationKeyword'] = slug;
+    }
+    return base;
+  });
 
   readonly activeTitle = computed<string>(() => {
     const slug = this.currentSlug();
     if (!slug) return 'Khám phá Địa danh';
 
-    const lm = this.landmarks().find(l => l.slug === slug);
+    const lm = this.landmarks().find((l) => l.slug === slug);
     if (lm) return lm.name;
 
-    const z = this.touristZones().find(tz => tz.slug === slug);
+    const z = this.touristZones().find((tz) => tz.slug === slug);
     if (z) return z.name;
 
-    return slug.replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    return slug.replace(/-/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
   });
+
+  readonly breadcrumbItems = computed<BreadcrumbItem[]>(() => {
+    const slug = this.currentSlug();
+    const qp = this.stayQueryParams();
+    if (!slug) {
+      return [
+        { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+        {
+          label: 'Khám phá Địa danh & Khu du lịch',
+          url: '/booking/destinations',
+          icon: 'pi pi-compass',
+          isLast: true,
+        },
+      ];
+    }
+    return [
+      { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+      {
+        label: 'Địa danh & Khu du lịch',
+        url: '/booking/destinations',
+        icon: 'pi pi-compass',
+        isLast: false,
+        queryParams: qp,
+      },
+      {
+        label: this.activeTitle(),
+        url: `/booking/destinations/${slug}`,
+        icon: 'pi pi-map-marker',
+        isLast: true,
+      },
+    ];
+  });
+
+  private readonly canonicalZoneImageMap = computed<ReadonlyMap<string, string>>(() => {
+    const zones = this.touristZones();
+    const map = new Map<string, string>();
+    const usedSystemFallbacks = new Set<string>();
+
+    // Pass 1: Let signature destination zones claim their exact city-matched exterior .webp first
+    for (const zone of zones) {
+      const signatureUrl = this.resolveSignatureZoneWebp(zone);
+      if (signatureUrl && !usedSystemFallbacks.has(signatureUrl)) {
+        usedSystemFallbacks.add(signatureUrl);
+        map.set(zone.slug, signatureUrl);
+      }
+    }
+
+    // Pass 2: Resolve remaining zones with strict single-use exterior .webp deduplication
+    for (const zone of zones) {
+      if (map.has(zone.slug)) continue;
+      const candidate = this.resolveZoneCandidateUrl(zone);
+      if (!candidate) {
+        map.set(zone.slug, '');
+        continue;
+      }
+      if (!isSystemFallbackImageUrl(candidate)) {
+        map.set(zone.slug, candidate);
+        continue;
+      }
+      if (!usedSystemFallbacks.has(candidate)) {
+        usedSystemFallbacks.add(candidate);
+        map.set(zone.slug, candidate);
+      } else {
+        map.set(zone.slug, '');
+      }
+    }
+
+    return map;
+  });
+
+  readonly orderedTouristZones = computed<TouristZoneDto[]>(() => {
+    const zones = this.touristZones();
+    const imageMap = this.canonicalZoneImageMap();
+    const withImage: TouristZoneDto[] = [];
+    const withoutImage: TouristZoneDto[] = [];
+    for (const zone of zones) {
+      if (imageMap.get(zone.slug)) {
+        withImage.push(zone);
+      } else {
+        withoutImage.push(zone);
+      }
+    }
+    return [...withImage, ...withoutImage];
+  });
+
+  readonly displayedTouristZones = computed<TouristZoneDto[]>(() =>
+    this.orderedTouristZones().slice(0, this.visibleZonesLimit())
+  );
+
+  readonly remainingZonesCount = computed<number>(() =>
+    Math.max(0, this.orderedTouristZones().length - this.displayedTouristZones().length)
+  );
+
+  readonly filteredLandmarks = computed<LandmarkDto[]>(() => {
+    const query = this.landmarkSearchQuery().trim().toLowerCase();
+    if (!query) return this.landmarks();
+    return this.landmarks().filter((lm) => {
+      const catLabel = translateLandmarkCategory(lm.category).toLowerCase();
+      return (
+        lm.name.toLowerCase().includes(query) ||
+        catLabel.includes(query) ||
+        (lm.addressHint ?? '').toLowerCase().includes(query) ||
+        (lm.slug ?? '').toLowerCase().includes(query)
+      );
+    });
+  });
+
+  readonly displayedLandmarks = computed<LandmarkDto[]>(() => {
+    const list = this.filteredLandmarks();
+    if (this.landmarkSearchQuery().trim().length > 0) {
+      return list;
+    }
+    return list.slice(0, this.visibleLandmarksLimit());
+  });
+
+  readonly remainingLandmarksCount = computed<number>(() =>
+    Math.max(0, this.filteredLandmarks().length - this.displayedLandmarks().length)
+  );
 
   readonly filteredProperties = computed<PublicPropertyDto[]>(() => {
     let list = [...this.allProperties()];
     const radius = this.selectedRadiusMeters();
     if (radius !== null) {
-      list = list.filter(p => (getEffectiveDistanceMeters(p) ?? 999999) <= radius);
+      list = list.filter((p) => (getEffectiveDistanceMeters(p) ?? 999999) <= radius);
     }
 
     const sort = this.sortBy();
     if (sort === 'distance') {
-      list.sort((a, b) => (getEffectiveDistanceMeters(a) ?? 999999) - (getEffectiveDistanceMeters(b) ?? 999999));
+      list.sort(
+        (a, b) => (getEffectiveDistanceMeters(a) ?? 999999) - (getEffectiveDistanceMeters(b) ?? 999999)
+      );
     } else if (sort === 'price_asc') {
       list.sort(
         (a, b) =>
-          (a.startingPriceForSelectedMode || a.startingPrice || 999999999) -
-          (b.startingPriceForSelectedMode || b.startingPrice || 999999999)
+          (this.getPropertyPriceInfo(a).amount || 999999999) -
+          (this.getPropertyPriceInfo(b).amount || 999999999)
       );
     } else if (sort === 'rating') {
-      list.sort((a, b) => (b.ratingAverage || b.starRating || 0) - (a.ratingAverage || a.starRating || 0));
+      list.sort(
+        (a, b) => (b.ratingAverage || b.starRating || 0) - (a.ratingAverage || a.starRating || 0)
+      );
     }
 
     return list;
   });
 
+  private readonly propertyDisplayImageMap = computed<ReadonlyMap<string, string>>(() => {
+    const map = new Map<string, string>();
+    const usedSystemFallbacks = new Set<string>();
+    const errored = this.erroredPropertyKeys();
+
+    for (const prop of this.filteredProperties()) {
+      const key = this.getPropertyKey(prop);
+      if (errored.has(key)) {
+        map.set(key, '');
+        continue;
+      }
+      const { imageUrl: resolved } = resolveInvariantPropertyCardMedia(prop);
+      if (!resolved) {
+        map.set(key, '');
+        continue;
+      }
+      if (!isSystemFallbackImageUrl(resolved)) {
+        map.set(key, resolved);
+        continue;
+      }
+      if (!usedSystemFallbacks.has(resolved)) {
+        usedSystemFallbacks.add(resolved);
+        map.set(key, resolved);
+      } else {
+        map.set(key, '');
+      }
+    }
+    return map;
+  });
+
   ngOnInit(): void {
+    const queryParams$ = this.route.queryParams ?? of(this.route.snapshot?.queryParams ?? {});
+    queryParams$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((qp) => {
+      this.rawQueryParams.set(qp ?? {});
+    });
+
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
+      const slug = params.get('slug');
+      const prevSlug = this.currentSlug();
+      this.currentSlug.set(slug);
+      if (!slug) {
+        this.allProperties.set([]);
+        this.isLoading.set(false);
+      } else {
+        if (slug !== prevSlug) {
+          this.allProperties.set([]);
+        }
+        this.isLoading.set(true);
+      }
+    });
+
+    this.catalogLoading.set(true);
     const catalog$ = forkJoin({
-      zones: this.publicBookingService.getTouristZones().pipe(catchError(() => of([] as TouristZoneDto[]))),
-      landmarks: this.publicBookingService.getLandmarks().pipe(catchError(() => of([] as LandmarkDto[]))),
+      zones: this.publicBookingService
+        .getTouristZones()
+        .pipe(catchError(() => of([] as TouristZoneDto[]))),
+      landmarks: this.publicBookingService
+        .getLandmarks()
+        .pipe(catchError(() => of([] as LandmarkDto[]))),
     }).pipe(
       tap(({ zones, landmarks }) => {
-        this.touristZones.set(zones);
-        this.landmarks.set(landmarks);
-      })
+        this.touristZones.set(zones ?? []);
+        this.landmarks.set(landmarks ?? []);
+        this.catalogLoading.set(false);
+      }),
+      finalize(() => this.catalogLoading.set(false)),
+      shareReplay({ bufferSize: 1, refCount: true })
     );
 
     combineLatest([catalog$, this.route.paramMap])
@@ -465,9 +1099,9 @@ export class DestinationExplorePageComponent implements OnInit {
           }
 
           this.isLoading.set(true);
-          const filter: PublicPropertiesFilter = zones.some(z => z.slug === slug)
+          const filter: PublicPropertiesFilter = zones.some((z) => z.slug === slug)
             ? { touristZoneSlug: slug }
-            : landmarks.some(l => l.slug === slug)
+            : landmarks.some((l) => l.slug === slug)
               ? { landmarkSlug: slug }
               : { destinationKeyword: slug };
 
@@ -481,8 +1115,8 @@ export class DestinationExplorePageComponent implements OnInit {
         if (props !== null) {
           this.allProperties.set(
             props
-              .filter(p => !isSyntheticLoadTestListing(p))
-              .map(p => ({
+              .filter((p) => !isSyntheticLoadTestListing(p))
+              .map((p) => ({
                 ...p,
                 name: normalizePublicDisplayName(p.name),
                 tenantBrandName: normalizePublicDisplayName(p.tenantBrandName),
@@ -493,15 +1127,230 @@ export class DestinationExplorePageComponent implements OnInit {
       });
   }
 
+  showMoreZones(): void {
+    this.visibleZonesLimit.set(this.orderedTouristZones().length);
+  }
+
+  collapseZones(): void {
+    this.visibleZonesLimit.set(this.initialZonesLimit);
+  }
+
+  showMoreLandmarks(): void {
+    this.visibleLandmarksLimit.set(this.filteredLandmarks().length);
+  }
+
+  collapseLandmarks(): void {
+    this.visibleLandmarksLimit.set(this.initialLandmarksLimit);
+  }
+
+  onLandmarkSearchChange(value: string): void {
+    this.landmarkSearchQuery.set(value);
+  }
+
   setRadius(meters: number | null): void {
     this.selectedRadiusMeters.set(meters);
   }
 
+  formatLandmarkCategory(category?: string | null): string {
+    return translateLandmarkCategory(category);
+  }
+
+  getMonogram(name?: string | null): string {
+    return getPropertyMonogram(name);
+  }
+
+  normalizeProvince(rawProvince?: string | null): string {
+    return normalizeProvinceTo34Standard(rawProvince);
+  }
+
+  resolveZoneProvince(zone: TouristZoneDto): string {
+    const rawName = zone.provinceName?.trim();
+    if (rawName && !rawName.includes('&')) {
+      return normalizeProvinceTo34Standard(rawName) || rawName;
+    }
+    const rawCode = (zone.provinceCode ?? '').trim().padStart(2, '0');
+    const canonicalCode = LEGACY_PROVINCE_CODE_ALIASES[rawCode] ?? rawCode;
+    const byCode = PROVINCE_CODE_TO_NAME.get(canonicalCode);
+    if (byCode) {
+      return byCode;
+    }
+    if (rawName) {
+      return normalizeProvinceTo34Standard(rawName) || rawName;
+    }
+    return 'Điểm đến';
+  }
+
+  resolveZoneLandmarksCount(zone: TouristZoneDto): number {
+    if (typeof zone.landmarksCount === 'number' && zone.landmarksCount > 0) {
+      return zone.landmarksCount;
+    }
+    return this.landmarks().filter((lm) => lm.touristZoneSlug === zone.slug).length;
+  }
+
+  resolveZoneImageUrl(zone: TouristZoneDto): string {
+    if (this.erroredZoneSlugs().has(zone.slug)) {
+      return '';
+    }
+    return this.canonicalZoneImageMap().get(zone.slug) ?? '';
+  }
+
+  onZoneImageError(zone: TouristZoneDto): void {
+    const direct = toWebpLocalImageUrl(zone.imageUrl);
+    if (
+      direct &&
+      !isSystemFallbackImageUrl(direct) &&
+      !this.retriedZoneSlugs().has(zone.slug)
+    ) {
+      this.retriedZoneSlugs.update((prev) => {
+        const next = new Set(prev);
+        next.add(zone.slug);
+        return next;
+      });
+      return;
+    }
+    this.erroredZoneSlugs.update((prev) => {
+      const next = new Set(prev);
+      next.add(zone.slug);
+      return next;
+    });
+  }
+
+  private resolveSignatureZoneWebp(zone: TouristZoneDto): string | null {
+    const direct = this.retriedZoneSlugs().has(zone.slug) ? '' : toWebpLocalImageUrl(zone.imageUrl);
+    if (direct && !isSystemFallbackImageUrl(direct)) {
+      return null;
+    }
+    const zoneIdentity = `${zone.slug ?? ''} ${zone.name ?? ''}`.toLowerCase();
+    if (/(hoi-an|hội an)/.test(zoneIdentity)) {
+      return '/images/riverside-garden-retreat.webp';
+    }
+    if (/(ha-noi|hà nội|hoàn kiếm|hồ gươm)/.test(zoneIdentity)) {
+      return '/images/hanoi-old-quarter-hotel.webp';
+    }
+    if (/(da-lat|đà lạt)/.test(zoneIdentity)) {
+      return '/images/dalat-pine-resort.webp';
+    }
+    if (/(nha-trang|nha trang)/.test(zoneIdentity)) {
+      return '/images/nhatrang-grand-hotel.webp';
+    }
+    if (/(da-nang|đà nẵng)/.test(zoneIdentity)) {
+      return '/images/danang-ocean-suites.webp';
+    }
+    if (/(quan-1|tphcm|tp-hcm|ho-chi-minh|hồ chí minh|sài gòn|saigon)/.test(zoneIdentity)) {
+      return '/images/saigon-riverside-tower.webp';
+    }
+    return null;
+  }
+
+  private resolveZoneCandidateUrl(zone: TouristZoneDto): string {
+    const direct = this.retriedZoneSlugs().has(zone.slug) ? '' : toWebpLocalImageUrl(zone.imageUrl);
+    if (direct && !isSystemFallbackImageUrl(direct)) {
+      return direct;
+    }
+    // Strictly resolve from the 6 genuine exterior architectural .webp assets (never indoor bedroom or loyalty card photos)
+    return this.resolveRegionalZoneWebp(zone);
+  }
+
+  private resolveRegionalZoneWebp(zone: TouristZoneDto): string {
+    const zoneIdentity = `${zone.slug ?? ''} ${zone.name ?? ''}`.toLowerCase();
+    const context = `${zoneIdentity} ${this.resolveZoneProvince(zone).toLowerCase()}`;
+    if (/(ha-noi|hà nội|hoàn kiếm|hồ gươm)/.test(zoneIdentity)) {
+      return '/images/hanoi-old-quarter-hotel.webp';
+    }
+    if (/(nha-trang|nha trang)/.test(zoneIdentity)) {
+      return '/images/nhatrang-grand-hotel.webp';
+    }
+    if (/(quan-1|tphcm|tp-hcm|ho-chi-minh|hồ chí minh|sài gòn|saigon)/.test(zoneIdentity)) {
+      return '/images/saigon-riverside-tower.webp';
+    }
+    if (
+      /(hoi-an|hội an|huế|hue|ninh bình|ninh-binh|phong nha|phong-nha|tràng an|trang-an|cần thơ|can-tho|bến tre|ben-tre|mekong)/.test(
+        context
+      )
+    ) {
+      return '/images/riverside-garden-retreat.webp';
+    }
+    if (
+      /(da-lat|đà lạt|sa-pa|sapa|ha-giang|hà giang|đồng văn|mộc châu|cao bằng|lai châu|lào cai|mang-den|măng đen|tây nguyên|lâm đồng)/.test(
+        context
+      )
+    ) {
+      return '/images/dalat-pine-resort.webp';
+    }
+    if (
+      /(da-nang|đà nẵng|vung-tau|vũng tàu|ho-tram|hồ tràm|ha-long|hạ long|quy-nhon|quy nhơn|phú yên|phu-yen|mũi né|mui-ne|phan thiết|phu-quoc|phú quốc|côn đảo|con-dao|cát bà|cat-ba|khánh hòa|quảng ninh)/.test(
+        context
+      )
+    ) {
+      return '/images/danang-ocean-suites.webp';
+    }
+    return '';
+  }
+
+  getPropertyDisplayImage(prop: PublicPropertyDto): string {
+    return this.propertyDisplayImageMap().get(this.getPropertyKey(prop)) ?? '';
+  }
+
+  onPropertyImageError(prop: PublicPropertyDto): void {
+    const key = this.getPropertyKey(prop);
+    this.erroredPropertyKeys.update((prev) => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
+  }
+
+  getPropertyPriceInfo(prop: PublicPropertyDto): PropertyPriceDisplay {
+    const stay = this.activeStay();
+    const hourly = prop.hourlyStartingPrice ?? prop.hourlyPriceFrom ?? 0;
+    const overnight = prop.overnightStartingPrice ?? prop.overnightPriceFrom ?? 0;
+    const daily = prop.dailyStartingPrice ?? prop.dailyPriceFrom ?? 0;
+
+    if (stay.rentalType === 'Hourly' && hourly > 0) {
+      return { amount: hourly, unitLabel: '/ giờ' };
+    }
+    if (stay.rentalType === 'Overnight' && overnight > 0) {
+      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+    }
+    if (daily > 0) {
+      return { amount: daily, unitLabel: '/ đêm' };
+    }
+
+    const genericPrice = prop.startingPriceForSelectedMode || prop.startingPrice || 0;
+    if (
+      genericPrice > 0 &&
+      !(hourly > 0 && genericPrice === hourly && prop.allowDailyBooking === false)
+    ) {
+      return { amount: genericPrice, unitLabel: '/ đêm' };
+    }
+    if (hourly > 0) {
+      return { amount: hourly, unitLabel: '/ giờ' };
+    }
+    if (overnight > 0) {
+      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+    }
+    return { amount: 0, unitLabel: '/ đêm' };
+  }
+
+  getPropertyTypeLabel(type?: PropertyType | string | null): string {
+    return formatCanonicalPropertyTypeLabel(type);
+  }
+
+  formatLocationBadge(prop: PublicPropertyDto): string {
+    return formatPropertyLocationBadge(prop);
+  }
+
   formatPropertyAddress(prop: PublicPropertyDto): string {
     return (
-      formatDedupedAddress([prop.addressLine || prop.address, prop.wardName, prop.city || prop.provinceName]) ||
-      'Chưa công bố địa chỉ'
+      formatDedupedAddress([
+        prop.addressLine || prop.address,
+        prop.wardName,
+        prop.provinceName || prop.city,
+      ]) || 'Chưa công bố địa chỉ'
     );
   }
 
+  private getPropertyKey(prop: PublicPropertyDto): string {
+    return prop.propertyId || prop.id || prop.slug || prop.name;
+  }
 }

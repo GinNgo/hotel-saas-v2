@@ -84,11 +84,11 @@ public sealed class WebhooksController : ControllerBase
         [FromRoute] Guid? propertyId = null,
         CancellationToken cancellationToken = default)
     {
-        var hasApiKey = TryExtractSepayApiKey(out var providedKey);
+        var hasApiKey = TryExtractSepayApiKey(out var providedKey, out var apiKeyHeaderFailureReason);
         var hasHmacSignature = TryExtractSepayHmacSignature(out var providedHmacSig, out var hmacTimestamp);
         if (!hasApiKey && !hasHmacSignature)
         {
-            return RejectUnauthorized();
+            return RejectUnauthorized(apiKeyHeaderFailureReason, propertyId);
         }
 
         string? rawBody = null;
@@ -106,9 +106,11 @@ public sealed class WebhooksController : ControllerBase
                 hmacTimestamp,
                 globalSecret));
 
+        var mismatchReason = ResolveAuthMismatchReason(hasApiKey, hasHmacSignature);
+
         if (!isGlobalKeyMatch && payload == null)
         {
-            return RejectUnauthorized();
+            return RejectUnauthorized(mismatchReason, propertyId);
         }
 
         if (payload == null)
@@ -149,7 +151,7 @@ public sealed class WebhooksController : ControllerBase
             var result = await _mediator.Send(command, cancellationToken);
             if (string.Equals(result.Status, "unauthorized", StringComparison.OrdinalIgnoreCase))
             {
-                return RejectUnauthorized();
+                return RejectUnauthorized(mismatchReason, propertyId);
             }
 
             return Ok(new SepayWebhookHttpResponse(true, result.Status, result.Message));
@@ -220,17 +222,21 @@ public sealed class WebhooksController : ControllerBase
         return !string.IsNullOrWhiteSpace(fallback) ? fallback : null;
     }
 
-    private IActionResult RejectUnauthorized()
+    private IActionResult RejectUnauthorized(string authFailureReason, Guid? routePropertyId)
     {
         var clientIp = HttpContext?.Connection?.RemoteIpAddress?.ToString() ?? "unknown";
         var correlationId = ResolveCorrelationId();
+        var globalKeyConfigured = !string.IsNullOrWhiteSpace(_configuration["Payment:Sepay:ApiKey"]);
         if (HttpContext != null)
         {
             HttpContext.Items["ErrorCode"] = "ERR_SEPAY_UNAUTHORIZED";
         }
 
         _logger?.LogWarning(
-            "SePay webhook authentication rejected (401 Unauthorized) from ClientIp={ClientIp} [CorrelationId={CorrelationId}]",
+            "SePay webhook authentication rejected (401 Unauthorized) Reason={AuthFailureReason} GlobalKeyConfigured={GlobalKeyConfigured} RoutePropertyId={RoutePropertyId} from ClientIp={ClientIp} [CorrelationId={CorrelationId}]",
+            authFailureReason,
+            globalKeyConfigured,
+            routePropertyId,
             clientIp,
             correlationId);
         _metricsRecorder?.RecordSepayWebhook("auth_failed");
@@ -238,9 +244,20 @@ public sealed class WebhooksController : ControllerBase
         return Unauthorized(new SepayWebhookErrorResponse(false, "Unauthorized", correlationId));
     }
 
-    private bool TryExtractSepayApiKey(out string providedKey)
+    private static string ResolveAuthMismatchReason(bool hasApiKey, bool hasHmacSignature)
+    {
+        if (hasApiKey && hasHmacSignature)
+        {
+            return "api_key_and_hmac_mismatch";
+        }
+
+        return hasHmacSignature ? "hmac_signature_mismatch" : "api_key_mismatch";
+    }
+
+    private bool TryExtractSepayApiKey(out string providedKey, out string failureReason)
     {
         providedKey = string.Empty;
+        failureReason = "missing_auth_header";
 
         if (Request?.Headers == null ||
             !Request.Headers.TryGetValue("Authorization", out var authValues))
@@ -249,14 +266,60 @@ public sealed class WebhooksController : ControllerBase
         }
 
         var rawHeader = authValues.ToString().Trim();
+        if (string.IsNullOrEmpty(rawHeader))
+        {
+            failureReason = "missing_auth_header";
+            return false;
+        }
+
         const string prefix = "Apikey ";
+        if (rawHeader.Equals("Apikey", StringComparison.OrdinalIgnoreCase))
+        {
+            failureReason = "empty_api_key";
+            return false;
+        }
+
         if (!rawHeader.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
         {
+            failureReason = $"invalid_auth_scheme:{ExtractSanitizedAuthScheme(rawHeader)}";
             return false;
         }
 
         providedKey = rawHeader[prefix.Length..].Trim();
-        return !string.IsNullOrEmpty(providedKey);
+        if (string.IsNullOrEmpty(providedKey))
+        {
+            failureReason = "empty_api_key";
+            return false;
+        }
+
+        failureReason = string.Empty;
+        return true;
+    }
+
+    private static string ExtractSanitizedAuthScheme(string rawHeader)
+    {
+        var spaceIndex = rawHeader.IndexOf(' ');
+        if (spaceIndex <= 0)
+        {
+            return "unparsed";
+        }
+
+        var schemeToken = rawHeader[..spaceIndex].Trim();
+        var sb = new StringBuilder(Math.Min(schemeToken.Length, 24));
+        foreach (var ch in schemeToken)
+        {
+            if (sb.Length >= 24)
+            {
+                break;
+            }
+
+            if (char.IsLetterOrDigit(ch) || ch == '-' || ch == '_')
+            {
+                sb.Append(ch);
+            }
+        }
+
+        return sb.Length > 0 ? sb.ToString() : "unparsed";
     }
 
     private bool TryExtractSepayHmacSignature(out string providedSignature, out string? timestamp)

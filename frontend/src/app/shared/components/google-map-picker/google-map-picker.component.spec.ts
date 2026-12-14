@@ -84,7 +84,7 @@ describe('GoogleMapPickerComponent', () => {
     fixture.detectChanges();
 
     const emitSpy = vi.spyOn(component.locationSelected, 'emit');
-    const vungTauPreset = component.presets.find(p => p.name.includes('Vũng Tàu') && p.provinceCode === '79')!;
+    const vungTauPreset = component.searchableCatalog.find(p => p.name.includes('Vũng Tàu') && p.provinceCode === '79')!;
 
     component.applySuggestion(vungTauPreset);
 
@@ -236,5 +236,155 @@ describe('GoogleMapPickerComponent', () => {
 
     component.useCurrentLocation();
     expect(component.geoError()).toContain('Quyền truy cập vị trí');
+  });
+
+  it('enforces >= 12px text-xs floor, semantic contrast tokens, placeholder contrast, and overflow-safe GPS readout (F14)', () => {
+    const fixture = TestBed.createComponent(GoogleMapPickerComponent);
+    const component = fixture.componentInstance;
+    component.onSearchQueryChange('nha trang');
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.innerHTML).not.toMatch(/text-\[(9|10|11)px\]/);
+    expect(host.innerHTML).not.toContain('text-slate-400');
+    expect(host.innerHTML).not.toContain('text-slate-500');
+    expect(host.innerHTML).not.toMatch(/\bindigo-|\bemerald-/);
+
+    const searchInput = host.querySelector('input[type="text"]') as HTMLInputElement | null;
+    expect(searchInput?.getAttribute('role')).toBe('combobox');
+    expect(searchInput?.getAttribute('aria-label')).toBe('Tìm địa chỉ hoặc dán tọa độ, link Google Maps');
+    expect(searchInput?.className).toContain('placeholder:text-[var(--text-muted)]');
+    expect(searchInput?.className).toContain('placeholder:opacity-100');
+
+    const clearBtn = host.querySelector('button[aria-label="Xóa tìm kiếm"]') as HTMLButtonElement | null;
+    expect(clearBtn).not.toBeNull();
+    expect(clearBtn?.className).toContain('min-w-11');
+    expect(clearBtn?.className).toContain('min-h-11');
+
+    const infoBar = host.querySelector('[data-testid="map-picker-info-bar"]') as HTMLElement | null;
+    expect(infoBar).not.toBeNull();
+    expect(infoBar?.className).not.toContain('absolute');
+    expect(infoBar?.className).toContain('flex-wrap');
+    // Unpinned initial state hides fake GPS readout and fake center pin (Run-13 F6 Option 2A)
+    expect(host.querySelector('[data-testid="map-picker-gps-readout"]')).toBeNull();
+    expect(host.querySelector('[data-testid="map-pin-marker"]')).toBeNull();
+    const latInput = host.querySelector<HTMLInputElement>('#map-picker-lat');
+    const lngInput = host.querySelector<HTMLInputElement>('#map-picker-lng');
+    expect(latInput?.getAttribute('placeholder')).toBe('Chưa ghim');
+    expect(lngInput?.getAttribute('placeholder')).toBe('Chưa ghim');
+    expect(latInput?.value).toBe('');
+    expect(lngInput?.value).toBe('');
+
+    // Once pinned, GPS readout renders overflow-safely
+    component.onMapCanvasClick({ lat: 12.2388, lng: 109.1967 });
+    fixture.detectChanges();
+    const gpsReadout = host.querySelector('[data-testid="map-picker-gps-readout"]') as HTMLElement | null;
+    expect(gpsReadout).not.toBeNull();
+    expect(gpsReadout?.className).toContain('text-xs');
+    expect(gpsReadout?.className).toContain('text-[var(--text-secondary)]');
+    expect(gpsReadout?.className).toContain('truncate');
+    expect(gpsReadout?.className).toContain('max-w-full');
+
+    // Ensures map canvas reserves >= h-72 (288px) and suppresses duplicate offline "Chỉ đường" link
+    const mapEl = host.querySelector('app-osm-tile-map') as HTMLElement | null;
+    expect(mapEl?.parentElement?.className).toContain('h-72');
+    expect(mapEl?.parentElement?.className).toContain('sm:h-80');
+    const viewport = host.querySelector('[data-testid="osm-map-viewport"]') as HTMLElement | null;
+    expect(viewport?.className).toContain('min-h-[11rem]');
+
+    // F10: <= 4 concise wrapping city presets without horizontal clipping + 2-line mobile status wrapping
+    expect(component.presets.map(p => p.name)).toEqual(['TP.HCM', 'Hà Nội', 'Đà Nẵng', 'Đà Lạt']);
+    const presetsRow = host.querySelector('[data-testid="map-picker-presets-row"]') as HTMLElement | null;
+    expect(presetsRow?.className).toContain('flex-wrap');
+    expect(presetsRow?.className).not.toContain('overflow-x-auto');
+    expect(host.querySelectorAll('[data-testid="map-picker-city-preset"]').length).toBe(4);
+    const statusText = host.querySelector('[data-testid="map-picker-status-text"]') as HTMLElement | null;
+    expect(statusText?.className).toContain('leading-snug');
+    expect(statusText?.className).toContain('text-pretty');
+    expect(statusText?.className).not.toContain('truncate');
+    expect(host.textContent).not.toContain('Đã ghim vị trí trên Google Maps');
+  });
+
+  it('moves pin, sets hasUserPinned, updates truthful status copy, and emits coordinates when map canvas is clicked (F5)', () => {
+    const fixture = TestBed.createComponent(GoogleMapPickerComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const host = fixture.nativeElement as HTMLElement;
+    const statusEl = host.querySelector('[data-testid="map-picker-status-text"]')!;
+    expect(component.hasUserPinned()).toBe(false);
+    expect(statusEl.textContent?.trim()).toBe(
+      'Chạm lên bản đồ, dán link Google Maps hoặc tìm địa chỉ để ghim tọa độ'
+    );
+
+    const emitSpy = vi.spyOn(component.locationSelected, 'emit');
+    component.onMapCanvasClick({ lat: 16.0601, lng: 108.2464 });
+    fixture.detectChanges();
+
+    expect(component.hasUserPinned()).toBe(true);
+    expect(component.currentLat()).toBe(16.0601);
+    expect(component.currentLng()).toBe(108.2464);
+    expect(statusEl.textContent?.trim()).toContain('Đã ghim tọa độ vị trí cơ sở');
+    expect(emitSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        latitude: 16.0601,
+        longitude: 108.2464,
+        provinceCode: '48'
+      })
+    );
+  });
+
+  it('pans viewCenter on focusProvinceName without pinning or emitting, closes suggestions on Escape & outside mousedown, and passes truthful offlineHint (Run-13 F6, F14)', () => {
+    const fixture = TestBed.createComponent(GoogleMapPickerComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+
+    const emitSpy = vi.spyOn(component.locationSelected, 'emit');
+    const host = fixture.nativeElement as HTMLElement;
+
+    // 1. Selecting a province pans viewCenter while keeping hasUserPinned=false and zero emitted coords
+    component.focusProvinceName = 'Thành phố Hà Nội';
+    component.ngOnChanges({
+      focusProvinceName: new SimpleChange(undefined, 'Thành phố Hà Nội', false)
+    });
+    fixture.detectChanges();
+
+    expect(component.hasUserPinned()).toBe(false);
+    expect(component.viewCenter()).toEqual({ lat: 21.0285, lng: 105.8542 });
+    expect(emitSpy).not.toHaveBeenCalled();
+    expect(host.querySelector('[data-testid="map-pin-marker"]')).toBeNull();
+    expect(host.querySelector('[data-testid="map-picker-gps-readout"]')).toBeNull();
+
+    // 2. Escape and outside mousedown close open suggestions dropdown
+    component.onSearchQueryChange('đà nẵng');
+    fixture.detectChanges();
+    expect(component.showSuggestions()).toBe(true);
+    const searchInput = host.querySelector<HTMLInputElement>('input[role="combobox"]')!;
+    searchInput.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(component.showSuggestions()).toBe(false);
+
+    component.onSearchQueryChange('đà lạt');
+    fixture.detectChanges();
+    expect(component.showSuggestions()).toBe(true);
+    document.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true }));
+    fixture.detectChanges();
+    expect(component.showSuggestions()).toBe(false);
+
+    // 3. Geo error dismiss button is >= 44x44px and offline hint matches interactive picker context
+    component.geoError.set('Không thể định vị.');
+    fixture.detectChanges();
+    const dismissGeoBtn = host.querySelector('button[aria-label="Đóng thông báo lỗi vị trí"]');
+    expect(dismissGeoBtn?.className).toContain('min-w-11');
+    expect(dismissGeoBtn?.className).toContain('min-h-11');
+
+    const probeImg = host.querySelector('img[src^="https://tile.openstreetmap.org/"]');
+    probeImg?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const offlinePill = host.querySelector('[data-testid="osm-offline-pill"]');
+    expect(offlinePill?.textContent).toContain(
+      'Không tải được nền bản đồ — chạm chọn trên khung phác thảo hoặc dán link Google Maps'
+    );
+    expect(offlinePill?.textContent).not.toContain('Chỉ đường Google Maps');
   });
 });

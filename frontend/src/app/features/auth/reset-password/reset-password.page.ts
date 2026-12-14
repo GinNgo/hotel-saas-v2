@@ -1,15 +1,13 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { AbstractControl, FormBuilder, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Password } from 'primeng/password';
-import { Button } from 'primeng/button';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
-import { TranslatePipe } from '../../../core/i18n';
 
 function strongPasswordValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value : '';
@@ -63,129 +61,162 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password, Button, TranslatePipe],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    :host input::placeholder,
+    :host ::ng-deep .p-password-input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+  `],
   template: `
     <div class="w-full space-y-5">
       <div class="text-center space-y-1.5">
-        <div class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mb-1">
-          <i class="pi pi-lock text-xl"></i>
+        <div
+          class="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-[var(--surface-subtle)] text-[var(--brand-primary)] mb-1"
+          aria-hidden="true"
+        >
+          <i class="pi pi-lock text-xl" aria-hidden="true"></i>
         </div>
-        <h2 class="text-xl font-bold text-slate-900">
-          {{ (isInviteMode() ? 'auth.resetPasswordInviteTitle' : 'auth.resetPasswordTitle') | t }}
-        </h2>
-        <p class="text-xs text-slate-500 max-w-sm mx-auto leading-relaxed">
-          {{ (isInviteMode() ? 'auth.resetPasswordInviteSubtitle' : 'auth.resetPasswordSubtitle') | t }}
+        <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance">
+          {{ isInviteMode() ? 'Thiết lập mật khẩu tài khoản' : 'Đặt lại mật khẩu mới' }}
+        </h1>
+        <p class="text-xs text-[var(--text-secondary)] max-w-sm mx-auto leading-relaxed text-pretty">
+          {{ isInviteMode()
+            ? 'Hoàn tất kích hoạt tài khoản nhân sự bằng cách tạo mật khẩu bảo mật cho riêng\u00a0bạn.'
+            : 'Vui lòng nhập mật khẩu mới đạt chuẩn bảo mật để tiếp tục sử dụng tài\u00a0khoản.' }}
         </p>
       </div>
 
       @if (!token()) {
-        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-2">
-          <div class="font-bold flex items-center gap-1.5">
-            <i class="pi pi-exclamation-triangle"></i>
+        <div
+          role="alert"
+          class="px-4 py-3.5 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs space-y-2 leading-relaxed"
+        >
+          <div class="font-bold flex items-center gap-2">
+            <i class="pi pi-exclamation-triangle text-sm shrink-0" aria-hidden="true"></i>
             <span>Thiếu mã xác thực đặt lại mật khẩu</span>
           </div>
-          <p>Liên kết không chứa token hợp lệ hoặc đã bị cắt xén.</p>
-          <a routerLink="/auth/forgot-password" class="min-h-11 inline-flex items-center gap-1.5 font-bold text-emerald-700 hover:underline">
-            <span>Yêu cầu liên kết mới</span>
-            <i class="pi pi-arrow-right text-[11px]"></i>
-          </a>
+          <p class="text-pretty">Liên kết không chứa mã xác thực hợp lệ hoặc đã bị&nbsp;cắt&nbsp;xén.</p>
+          <div>
+            <a
+              routerLink="/auth/forgot-password"
+              [queryParams]="loginQueryParams()"
+              class="min-h-11 inline-flex items-center gap-1.5 font-bold text-[var(--status-danger-fg)] underline underline-offset-4 hover:opacity-80 transition-opacity"
+            >
+              <span>Yêu cầu liên kết mới</span>
+              <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+            </a>
+          </div>
         </div>
       } @else if (completed()) {
-        <div class="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 space-y-2 text-xs">
+        <div
+          role="status"
+          class="px-4 py-3.5 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] space-y-1.5 text-xs leading-relaxed"
+        >
           <div class="flex items-center gap-2 font-bold">
-            <i class="pi pi-check-circle text-emerald-600"></i>
+            <i class="pi pi-check-circle text-sm shrink-0" aria-hidden="true"></i>
             <span>{{ isInviteMode() ? 'Thiết lập mật khẩu thành công!' : 'Đặt lại mật khẩu thành công!' }}</span>
           </div>
-          <p>Tất cả phiên đăng nhập cũ đã được làm mới vì an toàn. Bạn có thể đăng nhập bằng mật khẩu mới ngay bây giờ.</p>
+          <p class="text-pretty">
+            Tất cả phiên đăng nhập cũ đã được làm mới vì an toàn. Bạn có thể đăng nhập bằng mật khẩu mới ngay&nbsp;bây&nbsp;giờ.
+          </p>
         </div>
 
         <a
-          routerLink="/login"
-          class="w-full min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold transition-colors"
+          routerLink="/auth/login"
+          [queryParams]="loginQueryParams()"
+          class="w-full min-h-11 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold shadow-xs transition-colors"
         >
-          <i class="pi pi-sign-in"></i>
-          <span>{{ 'auth.signInNow' | t }}</span>
+          <i class="pi pi-sign-in text-sm" aria-hidden="true"></i>
+          <span>Đăng nhập ngay</span>
         </a>
       } @else {
         @if (errorMessage()) {
-          <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
-            <i class="pi pi-exclamation-circle text-sm shrink-0 mt-0.5"></i>
-            <span>{{ errorMessage() }}</span>
+          <div
+            role="alert"
+            class="px-3.5 py-3 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2 leading-relaxed"
+          >
+            <i class="pi pi-exclamation-circle text-sm shrink-0 mt-0.5" aria-hidden="true"></i>
+            <span class="text-pretty">{{ errorMessage() }}</span>
           </div>
         }
 
-        <form [formGroup]="form" (ngSubmit)="onSubmit()" class="space-y-4">
-          <div>
-            <label for="newPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              {{ 'auth.newPassword' | t }} <span class="text-rose-500">*</span>
+        <form [formGroup]="form" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" novalidate class="space-y-4">
+          <div class="app-form-field">
+            <label for="newPassword" class="app-field-label">
+              Mật khẩu mới <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <p-password
-              id="newPassword"
+              inputId="newPassword"
               formControlName="newPassword"
               [feedback]="true"
               [toggleMask]="true"
-              placeholder="Tối thiểu 8 ký tự (hoa, thường, số, ký tự đặc biệt)"
+              placeholder="Nhập mật khẩu mới"
               promptLabel="Nhập mật khẩu mạnh"
               weakLabel="Yếu"
               mediumLabel="Trung bình"
               strongLabel="Mạnh"
+              autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="w-full min-h-11 text-sm"
+              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [invalid]="!!newPasswordError"
+              [pt]="{ pcInputText: { root: { 'aria-describedby': newPasswordDescribedBy, 'aria-invalid': newPasswordError ? 'true' : undefined } } }"
             />
-            @if (form.get('newPassword')?.hasError('required') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Vui lòng nhập mật khẩu mới.</p>
-            }
-            @if (form.get('newPassword')?.hasError('minlength') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 8 ký tự.</p>
-            }
-            @if (form.get('newPassword')?.hasError('requiresUppercase') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ hoa (A-Z).</p>
-            }
-            @if (form.get('newPassword')?.hasError('requiresLowercase') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ thường (a-z).</p>
-            }
-            @if (form.get('newPassword')?.hasError('requiresDigit') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 chữ số (0-9).</p>
-            }
-            @if (form.get('newPassword')?.hasError('requiresSpecialChar') && form.get('newPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu cần ít nhất 1 ký tự đặc biệt.</p>
+            <p id="reset-password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
+              Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
+            </p>
+            @if (newPasswordError) {
+              <p id="newPassword-error" role="alert" class="app-field-error">{{ newPasswordError }}</p>
             }
           </div>
 
-          <div>
-            <label for="confirmNewPassword" class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5">
-              {{ 'auth.confirmNewPassword' | t }} <span class="text-rose-500">*</span>
+          <div class="app-form-field">
+            <label for="confirmNewPassword" class="app-field-label">
+              Xác nhận mật khẩu mới <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <p-password
-              id="confirmNewPassword"
+              inputId="confirmNewPassword"
               formControlName="confirmPassword"
               [feedback]="false"
               [toggleMask]="true"
               placeholder="Nhập lại mật khẩu mới"
+              autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="w-full min-h-11 text-sm"
+              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              [invalid]="!!confirmPasswordError"
+              [pt]="{ pcInputText: { root: { 'aria-describedby': confirmPasswordError ? 'confirmNewPassword-error' : undefined, 'aria-invalid': confirmPasswordError ? 'true' : undefined } } }"
             />
-            @if (form.get('confirmPassword')?.hasError('mismatch') && form.get('confirmPassword')?.touched) {
-              <p class="text-xs text-rose-600 mt-1">Mật khẩu xác nhận không khớp.</p>
+            @if (confirmPasswordError) {
+              <p id="confirmNewPassword-error" role="alert" class="app-field-error">{{ confirmPasswordError }}</p>
             }
           </div>
 
-          <p-button
+          <button
             type="submit"
-            [label]="(isInviteMode() ? 'auth.completePasswordSetup' : 'auth.resetPasswordSubmit') | t"
-            icon="pi pi-check"
-            [loading]="loading()"
             [disabled]="loading()"
-            styleClass="w-full p-button-primary min-h-11 font-bold text-sm"
-          />
+            class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+          >
+            @if (loading()) {
+              <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+              <span>Đang cập nhật mật khẩu...</span>
+            } @else {
+              <i class="pi pi-check text-base" aria-hidden="true"></i>
+              <span>{{ isInviteMode() ? 'Hoàn tất thiết lập mật khẩu' : 'Cập nhật mật khẩu mới' }}</span>
+            }
+          </button>
         </form>
       }
 
-      <div class="pt-3 border-t border-slate-100 text-center text-xs text-slate-500">
-        <a routerLink="/login" class="inline-flex items-center gap-1.5 text-slate-600 hover:text-emerald-600 font-semibold transition-colors">
-          <i class="pi pi-arrow-left text-[10px]"></i>
-          <span>{{ 'auth.backToLogin' | t }}</span>
+      <div class="pt-3 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-secondary)]">
+        <a
+          routerLink="/auth/login"
+          [queryParams]="loginQueryParams()"
+          class="inline-flex items-center min-h-11 px-2 gap-1.5 text-[var(--text-secondary)] hover:text-[var(--brand-primary)] font-semibold transition-colors"
+        >
+          <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
+          <span>Quay về trang đăng nhập</span>
         </a>
       </div>
     </div>
@@ -204,6 +235,17 @@ export class ResetPasswordPage implements OnInit {
   completed = signal(false);
   errorMessage = signal<string | null>(null);
 
+  readonly portalParam = signal<string | null>(null);
+  readonly returnUrl = signal<string | null>(null);
+  readonly loginQueryParams = computed<Record<string, string>>(() => {
+    const params: Record<string, string> = {};
+    const p = this.portalParam();
+    const ret = this.returnUrl();
+    if (p) params['portal'] = p;
+    if (ret) params['returnUrl'] = ret;
+    return params;
+  });
+
   form = this.fb.group(
     {
       newPassword: ['', [Validators.required, Validators.minLength(8), Validators.maxLength(100), strongPasswordValidator]],
@@ -212,11 +254,45 @@ export class ResetPasswordPage implements OnInit {
     { validators: passwordMatchValidator }
   );
 
+  get newPasswordError(): string {
+    const control = this.form.controls.newPassword;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Vui lòng nhập mật khẩu mới.';
+    if (control.hasError('minlength')) return 'Mật khẩu cần ít nhất 8 ký tự.';
+    if (control.hasError('requiresUppercase')) return 'Mật khẩu cần ít nhất 1 chữ hoa (A-Z).';
+    if (control.hasError('requiresLowercase')) return 'Mật khẩu cần ít nhất 1 chữ thường (a-z).';
+    if (control.hasError('requiresDigit')) return 'Mật khẩu cần ít nhất 1 chữ số (0-9).';
+    if (control.hasError('requiresSpecialChar')) return 'Mật khẩu cần ít nhất 1 ký tự đặc biệt.';
+    return '';
+  }
+
+  get newPasswordDescribedBy(): string {
+    return this.newPasswordError ? 'reset-password-rules-hint newPassword-error' : 'reset-password-rules-hint';
+  }
+
+  get confirmPasswordError(): string {
+    const control = this.form.controls.confirmPassword;
+    if (!control.touched) return '';
+    if (control.hasError('required')) return 'Vui lòng xác nhận mật khẩu mới.';
+    if (control.hasError('mismatch')) return 'Mật khẩu xác nhận không khớp.';
+    return '';
+  }
+
   ngOnInit(): void {
-    const qToken = this.route.snapshot.queryParamMap.get('token') || '';
-    const mode = this.route.snapshot.queryParamMap.get('mode') || '';
-    this.token.set(qToken.trim());
-    this.isInviteMode.set(mode.toLowerCase() === 'invite');
+    const snap = this.route.snapshot?.queryParamMap;
+    if (snap) {
+      this.token.set((snap.get('token') || '').trim());
+      this.isInviteMode.set((snap.get('mode') || '').toLowerCase() === 'invite');
+      this.portalParam.set(snap.get('portal'));
+      this.returnUrl.set(snap.get('returnUrl'));
+    }
+
+    this.route.queryParamMap?.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      this.token.set((params.get('token') || '').trim());
+      this.isInviteMode.set((params.get('mode') || '').toLowerCase() === 'invite');
+      this.portalParam.set(params.get('portal'));
+      this.returnUrl.set(params.get('returnUrl'));
+    });
   }
 
   onSubmit(): void {

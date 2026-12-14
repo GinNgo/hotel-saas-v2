@@ -42,11 +42,24 @@ describe('FirebaseAuthService (Production Fail-Closed vs Dev Sandbox Fallback)',
     environment.firebase.apiKey = originalApiKey;
   });
 
-  it('normalizes Vietnamese phone numbers to E.164 format', () => {
+  it('normalizes Vietnamese and international phone numbers to E.164 format without mangling existing +country prefixes (F3)', () => {
     const service = new TestableFirebaseAuthService();
+    // Domestic Vietnamese formats
     expect(service.normalizePhoneNumber('0912 345-678')).toBe('+84912345678');
+    expect(service.normalizePhoneNumber('912 345 678')).toBe('+84912345678');
     expect(service.normalizePhoneNumber('84912345678')).toBe('+84912345678');
     expect(service.normalizePhoneNumber('+84912345678')).toBe('+84912345678');
+
+    // International E.164 numbers preserved verbatim (never prepending +84)
+    expect(service.normalizePhoneNumber('+821012345678')).toBe('+821012345678');
+    expect(service.normalizePhoneNumber('+81 90-1234-5678')).toBe('+819012345678');
+    expect(service.normalizePhoneNumber('+1 (202) 555-0143')).toBe('+12025550143');
+    expect(service.normalizePhoneNumber('+886912345678')).toBe('+886912345678');
+
+    // Custom defaultDialCode with or without trunk-0 prefix
+    expect(service.normalizePhoneNumber('10 1234 5678', '+82')).toBe('+821012345678');
+    expect(service.normalizePhoneNumber('010-1234-5678', '+82')).toBe('+821012345678');
+    expect(service.normalizePhoneNumber('090 1234 5678', '+81')).toBe('+819012345678');
   });
 
   describe('when environment.production === true (Fail-Closed)', () => {
@@ -71,7 +84,7 @@ describe('FirebaseAuthService (Production Fail-Closed vs Dev Sandbox Fallback)',
       service.useRealVerifierLookup = true;
 
       await expect(service.sendPhoneOtp('0987654321', 'missing-recaptcha-el')).rejects.toThrow(
-        'Không thể khởi tạo xác thực bảo mật reCAPTCHA'
+        'Không thể khởi tạo bước xác minh bảo mật'
       );
       await expect(service.verifyPhoneOtp('123456')).rejects.toThrow(
         'Phiên xác thực OTP chưa sẵn sàng'
@@ -84,7 +97,7 @@ describe('FirebaseAuthService (Production Fail-Closed vs Dev Sandbox Fallback)',
       service.signInFn.mockRejectedValueOnce({ code: 'auth/quota-exceeded' });
 
       await expect(service.sendPhoneOtp('0987654321', 'test-recaptcha-container')).rejects.toThrow(
-        'Dịch vụ gửi mã SMS OTP hiện không khả dụng'
+        'Dịch vụ gửi mã SMS OTP hiện tạm thời gián đoạn'
       );
       await expect(service.verifyPhoneOtp('123456')).rejects.toThrow(
         'Phiên xác thực OTP chưa sẵn sàng'
@@ -92,14 +105,15 @@ describe('FirebaseAuthService (Production Fail-Closed vs Dev Sandbox Fallback)',
     });
 
     it.each([
-      ['auth/quota-exceeded', 'Dịch vụ gửi mã SMS OTP hiện không khả dụng'],
-      ['auth/billing-not-enabled', 'Dịch vụ gửi mã SMS OTP hiện không khả dụng'],
-      ['auth/invalid-app-credential', 'Dịch vụ gửi mã SMS OTP hiện không khả dụng'],
-      ['auth/operation-not-allowed', 'Dịch vụ gửi mã SMS OTP hiện không khả dụng'],
-      ['auth/unauthorized-domain', 'Tên miền hiện tại chưa được cấp quyền gửi OTP'],
+      ['auth/quota-exceeded', 'Dịch vụ gửi mã SMS OTP hiện tạm thời gián đoạn'],
+      ['auth/billing-not-enabled', 'Dịch vụ gửi mã SMS OTP hiện tạm thời bảo trì'],
+      ['auth/invalid-app-credential', 'Dịch vụ gửi mã SMS OTP hiện tạm thời gián đoạn'],
+      ['auth/operation-not-allowed', 'Phương thức xác thực SMS OTP hiện tạm thời bảo trì'],
+      ['auth/unauthorized-domain', 'Cổng xác thực SMS chưa khả dụng trên tên miền hiện tại'],
       ['auth/too-many-requests', 'Bạn đã yêu cầu gửi mã OTP quá nhiều lần'],
-      ['auth/captcha-check-failed', 'Xác minh bảo mật reCAPTCHA thất bại'],
-    ])('maps Firebase error %s to clear Vietnamese message with code in parentheses', async (code, expectedPrefix) => {
+      ['auth/captcha-check-failed', 'Xác minh bảo mật chưa hoàn tất'],
+    ])('logs diagnostic code via console.warn and maps %s to calm Vietnamese guidance WITHOUT leaking raw SDK codes (F21)', async (code, expectedPrefix) => {
+      const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const service = new TestableFirebaseAuthService();
       service.mockVerifier = { clear: vi.fn() } as unknown as RecaptchaVerifier;
       service.signInFn.mockRejectedValueOnce({ code });
@@ -111,9 +125,12 @@ describe('FirebaseAuthService (Production Fail-Closed vs Dev Sandbox Fallback)',
         thrown = err as Error;
       }
 
+      expect(warnSpy).toHaveBeenCalledWith('[FirebaseAuth]', code);
       expect(thrown).toBeInstanceOf(Error);
       expect(thrown?.message).toContain(expectedPrefix);
-      expect(thrown?.message).toContain(`(${code})`);
+      expect(thrown?.message).not.toContain(code);
+      expect(thrown?.message).not.toMatch(/\bauth\/|Firebase|reCAPTCHA/i);
+      warnSpy.mockRestore();
     });
 
     it('supports real Firebase confirmation (including +84123456789 sandbox phone) without emitting dev-mock-token', async () => {

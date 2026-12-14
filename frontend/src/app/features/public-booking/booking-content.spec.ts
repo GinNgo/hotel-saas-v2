@@ -30,12 +30,14 @@ describe('Discovery content and category controls', () => {
     }
   });
 
-  it('offers native category buttons wired to supported property filters', () => {
+  it('offers native category buttons wired to supported property filters with Vietnamese accessible names (F5)', () => {
     const fixture = TestBed.createComponent(BookingPageComponent);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    const category = element.querySelector<HTMLButtonElement>('button[aria-label="Khám phá Homestay"]');
+    const category = element.querySelector<HTMLButtonElement>('[data-testid="bento-card-homestay"]');
     expect(category).not.toBeNull();
+    expect(category!.getAttribute('aria-label')).toBeNull();
+    expect(category!.textContent).toContain('Homestay Bản Địa');
     category!.click();
     expect(fixture.componentInstance.searchFilter().propertyTypes).toEqual(['Homestay']);
   });

@@ -82,6 +82,7 @@ public sealed class ExceptionHandlingMiddleware
                 ex.Message.Contains("đang có", StringComparison.OrdinalIgnoreCase) ||
                 ex.Message.Contains("chi nhánh", StringComparison.OrdinalIgnoreCase)) => (StatusCodes.Status409Conflict, ApiResponse.Fail("ERR_CONFLICT", ex.Message)),
             ForbiddenException ex => (StatusCodes.Status403Forbidden, ApiResponse.Fail(ex.ErrorCode, ex.Message)),
+            ServiceUnavailableException ex => (StatusCodes.Status503ServiceUnavailable, ApiResponse.Fail(ex.ErrorCode, ex.Message)),
             UnauthorizedAccessException ex => (
                 StatusCodes.Status401Unauthorized,
                 ex.Message.StartsWith("ERR_") && ex.Message.IndexOf(':') > 0

@@ -1138,6 +1138,152 @@ public sealed class PublicMarketplaceDiscoveryTests
         Assert.Equal(1, resortBrand.BranchCount);
     }
 
+    [Fact]
+    public async Task GetProperties_GpsSmartRadiusFallback_IncludesReturnedFallbackTypesInFacets()
+    {
+        var brand = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Saigon Urban Stays",
+            Slug = "saigon-urban-stays",
+            Status = TenantStatus.Active
+        };
+
+        const double userLat = 10.7721;
+        const double userLon = 106.7024;
+
+        static Property MakeGpsProp(Guid tenantId, string name, string code, string slug, PropertyType type, double lat, double lon) => new()
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            Name = name,
+            Code = code,
+            Slug = slug,
+            Address = "10 Lê Lợi, TP. Hồ Chí Minh",
+            City = "TP. Hồ Chí Minh",
+            Latitude = lat,
+            Longitude = lon,
+            PropertyType = type,
+            Status = PropertyStatus.Active,
+            IsPublished = true,
+            AllowDailyBooking = true,
+            CheckInTime = new TimeOnly(14, 0),
+            CheckOutTime = new TimeOnly(12, 0),
+            MaxHourlyHours = 6
+        };
+
+        // 3 Hotels within ~300m of user GPS (directMatches >= 2) and 2 Villas at ~15km (within 50km fallback)
+        var props = new[]
+        {
+            MakeGpsProp(brand.Id, "Near Hotel 1", "NH1", "near-hotel-1", PropertyType.Hotel, 10.7745, 106.7024),
+            MakeGpsProp(brand.Id, "Near Hotel 2", "NH2", "near-hotel-2", PropertyType.Hotel, 10.7748, 106.7024),
+            MakeGpsProp(brand.Id, "Near Hotel 3", "NH3", "near-hotel-3", PropertyType.Hotel, 10.7751, 106.7024),
+            MakeGpsProp(brand.Id, "Suburban Villa 1", "SV1", "suburban-villa-1", PropertyType.Villa, 10.9070, 106.7024),
+            MakeGpsProp(brand.Id, "Suburban Villa 2", "SV2", "suburban-villa-2", PropertyType.Villa, 10.9080, 106.7024)
+        };
+
+        var db = new MarketplaceFakeDbContext(props, tenants: new[] { brand });
+        var handler = new GetPublicPropertiesQueryHandler(db, LocationService);
+
+        var result = await handler.Handle(
+            new GetPublicPropertiesQuery(
+                PropertyTypes: new[] { PropertyType.Villa },
+                MaxDistanceMeters: 1000,
+                UserLatitude: userLat,
+                UserLongitude: userLon,
+                Page: 1,
+                PageSize: 10,
+                OnlyPublished: true),
+            CancellationToken.None);
+
+        var paged = Assert.IsType<PagedPropertyList>(result);
+        Assert.Equal(2, paged.TotalCount);
+        Assert.Equal(2, paged.Count);
+        Assert.All(paged, p =>
+        {
+            Assert.Equal(PropertyType.Villa, p.PropertyType);
+            Assert.True(p.IsExpandedNearbySuggestion);
+        });
+        Assert.NotNull(paged.Facets);
+        Assert.Contains(paged.Facets!.PropertyTypes, f => f.PropertyType == "Hotel" && f.Count == 3);
+        Assert.Contains(paged.Facets.PropertyTypes, f => f.PropertyType == "Villa" && f.Count == 2);
+    }
+
+    [Fact]
+    public async Task GetProperties_TargetedSyntheticTenantByEmailOnly_RemainsExcludedFromBrandFacets()
+    {
+        var realTenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Real Hospitality",
+            Slug = "real-hospitality",
+            Email = "contact@realhospitality.vn",
+            Status = TenantStatus.Active
+        };
+        var syntheticEmailTenant = new Tenant
+        {
+            Id = Guid.NewGuid(),
+            Name = "Custom Corp",
+            Slug = "custom-corp",
+            Email = "k6.seed@hotelsaas.local",
+            Status = TenantStatus.Active
+        };
+
+        var props = new[]
+        {
+            new Property
+            {
+                Id = Guid.NewGuid(),
+                TenantId = realTenant.Id,
+                Name = "Real Saigon Hotel",
+                Code = "RSH",
+                Slug = "real-saigon-hotel",
+                Email = "frontdesk@realhospitality.vn",
+                Address = "10 Lê Lợi, TP. Hồ Chí Minh",
+                City = "TP. Hồ Chí Minh",
+                PropertyType = PropertyType.Hotel,
+                Status = PropertyStatus.Active,
+                IsPublished = true,
+                AllowDailyBooking = true,
+                CheckInTime = new TimeOnly(14, 0),
+                CheckOutTime = new TimeOnly(12, 0),
+                MaxHourlyHours = 6
+            },
+            new Property
+            {
+                Id = Guid.NewGuid(),
+                TenantId = syntheticEmailTenant.Id,
+                Name = "Custom Corp Saigon",
+                Code = "CCS",
+                Slug = "custom-corp-saigon",
+                Email = "branch@customcorp.vn",
+                Address = "20 Lê Lợi, TP. Hồ Chí Minh",
+                City = "TP. Hồ Chí Minh",
+                PropertyType = PropertyType.Hotel,
+                Status = PropertyStatus.Active,
+                IsPublished = true,
+                AllowDailyBooking = true,
+                CheckInTime = new TimeOnly(14, 0),
+                CheckOutTime = new TimeOnly(12, 0),
+                MaxHourlyHours = 6
+            }
+        };
+
+        var db = new MarketplaceFakeDbContext(props, tenants: new[] { realTenant, syntheticEmailTenant });
+        var handler = new GetPublicPropertiesQueryHandler(db, LocationService);
+
+        var targetedResult = await handler.Handle(
+            new GetPublicPropertiesQuery(TenantSlug: "custom-corp", Page: 1, PageSize: 10, OnlyPublished: true),
+            CancellationToken.None);
+
+        var paged = Assert.IsType<PagedPropertyList>(targetedResult);
+        Assert.Equal(1, paged.TotalCount);
+        Assert.Single(paged);
+        Assert.NotNull(paged.Facets);
+        Assert.DoesNotContain(paged.Facets!.TenantBrands, b => b.TenantId == syntheticEmailTenant.Id || b.TenantSlug == "custom-corp");
+        Assert.Contains(paged.Facets.TenantBrands, b => b.TenantId == realTenant.Id && b.BranchCount == 1);
+    }
+
     private sealed class FacetReturningSender : ISender
     {
         private readonly object _response;

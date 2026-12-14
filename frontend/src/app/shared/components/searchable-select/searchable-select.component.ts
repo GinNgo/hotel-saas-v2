@@ -36,6 +36,12 @@ export interface SearchableSelectItem {
       multi: true
     }
   ],
+  styles: [`
+    :host input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
+  `],
   template: `
     <div class="relative w-full text-left" #container>
       <!-- Trigger Button -->
@@ -51,54 +57,57 @@ export interface SearchableSelectItem {
         type="button"
         [disabled]="disabled || loading"
         (click)="toggleDropdown()"
-        class="w-full min-h-11 flex items-center justify-between text-left text-base py-2 pl-3 pr-12 border rounded-xl bg-white transition-all shadow-2xs focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 disabled:bg-slate-50 disabled:text-slate-600 disabled:cursor-not-allowed"
-        [class.border-rose-400]="invalid"
-        [class.border-slate-300]="!invalid && !isOpen()"
-        [class.border-indigo-500]="isOpen()"
-        [class.ring-2]="isOpen()"
-        [class.ring-indigo-100]="isOpen()"
+        class="w-full min-h-11 flex items-center justify-between text-left text-sm py-2 pl-3.5 pr-12 border rounded-xl bg-[var(--surface-card)] text-[var(--text-primary)] transition-colors shadow-2xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed cursor-pointer"
+        [ngClass]="invalid
+          ? 'border-[var(--status-danger-fg)]'
+          : (isOpen() ? 'border-[var(--brand-primary)]' : 'border-[var(--border-strong)]')"
         [attr.aria-expanded]="isOpen()"
       >
         <div class="flex items-center gap-2 truncate flex-1 min-w-0 pr-1">
           @if (loading) {
-            <i class="pi pi-spin pi-spinner text-xs text-indigo-600 shrink-0"></i>
-            <span class="text-xs text-slate-400">Đang tải danh sách...</span>
+            <i class="pi pi-spin pi-spinner text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
+            <span class="text-xs text-[var(--text-muted)]">Đang tải danh sách...</span>
           } @else if (selectedItem()) {
-            <span class="truncate font-medium text-slate-800">{{ selectedItem()?.label }}</span>
+            <span class="truncate font-medium text-[var(--text-primary)]">{{ selectedItem()?.label }}</span>
             @if (selectedItem()?.badge) {
-              <span class="text-[10px] px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-semibold shrink-0">
+              <span class="text-xs px-2 py-0.5 rounded-md bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-semibold shrink-0">
                 {{ selectedItem()?.badge }}
               </span>
             }
           } @else {
-            <span class="text-slate-400 text-xs sm:text-sm truncate">{{ placeholder }}</span>
+            <span class="text-[var(--text-muted)] text-xs sm:text-sm truncate">{{ placeholder }}</span>
           }
         </div>
 
-        <div class="flex items-center gap-1 shrink-0 text-slate-400">
+        <div class="flex items-center gap-1 shrink-0 text-[var(--text-muted)]">
           <i
             class="pi pi-chevron-down text-xs transition-transform duration-200"
             [class.rotate-180]="isOpen()"
+            aria-hidden="true"
           ></i>
         </div>
       </button>
       @if (selectedItem() && !disabled && !loading) {
-        <button type="button" aria-label="Xóa lựa chọn" (click)="clearSelection($event)"
-          class="absolute top-0 right-0 min-h-11 min-w-11 text-slate-600 hover:text-indigo-700 rounded-xl">
-          <i class="pi pi-times" aria-hidden="true"></i>
+        <button
+          type="button"
+          aria-label="Xóa lựa chọn"
+          (click)="clearSelection($event)"
+          class="absolute top-0 right-0 min-h-11 min-w-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer transition-colors"
+        >
+          <i class="pi pi-times text-xs" aria-hidden="true"></i>
         </button>
       }
 
       <!-- Dropdown Panel -->
       @if (isOpen() && !disabled) {
         <div
-          class="absolute z-50 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150"
+          class="absolute z-50 left-0 right-0 mt-1.5 bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-1 duration-150"
           style="max-height: 280px; display: flex; flex-direction: column;"
         >
           <!-- Search Box -->
-          <div class="p-2 border-b border-slate-100 bg-slate-50/80 sticky top-0 z-10">
+          <div class="p-2 border-b border-[var(--border-subtle)] bg-[var(--surface-subtle)] sticky top-0 z-10">
             <div class="relative">
-              <i class="pi pi-search absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+              <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs pointer-events-none" aria-hidden="true"></i>
               <input
                 type="text"
                 [ngModel]="searchQuery()"
@@ -112,7 +121,7 @@ export interface SearchableSelectItem {
                 (keydown)="onSearchKeydown($event)"
                 [ngModelOptions]="{standalone: true}"
                 [placeholder]="searchPlaceholder"
-                class="w-full min-h-11 text-base pl-8 pr-12 py-2 border border-slate-200 rounded-lg bg-white focus:outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                class="w-full min-h-11 text-sm pl-8 pr-11 py-2 border border-[var(--border-strong)] rounded-lg bg-[var(--surface-card)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 focus:outline-none focus:border-[var(--focus-ring)] focus:ring-2 focus:ring-[var(--focus-ring)]"
                 #searchInput
               />
               @if (searchQuery()) {
@@ -120,19 +129,19 @@ export interface SearchableSelectItem {
                   type="button"
                   (click)="updateQuery('')"
                   aria-label="Xóa nội dung tìm"
-                  class="absolute right-0 top-0 min-w-11 min-h-11 text-slate-600"
+                  class="absolute right-0 top-0 min-w-11 min-h-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
                 >
-                  <i class="pi pi-times text-[10px]"></i>
+                  <i class="pi pi-times text-xs" aria-hidden="true"></i>
                 </button>
               }
             </div>
           </div>
 
           <!-- Items List -->
-          <div [id]="listId" role="listbox" [attr.aria-label]="label || placeholder" class="overflow-y-auto flex-1 divide-y divide-slate-50 py-1">
+          <div [id]="listId" role="listbox" [attr.aria-label]="label || placeholder" class="overflow-y-auto flex-1 divide-y divide-[var(--border-subtle)] py-1">
             @if (filteredItems().length === 0) {
-              <div class="p-4 text-center text-xs text-slate-400">
-                <i class="pi pi-inbox text-base mb-1 block text-slate-300"></i>
+              <div class="p-4 text-center text-xs text-[var(--text-muted)]">
+                <i class="pi pi-inbox text-base mb-1 block text-[var(--text-muted)]" aria-hidden="true"></i>
                 <span>{{ emptyMessage }}</span>
               </div>
             } @else {
@@ -142,28 +151,27 @@ export interface SearchableSelectItem {
                   tabindex="-1"
                   [id]="listId + '-' + index"
                   [attr.aria-selected]="item.value === currentValue()"
-                  [class.bg-indigo-100]="index === activeIndex()"
                   type="button"
                   (click)="selectItem(item)"
-                  class="w-full min-h-11 text-left px-3 py-2 text-sm hover:bg-indigo-50/70 transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                  [class.bg-indigo-50]="item.value === currentValue()"
-                  [class.text-indigo-700]="item.value === currentValue()"
-                  [class.font-semibold]="item.value === currentValue()"
+                  class="w-full min-h-11 text-left px-3.5 py-2.5 text-sm hover:bg-[var(--surface-subtle)] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  [ngClass]="item.value === currentValue()
+                    ? 'bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-semibold'
+                    : (index === activeIndex() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)]' : 'text-[var(--text-primary)]')"
                 >
                   <div class="truncate flex items-center gap-1.5 flex-1 min-w-0">
                     <span class="truncate">{{ item.label }}</span>
                     @if (item.subLabel) {
-                      <span class="text-[10px] text-slate-400 truncate">({{ item.subLabel }})</span>
+                      <span class="text-xs text-[var(--text-muted)] truncate">({{ item.subLabel }})</span>
                     }
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
                     @if (item.badge) {
-                      <span class="text-[10px] px-1.5 py-0.2 rounded bg-slate-100 text-slate-500 font-medium">
+                      <span class="text-xs px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-medium">
                         {{ item.badge }}
                       </span>
                     }
                     @if (item.value === currentValue()) {
-                      <i class="pi pi-check text-xs text-indigo-600 font-bold"></i>
+                      <i class="pi pi-check text-xs text-[var(--brand-primary)] font-bold" aria-hidden="true"></i>
                     }
                   </div>
                 </button>

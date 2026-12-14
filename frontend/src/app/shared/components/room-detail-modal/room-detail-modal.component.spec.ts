@@ -72,4 +72,40 @@ describe('Room discovery modal', () => {
     expect(element.textContent).toContain('Wifi');
     expect(element.textContent).not.toContain('Chưa công bố giá');
   });
+
+  it('uses semantic surface/text tokens and >=12px labels without emerald or slate-400', () => {
+    const fixture = TestBed.createComponent(RoomDetailModalComponent);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('roomType', { ...room, availableRoomsCount: 2, amenities: ['Wifi'] });
+    fixture.componentRef.setInput('displayPrice', 500000);
+    fixture.detectChanges();
+    const html = (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).toContain('bg-[var(--surface-card)]');
+    expect(html).toContain('text-[var(--text-muted)]');
+    expect(html).not.toContain('text-slate-400');
+    expect(html).not.toContain('text-[10px]');
+    expect(html).not.toContain('text-[11px]');
+    expect(html).not.toMatch(/\bemerald-/);
+  });
+
+  it('uses font-display on h2, font-sans font-bold on price, and >=44px touch target on gallery button', () => {
+    const fixture = TestBed.createComponent(RoomDetailModalComponent);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.componentRef.setInput('roomType', { ...room, availableRoomsCount: 2, amenities: ['Wifi'] });
+    fixture.componentRef.setInput('photos', [{ url: '/room.jpg', caption: 'Room' }]);
+    fixture.componentRef.setInput('displayPrice', 500000);
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    const heading = element.querySelector('h2');
+    expect(heading?.className).toContain('font-display');
+
+    const galleryBtn = Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes('Xem 1 ảnh'));
+    expect(galleryBtn?.className).toContain('min-h-11');
+
+    const priceStrong = element.querySelector('footer strong');
+    expect(priceStrong?.className).toContain('font-sans');
+    expect(priceStrong?.className).toContain('font-bold');
+    expect(priceStrong?.className).not.toContain('font-black');
+  });
 });

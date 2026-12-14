@@ -1,15 +1,18 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { Router, provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
+import { Title } from '@angular/platform-browser';
 import { HttpErrorResponse } from '@angular/common/http';
 import { JSDOM } from 'jsdom';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RegisterPage } from './register.page';
 import { AuthService } from '../../../core/services/auth.service';
+import { FirebaseAuthService } from '../../../core/services/firebase-auth.service';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ThemeService } from '../../../core/services/theme.service';
 
 if (typeof document === 'undefined') {
   const browser = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -22,9 +25,11 @@ if (typeof document === 'undefined') {
 }
 try { TestBed.initTestEnvironment(BrowserTestingModule, platformBrowserTesting()); } catch {}
 
-describe('RegisterPage email submission response handling', () => {
+describe('RegisterPage accessibility, semantic tokens & submission handling', () => {
   const mockRegister = vi.fn();
   const mockGoogleLogin = vi.fn();
+  const mockRenderGoogleButton = vi.fn();
+  const mockSendPhoneOtp = vi.fn();
   const mockNotification = {
     success: vi.fn(),
     error: vi.fn(),
@@ -33,6 +38,13 @@ describe('RegisterPage email submission response handling', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    mockRenderGoogleButton.mockResolvedValue(false);
+    mockSendPhoneOtp.mockResolvedValue({
+      success: true,
+      isMock: true,
+      phoneNumber: '+821012345678',
+      message: 'Mã OTP đã được gửi.'
+    });
     TestBed.configureTestingModule({
       imports: [RegisterPage],
       providers: [
@@ -45,9 +57,17 @@ describe('RegisterPage email submission response handling', () => {
           }
         },
         {
+          provide: FirebaseAuthService,
+          useValue: {
+            sendPhoneOtp: mockSendPhoneOtp,
+            verifyPhoneOtp: vi.fn(),
+            reset: vi.fn()
+          }
+        },
+        {
           provide: SocialAuthService,
           useValue: {
-            renderGoogleButton: vi.fn().mockResolvedValue(false),
+            renderGoogleButton: mockRenderGoogleButton,
             signInWithGoogle: vi.fn()
           }
         },
@@ -85,7 +105,7 @@ describe('RegisterPage email submission response handling', () => {
     expect(mockNotification.success).toHaveBeenCalledWith(
       'Đăng ký tài khoản thành công! Thư xác thực tài khoản đã được gửi đến email của bạn. Vui lòng mở hộp thư để bấm liên kết kích hoạt.'
     );
-    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/auth/login']);
     expect(fixture.componentInstance.errorMessage()).toBeNull();
     expect(fixture.componentInstance.loading()).toBe(false);
   });
@@ -105,7 +125,7 @@ describe('RegisterPage email submission response handling', () => {
     expect(mockNotification.success).toHaveBeenCalledWith(
       'Đăng ký tài khoản thành công! Thư xác thực tài khoản đã được gửi đến email của bạn. Vui lòng mở hộp thư để bấm liên kết kích hoạt.'
     );
-    expect(navigateSpy).toHaveBeenCalledWith(['/login']);
+    expect(navigateSpy).toHaveBeenCalledWith(['/auth/login']);
     expect(fixture.componentInstance.errorMessage()).toBeNull();
     expect(fixture.componentInstance.loading()).toBe(false);
   });
@@ -123,5 +143,246 @@ describe('RegisterPage email submission response handling', () => {
     expect(mockNotification.success).not.toHaveBeenCalled();
     expect(fixture.componentInstance.errorMessage()).toBe('Email đã tồn tại.');
     expect(fixture.componentInstance.loading()).toBe(false);
+  });
+
+  it('renders h1 without eyebrow pill, truthful benefits copy, localized Title, semantic tokens, and dark-mode Google GIS theme (F2, F9, F10)', () => {
+    const title = TestBed.inject(Title);
+    const themeService = TestBed.inject(ThemeService);
+    themeService.setTheme('light');
+
+    try {
+      const fixture = TestBed.createComponent(RegisterPage);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+
+      expect(title.getTitle()).toBe('Đăng ký tài khoản — LuxeStay');
+
+      const h1 = el.querySelector('h1');
+      expect(h1?.textContent?.trim()).toBe('Tạo tài khoản hội viên');
+      expect(h1?.className).toContain('font-display');
+      expect(h1?.className).toContain('text-balance');
+      expect(el.textContent).not.toContain('HỘI VIÊN CHUỖI DI SẢN');
+      expect(el.textContent).not.toContain('50 điểm thưởng');
+
+      const subtitle = h1?.nextElementSibling as HTMLElement | null;
+      expect(subtitle?.className).toContain('text-pretty');
+      expect(subtitle?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+        'Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận nhanh'
+      );
+
+      expect(el.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-|text-\[(9|10|11)px\]/);
+
+      fixture.componentInstance.setTab('phone');
+      fixture.detectChanges();
+      expect(el.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-|text-\[(9|10|11)px\]/);
+      expect(el.textContent).not.toContain('hóa đơn VAT');
+      expect(el.textContent?.replace(/\s+/g, ' ')).toContain('Hóa đơn lưu trú PDF');
+
+      expect(mockRenderGoogleButton).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.any(Function),
+        {
+          text: 'continue_with',
+          locale: 'vi',
+          shape: 'rectangular',
+          size: 'large',
+          width: 360,
+          theme: 'outline'
+        }
+      );
+
+      mockRenderGoogleButton.mockClear();
+      themeService.setTheme('dark');
+      fixture.detectChanges();
+      expect(mockRenderGoogleButton).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.any(Function),
+        {
+          text: 'continue_with',
+          locale: 'vi',
+          shape: 'rectangular',
+          size: 'large',
+          width: 360,
+          theme: 'filled_black'
+        }
+      );
+    } finally {
+      themeService.setTheme('light');
+    }
+  });
+
+  it('binds labels and persistent 4-rule hint to real PrimeNG password inputs, enables submit on load, and guides invalid submit clicks (F6, F8, F14)', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(el.querySelector('label[for="password"]')).not.toBeNull();
+      expect(el.querySelector('label[for="confirmPassword"]')).not.toBeNull();
+      expect(el.querySelector('p-password#password')).toBeNull();
+      expect(el.querySelector('p-password#confirmPassword')).toBeNull();
+
+      const passwordInput = el.querySelector<HTMLInputElement>('input#password');
+      const confirmInput = el.querySelector<HTMLInputElement>('input#confirmPassword');
+      expect(passwordInput).not.toBeNull();
+      expect(confirmInput).not.toBeNull();
+      expect(passwordInput?.getAttribute('placeholder')).toBe('Nhập mật khẩu của bạn');
+      expect(passwordInput?.getAttribute('aria-describedby')).toBe('password-rules-hint');
+      expect(el.querySelector('#password-rules-hint')?.className).toContain('text-pretty');
+      expect(el.querySelector('#password-rules-hint')?.textContent?.replace(/\s+/g, ' ').trim()).toContain(
+        'Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt'
+      );
+
+      const submitBtn = el.querySelector<HTMLButtonElement>('#register-tabpanel form button[type="submit"]')!;
+      expect(submitBtn.disabled).toBe(false);
+
+      submitBtn.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(mockRegister).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(el.querySelector('input#fullName'));
+      expect(el.querySelector('#fullName-error')?.getAttribute('role')).toBe('alert');
+      expect(el.querySelector('#email-error')?.getAttribute('role')).toBe('alert');
+      expect(el.querySelector('#password-error')?.getAttribute('role')).toBe('alert');
+      expect(el.querySelector('#confirmPassword-error')?.getAttribute('role')).toBe('alert');
+      expect(passwordInput?.getAttribute('aria-invalid')).toBe('true');
+      expect(passwordInput?.getAttribute('aria-describedby')).toBe('password-rules-hint password-error');
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('preserves portal and returnUrl queryParams on canonical /auth/login link and enforces 44px footer touch targets', () => {
+    TestBed.resetTestingModule();
+    const paramMap = convertToParamMap({ portal: 'guest', returnUrl: '/booking/hold' });
+    TestBed.configureTestingModule({
+      imports: [RegisterPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(paramMap), snapshot: { queryParamMap: paramMap } } },
+        { provide: AuthService, useValue: { register: mockRegister, googleLogin: mockGoogleLogin } },
+        { provide: SocialAuthService, useValue: { renderGoogleButton: mockRenderGoogleButton, signInWithGoogle: vi.fn() } },
+        { provide: NotificationService, useValue: mockNotification }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(RegisterPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    const loginLink = el.querySelector<HTMLAnchorElement>('a[href^="/auth/login"]');
+    expect(loginLink).not.toBeNull();
+    expect(loginLink?.getAttribute('href')).toContain('portal=guest');
+    expect(loginLink?.getAttribute('href')).toContain('returnUrl=%2Fbooking%2Fhold');
+    expect(loginLink?.className).toContain('min-h-11');
+
+    const partnerLink = el.querySelector<HTMLAnchorElement>('a[href="/auth/partner-register"]');
+    expect(partnerLink).not.toBeNull();
+    expect(partnerLink?.className).toContain('min-h-11');
+  });
+
+  it('implements full WAI-ARIA roving tabindex and ArrowRight/ArrowLeft/Home/End keyboard focus management on tablist (F11)', () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+
+    try {
+      fixture.detectChanges();
+
+      const emailTab = el.querySelector<HTMLButtonElement>('#register-tab-email')!;
+      const phoneTab = el.querySelector<HTMLButtonElement>('#register-tab-phone')!;
+      const tabPanel = el.querySelector<HTMLElement>('#register-tabpanel')!;
+
+      expect(emailTab.getAttribute('aria-controls')).toBe('register-tabpanel');
+      expect(phoneTab.getAttribute('aria-controls')).toBe('register-tabpanel');
+      expect(emailTab.getAttribute('tabindex')).toBe('0');
+      expect(phoneTab.getAttribute('tabindex')).toBe('-1');
+      expect(tabPanel.getAttribute('role')).toBe('tabpanel');
+      expect(tabPanel.getAttribute('aria-labelledby')).toBe('register-tab-email');
+
+      emailTab.focus();
+      emailTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeTab()).toBe('phone');
+      expect(document.activeElement).toBe(phoneTab);
+      expect(phoneTab.getAttribute('tabindex')).toBe('0');
+      expect(emailTab.getAttribute('tabindex')).toBe('-1');
+      expect(tabPanel.getAttribute('aria-labelledby')).toBe('register-tab-phone');
+
+      phoneTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+
+      expect(fixture.componentInstance.activeTab()).toBe('email');
+      expect(document.activeElement).toBe(emailTab);
+      expect(emailTab.getAttribute('tabindex')).toBe('0');
+      expect(phoneTab.getAttribute('tabindex')).toBe('-1');
+      expect(tabPanel.getAttribute('aria-labelledby')).toBe('register-tab-email');
+
+      emailTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeTab()).toBe('phone');
+      expect(document.activeElement).toBe(phoneTab);
+
+      phoneTab.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeTab()).toBe('email');
+      expect(document.activeElement).toBe(emailTab);
+    } finally {
+      el.remove();
+    }
+  });
+
+  it('hands off mode="register", unified country codes (including MY +60), autoSendOnOpen=true, grouped local phone, and prefilled fullName into PhoneOtpModal (F3, F10, F11, F21)', async () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const cmp = fixture.componentInstance;
+    cmp.setTab('phone');
+    fixture.detectChanges();
+
+    expect(cmp.countryCodes.some((c) => c.code === 'MY' && c.dialCode === '+60')).toBe(true);
+    expect(cmp.countryCodes).toHaveLength(15);
+
+    cmp.phoneFullName = 'Kim Minji';
+    cmp.selectedDialCode = '+82';
+    cmp.rawPhoneNumber = '1012345678';
+    cmp.startPhoneRegistration();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(cmp.showPhoneOtpModal()).toBe(true);
+    expect(cmp.rawPhoneNumber).toBe('10 1234 5678');
+    expect(cmp.formattedPhoneForModal).toBe('+821012345678');
+    expect(mockSendPhoneOtp).toHaveBeenCalledWith('+821012345678', 'recaptcha-phone-modal');
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe(
+      'Xác thực SĐT đăng ký tài khoản'
+    );
+    expect(el.textContent).not.toContain('Đăng nhập qua SMS OTP');
+    // Auto-send lands user directly on 6-digit OTP entry step
+    expect(el.querySelector<HTMLInputElement>('input#phone-otp-code')).not.toBeNull();
+
+    // Clicking "Đổi số điện thoại" returns to phone step with grouped local number & fullName preserved
+    const changePhoneBtn = Array.from(el.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Đổi số điện thoại')
+    );
+    changePhoneBtn?.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const modalPhoneInput = el.querySelector<HTMLInputElement>('input#phone-otp-number');
+    const modalFullNameInput = el.querySelector<HTMLInputElement>('input#phone-otp-fullname');
+    const modalDialSelect = el.querySelector<HTMLSelectElement>('select#phone-otp-dial-code');
+    expect(modalDialSelect?.value).toBe('+82');
+    expect(modalPhoneInput?.value).toBe('10 1234 5678');
+    expect(modalFullNameInput?.value).toBe('Kim Minji');
   });
 });

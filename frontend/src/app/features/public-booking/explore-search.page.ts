@@ -3,34 +3,48 @@ import {
   Component,
   computed,
   DestroyRef,
+  effect,
+  ElementRef,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { A11yModule } from '@angular/cdk/a11y';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { readPublicStay } from '../../core/models/public-stay-context';
-import { resolvePropertyThumbnail } from '../../core/utils/hotel-image.util';
+import {
+  getPropertyMonogram,
+  getRegionalPropertyImagePool,
+  isSystemFallbackImageUrl,
+  normalizeImageForPropertyType,
+  resolvePropertyThumbnail,
+} from '../../core/utils/hotel-image.util';
 import {
   MapMarker,
   OsmTileMapComponent,
   isValidMapCoordinate,
 } from '../../shared/components/google-map-picker/osm-tile-map.component';
 import {
+  InvariantPropertyCardMedia,
+  formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
   formatMapPriceLabel,
+  formatPropertyLocationBadge,
   getEffectiveDistanceMeters,
+  isLiveSeededCatalogPropertySlug,
   isSyntheticLoadTestListing,
+  mergeLiveDestinationCatalog,
   normalizePublicDisplayName,
+  resolveInvariantPropertyCardMedia,
   resolvePropertyCoordinates,
   spreadApproximateCoordinate,
 } from './public-booking-display.util';
-import {
-  buildDefaultDestinationSuggestions,
-  mergeLiveDestinationCatalog,
-} from '../../core/utils/destination-suggestions.util';
+import { buildDefaultDestinationSuggestions } from '../../core/utils/destination-suggestions.util';
 import { BookingFilterBarComponent } from './components/booking-filter-bar/booking-filter-bar.component';
 import {
   AiSmartSearchBarComponent,
@@ -47,16 +61,18 @@ import {
   PublicPropertyDto,
   PublicPropertyFacetsDto,
   RentalType,
+  SuggestedFilterChipBaseDto,
   SuggestedFilterChipDto,
+  TenantBrandDto,
   TouristZoneDto,
   normalizeCanonicalPropertyType,
 } from '../../core/models/public-booking.model';
 import { LocationService } from '../../core/services/location.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
-import { of } from 'rxjs';
+import { of, Subscription } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 import {
-  LoadingSpinnerComponent,
+  BreadcrumbComponent,
   PaginationComponent,
   PhotoGalleryModalComponent,
   VndCurrencyPipe,
@@ -70,6 +86,24 @@ interface TenantBrandFacet {
   branchCount: number;
 }
 
+interface ActiveFilterPill {
+  id: string;
+  label: string;
+  kind: 'propertyType' | 'price' | 'starRating' | 'brand' | 'distance';
+  propertyType?: PropertyType;
+}
+
+export type ExploreSmartChip =
+  | SuggestedFilterChipDto
+  | (SuggestedFilterChipBaseDto & {
+      filterKey: 'locateGps';
+      filterValue: 'gps';
+    })
+  | (SuggestedFilterChipBaseDto & {
+      filterKey: 'propertyType';
+      filterValue: PropertyType;
+    });
+
 @Component({
   selector: 'app-explore-search-page',
   standalone: true,
@@ -77,9 +111,10 @@ interface TenantBrandFacet {
     CommonModule,
     FormsModule,
     RouterLink,
+    A11yModule,
     BookingFilterBarComponent,
     AiSmartSearchBarComponent,
-    LoadingSpinnerComponent,
+    BreadcrumbComponent,
     PaginationComponent,
     PhotoGalleryModalComponent,
     VndCurrencyPipe,
@@ -88,63 +123,122 @@ interface TenantBrandFacet {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] font-sans pb-20">
-      <!-- 1. TOP HEADER & SEARCH BAR BANNER -->
-      <div class="bg-[var(--surface-card)] text-[var(--text-primary)] py-3 sm:py-5 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-subtle)]">
-        <div class="max-w-7xl mx-auto space-y-2 sm:space-y-3">
-          <!-- Breadcrumb -->
-          <nav class="flex items-center gap-2 text-xs text-[var(--text-muted)]" aria-label="Đường dẫn">
-            <a routerLink="/booking" class="hover:text-[var(--brand-primary)] transition-colors">Trang chủ</a>
-            <span aria-hidden="true">/</span>
-            <span class="text-[var(--brand-primary)] font-semibold">Tìm kiếm &amp; Lọc Chỗ Nghỉ</span>
-          </nav>
+      <!-- 1. TOP HEADER & SEARCH BAR BANNER (3-bar compressed chrome F2, F3, F21) -->
+      <div class="bg-[var(--surface-card)] text-[var(--text-primary)] py-1.5 sm:py-2.5 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-subtle)]">
+        <div class="max-w-7xl mx-auto space-y-1 sm:space-y-1.5">
+          <app-breadcrumb
+            [customItems]="exploreBreadcrumbItems"
+            [showBackButton]="false"
+          />
 
-          <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
-            <div>
-              <h1 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+          <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
+            <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 flex-1">
+              <h1 class="w-full sm:w-auto font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                 {{ pageTitle() }}
               </h1>
-              <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-0.5">
-                Tìm thấy <span class="tabular-nums font-semibold text-[var(--text-primary)]">{{ totalResultCount() }}</span> cơ sở lưu trú phù hợp với tiêu chí của bạn
+              <p class="hidden sm:block text-xs text-[var(--text-secondary)] shrink-0">
+                @if (isLoading()) {
+                  <span data-testid="header-loading-count">Đang tìm chỗ nghỉ phù hợp…</span>
+                } @else {
+                  <span class="tabular-nums font-semibold text-[var(--text-primary)]">{{ totalResultCount() }}</span> cơ sở lưu trú phù hợp
+                }
               </p>
             </div>
-            <a
-              routerLink="/booking"
-              class="hidden sm:inline-flex min-h-11 items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] text-xs font-semibold border border-[var(--border-subtle)] transition-colors"
+            <button
+              type="button"
+              data-testid="ai-search-toggle-btn"
+              [attr.aria-expanded]="aiSearchOpen() || !!aiFilterError()"
+              aria-controls="ai-smart-search-panel"
+              (click)="aiSearchOpen.set(!aiSearchOpen())"
+              class="hidden sm:inline-flex min-h-11 items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              [class.bg-[var(--brand-primary)]]="aiSearchOpen() || !!aiFilterError()"
+              [class.text-[var(--brand-primary-fg)]]="aiSearchOpen() || !!aiFilterError()"
+              [class.border-[var(--brand-primary)]]="aiSearchOpen() || !!aiFilterError()"
+              [class.bg-[var(--surface-subtle)]]="!aiSearchOpen() && !aiFilterError()"
+              [class.text-[var(--text-secondary)]]="!aiSearchOpen() && !aiFilterError()"
+              [class.border-[var(--border-subtle)]]="!aiSearchOpen() && !aiFilterError()"
+              [class.hover:border-[var(--brand-primary)]]="!aiSearchOpen() && !aiFilterError()"
+              [class.hover:text-[var(--brand-primary)]]="!aiSearchOpen() && !aiFilterError()"
             >
-              <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-              <span>Về Trang Chủ</span>
-            </a>
+              <i class="pi pi-sparkles text-xs" aria-hidden="true"></i>
+              <span>Tìm bằng AI</span>
+            </button>
           </div>
 
-          <!-- Component Thanh Tìm Kiếm -->
-          <div>
+          <!-- Mobile full-width 2-line search summary bar (< lg) -->
+          <button
+            type="button"
+            data-testid="mobile-search-summary-btn"
+            [attr.aria-expanded]="mobileSearchExpanded()"
+            (click)="mobileSearchExpanded.set(!mobileSearchExpanded())"
+            class="lg:hidden w-full min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] flex flex-col gap-1 text-left text-xs cursor-pointer transition-colors"
+          >
+            <span class="w-full flex items-center justify-between gap-2 min-w-0">
+              <span class="flex items-center gap-1.5 min-w-0 flex-1">
+                <i class="pi pi-search text-[var(--brand-primary)] shrink-0 text-xs" aria-hidden="true"></i>
+                <span class="font-semibold text-[var(--text-primary)] truncate">{{ mobileSummaryDestination() }}</span>
+              </span>
+              <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-50)] font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                @if (mobileSearchExpanded()) {
+                  Thu gọn
+                } @else {
+                  Tìm / Đổi lịch
+                }
+              </span>
+            </span>
+            <span
+              data-testid="mobile-search-summary-meta"
+              class="w-full text-xs text-[var(--text-secondary)] tabular-nums truncate pl-5"
+            >
+              {{ mobileSummarySecondLine() }}
+            </span>
+          </button>
+
+          <!-- Component Thanh Tìm Kiếm (collapsible on < lg) -->
+          <div
+            data-testid="explore-search-controls-wrapper"
+            [class.max-lg:hidden]="!mobileSearchExpanded()"
+          >
             <app-booking-filter-bar
               [initialFilter]="searchFilter()"
               [suggestions]="destinationSuggestions()"
               (filterChange)="onFilterBarChange($event)"
             />
+            <div class="sm:hidden pt-1.5 flex justify-end">
+              <button
+                type="button"
+                data-testid="drawer-ai-search-toggle-btn"
+                [attr.aria-expanded]="aiSearchOpen() || !!aiFilterError()"
+                aria-controls="ai-smart-search-panel"
+                (click)="aiSearchOpen.set(!aiSearchOpen())"
+                class="sm:hidden min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap"
+                [class.bg-[var(--brand-primary)]]="aiSearchOpen() || !!aiFilterError()"
+                [class.text-[var(--brand-primary-fg)]]="aiSearchOpen() || !!aiFilterError()"
+                [class.border-[var(--brand-primary)]]="aiSearchOpen() || !!aiFilterError()"
+                [class.bg-[var(--surface-subtle)]]="!aiSearchOpen() && !aiFilterError()"
+                [class.text-[var(--text-primary)]]="!aiSearchOpen() && !aiFilterError()"
+                [class.border-[var(--border-subtle)]]="!aiSearchOpen() && !aiFilterError()"
+              >
+                <i
+                  class="pi pi-sparkles text-xs shrink-0"
+                  [class.text-[var(--brand-primary-fg)]]="aiSearchOpen() || !!aiFilterError()"
+                  [class.text-[var(--brand-primary)]]="!aiSearchOpen() && !aiFilterError()"
+                  aria-hidden="true"
+                ></i>
+                <span>Tìm bằng AI</span>
+              </button>
+            </div>
           </div>
 
-          <details
-            [open]="!!aiFilterError()"
-            data-testid="ai-search-disclosure"
-            class="group rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-4"
-          >
-            <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)]">
-              <span class="inline-flex items-center gap-2">
-                <i class="pi pi-sparkles text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>Tìm nhanh bằng câu tiếng Việt với Trợ lý AI</span>
-              </span>
-              <i class="pi pi-chevron-down text-xs transition-transform group-open:rotate-180" aria-hidden="true"></i>
-            </summary>
-            <div class="pb-3 pt-1">
+          @if (aiSearchOpen() || aiFilterError()) {
+            <div id="ai-smart-search-panel" data-testid="ai-search-panel" class="pt-1">
               <app-ai-smart-search-bar
                 [userLatitude]="searchFilter().userLatitude ?? null"
                 [userLongitude]="searchFilter().userLongitude ?? null"
                 (filtersApply)="onAiFiltersApply($event)"
               />
             </div>
-          </details>
+          }
           @if (aiFilterError(); as message) {
             <p role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ message }}</p>
           }
@@ -152,54 +246,14 @@ interface TenantBrandFacet {
       </div>
 
       <!-- 2. MAIN 2-COLUMN SEARCH LAYOUT -->
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4">
-        <!-- SMART AI FILTER CHIPS ROW -->
-        @if (smartFilterChips().length > 0) {
-          <div
-            class="mb-4 bg-[var(--surface-card)] px-3.5 py-2 rounded-2xl border border-[var(--border-subtle)] shadow-2xs flex items-center gap-2 overflow-x-auto"
-            aria-label="Gợi ý bộ lọc thông minh AI"
-          >
-            <div class="flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] shrink-0 mr-1">
-              <i class="pi pi-sparkles text-[var(--brand-primary)]" aria-hidden="true"></i>
-              <span>Gợi ý nhanh:</span>
-            </div>
-            <div class="flex items-center gap-2 flex-nowrap">
-              @for (chip of smartFilterChips(); track chip.id) {
-                <button
-                  type="button"
-                  (click)="onSmartChipClick(chip)"
-                  class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap"
-                  [class.bg-[var(--brand-primary)]]="isChipActive(chip)"
-                  [class.text-[var(--brand-primary-fg)]]="isChipActive(chip)"
-                  [class.border-[var(--brand-primary)]]="isChipActive(chip)"
-                  [class.bg-[var(--surface-subtle)]]="!isChipActive(chip)"
-                  [class.text-[var(--text-secondary)]]="!isChipActive(chip)"
-                  [class.border-[var(--border-subtle)]]="!isChipActive(chip)"
-                  [class.hover:bg-[var(--border-subtle)]]="!isChipActive(chip)"
-                >
-                  <span>{{ chip.label }}</span>
-                  @if (chip.count && !hasPartialFacetCounts()) {
-                    <span
-                      class="text-xs px-1.5 py-0.5 rounded-full tabular-nums"
-                      [ngClass]="isChipActive(chip)
-                        ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]'
-                        : 'bg-[var(--border-subtle)] text-[var(--text-secondary)]'"
-                    >
-                      {{ chip.count }}
-                    </span>
-                  }
-                </button>
-              }
-            </div>
-          </div>
-        }
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-1 sm:pt-2">
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-start">
           @if (mobileFiltersOpen()) {
             <div
               data-testid="mobile-filters-backdrop"
-              (click)="mobileFiltersOpen.set(false)"
-              class="lg:hidden fixed inset-0 z-40 bg-slate-950/50 backdrop-blur-[1px]"
+              (click)="closeMobileFilters()"
+              class="lg:hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-[1px]"
               aria-hidden="true"
             ></div>
           }
@@ -208,11 +262,17 @@ interface TenantBrandFacet {
           <aside
             id="explore-filters-panel"
             [class.hidden]="!mobileFiltersOpen()"
-            (keydown.escape)="mobileFiltersOpen.set(false)"
-            class="lg:block lg:col-span-3 min-w-0 bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] p-5 space-y-5 lg:sticky lg:top-6 shadow-2xs max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:max-h-[82dvh] max-lg:overflow-y-auto max-lg:rounded-t-3xl max-lg:rounded-b-none max-lg:shadow-2xl"
+            [attr.role]="mobileFiltersOpen() ? 'dialog' : null"
+            [attr.aria-modal]="mobileFiltersOpen() ? 'true' : null"
+            [attr.aria-labelledby]="mobileFiltersOpen() ? 'explore-filters-heading' : null"
+            cdkTrapFocus
+            [cdkTrapFocus]="mobileFiltersOpen()"
+            [cdkTrapFocusAutoCapture]="mobileFiltersOpen()"
+            (keydown.escape)="closeMobileFilters()"
+            class="lg:block lg:col-span-3 min-w-0 bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] p-5 max-lg:pb-2 space-y-5 lg:sticky lg:top-6 shadow-2xs max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:z-50 max-lg:max-h-[82dvh] max-lg:overflow-y-auto max-lg:rounded-t-3xl max-lg:rounded-b-none max-lg:shadow-2xl"
           >
             <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 gap-2">
-              <h2 class="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
+              <h2 id="explore-filters-heading" class="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
                 <i class="pi pi-sliders-h text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <span>Bộ lọc chuyên sâu</span>
               </h2>
@@ -226,7 +286,7 @@ interface TenantBrandFacet {
                 </button>
                 <button
                   type="button"
-                  (click)="mobileFiltersOpen.set(false)"
+                  (click)="closeMobileFilters()"
                   aria-label="Đóng bộ lọc"
                   class="lg:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                 >
@@ -235,194 +295,303 @@ interface TenantBrandFacet {
               </div>
             </div>
 
-            <!-- 1. Chuỗi Thương hiệu (Parent Tenant) -->
-            @if (tenantBrandFacets().length > 0) {
+            @if (smartFilterChips().length > 0) {
+              <div class="sm:hidden" data-testid="mobile-drawer-quick-presets">
+                <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                  Gợi ý nhanh
+                </h3>
+                <div class="flex flex-wrap gap-1.5">
+                  @for (chip of smartFilterChips(); track chip.id) {
+                    <button
+                      type="button"
+                      (click)="onSmartChipClick(chip)"
+                      class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold transition-all cursor-pointer border"
+                      [class.bg-[var(--brand-primary)]]="isChipActive(chip)"
+                      [class.text-[var(--brand-primary-fg)]]="isChipActive(chip)"
+                      [class.border-[var(--brand-primary)]]="isChipActive(chip)"
+                      [class.bg-[var(--surface-subtle)]]="!isChipActive(chip)"
+                      [class.text-[var(--text-secondary)]]="!isChipActive(chip)"
+                      [class.border-[var(--border-subtle)]]="!isChipActive(chip)"
+                    >
+                      <span>{{ chip.label }}</span>
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+
+            <!-- 1. Loại hình Chỗ nghỉ (core) -->
+            @if (visiblePropertyTypes().length > 0) {
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                  Chuỗi thương hiệu
+                  Loại hình lưu trú
                 </h3>
-                <div class="space-y-1 max-h-52 overflow-y-auto pr-1">
+                <div class="space-y-1">
+                  @for (type of displayedPropertyTypes(); track type.value) {
+                    <label
+                      [for]="'property-type-' + type.value"
+                      class="min-h-11 px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                      [class.bg-[var(--brand-primary-50)]]="isPropertyTypeSelected(type.value)"
+                      [class.text-[var(--brand-primary)]]="isPropertyTypeSelected(type.value)"
+                      [class.font-semibold]="isPropertyTypeSelected(type.value)"
+                      [class.text-[var(--text-secondary)]]="!isPropertyTypeSelected(type.value)"
+                      [class.font-medium]="!isPropertyTypeSelected(type.value)"
+                      [class.hover:bg-[var(--surface-subtle)]]="!isPropertyTypeSelected(type.value)"
+                      data-testid="sidebar-property-type"
+                    >
+                      <span class="flex items-center gap-2 min-w-0">
+                        <input
+                          [id]="'property-type-' + type.value"
+                          [name]="'propertyType-' + type.value"
+                          type="checkbox"
+                          [checked]="isPropertyTypeSelected(type.value)"
+                          (change)="togglePropertyType(type.value)"
+                          class="w-[18px] h-[18px] rounded accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
+                        />
+                        <span>{{ type.label }}</span>
+                      </span>
+                      @if (type.count > 0 && !hasPartialFacetCounts()) {
+                        <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ type.count }}</span>
+                      }
+                    </label>
+                  }
+                </div>
+                @if (visiblePropertyTypes().length > 4) {
+                  <button
+                    type="button"
+                    data-testid="toggle-all-property-types-btn"
+                    (click)="showAllPropertyTypes.set(!showAllPropertyTypes())"
+                    class="mt-1 min-h-11 px-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                  >
+                    <span>
+                      {{ showAllPropertyTypes() ? 'Thu gọn loại hình' : 'Xem thêm loại hình' }}
+                    </span>
+                    <i class="pi text-xs" [ngClass]="showAllPropertyTypes() ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
+                  </button>
+                }
+              </div>
+            }
+
+            <!-- 2. Khoảng giá dự kiến (core) -->
+            <div data-testid="sidebar-budget-group">
+              <h3 id="sidebar-budget-heading" class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
+                Ngân sách dự kiến
+              </h3>
+              <div role="radiogroup" aria-labelledby="sidebar-budget-heading" class="space-y-1">
+                @for (range of budgetPresets; track range.key) {
+                  <label
+                    [for]="'budget-range-' + range.key"
+                    class="min-h-11 px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                    [class.bg-[var(--brand-primary-50)]]="isBudgetPresetActive(range)"
+                    [class.text-[var(--brand-primary)]]="isBudgetPresetActive(range)"
+                    [class.font-semibold]="isBudgetPresetActive(range)"
+                    [class.text-[var(--text-secondary)]]="!isBudgetPresetActive(range)"
+                    [class.font-medium]="!isBudgetPresetActive(range)"
+                    [class.hover:bg-[var(--surface-subtle)]]="!isBudgetPresetActive(range)"
+                  >
+                    <span class="flex items-center gap-2 min-w-0">
+                      <input
+                        [id]="'budget-range-' + range.key"
+                        type="radio"
+                        role="radio"
+                        name="budgetPreset"
+                        [attr.aria-checked]="isBudgetPresetActive(range)"
+                        [checked]="isBudgetPresetActive(range)"
+                        (change)="applyPriceRange(range.key, range.min, range.max)"
+                        class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
+                      />
+                      <span>{{ range.label }}</span>
+                    </span>
+                    @if (isBudgetPresetActive(range)) {
+                      <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
+                    }
+                  </label>
+                }
+              </div>
+            </div>
+
+            <!-- 3. Hạng sao (secondary progressive disclosure) -->
+            <details
+              data-testid="sidebar-star-rating-group"
+              [attr.open]="selectedMinStar() !== null ? '' : null"
+              class="group border-t border-[var(--border-subtle)] pt-3"
+            >
+              <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
+                <span>Hạng sao</span>
+                <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
+                  @if (selectedMinStar() !== null) {
+                    <span>{{ selectedMinStar() === 5 ? '5 sao' : 'Từ ' + selectedMinStar() + ' sao' }}</span>
+                  }
+                  <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
+                </span>
+              </summary>
+              <div role="radiogroup" aria-label="Hạng sao" class="mt-2 space-y-1">
+                @for (opt of starRatingOptions; track opt.label) {
+                  <label
+                    [for]="'star-rating-' + (opt.value ?? 'all')"
+                    class="min-h-11 px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                    [class.bg-[var(--brand-primary-50)]]="minStarRating() === opt.value"
+                    [class.text-[var(--brand-primary)]]="minStarRating() === opt.value"
+                    [class.font-semibold]="minStarRating() === opt.value"
+                    [class.text-[var(--text-secondary)]]="minStarRating() !== opt.value"
+                    [class.font-medium]="minStarRating() !== opt.value"
+                    [class.hover:bg-[var(--surface-subtle)]]="minStarRating() !== opt.value"
+                  >
+                    <span class="flex items-center gap-2 min-w-0">
+                      <input
+                        [id]="'star-rating-' + (opt.value ?? 'all')"
+                        type="radio"
+                        role="radio"
+                        name="minStarRating"
+                        [attr.aria-checked]="minStarRating() === opt.value"
+                        [checked]="minStarRating() === opt.value"
+                        (change)="selectMinStarRating(opt.value)"
+                        class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
+                      />
+                      <span>{{ opt.label }}</span>
+                    </span>
+                    @if (minStarRating() === opt.value) {
+                      <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
+                    }
+                  </label>
+                }
+              </div>
+            </details>
+
+            <!-- 4. Chuỗi Thương hiệu (secondary progressive disclosure) -->
+            @if (tenantBrandFacets().length > 0 || isAnyTenantBrandSelected()) {
+              <details
+                data-testid="sidebar-brands-disclosure"
+                [attr.open]="hasActiveBrandOrGps() ? '' : null"
+                class="group border-t border-[var(--border-subtle)] pt-3"
+              >
+                <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
+                  <span>Chuỗi thương hiệu</span>
+                  <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
+                    @if (isAnyTenantBrandSelected()) {
+                      <span>Đang lọc</span>
+                    }
+                    <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
+                  </span>
+                </summary>
+                <div class="mt-2 space-y-1">
                   <label
                     for="tenant-brand-all"
-                    class="min-h-11 px-2 rounded-lg flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                    class="min-h-11 px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                    [class.bg-[var(--brand-primary-50)]]="!isAnyTenantBrandSelected()"
+                    [class.text-[var(--brand-primary)]]="!isAnyTenantBrandSelected()"
+                    [class.font-semibold]="!isAnyTenantBrandSelected()"
+                    [class.text-[var(--text-secondary)]]="isAnyTenantBrandSelected()"
+                    [class.font-medium]="isAnyTenantBrandSelected()"
+                    [class.hover:bg-[var(--surface-subtle)]]="isAnyTenantBrandSelected()"
                   >
                     <span class="flex items-center gap-2 min-w-0">
                       <input
                         id="tenant-brand-all"
                         type="radio"
                         name="tenantBrand"
-                        [checked]="selectedTenantId() === null"
+                        [checked]="!isAnyTenantBrandSelected()"
                         (change)="selectTenantBrand(null)"
-                        class="accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0"
+                        class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                       />
                       <span>Tất cả chuỗi</span>
                     </span>
-                    @if (!hasPartialFacetCounts()) {
-                      <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ allBrandsFacetCount() }}</span>
-                    }
+                    <span class="flex items-center gap-1.5 shrink-0">
+                      @if (!hasPartialFacetCounts()) {
+                        <span class="text-[var(--text-muted)] font-semibold tabular-nums">{{ allBrandsFacetCount() }}</span>
+                      }
+                      @if (!isAnyTenantBrandSelected()) {
+                        <i class="pi pi-check text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                      }
+                    </span>
                   </label>
-                  @for (tenant of tenantBrandFacets(); track tenant.tenantId) {
+                  @for (tenant of visibleTenantBrandFacets(); track tenant.tenantId || tenant.tenantSlug || $index) {
                     <label
                       [for]="'tenant-brand-' + $index"
-                      class="min-h-11 px-2 rounded-lg flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
+                      class="min-h-11 px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                      [class.bg-[var(--brand-primary-50)]]="isTenantBrandSelected(tenant)"
+                      [class.text-[var(--brand-primary)]]="isTenantBrandSelected(tenant)"
+                      [class.font-semibold]="isTenantBrandSelected(tenant)"
+                      [class.text-[var(--text-secondary)]]="!isTenantBrandSelected(tenant)"
+                      [class.font-medium]="!isTenantBrandSelected(tenant)"
+                      [class.hover:bg-[var(--surface-subtle)]]="!isTenantBrandSelected(tenant)"
                     >
                       <span class="flex items-center gap-2 min-w-0">
                         <input
                           [id]="'tenant-brand-' + $index"
                           type="radio"
                           name="tenantBrand"
-                          [checked]="selectedTenantId() === tenant.tenantId"
-                          (change)="selectTenantBrand(tenant.tenantId)"
-                          class="accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0"
+                          [checked]="isTenantBrandSelected(tenant)"
+                          (change)="selectTenantBrand(tenant.tenantId || null, tenant.tenantSlug ?? null)"
+                          class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                         />
                         <span class="truncate">{{ tenant.tenantBrandName }}</span>
                       </span>
-                      @if (!hasPartialFacetCounts()) {
-                        <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ tenant.branchCount }}</span>
-                      }
+                      <span class="flex items-center gap-1.5 shrink-0">
+                        @if (!hasPartialFacetCounts() && (serverFacets() !== null || tenant.branchCount > 0)) {
+                          <span class="text-[var(--text-muted)] font-semibold tabular-nums">{{ tenant.branchCount }}</span>
+                        }
+                        @if (isTenantBrandSelected(tenant)) {
+                          <i class="pi pi-check text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                        }
+                      </span>
                     </label>
                   }
                 </div>
-              </div>
+                @if (tenantBrandFacets().length > 3) {
+                  <button
+                    type="button"
+                    data-testid="toggle-all-brands-btn"
+                    (click)="showAllBrands.set(!showAllBrands())"
+                    class="mt-1 min-h-11 px-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
+                  >
+                    <span>
+                      {{ showAllBrands() ? 'Thu gọn danh sách chuỗi' : 'Xem thêm ' + (tenantBrandFacets().length - 3) + ' chuỗi' }}
+                    </span>
+                    <i class="pi text-xs" [ngClass]="showAllBrands() ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
+                  </button>
+                }
+              </details>
             }
 
-            <!-- 2. Loại hình Chỗ nghỉ -->
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Loại hình lưu trú
-              </h3>
-              <div class="space-y-1">
-                @for (type of visiblePropertyTypes(); track type.value) {
-                  <label
-                    [for]="'property-type-' + type.value"
-                    class="min-h-11 px-2 rounded-lg flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors"
-                    data-testid="sidebar-property-type"
-                  >
-                    <span class="flex items-center gap-2 min-w-0">
-                      <input
-                        [id]="'property-type-' + type.value"
-                        [name]="'propertyType-' + type.value"
-                        type="checkbox"
-                        [checked]="isPropertyTypeSelected(type.value)"
-                        (change)="togglePropertyType(type.value)"
-                        class="rounded accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0"
-                      />
-                      <span>{{ type.label }}</span>
-                    </span>
-                    @if (type.count > 0 && !hasPartialFacetCounts()) {
-                      <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ type.count }}</span>
-                    }
-                  </label>
-                }
-              </div>
-            </div>
-
-            <!-- 3. Khoảng giá dự kiến -->
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Ngân sách dự kiến
-              </h3>
-              <div class="space-y-1">
-                @for (range of priceRangeOptions; track range.key) {
+            <!-- 5. Khoảng cách (secondary progressive disclosure, all 4 radius options directly visible) -->
+            <details
+              data-testid="sidebar-distance-disclosure"
+              [attr.open]="hasActiveBrandOrGps() ? '' : null"
+              class="group border-t border-[var(--border-subtle)] pt-3"
+            >
+              <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
+                <span>Khoảng cách</span>
+                <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
+                  @if (maxDistanceMeters() !== null) {
+                    <span>{{ formatRadiusLabel(maxDistanceMeters()!) }}</span>
+                  } @else if (hasActiveGps()) {
+                    <span>GPS bật</span>
+                  }
+                  <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
+                </span>
+              </summary>
+              <div class="mt-2 space-y-1">
+                @for (opt of distanceOptions; track opt.label) {
                   <button
                     type="button"
-                    (click)="applyPriceRange(range.key, range.min, range.max)"
-                    class="min-h-11 w-full text-left px-3 py-2 rounded-xl text-xs font-medium transition-colors cursor-pointer flex items-center justify-between"
-                    [class.bg-[var(--surface-subtle)]]="selectedPriceRangeKey() === range.key"
-                    [class.text-[var(--brand-primary)]]="selectedPriceRangeKey() === range.key"
-                    [class.font-bold]="selectedPriceRangeKey() === range.key"
-                    [class.text-[var(--text-secondary)]]="selectedPriceRangeKey() !== range.key"
-                    [class.hover:bg-[var(--surface-subtle)]]="selectedPriceRangeKey() !== range.key"
+                    (click)="setMaxDistance(opt.value)"
+                    [attr.aria-pressed]="maxDistanceMeters() === opt.value"
+                    class="min-h-11 w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 transition-colors cursor-pointer text-xs"
+                    [class.bg-[var(--brand-primary-50)]]="maxDistanceMeters() === opt.value"
+                    [class.text-[var(--brand-primary)]]="maxDistanceMeters() === opt.value"
+                    [class.font-semibold]="maxDistanceMeters() === opt.value"
+                    [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== opt.value"
+                    [class.font-medium]="maxDistanceMeters() !== opt.value"
+                    [class.hover:bg-[var(--surface-subtle)]]="maxDistanceMeters() !== opt.value"
                   >
-                    <span>{{ range.label }}</span>
-                    @if (selectedPriceRangeKey() === range.key) {
-                      <i class="pi pi-check text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                    <span>{{ opt.label }}</span>
+                    @if (maxDistanceMeters() === opt.value) {
+                      <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
                     }
                   </button>
                 }
               </div>
-            </div>
-
-            <!-- 4. Khoảng cách tới Địa danh / GPS -->
-            <div>
-              <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Bán kính vị trí
-              </h3>
-              <div class="grid grid-cols-3 gap-1.5">
-                <button
-                  type="button"
-                  (click)="setMaxDistance(null)"
-                  class="min-h-11 px-2 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center text-center transition-all cursor-pointer"
-                  [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === null"
-                  [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === null"
-                  [class.border-[var(--brand-primary)]]="maxDistanceMeters() === null"
-                  [class.border-[var(--border-subtle)]]="maxDistanceMeters() !== null"
-                  [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== null"
-                >
-                  Tất cả
-                </button>
-                <button
-                  type="button"
-                  (click)="setMaxDistance(1000)"
-                  class="min-h-11 px-2 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center text-center transition-all cursor-pointer"
-                  [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === 1000"
-                  [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === 1000"
-                  [class.border-[var(--brand-primary)]]="maxDistanceMeters() === 1000"
-                  [class.border-[var(--border-subtle)]]="maxDistanceMeters() !== 1000"
-                  [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== 1000"
-                >
-                  &lt; 1 km
-                </button>
-                <button
-                  type="button"
-                  (click)="setMaxDistance(3000)"
-                  class="min-h-11 px-2 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center text-center transition-all cursor-pointer"
-                  [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === 3000"
-                  [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === 3000"
-                  [class.border-[var(--brand-primary)]]="maxDistanceMeters() === 3000"
-                  [class.border-[var(--border-subtle)]]="maxDistanceMeters() !== 3000"
-                  [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== 3000"
-                >
-                  &lt; 3 km
-                </button>
-              </div>
-              <details
-                class="mt-2 group border-t border-[var(--border-subtle)] pt-1"
-                [open]="maxDistanceMeters() === 5000 || maxDistanceMeters() === 10000"
-              >
-                <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--brand-primary)]">
-                  <span>Bán kính mở rộng (&lt; 5 km, &lt; 10 km)</span>
-                  <i class="pi pi-chevron-down text-xs transition-transform group-open:rotate-180" aria-hidden="true"></i>
-                </summary>
-                <div class="grid grid-cols-2 gap-2 pb-2.5 pt-1">
-                  <button
-                    type="button"
-                    (click)="setMaxDistance(5000)"
-                    class="min-h-11 px-2.5 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center text-center transition-all cursor-pointer"
-                    [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === 5000"
-                    [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === 5000"
-                    [class.border-[var(--brand-primary)]]="maxDistanceMeters() === 5000"
-                    [class.bg-[var(--surface-card)]]="maxDistanceMeters() !== 5000"
-                    [class.border-[var(--border-subtle)]]="maxDistanceMeters() !== 5000"
-                    [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== 5000"
-                  >
-                    &lt; 5 km
-                  </button>
-                  <button
-                    type="button"
-                    (click)="setMaxDistance(10000)"
-                    class="min-h-11 px-2.5 py-2 rounded-lg border text-xs font-medium inline-flex items-center justify-center text-center transition-all cursor-pointer"
-                    [class.bg-[var(--brand-primary)]]="maxDistanceMeters() === 10000"
-                    [class.text-[var(--brand-primary-fg)]]="maxDistanceMeters() === 10000"
-                    [class.border-[var(--brand-primary)]]="maxDistanceMeters() === 10000"
-                    [class.bg-[var(--surface-card)]]="maxDistanceMeters() !== 10000"
-                    [class.border-[var(--border-subtle)]]="maxDistanceMeters() !== 10000"
-                    [class.text-[var(--text-secondary)]]="maxDistanceMeters() !== 10000"
-                  >
-                    &lt; 10 km
-                  </button>
-                </div>
-              </details>
               <p class="mt-2 text-xs text-[var(--text-muted)]" data-testid="radius-basis-hint">
                 {{ radiusBasisHint() }}
               </p>
@@ -446,13 +615,13 @@ interface TenantBrandFacet {
                   {{ mapGeoError() }}
                 </p>
               }
-            </div>
+            </details>
 
-            <div class="lg:hidden pt-3 border-t border-[var(--border-subtle)]">
+            <div class="lg:hidden sticky bottom-0 z-10 bg-[var(--surface-card)] pt-3 pb-2 border-t border-[var(--border-subtle)]">
               <button
                 type="button"
                 data-testid="mobile-filters-apply-btn"
-                (click)="mobileFiltersOpen.set(false)"
+                (click)="closeMobileFilters()"
                 class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer transition-colors"
               >
                 Xem {{ totalResultCount() }} kết quả
@@ -461,7 +630,8 @@ interface TenantBrandFacet {
           </aside>
 
           <!-- CỘT PHẢI: KẾT QUẢ TÌM KIẾM & DANH SÁCH KHÁCH SẠN (9 CỘT) -->
-          <main class="lg:col-span-9 min-w-0 space-y-4">
+          <main class="lg:col-span-9 min-w-0 space-y-1.5 sm:space-y-2.5">
+            <h2 class="sr-only">Danh sách chỗ nghỉ phù hợp</h2>
             @if (promoCode(); as activePromo) {
               <div
                 data-testid="active-promo-banner"
@@ -502,9 +672,21 @@ interface TenantBrandFacet {
                     <i class="pi pi-compass text-sm" aria-hidden="true"></i>
                   </span>
                   <div class="min-w-0 space-y-0.5">
-                    <p class="text-xs font-bold text-[var(--text-primary)] truncate">
-                      {{ activeGeoLabel() || 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn' }}
-                    </p>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <p class="text-xs font-bold text-[var(--text-primary)] truncate">
+                        {{ activeGeoLabel() || 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn' }}
+                      </p>
+                      <button
+                        type="button"
+                        data-testid="gps-relocate-btn"
+                        (click)="locateNearbyOnMap()"
+                        [disabled]="isMapLocating()"
+                        class="min-h-11 px-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer disabled:opacity-50"
+                      >
+                        <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-spin pi-compass' : 'pi-refresh'" aria-hidden="true"></i>
+                        <span>{{ isMapLocating() ? 'Đang định vị...' : 'Định vị lại' }}</span>
+                      </button>
+                    </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
                       <span>Khoảng cách đo theo đường chim bay · ưu tiên gần nhất</span>
                       @if (gpsAccuracyMeters() !== null) {
@@ -528,13 +710,11 @@ interface TenantBrandFacet {
                     </div>
                   </div>
                 </div>
-                <div class="flex flex-wrap items-center gap-1.5">
+                <div data-testid="gps-banner-controls" class="flex flex-wrap items-center gap-1.5">
                   @for (distOpt of [
                     { label: '< 1km', value: 1000 },
                     { label: '< 3km', value: 3000 },
-                    { label: '< 5km', value: 5000 },
-                    { label: '< 10km', value: 10000 },
-                    { label: 'Tất cả', value: null }
+                    { label: '< 5km', value: 5000 }
                   ]; track distOpt.label) {
                     <button
                       type="button"
@@ -552,31 +732,31 @@ interface TenantBrandFacet {
                   }
                   <button
                     type="button"
-                    (click)="locateNearbyOnMap()"
-                    [disabled]="isMapLocating()"
-                    class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--brand-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer disabled:opacity-50"
-                  >
-                    {{ isMapLocating() ? 'Đang định vị...' : 'Định vị lại' }}
-                  </button>
-                  <button
-                    type="button"
                     (click)="clearGpsLocation()"
                     class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--status-danger-bg)] hover:opacity-90 text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] transition-colors cursor-pointer"
                   >
-                    Tắt định vị GPS
+                    Tắt GPS
                   </button>
                 </div>
               </div>
             }
 
-            <!-- THANH ĐIỀU HƯỚNG KẾT QUẢ & SẮP XẾP -->
+            <!-- THANH ĐIỀU HƯỚNG KẾT QUẢ, GỢI Ý NHANH & SẮP XẾP -->
             <div
-              class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 shadow-2xs"
+              data-testid="explore-results-toolbar"
+              class="py-2.5 sm:py-3 border-b border-[var(--border-subtle)]"
             >
-              <div class="flex flex-wrap items-center gap-3">
-                <div class="flex flex-wrap items-center gap-2">
-                  @if (hasStrictRadiusFilter()) {
-                    <span class="text-sm font-bold text-[var(--text-primary)] tabular-nums" data-testid="strict-radius-count">
+              <div
+                data-testid="explore-toolbar-actions"
+                class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3"
+              >
+                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                  @if (isLoading()) {
+                    <span class="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap" data-testid="toolbar-loading-count">
+                      Đang tìm chỗ nghỉ phù hợp…
+                    </span>
+                  } @else if (hasStrictRadiusFilter()) {
+                    <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums" data-testid="strict-radius-count">
                       {{ directFilteredProperties().length }} cơ sở lưu trú trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
                     </span>
                     @if (!hasActiveGps() && !searchFilter().landmarkSlug) {
@@ -588,7 +768,7 @@ interface TenantBrandFacet {
                         <button
                           type="button"
                           (click)="locateNearbyOnMap()"
-                          class="font-bold underline hover:opacity-80 cursor-pointer"
+                          class="min-h-11 inline-flex items-center px-2 font-bold underline hover:opacity-80 cursor-pointer"
                         >
                           Bật GPS của tôi
                         </button>
@@ -600,25 +780,26 @@ interface TenantBrandFacet {
                       </span>
                     }
                   } @else {
-                    <span class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                      {{ totalResultCount() }} cơ sở lưu trú
+                    <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                      Tìm thấy {{ totalResultCount() }} chỗ nghỉ
                     </span>
                   }
-                  <span class="hidden sm:inline text-xs text-[var(--text-muted)]" aria-hidden="true">|</span>
-                  <span class="text-xs text-[var(--text-muted)]">
-                    Chế độ: <strong class="text-[var(--brand-primary)]">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
+                  <span class="hidden sm:inline text-xs text-[var(--text-muted)]" aria-hidden="true">·</span>
+                  <span class="hidden sm:inline text-xs text-[var(--text-muted)] whitespace-nowrap">
+                    <strong class="text-[var(--brand-primary)]">{{ getRentalModeLabel(searchFilter().rentalType) }}</strong>
                   </span>
                 </div>
 
-                <!-- Mobile Filter Drawer Trigger + OpenStreetMap View Switcher -->
-                <div class="flex flex-wrap items-center gap-2">
+                <!-- Mobile Filter Drawer Trigger + Symmetric List/Map Switcher -->
+                <div class="flex items-center gap-1.5 shrink-0 sm:ml-auto">
                   <button
+                    #mobileFiltersToggleBtn
                     type="button"
                     data-testid="mobile-filters-toggle-btn"
                     [attr.aria-expanded]="mobileFiltersOpen()"
                     aria-controls="explore-filters-panel"
-                    (click)="mobileFiltersOpen.set(!mobileFiltersOpen())"
-                    class="lg:hidden min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    (click)="toggleMobileFilters()"
+                    class="lg:hidden min-h-11 px-2 sm:px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   >
                     <i class="pi pi-sliders-h text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
                     <span>Bộ lọc</span>
@@ -632,68 +813,189 @@ interface TenantBrandFacet {
                     }
                   </button>
 
-                  <div class="inline-flex p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)]" role="group" aria-label="Chế độ hiển thị">
-                  <button
-                    type="button"
-                    (click)="switchViewMode('list')"
-                    class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
-                    [class.bg-[var(--surface-card)]]="viewMode() === 'list'"
-                    [class.text-[var(--brand-primary)]]="viewMode() === 'list'"
-                    [class.shadow-2xs]="viewMode() === 'list'"
-                    [class.text-[var(--text-muted)]]="viewMode() !== 'list'"
-                    [class.hover:text-[var(--text-primary)]]="viewMode() !== 'list'"
-                  >
-                    <i class="pi pi-list text-xs" aria-hidden="true"></i>
-                    <span>Danh sách</span>
-                  </button>
-                  <button
-                    type="button"
-                    (click)="switchViewMode('map')"
-                    class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1.5 cursor-pointer"
-                    [class.bg-[var(--brand-primary)]]="viewMode() === 'map'"
-                    [class.text-[var(--brand-primary-fg)]]="viewMode() === 'map'"
-                    [class.shadow-2xs]="viewMode() === 'map'"
-                    [class.text-[var(--text-muted)]]="viewMode() !== 'map'"
-                    [class.hover:text-[var(--text-primary)]]="viewMode() !== 'map'"
-                  >
-                    <i class="pi pi-map text-xs" [class.text-amber-500]="viewMode() !== 'map'" aria-hidden="true"></i>
-                    <span>Bản đồ</span>
-                  </button>
+                  <div class="inline-flex p-0.5 sm:p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0" role="group" aria-label="Chế độ hiển thị">
+                    <button
+                      type="button"
+                      data-testid="view-mode-list-btn"
+                      [attr.aria-pressed]="viewMode() === 'list'"
+                      (click)="switchViewMode('list')"
+                      class="min-h-11 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      [class.bg-[var(--brand-primary)]]="viewMode() === 'list'"
+                      [class.text-[var(--brand-primary-fg)]]="viewMode() === 'list'"
+                      [class.shadow-2xs]="viewMode() === 'list'"
+                      [class.text-[var(--text-secondary)]]="viewMode() !== 'list'"
+                      [class.hover:text-[var(--text-primary)]]="viewMode() !== 'list'"
+                    >
+                      <i class="pi pi-list text-xs hidden sm:inline" aria-hidden="true"></i>
+                      <span>Danh sách</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="view-mode-map-btn"
+                      [attr.aria-pressed]="viewMode() === 'map'"
+                      (click)="switchViewMode('map')"
+                      class="min-h-11 px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold transition-all flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                      [class.bg-[var(--brand-primary)]]="viewMode() === 'map'"
+                      [class.text-[var(--brand-primary-fg)]]="viewMode() === 'map'"
+                      [class.shadow-2xs]="viewMode() === 'map'"
+                      [class.text-[var(--text-secondary)]]="viewMode() !== 'map'"
+                      [class.hover:text-[var(--text-primary)]]="viewMode() !== 'map'"
+                    >
+                      <i class="pi pi-map text-xs hidden sm:inline" aria-hidden="true"></i>
+                      <span>Bản đồ</span>
+                    </button>
                   </div>
+                </div>
+
+                <!-- Row 2 on < sm: Sort + conditional active-filter clear pill -->
+                <div class="flex items-center justify-between gap-2 w-full sm:w-auto min-w-0 shrink-0">
+                  <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
+                    <label for="sortBySelect" class="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap shrink-0">
+                      Sắp xếp:
+                    </label>
+                    <select
+                      id="sortBySelect"
+                      name="sortBy"
+                      [ngModel]="sortBy()"
+                      (ngModelChange)="onSortChange($event)"
+                      aria-label="Sắp xếp kết quả"
+                      class="min-h-11 flex-1 sm:flex-none w-full sm:w-auto min-w-0 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-xl px-2.5 sm:px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer shadow-2xs truncate"
+                    >
+                      @if (hasActiveGps() || sortBy() === 'distance_asc') {
+                        <option value="distance_asc">Gần tôi nhất</option>
+                      } @else {
+                        <option value="recommended">Phù hợp nhất</option>
+                      }
+                      <option value="price_asc">Giá thấp đến cao</option>
+                      <option value="price_desc">Giá cao đến thấp</option>
+                      <option value="rating_desc">Đánh giá cao nhất</option>
+                    </select>
+                  </div>
+                  @if (activeSidebarFilterCount() > 0) {
+                    <button
+                      type="button"
+                      data-testid="toolbar-clear-filters-btn"
+                      (click)="resetSidebarFilters()"
+                      class="sm:hidden min-h-11 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <span>Xóa lọc ({{ activeSidebarFilterCount() }})</span>
+                      <span aria-hidden="true" class="font-bold leading-none">×</span>
+                    </button>
+                  }
                 </div>
               </div>
 
-              <div class="flex items-center gap-2">
-                <label for="sortBySelect" class="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">
-                  Sắp xếp:
-                </label>
-                <select
-                  id="sortBySelect"
-                  name="sortBy"
-                  [ngModel]="sortBy()"
-                  (ngModelChange)="onSortChange($event)"
-                  class="min-h-11 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer shadow-2xs"
+              @if (smartFilterChips().length > 0) {
+                <div
+                  data-testid="smart-filter-chips-bar"
+                  class="hidden sm:flex items-center gap-2 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)] overflow-x-auto"
+                  aria-label="Gợi ý bộ lọc thông minh AI"
                 >
-                  <option value="recommended">Gợi ý hàng đầu</option>
-                  <option value="price_asc">Giá: Thấp đến Cao</option>
-                  <option value="price_desc">Giá: Cao đến Thấp</option>
-                  <option value="rating_desc">Đánh giá cao nhất</option>
-                  <option value="distance_asc">Khoảng cách gần nhất</option>
-                </select>
-              </div>
+                  <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] shrink-0">
+                    <i class="pi pi-sparkles text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                    <span>Gợi ý nhanh:</span>
+                  </span>
+                  <div class="flex items-center gap-1.5 flex-nowrap">
+                    @for (chip of smartFilterChips().slice(0, 4); track chip.id) {
+                      <button
+                        type="button"
+                        (click)="onSmartChipClick(chip)"
+                        class="min-h-11 inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold transition-all cursor-pointer border whitespace-nowrap"
+                        [class.bg-[var(--brand-primary)]]="isChipActive(chip)"
+                        [class.text-[var(--brand-primary-fg)]]="isChipActive(chip)"
+                        [class.border-[var(--brand-primary)]]="isChipActive(chip)"
+                        [class.bg-[var(--surface-subtle)]]="!isChipActive(chip)"
+                        [class.text-[var(--text-secondary)]]="!isChipActive(chip)"
+                        [class.border-[var(--border-subtle)]]="!isChipActive(chip)"
+                        [class.hover:bg-[var(--border-subtle)]]="!isChipActive(chip)"
+                      >
+                        <span>{{ chip.label }}</span>
+                        @if (chip.count && !hasPartialFacetCounts()) {
+                          <span
+                            class="text-xs px-1.5 py-0.5 rounded-full tabular-nums"
+                            [ngClass]="isChipActive(chip)
+                              ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]'
+                              : 'bg-[var(--border-subtle)] text-[var(--text-secondary)]'"
+                          >
+                            {{ chip.count }}
+                          </span>
+                        }
+                      </button>
+                    }
+                  </div>
+                </div>
+              }
             </div>
+
+            <!-- MOBILE ACTIVE FILTER PILLS (F18) -->
+            @if (activeFilterPills().length > 0) {
+              <div
+                data-testid="mobile-active-filter-pills"
+                class="sm:hidden flex flex-wrap gap-1.5"
+                aria-label="Bộ lọc đang áp dụng"
+              >
+                @for (pill of activeFilterPills(); track pill.id) {
+                  <button
+                    type="button"
+                    [attr.data-testid]="'dismiss-filter-' + pill.id"
+                    (click)="clearActiveFilterPill(pill)"
+                    [attr.aria-label]="'Bỏ lọc ' + pill.label"
+                    class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] hover:bg-[var(--brand-primary-100)] transition-colors cursor-pointer"
+                  >
+                    <span>{{ pill.label }}</span>
+                    <span aria-hidden="true" class="font-bold leading-none">×</span>
+                  </button>
+                }
+              </div>
+            }
 
             <!-- TRẠNG THÁI LOADING / ERROR / EMPTY -->
             @if (isLoading()) {
-              <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-12 text-center">
-                <app-loading-spinner [loading]="true" />
+              <div
+                role="status"
+                aria-label="Đang tải danh sách chỗ nghỉ"
+                data-testid="explore-loading-skeleton"
+                class="space-y-3"
+              >
+                <span class="sr-only">Đang tải danh sách chỗ nghỉ...</span>
+                @for (item of [1, 2, 3]; track item) {
+                  <div
+                    class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden flex flex-col md:flex-row animate-pulse"
+                    aria-hidden="true"
+                  >
+                    <div class="md:w-64 h-40 sm:h-52 shrink-0 bg-[var(--surface-subtle)]"></div>
+                    <div class="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-3">
+                      <div class="space-y-2.5">
+                        <div class="flex items-start justify-between gap-3">
+                          <div class="space-y-2 flex-1">
+                            <div class="h-3 w-24 rounded bg-[var(--surface-subtle)]"></div>
+                            <div class="h-5 w-3/4 rounded bg-[var(--surface-subtle)]"></div>
+                            <div class="h-3 w-1/2 rounded bg-[var(--surface-subtle)]"></div>
+                          </div>
+                          <div class="h-6 w-16 rounded-md bg-[var(--surface-subtle)] shrink-0"></div>
+                        </div>
+                        <div class="flex gap-1.5 pt-1">
+                          <div class="h-5 w-20 rounded-md bg-[var(--surface-subtle)]"></div>
+                          <div class="h-5 w-24 rounded-md bg-[var(--surface-subtle)]"></div>
+                        </div>
+                      </div>
+                      <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                        <div class="space-y-1.5">
+                          <div class="h-3 w-20 rounded bg-[var(--surface-subtle)]"></div>
+                          <div class="h-6 w-32 rounded bg-[var(--surface-subtle)]"></div>
+                        </div>
+                        <div class="h-11 w-36 rounded-xl bg-[var(--surface-subtle)]"></div>
+                      </div>
+                    </div>
+                  </div>
+                }
               </div>
             } @else if (loadError()) {
               <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--status-danger-border)] p-12 text-center space-y-3">
                 <i class="pi pi-exclamation-circle text-[var(--status-danger-fg)] text-3xl" aria-hidden="true"></i>
                 <h3 class="text-base font-bold text-[var(--text-primary)]">Không thể tải dữ liệu tìm kiếm</h3>
-                <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                  Đã có lỗi xảy ra trong quá trình truy vấn hệ thống. Vui lòng thử lại sau giây lát.
+                <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto text-pretty">
+                  Đã có lỗi xảy ra trong quá trình truy vấn hệ thống. Vui lòng thử lại sau giây&nbsp;lát.
                 </p>
                 <button
                   type="button"
@@ -762,68 +1064,83 @@ interface TenantBrandFacet {
                       class="bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-2xs hover:shadow-md hover:border-[var(--brand-primary)] transition-all flex flex-col md:flex-row group"
                     >
                       <!-- Ảnh đại diện -->
-                      <div class="relative md:w-72 h-52 md:h-auto shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
-                        @if (property.thumbnailUrl) {
+                      <div class="relative md:w-64 h-40 sm:h-52 md:h-auto shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
+                        @if (getCardThumbnailUrl(property); as cardThumb) {
                           <img
-                            [src]="property.thumbnailUrl"
+                            [src]="cardThumb"
                             [alt]="property.name"
+                            (error)="markMapThumbBroken(property.id || property.slug || property.propertyId)"
                             width="288"
                             height="208"
-                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                            [attr.loading]="cardIndex < 4 ? 'eager' : 'lazy'"
+                            class="w-full h-full object-cover bg-[var(--surface-subtle)] group-hover:scale-105 transition-transform duration-500"
+                            [attr.loading]="cardIndex < 10 ? 'eager' : 'lazy'"
+                            [attr.decoding]="cardIndex < 10 ? 'sync' : 'async'"
                           />
                         } @else {
-                          <div class="w-full h-full min-h-[180px] flex flex-col items-center justify-center bg-[var(--surface-subtle)] text-[var(--text-muted)] gap-1.5">
-                            <i class="pi pi-building text-3xl text-[var(--text-muted)]" aria-hidden="true"></i>
-                            <span class="text-xs font-semibold text-[var(--text-secondary)]">Chưa có ảnh cơ sở</span>
+                          <div
+                            data-testid="property-monogram-placeholder"
+                            class="w-full h-full min-h-[160px] sm:min-h-[208px] px-4 pt-11 pb-4 flex flex-col items-center justify-center text-center bg-[var(--surface-subtle)] gap-2"
+                          >
+                            <span
+                              data-testid="property-monogram-badge"
+                              class="w-12 h-12 rounded-2xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-display text-base font-bold tracking-wider flex items-center justify-center shrink-0"
+                              aria-hidden="true"
+                            >
+                              {{ getMonogram(property) }}
+                            </span>
+                            <div class="space-y-0.5 max-w-[208px]">
+                              <span class="block text-xs font-semibold text-[var(--text-secondary)] leading-snug">
+                                Chưa có ảnh thực tế từ cơ sở
+                              </span>
+                              @if (getPropertyCompactLocation(property); as placeholderLoc) {
+                                <span class="block text-xs text-[var(--text-muted)] truncate">
+                                  {{ placeholderLoc }}
+                                </span>
+                              }
+                            </div>
                           </div>
                         }
-                        <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
-                          <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-900/80 backdrop-blur-xs text-white">
-                            {{ sanitizeVn(property.propertyTypeName || getPropertyTypeLabel(property.propertyType)) }}
+                        <div class="absolute top-3 left-3">
+                          <span
+                            data-testid="property-type-badge"
+                            class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs"
+                          >
+                            {{ getCombinedTypeAndStarLabel(property) }}
                           </span>
-                          @if (property.starRating && property.starRating >= 4) {
-                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-400 text-slate-950 flex items-center gap-1">
-                              <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
-                              <span>{{ property.starRating }} sao</span>
-                            </span>
-                          }
                         </div>
 
-                        @if (property.galleryUrls?.length || property.thumbnailUrl) {
-                          <button
-                            type="button"
-                            (click)="openGalleryModal(property)"
-                            class="min-h-11 absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-900 backdrop-blur-xs text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                            title="Xem toàn bộ ảnh"
-                          >
-                            <i class="pi pi-images text-xs" aria-hidden="true"></i>
-                            <span>Xem ảnh</span>
-                          </button>
+                        @if (getCardThumbnailUrl(property)) {
+                          @if (!isCardIllustration(property)) {
+                            <button
+                              type="button"
+                              data-testid="property-view-gallery-btn"
+                              (click)="openGalleryModal(property)"
+                              class="min-h-11 absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+                              title="Xem toàn bộ ảnh"
+                            >
+                              <i class="pi pi-images text-xs" aria-hidden="true"></i>
+                              <span>Xem ảnh</span>
+                            </button>
+                          }
                         }
                       </div>
 
-                      <!-- Thông tin chi tiết -->
-                      <div class="p-5 flex-1 flex flex-col justify-between space-y-3">
+                      <!-- Thông tin chi tiết (<= 4 clusters: Title+Rating, Single Location+Distance, Price+CTA) -->
+                      <div class="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-2 sm:space-y-2.5">
                         <div>
-                          <!-- Chuỗi & Tên khách sạn -->
+                          <!-- Cluster 2: Property Title + Rating -->
                           <div class="flex items-start justify-between gap-2">
-                            <div>
-                              <span class="text-xs font-semibold text-[var(--brand-primary)] uppercase tracking-wider">
-                                {{ property.tenantBrandName }}
-                              </span>
-                              <h3 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors mt-0.5">
-                                <a [routerLink]="['/booking/properties', property.slug]" [queryParams]="propertyLinkQueryParams()">
-                                  {{ property.name }}
-                                </a>
-                              </h3>
-                              <p class="text-xs text-[var(--text-secondary)] mt-1 flex items-center gap-1">
-                                <i class="pi pi-map-marker text-[var(--text-muted)] shrink-0" aria-hidden="true"></i>
-                                <span>{{ getPropertyAddress(property) }}</span>
-                              </p>
-                            </div>
+                            <h3 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors min-w-0">
+                              <a
+                                [routerLink]="['/booking/properties', property.slug]"
+                                [queryParams]="propertyLinkQueryParams()"
+                                class="inline-flex items-center min-h-11 leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
+                              >
+                                {{ property.name }}
+                              </a>
+                            </h3>
 
-                            <div class="shrink-0 text-right">
+                            <div class="shrink-0 text-right pt-2">
                               @if (property.reviewCount > 0 && property.ratingAverage > 0) {
                                 <span class="inline-flex items-center gap-1 text-xs font-bold text-[var(--text-primary)] bg-[var(--surface-subtle)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] tabular-nums">
                                   <i class="pi pi-star-fill text-amber-500 text-xs" aria-hidden="true"></i>
@@ -836,51 +1153,58 @@ interface TenantBrandFacet {
                             </div>
                           </div>
 
-                          <!-- Huy hiệu Địa danh & Cự ly (Chuẩn UTF-8) -->
-                          <div class="flex flex-wrap items-center gap-1.5 mt-2.5">
-                            @if (property.distanceFormatted || property.distanceMeters != null) {
-                              <span
-                                data-testid="property-distance-badge"
-                                class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] tabular-nums"
-                              >
-                                <i class="pi pi-map-marker text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                                <span>{{ property.distanceFormatted || ('Cách ' + formatDistance(property.distanceMeters)) }}</span>
-                              </span>
-                            }
-
-                            @if (property.isExpandedNearbySuggestion) {
-                              <span
-                                data-testid="expanded-nearby-badge"
-                                class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]"
-                              >
-                                Gợi ý mở rộng lân cận
-                              </span>
-                            }
-
-                            @if (property.touristZoneName) {
-                              <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-                                <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                                <span>{{ sanitizeVn(property.touristZoneName) }}</span>
-                              </span>
-                            }
-
-                            @for (landmark of property.nearbyLandmarks; track (landmark.landmarkId || landmark.name || $index)) {
-                              <span class="inline-flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-md bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] tabular-nums">
-                                <i class="pi pi-flag-fill text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                                <span>
-                                  Cách {{ sanitizeVn(landmark.landmarkName || landmark.name) }}
-                                  {{ formatDistance(landmark.distanceMeters) }}
+                          <!-- Cluster 3: Single non-redundant distance-first location line -->
+                          @if (getPropertyPrimaryDistanceLabel(property) || getPropertyCompactLocation(property) || property.isExpandedNearbySuggestion) {
+                            <div
+                              data-testid="property-meta-row"
+                              class="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-secondary)] min-w-0 truncate"
+                            >
+                              <i class="pi pi-map-marker text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
+                              @if (getPropertyPrimaryDistanceLabel(property); as distLabel) {
+                                <span
+                                  data-testid="property-distance-badge"
+                                  class="font-semibold text-[var(--text-primary)] tabular-nums shrink-0"
+                                >
+                                  {{ distLabel }}
                                 </span>
-                              </span>
-                            }
-                          </div>
+                              }
+                              @if (getPropertyPrimaryDistanceLabel(property) && getPropertyCompactLocation(property)) {
+                                <span class="text-[var(--text-muted)] shrink-0" aria-hidden="true"> · </span>
+                              }
+                              @if (getPropertyCompactLocation(property); as compactLoc) {
+                                <span class="truncate min-w-0">{{ compactLoc }}</span>
+                              }
+                              @if (property.isExpandedNearbySuggestion) {
+                                <span
+                                  data-testid="expanded-nearby-badge"
+                                  class="shrink-0 inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]"
+                                >
+                                  Gợi ý mở rộng lân cận
+                                </span>
+                              }
+                            </div>
+                          }
+
+                          @if (getPropertyAmenityPreview(property); as amenityPreview) {
+                            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                              @for (amenity of amenityPreview; track amenity) {
+                                <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
+                                  {{ amenity }}
+                                </span>
+                              }
+                            </div>
+                          }
                         </div>
 
-                        <!-- Footer card: Giá & Nút Chọn phòng -->
-                        <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
-                          <div>
+                        <!-- Cluster 4: Clean Price & Primary CTA footer -->
+                        <div class="pt-2.5 sm:pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 sm:gap-3">
+                          <div class="min-w-0">
                             <span class="text-xs text-[var(--text-muted)] block">
-                              Giá khởi điểm ({{ getRentalModeLabel(searchFilter().rentalType) }})
+                              @if (searchFilter().rentalType === 'Daily') {
+                                Giá khởi điểm
+                              } @else {
+                                Giá khởi điểm ({{ getRentalModeLabel(searchFilter().rentalType) }})
+                              }
                             </span>
                             <div class="flex items-baseline gap-1">
                               @if (property.startingPriceForSelectedMode > 0) {
@@ -894,11 +1218,11 @@ interface TenantBrandFacet {
                             </div>
                           </div>
 
-                          <div class="flex items-center gap-2">
+                          <div class="flex items-center gap-2 shrink-0">
                             <button
                               type="button"
                               (click)="selectPropertyForMap(property); switchViewMode('map')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors inline-flex items-center gap-1 cursor-pointer"
+                              class="hidden sm:inline-flex min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors items-center gap-1 cursor-pointer"
                               title="Xem vị trí trên bản đồ"
                             >
                               <i class="pi pi-map text-[var(--text-muted)] text-xs" aria-hidden="true"></i>
@@ -907,9 +1231,10 @@ interface TenantBrandFacet {
                             <a
                               [routerLink]="['/booking/properties', property.slug]"
                               [queryParams]="propertyLinkQueryParams()"
-                              class="min-h-11 px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-all cursor-pointer shadow-2xs hover:shadow-xs inline-flex items-center gap-1.5"
+                              data-testid="property-card-cta-link"
+                              class="min-h-11 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-all cursor-pointer shadow-2xs hover:shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                             >
-                              <span>Xem phòng &amp; Đặt ngay</span>
+                              <span>Xem phòng<span class="hidden sm:inline"> &amp; Đặt ngay</span></span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                             </a>
                           </div>
@@ -920,7 +1245,7 @@ interface TenantBrandFacet {
 
               @if (viewMode() === 'list') {
                 <!-- DANH SÁCH THẺ KHÁCH SẠN (CARDS) -->
-                <div class="space-y-4">
+                <div class="space-y-3">
                   <ng-container *ngTemplateOutlet="strictRadiusNoticeTemplate" />
 
                   @for (property of directPaginatedProperties(); track property.propertyId) {
@@ -951,11 +1276,46 @@ interface TenantBrandFacet {
 
                 <!-- PHÂN TRANG (PAGINATION) -->
                 @if (totalResultCount() > 0) {
-                  <div class="pt-6 rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xs">
+                  <nav
+                    aria-label="Phân trang di động"
+                    data-testid="mobile-pagination-bar"
+                    class="sm:hidden mt-4 px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xs flex flex-nowrap items-center justify-between gap-2"
+                  >
+                    <button
+                      type="button"
+                      data-testid="mobile-pagination-prev"
+                      (click)="onPageChange(currentPage() - 1)"
+                      [disabled]="currentPage() <= 1"
+                      class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    >
+                      <i class="pi pi-angle-left text-xs" aria-hidden="true"></i>
+                      <span>Trước</span>
+                    </button>
+                    <span
+                      data-testid="mobile-pagination-badge"
+                      class="px-3 py-1.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap"
+                    >
+                      Trang {{ currentPage() }} / {{ totalPages() > 0 ? totalPages() : 1 }}
+                    </span>
+                    <button
+                      type="button"
+                      data-testid="mobile-pagination-next"
+                      (click)="onPageChange(currentPage() + 1)"
+                      [disabled]="currentPage() >= (totalPages() > 0 ? totalPages() : 1)"
+                      class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
+                    >
+                      <span>Sau</span>
+                      <i class="pi pi-angle-right text-xs" aria-hidden="true"></i>
+                    </button>
+                  </nav>
+
+                  <div class="hidden sm:block mt-4 rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xs">
                     <app-pagination
                       [page]="currentPage()"
                       [pageSize]="pageSize()"
                       [totalCount]="totalResultCount()"
+                      unitLabel="cơ sở lưu trú"
+                      pageSizeLabel="Hiển thị:"
                       (pageChange)="onPageChange($event)"
                       (pageSizeChange)="onPageSizeChange($event)"
                     />
@@ -965,32 +1325,46 @@ interface TenantBrandFacet {
                 <!-- BẢN ĐỒ OPENSTREETMAP + DANH SÁCH (bản đồ hiển thị trước trên mobile) -->
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start" data-testid="map-split-view">
                   <!-- Cột danh sách cơ sở cuộn (5 cols) -->
-                  <div class="order-2 lg:order-none lg:col-span-5 min-w-0 space-y-3 lg:max-h-[700px] lg:overflow-y-auto pr-1" data-testid="map-split-list">
+                  <div class="order-2 lg:order-none lg:col-span-5 min-w-0 space-y-3 lg:max-h-[640px] lg:overflow-y-auto pr-1 relative" data-testid="map-split-list">
                     <ng-template #propertyMapCard let-property let-cardIndex="index">
-                      <button
-                        type="button"
-                        (click)="selectPropertyForMap(property)"
-                        class="w-full text-left p-3 bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border transition-all cursor-pointer space-y-2 hover:shadow-md"
-                        [ngClass]="selectedMapProperty()?.propertyId === property.propertyId ? 'border-[var(--brand-cta)] ring-2 ring-[var(--focus-ring)]' : 'border-[var(--border-subtle)]'"
+                      <div
+                        data-testid="map-property-card"
+                        class="w-full p-3 bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border transition-all space-y-2 hover:shadow-md"
+                        [ngClass]="isMapPropertySelected(property) ? 'border-[var(--brand-primary)] ring-2 ring-[var(--focus-ring)]' : 'border-[var(--border-subtle)]'"
                       >
-                        <div class="flex gap-3">
-                          @if (property.thumbnailUrl) {
+                        <button
+                          type="button"
+                          data-testid="map-card-select-btn"
+                          (click)="selectPropertyForMap(property)"
+                          class="w-full text-left flex gap-3 cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+                        >
+                          @if (getCardThumbnailUrl(property); as mapCardThumb) {
                             <img
-                              [src]="property.thumbnailUrl"
+                              [src]="mapCardThumb"
                               [alt]="property.name"
+                              (error)="markMapThumbBroken(property.id || property.slug || property.propertyId)"
                               width="80"
                               height="80"
                               class="w-20 h-20 rounded-xl object-cover shrink-0 bg-[var(--surface-subtle)]"
-                              [attr.loading]="cardIndex < 4 ? 'eager' : 'lazy'"
+                              [attr.loading]="cardIndex < 10 ? 'eager' : 'lazy'"
+                              [attr.decoding]="cardIndex < 10 ? 'sync' : 'async'"
                             />
                           } @else {
-                            <div class="w-20 h-20 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex items-center justify-center text-[var(--text-muted)] shrink-0">
-                              <i class="pi pi-building text-xl" aria-hidden="true"></i>
+                            <div
+                              data-testid="map-card-monogram-placeholder"
+                              class="w-20 h-20 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-center shrink-0"
+                            >
+                              <span class="w-9 h-9 rounded-lg bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-display text-xs font-bold tracking-wider flex items-center justify-center" aria-hidden="true">
+                                {{ getMonogram(property) }}
+                              </span>
                             </div>
                           }
                           <div class="flex-1 min-w-0">
-                            <div class="flex items-center justify-between gap-1">
-                              <span class="text-xs font-extrabold text-[var(--brand-cta)] uppercase tracking-wider truncate">
+                            <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-0.5">
+                              <span
+                                data-testid="map-card-brand-label"
+                                class="text-xs font-extrabold text-[var(--brand-primary)] uppercase tracking-wider leading-snug break-words"
+                              >
                                 {{ property.tenantBrandName }}
                               </span>
                               @if (property.reviewCount > 0 && property.ratingAverage > 0) {
@@ -1002,11 +1376,11 @@ interface TenantBrandFacet {
                                 <span class="text-xs text-[var(--text-muted)] shrink-0">Chưa có đánh giá</span>
                               }
                             </div>
-                            <h4 class="font-display text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
+                            <h3 class="font-display text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
                               {{ property.name }}
-                            </h4>
+                            </h3>
                             <p class="text-xs text-[var(--text-secondary)] truncate mt-0.5 flex items-center gap-1">
-                              <i class="pi pi-map-marker text-[var(--brand-cta)] text-xs" aria-hidden="true"></i>
+                              <i class="pi pi-map-marker text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
                               <span>{{ getPropertyShortAddress(property) }}</span>
                             </p>
                             @if (property.distanceFormatted || property.distanceMeters != null || property.isExpandedNearbySuggestion) {
@@ -1027,29 +1401,52 @@ interface TenantBrandFacet {
                                 }
                               </div>
                             }
-                            <div class="flex items-center justify-between mt-2">
-                              <span class="text-xs font-mono tabular-nums font-bold text-[var(--brand-cta)] whitespace-nowrap">
-                                {{ property.startingPriceForSelectedMode > 0 ? (property.startingPriceForSelectedMode | vndCurrency) : 'Báo giá' }}
-                              </span>
-                              <span
-                                class="text-xs px-2 py-0.5 rounded-md font-semibold border"
-                                [ngClass]="selectedMapProperty()?.propertyId === property.propertyId ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]' : 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]'"
-                              >
-                                {{ selectedMapProperty()?.propertyId === property.propertyId ? 'Đang hiển thị' : 'Định vị' }}
-                              </span>
-                            </div>
+                          </div>
+                        </button>
+                        <div class="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-xs font-sans tabular-nums font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                            @if (property.startingPriceForSelectedMode > 0) {
+                              {{ property.startingPriceForSelectedMode | vndCurrency }}
+                              <span data-testid="map-card-price-unit" class="text-[var(--text-muted)] font-normal"> / {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
+                            } @else {
+                              Báo giá
+                            }
+                          </span>
+                          <div class="flex flex-wrap items-center gap-2 ml-auto">
+                            <button
+                              type="button"
+                              data-testid="map-card-locate-btn"
+                              (click)="selectPropertyForMap(property)"
+                              [attr.aria-pressed]="isMapPropertySelected(property)"
+                              class="min-h-11 px-3 py-1.5 rounded-xl text-xs font-semibold border inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
+                              [ngClass]="isMapPropertySelected(property)
+                                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
+                                : 'bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border-[var(--border-strong)]'"
+                            >
+                              <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
+                              <span>{{ isMapPropertySelected(property) ? 'Đang hiển thị' : 'Định vị' }}</span>
+                            </button>
+                            <a
+                              [routerLink]="['/booking/properties', property.slug]"
+                              [queryParams]="propertyLinkQueryParams()"
+                              data-testid="map-card-view-rooms-link"
+                              class="min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
+                            >
+                              <span>Xem phòng</span>
+                              <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                            </a>
                           </div>
                         </div>
-                      </button>
+                      </div>
                     </ng-template>
 
                     <ng-container *ngTemplateOutlet="strictRadiusNoticeTemplate" />
 
-                    @for (property of directFilteredProperties(); track property.propertyId) {
+                    @for (property of displayedDirectMapProperties(); track property.propertyId) {
                       <ng-container *ngTemplateOutlet="propertyMapCard; context: { $implicit: property, index: $index }" />
                     }
 
-                    @if (expandedNearbyProperties().length > 0) {
+                    @if (displayedExpandedMapProperties().length > 0) {
                       <div
                         data-testid="expanded-nearby-section-header"
                         class="pt-1 pb-0.5 flex items-center gap-2 text-xs font-bold text-[var(--status-warning-fg)]"
@@ -1065,9 +1462,29 @@ interface TenantBrandFacet {
                         <div class="flex-1 h-px bg-[var(--status-warning-border)]"></div>
                       </div>
 
-                      @for (property of expandedNearbyProperties(); track property.propertyId) {
-                        <ng-container *ngTemplateOutlet="propertyMapCard; context: { $implicit: property, index: directFilteredProperties().length + $index }" />
+                      @for (property of displayedExpandedMapProperties(); track property.propertyId) {
+                        <ng-container *ngTemplateOutlet="propertyMapCard; context: { $implicit: property, index: displayedDirectMapProperties().length + $index }" />
                       }
+                    }
+
+                    @if (isMobileMapViewport() && remainingMobileMapCount() > 0) {
+                      <button
+                        type="button"
+                        data-testid="mobile-map-show-more-btn"
+                        (click)="showMoreMobileMapCards()"
+                        class="lg:hidden w-full min-h-11 px-4 py-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--brand-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-2xs"
+                      >
+                        <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
+                        <span>Xem thêm {{ remainingMobileMapCount() }} chỗ nghỉ trên bản đồ</span>
+                      </button>
+                    }
+
+                    @if (filteredProperties().length > 3) {
+                      <div
+                        data-testid="map-split-scroll-cue"
+                        aria-hidden="true"
+                        class="pointer-events-none sticky bottom-0 h-8 bg-gradient-to-t from-[var(--surface-canvas)] to-transparent hidden lg:block"
+                      ></div>
                     }
                   </div>
 
@@ -1084,42 +1501,16 @@ interface TenantBrandFacet {
                           <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] tabular-nums" data-testid="map-pin-count">
                             {{ mapMarkers().length }} vị trí
                           </span>
-                          <button
-                            type="button"
-                            (click)="locateNearbyOnMap()"
-                            [disabled]="isMapLocating()"
-                            class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] hover:bg-[var(--brand-primary-100)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
-                          >
-                            <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'" aria-hidden="true"></i>
-                            <span>{{ isMapLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
-                          </button>
                         </div>
-                        @if (selectedMapProperty(); as selected) {
-                          <div class="flex items-center gap-2">
-                            <a
-                              [href]="getGoogleMapsDirectionsUrl(selected)"
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-semibold inline-flex items-center gap-1 transition-colors"
-                              title="Mở chỉ đường trên Google Maps"
-                            >
-                              <i class="pi pi-directions text-[var(--brand-primary-fg)] text-xs" aria-hidden="true"></i>
-                              <span>Chỉ đường</span>
-                            </a>
-                            @if (selected.latitude && selected.longitude) {
-                              <a
-                                [href]="getGoogleMapsStreetViewUrl(selected)"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--status-warning-bg)] hover:opacity-90 text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] text-xs font-semibold inline-flex items-center gap-1 transition-colors"
-                                title="Xem ảnh đường phố quanh cơ sở"
-                              >
-                                <i class="pi pi-eye text-xs" aria-hidden="true"></i>
-                                <span>Xem phố</span>
-                              </a>
-                            }
-                          </div>
-                        }
+                        <button
+                          type="button"
+                          (click)="locateNearbyOnMap()"
+                          [disabled]="isMapLocating()"
+                          class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] hover:bg-[var(--brand-primary-100)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'" aria-hidden="true"></i>
+                          <span>{{ isMapLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
+                        </button>
                       </div>
                       @if (mapGeoError()) {
                         <p role="alert" class="px-3.5 py-2 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-medium border-b border-[var(--status-danger-border)]">
@@ -1137,34 +1528,66 @@ interface TenantBrandFacet {
                         } @else {
                           <app-osm-tile-map
                             [markers]="mapMarkers()"
-                            [selectedId]="selectedMapProperty()?.propertyId ?? null"
+                            [selectedId]="activeMapProperty()?.propertyId ?? null"
+                            [showDirectionsFallback]="false"
                             ariaLabel="Bản đồ vị trí các cơ sở lưu trú"
                             (markerSelect)="selectPropertyById($event)"
                           />
                         }
-                        @if (propertiesWithoutCoordsCount() > 0) {
-                          <div
-                            data-testid="map-missing-coords-note"
-                            class="absolute bottom-3 left-3 z-30 bg-[var(--surface-card)] px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] shadow-xs"
-                          >
-                            {{ propertiesWithoutCoordsCount() }} cơ sở hiển thị vị trí khu vực ước tính
-                          </div>
-                        }
                       </div>
 
+                      @if (propertiesWithoutCoordsCount() > 0) {
+                        <div
+                          data-testid="map-missing-coords-note"
+                          class="px-4 py-2 bg-[var(--surface-subtle)] border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] flex items-center gap-1.5 tabular-nums"
+                        >
+                          <i class="pi pi-info-circle text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true"></i>
+                          <span>{{ propertiesWithoutCoordsCount() }} cơ sở hiển thị vị trí khu vực ước tính</span>
+                        </div>
+                      }
+
                       <!-- Chi tiết nhanh cơ sở đang chọn trên bản đồ -->
-                      @if (selectedMapProperty(); as selected) {
-                        <div class="p-4 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
-                          <div class="min-w-0 flex-1">
-                            <div class="text-xs uppercase font-bold text-[var(--brand-cta)] tracking-wider truncate">{{ selected.tenantBrandName }}</div>
-                            <h4 class="font-display text-base font-bold text-[var(--text-primary)] truncate">{{ selected.name }}</h4>
+                      @if (activeMapProperty(); as selected) {
+                        <div
+                          data-testid="map-preview-dock"
+                          class="p-4 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3"
+                        >
+                          <div class="min-w-[12rem] flex-1">
+                            @if (selected.tenantBrandName) {
+                              <div class="text-xs uppercase font-bold text-[var(--brand-primary)] tracking-wider leading-snug break-words">{{ selected.tenantBrandName }}</div>
+                            }
+                            <h3 data-testid="map-preview-dock-title" class="font-display text-base font-bold text-[var(--text-primary)] line-clamp-2 leading-snug">{{ selected.name }}</h3>
                             <p class="text-xs text-[var(--text-secondary)] truncate mt-0.5">{{ getPropertyAddress(selected) }}</p>
                           </div>
-                          <div class="flex items-center gap-2">
+                          <div class="flex flex-wrap items-center gap-2">
+                            <a
+                              [href]="getGoogleMapsDirectionsUrl(selected)"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              data-testid="map-preview-directions-link"
+                              class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                              title="Mở chỉ đường trên Google Maps"
+                            >
+                              <i class="pi pi-directions text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                              <span>Chỉ đường</span>
+                            </a>
+                            @if (selected.latitude && selected.longitude) {
+                              <a
+                                [href]="getGoogleMapsStreetViewUrl(selected)"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                data-testid="map-preview-street-link"
+                                class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
+                                title="Xem ảnh đường phố quanh cơ sở"
+                              >
+                                <i class="pi pi-eye text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                                <span>Xem phố</span>
+                              </a>
+                            }
                             <a
                               [routerLink]="['/booking/properties', selected.slug]"
                               [queryParams]="propertyLinkQueryParams()"
-                              class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
+                              class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
                             >
                               <span>Xem phòng &amp; Đặt</span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
@@ -1201,6 +1624,11 @@ export class ExploreSearchPageComponent implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly document = inject(DOCUMENT);
+  private activePropertiesSub?: Subscription;
+  private activeGeoSub?: Subscription;
+  private previousBodyOverflow: string | null = null;
+  private hasInitializedQueryParams = false;
 
   readonly isLoading = signal<boolean>(false);
   readonly loadError = signal<boolean>(false);
@@ -1208,9 +1636,16 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly liveZones = signal<TouristZoneDto[]>([]);
   readonly liveLandmarks = signal<LandmarkDto[]>([]);
   readonly destinationSuggestions = signal<DestinationSuggestionDto[]>([]);
-  readonly smartFilterChips = signal<SuggestedFilterChipDto[]>([]);
+  readonly smartFilterChips = signal<ExploreSmartChip[]>([]);
   protected readonly aiFilterError = signal('');
-  private readonly minStarRating = signal<number | null>(null);
+  readonly minStarRating = signal<number | null>(null);
+  readonly selectedMinStar = this.minStarRating;
+  readonly starRatingOptions: readonly { value: number | null; label: string }[] = [
+    { value: null, label: 'Tất cả hạng sao' },
+    { value: 5, label: '5 sao' },
+    { value: 4, label: 'Từ 4 sao' },
+    { value: 3, label: 'Từ 3 sao' },
+  ];
   readonly activeGeoLabel = signal<string | null>(null);
   readonly gpsAccuracyMeters = signal<number | null>(null);
   readonly promoCode = signal<string | null>(null);
@@ -1218,21 +1653,201 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly mapGeoError = signal<string | null>(null);
 
   readonly viewMode = signal<'list' | 'map'>('list');
+  readonly mobileMapVisibleLimit = signal<number>(6);
+  readonly isMobileMapViewport = signal<boolean>(this.detectBelowLgViewport());
+  readonly brokenMapThumbKeys = signal<ReadonlySet<string>>(new Set());
+  readonly aiSearchOpen = signal<boolean>(false);
   readonly mobileFiltersOpen = signal<boolean>(false);
+  readonly mobileSearchExpanded = signal<boolean>(false);
+  readonly showAllBrands = signal<boolean>(false);
+  readonly showAllPropertyTypes = signal<boolean>(false);
+  readonly exploreBreadcrumbItems: BreadcrumbItem[] = [
+    { label: 'Trang chủ', url: '/booking', isLast: false },
+    { label: 'Tìm phòng', url: '/booking/explore', isLast: true },
+  ];
+  readonly distanceOptions: readonly { label: string; value: number | null }[] = [
+    { label: 'Tất cả', value: null },
+    { label: '< 2 km', value: 2000 },
+    { label: '< 5 km', value: 5000 },
+    { label: '< 10 km', value: 10000 },
+  ];
+  private readonly mobileFiltersToggleBtn = viewChild<ElementRef<HTMLButtonElement>>('mobileFiltersToggleBtn');
+
+  constructor() {
+    this.registerMapViewportListeners();
+    effect(() => {
+      this.syncBodyScrollLock(this.mobileFiltersOpen());
+    });
+    this.destroyRef.onDestroy(() => {
+      this.syncBodyScrollLock(false);
+    });
+  }
+
+  private detectBelowLgViewport(): boolean {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    if (typeof window.matchMedia === 'function') {
+      return window.matchMedia('(max-width: 1023px)').matches;
+    }
+    return window.innerWidth < 1024;
+  }
+
+  private registerMapViewportListeners(): void {
+    if (typeof window === 'undefined') {
+      return;
+    }
+    if (typeof window.matchMedia === 'function') {
+      const mediaQuery = window.matchMedia('(max-width: 1023px)');
+      const handleMediaChange = (event: MediaQueryListEvent) => {
+        this.isMobileMapViewport.set(event.matches);
+      };
+      if (typeof mediaQuery.addEventListener === 'function') {
+        mediaQuery.addEventListener('change', handleMediaChange);
+        this.destroyRef.onDestroy(() => mediaQuery.removeEventListener('change', handleMediaChange));
+      }
+    }
+    const handleResize = () => {
+      this.isMobileMapViewport.set(this.detectBelowLgViewport());
+    };
+    window.addEventListener('resize', handleResize, { passive: true });
+    this.destroyRef.onDestroy(() => window.removeEventListener('resize', handleResize));
+  }
+
+  markMapThumbBroken(key?: string | null): void {
+    const trimmed = (key ?? '').trim();
+    if (!trimmed) return;
+    this.brokenMapThumbKeys.update((prev) => {
+      if (prev.has(trimmed)) return prev;
+      const next = new Set(prev);
+      next.add(trimmed);
+      return next;
+    });
+  }
+
+  showMoreMobileMapCards(): void {
+    this.mobileMapVisibleLimit.update((current) => current + 6);
+  }
+
+  private syncBodyScrollLock(locked: boolean): void {
+    const body = this.document?.body;
+    if (!body) return;
+    if (locked) {
+      if (this.previousBodyOverflow === null) {
+        this.previousBodyOverflow = body.style.overflow;
+      }
+      body.style.overflow = 'hidden';
+    } else if (this.previousBodyOverflow !== null) {
+      body.style.overflow = this.previousBodyOverflow;
+      this.previousBodyOverflow = null;
+    }
+  }
+
+  toggleMobileFilters(): void {
+    const next = !this.mobileFiltersOpen();
+    this.mobileFiltersOpen.set(next);
+    this.syncBodyScrollLock(next);
+  }
+
+  closeMobileFilters(): void {
+    this.mobileFiltersOpen.set(false);
+    this.syncBodyScrollLock(false);
+    queueMicrotask(() => {
+      this.mobileFiltersToggleBtn()?.nativeElement?.focus();
+    });
+  }
   readonly activeSidebarFilterCount = computed<number>(() => {
     const filter = this.searchFilter();
     return (
-      (this.selectedTenantId() !== null ? 1 : 0) +
+      (this.isAnyTenantBrandSelected() ? 1 : 0) +
       filter.propertyTypes.length +
       (this.minPrice() !== null || this.maxPrice() !== null ? 1 : 0) +
       (this.maxDistanceMeters() !== null ? 1 : 0) +
       (this.minStarRating() !== null ? 1 : 0)
     );
   });
+  readonly hasActiveBrandOrGps = computed<boolean>(
+    () =>
+      this.isAnyTenantBrandSelected() ||
+      this.hasActiveGps() ||
+      this.maxDistanceMeters() !== null ||
+      !!this.mapGeoError()
+  );
+  readonly activeFilterPills = computed<ActiveFilterPill[]>(() => {
+    const pills: ActiveFilterPill[] = [];
+    for (const type of this.searchFilter().propertyTypes) {
+      pills.push({
+        id: `type-${type}`,
+        label: this.getPropertyTypeLabel(type),
+        kind: 'propertyType',
+        propertyType: type,
+      });
+    }
+    const minP = this.minPrice();
+    const maxP = this.maxPrice();
+    if (minP !== null || maxP !== null) {
+      const matched = this.priceRangeOptions.find((r) => r.key === this.selectedPriceRangeKey());
+      const label =
+        matched?.label ??
+        (minP !== null && maxP !== null
+          ? `${(minP / 1000).toLocaleString('vi-VN')}k – ${(maxP / 1000).toLocaleString('vi-VN')}k`
+          : minP !== null
+            ? `Từ ${(minP / 1000).toLocaleString('vi-VN')}k`
+            : `Dưới ${(maxP! / 1000).toLocaleString('vi-VN')}k`);
+      pills.push({ id: 'price', label, kind: 'price' });
+    }
+    const stars = this.minStarRating();
+    if (stars !== null) {
+      pills.push({
+        id: 'stars',
+        label: stars === 5 ? '5 sao' : `Từ ${stars} sao`,
+        kind: 'starRating',
+      });
+    }
+    if (this.isAnyTenantBrandSelected()) {
+      const matchedBrand = this.tenantBrandFacets().find((b) => this.isTenantBrandSelected(b));
+      pills.push({
+        id: 'brand',
+        label: matchedBrand?.tenantBrandName ?? this.searchFilter().tenantSlug ?? 'Chuỗi đã chọn',
+        kind: 'brand',
+      });
+    }
+    const dist = this.maxDistanceMeters();
+    if (dist !== null) {
+      pills.push({
+        id: 'distance',
+        label: this.formatRadiusLabel(dist),
+        kind: 'distance',
+      });
+    }
+    return pills;
+  });
+
+  clearActiveFilterPill(pill: ActiveFilterPill): void {
+    switch (pill.kind) {
+      case 'propertyType':
+        if (pill.propertyType) this.togglePropertyType(pill.propertyType);
+        break;
+      case 'price':
+        this.applyPriceRange('all', null, null);
+        break;
+      case 'starRating':
+        this.selectMinStarRating(null);
+        break;
+      case 'brand':
+        this.selectTenantBrand(null);
+        break;
+      case 'distance':
+        this.setMaxDistance(null);
+        break;
+    }
+  }
   readonly selectedMapProperty = signal<PublicPropertyDto | null>(null);
   readonly serverTotalCount = signal<number | null>(null);
   readonly usedServerPagination = signal<boolean>(false);
   readonly serverFacets = signal<PublicPropertyFacetsDto | null>(null);
+  private readonly knownBrands = signal<Record<string, TenantBrandFacet>>({});
+  private readonly knownPropertyTypes = signal<PropertyType[]>([]);
 
   /**
    * One marker per property: exact GPS coordinates when stored, or deterministic
@@ -1299,13 +1914,47 @@ export class ExploreSearchPageComponent implements OnInit {
     return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${property.latitude},${property.longitude}&utm_campaign=gmp_git_agentskills_v1`;
   }
 
+  readonly activeMapProperty = computed<PublicPropertyDto | null>(() => {
+    const list = this.filteredProperties();
+    if (list.length === 0) return null;
+    const current = this.selectedMapProperty();
+    if (current) {
+      const curKey = current.propertyId || current.id || current.slug;
+      const match = list.find((p) => (p.propertyId || p.id || p.slug) === curKey);
+      if (match) return match;
+    }
+    return (
+      list.find((p) => p.latitude != null && p.longitude != null && p.latitude !== 0 && p.longitude !== 0) ??
+      list[0] ??
+      null
+    );
+  });
+
   selectPropertyForMap(property: PublicPropertyDto): void {
     this.selectedMapProperty.set(property);
+  }
+
+  isMapPropertySelected(property: PublicPropertyDto): boolean {
+    const selected = this.activeMapProperty();
+    if (!selected) return false;
+    const selKey = selected.propertyId || selected.id || selected.slug;
+    const propKey = property.propertyId || property.id || property.slug;
+    return Boolean(selKey && propKey && selKey === propKey);
+  }
+
+  isSystemIllustrationUrl(url: string | null | undefined): boolean {
+    return isSystemFallbackImageUrl(url);
   }
 
   switchViewMode(mode: 'list' | 'map'): void {
     const previous = this.viewMode();
     this.viewMode.set(mode);
+    void this.router.navigate([], {
+      relativeTo: this.route,
+      queryParams: { view: mode === 'map' ? 'map' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
     if (mode === 'map') {
       this.ensureMapSelection();
       if (previous !== 'map' && this.usedServerPagination()) {
@@ -1339,16 +1988,10 @@ export class ExploreSearchPageComponent implements OnInit {
 
   readonly selectedGalleryModal = signal<{ title: string; photos: GalleryPhotoItem[] } | null>(null);
 
-  readonly availablePropertyTypes: { label: string; value: PropertyType }[] = [
-    { label: 'Khách sạn (Hotel)', value: 'Hotel' },
-    { label: 'Resort nghỉ dưỡng', value: 'Resort' },
-    { label: 'Homestay', value: 'Homestay' },
-    { label: 'Biệt thự (Villa)', value: 'Villa' },
-    { label: 'Căn hộ dịch vụ (Apartment)', value: 'Apartment' },
-    { label: 'Nhà nghỉ / Nhà khách (Motel)', value: 'Motel' },
-    { label: 'Hostel / Dorm', value: 'Hostel' },
-    { label: 'Bed & Breakfast', value: 'BedAndBreakfast' },
-  ];
+  readonly availablePropertyTypes: { label: string; value: PropertyType }[] = ALL_PROPERTY_TYPES.map((value) => ({
+    label: formatCanonicalPropertyTypeLabel(value),
+    value,
+  }));
 
   /**
    * Property-type facets with live counts. Types with 0 results are hidden unless already
@@ -1358,7 +2001,7 @@ export class ExploreSearchPageComponent implements OnInit {
     const selected = this.searchFilter().propertyTypes;
     const facets = this.serverFacets();
     const counts = new Map<PropertyType, number>();
-    if (facets && facets.propertyTypes.length > 0) {
+    if (facets !== null) {
       for (const entry of facets.propertyTypes) {
         const canonical = normalizeCanonicalPropertyType(entry.propertyType);
         counts.set(canonical, (counts.get(canonical) ?? 0) + entry.count);
@@ -1370,8 +2013,40 @@ export class ExploreSearchPageComponent implements OnInit {
       }
     }
     const withCounts = this.availablePropertyTypes.map((t) => ({ ...t, count: counts.get(t.value) ?? 0 }));
-    if (!facets && (selected.length > 0 || this.properties().length === 0)) return withCounts;
-    return withCounts.filter((t) => t.count > 0 || selected.includes(t.value));
+    if (facets !== null) {
+      return withCounts.filter((t) => t.count > 0 || selected.includes(t.value));
+    }
+    const known = this.knownPropertyTypes();
+    if (selected.length > 0) {
+      return known.length > 0
+        ? withCounts.filter((t) => t.count > 0 || selected.includes(t.value) || known.includes(t.value))
+        : withCounts;
+    }
+    if (this.hasPartialFacetCounts() && known.length > 0) {
+      return withCounts.filter((t) => t.count > 0 || known.includes(t.value));
+    }
+    return withCounts.filter((t) => t.count > 0);
+  });
+
+  readonly displayedPropertyTypes = computed<{ label: string; value: PropertyType; count: number }[]>(() => {
+    const all = this.visiblePropertyTypes();
+    if (this.showAllPropertyTypes() || all.length <= 4) {
+      return all;
+    }
+    const selected = this.searchFilter().propertyTypes;
+    const selectedBeyond = all.slice(4).filter((t) => selected.includes(t.value));
+    if (selectedBeyond.length === 0) {
+      return all.slice(0, 4);
+    }
+    const topSelected = all.slice(0, 4).filter((t) => selected.includes(t.value));
+    const topUnselected = all.slice(0, 4).filter((t) => !selected.includes(t.value));
+    const unselectedSlots = Math.max(0, 4 - selectedBeyond.length - topSelected.length);
+    const keepSet = new Set<PropertyType>([
+      ...topSelected.map((t) => t.value),
+      ...topUnselected.slice(0, unselectedSlots).map((t) => t.value),
+      ...selectedBeyond.map((t) => t.value),
+    ]);
+    return all.filter((t) => keepSet.has(t.value));
   });
 
   readonly radiusBasisHint = computed<string>(() => {
@@ -1382,13 +2057,20 @@ export class ExploreSearchPageComponent implements OnInit {
     return 'Tính theo khoảng cách tới địa danh gần nhất của từng cơ sở.';
   });
 
-  readonly priceRangeOptions = [
+  readonly budgetPresets = [
     { key: 'all', label: 'Tất cả mức giá', min: null, max: null },
-    { key: 'under_500k', label: 'Dưới 500.000đ', min: null, max: 500000 },
-    { key: '500k_1000k', label: '500.000đ - 1.000.000đ', min: 500000, max: 1000000 },
-    { key: '1000k_2000k', label: '1.000.000đ - 2.000.000đ', min: 1000000, max: 2000000 },
-    { key: 'above_2000k', label: 'Trên 2.000.000đ', min: 2000000, max: null },
+    { key: 'under_800k', label: 'Dưới 800k', min: null, max: 800000 },
+    { key: '800k_2000k', label: '800k – 2 triệu', min: 800000, max: 2000000 },
+    { key: 'above_2000k', label: 'Trên 2 triệu', min: 2000000, max: null },
   ];
+  readonly priceRangeOptions = this.budgetPresets;
+
+  isBudgetPresetActive(range: { key: string; min: number | null; max: number | null }): boolean {
+    if (range.key === 'all') {
+      return this.minPrice() === null && this.maxPrice() === null;
+    }
+    return this.selectedPriceRangeKey() === range.key;
+  }
 
   readonly searchFilter = signal<PublicBookingSearchFilter>({
     rentalType: 'Daily',
@@ -1400,7 +2082,7 @@ export class ExploreSearchPageComponent implements OnInit {
     propertyTypes: [],
     checkInDate: this.getTodayDateString(),
     checkOutDate: this.getNextDayDateString(),
-    checkInTime: '12:00',
+    checkInTime: '14:00',
     durationHours: 2,
     guests: 2,
     roomsCount: 1,
@@ -1423,52 +2105,192 @@ export class ExploreSearchPageComponent implements OnInit {
     return 'Khám phá Chỗ Nghỉ & Khách Sạn';
   });
 
+  readonly mobileSummaryDestination = computed<string>(() => {
+    const kw = this.searchFilter().destinationKeyword?.trim();
+    if (kw) return kw;
+    if (this.hasActiveGps()) {
+      return this.activeGeoLabel()?.trim() || 'Gần vị trí của bạn';
+    }
+    return 'Tất cả điểm đến';
+  });
+
+  readonly mobileSummaryDates = computed<string>(() => {
+    const filter = this.searchFilter();
+    const formatShort = (iso: string): string => {
+      if (!iso) return '';
+      const parts = iso.trim().split('-');
+      return parts.length === 3 ? `${parts[2]}/${parts[1]}` : iso.trim();
+    };
+    if (filter.rentalType === 'Hourly') {
+      const datePart = formatShort(filter.checkInDate);
+      const timePart = filter.checkInTime?.trim() || '14:00';
+      const hoursPart = `${filter.durationHours || 2} giờ`;
+      return [datePart, timePart, hoursPart].filter(Boolean).join(' · ');
+    }
+    if (filter.rentalType === 'Overnight') {
+      return formatShort(filter.checkInDate);
+    }
+    const start = formatShort(filter.checkInDate);
+    const end = formatShort(filter.checkOutDate);
+    return [start, end].filter(Boolean).join(' - ');
+  });
+
+  readonly mobileSummarySecondLine = computed<string>(() => {
+    const filter = this.searchFilter();
+    const modeLabel = this.getRentalModeLabel(filter.rentalType);
+    const datesLabel = this.mobileSummaryDates();
+    const guestsLabel = filter.guests > 0 ? `${filter.guests} khách` : '';
+    return [modeLabel, datesLabel, guestsLabel].filter(Boolean).join(' · ');
+  });
+
   readonly propertyLinkQueryParams = computed<Record<string, unknown>>(() => {
     const code = this.promoCode();
-    return code ? { ...this.searchFilter(), promoCode: code } : { ...this.searchFilter() };
+    return {
+      ...this.searchFilter(),
+      ...(code ? { promoCode: code } : {}),
+      ...(this.viewMode() === 'map' ? { view: 'map' } : {}),
+    };
   });
 
   readonly tenantBrandFacets = computed<TenantBrandFacet[]>(() => {
     const facets = this.serverFacets();
-    if (facets && facets.tenantBrands.length > 0) {
-      return facets.tenantBrands
+    let list: TenantBrandFacet[];
+    if (facets !== null) {
+      list = facets.tenantBrands
         .filter((b) => !isSyntheticLoadTestListing({ name: b.tenantBrandName, tenantBrandName: b.tenantBrandName, slug: b.tenantSlug }))
         .map((b) => ({
           tenantId: b.tenantId,
           tenantBrandName: normalizePublicDisplayName(b.tenantBrandName) || 'Thương hiệu độc lập',
           tenantSlug: b.tenantSlug,
           branchCount: b.branchCount,
-        }));
+        }))
+        .filter((b) => b.branchCount > 0 || this.isTenantBrandSelected(b));
+    } else {
+      const knownMap = this.knownBrands();
+      const brandMap = new Map<string, TenantBrandFacet>();
+      const propertyCounts = new Map<string, number>();
+
+      const resolveKey = (tenantId?: string, tenantSlug?: string): string => {
+        if (tenantId) return `id:${tenantId}`;
+        if (tenantSlug) return `slug:${tenantSlug.trim().toLowerCase()}`;
+        return '';
+      };
+
+      const findExistingKey = (tenantId?: string, tenantSlug?: string): string | null => {
+        const slugNorm = tenantSlug?.trim().toLowerCase();
+        for (const [key, item] of brandMap.entries()) {
+          if (
+            (Boolean(tenantId) && item.tenantId === tenantId) ||
+            (Boolean(slugNorm) && item.tenantSlug?.trim().toLowerCase() === slugNorm)
+          ) {
+            return key;
+          }
+        }
+        return null;
+      };
+
+      for (const p of this.properties()) {
+        if (!p.tenantId && !p.tenantSlug) continue;
+        const resolvedSlug = p.tenantSlug || (p.tenantId ? knownMap[p.tenantId]?.tenantSlug : undefined);
+        const existingKey = findExistingKey(p.tenantId, resolvedSlug) ?? resolveKey(p.tenantId, resolvedSlug);
+        if (!existingKey) continue;
+        propertyCounts.set(existingKey, (propertyCounts.get(existingKey) ?? 0) + 1);
+        const existing = brandMap.get(existingKey);
+        if (existing) {
+          if (!existing.tenantId && p.tenantId) existing.tenantId = p.tenantId;
+          if (!existing.tenantSlug && resolvedSlug) existing.tenantSlug = resolvedSlug;
+        } else {
+          brandMap.set(existingKey, {
+            tenantId: p.tenantId,
+            tenantBrandName: p.tenantBrandName || 'Thương hiệu độc lập',
+            tenantSlug: resolvedSlug,
+            branchCount: 0,
+          });
+        }
+      }
+
+      for (const kb of Object.values(knownMap)) {
+        if (
+          isSyntheticLoadTestListing({
+            name: kb.tenantBrandName,
+            tenantBrandName: kb.tenantBrandName,
+            slug: kb.tenantSlug,
+          })
+        ) {
+          continue;
+        }
+        const existingKey = findExistingKey(kb.tenantId, kb.tenantSlug);
+        const key = existingKey ?? resolveKey(kb.tenantId, kb.tenantSlug);
+        if (!key) continue;
+        const propCount = propertyCounts.get(key) ?? 0;
+        const effectiveCount = propCount > 0 ? propCount : kb.branchCount;
+        const tempFacet: TenantBrandFacet = {
+          tenantId: kb.tenantId,
+          tenantBrandName: kb.tenantBrandName || 'Thương hiệu độc lập',
+          tenantSlug: kb.tenantSlug,
+          branchCount: effectiveCount,
+        };
+        if (effectiveCount <= 0 && !this.isTenantBrandSelected(tempFacet)) {
+          continue;
+        }
+        if (!brandMap.has(key)) {
+          brandMap.set(key, tempFacet);
+        }
+      }
+
+      for (const [key, item] of brandMap.entries()) {
+        const count = propertyCounts.get(key) ?? 0;
+        const knownCount =
+          (item.tenantId ? knownMap[item.tenantId]?.branchCount : undefined) ??
+          (item.tenantSlug ? knownMap[item.tenantSlug.toLowerCase()]?.branchCount : undefined) ??
+          0;
+        item.branchCount = !this.isAnyTenantBrandSelected()
+          ? (count > 0 ? count : knownCount)
+          : (knownCount > 0 ? knownCount : count);
+      }
+
+      list = Array.from(brandMap.values()).filter((b) => b.branchCount > 0 || this.isTenantBrandSelected(b));
     }
 
-    const map = new Map<string, TenantBrandFacet>();
-    for (const p of this.properties()) {
-      if (!p.tenantId && !p.tenantSlug) continue;
-      const key = p.tenantId || p.tenantSlug || '';
-      const existing = map.get(key);
-      if (existing) {
-        existing.branchCount++;
-        if (!existing.tenantSlug && p.tenantSlug) {
-          existing.tenantSlug = p.tenantSlug;
-        }
-      } else {
-        map.set(key, {
-          tenantId: p.tenantId,
-          tenantBrandName: p.tenantBrandName || 'Thương hiệu độc lập',
-          tenantSlug: p.tenantSlug,
-          branchCount: 1,
-        });
-      }
+    if (this.isAnyTenantBrandSelected() && !list.some((b) => this.isTenantBrandSelected(b))) {
+      const activeId = this.selectedTenantId();
+      const activeSlug = this.searchFilter().tenantSlug?.toLowerCase();
+      const knownMap = this.knownBrands();
+      const known =
+        (activeId ? knownMap[activeId] : undefined) ??
+        (activeSlug ? knownMap[activeSlug] : undefined);
+      list.push({
+        tenantId: known?.tenantId ?? (activeId ?? ''),
+        tenantBrandName: known?.tenantBrandName ?? (this.searchFilter().tenantSlug ?? 'Thương hiệu đang chọn'),
+        tenantSlug: known?.tenantSlug ?? this.searchFilter().tenantSlug ?? undefined,
+        branchCount: 0,
+      });
     }
-    return Array.from(map.values()).sort((a, b) => b.branchCount - a.branchCount);
+
+    // Keep deterministic alphabetical order so clicking a brand radio never reshuffles the list.
+    return [...list].sort((a, b) => a.tenantBrandName.localeCompare(b.tenantBrandName, 'vi'));
+  });
+
+  readonly visibleTenantBrandFacets = computed<TenantBrandFacet[]>(() => {
+    const all = this.tenantBrandFacets();
+    if (this.showAllBrands() || all.length <= 3) {
+      return all;
+    }
+    const top = all.slice(0, 3);
+    const selectedBeyond = all.slice(3).find((b) => this.isTenantBrandSelected(b));
+    if (selectedBeyond) {
+      return [...top.slice(0, 2), selectedBeyond];
+    }
+    return top;
   });
 
   readonly allBrandsFacetCount = computed<number>(() => {
     const facets = this.tenantBrandFacets();
-    if (this.serverFacets() && facets.length > 0) {
-      return facets.reduce((sum, b) => sum + b.branchCount, 0);
+    if (this.serverFacets() !== null) {
+      const sum = facets.reduce((s, b) => s + b.branchCount, 0);
+      return sum > 0 ? sum : this.totalResultCount();
     }
-    return this.serverFacets() ? this.totalResultCount() : this.properties().length;
+    return this.properties().length;
   });
 
   readonly filteredProperties = computed<PublicPropertyDto[]>(() => {
@@ -1529,6 +2351,53 @@ export class ExploreSearchPageComponent implements OnInit {
     this.filteredProperties().filter((p) => p.isExpandedNearbySuggestion === true)
   );
 
+  private getMapCardIdentity(property: PublicPropertyDto): string {
+    return (property.propertyId || property.id || property.slug || '').trim();
+  }
+
+  private readonly mobileVisibleMapSet = computed<{ keys: ReadonlySet<string>; remaining: number }>(() => {
+    const combined = [...this.directFilteredProperties(), ...this.expandedNearbyProperties()];
+    const limit = Math.max(6, this.mobileMapVisibleLimit());
+    if (combined.length <= limit) {
+      return {
+        keys: new Set(combined.map((p) => this.getMapCardIdentity(p))),
+        remaining: 0,
+      };
+    }
+    let slice = combined.slice(0, limit);
+    const selected = this.selectedMapProperty();
+    if (selected) {
+      const selKey = this.getMapCardIdentity(selected);
+      const existsInCombined = combined.some((p) => this.getMapCardIdentity(p) === selKey);
+      const existsInSlice = slice.some((p) => this.getMapCardIdentity(p) === selKey);
+      if (selKey && existsInCombined && !existsInSlice) {
+        slice = [selected, ...slice.slice(0, Math.max(0, limit - 1))];
+      }
+    }
+    return {
+      keys: new Set(slice.map((p) => this.getMapCardIdentity(p))),
+      remaining: Math.max(0, combined.length - slice.length),
+    };
+  });
+
+  readonly displayedDirectMapProperties = computed<PublicPropertyDto[]>(() => {
+    const direct = this.directFilteredProperties();
+    if (!this.isMobileMapViewport()) return direct;
+    const allowed = this.mobileVisibleMapSet().keys;
+    return direct.filter((p) => allowed.has(this.getMapCardIdentity(p)));
+  });
+
+  readonly displayedExpandedMapProperties = computed<PublicPropertyDto[]>(() => {
+    const expanded = this.expandedNearbyProperties();
+    if (!this.isMobileMapViewport()) return expanded;
+    const allowed = this.mobileVisibleMapSet().keys;
+    return expanded.filter((p) => allowed.has(this.getMapCardIdentity(p)));
+  });
+
+  readonly remainingMobileMapCount = computed<number>(() =>
+    this.isMobileMapViewport() ? this.mobileVisibleMapSet().remaining : 0
+  );
+
   readonly totalResultCount = computed<number>(() => {
     const serverTotal = this.serverTotalCount();
     if (this.usedServerPagination() && serverTotal !== null) {
@@ -1537,8 +2406,38 @@ export class ExploreSearchPageComponent implements OnInit {
     return this.filteredProperties().length;
   });
 
+  private readonly hasKnownBrandsBeyondCurrentResults = computed<boolean>(() => {
+    if (this.serverFacets() !== null) return false;
+    const currentKeys = new Set<string>();
+    for (const p of this.properties()) {
+      if (p.tenantId) currentKeys.add(`id:${p.tenantId}`);
+      if (p.tenantSlug) currentKeys.add(`slug:${p.tenantSlug.toLowerCase()}`);
+    }
+    for (const brand of Object.values(this.knownBrands())) {
+      if (
+        isSyntheticLoadTestListing({
+          name: brand.tenantBrandName,
+          tenantBrandName: brand.tenantBrandName,
+          slug: brand.tenantSlug,
+        })
+      ) {
+        continue;
+      }
+      const hasId = Boolean(brand.tenantId && currentKeys.has(`id:${brand.tenantId}`));
+      const hasSlug = Boolean(brand.tenantSlug && currentKeys.has(`slug:${brand.tenantSlug.toLowerCase()}`));
+      if (!hasId && !hasSlug) {
+        return true;
+      }
+    }
+    return false;
+  });
+
   readonly hasPartialFacetCounts = computed<boolean>(
-    () => this.serverFacets() === null && this.totalResultCount() > this.properties().length
+    () =>
+      this.serverFacets() === null &&
+      (this.totalResultCount() > this.properties().length ||
+        this.isAnyTenantBrandSelected() ||
+        this.hasKnownBrandsBeyondCurrentResults())
   );
 
   readonly totalPages = computed<number>(() => {
@@ -1560,6 +2459,116 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly expandedPaginatedProperties = computed<PublicPropertyDto[]>(() =>
     this.paginatedProperties().filter((p) => p.isExpandedNearbySuggestion === true)
   );
+
+  readonly resolvedCardMedia = computed<ReadonlyMap<string, InvariantPropertyCardMedia>>(() => {
+    const props = this.viewMode() === 'list' ? this.paginatedProperties() : this.filteredProperties();
+    const resolved = new Map<string, InvariantPropertyCardMedia>();
+    const usedSystemFallbacks = new Set<string>();
+
+    // First reserve canonical 1-to-1 flagship assets so synthetic test items never steal a flagship's invariant photo
+    for (const prop of props) {
+      if (!isLiveSeededCatalogPropertySlug(prop.slug)) continue;
+      const media = this.resolvePropertyInvariantMedia(prop);
+      if (media.imageUrl && media.isIllustration) {
+        usedSystemFallbacks.add(media.imageUrl);
+      }
+      resolved.set(prop.propertyId, media);
+    }
+
+    for (const prop of props) {
+      if (resolved.has(prop.propertyId)) continue;
+      const media = this.resolvePropertyInvariantMedia(prop);
+      if (!media.imageUrl) {
+        resolved.set(prop.propertyId, { imageUrl: '', isIllustration: false });
+        continue;
+      }
+      if (!media.isIllustration && !isSystemFallbackImageUrl(media.imageUrl)) {
+        resolved.set(prop.propertyId, { imageUrl: media.imageUrl, isIllustration: false });
+        continue;
+      }
+      if (!usedSystemFallbacks.has(media.imageUrl)) {
+        usedSystemFallbacks.add(media.imageUrl);
+        resolved.set(prop.propertyId, { imageUrl: media.imageUrl, isIllustration: true });
+      } else {
+        const unusedRegional = this.getPropertyRegionalPool(prop).find((u) => !usedSystemFallbacks.has(u));
+        if (unusedRegional) {
+          usedSystemFallbacks.add(unusedRegional);
+          resolved.set(prop.propertyId, { imageUrl: unusedRegional, isIllustration: true });
+        } else {
+          resolved.set(prop.propertyId, { imageUrl: '', isIllustration: false });
+        }
+      }
+    }
+    return resolved;
+  });
+
+  getCardThumbnailUrl(property: PublicPropertyDto): string {
+    const broken = this.brokenMapThumbKeys();
+    const keys = [property.propertyId, property.id, property.slug]
+      .filter((k): k is string => typeof k === 'string' && k.trim().length > 0)
+      .map((k) => k.trim());
+    if (keys.some((k) => broken.has(k))) {
+      return '';
+    }
+    if (this.resolvedCardMedia().has(property.propertyId)) {
+      return this.resolvedCardMedia().get(property.propertyId)?.imageUrl ?? '';
+    }
+    return this.resolvePropertyInvariantMedia(property).imageUrl;
+  }
+
+  isCardIllustration(property: PublicPropertyDto): boolean {
+    const entry = this.resolvedCardMedia().get(property.propertyId) ?? this.resolvePropertyInvariantMedia(property);
+    return entry.isIllustration || isSystemFallbackImageUrl(entry.imageUrl);
+  }
+
+  getMonogram(property: PublicPropertyDto): string {
+    return getPropertyMonogram(property.name);
+  }
+
+  private getPropertyRegionalPool(property: PublicPropertyDto): string[] {
+    return getRegionalPropertyImagePool({
+      slug: property.slug,
+      propertyId: property.propertyId,
+      id: property.id,
+      name: property.name,
+      address: property.address,
+      addressLine: property.addressLine,
+      city: property.city,
+      provinceName: property.provinceName,
+      touristZoneName: property.touristZoneName,
+      propertyType: property.propertyType,
+    });
+  }
+
+  private resolvePropertyInvariantMedia(property: PublicPropertyDto): InvariantPropertyCardMedia {
+    return resolveInvariantPropertyCardMedia({
+      slug: property.slug,
+      propertyId: property.propertyId,
+      id: property.id,
+      name: property.name,
+      address: property.address,
+      addressLine: property.addressLine,
+      city: property.city,
+      provinceName: property.provinceName,
+      touristZoneName: property.touristZoneName,
+      propertyType: property.propertyType,
+      thumbnailUrl: property.thumbnailUrl,
+      imageUrl: property.imageUrl,
+      galleryUrls: property.galleryUrls,
+      availableRoomTypes: property.availableRoomTypes,
+    });
+  }
+
+  private sanitizeCandidateImageUrl(url: string | null | undefined, property: PublicPropertyDto): string {
+    if (!url || typeof url !== 'string') return '';
+    const trimmed = url.trim();
+    if (!trimmed) return '';
+    const lower = trimmed.toLowerCase();
+    if (lower.includes('placeholder') || lower.includes('images.unsplash.com')) return '';
+
+    const context = `${property.addressLine || property.address || ''} ${property.wardName || ''} ${property.districtName || ''} ${property.provinceName || property.city || ''} ${property.touristZoneName || ''}`.trim();
+    return normalizeImageForPropertyType(trimmed, property.propertyType, property.name, context);
+  }
 
   formatRadiusLabel(meters: number): string {
     return meters < 1000 ? `< ${meters}m` : `< ${Math.round((meters / 1000) * 10) / 10}km`;
@@ -1627,9 +2636,12 @@ export class ExploreSearchPageComponent implements OnInit {
         const matchedRange = this.priceRangeOptions.find(r => r.min === minP && r.max === maxP);
         const rawSort = String(params['sortBy'] ?? '');
         const validSorts: readonly BookingSortOption[] = ['recommended', 'price_asc', 'price_desc', 'rating_desc', 'distance_asc'];
-        const resolvedSort: BookingSortOption = validSorts.includes(rawSort as BookingSortOption)
-          ? (rawSort as BookingSortOption)
-          : (hasCoords ? 'distance_asc' : 'recommended');
+        const resolvedSort: BookingSortOption =
+          hasCoords && (!validSorts.includes(rawSort as BookingSortOption) || rawSort === 'recommended')
+            ? 'distance_asc'
+            : validSorts.includes(rawSort as BookingSortOption)
+              ? (rawSort as BookingSortOption)
+              : 'recommended';
         const pageParam = nonNegative(params['page']);
         const pageSizeParam = nonNegative(params['pageSize']);
         const resolvedPage = pageParam && pageParam >= 1 ? Math.floor(pageParam) : 1;
@@ -1641,10 +2653,19 @@ export class ExploreSearchPageComponent implements OnInit {
         this.maxDistanceMeters.set(maxDistParam);
         this.minPrice.set(minP);
         this.maxPrice.set(maxP);
-        this.selectedPriceRangeKey.set(matchedRange ? matchedRange.key : 'custom');
+        this.selectedPriceRangeKey.set(
+          matchedRange ? matchedRange.key : minP === null && maxP === null ? 'all' : 'custom'
+        );
         this.sortBy.set(resolvedSort);
         this.currentPage.set(resolvedPage);
         this.pageSize.set(resolvedPageSize);
+        this.mobileMapVisibleLimit.set(6);
+        if (params['view'] !== undefined) {
+          this.viewMode.set(params['view'] === 'map' ? 'map' : 'list');
+        } else if (this.hasInitializedQueryParams) {
+          this.viewMode.set('list');
+        }
+        this.hasInitializedQueryParams = true;
 
         this.searchFilter.update((f) => ({
           ...f,
@@ -1677,7 +2698,8 @@ export class ExploreSearchPageComponent implements OnInit {
 
   private resolveActiveGeoLabel(lat: number, lng: number): void {
     this.activeGeoLabel.set('Đang tìm chỗ nghỉ gần vị trí GPS của bạn');
-    this.locationService
+    this.activeGeoSub?.unsubscribe();
+    this.activeGeoSub = this.locationService
       ?.reverseGeocode(lat, lng)
       ?.pipe(takeUntilDestroyed(this.destroyRef))
       ?.subscribe((info) => {
@@ -1743,7 +2765,8 @@ export class ExploreSearchPageComponent implements OnInit {
           map(items => ({ items: items || [], totalCount: (items || []).length, facets: null, serverPaged: false }))
         );
 
-    request$
+    this.activePropertiesSub?.unsubscribe();
+    this.activePropertiesSub = request$
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: ({ items, totalCount, facets, serverPaged }) => {
@@ -1757,15 +2780,22 @@ export class ExploreSearchPageComponent implements OnInit {
             if (filter.rentalType === 'Hourly') price = p.hourlyStartingPrice ?? price;
             if (filter.rentalType === 'Overnight') price = p.overnightStartingPrice ?? price;
 
-            const resolvedThumb = resolvePropertyThumbnail(
+            const context = `${p.addressLine || p.address || ''} ${p.provinceName || p.city || ''} ${p.touristZoneName || ''}`.trim();
+            const rawThumb = resolvePropertyThumbnail(
               p.name,
-              `${p.addressLine || p.address || ''} ${p.provinceName || p.city || ''} ${p.touristZoneName || ''}`,
+              context,
               p.thumbnailUrl || p.imageUrl,
               p.propertyType
             );
-            const verifiedGallery = (p.galleryUrls ?? []).filter(
-              url => typeof url === 'string' && url.trim().length > 0 && !url.toLowerCase().includes('images.unsplash.com')
-            );
+            const resolvedThumb = this.sanitizeCandidateImageUrl(rawThumb, p);
+            const verifiedGallery = (p.galleryUrls ?? [])
+              .map((url) =>
+                this.sanitizeCandidateImageUrl(
+                  resolvePropertyThumbnail(p.name, context, url, p.propertyType),
+                  p
+                )
+              )
+              .filter((url, idx, arr) => url.length > 0 && arr.indexOf(url) === idx);
 
             return {
               ...p,
@@ -1781,6 +2811,37 @@ export class ExploreSearchPageComponent implements OnInit {
               galleryUrls: verifiedGallery.length > 0 ? verifiedGallery : (resolvedThumb ? [resolvedThumb] : []),
             };
           });
+          if (facets?.tenantBrands) {
+            this.recordKnownBrands(
+              facets.tenantBrands.map((b) => ({
+                tenantId: b.tenantId,
+                tenantBrandName: normalizePublicDisplayName(b.tenantBrandName) || 'Thương hiệu độc lập',
+                tenantSlug: b.tenantSlug,
+                branchCount: b.branchCount,
+              })),
+              true
+            );
+          }
+          this.recordKnownBrands(
+            mapped
+              .filter((p) => Boolean(p.tenantId || p.tenantSlug))
+              .map((p) => ({
+                tenantId: p.tenantId,
+                tenantBrandName: p.tenantBrandName || 'Thương hiệu độc lập',
+                tenantSlug: p.tenantSlug,
+                branchCount: 1,
+              })),
+            false
+          );
+          if (facets?.propertyTypes) {
+            this.recordKnownPropertyTypes(
+              facets.propertyTypes
+                .filter((entry) => entry.count > 0)
+                .map((entry) => normalizeCanonicalPropertyType(entry.propertyType))
+            );
+          } else if (filter.propertyTypes.length === 0) {
+            this.recordKnownPropertyTypes(mapped.map((p) => normalizeCanonicalPropertyType(p.propertyType)));
+          }
           this.usedServerPagination.set(serverPaged);
           this.serverTotalCount.set(serverPaged ? Math.max(mapped.length, totalCount - syntheticFilteredOut) : null);
           this.serverFacets.set(serverPaged ? (facets ?? null) : null);
@@ -1818,6 +2879,8 @@ export class ExploreSearchPageComponent implements OnInit {
       sortBy: nextSort,
     });
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
+    this.mobileSearchExpanded.set(false);
     this.syncUrlQueryParams();
   }
 
@@ -1826,28 +2889,52 @@ export class ExploreSearchPageComponent implements OnInit {
     try {
       readPublicStay({ ...this.searchFilter(), ...selection });
       this.aiFilterError.set('');
+      this.mobileSearchExpanded.set(false);
       this.syncUrlQueryParams({ ...selection, page: 1 });
     } catch (error) {
       this.aiFilterError.set((error as Error).message);
     }
   }
 
-  selectTenantBrand(id: string | null): void {
-    this.selectedTenantId.set(id);
-    if (!id) {
+  isAnyTenantBrandSelected(): boolean {
+    return this.selectedTenantId() !== null || Boolean(this.searchFilter().tenantSlug);
+  }
+
+  isTenantBrandSelected(tenant: TenantBrandFacet): boolean {
+    const selectedId = this.selectedTenantId();
+    if (selectedId !== null) {
+      return tenant.tenantId === selectedId;
+    }
+    const slug = this.searchFilter().tenantSlug?.trim().toLowerCase();
+    return Boolean(slug && tenant.tenantSlug && tenant.tenantSlug.toLowerCase() === slug);
+  }
+
+  selectTenantBrand(id: string | null, slug?: string | null): void {
+    if (!id && !slug) {
+      this.selectedTenantId.set(null);
       this.searchFilter.update((f) => ({ ...f, tenantSlug: null }));
     } else {
-      const facet = this.tenantBrandFacets().find(t => t.tenantId === id);
-      if (facet?.tenantSlug) {
-        this.searchFilter.update((f) => ({ ...f, tenantSlug: facet.tenantSlug ?? null }));
-      }
+      this.selectedTenantId.set(id || null);
+      const resolvedSlug =
+        slug ??
+        this.tenantBrandFacets().find((t) => (id ? t.tenantId === id : false))?.tenantSlug ??
+        null;
+      this.searchFilter.update((f) => ({ ...f, tenantSlug: resolvedSlug }));
     }
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
   isPropertyTypeSelected(type: PropertyType): boolean {
     return this.searchFilter().propertyTypes.includes(type);
+  }
+
+  selectMinStarRating(stars: number | null): void {
+    this.minStarRating.set(stars);
+    this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
+    this.syncUrlQueryParams();
   }
 
   togglePropertyType(type: PropertyType): void {
@@ -1858,37 +2945,21 @@ export class ExploreSearchPageComponent implements OnInit {
     this.onFilterBarChange(this.searchFilter());
   }
 
-  getPropertyTypeLabel(type: PropertyType): string {
-    switch (type) {
-      case 'Hotel':
-        return 'Khách sạn';
-      case 'Resort':
-        return 'Resort';
-      case 'Homestay':
-        return 'Homestay';
-      case 'Villa':
-        return 'Biệt thự (Villa)';
-      case 'Apartment':
-        return 'Căn hộ dịch vụ';
-      case 'Motel':
-        return 'Nhà nghỉ / Motel';
-      case 'Guesthouse':
-        return 'Nhà khách';
-      case 'Hostel':
-        return 'Hostel';
-      case 'BedAndBreakfast':
-        return 'Bed & Breakfast';
-      default:
-        return 'Cơ sở lưu trú';
-    }
+  getPropertyTypeLabel(type?: PropertyType | string | null): string {
+    return formatCanonicalPropertyTypeLabel(type);
   }
 
   applyPriceRange(key: string, min: number | null, max: number | null): void {
-    this.selectedPriceRangeKey.set(key);
-    this.minPrice.set(min);
-    this.maxPrice.set(max);
-    this.searchFilter.update((f) => ({ ...f, minPrice: min, maxPrice: max }));
+    const isTogglingOff = key !== 'all' && this.selectedPriceRangeKey() === key;
+    const nextKey = isTogglingOff ? 'all' : key;
+    const nextMin = isTogglingOff ? null : min;
+    const nextMax = isTogglingOff ? null : max;
+    this.selectedPriceRangeKey.set(nextKey);
+    this.minPrice.set(nextMin);
+    this.maxPrice.set(nextMax);
+    this.searchFilter.update((f) => ({ ...f, minPrice: nextMin, maxPrice: nextMax }));
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
@@ -1896,6 +2967,7 @@ export class ExploreSearchPageComponent implements OnInit {
     this.maxDistanceMeters.set(dist);
     this.searchFilter.update((f) => ({ ...f, maxDistanceMeters: dist }));
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
@@ -1903,6 +2975,7 @@ export class ExploreSearchPageComponent implements OnInit {
     this.sortBy.set(sort);
     this.searchFilter.update((f) => ({ ...f, sortBy: sort }));
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
@@ -1920,6 +2993,7 @@ export class ExploreSearchPageComponent implements OnInit {
       sortBy: nextSort,
     }));
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
@@ -1998,11 +3072,20 @@ export class ExploreSearchPageComponent implements OnInit {
       sortBy: 'recommended',
     }));
     this.currentPage.set(1);
+    this.mobileMapVisibleLimit.set(6);
     this.syncUrlQueryParams();
   }
 
-  onSmartChipClick(chip: SuggestedFilterChipDto): void {
-    if (chip.filterKey === 'maxDistanceMeters') {
+  onSmartChipClick(chip: ExploreSmartChip): void {
+    if (chip.filterKey === 'locateGps') {
+      if (this.hasActiveGps()) {
+        this.clearGpsLocation();
+      } else {
+        this.locateNearbyOnMap();
+      }
+    } else if (chip.filterKey === 'propertyType') {
+      this.togglePropertyType(chip.filterValue);
+    } else if (chip.filterKey === 'maxDistanceMeters') {
       const val = Number(chip.filterValue);
       this.setMaxDistance(this.maxDistanceMeters() === val ? null : val);
     } else if (chip.filterKey === 'destinationKeyword') {
@@ -2011,18 +3094,40 @@ export class ExploreSearchPageComponent implements OnInit {
         ...f,
         destinationKeyword: f.destinationKeyword === kw ? '' : kw,
       }));
+      this.currentPage.set(1);
       this.syncUrlQueryParams();
     } else if (chip.filterKey === 'maxPrice') {
+      if (chip.id === 'chip-price-800k-2000k') {
+        this.applyPriceRange('800k_2000k', 800000, 2000000);
+        return;
+      }
       const maxP = Number(chip.filterValue);
-      this.applyPriceRange(this.maxPrice() === maxP ? 'all' : 'custom', null, this.maxPrice() === maxP ? null : maxP);
+      const matched = this.priceRangeOptions.find((r) => r.min === null && r.max === maxP);
+      const isAlreadyActive = this.minPrice() === null && this.maxPrice() === maxP;
+      this.applyPriceRange(
+        isAlreadyActive ? 'all' : (matched?.key ?? 'custom'),
+        null,
+        isAlreadyActive ? null : maxP
+      );
+    } else if (chip.filterKey === 'minStarRating') {
+      const stars = Number(chip.filterValue);
+      this.selectMinStarRating(this.minStarRating() === stars ? null : stars);
     } else if (chip.filterKey === 'rentalType') {
       const rt = chip.filterValue as RentalType;
-      this.searchFilter.update((f) => ({ ...f, rentalType: rt }));
+      const nextMode: RentalType = this.searchFilter().rentalType === rt ? 'Daily' : rt;
+      this.searchFilter.update((f) => ({ ...f, rentalType: nextMode }));
+      this.currentPage.set(1);
       this.syncUrlQueryParams();
     }
   }
 
-  isChipActive(chip: SuggestedFilterChipDto): boolean {
+  isChipActive(chip: ExploreSmartChip): boolean {
+    if (chip.filterKey === 'locateGps') {
+      return this.hasActiveGps();
+    }
+    if (chip.filterKey === 'propertyType') {
+      return this.isPropertyTypeSelected(chip.filterValue);
+    }
     if (chip.filterKey === 'maxDistanceMeters') {
       return this.maxDistanceMeters() === chip.filterValue;
     }
@@ -2030,7 +3135,13 @@ export class ExploreSearchPageComponent implements OnInit {
       return this.searchFilter().destinationKeyword === chip.filterValue;
     }
     if (chip.filterKey === 'maxPrice') {
-      return this.maxPrice() === chip.filterValue;
+      if (chip.id === 'chip-price-800k-2000k') {
+        return this.minPrice() === 800000 && this.maxPrice() === 2000000;
+      }
+      return this.minPrice() === null && this.maxPrice() === chip.filterValue;
+    }
+    if (chip.filterKey === 'minStarRating') {
+      return this.minStarRating() === chip.filterValue;
     }
     if (chip.filterKey === 'rentalType') {
       return this.searchFilter().rentalType === chip.filterValue;
@@ -2058,6 +3169,7 @@ export class ExploreSearchPageComponent implements OnInit {
         pageSize: this.pageSize(),
         minStarRating: this.minStarRating(),
         promoCode: this.promoCode() || null,
+        ...(this.viewMode() === 'map' ? { view: 'map' } : {}),
         ...overrides,
         propertyTypes: (overrides.propertyTypes ?? filter.propertyTypes).join(','),
       },
@@ -2065,7 +3177,7 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   private generateDynamicChips(props: readonly PublicPropertyDto[]): void {
-    const chips: SuggestedFilterChipDto[] = [];
+    const chips: ExploreSmartChip[] = [];
     const filter = this.searchFilter();
     const keyword = filter.destinationKeyword?.trim() || '';
     const hasCoords = filter.userLatitude != null && filter.userLongitude != null;
@@ -2077,6 +3189,32 @@ export class ExploreSearchPageComponent implements OnInit {
       hasCoords
     );
 
+    const hasHourly =
+      filter.rentalType === 'Hourly' ||
+      props.some((p) => p.allowedRentalTypes?.includes('Hourly') || p.allowHourlyBooking === true);
+    if (hasHourly) {
+      chips.push({
+        id: 'chip-rental-hourly',
+        label: 'Theo giờ linh hoạt',
+        category: 'rentalType',
+        filterKey: 'rentalType',
+        filterValue: 'Hourly',
+      });
+    }
+
+    const hasOvernight =
+      filter.rentalType === 'Overnight' ||
+      props.some((p) => p.allowedRentalTypes?.includes('Overnight') || p.allowOvernightBooking === true);
+    if (hasOvernight) {
+      chips.push({
+        id: 'chip-rental-overnight',
+        label: 'Nghỉ qua đêm',
+        category: 'rentalType',
+        filterKey: 'rentalType',
+        filterValue: 'Overnight',
+      });
+    }
+
     if (keyword || hasCoords) {
       const areaLabel = keyword || 'vị trí của bạn';
       chips.push({
@@ -2086,16 +3224,30 @@ export class ExploreSearchPageComponent implements OnInit {
         filterKey: 'maxDistanceMeters',
         filterValue: 1000,
       });
+    } else {
       chips.push({
-        id: 'chip-near-3km',
-        label: `Bán kính ${areaLabel} (< 3km)`,
+        id: 'chip-locate-gps',
+        label: 'Gần tôi',
         category: 'nearby',
-        filterKey: 'maxDistanceMeters',
-        filterValue: 3000,
+        filterKey: 'locateGps',
+        filterValue: 'gps',
       });
     }
 
-    if (hasLocationScope) {
+    const hasResort =
+      filter.propertyTypes.includes('Resort') ||
+      props.some((p) => normalizeCanonicalPropertyType(p.propertyType) === 'Resort');
+    if (hasResort) {
+      chips.push({
+        id: 'chip-type-resort',
+        label: 'Resort nghỉ dưỡng',
+        category: 'amenity',
+        filterKey: 'propertyType',
+        filterValue: 'Resort',
+      });
+    }
+
+    if (hasLocationScope && chips.length < 4) {
       const landmarkCounts = new Map<string, number>();
       for (const p of props) {
         for (const lm of p.nearbyLandmarks ?? []) {
@@ -2106,7 +3258,7 @@ export class ExploreSearchPageComponent implements OnInit {
       }
       const topLandmarks = Array.from(landmarkCounts.entries())
         .sort((a, b) => b[1] - a[1])
-        .slice(0, 2);
+        .slice(0, 4 - chips.length);
 
       for (const [name, count] of topLandmarks) {
         chips.push({
@@ -2120,41 +3272,22 @@ export class ExploreSearchPageComponent implements OnInit {
       }
     }
 
-    const validPrices = props
-      .map((p) => p.startingPriceForSelectedMode)
-      .filter((p) => p > 0);
-
-    if (validPrices.length > 0) {
-      if (filter.rentalType === 'Hourly') {
-        chips.push({
-          id: 'chip-price-hourly-200k',
-          label: 'Dưới 200k / 2h',
-          category: 'price',
-          filterKey: 'maxPrice',
-          filterValue: 200000,
-        });
-      } else {
-        chips.push({
-          id: 'chip-price-500k',
-          label: 'Dưới 500k / đêm',
-          category: 'price',
-          filterKey: 'maxPrice',
-          filterValue: 500000,
-        });
-        chips.push({
-          id: 'chip-price-1000k',
-          label: 'Dưới 1 triệu / đêm',
-          category: 'price',
-          filterKey: 'maxPrice',
-          filterValue: 1000000,
-        });
-      }
+    if (chips.length < 4 && (this.minStarRating() !== null || props.some((p) => (p.starRating ?? 0) >= 4))) {
+      chips.push({
+        id: 'chip-stars-4',
+        label: 'Từ 4 sao',
+        category: 'rating',
+        filterKey: 'minStarRating',
+        filterValue: 4,
+      });
     }
 
     this.smartFilterChips.set(chips.slice(0, 4));
   }
 
   onPageChange(page: number): void {
+    const maxPage = Math.max(1, this.totalPages());
+    if (page < 1 || page > maxPage) return;
     this.currentPage.set(page);
     this.searchFilter.update(f => ({ ...f, page }));
     this.syncUrlQueryParams();
@@ -2172,14 +3305,15 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   openGalleryModal(property: PublicPropertyDto): void {
-    const urls = (property.galleryUrls?.length ? property.galleryUrls : (property.thumbnailUrl ? [property.thumbnailUrl] : []))
+    const resolvedCardThumb = this.getCardThumbnailUrl(property);
+    const urls = (property.galleryUrls?.length ? property.galleryUrls : (resolvedCardThumb ? [resolvedCardThumb] : []))
       .filter(u => typeof u === 'string' && u.trim().length > 0 && !u.toLowerCase().includes('images.unsplash.com'));
     if (urls.length === 0) return;
 
     const photos: GalleryPhotoItem[] = urls.map((url, idx) => ({
       url,
       title: `${property.name} - Ảnh ${idx + 1}`,
-      category: 'Exterior',
+      category: 'Ảnh cơ sở',
     }));
     this.selectedGalleryModal.set({
       title: property.name,
@@ -2219,7 +3353,127 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   getPropertyShortAddress(property: PublicPropertyDto): string {
-    return this.sanitizeVn(formatDedupedAddress([property.wardName, property.city || property.provinceName]));
+    return this.getPropertyCompactLocation(property);
+  }
+
+  getCombinedTypeAndStarLabel(property: PublicPropertyDto): string {
+    const typeLabel = formatCanonicalPropertyTypeLabel(property.propertyTypeName || property.propertyType);
+    const stars = property.starRating ?? 0;
+    return stars > 0 ? `${typeLabel} · ${stars}★` : typeLabel;
+  }
+
+  getPropertyPrimaryDistanceLabel(property: PublicPropertyDto): string {
+    if (this.hasActiveGps() && (property.distanceFormatted || property.distanceMeters != null)) {
+      return this.sanitizeVn(property.distanceFormatted || `Cách ${this.formatDistance(property.distanceMeters)}`).trim();
+    }
+    const primaryLandmark = property.nearbyLandmarks?.[0];
+    if (primaryLandmark) {
+      const lmName = this.sanitizeVn(primaryLandmark.landmarkName || primaryLandmark.name).trim();
+      const lmDist = primaryLandmark.distanceFormatted?.trim() || this.formatDistance(primaryLandmark.distanceMeters);
+      if (lmName && lmDist) {
+        return lmDist.toLowerCase().startsWith('cách') ? `${lmDist} ${lmName}` : `Cách ${lmName} ${lmDist}`;
+      }
+      if (lmName) return `Gần ${lmName}`;
+    }
+    if (property.distanceFormatted || property.distanceMeters != null) {
+      return this.sanitizeVn(property.distanceFormatted || `Cách ${this.formatDistance(property.distanceMeters)}`).trim();
+    }
+    return '';
+  }
+
+  private stripDuplicateProvincePrefix(area: string, province: string): string {
+    const cleanArea = area.trim();
+    const cleanProvince = province.trim();
+    if (!cleanArea || !cleanProvince) return cleanArea;
+    const escapeRegex = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const stripAdminPrefix = (s: string): string => s.replace(/^(TP\.?|Thành phố|Tỉnh)\s+/i, '').trim();
+    const candidates = Array.from(new Set([cleanProvince, stripAdminPrefix(cleanProvince)].filter(Boolean)));
+    for (const candidate of candidates) {
+      const prefixRe = new RegExp(`^${escapeRegex(candidate)}\\s*[-–,]\\s*`, 'i');
+      if (prefixRe.test(cleanArea)) {
+        return cleanArea.replace(prefixRe, '').trim();
+      }
+    }
+    return cleanArea;
+  }
+
+  getPropertyCompactLocation(property: PublicPropertyDto): string {
+    const badge = formatPropertyLocationBadge({
+      city: this.sanitizeVn(property.city),
+      wardName: this.sanitizeVn(property.wardName),
+      districtName: this.sanitizeVn(property.districtName),
+      address: this.sanitizeVn(property.address),
+      addressLine: this.sanitizeVn(property.addressLine),
+      provinceName: this.sanitizeVn(property.provinceName),
+      touristZoneName: this.sanitizeVn(property.touristZoneName),
+    });
+    if (badge) {
+      return badge;
+    }
+    const province = this.sanitizeVn(property.provinceName || property.city || '').trim();
+    const rawSubArea = this.sanitizeVn(
+      property.touristZoneName || property.districtName || property.wardName || ''
+    ).trim();
+    const subArea = this.stripDuplicateProvincePrefix(rawSubArea, province);
+    return this.sanitizeVn(formatDedupedAddress([subArea, province]));
+  }
+
+  getPropertyAmenityPreview(property: PublicPropertyDto): string[] {
+    const set = new Set<string>();
+    const pushHighlight = (text: string | null | undefined): boolean => {
+      const clean = this.sanitizeVn(text).trim();
+      if (!clean || clean.toLowerCase().includes('theo ngày')) return false;
+      set.add(clean);
+      return set.size >= 2;
+    };
+
+    for (const room of property.availableRoomTypes ?? []) {
+      for (const amenity of room.amenities ?? []) {
+        if (pushHighlight(amenity)) return Array.from(set);
+      }
+    }
+
+    const maxCapacity = Math.max(
+      0,
+      ...(property.availableRoomTypes ?? []).map((r) => r.maxGuests ?? r.maxOccupancy ?? 0)
+    );
+    if (maxCapacity > 0 && pushHighlight(`Tối đa ${maxCapacity} khách`)) {
+      return Array.from(set);
+    }
+
+    const supportsHourly =
+      property.allowedRentalTypes?.includes('Hourly') || property.allowHourlyBooking === true;
+    const supportsOvernight =
+      property.allowedRentalTypes?.includes('Overnight') || property.allowOvernightBooking === true;
+    const supportsDaily =
+      property.allowedRentalTypes?.includes('Daily') || property.allowDailyBooking === true;
+
+    if (supportsHourly && pushHighlight('Đặt theo giờ')) return Array.from(set);
+    if (supportsOvernight && pushHighlight('Đặt qua đêm')) return Array.from(set);
+
+    const brand = this.sanitizeVn(property.tenantBrandName).trim();
+    if (
+      brand &&
+      brand.toLowerCase() !== 'thương hiệu độc lập' &&
+      brand.toLowerCase() !== this.sanitizeVn(property.name).trim().toLowerCase() &&
+      pushHighlight(`Chuỗi ${brand}`)
+    ) {
+      return Array.from(set);
+    }
+
+    if (supportsDaily && pushHighlight('Lưu trú theo đêm')) return Array.from(set);
+    if (property.ratingAverage >= 4.5 && property.reviewCount > 0) {
+      if (pushHighlight('Đánh giá nổi bật')) return Array.from(set);
+    }
+    pushHighlight('Cơ sở đã xác minh');
+
+    return Array.from(set);
+  }
+
+  getPropertyHighlightMeta(property: PublicPropertyDto): string {
+    return [this.getPropertyPrimaryDistanceLabel(property), this.getPropertyCompactLocation(property)]
+      .filter(Boolean)
+      .join(' · ');
   }
 
   sanitizeVn(text: string | null | undefined): string {
@@ -2250,7 +3504,7 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   private seedDefaultDestinationSuggestions(): void {
-    this.destinationSuggestions.set(buildDefaultDestinationSuggestions());
+    this.destinationSuggestions.set(mergeLiveDestinationCatalog(buildDefaultDestinationSuggestions()));
   }
 
   private loadLiveDestinationCatalog(): void {
@@ -2275,6 +3529,87 @@ export class ExploreSearchPageComponent implements OnInit {
         this.liveLandmarks.set(landmarks ?? []);
         this.refreshDestinationSuggestions();
       });
+
+    if (typeof this.publicBookingService.getPublicBrands === 'function') {
+      this.publicBookingService
+        .getPublicBrands(false)
+        .pipe(
+          catchError(() => of([] as TenantBrandDto[])),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe((brands) => {
+          const validBrands = (brands ?? []).filter(
+            (b) =>
+              !isSyntheticLoadTestListing({ name: b.name, slug: b.slug, tenantSlug: b.slug }) &&
+              (b.totalProperties ?? 0) > 0
+          );
+          if (validBrands.length === 0) return;
+
+          this.recordKnownBrands(
+            validBrands.map((b) => ({
+              tenantId: b.tenantId || '',
+              tenantBrandName: normalizePublicDisplayName(b.name) || 'Thương hiệu độc lập',
+              tenantSlug: b.slug || undefined,
+              branchCount: b.totalProperties ?? 0,
+            })),
+            false
+          );
+
+          const brandTypes: PropertyType[] = [];
+          for (const b of validBrands) {
+            for (const pt of b.propertyTypes ?? []) {
+              brandTypes.push(normalizeCanonicalPropertyType(pt));
+            }
+          }
+          this.recordKnownPropertyTypes(brandTypes);
+        });
+    }
+  }
+
+  private recordKnownBrands(entries: readonly TenantBrandFacet[], overwriteCounts: boolean): void {
+    if (entries.length === 0) return;
+    this.knownBrands.update((current) => {
+      const next: Record<string, TenantBrandFacet> = { ...current };
+      for (const entry of entries) {
+        if (
+          isSyntheticLoadTestListing({
+            name: entry.tenantBrandName,
+            tenantBrandName: entry.tenantBrandName,
+            slug: entry.tenantSlug,
+          })
+        ) {
+          continue;
+        }
+        if (!entry.tenantId && !entry.tenantSlug) continue;
+        const idKey = entry.tenantId || undefined;
+        const slugKey = entry.tenantSlug?.trim().toLowerCase() || undefined;
+        const existing = (idKey ? next[idKey] : undefined) ?? (slugKey ? next[slugKey] : undefined);
+        const merged: TenantBrandFacet = {
+          tenantId: entry.tenantId || existing?.tenantId || '',
+          tenantBrandName: entry.tenantBrandName || existing?.tenantBrandName || 'Thương hiệu độc lập',
+          tenantSlug: entry.tenantSlug ?? existing?.tenantSlug,
+          branchCount: overwriteCounts ? entry.branchCount : (existing?.branchCount ?? entry.branchCount),
+        };
+        if (merged.tenantId) {
+          next[merged.tenantId] = merged;
+        }
+        if (merged.tenantSlug) {
+          next[merged.tenantSlug.toLowerCase()] = merged;
+        }
+      }
+      return next;
+    });
+  }
+
+  private recordKnownPropertyTypes(types: readonly PropertyType[]): void {
+    if (types.length === 0) return;
+    this.knownPropertyTypes.update((current) => {
+      const set = new Set<PropertyType>(current);
+      for (const t of types) {
+        set.add(t);
+      }
+      return Array.from(set);
+    });
   }
 
   private refreshDestinationSuggestions(loadedProps: readonly PublicPropertyDto[] = this.properties()): void {

@@ -72,6 +72,10 @@ hotel-members-tasks/
 members-tasks/
 
 # ── AI Agent Tooling & Coordination ──
+.agent-bridge/
+.impeccable/live/
+.impeccable/config.json
+docs/test-plan/*.local.md
 .gemini/
 .agents/
 docs/agent-coordination/

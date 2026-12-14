@@ -20,6 +20,7 @@ import { ActivatedRoute } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookingStatusPage } from './booking-status.page';
+import { routes } from '../../app.routes';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { GuestBookingDetailDto } from '../../core/models/public-booking.model';
@@ -166,12 +167,12 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     expect(component.getStatusLabel('OtherStatus')).toBe('Đang cập nhật trạng thái');
     expect(component.getStatusLabel(undefined)).toBe('Đang cập nhật trạng thái');
 
-    expect(component.getStatusBadgeClass('PendingPayment')).toContain('bg-amber-50');
-    expect(component.getStatusBadgeClass('Confirmed')).toContain('bg-emerald-50');
-    expect(component.getStatusBadgeClass('CheckedIn')).toContain('bg-blue-50');
-    expect(component.getStatusBadgeClass('CheckedOut')).toContain('bg-slate-100');
-    expect(component.getStatusBadgeClass('Expired')).toContain('bg-rose-50');
-    expect(component.getStatusBadgeClass('Cancelled')).toContain('bg-rose-50');
+    expect(component.getStatusBadgeClass('PendingPayment')).toContain('var(--status-warning-bg)');
+    expect(component.getStatusBadgeClass('Confirmed')).toContain('var(--status-success-bg)');
+    expect(component.getStatusBadgeClass('CheckedIn')).toContain('var(--status-info-bg)');
+    expect(component.getStatusBadgeClass('CheckedOut')).toContain('var(--surface-subtle)');
+    expect(component.getStatusBadgeClass('Expired')).toContain('var(--status-danger-bg)');
+    expect(component.getStatusBadgeClass('Cancelled')).toContain('var(--status-danger-bg)');
   });
 
   // 3. Fallback search box: Token rỗng hiển thị inline validation
@@ -335,8 +336,8 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     expect(compiled.querySelector('.pi-qrcode')).toBeNull(); // Không có QR code giả
 
     // Phải hiển thị banner giữ phòng tạm thời
-    expect(compiled.textContent).toContain('Đơn giữ phòng tạm thời — Chưa xác nhận');
-    expect(compiled.textContent).toContain('Vui lòng hoàn tất đặt cọc để xác nhận đặt phòng');
+    expect(compiled.textContent).toContain('Phòng của bạn đang được giữ tạm thời');
+    expect(compiled.textContent).toContain('Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.');
   });
 
   // 14. FIX 01 / V3: Khi Confirmed, hiển thị Confirmation Hero với Mã đặt phòng nổi bật, KHÔNG tự bịa mã QR Fast Check-in
@@ -383,7 +384,7 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
-    const financialCard = compiled.querySelector('.bg-white.rounded-2xl.border.border-slate-200.p-5');
+    const financialCard = compiled.querySelector('[data-testid="financial-summary-card"]');
     expect(financialCard).not.toBeNull();
     expect(financialCard?.textContent).not.toContain('Đơn đang chờ thanh toán. Vui lòng thực hiện bước tiếp theo');
     expect(financialCard?.textContent).not.toContain('Chưa tất toán (Thanh toán số tiền còn lại khi làm thủ tục nhận phòng)');
@@ -406,17 +407,24 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     expect(component.getDirectionsUrl()).toBe('#');
   });
 
-  // 18. FIX 04: "Đặt phòng khác" không phải là nút nổi bật nhất khi PendingPayment
-  it('18. should not style "Đặt phòng khác" with dominant primary purple when status is PendingPayment', () => {
+  // 18. FIX 04 + Cognitive Load: "Tra cứu / Đặt khác" không phải là nút nổi bật nhất và footer PendingPayment <= 4 nút
+  it('18. should keep PendingPayment footer actions <= 4 and style "Tra cứu / Đặt khác" as non-competing secondary link', () => {
     fixture.detectChanges();
 
     const compiled = fixture.nativeElement as HTMLElement;
+    expect(compiled.textContent).toContain('phút : giây');
+    expect(compiled.textContent).not.toContain('MM:SS');
+    const footer = compiled.querySelector('[data-testid="booking-status-footer"]');
+    const pendingFooterControls = Array.from(footer?.querySelectorAll('button, a') ?? []);
+    expect(pendingFooterControls.length).toBeLessThanOrEqual(4);
+
     const allLinks = Array.from(compiled.querySelectorAll('a'));
-    const rebookBtn = allLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
+    const rebookBtn = allLinks.find(el => el.textContent?.includes('Tra cứu / Đặt khác'));
     expect(rebookBtn).toBeTruthy();
-    // Khi PendingPayment: nút có class outline nhẹ, không phải bg-teal-700
-    expect(rebookBtn?.className).not.toContain('bg-teal-700');
-    expect(rebookBtn?.className).toContain('bg-white');
+    // Khi PendingPayment: nút có styling liên kết phụ gọn gàng, không phải bg-[var(--brand-primary)] hay button viền cạnh tranh VietQR
+    expect(rebookBtn?.className).not.toContain('bg-[var(--brand-primary)]');
+    expect(rebookBtn?.className).not.toContain('bg-[var(--surface-card)]');
+    expect(rebookBtn?.className).toContain('text-[var(--text-secondary)]');
 
     // Khi Expired: nút Đặt phòng khác trở thành nút nổi bật theo thương hiệu
     mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, status: 'Expired' }));
@@ -424,7 +432,7 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     fixture.detectChanges();
     const expiredLinks = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
     const expiredRebookBtn = expiredLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
-    expect(expiredRebookBtn?.className).toContain('bg-teal-700');
+    expect(expiredRebookBtn?.className).toContain('bg-[var(--brand-primary)]');
   });
 
   // 19. FIX 07: In ấn an toàn, tiêu đề đúng và ẩn Smart Lock PIN khỏi bản in
@@ -438,8 +446,12 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     component.fetchBooking('tok-token-bbb');
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    const pinContainer = compiled.querySelector('.print\\:hidden.bg-gradient-to-br');
+    const pinContainer = compiled.querySelector('[data-testid="smart-lock-pin-card"]');
     expect(pinContainer).toBeTruthy();
+    expect(pinContainer?.classList.contains('print:hidden')).toBe(true);
+    expect(pinContainer?.className).toContain('bg-[var(--surface-card)]');
+    expect(pinContainer?.className).toContain('border-[var(--brand-primary)]');
+    expect(pinContainer?.className).not.toContain('bg-gradient-to-br');
   });
 
   // 20. Đổi route param token A -> B trong cùng component: dọn dữ liệu A, tải B, bỏ qua phản hồi A về muộn
@@ -1048,9 +1060,11 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      const pinContainer = compiled.querySelector('.print\\:hidden.bg-gradient-to-br');
+      const pinContainer = compiled.querySelector('[data-testid="smart-lock-pin-card"]');
       expect(pinContainer).not.toBeNull();
       expect(pinContainer?.classList.contains('print:hidden')).toBe(true);
+      expect(pinContainer?.className).toContain('bg-[var(--surface-card)]');
+      expect(pinContainer?.className).toContain('text-[var(--text-primary)]');
     });
 
     // 35. In phiếu xác nhận: Gọi window.print và phân biệt nhãn in theo trạng thái
@@ -1129,7 +1143,7 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       const compiled = fixture.nativeElement as HTMLElement;
       // Header Hero có tiêu đề chuẩn V2
       expect(compiled.textContent).toContain('Phòng của bạn đang được giữ tạm thời');
-      expect(compiled.textContent).toContain('Đơn đặt phòng chưa được xác nhận');
+      expect(compiled.textContent).toContain('Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.');
 
       // Chỉ có duy nhất 1 nhãn "Thời gian giữ phòng còn lại"
       const countdownLabels = Array.from(compiled.querySelectorAll('*'))
@@ -1301,6 +1315,8 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
 
       expect(component.isCodeCopied()).toBe(false);
       expect(mockAlertService.toastWarning).toHaveBeenCalledWith('Không thể tự động sao chép mã đặt phòng. Vui lòng chọn và sao chép thủ công.');
+      expect(document.body.querySelector('textarea')).toBeNull();
+      expect(document.activeElement?.tagName).not.toBe('TEXTAREA');
     });
 
     // 50. V3 Redesign: Stepper rendering for Confirmed (Step 1 complete, Steps 2 & 3 pending)
@@ -1664,8 +1680,10 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.textContent).toContain('Không thể thực hiện hủy phòng trực tuyến');
       expect(compiled.textContent).toContain('Đã quá thời hạn cho phép hủy trực tuyến');
 
-      const confirmBtn = compiled.querySelector('button.bg-rose-600') as HTMLButtonElement;
+      const confirmBtn = compiled.querySelector('[data-testid="confirm-cancel-booking-btn"]') as HTMLButtonElement;
       expect(confirmBtn?.disabled).toBe(true);
+      expect(confirmBtn?.className).toContain('bg-[var(--status-danger-fg)]');
+      expect(confirmBtn?.className).not.toContain('bg-rose-600');
     });
 
     // 7. Cho phép nhập lý do hủy và thông tin xác thực
@@ -1822,7 +1840,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.');
 
-      const confirmBtn = compiled.querySelector('button.bg-rose-600') as HTMLButtonElement;
+      const confirmBtn = compiled.querySelector('[data-testid="confirm-cancel-booking-btn"]') as HTMLButtonElement;
       expect(confirmBtn?.disabled).toBe(true);
 
       component.confirmCancellation();
@@ -1976,14 +1994,20 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       const policyHtml = component.formatPolicyDescription(
         'Miễn phí hủy phòng trước ngày nhận phòng ít nhất 24 giờ. Hủy phòng trong vòng 24 giờ trước giờ nhận phòng áp dụng phí phạt 30% tổng giá trị đơn đặt phòng.'
       );
-      expect(policyHtml).toContain('<strong class="font-bold text-slate-900 underline decoration-blue-400 underline-offset-2">trước ngày nhận phòng ít nhất 24 giờ</strong>');
-      expect(policyHtml).toContain('<strong class="font-bold text-slate-900 underline decoration-amber-400 underline-offset-2">trong vòng 24 giờ trước giờ nhận phòng</strong>');
+      expect(policyHtml).toContain('<strong class="font-bold text-[var(--text-primary)] underline decoration-blue-400 underline-offset-2">trước ngày nhận phòng ít nhất 24 giờ</strong>');
+      expect(policyHtml).toContain('<strong class="font-bold text-[var(--text-primary)] underline decoration-amber-400 underline-offset-2">trong vòng 24 giờ trước giờ nhận phòng</strong>');
       expect(policyHtml).toContain('phí phạt 30% tổng giá trị đơn đặt phòng</strong>');
 
       // 2. Kiểm tra timeline HTML in đậm thời điểm và phí phạt
       const timelineHtml = component.getCancellationTimelineFormattedHtml(samplePreviewWithFee);
-      expect(timelineHtml).toContain('<strong class="font-bold text-rose-950 underline decoration-rose-300 underline-offset-2">12 giờ trước nhận phòng</strong>');
+      expect(timelineHtml).toContain('<strong class="font-bold text-[var(--status-danger-fg)] underline decoration-[var(--status-danger-border)] underline-offset-2">12 giờ trước nhận phòng</strong>');
       expect(timelineHtml).toContain('phí hủy 25%</strong>');
+
+      // 3. Kiểm tra getStatusBadgeClass sử dụng semantic dark-mode-safe status tokens
+      expect(component.getStatusBadgeClass('Confirmed')).toContain('var(--status-success-bg)');
+      expect(component.getStatusBadgeClass('PendingPayment')).toContain('var(--status-warning-bg)');
+      expect(component.getStatusBadgeClass('CheckedIn')).toContain('var(--status-info-bg)');
+      expect(component.getStatusBadgeClass('Cancelled')).toContain('var(--status-danger-bg)');
 
       // 3. Kiểm tra DOM thực tế trong modal chứa thẻ strong cho các thông tin quan trọng này
       const strongs = Array.from(compiled.querySelectorAll('strong')).map(s => s.textContent);
@@ -2379,6 +2403,493 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
         globalThis.fetch = originalFetch;
         openSpy.mockRestore();
       }
+    });
+
+    it('uses semantic dark-mode surface tokens, keeps VietQR wrapper white, and applies font-sans tabular-nums on VND amounts (F4, F10)', () => {
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?acc=0345678910&bank=MBBank&amount=450000&des=DATPHONG%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 450000,
+        description: 'DATPHONG RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const article = el.querySelector('article');
+      expect(article?.className).toContain('bg-[var(--surface-card)]');
+      expect(article?.className).not.toContain('bg-white');
+
+      const qrImg = el.querySelector('img[alt="Mã thanh toán VietQR"]');
+      expect(qrImg?.parentElement?.className).toContain('bg-[#ffffff]');
+
+      const financialCard = el.querySelector('[data-testid="financial-summary-card"]');
+      expect(financialCard?.className).toContain('bg-[var(--surface-card)]');
+      const vndSpans = Array.from(financialCard?.querySelectorAll('span') ?? []).filter(s => s.textContent?.includes('₫'));
+      expect(vndSpans.length).toBeGreaterThan(0);
+      for (const span of vndSpans) {
+        expect(span.className).toContain('tabular-nums');
+        expect(span.className).not.toContain('font-mono');
+      }
+    });
+
+    it('should redirect /booking/status to lookup before status/:token and align tokenless search state with font-display & disabled contrast (F6, F11)', () => {
+      const bookingRoute = routes.find(r => r.path === 'booking');
+      const children = bookingRoute?.children ?? [];
+      const statusIdx = children.findIndex(r => r.path === 'status');
+      const statusTokenIdx = children.findIndex(r => r.path === 'status/:token');
+      expect(statusIdx).toBeGreaterThanOrEqual(0);
+      expect(statusTokenIdx).toBeGreaterThan(statusIdx);
+      expect(children[statusIdx]).toEqual({
+        path: 'status',
+        redirectTo: 'lookup',
+        pathMatch: 'full'
+      });
+
+      fixture.detectChanges();
+      component.resetToSearch();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const heading = compiled.querySelector('h1');
+      expect(heading?.className).toContain('font-display');
+      expect(heading?.textContent).toContain('Theo dõi trạng thái đơn đặt phòng');
+      const submitBtn = compiled.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      expect(submitBtn?.className).toContain('bg-[var(--brand-primary)]');
+      expect(submitBtn?.className).toContain('text-[var(--brand-primary-fg)]');
+      expect(submitBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
+      expect(submitBtn?.className).toContain('disabled:text-[var(--text-muted)]');
+      expect(submitBtn?.className).toContain('disabled:border-[var(--border-strong)]');
+      expect(submitBtn?.className).toContain('disabled:opacity-100');
+      expect(submitBtn?.className).toContain('disabled:shadow-none');
+      expect(submitBtn?.className).toContain('disabled:cursor-not-allowed');
+      expect(submitBtn?.className).not.toContain('disabled:opacity-50');
+      const tokenInput = compiled.querySelector('#status-token-input') as HTMLInputElement | null;
+      expect(tokenInput?.className).toContain('placeholder:font-sans');
+      expect(tokenInput?.className).toContain('min-h-11');
+      expect(tokenInput?.getAttribute('aria-describedby')).toContain('lookup-token-hint');
+      expect(tokenInput?.getAttribute('placeholder')).toBe('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ');
+      expect(compiled.querySelector('#lookup-token-hint')?.textContent).toContain('Tra cứu ngay');
+      const label = compiled.querySelector('label[for="status-token-input"]');
+      expect(label?.textContent).toContain('Mã đặt phòng hoặc mã tra cứu bảo mật');
+      const emptySection = compiled.querySelector('section');
+      expect(emptySection?.className).toContain('border');
+      expect(emptySection?.className).not.toContain('border-2');
+      // F9 + F18 + F12: Shared <app-breadcrumb> (pi-home, no back button on /booking/lookup search form) and unified single 3-card recovery strip
+      const lookupBreadcrumb = compiled.querySelector('[data-testid="app-breadcrumb"]');
+      expect(lookupBreadcrumb).not.toBeNull();
+      expect(lookupBreadcrumb?.querySelector('.pi-home')).not.toBeNull();
+      expect(lookupBreadcrumb?.querySelector('[data-testid="breadcrumb-back-btn"]')).toBeNull();
+      expect(compiled.querySelector('[data-testid="lookup-forgot-code-recovery"]')).toBeNull();
+      const strip = compiled.querySelector('[data-testid="lookup-help-recovery-strip"]');
+      expect(strip).not.toBeNull();
+      expect(strip?.querySelector('h2')?.className).toContain('font-display');
+      expect(strip?.querySelector('h2 i.pi-question-circle')).not.toBeNull();
+      expect(strip?.querySelector('i.pi-life-ring')).toBeNull();
+      expect(strip?.textContent).toContain('Quên hoặc mất mã tra cứu?');
+      expect(strip?.textContent).toContain('Tìm trong Email / SMS');
+      expect(strip?.textContent).toContain('Xác nhận đặt phòng LuxeStay');
+      const phraseStrong = Array.from(strip?.querySelectorAll('strong') ?? []).find(s =>
+        s.textContent?.includes('Xác nhận đặt phòng LuxeStay')
+      );
+      expect(phraseStrong?.className).toContain('font-sans');
+      expect(phraseStrong?.className).toContain('font-semibold');
+      expect(phraseStrong?.className).not.toContain('font-mono');
+      expect(strip?.textContent).toContain('VietQR');
+      expect(strip?.textContent).toContain('1900');
+      expect(strip?.querySelector('[data-testid="copy-email-phrase-btn"]')).not.toBeNull();
+      const recoveryLoginLink = strip?.querySelector('[data-testid="lookup-login-recovery-link"]');
+      expect(recoveryLoginLink?.getAttribute('href')).toContain('/auth/login');
+      expect(recoveryLoginLink?.getAttribute('href')).toContain('portal=guest');
+      expect(recoveryLoginLink?.getAttribute('href')).toContain('returnUrl=%2Fbooking%2Fprofile');
+      const aiBtn = strip?.querySelector('[data-testid="lookup-ai-concierge-btn"]');
+      expect(aiBtn).not.toBeNull();
+      expect(aiBtn?.className).toContain('whitespace-nowrap');
+      expect(strip?.querySelector('[data-testid="lookup-hotline-recovery-link"]')?.getAttribute('href')).toBe('tel:19006868');
+    });
+
+    it('should keep confirmed booking footer actions <= 4 and trigger AI concierge / copy email phrase in empty state (F10, F12)', async () => {
+      // Confirmed view footer action count <= 4
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingB));
+      component.fetchBooking('tok-token-bbb');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const copyBtn = Array.from(compiled.querySelectorAll('button')).find(b => b.textContent?.includes('Sao chép mã tra cứu'));
+      const footerRow = copyBtn?.closest('.border-t');
+      const footerActions = Array.from(footerRow?.querySelectorAll('button, a') ?? []);
+      expect(footerActions.length).toBeLessThanOrEqual(4);
+
+      // Empty state self-service recovery actions
+      component.resetToSearch();
+      fixture.detectChanges();
+
+      const writeTextMock = vi.fn().mockResolvedValue(undefined);
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: writeTextMock },
+        configurable: true,
+        writable: true
+      });
+      const copyPhraseBtn = compiled.querySelector('[data-testid="copy-email-phrase-btn"]') as HTMLButtonElement | null;
+      copyPhraseBtn?.click();
+      expect(writeTextMock).toHaveBeenCalledWith('Xác nhận đặt phòng LuxeStay');
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(component.isEmailPhraseCopied()).toBe(true);
+
+      // AI Concierge trigger forwards click to docked header button when present
+      const fakeHeaderBtn = document.createElement('button');
+      fakeHeaderBtn.setAttribute('data-testid', 'header-ai-concierge-btn');
+      const clickSpy = vi.spyOn(fakeHeaderBtn, 'click');
+      document.body.appendChild(fakeHeaderBtn);
+      try {
+        (compiled.querySelector('[data-testid="lookup-ai-concierge-btn"]') as HTMLButtonElement | null)?.click();
+        expect(clickSpy).toHaveBeenCalledTimes(1);
+      } finally {
+        fakeHeaderBtn.remove();
+      }
+    });
+
+    it('should configure Reschedule modal with z-[100], backdrop dismiss, stopPropagation on dialog card, Escape keydown, and disabled submit tokens (F8, F11)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingB));
+      component.fetchBooking('tok-token-bbb');
+      component.openRescheduleModal();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const backdrop = compiled.querySelector('[aria-labelledby="reschedule-modal-title"]') as HTMLElement | null;
+      expect(backdrop).not.toBeNull();
+      expect(backdrop?.className).toContain('z-[100]');
+      expect(backdrop?.className).not.toContain('z-50');
+
+      const dialogCard = backdrop?.firstElementChild as HTMLElement | null;
+      expect(dialogCard).not.toBeNull();
+
+      // Clicking inside dialog card must NOT close modal
+      dialogCard?.click();
+      fixture.detectChanges();
+      expect(component.isRescheduleModalOpen()).toBe(true);
+
+      // Clicking backdrop closes modal
+      backdrop?.click();
+      fixture.detectChanges();
+      expect(component.isRescheduleModalOpen()).toBe(false);
+
+      // Escape keydown closes modal
+      component.openRescheduleModal();
+      fixture.detectChanges();
+      const reopenedBackdrop = compiled.querySelector('[aria-labelledby="reschedule-modal-title"]') as HTMLElement | null;
+      reopenedBackdrop?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      expect(component.isRescheduleModalOpen()).toBe(false);
+
+      // Submit button uses high-clarity disabled tokens
+      component.openRescheduleModal();
+      fixture.detectChanges();
+      const submitRescheduleBtn = Array.from(compiled.querySelectorAll('button')).find(b =>
+        b.textContent?.includes('Xác nhận đổi lịch')
+      );
+      expect(submitRescheduleBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
+      expect(submitRescheduleBtn?.className).toContain('disabled:opacity-100');
+      expect(submitRescheduleBtn?.className).not.toContain('disabled:opacity-50');
+    });
+
+    it('should provide radiogroup/radio ARIA roles, aria-checked state, and unified text-amber-500 active fill across all 5 review criteria (F8, F11)', () => {
+      fixture.detectChanges();
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut', hasReviewed: false }));
+      component.fetchBooking('tok-token-bbb');
+      component.setReviewRating(4);
+      component.reviewCleanliness.set(3);
+      component.reviewLocation.set(5);
+      component.reviewService.set(2);
+      component.reviewValue.set(4);
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const groups = [
+        { label: 'Số sao', expectedChecked: '4 sao' },
+        { label: 'Vệ sinh', expectedChecked: 'Vệ sinh 3 sao' },
+        { label: 'Vị trí', expectedChecked: 'Vị trí 5 sao' },
+        { label: 'Dịch vụ', expectedChecked: 'Dịch vụ 2 sao' },
+        { label: 'Đáng giá tiền', expectedChecked: 'Đáng giá 4 sao' }
+      ];
+
+      for (const group of groups) {
+        const rg = compiled.querySelector(`[role="radiogroup"][aria-label="${group.label}"]`);
+        expect(rg).not.toBeNull();
+        const radios = Array.from(rg?.querySelectorAll('button[role="radio"]') ?? []);
+        expect(radios.length).toBe(5);
+        for (const radio of radios) {
+          const isChecked = radio.getAttribute('aria-label') === group.expectedChecked;
+          expect(radio.getAttribute('aria-checked')).toBe(String(isChecked));
+        }
+        const filledStars = Array.from(rg?.querySelectorAll('i.pi-star-fill') ?? []);
+        expect(filledStars.length).toBeGreaterThan(0);
+        for (const icon of filledStars) {
+          expect(icon.className).toContain('text-amber-500');
+          expect(icon.className).not.toContain('text-emerald-500');
+          expect(icon.className).not.toContain('text-rose-500');
+        }
+      }
+
+      const reviewSubmitBtn = Array.from(compiled.querySelectorAll('button')).find(b =>
+        b.textContent?.includes('Gửi đánh giá xác thực')
+      );
+      expect(reviewSubmitBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
+      expect(reviewSubmitBtn?.className).toContain('disabled:opacity-100');
+      expect(reviewSubmitBtn?.className).not.toContain('disabled:opacity-50');
+    });
+
+    it('should consolidate cancellation policy and refund process into a single card without duplicate disclaimer (F12)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingB));
+      component.fetchBooking('tok-token-bbb');
+      component.isCancelModalOpen.set(true);
+      component.cancelPreview.set({
+        reservationId: 'res-222-bbb',
+        confirmationCode: 'RES-B222',
+        status: 'Confirmed',
+        rentalType: 'Daily',
+        startAtUtc: '2099-11-01T07:00:00Z',
+        endAtUtc: '2099-11-02T05:00:00Z',
+        totalAmount: 2000000,
+        paidAmount: 2000000,
+        depositRequired: 0,
+        cancellationFee: 500000,
+        refundableAmount: 1500000,
+        pointsRedeemed: 0,
+        pointsRefundable: 0,
+        isFreeCancellation: false,
+        hoursUntilCheckIn: 12,
+        freeCancellationThresholdHours: 24,
+        policyDescription: 'Hủy phòng muộn (trong vòng 24h). Áp dụng phí hủy 500.000 ₫.',
+        canCancel: true
+      });
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const consolidatedCards = compiled.querySelectorAll('[data-testid="cancel-policy-refund-card"]');
+      expect(consolidatedCards.length).toBe(1);
+      expect(consolidatedCards[0].textContent).toContain('Chính sách hủy áp dụng:');
+      expect(consolidatedCards[0].textContent).toContain('Quy trình hủy phòng & hoàn tiền:');
+      expect(compiled.textContent).not.toContain('* Lưu ý: Khoản hoàn dự kiến sẽ được khách sạn đối soát');
+      const cancelVerificationInput = compiled.querySelector('#cancel-verification-input');
+      expect(cancelVerificationInput?.className).toContain('min-h-11');
+    });
+
+    it('should render skeleton loading state, standardized header actions without competing fills, and dd/MM/yyyy reschedule date preview (F2, F8, F14)', () => {
+      const pending$ = new Subject<GuestBookingDetailDto>();
+      mockBookingService.getBookingByToken.mockReturnValue(pending$);
+      component.fetchBooking('tok-loading');
+      fixture.detectChanges();
+
+      let compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="status-loading-skeleton"]')).not.toBeNull();
+      expect(compiled.querySelector('.border-4')).toBeNull();
+
+      pending$.next({ ...sampleBookingB, rentalType: 'Daily', checkInDate: '2099-11-05', checkOutDate: '2099-11-07' });
+      fixture.detectChanges();
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('.bg-emerald-700')).toBeNull();
+      expect(compiled.querySelector('.bg-slate-900')).toBeNull();
+
+      component.openRescheduleModal();
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="reschedule-checkin-date-preview"]')?.textContent).toContain('05/11/2099');
+      expect(compiled.querySelector('[data-testid="reschedule-checkout-date-preview"]')?.textContent).toContain('07/11/2099');
+      expect(compiled.querySelector('p-datepicker input#reschedule-checkin-date')).not.toBeNull();
+      expect(compiled.querySelector('p-datepicker input#reschedule-checkout-date')).not.toBeNull();
+      expect(compiled.querySelector('input[type="date"]')).toBeNull();
+    });
+
+    it('should restrict Voucher link to Confirmed/CheckedIn/CheckedOut, restyle VietQR ghost buttons, use 1px borders, and use font-display on loaded h1 (F2, F11, F15)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      fixture.detectChanges();
+
+      let el = fixture.nativeElement as HTMLElement;
+      const article = el.querySelector('article');
+      expect(article?.className).not.toContain('border-2');
+      const loadedH1 = article?.querySelector('h1');
+      expect(loadedH1?.className).toContain('font-display');
+      expect(loadedH1?.className).toContain('font-bold');
+
+      // PendingPayment must NOT show duplicate Voucher link
+      const voucherPending = Array.from(el.querySelectorAll('a')).find(a =>
+        a.textContent?.includes('In phiếu xác nhận (Voucher)')
+      );
+      expect(voucherPending).toBeUndefined();
+
+      // VietQR buttons: Tải mã QR primary, copy buttons neutral ghost (no bg-blue-50 / bg-amber-100)
+      const hub = el.querySelector('[data-testid="pending-payment-hub"]');
+      expect(hub?.querySelector('.border-2')).toBeNull();
+      const downloadBtn = el.querySelector('[data-testid="vietqr-download-btn"]');
+      expect(downloadBtn?.className).toContain('bg-[var(--brand-primary)]');
+      const copyStkBtn = Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Sao chép STK'));
+      const copyCkBtn = Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Sao chép nội dung CK'));
+      expect(copyStkBtn?.className).toContain('bg-[var(--surface-card)]');
+      expect(copyStkBtn?.className).not.toContain('bg-blue-50');
+      expect(copyCkBtn?.className).toContain('bg-[var(--surface-card)]');
+      expect(copyCkBtn?.className).not.toContain('bg-amber-100');
+
+      // CheckedIn and CheckedOut show Voucher link
+      for (const status of ['Confirmed', 'CheckedIn', 'CheckedOut'] as const) {
+        component.booking.set({ ...sampleBookingB, status });
+        fixture.detectChanges();
+        el = fixture.nativeElement as HTMLElement;
+        const voucherLink = Array.from(el.querySelectorAll('a')).find(a =>
+          a.textContent?.includes('In phiếu xác nhận (Voucher)')
+        );
+        expect(voucherLink).toBeDefined();
+      }
+    });
+
+    it('should auto-load booking from queryParams code/token on unified lookup route (F8)', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [BookingStatusPage],
+        providers: [
+          { provide: PublicBookingService, useValue: mockBookingService },
+          { provide: AlertService, useValue: mockAlertService },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              paramMap: of({ get: () => null }),
+              queryParamMap: of({
+                keys: ['code'],
+                get: (k: string) => (k === 'code' ? 'LS-2026-CODE' : null)
+              })
+            }
+          }
+        ]
+      });
+
+      const queryFixture = TestBed.createComponent(BookingStatusPage);
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingB));
+      queryFixture.detectChanges();
+
+      expect(mockBookingService.getBookingByToken).toHaveBeenCalledWith('LS-2026-CODE');
+      expect(queryFixture.componentInstance.booking()?.confirmationCode).toBe('RES-B222');
+      queryFixture.destroy();
+    });
+
+    it('should render hourly reschedule select controls, dynamic deposit percent, and non-competing PendingPayment footer (F7, F8, F13)', () => {
+      // Hourly reschedule modal uses styled 30-min time select & duration select (no raw input[type=time]/number) and dynamic deposit %
+      mockBookingService.getBookingByToken.mockReturnValue(of({
+        ...sampleBookingA,
+        rentalType: 'Hourly',
+        totalAmount: 1000000,
+        depositRequired: 500000
+      }));
+      component.fetchBooking('tok-token-hourly');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const footer = compiled.querySelector('[data-testid="booking-status-footer"]');
+      expect(footer).not.toBeNull();
+      const boxedFooterButtons = Array.from(footer?.querySelectorAll('button, a') ?? []).filter(el =>
+        el.classList.contains('bg-[var(--surface-card)]') || el.classList.contains('bg-[var(--brand-primary)]')
+      );
+      expect(boxedFooterButtons.length).toBeLessThanOrEqual(4);
+      expect(boxedFooterButtons.length).toBe(1);
+      expect(boxedFooterButtons[0].textContent).toContain('Sao chép mã tra cứu');
+
+      component.openRescheduleModal();
+      fixture.detectChanges();
+
+      expect(compiled.querySelector('input[type="time"]')).toBeNull();
+      expect(compiled.querySelector('#reschedule-hourly-hours[type="number"]')).toBeNull();
+      const timeSelect = compiled.querySelector('select#reschedule-hourly-time') as HTMLSelectElement | null;
+      const hoursSelect = compiled.querySelector('select#reschedule-hourly-hours') as HTMLSelectElement | null;
+      expect(timeSelect).not.toBeNull();
+      expect(timeSelect?.className).toContain('min-h-11');
+      expect(Array.from(timeSelect?.querySelectorAll('option') ?? []).some(o => o.value === '14:30')).toBe(true);
+      expect(hoursSelect).not.toBeNull();
+      expect(hoursSelect?.className).toContain('min-h-11');
+      expect(Array.from(hoursSelect?.querySelectorAll('option') ?? []).length).toBe(12);
+
+      expect(compiled.querySelector('[data-testid="reschedule-policy-note"]')?.textContent).toContain('mức đặt cọc (50%)');
+
+      // When depositRequired is 0, fallback to policy wording instead of hardcoded 30%
+      component.booking.set({ ...sampleBookingB, status: 'Confirmed', depositRequired: 0, totalAmount: 600000 });
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="reschedule-policy-note"]')?.textContent).toContain('mức đặt cọc theo chính sách cơ sở');
+      expect(compiled.querySelector('[data-testid="reschedule-policy-note"]')?.textContent).not.toContain('(30%)');
+    });
+
+    it('collapses 4 sub-criteria star groups inside optional details disclosure and syncs unedited sub-ratings with overall rating (F17)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut', hasReviewed: false }));
+      component.fetchBooking('tok-token-bbb');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const disclosure = compiled.querySelector('[data-testid="review-subcriteria-details"]') as HTMLDetailsElement | null;
+      expect(disclosure).not.toBeNull();
+      expect(disclosure?.open).toBe(false);
+      expect(disclosure?.querySelector('summary')?.textContent).toContain('Chấm điểm chi tiết từng hạng mục (tùy chọn)');
+
+      // Selecting overall 4 stars updates all unedited sub-ratings to 4
+      component.setReviewRating(4);
+      expect(component.reviewCleanliness()).toBe(4);
+      expect(component.reviewLocation()).toBe(4);
+      expect(component.reviewService()).toBe(4);
+      expect(component.reviewValue()).toBe(4);
+
+      // Editing cleanliness to 5 preserves 5 when overall changes to 3, while unedited criteria follow 3
+      component.setSubRating('cleanliness', 5);
+      component.setReviewRating(3);
+      expect(component.reviewCleanliness()).toBe(5);
+      expect(component.reviewLocation()).toBe(3);
+      expect(component.reviewService()).toBe(3);
+      expect(component.reviewValue()).toBe(3);
+    });
+
+    it('formats breakdown ISO dates to DD/MM/YYYY on screen and print sheet and renders unified "khách" guest count (Run-12 F14, F16)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({
+        ...sampleBookingA,
+        numberOfGuests: 3,
+        breakdown: [
+          { description: 'Tiền phòng đêm 2026-12-08', unitPrice: 750000, quantity: 1, amount: 750000 },
+          { description: 'Tiền phòng đêm 2026-12-09', unitPrice: 750000, quantity: 1, amount: 750000 },
+        ],
+      }));
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const screenArticleText = compiled.querySelector('article')?.textContent ?? '';
+      const printSheetText = compiled.querySelector('.print-sheet')?.textContent ?? '';
+
+      expect(screenArticleText).toContain('3 khách');
+      expect(screenArticleText).not.toContain('3 người');
+      expect(screenArticleText).toContain('Tiền phòng đêm 08/12/2026');
+      expect(screenArticleText).toContain('Tiền phòng đêm 09/12/2026');
+      expect(screenArticleText).not.toContain('2026-12-08');
+
+      expect(printSheetText).toContain('3 khách');
+      expect(printSheetText).toContain('Tiền phòng đêm 08/12/2026');
+      expect(printSheetText).not.toContain('2026-12-08');
+    });
+
+    it('renders searchError alert as a flat borderless/shadowless tinted banner without inner bordered icon card (Run-13 F16)', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(throwError(() => ({ status: 404 })));
+      component.booking.set(null);
+      component.searchToken = 'LS-2026-DEMO';
+      component.onSearch();
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const banner = compiled.querySelector<HTMLElement>('[data-testid="status-search-error-banner"]');
+      expect(banner).not.toBeNull();
+      expect(banner?.getAttribute('role')).toBe('alert');
+      expect(banner?.className).toContain('bg-[var(--status-danger-bg)]');
+      expect(banner?.className).not.toContain('border');
+      expect(banner?.className).not.toContain('shadow');
+      expect(banner?.querySelector('.bg-\\[var\\(--surface-card\\)\\]')).toBeNull();
+      expect(banner?.textContent).toContain('Không tìm thấy thông tin đặt phòng');
     });
   });
 });

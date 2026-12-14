@@ -207,4 +207,36 @@ describe('SearchableSelectComponent', () => {
     expect(component.currentValue()).toBe('01');
     expect(component.selectedItem()?.label).toBe('Thành phố Hà Nội');
   });
+
+  it('uses semantic CSS variables, min-h-11 touch targets, >=12px text-xs floor, and zero indigo/bg-white/slate leaks (F4)', () => {
+    const fixture = TestBed.createComponent(SearchableSelectComponent);
+    const component = fixture.componentInstance;
+    component.items = mockItems;
+    component.writeValue('79');
+    fixture.detectChanges();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const trigger = element.querySelector<HTMLButtonElement>('button')!;
+    expect(trigger.className).toContain('min-h-11');
+    expect(trigger.className).toContain('bg-[var(--surface-card)]');
+    expect(trigger.className).toContain('focus:ring-[var(--focus-ring)]');
+
+    trigger.click();
+    component.updateQuery('Ho');
+    fixture.detectChanges();
+
+    const searchInput = element.querySelector<HTMLInputElement>('input[role="combobox"]');
+    expect(searchInput?.className).toContain('min-h-11');
+    expect(searchInput?.className).toContain('bg-[var(--surface-card)]');
+    // Run-13 F20: open trigger highlights border without forced ring-2 so only active combobox input has focus ring
+    expect(trigger.className).toContain('border-[var(--brand-primary)]');
+    expect(trigger.classList.contains('ring-2')).toBe(false);
+
+    const selectedOption = element.querySelector<HTMLButtonElement>('[role="option"][aria-selected="true"]');
+    expect(selectedOption?.className).toContain('min-h-11');
+    expect(selectedOption?.className).toContain('bg-[var(--brand-primary-50)]');
+    expect(selectedOption?.className).toContain('text-[var(--brand-primary)]');
+
+    expect(element.innerHTML).not.toMatch(/\bindigo-|\bbg-white\b|\bslate-|\bemerald-|text-\[(9|10|11)px\]/);
+  });
 });

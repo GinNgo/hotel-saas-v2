@@ -7,6 +7,8 @@ import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../../../core/services/auth.service';
 import { GuestAccountService } from '../../../core/services/guest-account.service';
+import { InvoicePrintModalService } from '../../../core/services/invoice-print-modal.service';
+import { PublicBookingService } from '../../../core/services/public-booking.service';
 import { AlertService } from '../../../core/services/alert.service';
 import { UserDto } from '../../../core/models/auth.model';
 import {
@@ -15,6 +17,7 @@ import {
   GuestProfileResponseDto,
   LoyaltyPointLedgerItemDto
 } from '../../../core/models/guest-account.model';
+import { PublicPropertyDto } from '../../../core/models/public-booking.model';
 import { GuestProfilePageComponent } from './guest-profile.page';
 
 if (typeof document === 'undefined') {
@@ -39,6 +42,12 @@ describe('Real-session guest account', () => {
     success: vi.fn(),
     error: vi.fn(),
   };
+  const mockInvoicePrintModal = {
+    open: vi.fn(),
+  };
+  const mockPublicBookingService = {
+    getProperties: vi.fn(() => of<PublicPropertyDto[]>([])),
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -46,6 +55,7 @@ describe('Real-session guest account', () => {
     mockGuestService.getLoyaltyProfile.mockReturnValue(of(null));
     mockGuestService.getLoyaltyLedger.mockReturnValue(of([]));
     mockGuestService.getInvoices.mockReturnValue(of([]));
+    mockPublicBookingService.getProperties.mockReturnValue(of([]));
     users.next(null); logout.mockClear();
     TestBed.configureTestingModule({
       imports: [GuestProfilePageComponent],
@@ -53,6 +63,8 @@ describe('Real-session guest account', () => {
         provideRouter([]),
         { provide: AuthService, useValue: { currentUser$: users, currentUser: null, logout } },
         { provide: GuestAccountService, useValue: mockGuestService },
+        { provide: InvoicePrintModalService, useValue: mockInvoicePrintModal },
+        { provide: PublicBookingService, useValue: mockPublicBookingService },
         { provide: AlertService, useValue: mockAlertService }
       ]
     });
@@ -62,6 +74,8 @@ describe('Real-session guest account', () => {
     const fixture = TestBed.createComponent(GuestProfilePageComponent); fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
     expect(element.querySelector('a[href*="returnUrl"]')).not.toBeNull();
+    expect(element.textContent).toContain('Không gian Hội viên');
+    expect(element.textContent).not.toContain('Dashboard Khách hàng');
     expect(element.textContent).not.toContain('Nguyễn Minh Quân');
   });
   it('switches identity and clears private account content on logout', () => {
@@ -321,8 +335,152 @@ describe('Real-session guest account', () => {
     expect(element.textContent).toContain('Đã thanh toán');
     expect(element.textContent).not.toContain('(Daily)');
 
-    comp.openInvoicePreview(comp.invoices()[0]);
+    const invoiceBtn = Array.from(element.querySelectorAll('button')).find(btn => btn.textContent?.includes('Xem & In hóa đơn'));
+    expect(invoiceBtn).toBeDefined();
+    invoiceBtn!.click();
     fixture.detectChanges();
-    expect(element.textContent).toContain('VietQR (Đã thanh toán)');
+    expect(element.querySelector('#invoice-preview-title')).toBeNull();
+    expect(mockInvoicePrintModal.open).toHaveBeenCalledWith('res-loc-1', {
+      invoiceId: 'inv-loc-1',
+      email: 'test@example.com'
+    });
+  });
+
+  it('filters synthetic k6 load-test listings out of openEnrollModal()', () => {
+    mockPublicBookingService.getProperties.mockReturnValue(of([
+      {
+        propertyId: 'prop-k6',
+        tenantId: 'tenant-k6',
+        tenantBrandName: 'k6-signalr-chain',
+        tenantSlug: 'k6-signalr-tenant',
+        name: 'K6 SignalR Hotel',
+        slug: 'k6-signalr-hotel',
+      } as PublicPropertyDto,
+      {
+        propertyId: 'prop-real',
+        tenantId: 'tenant-real',
+        tenantBrandName: 'LuxeStay',
+        tenantSlug: 'luxestay',
+        name: 'LuxeStay Hội An',
+        slug: 'luxestay-hoi-an',
+      } as PublicPropertyDto,
+    ]));
+
+    const fixture = TestBed.createComponent(GuestProfilePageComponent);
+    users.next({ id: 'u1', fullName: 'Khách A', email: 'a@example.com', globalRole: 'Customer', tenantId: null });
+    fixture.detectChanges();
+
+    fixture.componentInstance.openEnrollModal();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.enrollProperties().map(p => p.propertyId)).toEqual(['prop-real']);
+    expect(fixture.componentInstance.selectedEnrollPropertyId()).toBe('prop-real');
+  });
+
+  it('uses dark-mode semantic tokens, Lora font-display headings, font-sans tabular-nums metrics, and omits English eyebrow (F1, F15)', () => {
+    mockGuestService.getBookings.mockReturnValue(of({
+      items: [
+        {
+          id: 'res-tok-1',
+          reference: 'RES-TOK-001',
+          lookupToken: 'tok-001',
+          property: { id: 'p1', name: 'Hotel Đà Lạt', slug: 'hotel-da-lat' },
+          roomTypeName: 'Deluxe',
+          rentalType: 'Daily',
+          checkInDate: '2026-12-01',
+          checkOutDate: '2026-12-03',
+          status: 'Confirmed',
+          totalAmount: 2500000,
+          currency: 'VND'
+        }
+      ],
+      totalCount: 1,
+      page: 1,
+      pageSize: 20,
+      totalPages: 1
+    }));
+
+    const fixture = TestBed.createComponent(GuestProfilePageComponent);
+    users.next({ id: 'u1', fullName: 'Khách A', email: 'a@example.com', globalRole: 'Customer', tenantId: null });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.textContent).not.toContain('GUEST MEMBER DASHBOARD');
+
+    const h1 = element.querySelector('h1');
+    expect(h1?.className).toContain('font-display');
+    const sectionH2 = Array.from(element.querySelectorAll('h2'));
+    expect(sectionH2.length).toBeGreaterThan(0);
+    for (const h2 of sectionH2) {
+      expect(h2.className).toContain('font-display');
+    }
+
+    const spentKpi = Array.from(element.querySelectorAll('div')).find(el => el.textContent?.trim() === '2.500.000 ₫');
+    expect(spentKpi?.className).toContain('font-sans');
+    expect(spentKpi?.className).toContain('tabular-nums');
+    expect(spentKpi?.className).not.toContain('font-mono');
+
+    const codeSpan = Array.from(element.querySelectorAll('span')).find(el => el.textContent?.trim() === 'RES-TOK-001');
+    expect(codeSpan?.className).toContain('font-mono');
+
+    expect(element.querySelector('app-status-badge')).not.toBeNull();
+  });
+
+  it('binds explicit for/id pairs on profile inputs, omits border-dashed empty-state wrappers, updates copy, and restores focus on enroll modal backdrop close', async () => {
+    const fixture = TestBed.createComponent(GuestProfilePageComponent);
+    const comp = fixture.componentInstance;
+    users.next({ id: 'u1', fullName: 'Khách A', email: 'phone_0901@phone.hotelsaas.local', globalRole: 'Customer', tenantId: null });
+    fixture.detectChanges();
+
+    const element = fixture.nativeElement as HTMLElement;
+    const breadcrumb = element.querySelector('[data-testid="app-breadcrumb"]');
+    expect(breadcrumb).not.toBeNull();
+    expect(breadcrumb?.querySelector('.pi-home')).not.toBeNull();
+    expect(breadcrumb?.querySelector('[data-testid="breadcrumb-back-btn"]')).toBeNull();
+    expect(breadcrumb?.textContent).toContain('Trang chủ');
+    expect(breadcrumb?.textContent).toContain('Tài khoản & Chuyến lưu trú');
+    expect(element.querySelector('h1')?.textContent).toContain('Tài khoản & Chuyến lưu trú');
+    expect(element.textContent).not.toContain('Bảng điều khiển Khách hàng');
+    expect(element.textContent).toContain('Hóa đơn lưu trú PDF');
+    expect(element.textContent).not.toContain('hóa đơn VAT điện tử');
+    expect(element.innerHTML).not.toContain('border-dashed');
+
+    comp.startEditing();
+    fixture.detectChanges();
+    expect(element.querySelector('label[for="profile-avatar-url"]')).not.toBeNull();
+    expect(element.querySelector('input#profile-avatar-url')).not.toBeNull();
+    expect(element.querySelector('label[for="profile-full-name"]')).not.toBeNull();
+    expect(element.querySelector('input#profile-full-name')).not.toBeNull();
+
+    comp.selectTab('bookings');
+    fixture.detectChanges();
+    expect(element.textContent).toContain('Hóa đơn lưu trú PDF');
+    expect(element.innerHTML).not.toContain('border-dashed');
+
+    comp.selectTab('security');
+    fixture.detectChanges();
+    expect(element.innerHTML).not.toContain('border-dashed');
+
+    comp.selectTab('loyalty');
+    fixture.detectChanges();
+    expect(element.innerHTML).not.toContain('border-dashed');
+
+    const enrollBtn = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+      b.textContent?.includes('Đăng ký thẻ hội viên')
+    );
+    expect(enrollBtn).toBeDefined();
+    enrollBtn!.focus();
+    enrollBtn!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const backdrop = element.querySelector<HTMLElement>('[data-testid="enroll-modal-backdrop"]');
+    expect(backdrop).not.toBeNull();
+    backdrop!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(element.querySelector('[data-testid="enroll-modal-backdrop"]')).toBeNull();
+    expect(document.activeElement).toBe(enrollBtn);
   });
 });

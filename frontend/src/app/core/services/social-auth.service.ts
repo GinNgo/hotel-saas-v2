@@ -88,7 +88,7 @@ export class SocialAuthService {
   async renderGoogleButton(
     container: HTMLElement,
     callback: (idToken: string) => void,
-    options?: { text?: GoogleButtonOptions['text'] }
+    options?: Partial<Pick<GoogleButtonOptions, 'text' | 'theme' | 'shape' | 'size' | 'locale' | 'width'>>
   ): Promise<boolean> {
     const clientId = environment.socialAuth?.googleClientId;
     if (!clientId || !container || typeof window === 'undefined') {
@@ -114,13 +114,21 @@ export class SocialAuthService {
       });
 
       container.innerHTML = '';
-      const computedWidth = container.offsetWidth || container.parentElement?.offsetWidth || 320;
+      const rawWidth =
+        options?.width ||
+        container.clientWidth ||
+        container.parentElement?.clientWidth ||
+        container.offsetWidth ||
+        container.parentElement?.offsetWidth ||
+        360;
+      const computedWidth = Math.min(400, Math.max(240, Math.floor(rawWidth)));
       g.accounts.id.renderButton(container, {
-        theme: 'outline',
-        size: 'large',
+        theme: options?.theme ?? 'outline',
+        shape: options?.shape ?? 'rectangular',
+        size: options?.size ?? 'large',
         width: computedWidth,
         text: options?.text ?? 'signin_with',
-        locale: 'vi'
+        locale: options?.locale ?? 'vi'
       });
 
       return true;

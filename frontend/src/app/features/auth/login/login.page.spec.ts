@@ -1,13 +1,22 @@
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { JSDOM } from 'jsdom';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HttpErrorResponse } from '@angular/common/http';
+import { Title } from '@angular/platform-browser';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
+import { ThemeService } from '../../../core/services/theme.service';
+import { LocationService } from '../../../core/services/location.service';
+import { LoadingOverlayService } from '../../../core/services/loading-overlay.service';
+import { ContextSelectorDialogComponent } from '../context-selector/context-selector.dialog';
+import { ForgotPasswordPage } from '../forgot-password/forgot-password.page';
+import { ResetPasswordPage } from '../reset-password/reset-password.page';
+import { PartnerRegisterPage } from '../partner-register/partner-register.page';
+import { ConfirmEmailPage } from '../confirm-email/confirm-email.page';
 import { LoginPage } from './login.page';
 
 if (typeof document === 'undefined') {
@@ -33,22 +42,38 @@ describe('LoginPage security & accessibility', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('associates errors with the real email and PrimeNG password inputs', async () => {
+  it('enables submit on empty load and guides invalid submit clicks with role="alert" errors and focus on first invalid field (F14)', async () => {
     const fixture = TestBed.createComponent(LoginPage);
-    fixture.detectChanges();
-    fixture.componentInstance.loginForm.setValue({ email: '', password: '' });
-    fixture.componentInstance.onSubmit();
-    fixture.changeDetectorRef.markForCheck();
-    fixture.detectChanges();
-    await fixture.whenStable();
-    fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('input#email')?.getAttribute('aria-describedby')).toBe('email-error');
-    expect(element.querySelector('input#password')?.getAttribute('aria-describedby')).toBe('password-error');
-    expect(element.querySelector('input#password')?.getAttribute('aria-invalid')).toBe('true');
-    expect(element.querySelector('label[for="password"]')).not.toBeNull();
-    expect(login).not.toHaveBeenCalled();
-  });
+    document.body.appendChild(element);
+
+    try {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const submitBtn = element.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+      expect(submitBtn.disabled).toBe(false);
+
+      submitBtn.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      expect(login).not.toHaveBeenCalled();
+      expect(fixture.componentInstance.loginForm.controls.email.touched).toBe(true);
+      expect(fixture.componentInstance.loginForm.controls.password.touched).toBe(true);
+      expect(element.querySelector('#email-error')?.getAttribute('role')).toBe('alert');
+      expect(element.querySelector('#password-error')?.getAttribute('role')).toBe('alert');
+      expect(element.querySelector('input#email')?.getAttribute('aria-describedby')).toBe('email-error');
+      expect(element.querySelector('input#password')?.getAttribute('aria-describedby')).toBe('password-error');
+      expect(element.querySelector('input#password')?.getAttribute('aria-invalid')).toBe('true');
+      expect(element.querySelector('label[for="password"]')).not.toBeNull();
+      expect(document.activeElement).toBe(element.querySelector('input#email'));
+    } finally {
+      element.remove();
+    }
+  }, 20_000);
 
   it('initializes with empty credentials and hides Facebook login button', () => {
     const fixture = TestBed.createComponent(LoginPage);
@@ -63,22 +88,69 @@ describe('LoginPage security & accessibility', () => {
     expect(element.innerHTML).not.toContain('indigo-');
   });
 
-  it('opens inline recovery guidance modal for Quên mật khẩu instead of /booking/lookup', () => {
+  it('navigates directly to /auth/forgot-password preserving portal and trimmed email without opening a modal detour (F13)', () => {
+    const router = TestBed.inject(Router);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(LoginPage);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    const forgotLinks = Array.from(element.querySelectorAll('a')).filter(a => a.textContent?.includes('Quên mật khẩu'));
-    expect(forgotLinks.length).toBe(0);
-
-    const forgotBtn = Array.from(element.querySelectorAll('button')).find(b => b.textContent?.includes('Quên mật khẩu'));
+    const forgotBtn = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(b =>
+      b.textContent?.includes('Quên mật khẩu')
+    );
     expect(forgotBtn).toBeDefined();
-    forgotBtn?.click();
-    fixture.detectChanges();
 
-    const dialog = element.querySelector('[role="dialog"]');
-    expect(dialog).not.toBeNull();
-    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    // 1. Guest portal with empty email
+    forgotBtn!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+    expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
+      queryParams: { portal: 'guest' }
+    });
+
+    // 2. Guest portal with typed email (trimmed)
+    fixture.componentInstance.loginForm.controls.email.setValue('  khach.vip@luxestay.vn  ');
+    forgotBtn!.click();
+    expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
+      queryParams: { portal: 'guest', email: 'khach.vip@luxestay.vn' }
+    });
+
+    // 3. Admin portal with typed email
+    fixture.componentInstance.setPortal('admin', false);
+    fixture.componentInstance.loginForm.controls.email.setValue('  owner@hotelsaas.local  ');
+    fixture.detectChanges();
+    forgotBtn!.click();
+    expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
+      queryParams: { portal: 'admin', email: 'owner@hotelsaas.local' }
+    });
+  });
+
+  it('uses semantic CSS tokens with zero text-slate-400/bg-white/emerald- leaks and canonical /auth/partner-register link', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.innerHTML).not.toContain('text-slate-400');
+    expect(element.innerHTML).not.toContain('bg-white');
+    expect(element.innerHTML).not.toContain('emerald-');
+
+    fixture.componentInstance.setPortal('admin');
+    fixture.detectChanges();
+    expect(element.innerHTML).not.toContain('text-slate-400');
+    expect(element.innerHTML).not.toContain('bg-white');
+    expect(element.innerHTML).not.toContain('emerald-');
+
+    const partnerRegisterLink = element.querySelector<HTMLAnchorElement>('a[href="/auth/partner-register"]');
+    expect(partnerRegisterLink).not.toBeNull();
+    expect(element.querySelector('a[href="/partner-register"]')).toBeNull();
+
+    const emailInput = element.querySelector<HTMLInputElement>('input#email');
+    const passwordInput = element.querySelector<HTMLInputElement>('input#password');
+    expect(emailInput?.className).toContain('app-form-control');
+    expect(emailInput?.className).toContain('placeholder:text-[var(--text-muted)]');
+    expect(emailInput?.className).toContain('placeholder:opacity-100');
+    expect(passwordInput?.className).toContain('placeholder:text-[var(--text-muted)]');
+    expect(passwordInput?.className).toContain('placeholder:opacity-100');
   });
 
   it('does not submit again while a request is pending and never auto-retries failed logins', () => {
@@ -134,14 +206,495 @@ describe('LoginPage security & accessibility', () => {
       fixture.detectChanges();
 
       expect(initialize).toHaveBeenCalled();
-      expect(renderButton).toHaveBeenCalled();
+      expect(renderButton).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.objectContaining({
+          text: 'continue_with',
+          locale: 'vi',
+          size: 'large',
+          shape: 'rectangular',
+          width: 360,
+          theme: 'outline'
+        })
+      );
       expect(fixture.componentInstance.googleGisRendered()).toBe(true);
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="gis-rendered-btn"]')).not.toBeNull();
+
+      const themeService = TestBed.inject(ThemeService);
+      renderButton.mockClear();
+      themeService.setTheme('dark');
+      fixture.detectChanges();
+      await Promise.resolve();
+      await Promise.resolve();
+      fixture.detectChanges();
+
+      expect(renderButton).toHaveBeenCalledWith(
+        expect.any(HTMLElement),
+        expect.objectContaining({
+          theme: 'filled_black',
+          shape: 'rectangular',
+          width: 360
+        })
+      );
+      themeService.setTheme('light');
 
       capturedCallback?.({ credential: 'gis-id-token-123' });
       expect(googleLogin).toHaveBeenCalledWith('gis-id-token-123');
     } finally {
+      TestBed.inject(ThemeService).setTheme('light');
       delete (window as unknown as { google?: unknown }).google;
     }
+  });
+
+  it('hides B2B PMS CTA box on guest portal, uses --brand-primary links and clear password placeholder, and shows subtle partner link only when returnUrl is absent', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.innerHTML).not.toContain('bg-emerald-600');
+    expect(element.textContent).not.toContain('PMS & SuperAdmin');
+    expect(element.textContent).not.toContain('Quản trị Khách sạn (PMS)');
+    expect(element.querySelector('input#password')?.getAttribute('placeholder')).toBe('Nhập mật khẩu của bạn');
+
+    const forgotBtn = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.includes('Quên mật khẩu'));
+    expect(forgotBtn?.className).toContain('min-h-11');
+
+    const registerLink = element.querySelector<HTMLAnchorElement>('a[href="/register"]');
+    expect(registerLink?.className).toContain('var(--brand-primary');
+    expect(registerLink?.className).toContain('min-h-11');
+    expect(registerLink?.className).not.toContain('text-emerald-600');
+
+    const lookupLink = element.querySelector<HTMLAnchorElement>('a[href="/booking/lookup"]');
+    expect(lookupLink?.className).toContain('min-h-11');
+
+    const partnerSwitch = element.querySelector<HTMLButtonElement>('[data-testid="partner-login-switch"]');
+    expect(partnerSwitch?.className).toContain('min-h-11');
+    expect(partnerSwitch?.textContent?.trim()).toBe('Đăng nhập đối tác khách sạn');
+    partnerSwitch?.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.portal()).toBe('admin');
+  });
+
+  it('hides staff portal switching when returnUrl starts with /booking', () => {
+    TestBed.resetTestingModule();
+    const paramMap = convertToParamMap({ portal: 'guest', returnUrl: '/booking/profile' });
+    TestBed.configureTestingModule({
+      imports: [LoginPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(paramMap), snapshot: { queryParamMap: paramMap } } },
+        { provide: AuthService, useValue: { login, googleLogin, memberships: [], fetchMyMemberships: () => of([]) } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(fixture.componentInstance.portal()).toBe('guest');
+    expect(element.querySelector('[data-testid="partner-login-switch"]')).toBeNull();
+    expect(element.textContent).not.toContain('Đăng nhập đối tác khách sạn');
+    expect(element.textContent).not.toContain('Quản trị Khách sạn (PMS)');
+  });
+
+  it('updates document Title reactively between guest LuxeStay and admin LuxeStay Cloud portals (F9)', () => {
+    const title = TestBed.inject(Title);
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+
+    expect(title.getTitle()).toBe('Đăng nhập — LuxeStay');
+
+    fixture.componentInstance.setPortal('admin');
+    fixture.detectChanges();
+    expect(title.getTitle()).toBe('Đăng nhập Quản trị — LuxeStay Cloud');
+
+    fixture.componentInstance.setPortal('guest');
+    fixture.detectChanges();
+    expect(title.getTitle()).toBe('Đăng nhập — LuxeStay');
+  });
+
+  it('applies font-display on guest h1 only when !isAdminPortal() and handles ContextSelectorDialog (cancel) escape cleanly (F20, F24)', () => {
+    const logout = vi.fn();
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [LoginPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { login, googleLogin, logout, memberships: [], fetchMyMemberships: () => of([]) } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ]
+    });
+
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    // Guest portal h1 uses font-display
+    expect(el.querySelector('h1')?.className).toContain('font-display');
+
+    // Admin portal h1 uses crisp sans-serif without font-display
+    fixture.componentInstance.setPortal('admin', false);
+    fixture.detectChanges();
+    expect(el.querySelector('h1')?.className).not.toContain('font-display');
+
+    // Trigger branch selector escape cancel
+    fixture.componentInstance.loginForm.patchValue({ email: 'manager.both@hotelsaas.local', password: 'SecretPassword@1' });
+    fixture.componentInstance.showBranchSelector.set(true);
+    fixture.componentInstance.onBranchSelectCancelled();
+    expect(fixture.componentInstance.showBranchSelector()).toBe(false);
+    expect(fixture.componentInstance.loginForm.controls.password.value).toBe('');
+  });
+});
+
+describe('ForgotPasswordPage email prefill & social helper note (F13)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('prefills email from ActivatedRoute.queryParams and renders concise Google / SMS OTP helper note', () => {
+    const paramMap = convertToParamMap({ portal: 'guest', email: '  guest.prefill@luxestay.vn  ' });
+    TestBed.configureTestingModule({
+      imports: [ForgotPasswordPage],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParams: of({ portal: 'guest', email: '  guest.prefill@luxestay.vn  ' }),
+            queryParamMap: of(paramMap),
+            snapshot: { queryParams: { portal: 'guest', email: '  guest.prefill@luxestay.vn  ' }, queryParamMap: paramMap }
+          }
+        },
+        { provide: AuthService, useValue: { forgotPassword: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(ForgotPasswordPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.form.controls.email.value).toBe('guest.prefill@luxestay.vn');
+    const note = el.querySelector('[data-testid="forgot-social-helper-note"]');
+    expect(note).not.toBeNull();
+    expect(note?.textContent).toContain('Google');
+    expect(note?.textContent).toContain('SMS OTP');
+
+    // F24: Native rounded-xl submit button instead of <p-button>
+    expect(el.querySelector('p-button')).toBeNull();
+    const submitBtn = el.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn).not.toBeNull();
+    expect(submitBtn?.className).toContain('rounded-xl');
+    expect(submitBtn?.className).toContain('min-h-11');
+  });
+});
+
+describe('ResetPasswordPage native rounded-xl button & spinner (F24)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders native rounded-xl submit button without <p-button> and shows loading spinner when submitting', () => {
+    const paramMap = convertToParamMap({ token: 'valid-reset-token-123' });
+    TestBed.configureTestingModule({
+      imports: [ResetPasswordPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(paramMap), snapshot: { queryParamMap: paramMap } } },
+        { provide: AuthService, useValue: { resetPassword: () => new Subject() } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(ResetPasswordPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('p-button')).toBeNull();
+    const submitBtn = el.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn).not.toBeNull();
+    expect(submitBtn?.className).toContain('rounded-xl');
+    expect(submitBtn?.className).toContain('min-h-11');
+    expect(submitBtn?.textContent).toContain('Cập nhật mật khẩu mới');
+
+    fixture.componentInstance.loading.set(true);
+    fixture.detectChanges();
+    expect(submitBtn?.disabled).toBe(true);
+    expect(submitBtn?.textContent).toContain('Đang cập nhật mật khẩu...');
+  });
+});
+
+describe('ContextSelectorDialogComponent semantic tokens, >=12px floor & wrong-account escape (F20)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders semantic CSS tokens (zero text-[10px]/bg-white/slate-/emerald-), 44px targets, and escape button emitting cancel & logout', () => {
+    const logoutSpy = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [ContextSelectorDialogComponent],
+      providers: [
+        {
+          provide: AuthService,
+          useValue: {
+            isLoggedIn: true,
+            isTenantWide: true,
+            currentUser: { id: 'u1', email: 'owner@luxestay.vn', fullName: 'Owner', globalRole: 'Owner', tenantId: 't1' },
+            activePropertyId: () => 'prop-1',
+            memberships: [
+              {
+                id: 'm1',
+                tenantId: 't1',
+                tenantName: 'LuxeStay Group',
+                tenantCode: 'LUXE',
+                propertyId: 'prop-1',
+                propertyName: 'LuxeStay Saigon Riverside',
+                propertyCode: 'SGN',
+                staffRole: 'Manager',
+                roleName: 'Quản lý cơ sở',
+                isTenantWide: false
+              }
+            ],
+            fetchMyMemberships: () => of([]),
+            logout: logoutSpy
+          }
+        }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(ContextSelectorDialogComponent);
+    const cmp = fixture.componentInstance;
+    cmp.visible = true;
+    cmp.requireSelection = true;
+    fixture.detectChanges();
+
+    const html = document.body.innerHTML + (fixture.nativeElement as HTMLElement).innerHTML;
+    expect(html).not.toMatch(/text-\[(9|10|11)px\]|\bbg-white\b|\bslate-|\bemerald-|\brose-/);
+
+    const escapeBtn =
+      document.body.querySelector<HTMLButtonElement>('[data-testid="context-selector-switch-account-btn"]') ??
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="context-selector-switch-account-btn"]');
+    expect(escapeBtn).not.toBeNull();
+    expect(escapeBtn?.className).toContain('min-h-11');
+    expect(escapeBtn?.textContent).toContain('Đăng nhập bằng tài khoản khác');
+
+    let cancelCount = 0;
+    cmp.cancel.subscribe(() => cancelCount++);
+    escapeBtn!.click();
+    fixture.detectChanges();
+
+    expect(logoutSpy).toHaveBeenCalledTimes(1);
+    expect(cancelCount).toBe(1);
+    expect(cmp.visible).toBe(false);
+  });
+});
+
+describe('PartnerRegisterPage F10 icons, star rating group & <=4 initial property types', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('uses valid PrimeIcons (zero pi-coffee), shows 4 primary property types initially with expand toggle, and auto-expands when a secondary type is selected', () => {
+    TestBed.configureTestingModule({
+      imports: [PartnerRegisterPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: false, currentUser: null, partnerRegister: vi.fn() } },
+        { provide: LocationService, useValue: { getProvinces: () => of([]), getWards: () => of([]) } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(PartnerRegisterPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(fixture.componentInstance.propertyTypeOptions.some(o => o.icon === 'pi-coffee')).toBe(false);
+    const bnbOption = fixture.componentInstance.propertyTypeOptions.find(o => o.value === 4);
+    expect(bnbOption?.icon).toBe('pi-home');
+
+    const initialRadios = el.querySelectorAll('[role="radiogroup"] [role="radio"]');
+    expect(initialRadios.length).toBe(4);
+
+    const toggleBtn = el.querySelector<HTMLButtonElement>('[data-testid="toggle-more-property-types"]');
+    expect(toggleBtn).not.toBeNull();
+    expect(toggleBtn?.className).toContain('min-h-11');
+    expect(toggleBtn?.textContent).toContain('Loại hình lưu trú khác (4)');
+
+    toggleBtn!.click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('[role="radiogroup"] [role="radio"]').length).toBe(8);
+    expect(el.innerHTML).not.toContain('pi-coffee');
+
+    // Selecting a secondary type (Bed & Breakfast = 4) keeps all 8 types auto-expanded
+    fixture.componentInstance.showMorePropertyTypes.set(false);
+    fixture.componentInstance.selectPropertyType(4);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.isPropertyTypesExpanded()).toBe(true);
+    expect(el.querySelectorAll('[role="radiogroup"] [role="radio"]').length).toBe(8);
+  });
+
+  it('seeds 34 provinces at frame 0 without triggering global loading overlay, enforces 4-rule password complexity, and renders truthful OSM Section 5 copy & semantic link tokens (F5, F6, F15, F23)', () => {
+    const pendingProvinces$ = new Subject<never>();
+    TestBed.configureTestingModule({
+      imports: [PartnerRegisterPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: false, currentUser: null, partnerRegister: vi.fn() } },
+        { provide: LocationService, useValue: { getProvinces: () => pendingProvinces$.asObservable(), getWards: () => of([]) } }
+      ]
+    });
+
+    const loadingOverlay = TestBed.inject(LoadingOverlayService);
+    const fixture = TestBed.createComponent(PartnerRegisterPage);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    // F23: All 34 provinces available immediately at frame 0 while HTTP is still pending
+    expect(cmp.provinces().length).toBe(34);
+    expect(cmp.provinceItems().length).toBe(34);
+    expect(cmp.provincesLoading()).toBe(false);
+
+    // Any background /api/locations/* task pushed onto LoadingOverlayService is suppressed immediately
+    loadingOverlay.begin('Đang tải dữ liệu hệ thống...', 'loc-task-1', {
+      method: 'GET',
+      url: '/api/locations/provinces'
+    });
+    fixture.detectChanges();
+    expect(loadingOverlay.isLoading()).toBe(false);
+
+    // F18, F22 & F24: font-sans on h1 (matching [data-shell="pms-ops"]), no duplicate bottom booking link, and truthful Section 5 OpenStreetMap / GPS heading & subtitle
+    expect(el.querySelector('h1')?.className).toContain('font-sans');
+    expect(el.querySelector('h1')?.className).not.toContain('font-display');
+    expect(el.querySelector('a[href="/booking"]')).toBeNull();
+    expect(el.textContent).toContain('5. Định vị Tọa độ Bản đồ');
+    expect(el.textContent?.replace(/\s+/g, ' ')).toContain(
+      'Tìm địa chỉ, chạm chọn điểm trên bản đồ (OpenStreetMap) hoặc dán link Google Maps để điền tọa độ GPS'
+    );
+
+    // F15: Static label "Tìm kiếm nhanh" uses --text-secondary and footer links use --brand-primary
+    const quickSearchLabel = Array.from(el.querySelectorAll('span')).find((s) =>
+      s.textContent?.trim() === 'Tìm kiếm nhanh'
+    );
+    expect(quickSearchLabel?.className).toContain('text-[var(--text-secondary)]');
+    expect(quickSearchLabel?.className).not.toContain('status-success-fg');
+
+    const footerLoginLink = el.querySelector<HTMLAnchorElement>('a[href^="/auth/login"]');
+    expect(footerLoginLink?.className).toContain('text-[var(--brand-primary)]');
+    expect(footerLoginLink?.className).not.toContain('status-success-fg');
+
+    // F6: Upfront password complexity hint + 4-rule validation
+    expect(el.querySelector('#partner-password-rules-hint')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
+      'Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt'
+    );
+    const pwdControl = cmp.registerForm.get('password')!;
+    pwdControl.markAsTouched();
+    pwdControl.setValue('weakpass');
+    expect(cmp.passwordError).toBe('Mật khẩu cần ít nhất 1 chữ hoa (A-Z)');
+    pwdControl.setValue('Weakpass');
+    expect(cmp.passwordError).toBe('Mật khẩu cần ít nhất 1 chữ số (0-9)');
+    pwdControl.setValue('Weakpass1');
+    expect(cmp.passwordError).toBe('Mật khẩu cần ít nhất 1 ký tự đặc biệt');
+    pwdControl.setValue('StrongPass@1');
+    expect(cmp.passwordError).toBe('');
+  });
+
+  it('shows inline validation summary alert above submit CTA, smooth-scrolls & focuses first invalid control on empty submit, and pans map on province selection without premature coordinates (Run-13 F5, F6)', () => {
+    const partnerRegisterSpy = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [PartnerRegisterPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: false, currentUser: null, partnerRegister: partnerRegisterSpy } },
+        { provide: LocationService, useValue: { getProvinces: () => of([]), getWards: () => of([]) } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(PartnerRegisterPage);
+    const el = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(el);
+
+    try {
+      fixture.detectChanges();
+      const cmp = fixture.componentInstance;
+
+      // F6 Option 2A: selecting a province keeps selectedLatitude/selectedLongitude null while updating selectedProvinceName
+      expect(cmp.selectedLatitude()).toBeNull();
+      expect(cmp.selectedLongitude()).toBeNull();
+      cmp.registerForm.patchValue({ provinceCode: '01' });
+      cmp.onProvinceChange('01');
+      fixture.detectChanges();
+      expect(cmp.selectedProvinceName()).toContain('Hà Nội');
+      expect(cmp.selectedLatitude()).toBeNull();
+      expect(cmp.selectedLongitude()).toBeNull();
+
+      // F5: submitting invalid form displays validation summary role="alert" above submit CTA and focuses #fullName
+      const firstInput = el.querySelector<HTMLInputElement>('#fullName')!;
+      const scrollSpy = vi.fn();
+      firstInput.scrollIntoView = scrollSpy;
+
+      cmp.onSubmit();
+      fixture.detectChanges();
+
+      expect(partnerRegisterSpy).not.toHaveBeenCalled();
+      expect(cmp.invalidFieldCount()).toBeGreaterThan(0);
+      const summaryAlert = el.querySelector('[data-testid="partner-validation-summary"]');
+      expect(summaryAlert).not.toBeNull();
+      expect(summaryAlert?.getAttribute('role')).toBe('alert');
+      expect(summaryAlert?.textContent?.replace(/\s+/g, ' ')).toContain(
+        `Vui lòng kiểm tra và hoàn thiện ${cmp.invalidFieldCount()} thông tin bắt buộc được đánh dấu phía trên.`
+      );
+      expect(scrollSpy).toHaveBeenCalledWith({ behavior: 'smooth', block: 'center' });
+      expect(document.activeElement).toBe(firstInput);
+    } finally {
+      el.remove();
+    }
+  });
+});
+
+describe('ConfirmEmailPage inline resend validation & deduplicated footer (Run-13 F18)', () => {
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('renders inline .app-field-error role="alert" and aria-invalid on empty/malformed resend email and omits duplicate bottom /booking link', () => {
+    const resendSpy = vi.fn().mockReturnValue(of({ success: true, message: 'Đã gửi lại email.' }));
+    const emptyQueryMap = convertToParamMap({});
+    TestBed.configureTestingModule({
+      imports: [ConfirmEmailPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: emptyQueryMap }, queryParamMap: of(emptyQueryMap) } },
+        { provide: AuthService, useValue: { confirmEmail: vi.fn(), resendConfirmation: resendSpy } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }
+      ]
+    });
+
+    const fixture = TestBed.createComponent(ConfirmEmailPage);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(cmp.state()).toBe('error');
+    expect(el.querySelector('a[href="/booking"]')).toBeNull();
+
+    const resendInput = el.querySelector<HTMLInputElement>('#confirm-resend-email')!;
+    expect(resendInput).not.toBeNull();
+    expect(resendInput.getAttribute('aria-invalid')).toBeNull();
+
+    // Empty submit -> inline .app-field-error role="alert" + aria-invalid="true"
+    cmp.onResendConfirmation();
+    fixture.detectChanges();
+    expect(resendSpy).not.toHaveBeenCalled();
+    expect(resendInput.getAttribute('aria-invalid')).toBe('true');
+    const errEl = el.querySelector('#confirm-resend-email-error');
+    expect(errEl?.getAttribute('role')).toBe('alert');
+    expect(errEl?.classList.contains('app-field-error')).toBe(true);
+
+    // Malformed email -> format validation error
+    cmp.onResendEmailInput('bad-email');
+    fixture.detectChanges();
+    expect(resendInput.getAttribute('aria-invalid')).toBeNull();
+    cmp.onResendConfirmation();
+    fixture.detectChanges();
+    expect(resendSpy).not.toHaveBeenCalled();
+    expect(resendInput.getAttribute('aria-invalid')).toBe('true');
+
+    // Valid email -> clears error and dispatches resendConfirmation
+    cmp.onResendEmailInput('guest@example.com');
+    cmp.onResendConfirmation();
+    fixture.detectChanges();
+    expect(resendInput.getAttribute('aria-invalid')).toBeNull();
+    expect(resendSpy).toHaveBeenCalledWith({ email: 'guest@example.com' });
   });
 });

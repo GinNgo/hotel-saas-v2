@@ -375,4 +375,49 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     viewOnlyComp.onRoomCardClicked(dirtyRoom);
     expect(mockRoomService.updateRoomStatus).not.toHaveBeenCalled();
   });
+
+  it('11. should keep SmartLock and edit controls contained inside wrap-safe room rack cards (BUG-W10-05)', () => {
+    const longCodeRoom: ExtendedRoomDto = {
+      ...sampleRooms[0],
+      id: 'room-w10-101',
+      roomNumber: 'W10-101',
+      roomTypeName: 'Garden View Balcony Deluxe Suite'
+    };
+    const siblingRoom: ExtendedRoomDto = {
+      ...sampleRooms[1],
+      id: 'room-w10-102',
+      roomNumber: 'W10-102'
+    };
+
+    component.rooms.set([longCodeRoom, siblingRoom]);
+    component.viewMode.set('rack');
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const grid = el.querySelector<HTMLElement>('[data-testid="rooms-rack-grid"]');
+    const cards = Array.from(el.querySelectorAll<HTMLElement>('[data-testid="room-rack-card"]'));
+    const smartLockButtons = Array.from(el.querySelectorAll<HTMLButtonElement>('[data-testid="room-smartlock-btn"]'));
+
+    expect(grid).not.toBeNull();
+    expect(grid?.className).toContain('grid-cols-1');
+    expect(grid?.className).toContain('xl:grid-cols-4');
+    expect(grid?.className).not.toContain('xl:grid-cols-6');
+
+    expect(cards.length).toBe(2);
+    expect(smartLockButtons.length).toBe(2);
+
+    for (const card of cards) {
+      expect(card.className).toContain('min-w-0');
+      expect(card.className).toContain('overflow-hidden');
+      const smartLockBtn = card.querySelector<HTMLButtonElement>('[data-testid="room-smartlock-btn"]');
+      expect(smartLockBtn).not.toBeNull();
+      expect(smartLockBtn?.className).toContain('min-h-11');
+      expect(smartLockBtn?.className).toContain('min-w-11');
+      expect(smartLockBtn?.closest('div.flex-wrap')).not.toBeNull();
+    }
+
+    const drawerSpy = vi.spyOn(component, 'openSmartLockDrawer').mockImplementation(() => {});
+    smartLockButtons[0].click();
+    expect(drawerSpy).toHaveBeenCalledWith(expect.objectContaining({ id: 'room-w10-101' }));
+  });
 });

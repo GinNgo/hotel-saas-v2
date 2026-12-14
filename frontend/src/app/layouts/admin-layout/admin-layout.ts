@@ -99,7 +99,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
           <div
             class="flex items-center justify-center w-9 h-9 rounded-xl text-white shadow-xs shrink-0"
-            [class]="isSuperAdmin() ? 'bg-indigo-700 shadow-indigo-700/30' : 'bg-emerald-600 shadow-emerald-600/30'"
+            [class]="isSuperAdmin() ? 'bg-indigo-700 shadow-indigo-700/30' : 'bg-emerald-700 shadow-emerald-700/30'"
           >
             <i class="pi pi-building text-base" aria-hidden="true"></i>
           </div>
@@ -511,9 +511,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
       <!-- Main Content Area -->
       <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
         <!-- Topbar Header -->
-        <header class="flex items-center justify-between h-16 px-3 sm:px-4 lg:px-6 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] z-30 shadow-2xs">
+        <header class="flex items-center justify-between gap-1.5 sm:gap-3 h-16 px-2 sm:px-4 lg:px-6 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] z-30 shadow-2xs">
           <!-- Left: Toggle & Active Branch Context -->
-          <div class="flex items-center gap-2 sm:gap-3 min-w-0">
+          <div class="flex items-center gap-1.5 sm:gap-3 min-w-0 flex-1 overflow-hidden">
             <button
               #mobileMenuToggle
               type="button"
@@ -527,11 +527,11 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             </button>
 
             @if (isSuperAdmin()) {
-              <div class="flex items-center gap-2 min-h-11 px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200">
-                <div class="flex items-center justify-center px-2 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold">
+              <div class="flex items-center gap-2 min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200 min-w-0 overflow-hidden">
+                <div class="flex items-center justify-center px-2 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">
                   {{ 'header.platformBadge' | t }}
                 </div>
-                <div class="text-xs font-semibold truncate">
+                <div class="hidden sm:block text-xs font-semibold truncate">
                   {{ 'header.platformTitle' | t }}
                 </div>
               </div>
@@ -539,15 +539,15 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               <!-- Context Switcher Pill (Bấm để chọn/đổi chi nhánh hoặc quản lý chuỗi) -->
               <button
                 type="button"
+                data-testid="admin-branch-switcher-btn"
                 (click)="openBranchSwitcher()"
-                class="group flex items-center gap-2 sm:gap-2.5 min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-[200px] sm:max-w-[320px] lg:max-w-none min-w-0"
+                class="group flex items-center gap-1.5 sm:gap-2.5 min-h-11 px-2 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-full sm:max-w-[320px] lg:max-w-none min-w-0 overflow-hidden"
                 [title]="'header.switchBranchAria' | t"
-                [attr.aria-label]="'header.switchBranchAria' | t"
               >
-                <div class="flex items-center justify-center min-w-[26px] px-1.5 h-6 sm:h-7 rounded-lg bg-emerald-600 text-white text-xs font-bold shrink-0 whitespace-nowrap shadow-xs">
-                  {{ authService.activePropertyCode() || 'HQ' }}
+                <div class="flex items-center justify-center min-w-[26px] max-w-full px-1.5 h-6 sm:h-7 rounded-lg bg-emerald-700 text-white text-xs font-bold shrink-0 whitespace-nowrap shadow-xs">
+                  <span class="truncate">{{ authService.activePropertyCode() || 'HQ' }}</span>
                 </div>
-                <div class="min-w-0 pr-1 truncate">
+                <div class="hidden sm:block min-w-0 pr-1 truncate">
                   <div class="flex items-center gap-1.5 truncate">
                     <span class="text-xs font-extrabold uppercase text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-500/20 px-1.5 py-0.2 rounded shrink-0">
                       {{ tenantBrandName }}
@@ -556,18 +556,19 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                       {{ authService.activePropertyName() || ('header.hqMode' | t) }}
                     </span>
                   </div>
-                  <div class="text-xs text-[var(--text-muted)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate hidden sm:block">
+                  <div class="text-xs text-[var(--text-muted)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
                     {{ 'header.switchBranchHint' | t }}
                   </div>
                 </div>
                 <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
+                <span class="sr-only"> — {{ 'header.switchBranchAria' | t }}</span>
               </button>
             }
           </div>
 
           <!-- Right: Language, Theme, Notifications, User Avatar & Logout -->
           @if (currentUser(); as user) {
-            <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div class="flex items-center gap-1 sm:gap-2.5 shrink-0">
               <!-- Language Switcher (VI / EN) -->
               <app-language-switcher variant="compact" />
 
@@ -598,8 +599,8 @@ import { UserMembershipDto } from '../../core/models/auth.model';
 
               <div class="h-4 sm:h-5 w-px bg-[var(--border-subtle)] hidden sm:block" aria-hidden="true"></div>
 
-              <!-- User Info Pill -->
-              <div class="flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-2 py-1">
+              <!-- User Info Pill (hidden on < sm mobile topbar to keep 375px controls uncrowded) -->
+              <div class="hidden sm:flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-2 py-1">
                 <div class="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-500/30 shrink-0">
                   {{ user.fullName.charAt(0).toUpperCase() }}
                 </div>
@@ -617,7 +618,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               <button
                 type="button"
                 (click)="logout()"
-                class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 sm:px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-xl transition-colors border border-rose-200/80 dark:border-rose-500/30 cursor-pointer"
+                class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2 sm:px-3.5 py-2 text-xs font-medium text-rose-600 dark:text-rose-400 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/15 rounded-xl transition-colors border border-rose-200/80 dark:border-rose-500/30 cursor-pointer"
                 [title]="'header.logoutAria' | t"
                 [attr.aria-label]="'header.logoutAria' | t"
               >

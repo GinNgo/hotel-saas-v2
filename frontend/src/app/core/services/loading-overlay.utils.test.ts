@@ -17,6 +17,16 @@ test('shouldBypassGlobalOverlay skips SignalR hubs, health checks, silent endpoi
   assert.equal(shouldBypassGlobalOverlay('/api/auth/me/memberships'), true);
   assert.equal(shouldBypassGlobalOverlay('/api/notifications?unreadOnly=true'), true);
   assert.equal(shouldBypassGlobalOverlay('/api/platform/support-grants'), true);
+  assert.equal(shouldBypassGlobalOverlay('/api/public/properties?rentalType=3'), true);
+  assert.equal(
+    shouldBypassGlobalOverlay('/api/public/properties/an-lam-retreats-saigon-river/availability'),
+    true
+  );
+  assert.equal(shouldBypassGlobalOverlay('/api/public/quotes'), true);
+  assert.equal(shouldBypassGlobalOverlay('/api/public/brands'), true);
+  assert.equal(shouldBypassGlobalOverlay('/api/public/tourist-zones'), true);
+  assert.equal(shouldBypassGlobalOverlay('/api/public/landmarks'), true);
+  assert.equal(shouldBypassGlobalOverlay('/api/public/promotions'), true);
   assert.equal(
     shouldBypassGlobalOverlay('/api/rooms', { [SKIP_OVERLAY_HEADER]: 'true' }),
     true
@@ -40,6 +50,10 @@ test('resolveContextualLoadingLabel maps HTTP method and domain route to Vietnam
   assert.equal(
     resolveContextualLoadingLabel('GET', '/api/audit-logs?page=1'),
     'Đang truy xuất nhật ký kiểm toán...'
+  );
+  assert.equal(
+    resolveContextualLoadingLabel('POST', '/api/public/quotes'),
+    'Đang tính báo giá phòng...'
   );
 });
 

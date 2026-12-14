@@ -165,6 +165,15 @@ public sealed class P5_GuestBookingHttpPipelineTests
             {
                 services.RemoveAll<Application.Common.Interfaces.IFirebaseAuthService>();
                 services.AddSingleton<Application.Common.Interfaces.IFirebaseAuthService, StubTestingFirebaseAuthService>();
+
+                // Prevent background NightAudit 5s startup sweep from racing hardcoded historical stay dates in HTTP pipeline tests.
+                var nightAuditDescriptors = services
+                    .Where(d => d.ImplementationType == typeof(HotelSaas.Infrastructure.Services.NightAuditBackgroundService))
+                    .ToList();
+                foreach (var descriptor in nightAuditDescriptors)
+                {
+                    services.Remove(descriptor);
+                }
             });
         }
     }

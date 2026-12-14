@@ -49,6 +49,12 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
     {
         // 1. Verify token cryptographic signature with Google Identity Platform
         var verification = await _firebaseAuthService.VerifyIdTokenAsync(request.FirebaseIdToken, cancellationToken);
+        if (verification.IsServiceUnavailable)
+        {
+            _logger.LogError("Firebase phone verification service unavailable: {ErrorMessage}", verification.ErrorMessage);
+            throw new ServiceUnavailableException("ERR_FIREBASE_UNAVAILABLE",
+                verification.ErrorMessage ?? "Dịch vụ xác thực Firebase tạm thời không khả dụng. Vui lòng thử lại sau.");
+        }
         if (!verification.IsValid || string.IsNullOrWhiteSpace(verification.PhoneNumber))
         {
             _logger.LogWarning("Firebase phone verification failed: {ErrorMessage}", verification.ErrorMessage);
