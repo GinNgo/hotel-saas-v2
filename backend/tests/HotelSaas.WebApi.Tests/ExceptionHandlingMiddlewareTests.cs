@@ -201,6 +201,19 @@ public sealed class ExceptionHandlingMiddlewareTests
     }
 
     [Fact]
+    public async Task WhenServiceUnavailable_ThrowsServiceUnavailableException_ReturnsHttp503ServiceUnavailable()
+    {
+        var ex = new ServiceUnavailableException("ERR_FIREBASE_UNAVAILABLE", "Dịch vụ xác thực Firebase tạm thời không khả dụng.");
+        var (statusCode, body) = await InvokeMiddlewareWithException(ex);
+
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, statusCode);
+        var doc = JsonDocument.Parse(body);
+        Assert.False(doc.RootElement.GetProperty("success").GetBoolean());
+        Assert.Equal("ERR_FIREBASE_UNAVAILABLE", doc.RootElement.GetProperty("errorCode").GetString());
+        Assert.Contains("Firebase", doc.RootElement.GetProperty("message").GetString());
+    }
+
+    [Fact]
     public async Task WhenUnhandledSystemException_ReturnsHttp500InternalServerError()
     {
         var ex = new Exception("Unhandled database connection failure");
