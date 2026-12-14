@@ -361,4 +361,30 @@ describe('Admin sidebar permission boundaries', () => {
     await expectRoute(fixture, '/audit-logs');
     await expectRoute(fixture, '/staff', '/forbidden');
   });
+
+  /** @returns Nothing. Verifies BUG-W10-03 mobile topbar containment, AA emerald-700 badge contrast, and WCAG 2.5.3 label parity. */
+  it('keeps mobile topbar branch switcher non-overlapping with AA contrast and accessible name parity (BUG-W10-03)', () => {
+    const fixture = renderMenu({
+      propertyId: 'CN-Q1',
+      permissions: '["ROOMS:1","HOUSEKEEPING:1"]',
+    }, [membership('CN-Q1', 'Manager')]);
+    const layout: HTMLElement = fixture.nativeElement;
+
+    const branchBtn = layout.querySelector<HTMLButtonElement>('[data-testid="admin-branch-switcher-btn"]');
+    expect(branchBtn).not.toBeNull();
+    expect(branchBtn?.className).toContain('min-w-0');
+    expect(branchBtn?.className).toContain('overflow-hidden');
+    expect(branchBtn?.getAttribute('aria-label')).toBeNull();
+    expect(branchBtn?.textContent).toContain('CN-Q1');
+    expect(branchBtn?.textContent).toContain('Đổi chi nhánh làm việc hoặc chuyển sang HQ');
+
+    const codeBadge = branchBtn?.querySelector('div.bg-emerald-700');
+    expect(codeBadge).not.toBeNull();
+    expect(codeBadge?.className).not.toContain('bg-emerald-600');
+
+    const leftContainer = branchBtn?.parentElement;
+    expect(leftContainer?.className).toContain('flex-1');
+    expect(leftContainer?.className).toContain('min-w-0');
+    expect(leftContainer?.className).toContain('overflow-hidden');
+  });
 });

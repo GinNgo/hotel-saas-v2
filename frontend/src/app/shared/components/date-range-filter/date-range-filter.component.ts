@@ -78,7 +78,7 @@ export { BUSINESS_TIMEZONE_OFFSET_HOURS, getStartOfDayUtc, getStartOfNextDayUtc 
     <div class="flex flex-col gap-2.5 p-2 bg-slate-50/80 dark:bg-slate-900/70 rounded-xl border border-slate-200/80 dark:border-slate-700/80 text-xs">
       @if (showPresets) {
         <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Chọn nhanh khoảng thời gian">
-          <span class="text-slate-500 dark:text-slate-400 font-semibold mr-1">Chọn nhanh:</span>
+          <span class="text-slate-600 dark:text-slate-300 font-semibold mr-1">Chọn nhanh:</span>
           @for (preset of presets; track preset.key) {
             <button
               type="button"
@@ -88,7 +88,7 @@ export { BUSINESS_TIMEZONE_OFFSET_HOURS, getStartOfDayUtc, getStartOfNextDayUtc 
               class="min-h-11 px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngClass]="
                 activePreset() === preset.key
-                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-2xs'
+                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-2xs'
                   : 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 hover:border-emerald-300 dark:hover:border-emerald-700'
               "
             >
@@ -107,7 +107,7 @@ export { BUSINESS_TIMEZONE_OFFSET_HOURS, getStartOfDayUtc, getStartOfNextDayUtc 
             [attr.aria-pressed]="mode === 'single'"
             aria-label="Chế độ lọc một ngày"
             class="min-h-11 px-3 py-2 rounded-md font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            [class.bg-emerald-600]="mode === 'single'"
+            [class.bg-emerald-700]="mode === 'single'"
             [class.text-white]="mode === 'single'"
             [class.text-slate-600]="mode !== 'single'"
             [class.dark:text-slate-300]="mode !== 'single'"
@@ -122,7 +122,7 @@ export { BUSINESS_TIMEZONE_OFFSET_HOURS, getStartOfDayUtc, getStartOfNextDayUtc 
             [attr.aria-pressed]="mode === 'range'"
             aria-label="Chế độ lọc khoảng ngày"
             class="min-h-11 px-3 py-2 rounded-md font-medium transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            [class.bg-emerald-600]="mode === 'range'"
+            [class.bg-emerald-700]="mode === 'range'"
             [class.text-white]="mode === 'range'"
             [class.text-slate-600]="mode !== 'range'"
             [class.dark:text-slate-300]="mode !== 'range'"
@@ -209,7 +209,7 @@ export { BUSINESS_TIMEZONE_OFFSET_HOURS, getStartOfDayUtc, getStartOfNextDayUtc 
               (click)="resetFilter()"
               class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 py-2 rounded-lg text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer border border-transparent hover:border-rose-200 dark:hover:border-rose-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               title="Xóa toàn bộ bộ lọc ngày"
-              aria-label="Xóa toàn bộ bộ lọc ngày"
+              aria-label="Xóa lọc — xóa toàn bộ bộ lọc ngày"
             >
               <i class="pi pi-times text-xs" aria-hidden="true"></i>
               <span>Xóa lọc</span>

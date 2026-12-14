@@ -201,4 +201,30 @@ describe('Public and management route boundaries', () => {
     expect(titleByPath.get('forgot-password')).toBe('Quên mật khẩu — LuxeStay');
     expect(titleByPath.get('reset-password')).toBe('Đặt lại mật khẩu — LuxeStay');
   });
+
+  it('configures distinct Vietnamese document titles across all non-redirect admin, print, forbidden, and fallback routes (WCAG 2.4.2)', () => {
+    const genericB2cTitle = 'LuxeStay — Đặt phòng khách sạn, resort & homestay';
+    const adminRoute = routes.find(route => route.path === '' && route.children?.some(c => c.path === 'dashboard'));
+    const adminChildren = (adminRoute?.children ?? []).filter(route => !route.redirectTo);
+
+    expect(adminChildren.length).toBeGreaterThanOrEqual(20);
+    for (const child of adminChildren) {
+      expect(typeof child.title, `Admin route "${child.path}" must declare a title`).toBe('string');
+      expect((child.title as string).trim().length).toBeGreaterThan(0);
+      expect(child.title).not.toBe(genericB2cTitle);
+    }
+
+    const titleByAdminPath = new Map(adminChildren.map(route => [route.path, route.title]));
+    expect(titleByAdminPath.get('dashboard')).toBe('Tổng quan vận hành — LuxeStay');
+    expect(titleByAdminPath.get('rooms')).toBe('Quản lý phòng & Sơ đồ Rack — LuxeStay');
+    expect(titleByAdminPath.get('rates')).toBe('Bảng giá phòng & Lịch sử hiệu lực — LuxeStay');
+    expect(titleByAdminPath.get('reports')).toBe('Báo cáo & Thống kê — LuxeStay');
+    expect(titleByAdminPath.get('room-types')).toBe('Danh mục loại phòng — LuxeStay');
+    expect(titleByAdminPath.get('promotions')).toBe('Khuyến mãi & Mã ưu đãi — LuxeStay');
+
+    const forbiddenRoute = routes.find(route => route.path === 'forbidden');
+    const wildcardChild = routes.find(route => route.path === '**')?.children?.[0];
+    expect(forbiddenRoute?.title).toBe('Không có quyền truy cập — LuxeStay');
+    expect(wildcardChild?.title).toBe('Không tìm thấy trang — LuxeStay');
+  });
 });

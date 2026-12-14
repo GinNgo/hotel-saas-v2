@@ -192,6 +192,7 @@ describe('LanguageSwitcherComponent', () => {
     expect(toggleBtn.className).toContain('min-h-11');
     expect(toggleBtn.className).toContain('min-w-11');
     expect(toggleBtn.textContent?.trim()).toBe('VI');
+    expect(toggleBtn.getAttribute('aria-label')).toContain('VI');
     expect(toggleBtn.getAttribute('aria-label')).toContain('Tiếng Việt');
     expect(toggleBtn.getAttribute('aria-label')).toContain('English');
 
@@ -200,6 +201,7 @@ describe('LanguageSwitcherComponent', () => {
 
     expect(i18n.locale()).toBe('en');
     expect(toggleBtn.textContent?.trim()).toBe('EN');
+    expect(toggleBtn.getAttribute('aria-label')).toContain('EN');
     expect(changeSpy).toHaveBeenCalledWith('en');
 
     toggleBtn.click();

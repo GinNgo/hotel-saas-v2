@@ -137,7 +137,7 @@ export interface QuickMinibarCatalogItem {
           <button
             type="button"
             (click)="openQuickWalkinModal()"
-            class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+            class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
           >
             <i class="pi pi-user-plus text-xs"></i>
             <span>Tiếp khách (Walk-in)</span>
@@ -315,7 +315,7 @@ export interface QuickMinibarCatalogItem {
           @for (group of roomsByFloor(); track group.floor) {
             <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
               <!-- Floor Header Banner -->
-              <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div class="flex items-center gap-2.5">
                   <span class="w-8 h-8 rounded-xl bg-slate-800 text-white font-extrabold text-sm flex items-center justify-center shadow-xs">
                     {{ group.floor }}
@@ -345,22 +345,26 @@ export interface QuickMinibarCatalogItem {
               </div>
 
               <!-- Rooms Grid on this floor -->
-              <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-3">
+              <div
+                data-testid="rooms-rack-grid"
+                class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3"
+              >
                 @for (room of group.rooms; track room.id) {
                   <div
                     [ngClass]="getRoomCardClasses(room)"
-                    class="rounded-xl border p-3 flex flex-col justify-between transition-all duration-150 hover:shadow-md relative group select-none min-h-[124px]"
+                    data-testid="room-rack-card"
+                    class="rounded-xl border p-3 flex flex-col justify-between gap-2 transition-all duration-150 hover:shadow-md relative group select-none min-h-[136px] min-w-0 overflow-hidden"
                   >
-                    <!-- Top: Room Primary Click Target + Visible Edit Button -->
-                    <div class="flex items-start justify-between gap-1">
-                      <button
-                        type="button"
-                        (click)="onRoomCardClicked(room)"
-                        [attr.aria-label]="'Thao tác nhanh phòng ' + room.roomNumber + ' (' + getRoomStatusLabel(room) + ')'"
-                        class="flex-1 text-left cursor-pointer rounded-lg p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                      >
-                        <div class="flex items-center gap-1.5">
-                          <span class="text-base font-extrabold text-slate-900 font-mono tabular-nums tracking-tight group-hover:text-emerald-700">
+                    <!-- Top: Room Primary Click Target (Full Width, Never Crowded by Action Controls) -->
+                    <button
+                      type="button"
+                      (click)="onRoomCardClicked(room)"
+                      class="w-full min-w-0 text-left cursor-pointer rounded-lg p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                    >
+                      <span class="sr-only">Thao tác nhanh phòng </span>
+                      <div class="flex items-center justify-between gap-2 min-w-0">
+                        <div class="flex items-center gap-1.5 min-w-0">
+                          <span class="text-base font-extrabold text-slate-900 font-mono tabular-nums tracking-tight truncate group-hover:text-emerald-700">
                             {{ room.roomNumber }}
                           </span>
                           <span
@@ -369,33 +373,95 @@ export interface QuickMinibarCatalogItem {
                             [title]="getRoomStatusLabel(room)"
                           ></span>
                         </div>
+                        <span [ngClass]="getRoomStatusBadgeTextClass(room)" class="text-[10px] font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                          <i [class]="getRoomRentalOrStatusIcon(room) + ' text-[10px]'" aria-hidden="true"></i>
+                          <span>{{ getRoomRentalOrStatusLabel(room) }}</span>
+                        </span>
+                      </div>
 
-                        <!-- Middle: Room Type & Pricing / Guest Info -->
-                        <div class="my-1.5 space-y-0.5">
-                          @if (!authService.activePropertyId() && getRoomPropertyName(room); as propName) {
-                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-semibold truncate max-w-full">
-                              <i class="pi pi-building text-[9px]"></i>
-                              <span class="truncate">{{ propName }}</span>
-                            </span>
-                          }
-                          <span class="block text-[11px] font-semibold text-slate-700 truncate">
-                            {{ room.roomTypeName }}
+                      <!-- Middle: Room Type & Pricing / Guest Info -->
+                      <div class="mt-1.5 space-y-0.5 min-w-0">
+                        @if (!authService.activePropertyId() && getRoomPropertyName(room); as propName) {
+                          <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-semibold truncate max-w-full">
+                            <i class="pi pi-building text-[9px] shrink-0" aria-hidden="true"></i>
+                            <span class="truncate">{{ propName }}</span>
                           </span>
+                        }
+                        <span class="block text-[11px] font-semibold text-slate-700 truncate">
+                          {{ room.roomTypeName }}
+                        </span>
 
-                          @if (room.status === 'Occupied' && room.activeReservation) {
-                            <div class="text-[10px] text-slate-600 truncate flex items-center gap-1">
-                              <i class="pi pi-user text-[9px] text-slate-400"></i>
-                              <span class="truncate font-medium">{{ room.activeReservation.guestName }}</span>
-                            </div>
+                        @if (room.status === 'Occupied' && room.activeReservation) {
+                          <div class="text-[10px] text-slate-600 truncate flex items-center gap-1 min-w-0">
+                            <i class="pi pi-user text-[9px] text-slate-400 shrink-0" aria-hidden="true"></i>
+                            <span class="truncate font-medium">{{ room.activeReservation.guestName }}</span>
+                          </div>
+                        } @else {
+                          <span class="block text-[10px] text-slate-600 font-mono tabular-nums truncate">
+                            {{ room.basePrice | vndCurrency }}
+                          </span>
+                        }
+                      </div>
+                    </button>
+
+                    <!-- Bottom: Contextual Action + SmartLock & Edit Controls (44x44px WCAG Touch Targets, Wrap-Safe) -->
+                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[10px] min-w-0">
+                      <div class="flex items-center min-w-0">
+                        @if (room.status === 'Clean') {
+                          <button
+                            type="button"
+                            (click)="onRoomCardClicked(room)"
+                            [attr.aria-label]="'Tiếp khách Walk-in phòng ' + room.roomNumber"
+                            class="min-h-11 px-2 text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                          >
+                            <span>Walk-in</span>
+                            <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
+                          </button>
+                        } @else if (room.status === 'Occupied' && room.activeReservation) {
+                          <button
+                            type="button"
+                            (click)="openFolioModalForRoom(room)"
+                            [attr.aria-label]="'Thêm Minibar và dịch vụ phòng ' + room.roomNumber"
+                            class="min-h-11 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            title="Thêm Minibar & Dịch vụ"
+                          >
+                            <i class="pi pi-plus text-[9px]" aria-hidden="true"></i>
+                            <span>Minibar</span>
+                          </button>
+                        } @else if (room.status === 'Dirty') {
+                          @if (canUpdateHousekeeping()) {
+                            <button
+                              type="button"
+                              (click)="changeRoomStatus(room, RoomStatus.Cleaning)"
+                              [attr.aria-label]="'Bắt đầu dọn phòng ' + room.roomNumber"
+                              data-testid="rack-start-cleaning-btn"
+                              class="min-h-11 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <i class="pi pi-play text-[9px]" aria-hidden="true"></i>
+                              <span>Bắt đầu dọn</span>
+                            </button>
                           } @else {
-                            <span class="block text-[10px] text-slate-500 font-mono tabular-nums">
-                              {{ room.basePrice | vndCurrency }}
-                            </span>
+                            <span class="text-[10px] font-semibold text-rose-700">Dọn dẹp</span>
                           }
-                        </div>
-                      </button>
+                        } @else if (room.status === 'Cleaning') {
+                          @if (canUpdateHousekeeping()) {
+                            <button
+                              type="button"
+                              (click)="changeRoomStatus(room, RoomStatus.Clean)"
+                              [attr.aria-label]="'Xong dọn phòng ' + room.roomNumber"
+                              data-testid="rack-complete-cleaning-btn"
+                              class="min-h-11 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                            >
+                              <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
+                              <span>Xong dọn</span>
+                            </button>
+                          } @else {
+                            <span class="text-[10px] font-semibold text-amber-800">Đang dọn</span>
+                          }
+                        }
+                      </div>
 
-                      <div class="flex items-center gap-1 shrink-0">
+                      <div class="flex items-center gap-1 shrink-0 ml-auto">
                         <button
                           type="button"
                           data-testid="room-smartlock-btn"
@@ -413,70 +479,9 @@ export interface QuickMinibarCatalogItem {
                           title="Chỉnh sửa thông tin phòng"
                           [attr.aria-label]="'Chỉnh sửa phòng ' + room.roomNumber"
                         >
-                          <i class="pi pi-pencil text-xs"></i>
+                          <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
                         </button>
                       </div>
-                    </div>
-
-                    <!-- Bottom: Mode Tag / Status Action Pill -->
-                    <div class="pt-1.5 border-t border-slate-100 flex items-center justify-between gap-1 text-[10px]">
-                      <span [ngClass]="getRoomStatusBadgeTextClass(room)" class="font-bold inline-flex items-center gap-1">
-                        <i [class]="getRoomRentalOrStatusIcon(room) + ' text-[10px]'" aria-hidden="true"></i>
-                        <span>{{ getRoomRentalOrStatusLabel(room) }}</span>
-                      </span>
-
-                      @if (room.status === 'Clean') {
-                        <button
-                          type="button"
-                          (click)="onRoomCardClicked(room)"
-                          [attr.aria-label]="'Tiếp khách Walk-in phòng ' + room.roomNumber"
-                          class="min-h-11 px-2 text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
-                        >
-                          <span>Walk-in</span>
-                          <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
-                        </button>
-                      } @else if (room.status === 'Occupied' && room.activeReservation) {
-                        <button
-                          type="button"
-                          (click)="openFolioModalForRoom(room)"
-                          [attr.aria-label]="'Thêm Minibar và dịch vụ phòng ' + room.roomNumber"
-                          class="min-h-11 px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                          title="Thêm Minibar & Dịch vụ"
-                        >
-                          <i class="pi pi-plus text-[9px]"></i>
-                          <span>Minibar</span>
-                        </button>
-                      } @else if (room.status === 'Dirty') {
-                        @if (canUpdateHousekeeping()) {
-                          <button
-                            type="button"
-                            (click)="changeRoomStatus(room, RoomStatus.Cleaning)"
-                            [attr.aria-label]="'Bắt đầu dọn phòng ' + room.roomNumber"
-                            data-testid="rack-start-cleaning-btn"
-                            class="min-h-11 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 font-bold border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                          >
-                            <i class="pi pi-play text-[9px]" aria-hidden="true"></i>
-                            <span>Bắt đầu dọn</span>
-                          </button>
-                        } @else {
-                          <span class="text-[10px] font-semibold text-rose-600">Dọn dẹp</span>
-                        }
-                      } @else if (room.status === 'Cleaning') {
-                        @if (canUpdateHousekeeping()) {
-                          <button
-                            type="button"
-                            (click)="changeRoomStatus(room, RoomStatus.Clean)"
-                            [attr.aria-label]="'Xong dọn phòng ' + room.roomNumber"
-                            data-testid="rack-complete-cleaning-btn"
-                            class="min-h-11 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold border border-emerald-200 transition-colors cursor-pointer inline-flex items-center gap-1"
-                          >
-                            <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-                            <span>Xong dọn</span>
-                          </button>
-                        } @else {
-                          <span class="text-[10px] font-semibold text-amber-600">Đang dọn</span>
-                        }
-                      }
                     </div>
                   </div>
                 }
@@ -691,7 +696,7 @@ export interface QuickMinibarCatalogItem {
                       <div class="font-bold text-xs uppercase">{{ col.dayOfWeek }}</div>
                       <div class="text-[11px] font-semibold">{{ col.dateFormatted }}</div>
                       @if (col.isToday) {
-                        <span class="inline-block px-1.5 py-0.2 rounded-full bg-emerald-600 text-white text-[9px] font-bold mt-0.5">
+                        <span class="inline-block px-1.5 py-0.2 rounded-full bg-emerald-700 text-white text-[9px] font-bold mt-0.5">
                           Hôm nay
                         </span>
                       }
