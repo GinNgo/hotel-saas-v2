@@ -194,7 +194,7 @@ export interface RecentSearchItem {
               type="button"
               data-testid="locate-near-me-btn"
               (click)="useCurrentLocation()"
-              [attr.aria-label]="isLocating() ? 'Đang định vị vị trí của bạn' : 'Tìm cơ sở lưu trú gần vị trí của tôi'"
+              [attr.aria-label]="isLocating() ? 'Đang định vị... vị trí của bạn' : 'Gần tôi — Tìm cơ sở lưu trú gần vị trí của bạn'"
               class="min-w-11 min-h-11 h-11 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs text-[var(--brand-primary)] hover:underline font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
               title="Tìm cơ sở lưu trú gần vị trí của tôi"
             >

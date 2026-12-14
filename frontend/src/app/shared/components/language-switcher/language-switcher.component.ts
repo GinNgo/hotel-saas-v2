@@ -130,7 +130,7 @@ export class LanguageSwitcherComponent {
     return this.showFullLabels() ? current.nativeLabel : current.shortLabel;
   });
 
-  /** Localized `aria-label` for the compact toggle button announcing current and next language. */
+  /** Localized `aria-label` for the compact toggle button announcing visible code, current and next language. */
   readonly compactAriaLabel = computed<string>(() => {
     const active = this.activeLocale();
     const nextCode: SupportedLocale = active === 'vi' ? 'en' : 'vi';
@@ -138,13 +138,15 @@ export class LanguageSwitcherComponent {
     const nextName = this.getNativeLabel(nextCode);
     const currentText = this.i18n.t('language.currentLanguage', { language: currentName });
     const switchText = this.i18n.t('language.switchTo', { language: nextName });
-    return `${currentText}. ${switchText}`;
+    const visibleLabel = this.activeDisplayLabel();
+    const detail = `${currentText}. ${switchText}`;
+    return this.showFullLabels() ? detail : `${visibleLabel} — ${detail}`;
   });
 
   /** Computes Tailwind classes for the compact single-button switcher. */
   readonly compactButtonClass = computed<string>(
     () =>
-      'inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-3 py-2 rounded-xl ' +
+      'inline-flex items-center justify-center gap-1 sm:gap-1.5 min-h-11 min-w-11 px-2 sm:px-3 py-2 rounded-xl ' +
       'bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] ' +
       'border border-[var(--border-subtle)] text-xs font-semibold shadow-sm ' +
       'transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 ' +

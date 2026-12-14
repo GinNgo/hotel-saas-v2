@@ -72,7 +72,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               </span>
             }
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 mt-1">
             {{ 'rates.subtitle' | t }}
           </p>
         </div>
@@ -80,14 +80,14 @@ export function addDaysToDateString(dateStr: string, days: number): string {
         <!-- Top Actions -->
         <div class="flex items-center gap-2">
           <!-- Chi nhánh hiện tại -->
-          <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 text-xs text-slate-600 font-medium border border-slate-200/70">
-            <i class="pi pi-building text-emerald-600"></i>
+          <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100/80 dark:bg-slate-800/80 text-xs text-slate-700 dark:text-slate-200 font-medium border border-slate-200/70 dark:border-slate-700/70">
+            <i class="pi pi-building text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
             <span>{{ authService.activePropertyName() || ('rates.unselectedBranch' | t) }}</span>
           </div>
 
           <!-- Timezone Indicator -->
-          <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/60 text-[11px] text-slate-500 border border-slate-200/60" title="Múi giờ Asia/Ho_Chi_Minh">
-            <i class="pi pi-clock text-slate-400"></i>
+          <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/60 dark:bg-slate-800/80 text-[11px] text-slate-600 dark:text-slate-300 font-medium border border-slate-200/60 dark:border-slate-700/60" title="Múi giờ Asia/Ho_Chi_Minh">
+            <i class="pi pi-clock text-slate-500 dark:text-slate-400" aria-hidden="true"></i>
             <span>UTC+7</span>
           </div>
 
@@ -97,7 +97,8 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               type="button"
               (click)="toggleAiPricingPanel()"
               [disabled]="!propertyId()"
-              [attr.aria-label]="'rates.ai.toggleAria' | t"
+              [attr.aria-expanded]="showAiPanel()"
+              [title]="'rates.ai.toggleAria' | t"
               class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-semibold text-xs transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-2"
             >
               <i class="pi pi-sparkles text-sm text-indigo-600" aria-hidden="true"></i>
@@ -111,7 +112,6 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               type="button"
               (click)="openCreateModal()"
               [disabled]="isSaving() || isLoadingRates() || !propertyId()"
-              [attr.aria-label]="'rates.createButtonAria' | t"
               [title]="'rates.createButtonAria' | t"
               class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
             >
@@ -369,11 +369,11 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                   <span class="px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-emerald-700 dark:text-emerald-400">
                     {{ currentRt.code }}
                   </span>
-                  <span class="text-xs text-slate-500 dark:text-slate-400">
+                  <span class="text-xs text-slate-600 dark:text-slate-300">
                     • Sức chứa: {{ currentRt.maxOccupancy }} khách • {{ currentRt.roomCount }} phòng
                   </span>
                 </div>
-                <div class="text-xs text-slate-500 dark:text-slate-400">
+                <div class="text-xs text-slate-600 dark:text-slate-300">
                   Giá tham chiếu cơ bản: <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{{ currentRt.basePrice | vndCurrency }}</span>
                 </div>
               </div>
@@ -391,12 +391,22 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               (click)="activeTab.set('rates')"
               class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
               [attr.aria-pressed]="activeTab() === 'rates'"
-              [ngClass]="activeTab() === 'rates' ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'"
-              aria-label="Xem bảng giá áp dụng"
+              [ngClass]="
+                activeTab() === 'rates'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              "
             >
-              <i class="pi pi-calendar"></i>
+              <i class="pi pi-calendar" aria-hidden="true"></i>
               <span>{{ 'rates.tab.active' | t }}</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums" [ngClass]="activeTab() === 'rates' ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-700'">
+              <span
+                class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums"
+                [ngClass]="
+                  activeTab() === 'rates'
+                    ? 'bg-emerald-800 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                "
+              >
                 {{ rates().length }}
               </span>
             </button>
@@ -406,12 +416,22 @@ export function addDaysToDateString(dateStr: string, days: number): string {
               (click)="activeTab.set('history')"
               class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-2"
               [attr.aria-pressed]="activeTab() === 'history'"
-              [ngClass]="activeTab() === 'history' ? 'bg-emerald-700 text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'"
-              aria-label="Xem lịch sử thay đổi và chia khoảng"
+              [ngClass]="
+                activeTab() === 'history'
+                  ? 'bg-emerald-700 text-white shadow-xs'
+                  : 'text-slate-600 hover:bg-slate-100'
+              "
             >
-              <i class="pi pi-history"></i>
+              <i class="pi pi-history" aria-hidden="true"></i>
               <span>{{ 'rates.tab.history' | t }}</span>
-              <span class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums" [ngClass]="activeTab() === 'history' ? 'bg-emerald-700 text-white' : 'bg-slate-200 text-slate-700'">
+              <span
+                class="px-1.5 py-0.2 rounded-full text-[10px] tabular-nums"
+                [ngClass]="
+                  activeTab() === 'history'
+                    ? 'bg-emerald-800 text-white'
+                    : 'bg-slate-200 text-slate-700'
+                "
+              >
                 {{ rateHistory().length }}
               </span>
             </button>
@@ -493,14 +513,14 @@ export function addDaysToDateString(dateStr: string, days: number): string {
 
                       <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 tabular-nums">
                         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                          <span class="text-slate-500 block">Gói giờ đầu</span>
+                          <span class="text-slate-600 block">Gói giờ đầu</span>
                           <strong class="text-slate-800">{{ rate.firstHoursPrice | vndCurrency }}</strong>
-                          <span class="text-slate-500"> / {{ rate.firstHours }} giờ</span>
+                          <span class="text-slate-600"> / {{ rate.firstHours }} giờ</span>
                         </div>
                         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                          <span class="text-slate-500 block">Mỗi giờ thêm</span>
+                          <span class="text-slate-600 block">Mỗi giờ thêm</span>
                           <strong class="text-slate-800">{{ rate.additionalHourPrice | vndCurrency }}</strong>
-                          <span class="text-slate-500"> / giờ</span>
+                          <span class="text-slate-600"> / giờ</span>
                         </div>
                         <div class="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100">
                           <span class="text-emerald-700 block font-semibold">Giá qua đêm</span>
@@ -520,7 +540,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                 <div class="hidden md:block overflow-x-auto">
                   <table class="w-full text-left border-collapse" aria-label="Bảng giá phòng theo khoảng ngày hiệu lực">
                     <thead>
-                      <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr class="border-b border-slate-200/80 bg-slate-50/70 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                         <th scope="col" class="py-3 px-4">{{ 'rates.table.effectiveRange' | t }}</th>
                         <th scope="col" class="py-3 px-4">{{ 'rates.table.status' | t }}</th>
                         <th scope="col" class="py-3 px-4">{{ 'rates.table.firstHours' | t }}</th>
@@ -676,7 +696,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                 <div class="hidden md:block overflow-x-auto">
                   <table class="w-full text-left border-collapse" aria-label="Lịch sử thay đổi bảng giá và chia khoảng">
                     <thead>
-                      <tr class="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+                      <tr class="border-b border-slate-200/80 bg-slate-50/70 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
                         <th scope="col" class="py-3 px-4">Thao tác</th>
                         <th scope="col" class="py-3 px-4">Khoảng ngày áp dụng</th>
                         <th scope="col" class="py-3 px-4">Giá qua đêm</th>
@@ -729,7 +749,7 @@ export function addDaysToDateString(dateStr: string, days: number): string {
                           </td>
 
                           <!-- Thời gian ghi nhận -->
-                          <td class="py-3.5 px-4 font-mono text-slate-500 text-[11px] tabular-nums">
+                          <td class="py-3.5 px-4 font-mono text-slate-600 text-[11px] tabular-nums">
                             {{ formatDateTime(item.changedAtUtc) }}
                           </td>
 
