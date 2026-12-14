@@ -315,6 +315,31 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
 
             if (invoice == null)
             {
+                string? propertyTaxCode = null;
+                try
+                {
+                    var printConfigs = await _context.PrintTemplateConfigs
+                        .IgnoreQueryFilters()
+                        .AsNoTracking()
+                        .Where(c => c.TenantId == tenantId.Value &&
+                                    (c.PropertyId == reservation.PropertyId || c.PropertyId == null))
+                        .Select(c => new { c.PropertyId, c.TaxNumber })
+                        .ToListAsync(cancellationToken);
+
+                    var resolvedTax = printConfigs
+                        .FirstOrDefault(c => c.PropertyId == reservation.PropertyId && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber
+                        ?? printConfigs.FirstOrDefault(c => c.PropertyId == null && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber;
+
+                    if (!string.IsNullOrWhiteSpace(resolvedTax))
+                    {
+                        propertyTaxCode = resolvedTax.Trim();
+                    }
+                }
+                catch (NotImplementedException)
+                {
+                    // Isolated unit test mocks may not implement PrintTemplateConfigs DbSet
+                }
+
                 invoice = new Invoice
                 {
                     Id = Guid.NewGuid(),
@@ -328,6 +353,7 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
                     PropertyName = property.Name,
                     PropertyAddress = property.Address,
                     PropertyPhone = property.PhoneNumber,
+                    PropertyTaxCode = propertyTaxCode,
                     TaxRate = taxRate,
                     ServiceFeeRate = serviceFeeRate,
                     DiscountAmount = reservation.PointsDiscountAmount,

@@ -10,11 +10,13 @@ namespace HotelSaas.Application.Common.Interfaces;
 /// <param name="PhoneNumber">Verified E.164 phone number from Google Identity Platform (e.g. "+84901234567").</param>
 /// <param name="Uid">Unique Firebase User ID.</param>
 /// <param name="ErrorMessage">Optional descriptive error message when verification fails.</param>
+/// <param name="IsServiceUnavailable">True when verification could not be executed due to server-side or upstream JWKS unavailability (HTTP 503).</param>
 public sealed record FirebasePhoneVerificationResult(
     bool IsValid,
     string? PhoneNumber,
     string? Uid,
-    string? ErrorMessage = null
+    string? ErrorMessage = null,
+    bool IsServiceUnavailable = false
 );
 
 /// <summary>

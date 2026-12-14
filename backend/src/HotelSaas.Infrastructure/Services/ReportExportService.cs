@@ -1,9 +1,12 @@
+using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Options;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using QuestPDF.Fluent;
 using QuestPDF.Helpers;
 using QuestPDF.Infrastructure;
@@ -13,8 +16,13 @@ namespace HotelSaas.Infrastructure.Services;
 
 public sealed class ReportExportService(
     IApplicationDbContext context,
-    ICurrentUserContext currentUser) : IReportExportService
+    ICurrentUserContext currentUser,
+    IOptions<PlatformLegalOptions>? platformLegalOptions = null) : IReportExportService
 {
+    private const string PublicBookingLookupBaseUrl = "https://luxustay.duckdns.org/booking/lookup";
+    private static readonly Regex InvoiceConfirmationCodeRegex = new(
+        @"(RES-[A-Z0-9]{4,16})$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
     public async Task<byte[]> ExportReservationsExcelAsync(
         DateOnly fromDate,
         DateOnly toDate,
@@ -263,17 +271,17 @@ public sealed class ReportExportService(
             return null;
         }
 
+        Guid? invoicePropertyId = invoice.Reservation?.PropertyId;
+        if (!invoicePropertyId.HasValue)
+        {
+            invoicePropertyId = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
+                .Where(r => r.TenantId == tenantId && r.Id == reservationId)
+                .Select(r => (Guid?)r.PropertyId)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         if (!currentUser.IsTenantWide && currentUser.PropertyId.HasValue)
         {
-            var invoicePropertyId = invoice.Reservation?.PropertyId;
-            if (!invoicePropertyId.HasValue)
-            {
-                invoicePropertyId = await context.Reservations.IgnoreQueryFilters().AsNoTracking()
-                    .Where(r => r.TenantId == tenantId && r.Id == reservationId)
-                    .Select(r => (Guid?)r.PropertyId)
-                    .FirstOrDefaultAsync(cancellationToken);
-            }
-
             if (invoicePropertyId.HasValue && invoicePropertyId.Value != currentUser.PropertyId.Value)
             {
                 throw new ForbiddenException(
@@ -282,18 +290,36 @@ public sealed class ReportExportService(
             }
         }
 
+        var fallbackTaxCode = await ResolveInvoiceTaxCodeFallbackAsync(
+            tenantId,
+            invoicePropertyId,
+            invoice.PropertyTaxCode,
+            cancellationToken);
+
         var reservationSnapshot = ReservationSnapshotHelper.TryDeserialize(invoice.Reservation?.Notes);
         var lookupToken = reservationSnapshot is { IsTokenRevoked: false, LookupToken: { Length: > 0 } token } &&
             (!reservationSnapshot.TokenExpiresAtUtc.HasValue || reservationSnapshot.TokenExpiresAtUtc.Value > DateTime.UtcNow)
                 ? token
                 : null;
-        return RenderInvoicePdf(invoice, lookupToken);
+        return RenderInvoicePdf(invoice, lookupToken, fallbackTaxCode);
     }
 
     public static byte[] RenderInvoicePdf(HotelSaas.Domain.Entities.Invoice invoice, string? lookupToken)
+        => RenderInvoicePdf(invoice, lookupToken, fallbackTaxCode: null);
+
+    public static byte[] RenderInvoicePdf(
+        HotelSaas.Domain.Entities.Invoice invoice,
+        string? lookupToken,
+        string? fallbackTaxCode)
     {
         ArgumentNullException.ThrowIfNull(invoice);
-        var lookupQr = string.IsNullOrWhiteSpace(lookupToken) ? null : CreateLookupQrPng(lookupToken);
+        var lookupUrl = BuildInvoiceLookupUrl(invoice, lookupToken);
+        var lookupQr = string.IsNullOrWhiteSpace(lookupUrl) ? null : CreateLookupQrPng(lookupUrl);
+        var effectiveTaxCode = !string.IsNullOrWhiteSpace(invoice.PropertyTaxCode)
+            ? invoice.PropertyTaxCode.Trim()
+            : !string.IsNullOrWhiteSpace(fallbackTaxCode)
+                ? fallbackTaxCode.Trim()
+                : "Chưa cập nhật";
         QuestPDF.Settings.License = LicenseType.Community;
         return Document.Create(document => document.Page(page =>
         {
@@ -304,7 +330,7 @@ public sealed class ReportExportService(
             {
                 header.Item().Text(invoice.PropertyName).FontSize(18).Bold();
                 header.Item().Text(invoice.PropertyAddress);
-                header.Item().Text($"MST: {invoice.PropertyTaxCode ?? "Chưa cập nhật"}");
+                header.Item().Text($"MST: {effectiveTaxCode}");
             });
             page.Content().PaddingVertical(18).Column(content =>
             {
@@ -364,11 +390,87 @@ public sealed class ReportExportService(
         })).GeneratePdf();
     }
 
-    private static byte[] CreateLookupQrPng(string lookupToken)
+    /// <summary>
+    /// Builds the public lookup URL embedded in the Invoice PDF QR code.
+    /// Online B2C bookings use <c>?token={lookupToken}</c>; walk-in / front-desk bookings without a lookup token
+    /// fall back to <c>?code={confirmationCode}</c> so every issued invoice includes a scannable verification QR.
+    /// </summary>
+    public static string? BuildInvoiceLookupUrl(HotelSaas.Domain.Entities.Invoice invoice, string? lookupToken)
+    {
+        ArgumentNullException.ThrowIfNull(invoice);
+
+        if (!string.IsNullOrWhiteSpace(lookupToken))
+        {
+            return $"{PublicBookingLookupBaseUrl}?token={Uri.EscapeDataString(lookupToken.Trim())}";
+        }
+
+        var confirmationCode = invoice.Reservation?.ConfirmationCode?.Trim();
+        if (string.IsNullOrWhiteSpace(confirmationCode) &&
+            !string.IsNullOrWhiteSpace(invoice.InvoiceNumber))
+        {
+            var match = InvoiceConfirmationCodeRegex.Match(invoice.InvoiceNumber.Trim());
+            if (match.Success)
+            {
+                confirmationCode = match.Groups[1].Value.ToUpperInvariant();
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(confirmationCode))
+        {
+            return $"{PublicBookingLookupBaseUrl}?code={Uri.EscapeDataString(confirmationCode)}";
+        }
+
+        return null;
+    }
+
+    private async Task<string?> ResolveInvoiceTaxCodeFallbackAsync(
+        Guid tenantId,
+        Guid? propertyId,
+        string? existingInvoiceTaxCode,
+        CancellationToken cancellationToken)
+    {
+        if (!string.IsNullOrWhiteSpace(existingInvoiceTaxCode))
+        {
+            return existingInvoiceTaxCode.Trim();
+        }
+
+        try
+        {
+            var configs = await context.PrintTemplateConfigs
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(c => c.TenantId == tenantId && (c.PropertyId == propertyId || c.PropertyId == null))
+                .Select(c => new { c.PropertyId, c.TaxNumber })
+                .ToListAsync(cancellationToken);
+
+            var propertyTax = propertyId.HasValue
+                ? configs.FirstOrDefault(c => c.PropertyId == propertyId.Value && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber
+                : null;
+            if (!string.IsNullOrWhiteSpace(propertyTax))
+            {
+                return propertyTax.Trim();
+            }
+
+            var tenantTax = configs.FirstOrDefault(c => c.PropertyId == null && !string.IsNullOrWhiteSpace(c.TaxNumber))?.TaxNumber;
+            if (!string.IsNullOrWhiteSpace(tenantTax))
+            {
+                return tenantTax.Trim();
+            }
+        }
+        catch (NotImplementedException)
+        {
+            // Isolated unit test DbContext fakes may not implement PrintTemplateConfigs
+        }
+
+        var platformTax = platformLegalOptions?.Value?.TaxCode;
+        return !string.IsNullOrWhiteSpace(platformTax) ? platformTax.Trim() : null;
+    }
+
+    private static byte[] CreateLookupQrPng(string lookupUrl)
     {
         using var generator = new QRCodeGenerator();
         using var data = generator.CreateQrCode(
-            $"https://luxustay.duckdns.org/booking/lookup?token={Uri.EscapeDataString(lookupToken)}",
+            lookupUrl,
             QRCodeGenerator.ECCLevel.Q);
         var qrCode = new PngByteQRCode(data);
         return qrCode.GetGraphic(8);

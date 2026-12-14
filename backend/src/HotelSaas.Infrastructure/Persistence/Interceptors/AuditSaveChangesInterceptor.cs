@@ -428,6 +428,21 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
                 continue;
             }
 
+            // Global system RBAC roles (IsSystemRole == true, TenantId == null) are platform-level catalog
+            // definitions seeded during unauthenticated startup bootstrap and do not belong to any tenant,
+            // so they cannot produce a tenant-scoped AuditLog row. Remain strictly fail-closed whenever a
+            // tenant context or an authenticated non-SuperAdmin user is present.
+            if (entry.Entity is AccessRole systemRole &&
+                systemRole.IsSystemRole &&
+                !systemRole.TenantId.HasValue &&
+                (!_currentTenantService.TenantId.HasValue || _currentTenantService.TenantId.Value == Guid.Empty) &&
+                (_currentUserContext == null ||
+                 !_currentUserContext.IsAuthenticated ||
+                 _currentUserContext.GlobalRole == HotelSaas.Domain.Enums.GlobalUserRole.SuperAdmin))
+            {
+                continue;
+            }
+
             // 3. Enforce fail-closed Tenant and Property scope validation on the audited entity
             var (verifiedTenantId, verifiedPropertyId) = await ValidateAndResolveScopeAsync(context, entry, cancellationToken);
 
