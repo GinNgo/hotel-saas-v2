@@ -1,18 +1,16 @@
 # 📊 Entity Relationship Diagram (ERD)
 
-> **Tài liệu:** SDD-01 | **Phiên bản:** 2.1 (Week 9 Baseline Sync) | **Cập nhật:** 2026-12-05
-> **Git Baseline:** `develop @ f3ecf12` (PostgreSQL 17 + EF Core / .NET 10)
+> **Tài liệu:** SDD-01 | **Phiên bản:** 2.2 (Week 10 Baseline Sync) | **Cập nhật:** 2026-12-16
+> **Git Baseline:** `origin/main @ d88ed2b` (`origin/develop @ 64213c3` — PostgreSQL 17 + EF Core / .NET 10)
 > **Trạng thái kiểm kê thực tế:**
-> - **Đã triển khai trên `develop @ f3ecf12`:** **34** Domain Entities (`backend/src/HotelSaas.Domain/Entities/*.cs`, `34` `DbSet<T>` trong `ApplicationDbContext.cs`), **16** EF Core `IEntityTypeConfiguration<T>` classes, **16** EF Core Migrations (`20261006000000_InitialBaseline` → `20261128191212_AddUserLockoutFields`).
-> - **Nền tảng Tuần 9 (`[Week 9 Step 0 Foundation]` — nhánh `chore/week9-foundation-db`):** **+4** Domain Entities (`GuestProfile`, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog`) + **+1** EF Migration (`AddGuestProfileCashierShiftAndSmartLock`).
-> - **Tổng cộng sau khi hợp nhất Bước 0 Tuần 9:** **38** Domain Entities, **20** EF Core Configurations, **17** EF Core Migrations.
+> - **Đã triển khai đầy đủ trên `origin/main @ d88ed2b`:** **38** Domain Entities (`backend/src/HotelSaas.Domain/Entities/*.cs`, `38` `DbSet<T>` trong `ApplicationDbContext.cs`), **20** EF Core `IEntityTypeConfiguration<T>` classes, **17** EF Core Migrations (`20261006000000_InitialBaseline` → `20261205102429_AddGuestProfileCashierShiftAndSmartLock`).
 > **Rubric mapping:** TC2.1 Mức 5 (≥4 loại sơ đồ — ERD là loại thứ 1)
 
 > **Ghi chú đối soát tên cột `SepayApiKey`:** Trong kế hoạch Tuần 9 có gọi gọn là `Property.SepayApiKey`; trên schema PostgreSQL thực tế (migration `20261123120000_AddPerPropertySepayApiKey`), cột `SepayApiKey` (`varchar(256) NULL`) được đặt trên bảng `PrintTemplateConfigs` (`PrintTemplateConfig.SepayApiKey`, gắn `TenantId` + `PropertyId` tùy chọn) để mỗi chi nhánh cấu hình khóa xác thực webhook SePay VietQR (`POST /api/webhooks/sepay/{propertyId}`) chung với thông tin tài khoản ngân hàng in mã QR.
 
 ---
 
-## 1. Bảng Kiểm Kê Đầy Đủ 38 Domain Entities (34 Implemented + 4 Week 9 Step 0 Foundation)
+## 1. Bảng Kiểm Kê Đầy Đủ 38 Domain Entities (38/38 `[Implemented]`)
 
 | # | Entity | Phân hệ | Trạng thái | Kế thừa / Scoping | Global Query Filter |
 |:---:|---|---|---|---|---|
@@ -50,10 +48,10 @@
 | 32 | `SubscriptionPayment` | SaaS Platform | `[Implemented]` | `BaseEntity`, `ITenantScopedEntity` | Tenant-scoped |
 | 33 | `TenantContract` | SaaS Platform | `[Implemented]` | `BaseEntity` | Filtered by `TenantId` |
 | 34 | `SystemBanner` | SaaS Platform | `[Implemented]` | `BaseEntity` | Global platform |
-| 35 | `GuestProfile` | CRM (Week 9) | `[Week 9 Step 0 Foundation]` | `BaseEntity`, `ITenantScopedEntity` | Tenant-scoped |
-| 36 | `CashierShift` | Quầy thu ngân (Week 9) | `[Week 9 Step 0 Foundation]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
-| 37 | `SmartLockDevice` | IoT SmartLock (Week 9) | `[Week 9 Step 0 Foundation]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
-| 38 | `SmartLockAccessLog` | IoT SmartLock (Week 9) | `[Week 9 Step 0 Foundation]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
+| 35 | `GuestProfile` | CRM | `[Implemented]` | `BaseEntity`, `ITenantScopedEntity` | Tenant-scoped |
+| 36 | `CashierShift` | Quầy thu ngân | `[Implemented]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
+| 37 | `SmartLockDevice` | IoT SmartLock (mô phỏng) | `[Implemented]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
+| 38 | `SmartLockAccessLog` | IoT SmartLock (mô phỏng) | `[Implemented]` | `BaseEntity`, `IPropertyScopedEntity` | Tenant + Property fail-closed |
 
 > Lưu ý: `IPropertyScopedEntity` kế thừa `ITenantScopedEntity` (`Guid TenantId` + `Guid PropertyId`). `BaseEntity` cung cấp `Id` (`Guid`), `CreatedAtUtc` (`DateTime`), `UpdatedAtUtc` (`DateTime`).
 
@@ -667,7 +665,7 @@ erDiagram
         string Feature
         string Prompt
         string Response
-        string ModelUsed "gemini-2.5-flash or rule-fallback"
+        string ModelUsed "gemini-3.5-flash-lite or rule-fallback"
         int InputTokens
         int OutputTokens
         int DurationMs
@@ -770,9 +768,9 @@ erDiagram
 
 ---
 
-## 6. ERD Module: `[Week 9 Step 0 Foundation]` — CRM, Quầy Ca Thu Ngân & SmartLock (4 Entities)
+## 6. ERD Module: CRM, Quầy Ca Thu Ngân & SmartLock Mô phỏng (4 Entities — `[Implemented]`)
 
-> **Trạng thái:** `[Week 9 Step 0 Foundation]` — thiết kế & tạo mới qua 1 EF Migration duy nhất `AddGuestProfileCashierShiftAndSmartLock` trên nhánh nền tảng `chore/week9-foundation-db` (chưa có trên `develop @ f3ecf12` trước khi hợp nhất Bước 0). Các Controller nghiệp vụ tương ứng (`CashierShiftsController`, `SmartLocksController`) thuộc `[Planned - Week 9 Step 1]` (xem `SDD-06`).
+> **Trạng thái:** `[Implemented]` — đã triển khai và hợp nhất lên `origin/main` qua EF Migration `20261205102429_AddGuestProfileCashierShiftAndSmartLock.cs` cùng các Controller nghiệp vụ `GuestsController`, `CashierShiftsController` và `SmartLocksController` (xem `SDD-06`).
 
 ```mermaid
 erDiagram
@@ -855,7 +853,7 @@ erDiagram
 
 ---
 
-## 7. Danh Sách EF Core Migrations (16 Implemented + 1 Week 9 Step 0 Foundation)
+## 7. Danh Sách EF Core Migrations (17/17 `[Implemented]`)
 
 | # | Tên Migration (`backend/src/HotelSaas.Infrastructure/Migrations/`) | Trạng thái | Tóm tắt thay đổi |
 |:---:|---|---|---|
@@ -875,7 +873,7 @@ erDiagram
 | 14 | `20261123000000_AllowPlatformScopeAuditLogs.cs` | `[Implemented]` | Hỗ trợ `AuditLog` phạm vi Platform (`SuperAdmin`) |
 | 15 | `20261123120000_AddPerPropertySepayApiKey.cs` | `[Implemented]` | `PrintTemplateConfigs.SepayApiKey` (`varchar(256) NULL`) |
 | 16 | `20261128191212_AddUserLockoutFields.cs` | `[Implemented]` | `Users.FailedLoginCount` & `Users.LockoutEndUtc` (`BR-SEC03`) |
-| 17 | `*_AddGuestProfileCashierShiftAndSmartLock.cs` | `[Week 9 Step 0 Foundation]` | 4 bảng `GuestProfiles`, `CashierShifts`, `SmartLockDevices`, `SmartLockAccessLogs` |
+| 17 | `20261205102429_AddGuestProfileCashierShiftAndSmartLock.cs` | `[Implemented]` | 4 bảng `GuestProfiles`, `CashierShifts`, `SmartLockDevices`, `SmartLockAccessLogs` |
 
 ---
 
@@ -912,7 +910,7 @@ erDiagram
 | `AuditLog` | `IX_AuditLogs_Tenant_User_CreatedAt` | `TenantId, UserId, CreatedAtUtc` | Composite | Lọc audit log theo người thao tác |
 | `AuditLog` | `IX_AuditLogs_Tenant_Entity` | `TenantId, EntityName, EntityId` | Composite | Lịch sử biến động theo bản ghi |
 
-### 8.2. Indexes Nền Tảng Tuần 9 (`[Week 9 Step 0 Foundation]`)
+### 8.2. Indexes Phân hệ CRM, Ca Thu Ngân & SmartLock (`[Implemented]`)
 
 | Entity | Columns | Type | Mục đích |
 |---|---|---|---|
@@ -929,4 +927,4 @@ erDiagram
 
 ---
 
-*Tài liệu SDD-01 v2.1 gồm 5 sơ đồ Mermaid `erDiagram` (Tổng quan + 4 phân hệ), đối soát trực tiếp từ mã nguồn `develop @ f3ecf12` (**34** entities đã triển khai + **4** `[Week 9 Step 0 Foundation]` = **38** entities; **16** migrations đã triển khai + **1** `[Week 9 Step 0 Foundation]` = **17** migrations).*
+*Tài liệu SDD-01 v2.2 gồm 5 sơ đồ Mermaid `erDiagram` (Tổng quan + 4 phân hệ), đối soát trực tiếp từ mã nguồn `origin/main @ d88ed2b` (**38/38** entities `[Implemented]`; **17/17** migrations `[Implemented]`).*

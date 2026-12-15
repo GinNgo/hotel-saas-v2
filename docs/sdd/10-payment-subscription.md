@@ -1,688 +1,180 @@
-# 💳 Thiết kế hệ thống Thanh toán & Gói dịch vụ (Subscription)
+# Thiết kế Kiến trúc Thanh toán Đa Kênh, Hóa đơn PDF/QR & Thuê bao SaaS
 
-> **Tài liệu:** SDD-10 | **Phiên bản:** 1.0 | **Ngày:** 2026-10-03
-> **Phạm vi:** Thanh toán phòng (Guest → Cơ sở) + Thanh toán gói (Cơ sở → Platform)
+> **Tài liệu:** `SDD-10` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ **VietQR + SePay Webhook** đa chi nhánh, phạm vi **VNPay Sandbox**, hóa đơn PDF gắn **Mã QR / Gmail SMTP** và API `/api/subscriptions/*` tại `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC2.1` (Thiết kế giải pháp tài chính, đối soát tự động idempotent và quản lý gói thuê bao SaaS)
 
 ---
 
-## 📌 Hai luồng thanh toán trong hệ thống
+## Tổng quan Hai Luồng Giao dịch Tài chính trong Hệ thống
 
 ```mermaid
 flowchart LR
-    subgraph Flow1["💳 Luồng 1: Guest → Cơ sở<br/>(Thanh toán phòng)"]
-        Guest["🧑 Guest"] -->|"Tiền phòng<br/>VNPay / Cash / CK"| CS["🏨 Cơ sở"]
+    subgraph Flow1["Luồng 1: Khách đặt phòng -> Chi nhánh Khách sạn"]
+        Guest["Khách đặt phòng (B2C / Tại quầy)"] -->|"Cọc 30% VietQR (SePay Webhook)<br/>Tiền mặt / CK quầy (CashierShift)<br/>VNPay (chỉ Sandbox kỹ thuật)"| Branch["Chi nhánh (Property)<br/>Tài khoản ngân hàng riêng"]
     end
 
-    subgraph Flow2["💳 Luồng 2: Cơ sở → Platform<br/>(Thanh toán gói dịch vụ)"]
-        CS2["🏨 Cơ sở"] -->|"Phí subscription<br/>hàng tháng / năm"| Platform["☁️ Platform"]
+    subgraph Flow2["Luồng 2: Doanh nghiệp Khách sạn -> Nền tảng SaaS"]
+        Tenant["Chủ Doanh nghiệp (Tenant)"] -->|"Phí nâng cấp gói Starter / Pro / Enterprise<br/>VietQR Nền tảng / Xác nhận SuperAdmin"| Platform["LuxeStay Cloud Platform"]
     end
 
-    style Flow1 fill:#e8f5e9
-    style Flow2 fill:#e3f2fd
+    style Flow1 fill:#ecfdf5,stroke:#047857
+    style Flow2 fill:#eff6ff,stroke:#1d4ed8
 ```
 
 ---
 
-# PHẦN A: THANH TOÁN PHÒNG (Guest → Cơ sở)
+# PHẦN A: THANH TOÁN ĐẶT PHÒNG, CA THU NGÂN & HÓA ĐƠN (`GUEST -> PROPERTY`)
 
-## A1. Phương thức thanh toán
+## A1. Phân vai Phương thức Thanh toán & Kiến trúc Đối soát
 
-### Bảng phương thức
+| # | Phương thức | Vai trò trong Hệ thống (`origin/main @ d88ed2b`) | Quy trình xử lý kỹ thuật |
+| :---: | :--- | :--- | :--- |
+| 1 | **VietQR + SePay Webhook** | **Luồng thanh toán chuyển khoản trực tuyến B2C chính** (`30%` tiền cọc trong **15 phút** giữ chỗ) và chuyển khoản tại quầy | Sinh mã QR theo tài khoản ngân hàng chi nhánh (`PrintTemplateConfig`) -> Khách quét ứng dụng ngân hàng -> SePay gọi `POST /api/webhooks/sepay/{propertyId}` xác nhận tự động trong vài giây. |
+| 2 | **Tiền mặt (`Cash`) & Thu tại quầy** | Đặt phòng nội bộ, khách Walk-in, thu tất toán phụ phí khi `Check-out` | Lễ tân / Thu ngân ghi nhận qua `POST /api/payments`, tự động cộng dồn vào ca thu ngân đang mở (`CashierShift`). |
+| 3 | **VNPay (`Sandbox`)** | **Giới hạn rõ trong phạm vi Sandbox và kiểm thử kỹ thuật** (không mở làm cổng thu thương mại trực tiếp trên B2C) | Tạo URL ký số `HMAC-SHA512` (`POST /api/payments/vnpay/create-url`) và kiểm chứng callback idempotent tại `GET /api/payments/vnpay-ipn`. |
 
-| # | Phương thức | Khi nào | Subscription cần | Quy trình |
-|---|-----------|---------|:---------:|----------|
-| 1 | **VNPay QR / Thẻ ATM nội địa** | Đặt online, tại quầy | Pro+ | Redirect → VNPay → Callback |
-| 2 | **VNPay thẻ quốc tế** (Visa/Master/JCB) | Đặt online | Enterprise | Redirect → VNPay → Callback |
-| 3 | **Tiền mặt (Cash)** | Tại quầy lễ tân | Tất cả | Staff ghi nhận trên hệ thống |
-| 4 | **Chuyển khoản ngân hàng** | Trước check-in | Tất cả | Khách CK → Staff xác nhận |
-| 5 | **Ví điện tử** (MoMo, ZaloPay) | Tương lai | Enterprise | Phase sau |
+### A1.1. Kiến trúc VietQR & Đối soát Tự động SePay Webhook Đa Chi nhánh (Luồng Chính)
 
-### Flow thanh toán VNPay chi tiết
+Mỗi chi nhánh (`Property`) cấu hình độc lập thông tin ngân hàng thụ hưởng (`BankName`, `BankAccountNumber`, `BankAccountHolder`) và khóa xác thực webhook riêng (`PrintTemplateConfig.SepayApiKey`, thêm từ migration `20261123120000_AddPerPropertySepayApiKey`):
 
 ```mermaid
 sequenceDiagram
-    actor G as Guest
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant VNPay as VNPay Gateway
+    actor G as Khách đặt phòng (Guest)
+    participant SPA as Angular 22 SPA (/booking/status/:token)
+    participant API as Payments / WebhooksController
+    participant DB as PostgreSQL 17
+    participant SePay as SePay Cloud
+    participant Hub as NotificationHub (/hubs/notifications)
 
-    G->>SPA: Chọn thanh toán VNPay
-    SPA->>API: POST /api/v1/payments/vnpay/create
-    Note over API: Request body
-    Note over API: { reservationId, amount,<br/>returnUrl, language: "vn" }
+    SPA->>API: POST /api/payments/vietqr/generate { lookupToken }
+    API->>DB: Nạp Reservation (PendingPayment, TTL 15 phút) & PrintTemplateConfig của Property
+    API-->>SPA: 200 OK { qrImageUrl, bankName, accountNo, amount (cọc 30%), transferContent: "DATPHONG RESxxxxxx" }
 
-    API->>API: Validate reservation exists & amount correct
-    API->>API: Generate vnp_TxnRef (unique, 8 chars)
-    API->>API: Generate IdempotencyKey
-    API->>DB: INSERT Payment (Pending)
-    API->>API: Build VNPay URL<br/>vnp_Version=2.1.0<br/>vnp_TmnCode=MERCHANT_CODE<br/>vnp_Amount=amount×100<br/>vnp_CreateDate=yyyyMMddHHmmss<br/>vnp_OrderInfo=Thanh toan dat phong #CODE<br/>vnp_SecureHash=HMAC-SHA512(params, SECRET)
-    API-->>SPA: { paymentUrl: "https://sandbox.vnpayment.vn/..." }
-
-    SPA->>VNPay: Redirect browser
-    G->>VNPay: Xác nhận thanh toán (OTP/PIN)
-
-    VNPay->>API: GET /api/v1/payments/vnpay/ipn?<br/>vnp_ResponseCode=00&vnp_TxnRef=...&<br/>vnp_SecureHash=...
-    API->>API: Verify HMAC-SHA512 signature
-    alt Signature invalid
-        API-->>VNPay: { RspCode: "97", Message: "Invalid Checksum" }
+    G->>SePay: Mở ứng dụng ngân hàng quét mã VietQR chuyển khoản
+    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Authorization: Apikey <key>)
+    API->>API: Đối chiếu khóa SepayApiKey hằng thời gian (CryptographicOperations.FixedTimeEquals)
+    alt Thiếu hoặc sai khóa xác thực
+        API-->>SePay: 401 Unauthorized (Ghi cảnh báo chẩn đoán an toàn, không lộ khóa)
+    else Khóa hợp lệ
+        API->>DB: Kiểm tra chống ghi trùng theo mã tham chiếu giao dịch SePay / Idempotency
+        alt Giao dịch đã được xử lý trước đó
+            API-->>SePay: 200 OK (Idempotent — không cộng tiền lần 2)
+        else Giao dịch mới & khớp số tiền yêu cầu
+            API->>DB: INSERT Payment (Method = BankTransfer, Status = Completed, PaidAtUtc = UtcNow)
+            API->>DB: UPDATE Reservation.Status -> Confirmed
+            API->>Hub: Phát ReceiveBookingPaymentConfirmed tới màn hình Khách & Thu ngân chi nhánh
+            API-->>SePay: 200 OK
+            Hub-->>SPA: Tự động đổi giao diện sang "Đã xác nhận (Confirmed)" không cần tải lại trang
+        end
     end
-    API->>DB: Check IdempotencyKey exists?
-    alt Already processed
-        API-->>VNPay: { RspCode: "02", Message: "Already confirmed" }
-    end
-
-    alt vnp_ResponseCode == "00" (Success)
-        API->>DB: UPDATE Payment → Completed, PaidAtUtc = now
-        API->>DB: UPDATE Reservation → Confirmed
-        API->>API: Send confirmation email
-        API->>API: SignalR: NotificationHub.NewPayment
-        API-->>VNPay: { RspCode: "00", Message: "Confirm Success" }
-    else Other code (Failed)
-        API->>DB: UPDATE Payment → Failed
-        API-->>VNPay: { RspCode: "00", Message: "Confirm Success" }
-    end
-
-    VNPay->>SPA: Redirect to returnUrl?vnp_ResponseCode=00
-    SPA-->>G: Hiển thị kết quả
 ```
 
-### VNPay Response Codes
+*(Ghi chú môi trường thử nghiệm: Trên Staging, biến `SEPAY_OVERRIDE_AMOUNT_VND=2000` cho phép kiểm định giao dịch chuyển khoản thật qua ngân hàng `ACB` với mệnh giá nhỏ `2.000 ₫`; endpoint giả lập `POST /api/webhooks/sepay/simulate` chỉ mở ở Local Dev và khóa cứng trả `404 Not Found` trên Staging/Production).*
 
-| Code | Ý nghĩa | Xử lý |
-|------|---------|-------|
-| `00` | Giao dịch thành công | Payment → Completed |
-| `07` | Trừ tiền thành công, giao dịch bị nghi ngờ | Payment → Completed + Flag review |
-| `09` | Thẻ chưa đăng ký InternetBanking | Payment → Failed |
-| `10` | Xác thực thông tin thẻ/tài khoản không đúng quá 3 lần | Payment → Failed |
-| `11` | Đã hết hạn chờ thanh toán | Payment → Expired |
-| `12` | Thẻ/Tài khoản bị khóa | Payment → Failed |
-| `13` | Sai mật khẩu xác thực giao dịch (OTP) | Payment → Failed |
-| `24` | Khách hủy giao dịch | Payment → Failed |
-| `51` | Tài khoản không đủ số dư | Payment → Failed |
-| `65` | Tài khoản đã vượt quá hạn mức giao dịch trong ngày | Payment → Failed |
-| `75` | Ngân hàng thanh toán đang bảo trì | Payment → Failed |
-| `79` | Nhập sai mật khẩu quá số lần quy định | Payment → Failed |
-| `99` | Lỗi khác (không thuộc các mã trên) | Payment → Failed |
-
----
-
-## A2. Cấu trúc giá phòng & tính tiền
-
-### Công thức tính tổng
-
-```
-TotalAmount = (RoomPrice × NumberOfNights)
-            + ExtraCharges (minibar, laundry, restaurant...)
-            + ChildSurcharge (nếu có)
-            + ExtraBedCharge (nếu có)
-            + Tax (VAT %)
-            + ServiceFee (%)
-            - Discount (promotion, nếu có)
-```
-
-### Ví dụ chi tiết
-
-```
-Phòng Deluxe Double — 2 đêm
-├── Giá phòng: 500,000 × 2 đêm         = 1,000,000 đ
-├── Minibar                               =   150,000 đ
-├── Giặt ủi (2 bộ × 40,000)             =    80,000 đ
-├── Giường phụ (200,000 × 2 đêm)        =   400,000 đ
-├──────────────────────────────────────────────────────
-│   Tạm tính (Subtotal)                  = 1,630,000 đ
-├── Thuế VAT 10%                         =   163,000 đ
-├── Phí dịch vụ 5%                       =    81,500 đ
-├── Khuyến mãi "Early bird -10%"         =  -163,000 đ
-├──────────────────────────────────────────────────────
-│   TỔNG CỘNG (Grand Total)              = 1,711,500 đ
-├──────────────────────────────────────────────────────
-│   Đã thanh toán (VNPay 01/10)          =  -500,000 đ
-│   Đã thanh toán (Cash 03/10)           =  -1,211,500 đ
-├──────────────────────────────────────────────────────
-│   CÒN LẠI (Balance)                    =         0 đ
-```
-
-### Folio Items (chi tiết bill)
-
-| Type | Mã | Mô tả | Tính thuế? |
-|------|------|-------|:----------:|
-| RoomCharge | `ROOM` | Tiền phòng × đêm | ✅ |
-| ExtraBed | `EBED` | Giường phụ × đêm | ✅ |
-| Minibar | `MBAR` | Đồ uống minibar | ✅ |
-| Laundry | `LDRY` | Giặt ủi | ✅ |
-| Restaurant | `REST` | Ăn uống nhà hàng | ✅ |
-| Spa | `SPA` | Dịch vụ spa | ✅ |
-| Parking | `PARK` | Phí gửi xe | ✅ |
-| Surcharge | `SRCH` | Phụ thu (late checkout, damage...) | ✅ |
-| ChildSurcharge | `CHLD` | Phụ thu trẻ em | ✅ |
-| Deposit | `DPST` | Đặt cọc (trừ khi checkout) | ❌ |
-| Tax | `TAX` | Thuế VAT | — |
-| ServiceCharge | `SVFEE` | Phí dịch vụ | — |
-| Discount | `DISC` | Giảm giá / Khuyến mãi (số âm) | ❌ |
-| Payment | `PAY` | Thanh toán (số âm) | ❌ |
-| Refund | `RFND` | Hoàn tiền (số dương) | ❌ |
-
----
-
-## A3. Hóa đơn (Invoice)
-
-### Cấu trúc Entity
+### A1.2. Kiến trúc Cổng VNPay trong Phạm vi Sandbox Kỹ thuật
 
 ```mermaid
-erDiagram
-    Invoice {
-        uuid Id PK
-        uuid TenantId FK
-        uuid ReservationId FK
-        string InvoiceNumber UK "INV-YYYY-MMDDNN-SSS"
-        datetime IssuedAtUtc
-        string GuestName
-        string GuestIdNumber "CCCD/Passport"
-        string GuestPhone
-        string GuestEmail
-        string PropertyName
-        string PropertyAddress
-        string PropertyPhone
-        string PropertyTaxCode
-        decimal Subtotal
-        decimal TaxRate
-        decimal TaxAmount
-        decimal ServiceFeeRate
-        decimal ServiceFeeAmount
-        decimal DiscountAmount
-        decimal GrandTotal
-        decimal PaidAmount
-        decimal Balance
-        string Notes
-        enum Status "Draft | Issued | Voided"
-    }
+sequenceDiagram
+    participant Client as Trình duyệt / Kịch bản k6
+    participant API as PaymentsController
+    participant DB as PostgreSQL 17
+    participant VNPay as VNPay Sandbox
 
-    InvoiceItem {
-        uuid Id PK
-        uuid InvoiceId FK
-        string ItemCode "ROOM | MBAR | LDRY | TAX..."
-        string Description
-        int Quantity
-        decimal UnitPrice
-        decimal Amount
-        int SortOrder
-    }
-
-    Invoice ||--o{ InvoiceItem : "has"
-```
-
-### Quy tắc đánh số hóa đơn
-
-```
-Format: INV-{YYYY}-{MMDD}{NN}-{SSS}
-
-Trong đó:
-  YYYY = Năm (2026)
-  MMDD = Tháng ngày (1003 = 03/10)
-  NN   = Giờ (15 = 15:00)
-  SSS  = Số thứ tự trong ngày (001, 002, 003...)
-
-Ví dụ: INV-2026-100315-001
-       = Hóa đơn ngày 03/10/2026, lúc 15h, thứ tự 001
-
-Quy tắc:
-- Không được xóa hóa đơn đã phát hành → chỉ Void
-- Void hóa đơn → tạo hóa đơn điều chỉnh
-- Số thứ tự tăng liên tục trong ngày, reset mỗi ngày mới
-```
-
-### Print template (HTML → PDF)
-
-```
-╔══════════════════════════════════════════════════════════╗
-║                    HÓA ĐƠN THANH TOÁN                   ║
-║                    PAYMENT INVOICE                        ║
-║                                                          ║
-║  Số / No: INV-2026-100315-001                            ║
-║  Ngày / Date: 03/10/2026 15:30                           ║
-╠══════════════════════════════════════════════════════════╣
-║  ĐƠN VỊ CUNG CẤP DỊCH VỤ / SERVICE PROVIDER            ║
-║  Tên: Nhà Nghỉ Hoa Đào                                  ║
-║  Địa chỉ: 12 Trần Phú, P.3, TP. Đà Lạt, Lâm Đồng      ║
-║  ĐT: 0263-123-4567                                      ║
-║  Mã số thuế / Tax ID: 1234567890                         ║
-╠══════════════════════════════════════════════════════════╣
-║  KHÁCH HÀNG / CUSTOMER                                   ║
-║  Họ tên: Lê Thùy Linh                                   ║
-║  CCCD: 012345678901                                       ║
-║  ĐT: 0912-345-678                                       ║
-║  Email: linh@email.com                                   ║
-╠══════════════════════════════════════════════════════════╣
-║  Phòng / Room: 205 (Deluxe Double)                       ║
-║  Check-in: 01/10/2026 14:00                              ║
-║  Check-out: 03/10/2026 12:00                             ║
-║  Số đêm / Nights: 2                                      ║
-╠══════════════════════════════════════════════════════════╣
-║                                                          ║
-║  STT │ Mô tả                    │ SL │ Đơn giá │ T.Tiền ║
-║  ────┼──────────────────────────┼────┼─────────┼────────║
-║   1  │ Tiền phòng Deluxe Double │  2 │ 500,000 │1,000,000║
-║   2  │ Giường phụ               │  2 │ 200,000 │  400,000║
-║   3  │ Minibar                  │  1 │ 150,000 │  150,000║
-║   4  │ Giặt ủi (2 bộ)          │  2 │  40,000 │   80,000║
-║  ────┼──────────────────────────┼────┼─────────┼────────║
-║      │ Tạm tính / Subtotal      │    │         │1,630,000║
-║      │ Thuế VAT 10%             │    │         │  163,000║
-║      │ Phí dịch vụ 5%           │    │         │   81,500║
-║      │ KM Early Bird -10%       │    │         │ -163,000║
-║  ════╪══════════════════════════╪════╪═════════╪════════║
-║      │ TỔNG CỘNG / GRAND TOTAL  │    │         │1,711,500║
-║  ════╪══════════════════════════╪════╪═════════╪════════║
-║                                                          ║
-║  THANH TOÁN / PAYMENTS                                   ║
-║  ────┬──────────────────────────┬────────────────────────║
-║   1  │ VNPay (01/10/2026 10:00) │              -500,000  ║
-║   2  │ Cash  (03/10/2026 15:25) │            -1,211,500  ║
-║  ────┼──────────────────────────┼────────────────────────║
-║      │ CÒN LẠI / BALANCE       │                     0  ║
-║                                                          ║
-╠══════════════════════════════════════════════════════════╣
-║  Cảm ơn quý khách! / Thank you for staying with us!     ║
-║                                                          ║
-║  Chữ ký lễ tân                    Chữ ký khách hàng     ║
-║  _______________                  _______________         ║
-╚══════════════════════════════════════════════════════════╝
+    Client->>API: POST /api/payments/vnpay/create-url
+    API->>DB: INSERT Payment (Status = Pending, IdempotencyKey)
+    API-->>Client: URL chuyển hướng ký HMAC-SHA512 (vnp_Amount = Amount * 100)
+    VNPay->>API: GET /api/payments/vnpay-ipn?vnp_TxnRef=...&vnp_ResponseCode=00&vnp_SecureHash=...
+    API->>API: Xác minh chữ ký HMAC-SHA512 & đối chiếu khớp vnp_Amount / 100 == Payment.Amount
+    API->>DB: Kiểm tra Idempotency (gọi lặp trả RspCode = "02", không cộng tiền trùng)
+    API->>DB: UPDATE Payment -> Completed, Reservation -> Confirmed
+    API-->>VNPay: { RspCode: "00", Message: "Confirm Success" }
 ```
 
 ---
 
-# PHẦN B: GÓI DỊCH VỤ SUBSCRIPTION (Cơ sở → Platform)
+## A2. Công thức Tính tiền, Ca Thu ngân (`CashierShift`) & Quy tắc Hoàn tiền `D23`
 
-## B1. Bảng giá gói dịch vụ chi tiết
+### A2.1. Cấu trúc Bảng tính Giá & Tiền tệ `VND` (`D11`)
+- Mọi đơn giá, phụ thu (`PropertySurchargePolicy`), thuế GTGT (`TaxRatePercent`), phí dịch vụ (`ServiceFeeRatePercent`) và chiết khấu khuyến mãi/điểm thành viên đều tính bằng **`VND`** làm tròn đến `1 đồng` và chụp cứng vào đơn tại thời điểm đặt.
+- Tổng thanh toán trên hóa đơn:
+  `GrandTotal = Subtotal + TaxAmount + ServiceFeeAmount - DiscountAmount - PointsDiscountAmount`
+  `Balance = GrandTotal - PaidAmount` (yêu cầu `Balance == 0` trước khi hoàn tất `Check-out`).
 
-### Ba gói chính
+### A2.2. Đối soát Ca Thu ngân tại Quầy (`CashierShift`)
+- Nhân viên thu ngân mở ca qua `POST /api/cashier-shifts/open` với quỹ tiền mặt đầu ca `OpeningFloatVnd` (chặn mở 2 ca `Open` trùng nhau).
+- Khi đóng ca qua `POST /api/cashier-shifts/{id:guid}/close`, hệ thống tổng hợp toàn bộ giao dịch trong ca (`CashRevenueVnd`, `TransferRevenueVnd`, `RefundPayoutVnd`), so sánh `ExpectedCashVnd` với số tiền kiểm đếm thực tế `ActualCountedCashVnd` để chốt độ lệch `VarianceVnd` và ghi `AuditLog`.
 
-```mermaid
-flowchart LR
-    subgraph Basic["🟢 BASIC<br/>━━━━━━━━━━━━<br/>MIỄN PHÍ<br/>━━━━━━━━━━━━<br/>Nhà nghỉ nhỏ<br/>≤ 15 phòng"]
-        B1["✅ Quản lý phòng cơ bản"]
-        B2["✅ Đặt phòng + Check-in/out"]
-        B3["✅ Housekeeping cơ bản"]
-        B4["✅ 2 tài khoản staff"]
-        B5["❌ VNPay"]
-        B6["❌ Reports"]
-        B7["❌ AI"]
-    end
-
-    subgraph Pro["🔵 PRO<br/>━━━━━━━━━━━━<br/>299,000đ/tháng<br/>2,990,000đ/năm (tiết kiệm 17%)<br/>━━━━━━━━━━━━<br/>Khách sạn vừa<br/>≤ 50 phòng"]
-        P1["✅ Tất cả Basic"]
-        P2["✅ RBAC tùy chỉnh"]
-        P3["✅ VNPay + CK"]
-        P4["✅ Folio + Invoice PDF"]
-        P5["✅ Revenue Reports"]
-        P6["✅ SignalR realtime"]
-        P7["✅ 10 tài khoản staff"]
-        P8["❌ AI"]
-    end
-
-    subgraph Enterprise["🟣 ENTERPRISE<br/>━━━━━━━━━━━━<br/>599,000đ/tháng<br/>5,990,000đ/năm (tiết kiệm 17%)<br/>━━━━━━━━━━━━<br/>Khách sạn lớn<br/>Unlimited phòng"]
-        E1["✅ Tất cả Pro"]
-        E2["✅ AI Concierge"]
-        E3["✅ AI Dynamic Pricing"]
-        E4["✅ AI Narrative Report"]
-        E5["✅ Multi-branch"]
-        E6["✅ API access"]
-        E7["✅ Staff unlimited"]
-        E8["✅ Priority support"]
-    end
-
-    style Basic fill:#e8f5e9
-    style Pro fill:#e3f2fd
-    style Enterprise fill:#f3e5f5
-```
-
-### Bảng so sánh chi tiết
-
-| Feature | Basic (Free) | Pro (299k/tháng) | Enterprise (599k/tháng) |
-|---------|:------------:|:-----------------:|:----------------------:|
-| **Giới hạn** | | | |
-| Số phòng tối đa | 15 | 50 | Unlimited |
-| Số tài khoản staff | 2 | 10 | Unlimited |
-| Dung lượng ảnh | 500 MB | 5 GB | 50 GB |
-| Lưu trữ data | 1 năm | 3 năm | 5 năm |
-| **Quản lý phòng** | | | |
-| Room CRUD | ✅ | ✅ | ✅ |
-| Room Status Board | ✅ (cơ bản) | ✅ (realtime) | ✅ (realtime) |
-| Room Type management | ✅ (3 types max) | ✅ (unlimited) | ✅ (unlimited) |
-| Booking Calendar view | ❌ | ✅ | ✅ |
-| **Đặt phòng** | | | |
-| Tạo booking (staff) | ✅ | ✅ | ✅ |
-| Public booking page | ❌ | ✅ | ✅ |
-| Guest self-booking | ❌ | ✅ | ✅ |
-| Walk-in quick booking | ✅ | ✅ | ✅ |
-| Check-in / Check-out | ✅ | ✅ | ✅ |
-| Confirmation email | ❌ | ✅ | ✅ |
-| **Thanh toán** | | | |
-| Cash recording | ✅ | ✅ | ✅ |
-| Bank transfer confirm | ✅ | ✅ | ✅ |
-| VNPay QR / ATM nội địa | ❌ | ✅ | ✅ |
-| VNPay thẻ quốc tế | ❌ | ❌ | ✅ |
-| Folio management | ❌ | ✅ | ✅ |
-| Invoice PDF | ❌ | ✅ | ✅ |
-| Invoice HTML Print | ❌ | ✅ | ✅ |
-| Refund management | ❌ | ✅ | ✅ |
-| **Giá phòng** | | | |
-| Giá cơ bản | ✅ | ✅ | ✅ |
-| Giá theo mùa (season) | ❌ | ✅ | ✅ |
-| Giá theo ngày (override) | ❌ | ✅ | ✅ |
-| Khuyến mãi / Promotions | ❌ | ✅ (3 active) | ✅ (unlimited) |
-| AI Dynamic Pricing | ❌ | ❌ | ✅ |
-| **RBAC** | | | |
-| System roles (Owner, Receptionist, Housekeeper) | ✅ | ✅ | ✅ |
-| Custom roles | ❌ | ✅ (5 roles max) | ✅ (unlimited) |
-| Permission matrix tùy chỉnh | ❌ | ✅ | ✅ |
-| **Housekeeping** | | | |
-| Task management cơ bản | ✅ | ✅ | ✅ |
-| Auto-create on checkout | ✅ | ✅ | ✅ |
-| Assignment + notification | ❌ | ✅ | ✅ |
-| Kanban board | ❌ | ✅ | ✅ |
-| Performance tracking | ❌ | ❌ | ✅ |
-| **Real-time** | | | |
-| SignalR room status | ❌ | ✅ | ✅ |
-| SignalR notifications | ❌ | ✅ | ✅ |
-| SignalR pricing | ❌ | ❌ | ✅ |
-| SignalR dashboard KPIs | ❌ | ✅ | ✅ |
-| **Báo cáo** | | | |
-| Dashboard cơ bản | ✅ (today only) | ✅ (full) | ✅ (full) |
-| Revenue report | ❌ | ✅ | ✅ |
-| Occupancy report | ❌ | ✅ | ✅ |
-| ADR / RevPAR | ❌ | ❌ | ✅ |
-| Room revenue breakdown | ❌ | ✅ | ✅ |
-| Payment summary | ❌ | ✅ | ✅ |
-| Export Excel | ❌ | ✅ | ✅ |
-| Export PDF | ❌ | ✅ | ✅ |
-| AI Narrative Report | ❌ | ❌ | ✅ |
-| **AI** | | | |
-| AI calls / tháng | 0 | 0 | 500 |
-| AI Concierge Chatbot | ❌ | ❌ | ✅ |
-| AI Dynamic Pricing | ❌ | ❌ | ✅ |
-| AI Auto Report | ❌ | ❌ | ✅ |
-| Review Sentiment Analysis | ❌ | ❌ | ✅ |
-| **Khác** | | | |
-| Đa ngôn ngữ (VI/EN) | ✅ | ✅ | ✅ |
-| Dark mode | ✅ | ✅ | ✅ |
-| Guest reviews | ❌ | ✅ | ✅ |
-| Multi-property (multi-branch) | ❌ | ❌ | ✅ |
-| API access (programmatic) | ❌ | ❌ | ✅ |
-| Webhook notifications | ❌ | ❌ | ✅ |
-| Priority email support | ❌ | ❌ | ✅ |
-| Custom branding (logo, colors) | ❌ | ✅ | ✅ |
+### A2.3. Phân tách Thẩm quyền Duyệt Hoàn tiền (`D23`)
+- Lễ tân / Thu ngân có thể tiếp nhận yêu cầu hủy đơn theo chính sách; nhân sự vai trò **Kế toán (`Accountant`) không có quyền phê duyệt hoàn tiền** (`PAYMENTS:Approve` = bit `16`).
+- Chỉ **`Tenant Owner / Admin`** hoặc **`Property Manager`** mới được gọi `POST /api/payments/refunds/{id:guid}/approve` và `confirm-payout`, được bảo vệ bởi khóa giao dịch `pg_advisory_xact_lock` chống chi hoàn tiền kép (`15/15` bài test đồng thời PASS).
 
 ---
 
-## B2. Billing & Subscription Lifecycle
+## A3. Kiến trúc Hóa đơn Lưu trú PDF gắn Mã QR (`QRCoder`) & Gửi Email Gmail SMTP
 
-### Quy trình đăng ký gói
+### A3.1. Lược đồ Thực thể `Invoice` & `InvoiceItem`
+- `Invoice` lưu thông tin đơn vị bán (`PropertyName`, `PropertyAddress`, `PropertyTaxCode`), thông tin người mua / doanh nghiệp nhận hóa đơn VAT (`GuestName`, `BuyerCompanyName`, `BuyerTaxCode`, `BuyerAddress`, `BuyerEmail`), các cột số tiền (`Subtotal`, `TaxAmount`, `ServiceFeeAmount`, `DiscountAmount`, `GrandTotal`, `PaidAmount`, `Balance`) và trạng thái chứng từ.
+
+### A3.2. Kết xuất PDF A4 Nhúng Mã QR cho cả Đơn B2C lẫn Đơn Walk-in (`ReportExportService.cs`)
+1. **Nhúng Mã QR Tra cứu (`QRCoder`):**
+   - Với đơn đặt phòng B2C: mã hóa đường dẫn tra cứu chứa `Reservation.LookupToken` (`https://<domain>/booking/lookup?token=...`) thành ảnh PNG nhúng ở góc dưới bên phải trang PDF A4.
+   - Với đơn khách vãng lai nhận phòng trực tiếp tại quầy (`Walk-in`): hệ thống chủ đích giữ `Reservation.LookupToken = null` (theo quyết định `D21` và `GetGuestBookingByTokenQuery` để tra cứu bằng mã đơn không bao giờ làm lộ `SmartLockPin`); `CheckOutReservationCommandHandler` và `IssueOfficialInvoiceCommandHandler` tự động điền `PropertyTaxCode` từ `PrintTemplateConfig.TaxNumber`, còn `ReportExportService` kết xuất đường dẫn mã QR dự phòng `?code=RES-...` khi `LookupToken` là `null` để mọi hóa đơn xuất ra đều có mã QR quét đọc được (`commit 1c9364e`).
+2. **Đảm bảo Đầy đủ Mã số thuế (`TaxNumber Fallback`):**
+   - Khi phát hành hóa đơn mới, `Invoice.PropertyTaxCode` được gán từ `PrintTemplateConfig.TaxNumber` của chi nhánh/doanh nghiệp. Đối với các bản ghi hóa đơn phát hành trước khi cập nhật cấu hình mẫu in, `ReportExportService` tự động tra cứu fallback sang `PrintTemplateConfig.TaxNumber` để bản PDF không bị hiển thị trống mã số thuế.
+3. **Gửi Hóa đơn PDF qua Email Thực tế (`POST /api/invoices/send-email`):**
+   - Dịch vụ `GmailSmtpEmailService` kết xuất tệp PDF từ `ReportExportService` trong bộ nhớ và gửi đính kèm qua `smtp.gmail.com:587` (`STARTTLS`), trả kết quả `{ sent: true, hasPdfAttachment: true }` đồng thời ghi nhật ký cấu trúc kèm `CorrelationId` lên Grafana Loki.
+
+---
+
+# PHẦN B: QUẢN LÝ GÓI THUÊ BAO SAAS (`TENANT -> PLATFORM`)
+
+## B1. Cơ cấu Ba Hạng Gói Thuê bao (`SubscriptionPlan` & `Subscription`)
+
+| Hạng mục giới hạn & Tính năng | Gói `Starter / Basic` | Gói `Pro` | Gói `Enterprise` |
+| :--- | :---: | :---: | :---: |
+| **Số chi nhánh tối đa (`MaxProperties`)** | `1` chi nhánh | Nhiều chi nhánh theo gói | Không giới hạn |
+| **Số phòng & Nhân sự (`MaxRooms` / `MaxStaff`)** | Giới hạn cơ sở nhỏ (VD: `3` nhân sự) | Mở rộng quy mô khách sạn vừa | Không giới hạn |
+| **Vận hành PMS, Buồng phòng & Cổng B2C VietQR** | Có | Có | Có |
+| **Vai trò Bitmask RBAC tùy biến & Báo cáo nâng cao** | Cơ bản | Đầy đủ | Đầy đủ + Phân tích chuỗi HQ |
+| **Trợ lý AI (`gemini-3.5-flash-lite`) & Gợi ý Giá** | Giới hạn / Cơ bản | Mở rộng theo gói | Hạn mức cao nhất toàn chuỗi |
+
+- Khi doanh nghiệp thêm chi nhánh, phòng hoặc nhân viên vượt trần gói hiện tại, Backend từ chối thao tác với mã lỗi `ERR_QUOTA_EXCEEDED` cho đến khi doanh nghiệp nâng cấp gói.
+
+---
+
+## B2. Quy trình Nâng cấp Gói & Đối soát Phí Thuê bao
 
 ```mermaid
 flowchart TD
-    Start(["Owner đăng ký property"]) --> Trial["🎁 14 ngày dùng thử Pro<br/>(Trial - miễn phí)"]
-    Trial --> TrialEnd{"Hết 14 ngày?"}
+    Req["Chủ doanh nghiệp chọn nâng cấp gói<br/>POST /api/subscriptions/upgrade"] --> CreateSubPay["Tạo bản ghi SubscriptionPayment (Status = Pending)<br/>Sinh mã hóa đơn INV-SUB-..."]
+    CreateSubPay --> PayWay{"Kênh xác nhận thanh toán?"}
 
-    TrialEnd -->|"Owner chọn gói"| Choose{"Chọn gói nào?"}
-    TrialEnd -->|"Không hành động"| Downgrade["Auto downgrade → Basic (Free)"]
+    PayWay -->|"Quét mã VietQR Nền tảng"| GetQr["GET /api/subscriptions/payments/{paymentId}/vietqr<br/>Đối soát qua SePay / POST .../confirm"]
+    PayWay -->|"Quản trị Nền tảng đối soát & duyệt"| AdminConfirm["SuperAdmin gọi<br/>POST /api/platform/subscriptions/payments/{paymentId}/confirm"]
+    PayWay -->|"Kiểm thử tích hợp Sandbox"| SubVnPay["/api/subscriptions/vnpay-return & vnpay-ipn"]
 
-    Choose -->|Basic| Free["Sử dụng miễn phí<br/>Giới hạn 15 phòng, 2 staff"]
-    Choose -->|Pro| PayPro["Thanh toán<br/>299,000đ/tháng<br/>hoặc 2,990,000đ/năm"]
-    Choose -->|Enterprise| PayEnt["Thanh toán<br/>599,000đ/tháng<br/>hoặc 5,990,000đ/năm"]
-
-    PayPro --> Active["✅ Gói kích hoạt<br/>Features unlock"]
-    PayEnt --> Active
-
-    Active --> Renew{"Đến hạn<br/>renew?"}
-    Renew -->|"Auto-renew<br/>(nếu bật)"| Charge["Tự động charge"]
-    Renew -->|"Manual<br/>(nếu tắt)"| Remind["📧 Nhắc trước 7 ngày<br/>📧 Nhắc trước 3 ngày<br/>📧 Nhắc trước 1 ngày"]
-
-    Charge -->|Success| Active
-    Charge -->|Failed| Grace["⚠️ Grace period<br/>7 ngày để thanh toán"]
-    Remind -->|"Thanh toán"| Active
-    Remind -->|"Không TT"| Grace
-
-    Grace -->|"Thanh toán"| Active
-    Grace -->|"Hết 7 ngày"| Suspend["⛔ Suspended<br/>Chỉ xem, không tạo mới<br/>Data giữ 30 ngày"]
-
-    Suspend -->|"Thanh toán"| Active
-    Suspend -->|"Hết 30 ngày"| Archive["📦 Archived<br/>Data backup → cold storage"]
-```
-
-### Subscription Entity
-
-```mermaid
-erDiagram
-    Subscription {
-        uuid Id PK
-        uuid TenantId FK
-        enum Tier "Basic | Pro | Enterprise"
-        enum BillingCycle "Monthly | Annual"
-        enum Status "Trial | Active | PastDue | Suspended | Cancelled"
-        decimal PricePerCycle
-        string Currency "VND"
-        datetime TrialEndsAtUtc "nullable"
-        datetime CurrentPeriodStartUtc
-        datetime CurrentPeriodEndUtc
-        bool AutoRenew
-        datetime CancelledAtUtc "nullable"
-        string CancelReason "nullable"
-        datetime CreatedAtUtc
-        datetime UpdatedAtUtc
-    }
-
-    SubscriptionPayment {
-        uuid Id PK
-        uuid SubscriptionId FK
-        uuid TenantId FK
-        decimal Amount
-        enum Method "VNPay | BankTransfer | AdminCredit"
-        enum Status "Pending | Completed | Failed | Refunded"
-        string TransactionRef "nullable"
-        string InvoiceNumber "SUB-YYYY-MMDD-SSS"
-        datetime PaidAtUtc "nullable"
-        datetime CreatedAtUtc
-    }
-
-    Subscription ||--o{ SubscriptionPayment : "paid via"
+    GetQr --> Unlock["Cập nhật SubscriptionPayment -> Completed<br/>Nâng Tenant.SubscriptionTier & mở hạn ngạch tức thì"]
+    AdminConfirm --> Unlock
+    SubVnPay --> Unlock
 ```
 
 ---
 
-## B3. Quy tắc nâng / hạ gói
+## B3. Danh mục API Quản lý Gói Thuê bao Thực tế (`SubscriptionsController` & `PlatformTenantsController`)
 
-### Nâng gói (Upgrade)
+> **Lưu ý đồng bộ đường dẫn:** Toàn bộ API thuê bao trong mã nguồn thực tế sử dụng tiền tố **`/api/subscriptions/*`** (không dùng tiền tố `/api/v1/subscription/*` của bản phác thảo đầu kỳ).
 
-```mermaid
-flowchart TD
-    Upgrade["Owner muốn nâng gói<br/>Basic → Pro hoặc Pro → Enterprise"] --> Check{"Đang ở gói nào?"}
-    
-    Check -->|Basic → Pro| CalcPro["Tính giá Pro<br/>299,000đ/tháng"]
-    Check -->|Pro → Enterprise| CalcEnt["Tính chênh lệch<br/>Enterprise - Pro = 300,000đ/tháng"]
-
-    CalcPro --> Prorate["Tính prorated<br/>Ví dụ: còn 15 ngày trong tháng<br/>= 299,000 × 15/30 = 149,500đ"]
-    CalcEnt --> Prorate
-
-    Prorate --> Pay["Thanh toán chênh lệch"]
-    Pay --> Activate["✅ Gói mới hiệu lực NGAY<br/>Features unlock tức thì"]
-```
-
-### Hạ gói (Downgrade)
-
-```mermaid
-flowchart TD
-    Downgrade["Owner muốn hạ gói<br/>Enterprise → Pro hoặc Pro → Basic"] --> Check{"Vượt giới hạn<br/>gói mới?"}
-
-    Check -->|"Có<br/>(VD: 25 phòng → Basic max 15)"| Block["⚠️ CHẶN<br/>Yêu cầu giảm phòng active<br/>xuống ≤ 15 trước khi hạ gói"]
-    Check -->|"Có<br/>(VD: 8 staff → Pro max 10)"| Warn["⚠️ CẢNH BÁO<br/>Một số staff sẽ bị vô hiệu"]
-    Check -->|"Không vượt"| OK["✅ Cho phép hạ gói"]
-
-    Block --> Fix["Owner disable phòng/staff thừa"]
-    Fix --> OK
-    Warn --> Confirm["Owner xác nhận chấp nhận"]
-    Confirm --> OK
-
-    OK --> Schedule["📅 Hạ gói hiệu lực<br/>CUỐI chu kỳ billing hiện tại<br/>(không hoàn tiền giữa kỳ)"]
-
-    Schedule --> EndCycle["Cuối tháng / cuối năm"]
-    EndCycle --> Apply["Gói mới áp dụng<br/>Features bị lock<br/>Data vẫn giữ"]
-```
-
-### Bảng giới hạn khi hạ gói
-
-| Khi hạ từ | Xuống | Kiểm tra |
-|----------|-------|---------|
-| Enterprise → Pro | Rooms ≤ 50, Staff ≤ 10, Custom roles ≤ 5 | Block nếu vượt |
-| Enterprise → Basic | Rooms ≤ 15, Staff ≤ 2, No custom roles | Block nếu vượt |
-| Pro → Basic | Rooms ≤ 15, Staff ≤ 2, No custom roles | Block nếu vượt |
-
-### Quy tắc hủy gói
-
-```
-BR-SUB-CANCEL01: Hủy gói → hiệu lực cuối chu kỳ (không hoàn tiền)
-BR-SUB-CANCEL02: Sau hủy → tự động downgrade về Basic
-BR-SUB-CANCEL03: Data vẫn giữ (theo giới hạn Basic: 1 năm)
-BR-SUB-CANCEL04: Có thể reactivate bất kỳ lúc nào
-BR-SUB-CANCEL05: Gói Annual hủy giữa năm → vẫn dùng hết năm
-```
+| HTTP Method | Đường dẫn Endpoint thực tế | Quyền truy cập | Chức năng |
+| :---: | :--- | :--- | :--- |
+| `GET` | `/api/subscriptions/current` | `SUBSCRIPTIONS:Read` | Xem thông tin gói thuê bao hiện tại, hạn dùng và mức sử dụng hạn ngạch của Tenant |
+| `GET` | `/api/subscriptions/plans` | `AllowAnonymous` | Lấy danh sách các gói dịch vụ SaaS đang mở đăng ký |
+| `POST` | `/api/subscriptions/upgrade` | `SUBSCRIPTIONS:Update` | Tạo yêu cầu nâng cấp hoặc gia hạn gói thuê bao mới |
+| `GET` | `/api/subscriptions/payments/{paymentId:guid}/vietqr` | `SUBSCRIPTIONS:Read` | Sinh thông tin mã VietQR thanh toán phí thuê bao cho nền tảng |
+| `POST` | `/api/subscriptions/payments/{paymentId:guid}/confirm` | `SUBSCRIPTIONS:Update` | Xác nhận giao dịch thanh toán gói từ phía doanh nghiệp |
+| `POST` | `/api/subscriptions/vnpay-return` | `SUBSCRIPTIONS:Update` | Xác minh tham số quay về từ cổng VNPay Sandbox cho gói SaaS |
+| `GET / POST` | `/api/subscriptions/vnpay-ipn` | `AllowAnonymous` | Tiếp nhận callback IPN VNPay Sandbox cho giao dịch thuê bao |
+| `POST` | `/api/platform/subscriptions/payments/{paymentId:guid}/confirm` | `SuperAdmin` | Quản trị viên nền tảng xác nhận phiếu thanh toán và kích hoạt gói ngay lập tức |
 
 ---
 
-## B4. Feature Gating Implementation
-
-### Backend (Middleware)
-
-```csharp
-// SubscriptionGuard attribute
-[SubscriptionTier(MinimumTier = SubscriptionTier.Pro)]
-[HttpPost("vnpay/create")]
-public async Task<IActionResult> CreateVNPayPayment(...)
-{
-    // Chỉ Pro+ mới gọi được endpoint này
-}
-
-// Middleware kiểm tra
-public class SubscriptionMiddleware
-{
-    // 1. Lấy tenant subscription từ cache/DB
-    // 2. So sánh RequiredTier vs CurrentTier
-    // 3. Nếu không đủ → 402 Payment Required
-    //    { "error": "Tính năng này yêu cầu gói Pro",
-    //      "upgradeUrl": "/settings/subscription" }
-}
-```
-
-### Frontend (Guard + Directive)
-
-```typescript
-// Route guard
-export const proTierGuard = () =>
-  inject(SubscriptionService).hasTier('Pro');
-
-// Template directive
-<button *requireTier="'Pro'"
-        [tierFallback]="'Nâng cấp lên Pro để dùng VNPay'">
-  Thanh toán VNPay
-</button>
-
-// Hiển thị: nếu Basic → nút disabled + tooltip "Nâng cấp"
-//           nếu Pro+  → nút hoạt động bình thường
-```
-
----
-
-## B5. Hóa đơn Subscription (Platform → Cơ sở)
-
-```
-╔══════════════════════════════════════════════════════════╗
-║         HÓA ĐƠN DỊCH VỤ PHẦN MỀM                       ║
-║         SOFTWARE SERVICE INVOICE                          ║
-╠══════════════════════════════════════════════════════════╣
-║  NHÀ CUNG CẤP / PROVIDER                                ║
-║  Công ty TNHH Hotel SaaS Platform                        ║
-║  Địa chỉ: [Địa chỉ công ty]                             ║
-║  MST: [Mã số thuế]                                      ║
-╠══════════════════════════════════════════════════════════╣
-║  Số: SUB-2026-1001-001                                   ║
-║  Ngày: 01/10/2026                                        ║
-╠══════════════════════════════════════════════════════════╣
-║  KHÁCH HÀNG / CUSTOMER                                   ║
-║  Tên cơ sở: Nhà Nghỉ Hoa Đào                            ║
-║  Đại diện: Nguyễn Thị Hằng                               ║
-║  MST: 1234567890                                         ║
-╠══════════════════════════════════════════════════════════╣
-║                                                          ║
-║  STT │ Dịch vụ              │ Kỳ hạn      │ Thành tiền  ║
-║  ────┼──────────────────────┼─────────────┼─────────────║
-║   1  │ Gói Pro              │ 10/2026     │    299,000  ║
-║  ────┼──────────────────────┼─────────────┼─────────────║
-║      │ TỔNG CỘNG            │             │    299,000  ║
-║                                                          ║
-║  Bằng chữ: Hai trăm chín mươi chín nghìn đồng           ║
-║                                                          ║
-╚══════════════════════════════════════════════════════════╝
-```
-
----
-
-## B6. API Endpoints — Subscription Management
-
-| Method | Endpoint | Permission | Mô tả |
-|--------|----------|-----------|-------|
-| GET | `/api/v1/subscription` | Owner | Xem gói hiện tại + usage |
-| GET | `/api/v1/subscription/plans` | Authenticated | Danh sách gói + giá |
-| POST | `/api/v1/subscription/upgrade` | Owner | Nâng gói |
-| POST | `/api/v1/subscription/downgrade` | Owner | Hạ gói (cuối kỳ) |
-| POST | `/api/v1/subscription/cancel` | Owner | Hủy gói (cuối kỳ) |
-| POST | `/api/v1/subscription/reactivate` | Owner | Kích hoạt lại |
-| GET | `/api/v1/subscription/invoices` | Owner | Lịch sử hóa đơn subscription |
-| GET | `/api/v1/subscription/usage` | Owner | Sử dụng hiện tại vs giới hạn |
-| POST | `/api/v1/subscription/pay` | Owner | Thanh toán gói (VNPay/CK) |
-
-### Usage response example
-
-```json
-{
-  "tier": "Pro",
-  "status": "Active",
-  "billingCycle": "Monthly",
-  "pricePerCycle": 299000,
-  "currentPeriod": {
-    "start": "2026-10-01",
-    "end": "2026-10-31"
-  },
-  "usage": {
-    "rooms": { "used": 22, "limit": 50, "percent": 44 },
-    "staff": { "used": 6, "limit": 10, "percent": 60 },
-    "storage": { "usedMB": 1200, "limitMB": 5120, "percent": 23 },
-    "customRoles": { "used": 3, "limit": 5, "percent": 60 },
-    "activePromotions": { "used": 1, "limit": 3, "percent": 33 }
-  },
-  "autoRenew": true,
-  "nextBillingDate": "2026-11-01",
-  "nextBillingAmount": 299000
-}
-```
-
----
-
-## B7. Notification cho Subscription
-
-| Event | Channel | Timing | Message |
-|-------|---------|--------|---------|
-| Trial sắp hết | Email + In-app | 3 ngày, 1 ngày trước | "Trial Pro còn 3 ngày. Chọn gói để tiếp tục" |
-| Trial hết | Email + In-app | Ngày hết | "Trial đã hết. Đã chuyển về Basic. Nâng cấp?" |
-| Sắp hết hạn thanh toán | Email | 7, 3, 1 ngày trước | "Gói Pro sắp hết hạn ngày 31/10. Gia hạn?" |
-| Thanh toán thành công | Email + In-app | Ngay | "Thanh toán gói Pro tháng 10/2026 thành công" |
-| Thanh toán thất bại | Email + In-app | Ngay | "Thanh toán gói Pro thất bại. Thử lại?" |
-| Bắt đầu Grace period | Email + In-app | Ngay | "Gói Pro chưa thanh toán. Còn 7 ngày grace" |
-| Sắp Suspended | Email | 3, 1 ngày trước | "Cơ sở sắp bị tạm khóa. Thanh toán ngay" |
-| Đã Suspended | Email + In-app | Ngay | "Cơ sở đã bị tạm khóa. Data giữ 30 ngày" |
-| Gần đạt giới hạn (80%) | In-app | Khi đạt 80% | "Đã dùng 40/50 phòng (80%). Nâng cấp Enterprise?" |
-| Đạt giới hạn (100%) | In-app + Email | Khi đạt 100% | "Đã đạt giới hạn 50 phòng. Không thể thêm phòng mới" |
-
----
-
-*Tài liệu này bổ sung chi tiết cho hệ thống thanh toán (VNPay flow, VNPay codes, tính tiền, hóa đơn) và gói subscription (3 tiers, billing lifecycle, nâng/hạ gói, feature gating, notifications). Tổng thêm ~50 business rules.*
+*Tài liệu này thuộc bộ Thiết kế Kiến trúc Hệ thống (SDD), đồng bộ 100% với `SDD-01`, `SDD-06` và mã nguồn `origin/main @ d88ed2b`.*
