@@ -8,6 +8,7 @@ import { Password } from 'primeng/password';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ApiResponse } from '../../../core/models/api-response.model';
+import { FormFieldComponent } from '../../../shared/components/form-field/form-field.component';
 
 function strongPasswordValidator(control: AbstractControl): ValidationErrors | null {
   const value = typeof control.value === 'string' ? control.value : '';
@@ -61,7 +62,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
 @Component({
   selector: 'app-reset-password',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password],
+  imports: [CommonModule, ReactiveFormsModule, RouterLink, Password, FormFieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host input::placeholder,
@@ -92,7 +93,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
       @if (!token()) {
         <div
           role="alert"
-          class="px-4 py-3.5 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs space-y-2 leading-relaxed"
+          class="px-4 py-3.5 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-xs space-y-2 leading-relaxed"
         >
           <div class="font-bold flex items-center gap-2">
             <i class="pi pi-exclamation-triangle text-sm shrink-0" aria-hidden="true"></i>
@@ -103,7 +104,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             <a
               routerLink="/auth/forgot-password"
               [queryParams]="loginQueryParams()"
-              class="min-h-11 inline-flex items-center gap-1.5 font-bold text-[var(--status-danger-fg)] underline underline-offset-4 hover:opacity-80 transition-opacity"
+              class="min-h-11 inline-flex items-center gap-1.5 font-bold text-[var(--auth-alert-danger-fg)] underline underline-offset-4 hover:opacity-80 transition-opacity"
             >
               <span>Yêu cầu liên kết mới</span>
               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
@@ -113,7 +114,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
       } @else if (completed()) {
         <div
           role="status"
-          class="px-4 py-3.5 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] space-y-1.5 text-xs leading-relaxed"
+          class="px-4 py-3.5 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] space-y-1.5 text-xs leading-relaxed"
         >
           <div class="flex items-center gap-2 font-bold">
             <i class="pi pi-check-circle text-sm shrink-0" aria-hidden="true"></i>
@@ -136,7 +137,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
         @if (errorMessage()) {
           <div
             role="alert"
-            class="px-3.5 py-3 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2 leading-relaxed"
+            class="px-3.5 py-3 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-xs flex items-start gap-2 leading-relaxed"
           >
             <i class="pi pi-exclamation-circle text-sm shrink-0 mt-0.5" aria-hidden="true"></i>
             <span class="text-pretty">{{ errorMessage() }}</span>
@@ -144,10 +145,13 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
         }
 
         <form [formGroup]="form" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" novalidate class="space-y-4">
-          <div class="app-form-field">
-            <label for="newPassword" class="app-field-label">
-              Mật khẩu mới <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
-            </label>
+          <app-form-field
+            #newPasswordField
+            controlId="newPassword"
+            label="Mật khẩu mới"
+            [required]="true"
+            [error]="newPasswordError"
+          >
             <p-password
               inputId="newPassword"
               formControlName="newPassword"
@@ -160,22 +164,43 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
               strongLabel="Mạnh"
               autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              inputStyleClass="app-form-control bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [invalid]="!!newPasswordError"
               [pt]="{ pcInputText: { root: { 'aria-describedby': newPasswordDescribedBy, 'aria-invalid': newPasswordError ? 'true' : undefined } } }"
             />
-            <p id="reset-password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
-              Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
-            </p>
-            @if (newPasswordError) {
-              <p id="newPassword-error" role="alert" class="app-field-error">{{ newPasswordError }}</p>
-            }
-          </div>
+          </app-form-field>
 
-          <div class="app-form-field">
-            <label for="confirmNewPassword" class="app-field-label">
-              Xác nhận mật khẩu mới <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
-            </label>
+          <!-- Live Tokenized 4-Rule Password Checklist -->
+          <ul
+            id="reset-password-rules-hint"
+            data-testid="reset-password-checklist"
+            class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 px-3 py-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs"
+          >
+            <li class="flex items-center gap-1.5" [ngClass]="passwordRules().minLength ? 'text-[var(--status-success-fg)] font-semibold' : 'text-[var(--text-muted)]'">
+              <i [class]="passwordRules().minLength ? 'pi pi-check-circle text-xs' : 'pi pi-circle text-xs'" aria-hidden="true"></i>
+              <span>Tối thiểu 8 ký tự</span>
+            </li>
+            <li class="flex items-center gap-1.5" [ngClass]="passwordRules().hasUpperAndLower ? 'text-[var(--status-success-fg)] font-semibold' : 'text-[var(--text-muted)]'">
+              <i [class]="passwordRules().hasUpperAndLower ? 'pi pi-check-circle text-xs' : 'pi pi-circle text-xs'" aria-hidden="true"></i>
+              <span>Chữ hoa (A-Z) &amp; thường (a-z)</span>
+            </li>
+            <li class="flex items-center gap-1.5" [ngClass]="passwordRules().hasDigit ? 'text-[var(--status-success-fg)] font-semibold' : 'text-[var(--text-muted)]'">
+              <i [class]="passwordRules().hasDigit ? 'pi pi-check-circle text-xs' : 'pi pi-circle text-xs'" aria-hidden="true"></i>
+              <span>Ít nhất 1 chữ số (0-9)</span>
+            </li>
+            <li class="flex items-center gap-1.5" [ngClass]="passwordRules().hasSpecial ? 'text-[var(--status-success-fg)] font-semibold' : 'text-[var(--text-muted)]'">
+              <i [class]="passwordRules().hasSpecial ? 'pi pi-check-circle text-xs' : 'pi pi-circle text-xs'" aria-hidden="true"></i>
+              <span>Ít nhất 1 ký tự đặc biệt</span>
+            </li>
+          </ul>
+
+          <app-form-field
+            #confirmPasswordField
+            controlId="confirmNewPassword"
+            label="Xác nhận mật khẩu mới"
+            [required]="true"
+            [error]="confirmPasswordError"
+          >
             <p-password
               inputId="confirmNewPassword"
               formControlName="confirmPassword"
@@ -184,14 +209,11 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
               placeholder="Nhập lại mật khẩu mới"
               autocomplete="new-password"
               styleClass="w-full"
-              inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+              inputStyleClass="app-form-control bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [invalid]="!!confirmPasswordError"
-              [pt]="{ pcInputText: { root: { 'aria-describedby': confirmPasswordError ? 'confirmNewPassword-error' : undefined, 'aria-invalid': confirmPasswordError ? 'true' : undefined } } }"
+              [pt]="{ pcInputText: { root: { 'aria-describedby': confirmPasswordField.descriptionIds() || undefined, 'aria-invalid': confirmPasswordError ? 'true' : undefined } } }"
             />
-            @if (confirmPasswordError) {
-              <p id="confirmNewPassword-error" role="alert" class="app-field-error">{{ confirmPasswordError }}</p>
-            }
-          </div>
+          </app-form-field>
 
           <button
             type="submit"
@@ -234,6 +256,7 @@ export class ResetPasswordPage implements OnInit {
   loading = signal(false);
   completed = signal(false);
   errorMessage = signal<string | null>(null);
+  private readonly newPasswordDraft = signal<string>('');
 
   readonly portalParam = signal<string | null>(null);
   readonly returnUrl = signal<string | null>(null);
@@ -244,6 +267,16 @@ export class ResetPasswordPage implements OnInit {
     if (p) params['portal'] = p;
     if (ret) params['returnUrl'] = ret;
     return params;
+  });
+
+  readonly passwordRules = computed(() => {
+    const val = this.newPasswordDraft();
+    return {
+      minLength: val.length >= 8,
+      hasUpperAndLower: /[A-Z]/.test(val) && /[a-z]/.test(val),
+      hasDigit: /[0-9]/.test(val),
+      hasSpecial: /[^a-zA-Z0-9]/.test(val)
+    };
   });
 
   form = this.fb.group(
@@ -279,6 +312,10 @@ export class ResetPasswordPage implements OnInit {
   }
 
   ngOnInit(): void {
+    this.form.controls.newPassword.valueChanges
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(val => this.newPasswordDraft.set(val ?? ''));
+
     const snap = this.route.snapshot?.queryParamMap;
     if (snap) {
       this.token.set((snap.get('token') || '').trim());

@@ -80,7 +80,7 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ email: '', password: '' });
+    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ email: '', password: '', rememberMe: true });
     expect(element.textContent).not.toContain('Facebook');
     expect(element.textContent).not.toContain('Admin@123456');
     expect(element.textContent).not.toContain('HotelDev@2026!');
@@ -108,11 +108,18 @@ describe('LoginPage security & accessibility', () => {
       queryParams: { portal: 'guest' }
     });
 
-    // 2. Guest portal with typed email (trimmed)
+    // 2. Guest portal with typed email (trimmed -> passed via ?identifier)
     fixture.componentInstance.loginForm.controls.email.setValue('  khach.vip@luxestay.vn  ');
     forgotBtn!.click();
     expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
-      queryParams: { portal: 'guest', email: 'khach.vip@luxestay.vn' }
+      queryParams: { portal: 'guest', identifier: 'khach.vip@luxestay.vn' }
+    });
+
+    // 2b. Guest portal with typed phone (passed via ?identifier)
+    fixture.componentInstance.loginForm.controls.email.setValue(' 0912 345 678 ');
+    forgotBtn!.click();
+    expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
+      queryParams: { portal: 'guest', identifier: '0912 345 678' }
     });
 
     // 3. Admin portal with typed email
@@ -121,7 +128,7 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     forgotBtn!.click();
     expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
-      queryParams: { portal: 'admin', email: 'owner@hotelsaas.local' }
+      queryParams: { portal: 'admin', identifier: 'owner@hotelsaas.local' }
     });
   });
 
@@ -144,11 +151,13 @@ describe('LoginPage security & accessibility', () => {
     expect(partnerRegisterLink).not.toBeNull();
     expect(element.querySelector('a[href="/partner-register"]')).toBeNull();
 
-    const emailInput = element.querySelector<HTMLInputElement>('input#email');
+    const identifierInput = element.querySelector<HTMLInputElement>('input#email');
     const passwordInput = element.querySelector<HTMLInputElement>('input#password');
-    expect(emailInput?.className).toContain('app-form-control');
-    expect(emailInput?.className).toContain('placeholder:text-[var(--text-muted)]');
-    expect(emailInput?.className).toContain('placeholder:opacity-100');
+    expect(identifierInput?.getAttribute('formcontrolname')).toBe('email');
+    expect(identifierInput?.getAttribute('data-testid')).toBe('login-identifier-input');
+    expect(identifierInput?.className).toContain('app-form-control');
+    expect(identifierInput?.className).toContain('placeholder:text-[var(--text-muted)]');
+    expect(identifierInput?.className).toContain('placeholder:opacity-100');
     expect(passwordInput?.className).toContain('placeholder:text-[var(--text-muted)]');
     expect(passwordInput?.className).toContain('placeholder:opacity-100');
   });
@@ -157,7 +166,8 @@ describe('LoginPage security & accessibility', () => {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.componentInstance.loginForm.setValue({
       email: 'superadmin@hotelsaas.platform',
-      password: 'UserEnteredSecret!1'
+      password: 'UserEnteredSecret!1',
+      rememberMe: true
     });
     login.mockReturnValue(new Subject());
     fixture.componentInstance.onSubmit();
@@ -239,7 +249,7 @@ describe('LoginPage security & accessibility', () => {
       themeService.setTheme('light');
 
       capturedCallback?.({ credential: 'gis-id-token-123' });
-      expect(googleLogin).toHaveBeenCalledWith('gis-id-token-123');
+      expect(googleLogin).toHaveBeenCalledWith('gis-id-token-123', true);
     } finally {
       TestBed.inject(ThemeService).setTheme('light');
       delete (window as unknown as { google?: unknown }).google;
@@ -344,6 +354,96 @@ describe('LoginPage security & accessibility', () => {
     fixture.componentInstance.onBranchSelectCancelled();
     expect(fixture.componentInstance.showBranchSelector()).toBe(false);
     expect(fixture.componentInstance.loginForm.controls.password.value).toBe('');
+  });
+
+  it('validates unified identifier across guest (email/phone) and admin (email/username) portals and forwards rememberMe flag', () => {
+    login.mockReturnValue(of({
+      accessToken: 'tok',
+      refreshToken: 'ref',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      user: { id: 'u1', email: 'guest@vidu.vn', fullName: 'Guest', globalRole: 'Customer', tenantId: null },
+      memberships: []
+    }));
+
+    const fixture = TestBed.createComponent(LoginPage);
+    const cmp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    // Guest accepts VN phone and rejects bare username
+    cmp.loginForm.patchValue({ email: 'admin', password: 'Password@1', rememberMe: false });
+    expect(cmp.loginForm.controls.email.invalid).toBe(true);
+
+    cmp.loginForm.patchValue({ email: '0912 345 678', password: 'Password@1', rememberMe: false });
+    expect(cmp.loginForm.controls.email.valid).toBe(true);
+    cmp.onSubmit();
+    expect(login).toHaveBeenCalledWith({
+      email: '0912 345 678',
+      identifier: '0912 345 678',
+      password: 'Password@1',
+      rememberMe: false
+    });
+
+    // Admin accepts username (>=3 chars, no spaces) and rejects spaces
+    login.mockClear();
+    cmp.setPortal('admin', false);
+    cmp.loginForm.patchValue({ email: 'ab', password: 'Password@1' });
+    expect(cmp.loginForm.controls.email.invalid).toBe(true);
+
+    cmp.loginForm.patchValue({ email: 'admin', password: 'Password@1', rememberMe: true });
+    expect(cmp.loginForm.controls.email.valid).toBe(true);
+    cmp.onSubmit();
+    expect(login).toHaveBeenCalledWith({
+      email: 'admin',
+      identifier: 'admin',
+      password: 'Password@1',
+      rememberMe: true
+    });
+  });
+
+  it('renders structured warning alert with Retry and SMS OTP fallback on 5xx errors and supports switchToPassword prefill', () => {
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    const fixture = TestBed.createComponent(LoginPage);
+    const cmp = fixture.componentInstance;
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+
+    cmp.loginForm.setValue({ email: '0912345678', password: 'Password@1', rememberMe: true });
+    cmp.onSubmit();
+    fixture.detectChanges();
+
+    expect(cmp.errorKind()).toBe('system');
+    const banner = el.querySelector('[data-testid="login-error-banner"]');
+    expect(banner?.className).toContain('--auth-alert-warn-bg');
+    expect(el.querySelector('[data-testid="login-error-retry"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="login-error-use-otp"]')).not.toBeNull();
+
+    // Switch from OTP modal back to password prefills identifier
+    cmp.onSwitchFromOtpToPassword('0988777666');
+    expect(cmp.loginForm.controls.email.value).toBe('0988777666');
+    expect(cmp.errorMessage()).toBeNull();
+  });
+
+  it('unifies multi-branch routing across Phone OTP login for TenantStaff', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    const cmp = fixture.componentInstance;
+    fixture.detectChanges();
+
+    cmp.onPhoneLoginSuccess({
+      success: true,
+      phoneNumber: '+84912345678',
+      loginResponse: {
+        accessToken: 'tok',
+        refreshToken: 'ref',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 'u-staff', email: 'mgr@hotel.vn', fullName: 'Manager', globalRole: 'TenantStaff', tenantId: 't1' },
+        memberships: [
+          { id: 'm1', tenantId: 't1', tenantName: 'Chain', tenantCode: 'CH', propertyId: 'p1', propertyName: 'Branch 1', propertyCode: 'B1', staffRole: 'Manager', roleName: 'Manager', isTenantWide: false },
+          { id: 'm2', tenantId: 't1', tenantName: 'Chain', tenantCode: 'CH', propertyId: 'p2', propertyName: 'Branch 2', propertyCode: 'B2', staffRole: 'Manager', roleName: 'Manager', isTenantWide: false }
+        ]
+      }
+    });
+
+    expect(cmp.showBranchSelector()).toBe(true);
   });
 });
 

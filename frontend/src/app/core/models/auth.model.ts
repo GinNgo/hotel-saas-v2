@@ -32,6 +32,7 @@ export interface LoginResponse {
   expiresAtUtc: string;
   user: UserDto;
   memberships?: UserMembershipDto[] | null;
+  isNewUser?: boolean;
 }
 
 /** Register response — khớp backend RegisterResponse */
@@ -47,10 +48,30 @@ export interface ConfirmEmailResponse {
   email?: string | null;
 }
 
-/** Login request */
+/** Login request — hỗ trợ cả identifier (email/SĐT/username) và email để tương thích ngược */
 export interface LoginRequest {
-  email: string;
+  email?: string;
+  identifier?: string;
   password: string;
+  rememberMe?: boolean;
+}
+
+/** Verify Phone Firebase request */
+export interface VerifyPhoneFirebaseRequest {
+  firebaseIdToken: string;
+  fullName?: string;
+  rememberMe?: boolean;
+}
+
+/** Update Display Name request (PATCH /api/auth/me/display-name) */
+export interface UpdateDisplayNameRequest {
+  fullName: string;
+}
+
+/** Reset Password via Firebase Phone SMS OTP request (POST /api/auth/reset-password-phone) */
+export interface ResetPasswordByPhoneRequest {
+  firebaseIdToken: string;
+  newPassword: string;
 }
 
 /** Register request */

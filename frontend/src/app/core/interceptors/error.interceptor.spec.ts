@@ -47,10 +47,20 @@ describe('Public portal & CorrelationId HTTP errors', () => {
     expect(router.navigate).not.toHaveBeenCalled();
   });
 
-  it.each(['register', 'partner-register', 'social-login', 'google-login', 'verify-phone-firebase'])('lets %s display its own authentication error', async endpoint => {
-    const { auth, router } = await request(`/api/auth/${endpoint}`, 401);
+  it.each([
+    'register',
+    'partner-register',
+    'social-login',
+    'google-login',
+    'verify-phone-firebase',
+    'forgot-password',
+    'reset-password',
+    'reset-password-phone'
+  ])('lets %s display its own authentication error without double toast', async endpoint => {
+    const { auth, router, notification } = await request(`/api/auth/${endpoint}`, 500);
     expect(auth.logout).not.toHaveBeenCalled();
     expect(router.navigate).not.toHaveBeenCalled();
+    expect(notification.error).not.toHaveBeenCalled();
   });
 
   it('does not bypass protected errors just because query text contains a public path', async () => {
