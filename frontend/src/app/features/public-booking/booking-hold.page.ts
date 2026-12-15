@@ -477,104 +477,236 @@ type QuoteWithPromo = PublicQuoteDto;
                 data-testid="hold-two-step-banner"
                 class="p-3.5 rounded-2xl bg-[var(--brand-primary-50)] text-xs text-[var(--text-primary)] flex items-center gap-2.5"
               >
-                <i class="pi pi-list-check text-[var(--brand-primary)] text-sm shrink-0" aria-hidden="true"></i>
+                <i
+                  class="pi text-[var(--brand-primary)] text-sm shrink-0"
+                  [ngClass]="hasVerifiedAccountPhone() ? 'pi-verified' : 'pi-list-check'"
+                  aria-hidden="true"
+                ></i>
                 <p class="font-semibold leading-relaxed text-pretty">
-                  Bước 1: Nhập thông tin &amp; xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
+                  @if (hasVerifiedAccountPhone()) {
+                    Bước 1: Kiểm tra thông tin &amp; nhấn xác nhận (đã xác thực SĐT) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
+                  } @else {
+                    Bước 1: Nhập thông tin &amp; xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
+                  }
                 </p>
               </div>
 
-              <div class="space-y-4">
-                <app-form-field #nameField controlId="hold-name" label="Họ và tên người đại diện" [required]="true" [error]="fieldError('name', nameControl.touched)">
-                  <input
-                    [appFormControl]="nameField"
-                    name="name"
-                    [(ngModel)]="guestName"
-                    (ngModelChange)="markUserInputDirty()"
-                    #nameControl="ngModel"
-                    [disabled]="isSubmitting() || loading()"
-                    required
-                    autocomplete="name"
-                    placeholder="Ví dụ: Nguyễn Văn Hoàng"
-                    class="transition-all duration-150"
-                    [class.!border-[var(--control-invalid)]]="fieldError('name', nameControl.touched)"
-                  />
-                </app-form-field>
-
-                <app-form-field #phoneField controlId="hold-phone" label="Số điện thoại nhận tin nhắn &amp; OTP giữ phòng" [required]="true" [error]="fieldError('phone', phoneControl.touched)">
-                  <div
-                    data-testid="hold-phone-compound-wrapper"
-                    class="flex rounded-xl border overflow-hidden bg-[var(--control-bg)] transition-all duration-150 focus-within:ring-2"
-                    [ngClass]="fieldError('phone', phoneControl.touched)
-                      ? 'border-[var(--control-invalid)] focus-within:ring-[var(--control-invalid)] focus-within:border-[var(--control-invalid)]'
-                      : 'border-[var(--border-strong)] focus-within:ring-[var(--focus-ring)] focus-within:border-[var(--focus-ring)]'"
-                  >
-                    <select
-                      [ngModel]="selectedCountryCode()"
-                      (ngModelChange)="onCountryCodeChange($event)"
-                      name="countryCode"
-                      aria-label="Chọn mã quốc gia"
-                      class="w-28 sm:w-32 min-h-11 bg-[var(--control-bg)] border-r border-[var(--border-subtle)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] outline-none cursor-pointer transition-colors shrink-0"
-                    >
-                      <optgroup label="Phổ biến">
-                        @for (country of popularCountryCodes; track country.dialCode) {
-                          <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
-                        }
-                      </optgroup>
-                      <optgroup label="Quốc gia khác">
-                        @for (country of otherCountryCodes; track country.dialCode) {
-                          <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
-                        }
-                      </optgroup>
-                    </select>
-                    <input
-                      [appFormControl]="phoneField"
-                      id="hold-phone"
-                      name="phone"
-                      [(ngModel)]="guestPhone"
-                      (ngModelChange)="markUserInputDirty()"
-                      (blur)="onPhoneInputBlur()"
-                      #phoneControl="ngModel"
-                      [disabled]="isSubmitting() || loading()"
-                      required
-                      type="tel"
-                      inputmode="tel"
-                      maxlength="20"
-                      autocomplete="tel"
-                      [placeholder]="phonePlaceholder()"
-                      class="w-full min-h-11 px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 outline-none !border-0 !rounded-none !bg-transparent !shadow-none focus:!ring-0 focus:!shadow-none focus-visible:!outline-none"
-                    />
+              @if (!isLoggedIn()) {
+                <div
+                  data-testid="hold-guest-signin-callout"
+                  class="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div class="flex items-start gap-2.5 min-w-0">
+                    <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                      <i class="pi pi-user text-xs" aria-hidden="true"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <p class="text-xs font-bold text-[var(--text-primary)]">Đã có tài khoản LuxeStay?</p>
+                      <p class="text-xs text-[var(--text-secondary)] mt-0.5 text-pretty">
+                        Đăng nhập để tự động điền hồ sơ, dùng điểm thưởng và bỏ qua bước SMS&nbsp;OTP.
+                      </p>
+                    </div>
                   </div>
-                  @if (isPhoneOtpVerified() || isAccountPhoneVerified()) {
-                    <div class="flex items-center gap-1.5 text-xs text-[var(--status-success-fg)] font-semibold mt-1.5">
-                      <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
-                      <span>
-                        {{ isPhoneOtpVerified() ? 'Số điện thoại đã xác thực an toàn qua SMS OTP' : 'Số điện thoại tài khoản đã được xác thực' }}
+                  <a
+                    routerLink="/auth/login"
+                    [queryParams]="{ portal: 'guest', returnUrl: currentHoldReturnUrl() }"
+                    class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--brand-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                  >
+                    <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
+                    <span>Đăng nhập ngay</span>
+                  </a>
+                </div>
+              }
+
+              @if (isLoggedIn()) {
+                <div
+                  data-testid="hold-verified-account-card"
+                  class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] space-y-3"
+                >
+                  <div class="flex items-start justify-between gap-3 flex-wrap">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                      <div class="w-9 h-9 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                        <i class="pi pi-id-card text-sm" aria-hidden="true"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Tài khoản đặt phòng</div>
+                        <div class="text-sm font-bold text-[var(--text-primary)] truncate">
+                          {{ accountDisplayName() || 'Hội viên LuxeStay' }}
+                        </div>
+                      </div>
+                    </div>
+
+                    @if (hasVerifiedAccountPhone()) {
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
+                        <i class="pi pi-verified text-xs" aria-hidden="true"></i>
+                        <span>SĐT đã xác thực</span>
+                      </span>
+                    } @else {
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
+                        <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
+                        <span>Chưa xác thực SĐT</span>
+                      </span>
+                    }
+                  </div>
+
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div class="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
+                      <span class="block text-[var(--text-muted)] font-medium">Số điện thoại tài khoản</span>
+                      <span class="font-bold text-[var(--text-primary)] tabular-nums">
+                        {{ accountDisplayPhone() || 'Chưa cập nhật SĐT' }}
                       </span>
                     </div>
-                  } @else {
-                    <p class="text-xs text-[var(--text-secondary)] flex items-center gap-1.5 mt-1.5 text-pretty">
-                      <i class="pi pi-shield text-[var(--brand-primary)] text-xs shrink-0" aria-hidden="true"></i>
-                      <span>Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ&nbsp;phòng</span>
-                    </p>
-                  }
-                </app-form-field>
 
-                <app-form-field #emailField controlId="hold-email" label="Email nhận xác nhận đặt chỗ" [required]="true" [error]="fieldError('email', emailControl.touched)">
-                  <input
-                    [appFormControl]="emailField"
-                    name="email"
-                    [(ngModel)]="guestEmail"
-                    (ngModelChange)="markUserInputDirty()"
-                    #emailControl="ngModel"
-                    [disabled]="isSubmitting() || loading()"
-                    required
-                    type="email"
-                    autocomplete="email"
-                    placeholder="hoang.nguyen@example.com"
-                    class="transition-all duration-150"
-                    [class.!border-[var(--control-invalid)]]="fieldError('email', emailControl.touched)"
-                  />
-                </app-form-field>
+                    <div class="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
+                      <span class="block text-[var(--text-muted)] font-medium">Email nhận xác nhận</span>
+                      @if (accountDisplayEmail()) {
+                        <span class="font-bold text-[var(--text-primary)] break-all">{{ accountDisplayEmail() }}</span>
+                      } @else {
+                        <span class="font-semibold text-[var(--status-warning-fg)]">
+                          Chưa có email thực — vui lòng nhập email bên dưới
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="pt-1 border-t border-[var(--border-subtle)]">
+                    <label
+                      for="hold-book-for-other"
+                      class="min-h-11 inline-flex items-center gap-2.5 text-xs font-semibold text-[var(--text-primary)] cursor-pointer select-none"
+                    >
+                      <input
+                        id="hold-book-for-other"
+                        data-testid="hold-book-for-other-toggle"
+                        type="checkbox"
+                        [checked]="bookingForSomeoneElse()"
+                        (change)="toggleBookForSomeoneElse($any($event.target).checked)"
+                        [disabled]="isSubmitting() || loading()"
+                        class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
+                      />
+                      <span>Đặt phòng hộ cho người khác</span>
+                    </label>
+                  </div>
+                </div>
+              }
+
+              <div class="space-y-4">
+                @if (showGuestInputFields()) {
+                  <app-form-field
+                    #nameField
+                    controlId="hold-name"
+                    [label]="bookingForSomeoneElse() ? 'Họ và tên khách nhận phòng' : 'Họ và tên người đại diện'"
+                    [required]="true"
+                    [error]="fieldError('name', nameControl.touched)"
+                  >
+                    <input
+                      [appFormControl]="nameField"
+                      name="name"
+                      [(ngModel)]="guestName"
+                      (ngModelChange)="markUserInputDirty()"
+                      #nameControl="ngModel"
+                      [disabled]="isSubmitting() || loading()"
+                      required
+                      autocomplete="name"
+                      [placeholder]="bookingForSomeoneElse() ? 'Nhập họ tên người sẽ nhận phòng' : 'Ví dụ: Nguyễn Văn Hoàng'"
+                      class="transition-all duration-150"
+                      [class.!border-[var(--control-invalid)]]="fieldError('name', nameControl.touched)"
+                    />
+                  </app-form-field>
+
+                  <app-form-field
+                    #phoneField
+                    controlId="hold-phone"
+                    [label]="bookingForSomeoneElse() ? 'Số điện thoại khách nhận phòng' : 'Số điện thoại nhận tin nhắn & OTP giữ phòng'"
+                    [required]="true"
+                    [error]="fieldError('phone', phoneControl.touched)"
+                  >
+                    <div
+                      data-testid="hold-phone-compound-wrapper"
+                      class="flex rounded-xl border overflow-hidden bg-[var(--control-bg)] transition-all duration-150 focus-within:ring-2"
+                      [ngClass]="fieldError('phone', phoneControl.touched)
+                        ? 'border-[var(--control-invalid)] focus-within:ring-[var(--control-invalid)] focus-within:border-[var(--control-invalid)]'
+                        : 'border-[var(--border-strong)] focus-within:ring-[var(--focus-ring)] focus-within:border-[var(--focus-ring)]'"
+                    >
+                      <select
+                        [ngModel]="selectedCountryCode()"
+                        (ngModelChange)="onCountryCodeChange($event)"
+                        name="countryCode"
+                        aria-label="Chọn mã quốc gia"
+                        class="w-28 sm:w-32 min-h-11 bg-[var(--control-bg)] border-r border-[var(--border-subtle)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] outline-none cursor-pointer transition-colors shrink-0"
+                      >
+                        <optgroup label="Phổ biến">
+                          @for (country of popularCountryCodes; track country.dialCode) {
+                            <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
+                          }
+                        </optgroup>
+                        <optgroup label="Quốc gia khác">
+                          @for (country of otherCountryCodes; track country.dialCode) {
+                            <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
+                          }
+                        </optgroup>
+                      </select>
+                      <input
+                        [appFormControl]="phoneField"
+                        id="hold-phone"
+                        name="phone"
+                        [(ngModel)]="guestPhone"
+                        (ngModelChange)="markUserInputDirty()"
+                        (blur)="onPhoneInputBlur()"
+                        #phoneControl="ngModel"
+                        [disabled]="isSubmitting() || loading()"
+                        required
+                        type="tel"
+                        inputmode="tel"
+                        maxlength="20"
+                        autocomplete="tel"
+                        [placeholder]="phonePlaceholder()"
+                        class="w-full min-h-11 px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 outline-none !border-0 !rounded-none !bg-transparent !shadow-none focus:!ring-0 focus:!shadow-none focus-visible:!outline-none"
+                      />
+                    </div>
+                    @if (isPhoneOtpVerified() || isAccountPhoneVerified()) {
+                      <div class="flex items-center gap-1.5 text-xs text-[var(--status-success-fg)] font-semibold mt-1.5">
+                        <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
+                        <span>
+                          @if (bookingForSomeoneElse() && isAccountPhoneVerified()) {
+                            Tài khoản của bạn đã xác thực SĐT — đặt phòng hộ không cần xác thực SMS OTP lại
+                          } @else if (isPhoneOtpVerified()) {
+                            Số điện thoại đã xác thực an toàn qua SMS OTP
+                          } @else {
+                            Số điện thoại tài khoản đã được xác thực
+                          }
+                        </span>
+                      </div>
+                    } @else {
+                      <p class="text-xs text-[var(--text-secondary)] flex items-center gap-1.5 mt-1.5 text-pretty">
+                        <i class="pi pi-shield text-[var(--brand-primary)] text-xs shrink-0" aria-hidden="true"></i>
+                        <span>Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ&nbsp;phòng</span>
+                      </p>
+                    }
+                  </app-form-field>
+
+                  <app-form-field
+                    #emailField
+                    controlId="hold-email"
+                    [label]="bookingForSomeoneElse() ? 'Email nhận xác nhận cho khách' : 'Email nhận xác nhận đặt chỗ'"
+                    [required]="true"
+                    [error]="fieldError('email', emailControl.touched)"
+                  >
+                    <input
+                      [appFormControl]="emailField"
+                      name="email"
+                      [(ngModel)]="guestEmail"
+                      (ngModelChange)="markUserInputDirty()"
+                      #emailControl="ngModel"
+                      [disabled]="isSubmitting() || loading()"
+                      required
+                      type="email"
+                      autocomplete="email"
+                      placeholder="hoang.nguyen@example.com"
+                      class="transition-all duration-150"
+                      [class.!border-[var(--control-invalid)]]="fieldError('email', emailControl.touched)"
+                    />
+                  </app-form-field>
+                }
 
                 <details
                   data-testid="hold-special-requests-details"
@@ -1076,7 +1208,77 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   private readonly routeQueryParamsSignal = signal<Params>({});
   private readonly hasQueryEmission = signal<boolean>(false);
   private readonly activeRouteTokenSignal = signal<string>('');
+  private readonly guestNameSignal = signal<string>('');
+  private readonly guestEmailSignal = signal<string>('');
   private readonly guestPhoneSignal = signal<string>('');
+  private readonly authStateVersion = signal<number>(0);
+  private readonly authUserSignal = signal<UserDtoWithVerification | null>(
+    (this.authService?.currentUser as UserDtoWithVerification | null | undefined) ?? null
+  );
+
+  readonly isLoggedIn = computed<boolean>(() => {
+    this.authStateVersion();
+    return Boolean(this.authService?.isLoggedIn || this.guestMe());
+  });
+  readonly bookingForSomeoneElse = signal<boolean>(false);
+  readonly accountProfileSnapshot = signal<{
+    guestName: string;
+    guestPhone: string;
+    guestEmail: string;
+    countryCode: string;
+  } | null>(null);
+
+  readonly accountDisplayName = computed<string>(() => {
+    this.authStateVersion();
+    const me = this.guestMe();
+    const user = this.authUserSignal() ?? (this.authService?.currentUser as UserDtoWithVerification | null | undefined);
+    return (me?.fullName || user?.fullName || '').trim();
+  });
+
+  readonly accountDisplayEmail = computed<string>(() => {
+    this.authStateVersion();
+    const me = this.guestMe();
+    const user = this.authUserSignal() ?? (this.authService?.currentUser as UserDtoWithVerification | null | undefined);
+    const meEmail = me?.email?.trim() ?? '';
+    if (meEmail && !this.isSyntheticPhoneEmail(meEmail)) return meEmail;
+    const userEmail = user?.email?.trim() ?? '';
+    if (userEmail && !this.isSyntheticPhoneEmail(userEmail)) return userEmail;
+    return '';
+  });
+
+  readonly accountDisplayPhone = computed<string>(() => {
+    this.authStateVersion();
+    const me = this.guestMe();
+    const user = this.authUserSignal() ?? (this.authService?.currentUser as UserDtoWithVerification | null | undefined);
+    return (me?.phoneNumber || user?.phoneNumber || '').trim();
+  });
+
+  readonly hasVerifiedAccountPhone = computed<boolean>(() => {
+    this.authStateVersion();
+    const me = this.guestMe();
+    const user = this.authUserSignal() ?? (this.authService?.currentUser as UserDtoWithVerification | null | undefined);
+    return Boolean(
+      (user?.isPhoneVerified && user?.phoneNumber?.trim()) ||
+      (me?.phoneVerified && me?.phoneNumber?.trim())
+    );
+  });
+
+  readonly hasCompleteVerifiedProfile = computed<boolean>(
+    () =>
+      this.isLoggedIn() &&
+      this.hasVerifiedAccountPhone() &&
+      Boolean(this.accountDisplayName()) &&
+      Boolean(this.accountDisplayEmail())
+  );
+
+  readonly showGuestInputFields = computed<boolean>(
+    () => !this.hasCompleteVerifiedProfile() || this.bookingForSomeoneElse()
+  );
+
+  readonly currentHoldReturnUrl = computed<string>(() => {
+    this.effectiveQueryParams();
+    return this.router?.url || '/booking/hold';
+  });
 
   private readonly effectiveQueryParams = computed<Params>(() =>
     this.hasQueryEmission() ? this.routeQueryParamsSignal() : (this.route.snapshot?.queryParams ?? {})
@@ -1245,17 +1447,19 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         specialRequests: string;
       }>;
       if (!draft || typeof draft !== 'object') return;
-      if (typeof draft.guestName === 'string' && draft.guestName.trim()) {
-        this.guestName = draft.guestName;
-      }
-      if (typeof draft.guestPhone === 'string' && draft.guestPhone.trim()) {
-        this.guestPhone = draft.guestPhone;
-      }
-      if (typeof draft.guestEmail === 'string' && draft.guestEmail.trim()) {
-        this.guestEmail = draft.guestEmail;
-      }
-      if (typeof draft.selectedCountryCode === 'string' && this.countryCodes.some(c => c.dialCode === draft.selectedCountryCode)) {
-        this.selectedCountryCode.set(draft.selectedCountryCode);
+      if (!(this.hasCompleteVerifiedProfile() && !this.bookingForSomeoneElse())) {
+        if (typeof draft.guestName === 'string' && draft.guestName.trim()) {
+          this.guestName = draft.guestName;
+        }
+        if (typeof draft.guestPhone === 'string' && draft.guestPhone.trim()) {
+          this.guestPhone = draft.guestPhone;
+        }
+        if (typeof draft.guestEmail === 'string' && draft.guestEmail.trim()) {
+          this.guestEmail = draft.guestEmail;
+        }
+        if (typeof draft.selectedCountryCode === 'string' && this.countryCodes.some(c => c.dialCode === draft.selectedCountryCode)) {
+          this.selectedCountryCode.set(draft.selectedCountryCode);
+        }
       }
       if (typeof draft.specialRequests === 'string' && draft.specialRequests) {
         this.specialRequests.set(draft.specialRequests);
@@ -1376,17 +1580,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     () => this.quote()?.lateCancellationFeePercent ?? 30
   );
 
-  readonly isAccountPhoneVerified = computed<boolean>(() => {
-    const normalizedInput = this.normalizePhoneInput(this.guestPhoneSignal(), this.selectedCountryCode());
-    if (!normalizedInput) return false;
-    const currentUser = this.authService?.currentUser as UserDtoWithVerification | null | undefined;
-    const me = this.guestMe();
-    const verifiedPhone = (currentUser?.isPhoneVerified && currentUser.phoneNumber)
-      ? currentUser.phoneNumber
-      : (me?.phoneVerified && me.phoneNumber ? me.phoneNumber : null);
-    if (!verifiedPhone) return false;
-    return this.normalizePhoneSimple(verifiedPhone) === normalizedInput;
-  });
+  readonly isAccountPhoneVerified = computed<boolean>(() => this.hasVerifiedAccountPhone());
 
   readonly numberOfNights = computed(() => {
     const s = this.stay();
@@ -1397,7 +1591,15 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     return Math.max(1, Math.round((end - start) / (1000 * 60 * 60 * 24)));
   });
 
-  guestName = '';
+  private _guestName = '';
+  get guestName(): string {
+    return this._guestName;
+  }
+  set guestName(value: string) {
+    this._guestName = value;
+    this.guestNameSignal.set(value);
+  }
+
   private _guestPhone = '';
   get guestPhone(): string {
     return this._guestPhone;
@@ -1426,7 +1628,58 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.verifiedFirebaseIdToken.set(null);
     this.verifiedE164Phone.set(null);
   }
-  guestEmail = '';
+  private _guestEmail = '';
+  get guestEmail(): string {
+    return this._guestEmail;
+  }
+  set guestEmail(value: string) {
+    this._guestEmail = value;
+    this.guestEmailSignal.set(value);
+  }
+
+  toggleBookForSomeoneElse(checked: boolean): void {
+    if (checked) {
+      if (!this.bookingForSomeoneElse()) {
+        this.accountProfileSnapshot.set({
+          guestName: this.guestName,
+          guestPhone: this.guestPhone,
+          guestEmail: this.guestEmail,
+          countryCode: this.selectedCountryCode(),
+        });
+      }
+      this.bookingForSomeoneElse.set(true);
+      this.guestName = '';
+      this.guestPhone = '';
+      this.guestEmail = '';
+      this.submitted.set(false);
+      this.phoneVerifyAttempted.set(false);
+      return;
+    }
+
+    const snap = this.accountProfileSnapshot();
+    this.bookingForSomeoneElse.set(false);
+    if (snap) {
+      this.selectedCountryCode.set(snap.countryCode || '+84');
+      this.guestName = snap.guestName || this.accountDisplayName();
+      this.guestEmail = snap.guestEmail || this.accountDisplayEmail();
+      this.guestPhone =
+        snap.guestPhone ||
+        (this.accountDisplayPhone() ? this.formatPrefilledLocalPhone(this.accountDisplayPhone()) : '');
+    } else {
+      this.guestName = this.accountDisplayName();
+      this.guestEmail = this.accountDisplayEmail();
+      this.guestPhone = this.accountDisplayPhone()
+        ? this.formatPrefilledLocalPhone(this.accountDisplayPhone())
+        : '';
+    }
+    this.submitted.set(false);
+    this.phoneVerifyAttempted.set(false);
+  }
+
+  private isSyntheticPhoneEmail(email?: string | null): boolean {
+    const trimmed = (email ?? '').trim().toLowerCase();
+    return !trimmed || trimmed.endsWith('@phone.hotelsaas.local');
+  }
   readonly showVnpay = environment.enableVnpay;
   selectedPaymentMethod: 'VNPay' | 'VietQR' | 'PayAtHotel' | 'BankTransfer' = 'VietQR';
 
@@ -1495,6 +1748,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   ngOnInit(): void {
+    if (this.authService?.currentUser$) {
+      this.authService.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(user => {
+        this.authUserSignal.set((user as UserDtoWithVerification | null | undefined) ?? null);
+        this.authStateVersion.update(v => v + 1);
+      });
+    }
     this.loadAuthenticatedGuestContext();
     const queryParamMap$ = this.route.queryParamMap ?? of(this.route.snapshot?.queryParamMap ?? { get: () => null });
     queryParamMap$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -1972,6 +2231,16 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   validateForm(): boolean {
+    if (!this.showGuestInputFields() && !this.bookingForSomeoneElse()) {
+      const accountPhone = this.accountDisplayPhone();
+      const matchedDial = matchDialCodeFromE164(accountPhone);
+      if (matchedDial) {
+        this.selectedCountryCode.set(matchedDial.dialCode);
+      }
+      this.guestName = this.accountDisplayName();
+      this.guestEmail = this.accountDisplayEmail();
+      this.guestPhone = accountPhone ? this.formatPrefilledLocalPhone(accountPhone) : '';
+    }
     this.submitted.set(true);
     const invalidField = (['name', 'phone', 'email'] as const).find(field => this.fieldError(field, true));
     if (invalidField) {
@@ -2039,15 +2308,19 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   private loadAuthenticatedGuestContext(): void {
+    this.authStateVersion.update(v => v + 1);
     if (!this.authService?.isLoggedIn) return;
     const currentUser = this.authService.currentUser as UserDtoWithVerification | null | undefined;
     if (currentUser) {
-      if (!this.guestName && currentUser.fullName) this.guestName = currentUser.fullName;
-      if (!this.guestEmail && currentUser.email && !currentUser.email.endsWith('@phone.hotelsaas.local')) {
-        this.guestEmail = currentUser.email;
-      }
-      if (!this.guestPhone && currentUser.phoneNumber) {
-        this.guestPhone = this.formatPrefilledLocalPhone(currentUser.phoneNumber);
+      this.authUserSignal.set(currentUser);
+      if (!this.bookingForSomeoneElse()) {
+        if (!this.guestName && currentUser.fullName) this.guestName = currentUser.fullName;
+        if (!this.guestEmail && currentUser.email && !this.isSyntheticPhoneEmail(currentUser.email)) {
+          this.guestEmail = currentUser.email;
+        }
+        if (!this.guestPhone && currentUser.phoneNumber) {
+          this.guestPhone = this.formatPrefilledLocalPhone(currentUser.phoneNumber);
+        }
       }
     }
 
@@ -2055,12 +2328,15 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       this.guestAccountService.getMe().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (me) => {
           this.guestMe.set(me);
-          if (!this.guestName && me.fullName) this.guestName = me.fullName;
-          if (!this.guestEmail && me.email && !me.email.endsWith('@phone.hotelsaas.local')) {
-            this.guestEmail = me.email;
-          }
-          if (!this.guestPhone && me.phoneNumber) {
-            this.guestPhone = this.formatPrefilledLocalPhone(me.phoneNumber);
+          this.authStateVersion.update(v => v + 1);
+          if (!this.bookingForSomeoneElse()) {
+            if (!this.guestName && me.fullName) this.guestName = me.fullName;
+            if (!this.guestEmail && me.email && !this.isSyntheticPhoneEmail(me.email)) {
+              this.guestEmail = me.email;
+            }
+            if (!this.guestPhone && me.phoneNumber) {
+              this.guestPhone = this.formatPrefilledLocalPhone(me.phoneNumber);
+            }
           }
         },
         error: () => {}

@@ -16,12 +16,14 @@ if (typeof document === 'undefined') {
 import '@angular/compiler';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { BookingHoldPageComponent, BookingHoldPage } from './booking-hold.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
+import { AuthService } from '../../core/services/auth.service';
+import { GuestAccountService } from '../../core/services/guest-account.service';
 import { PublicPropertyDto, GuestBookingDetailDto, GuestHoldDto } from '../../core/models/public-booking.model';
 import { QuoteDto } from '../../core/models/reservation.model';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
@@ -1907,6 +1909,371 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(component.verifiedFirebaseIdToken()).toBeNull();
       expect(component.verifiedE164Phone()).toBeNull();
     });
+  });
+});
+
+describe('BookingHoldPageComponent (Logged-in Account Card, Book-for-other & ReturnUrl)', () => {
+  const sampleProperty = {
+    propertyId: 'prop-dalat-1',
+    tenantId: 'tenant-1',
+    tenantBrandName: 'LuxeStay Collection',
+    name: 'Khách sạn LuxeStay Đà Lạt',
+    slug: 'luxestay-da-lat',
+    code: 'LSD01',
+    propertyType: 'Hotel' as any,
+    allowedRentalTypes: ['Daily', 'Hourly', 'Overnight'],
+    addressLine: '12 Hoàng Hoa Thám',
+    wardName: 'Phường 10',
+    provinceName: 'Lâm Đồng',
+    provinceCode: 'VN-35',
+    thumbnailUrl: '/images/prop.jpg',
+    galleryUrls: ['/images/prop.jpg'],
+    checkInTime: '14:00',
+    checkOutTime: '12:00',
+    allowDailyBooking: true,
+    allowHourlyBooking: true,
+    allowOvernightBooking: true,
+    availableRoomTypes: []
+  } as unknown as PublicPropertyDto;
+
+  const sampleQuote: QuoteDto = {
+    propertyId: 'prop-dalat-1',
+    roomTypeId: 'rt-deluxe-1',
+    roomTypeName: 'Phòng Deluxe Hướng Núi',
+    rentalType: 'Daily',
+    totalAmount: 1500000,
+    currency: 'VND',
+    expiresAtUtc: '2099-12-31T23:59:59Z',
+    breakdown: [
+      { description: 'Tiền phòng 2 đêm', unitPrice: 750000, quantity: 2, amount: 1500000 }
+    ],
+    appliedPolicies: {
+      maxHourlyHours: 6,
+      bufferMinutes: 30,
+      checkInTime: '14:00' as any,
+      checkOutTime: '12:00' as any
+    }
+  };
+
+  function setupHoldModule(options: {
+    authService: { isLoggedIn: boolean; currentUser: unknown };
+    guestMe?: unknown;
+  }) {
+    const mockBookingService = {
+      getPropertyBySlug: vi.fn().mockReturnValue(of(sampleProperty)),
+      calculateQuote: vi.fn().mockReturnValue(of(sampleQuote)),
+      createHold: vi.fn().mockReturnValue(of({
+        reservationId: 'res-logged-001',
+        lookupToken: 'tok-logged-001',
+        propertyName: sampleProperty.name,
+        roomTypeName: sampleQuote.roomTypeName,
+        totalAmount: 1500000,
+        depositRequired: 450000,
+        holdExpiresAtUtc: '2099-10-20T07:15:00Z',
+        secondsRemaining: 900,
+        status: 'PendingPayment',
+        isPhoneVerified: true
+      } as GuestHoldDto)),
+      getBookingByToken: vi.fn(),
+      extendHold: vi.fn()
+    };
+
+    const queryParams = {
+      propertySlug: 'luxestay-da-lat',
+      roomTypeId: 'rt-deluxe-1',
+      rentalType: 'Daily',
+      checkInDate: '2099-10-20',
+      checkOutDate: '2099-10-22',
+      guests: 2
+    };
+
+    TestBed.configureTestingModule({
+      imports: [BookingHoldPageComponent, FormFieldComponent, FormControlDirective],
+      providers: [
+        provideRouter([]),
+        { provide: PublicBookingService, useValue: mockBookingService },
+        { provide: AlertService, useValue: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() } },
+        { provide: AuthService, useValue: options.authService },
+        {
+          provide: GuestAccountService,
+          useValue: {
+            getMe: vi.fn().mockReturnValue(of(options.guestMe)),
+            getLoyaltyProfile: vi.fn().mockReturnValue(of({ memberships: [] }))
+          }
+        },
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            queryParams: of(queryParams),
+            queryParamMap: of({ get: (k: string) => (queryParams as Record<string, unknown>)[k] ?? null }),
+            paramMap: of({ get: () => null }),
+            snapshot: {
+              queryParams,
+              queryParamMap: { get: (k: string) => (queryParams as Record<string, unknown>)[k] ?? null },
+              paramMap: { get: () => null }
+            }
+          }
+        }
+      ]
+    });
+
+    const router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(BookingHoldPageComponent);
+    return { fixture, component: fixture.componentInstance, mockBookingService, router };
+  }
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    TestBed.resetTestingModule();
+    sessionStorage.clear();
+  });
+
+  it('(a) anonymous user sees hold-guest-signin-callout, manual inputs, and OTP submit CTA', () => {
+    const { fixture } = setupHoldModule({
+      authService: { isLoggedIn: false, currentUser: null },
+      guestMe: null
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const callout = el.querySelector('[data-testid="hold-guest-signin-callout"]');
+    expect(callout).not.toBeNull();
+    const loginLink = callout?.querySelector<HTMLAnchorElement>('a');
+    expect(loginLink?.getAttribute('href')).toContain('/auth/login');
+    expect(loginLink?.getAttribute('href')).toContain('portal=guest');
+    expect(loginLink?.getAttribute('href')).toContain('returnUrl=');
+
+    expect(el.querySelector('[data-testid="hold-verified-account-card"]')).toBeNull();
+    expect(el.querySelector('#hold-name')).not.toBeNull();
+    expect(el.querySelector('#hold-phone')).not.toBeNull();
+    expect(el.querySelector('#hold-email')).not.toBeNull();
+    expect(el.querySelector('[data-testid="hold-special-requests-details"]')).not.toBeNull();
+
+    const submitBtn = el.querySelector<HTMLButtonElement>('form button[type="submit"]');
+    expect(submitBtn?.textContent).toContain('Tiếp tục xác thực OTP & giữ phòng');
+  });
+
+  it('(b) logged-in complete verified user sees hold-verified-account-card, hides manual inputs by default, and submits createHold without opening PhoneOtpModal', () => {
+    const verifiedUser = {
+      id: 'usr-verified-1',
+      fullName: 'Nguyễn Văn Verified',
+      email: 'verified.member@luxestay.vn',
+      phoneNumber: '+84912345678',
+      isPhoneVerified: true,
+      globalRole: 'Customer',
+      tenantId: null
+    };
+    const { fixture, component, mockBookingService } = setupHoldModule({
+      authService: { isLoggedIn: true, currentUser: verifiedUser },
+      guestMe: {
+        id: 'usr-verified-1',
+        fullName: 'Nguyễn Văn Verified',
+        email: 'verified.member@luxestay.vn',
+        phoneNumber: '+84912345678',
+        emailVerified: true,
+        phoneVerified: true,
+        capabilities: { canEditName: true, canViewBookings: true }
+      }
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="hold-guest-signin-callout"]')).toBeNull();
+
+    const card = el.querySelector('[data-testid="hold-verified-account-card"]');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).toContain('Nguyễn Văn Verified');
+    expect(card?.textContent).toContain('+84912345678');
+    expect(card?.textContent).toContain('verified.member@luxestay.vn');
+    expect(card?.textContent).toContain('SĐT đã xác thực');
+
+    // Manual inputs hidden by default when complete verified profile is present
+    expect(el.querySelector('#hold-name')).toBeNull();
+    expect(el.querySelector('#hold-phone')).toBeNull();
+    expect(el.querySelector('#hold-email')).toBeNull();
+    expect(el.querySelector('[data-testid="hold-special-requests-details"]')).not.toBeNull();
+
+    const submitBtn = el.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+    expect(submitBtn.textContent).toContain('Xác nhận giữ phòng ngay');
+
+    submitBtn.click();
+    fixture.detectChanges();
+
+    expect(component.showPhoneOtpModal()).toBe(false);
+    expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
+    expect(mockBookingService.createHold).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guestUserId: 'usr-verified-1',
+        guestName: 'Nguyễn Văn Verified',
+        guestEmail: 'verified.member@luxestay.vn',
+        guestPhone: '+84912345678'
+      })
+    );
+  });
+
+  it('(c) toggling hold-book-for-other-toggle reveals recipient inputs, keeps verified bypass, and untoggling restores account profile', () => {
+    const verifiedUser = {
+      id: 'usr-verified-2',
+      fullName: 'Trần Thị Chính Chủ',
+      email: 'chinhchu@luxestay.vn',
+      phoneNumber: '+84909888777',
+      isPhoneVerified: true,
+      globalRole: 'Customer',
+      tenantId: null
+    };
+    const { fixture, component, mockBookingService } = setupHoldModule({
+      authService: { isLoggedIn: true, currentUser: verifiedUser },
+      guestMe: {
+        id: 'usr-verified-2',
+        fullName: 'Trần Thị Chính Chủ',
+        email: 'chinhchu@luxestay.vn',
+        phoneNumber: '+84909888777',
+        emailVerified: true,
+        phoneVerified: true,
+        capabilities: { canEditName: true, canViewBookings: true }
+      }
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLInputElement>('[data-testid="hold-book-for-other-toggle"]')!;
+    expect(toggle).not.toBeNull();
+    expect(toggle.checked).toBe(false);
+    expect(el.querySelector('#hold-name')).toBeNull();
+
+    // Toggle ON -> reveals cleared recipient inputs and keeps verified bypass
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(component.bookingForSomeoneElse()).toBe(true);
+    expect(el.querySelector('#hold-name')).not.toBeNull();
+    expect(el.querySelector('#hold-phone')).not.toBeNull();
+    expect(el.querySelector('#hold-email')).not.toBeNull();
+    expect(component.guestName).toBe('');
+    expect(component.guestPhone).toBe('');
+    expect(component.guestEmail).toBe('');
+    expect(el.textContent).toContain('đặt phòng hộ không cần xác thực SMS OTP lại');
+
+    // Fill recipient details and submit -> bypasses PhoneOtpModal
+    component.guestName = 'Lê Văn Người Nhận';
+    component.guestPhone = '0987654321';
+    component.guestEmail = 'nguoinhan@example.com';
+    fixture.detectChanges();
+
+    component.confirmBooking();
+    expect(component.showPhoneOtpModal()).toBe(false);
+    expect(mockBookingService.createHold).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guestUserId: 'usr-verified-2',
+        guestName: 'Lê Văn Người Nhận',
+        guestEmail: 'nguoinhan@example.com',
+        guestPhone: '+84987654321'
+      })
+    );
+
+    // Toggle OFF -> restores account profile and hides manual inputs
+    toggle.click();
+    fixture.detectChanges();
+
+    expect(component.bookingForSomeoneElse()).toBe(false);
+    expect(component.guestName).toBe('Trần Thị Chính Chủ');
+    expect(component.guestEmail).toBe('chinhchu@luxestay.vn');
+    expect(component.getNormalizedPhone()).toBe('+84909888777');
+    expect(el.querySelector('#hold-name')).toBeNull();
+  });
+
+  it('(d) logged-in phone-only user with synthetic @phone.hotelsaas.local email keeps inputs open to collect real email', () => {
+    const phoneOnlyUser = {
+      id: 'usr-phone-only-1',
+      fullName: 'Khách SĐT',
+      email: '0912345678@phone.hotelsaas.local',
+      phoneNumber: '+84912345678',
+      isPhoneVerified: true,
+      globalRole: 'Customer',
+      tenantId: null
+    };
+    const { fixture, component } = setupHoldModule({
+      authService: { isLoggedIn: true, currentUser: phoneOnlyUser },
+      guestMe: {
+        id: 'usr-phone-only-1',
+        fullName: 'Khách SĐT',
+        email: '0912345678@phone.hotelsaas.local',
+        phoneNumber: '+84912345678',
+        emailVerified: false,
+        phoneVerified: true,
+        capabilities: { canEditName: true, canViewBookings: true }
+      }
+    });
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    const card = el.querySelector('[data-testid="hold-verified-account-card"]');
+    expect(card).not.toBeNull();
+    expect(card?.textContent).toContain('Chưa có email thực — vui lòng nhập email bên dưới');
+    expect(card?.textContent).not.toContain('@phone.hotelsaas.local');
+
+    expect(component.hasCompleteVerifiedProfile()).toBe(false);
+    expect(component.showGuestInputFields()).toBe(true);
+    expect(el.querySelector('#hold-name')).not.toBeNull();
+    expect(el.querySelector('#hold-phone')).not.toBeNull();
+    expect(el.querySelector('#hold-email')).not.toBeNull();
+    expect(component.guestName).toBe('Khách SĐT');
+    expect(component.guestEmail).toBe('');
+    expect(component.getNormalizedPhone()).toBe('+84912345678');
+  });
+
+  it('(e) ignores stale invalid/different sessionStorage draft contact fields for logged-in complete verified user while preserving specialRequests', () => {
+    sessionStorage.setItem(
+      'luxestay_hold_draft_luxestay-da-lat_rt-deluxe-1',
+      JSON.stringify({
+        guestName: 'A',
+        guestPhone: '090',
+        guestEmail: 'bad-draft-email',
+        selectedCountryCode: '+1',
+        specialRequests: 'Phòng tầng cao yên tĩnh'
+      })
+    );
+
+    const verifiedUser = {
+      id: 'usr-verified-3',
+      fullName: 'Phạm Minh Chính Chủ',
+      email: 'minh.verified@luxestay.vn',
+      phoneNumber: '+84912345678',
+      isPhoneVerified: true,
+      globalRole: 'Customer',
+      tenantId: null
+    };
+    const { fixture, component, mockBookingService } = setupHoldModule({
+      authService: { isLoggedIn: true, currentUser: verifiedUser },
+      guestMe: {
+        id: 'usr-verified-3',
+        fullName: 'Phạm Minh Chính Chủ',
+        email: 'minh.verified@luxestay.vn',
+        phoneNumber: '+84912345678',
+        emailVerified: true,
+        phoneVerified: true,
+        capabilities: { canEditName: true, canViewBookings: true }
+      }
+    });
+    fixture.detectChanges();
+
+    expect(component.hasCompleteVerifiedProfile()).toBe(true);
+    expect(component.showGuestInputFields()).toBe(false);
+    expect(component.specialRequests()).toBe('Phòng tầng cao yên tĩnh');
+
+    component.confirmBooking();
+    expect(component.showPhoneOtpModal()).toBe(false);
+    expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
+    expect(mockBookingService.createHold).toHaveBeenCalledWith(
+      expect.objectContaining({
+        guestUserId: 'usr-verified-3',
+        guestName: 'Phạm Minh Chính Chủ',
+        guestEmail: 'minh.verified@luxestay.vn',
+        guestPhone: '+84912345678',
+        specialRequests: 'Phòng tầng cao yên tĩnh'
+      })
+    );
   });
 });
 
