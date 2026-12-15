@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>LuxeStay</title>
+  <defs>
+    <linearGradient id="f-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#145347"/>
+      <stop offset="100%" stop-color="#082721"/>
+    </linearGradient>
+    <linearGradient id="f-gold" x1="10" y1="6" x2="54" y2="58" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FCECC0"/>
+      <stop offset="55%" stop-color="#E6C274"/>
+      <stop offset="100%" stop-color="#C89A46"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed Heritage Emerald Badge with Luminous Gold Rim for Light & Dark Browser Tabs -->
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="url(#f-bg)" stroke="url(#f-gold)" stroke-width="3.2"/>
+
+  <!-- Simplified High-Contrast Grand Archway & Threshold (Wide Apex Moat for Star Clarity at 16px) -->
+  <path d="M15 51.5V33.5A17 17 0 0 1 21.8 19.9" stroke="url(#f-gold)" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M42.2 19.9A17 17 0 0 1 49 33.5V51.5" stroke="url(#f-gold)" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M12 52H52" stroke="url(#f-gold)" stroke-width="3.4" stroke-linecap="round"/>
+
+  <!-- Crisp Keystone North-Star Diamond at Arch Apex (Optical 16px Weight) -->
+  <path d="M32 8.5C33.2 13.3 34.7 14.8 39.5 16C34.7 17.2 33.2 18.7 32 23.5C30.8 18.7 29.3 17.2 24.5 16C29.3 14.8 30.8 13.3 32 8.5Z" fill="#FFF3C8"/>
+
+  <!-- Pixel-Aligned High-Contrast Optical "L" Monogram -->
+  <path d="M23.5 26.5H30.5V41H41.5V47H23.5V26.5Z" fill="#FFFDF8"/>
+</svg>
