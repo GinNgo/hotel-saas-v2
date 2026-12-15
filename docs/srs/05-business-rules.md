@@ -1,372 +1,152 @@
-# 📜 Business Rules & Chính sách nghiệp vụ
+# Quy tắc Nghiệp vụ & Chính sách Vận hành (Business Rules)
 
-> **Tài liệu:** SRS-05 | **Phiên bản:** 1.0 | **Ngày:** 2026-10-03
-> **Rubric mapping:** TC2.1 Mức 5 (business rules, ràng buộc nghiệp vụ)
-
----
-
-## Quyết định mới đã duyệt 2026-10-05
-
-Nguồn đối chiếu: [p0-decisions.md](../p0-decisions.md), D01–D10. Online chọn loại phòng và server phân phòng cụ thể khi hold; guest checkout qua token bảo mật; hold 15 phút; gói giờ đầu và giờ thêm làm tròn lên 60 phút; giờ đêm mặc định 12:00–12:00 ngày kế tiếp; buffer tối thiểu 30 phút (chi nhánh được tăng, không được giảm), vẫn xác nhận đã dọn; giờ đêm/buffer cấu hình theo chi nhánh. Demo xác nhận/cọc thủ công trước expiry; hủy cấu hình theo chi nhánh, snapshot chính sách và refund audit; AI cả online/nội bộ dùng search backend thật.
-
-Đã duyệt bổ sung D11–D13, D15–D25 trong p0-decisions.md: timezone Asia/Ho_Chi_Minh/VND, gói đầu 2 giờ, Standard demo 150.000đ/gói + 50.000đ/giờ thêm và 400.000đ/đêm; online cọc 30%, nội bộ không bắt buộc; hủy miễn phí trước ít nhất 2 giờ (Hourly)/24 giờ (Overnight), muộn phí 30% tổng booking, no-show xác nhận thủ công dùng phí snapshot. Quote 5 phút, lookup email hết hạn 7 ngày sau checkout; cọc đến muộn không tự khôi phục hold; refund do quản lý/admin duyệt; platform support cần doanh nghiệp cấp có hạn. Giá mẫu là tổng tiền khách trả, không tự thêm thuế/phí chưa cấu hình, VND rounding 1 đồng (midpoint còn mở).
-
-Các rule cũ dưới đây chưa được viết lại toàn bộ: BR-R02 một đêm chỉ áp dụng Overnight; BR-R06 30 phút không thay TTL hold 15 phút; POL-C01/phần payment và check-in cũ không ghi đè D01–D25 đã duyệt. D14 giới hạn thuê giờ đã được duyệt theo Phương án C (cấu hình riêng theo cơ sở 1–24 giờ, mặc định 12 giờ, vượt giới hạn từ chối với ERR_HOURLY_LIMIT_EXCEEDED, không tự chuyển sang đêm); biểu phụ thu, mốc no-show/token, quote/hold pin giá và rounding midpoint còn mở. Đồng bộ chi tiết ở P0 trước implement.
-
-## 1. Quy tắc đặt phòng (Reservation Rules)
-
-### BR-TURN01: Khoảng cách tối thiểu giữa hai lượt trên cùng phòng
-
-- Áp dụng cho thuê giờ, thuê đêm và chuyển giữa hai hình thức. Buffer mặc định/tối thiểu 30 phút, cơ sở chỉ được tăng.
-- Khi tìm phòng/xếp lịch: StartAt lượt sau >= EndAt lượt trước + buffer theo policy snapshot; transaction chống overlap phải bao gồm khoảng dọn này.
-- Khi check-in thực tế: phải đủ buffer sau checkout thực tế lượt trước và phòng đã được xác nhận dọn xong. Không tự clean theo timer.
-- Checkout 12:00 → check-in sớm nhất 12:30; 12:29 bị chặn, 12:30 vẫn bị chặn nếu chưa dọn; cấu hình 29 phút bị từ chối.
-- Nếu checkout thực tế trễ làm ảnh hưởng booking kế tiếp: báo xung đột cho lễ tân xử lý; không tự cho nhận, đổi phòng, đổi giờ hoặc thu phụ phí ngoài flow xác nhận.
-
-### BR-PRICE01: Lịch sử giá và ngày hiệu lực
-
-```
-Rule:    Mỗi giá Room Type áp dụng cho khoảng ngày [EffectiveFrom, EffectiveTo)
-         và được giữ thành phiên bản lịch sử; sửa giá tạo bản ghi mới.
-Rule:    Giá tìm kiếm cho mỗi đêm lấy từ phiên bản có hiệu lực vào ngày lưu trú đó.
-Rule:    Mỗi booking lưu snapshot giá từng đêm, tiền tệ, thuế/phí, giảm giá và tổng tiền.
-Rule:    Đổi giá sau khi booking xác nhận không làm đổi số tiền booking cũ.
-Rule:    Tạo booking phải kiểm tra lại giá và tồn phòng phía server; báo rõ thay đổi
-         và yêu cầu khách xác nhận lại nếu quote đã hết hạn/thay đổi.
-Rule:    Không cho khoảng ngày giá chồng lấn cho cùng RoomType; không xóa lịch sử
-         đã được booking tham chiếu.
-```
-
-**Open decision:** Thời hạn giữ giá (quote/hold TTL), timezone nghiệp vụ của tenant và cách xử lý khi giá đổi lúc guest đang checkout cần chốt trước khi triển khai.
-
-### BR-PRICE02: Thay đổi giá có kiểm toán
-
-```
-Mỗi thay đổi giá ghi người thực hiện, thời điểm UTC, giá cũ/mới, khoảng ngày hiệu lực
-và lý do tùy chọn. Giá tự động theo nhu cầu/AI không thuộc MVP; nếu bổ sung sau,
-chỉ áp dụng sau khi Owner duyệt và sinh phiên bản giá mới.
-```
-
-### BR-R01: Kiểm tra chồng lịch (Overlap Check)
-
-```
-Rule:    Một phòng KHÔNG thể có 2 booking active chồng ngày
-         Active = status IN (PendingPayment, Confirmed, CheckedIn)
-Logic:   new.CheckInDate < existing.CheckOutDate
-         AND new.CheckOutDate > existing.CheckInDate
-         → REJECT with "Phòng không khả dụng trong khoảng thời gian này"
-```
-
-### BR-R02: Thời gian đặt phòng tối thiểu
-
-```
-Rule:    CheckOutDate - CheckInDate ≥ 1 ngày (tối thiểu 1 đêm)
-         CheckOutDate > CheckInDate
-```
-
-### BR-R03: Đặt trước tối đa
-
-```
-Rule:    CheckInDate ≤ Today + 365 ngày (đặt trước tối đa 1 năm)
-         CheckInDate ≥ Today (không đặt ngày quá khứ)
-```
-
-### BR-R04: Số khách tối đa
-
-```
-Rule:    NumberOfGuests ≤ Room.RoomType.MaxOccupancy
-         NumberOfGuests ≥ 1
-```
-
-### BR-R05: Mã xác nhận
-
-```
-Rule:    ConfirmationCode = 6 ký tự uppercase alphanumeric
-         Auto-generate, unique trong toàn hệ thống
-         Format: [A-Z0-9]{6} (ví dụ: HK7B2M)
-```
-
-### BR-R06: Tự động hủy booking chưa thanh toán
-
-```
-Rule:    Booking có status PendingPayment quá 30 phút → auto cancel
-         Thực hiện bởi: BookingHoldCleanup BackgroundWorker
-         Interval: chạy mỗi 5 phút
-```
+> **Tài liệu:** `SRS-05` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ hoàn chỉnh bộ quyết định `D01-D25` và mã nguồn `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC2.1` Mức 5 (Đặc tả ràng buộc nghiệp vụ nhất quán, không mâu thuẫn nội tại)
 
 ---
 
-## 2. Chính sách hủy phòng (Cancellation Policy)
+## 0. Tóm tắt Bộ Quyết định Nghiệp vụ Nền tảng (`D01 - D25`)
 
-### POL-C01: Chính sách hủy mặc định (Property-level configurable)
+Toàn bộ quy tắc trong tài liệu này đã được hợp nhất theo bộ quyết định kiến trúc `D01 - D25` đang thực thi trong mã nguồn:
+- **Múi giờ & Tiền tệ (`D11`):** Lưu trữ thời gian chuẩn `UTC` trong PostgreSQL; tính ngày nhận/trả và ca trực theo múi giờ cơ sở `Asia/Ho_Chi_Minh`; đơn vị tiền tệ duy nhất là **`VND`** (làm tròn đến `1 đồng`, không tự cộng thuế/phí ngoài cấu hình).
+- **Kho tồn phòng hợp nhất & Phân phòng sớm (`D01 - D05`):** Thuê theo giờ (`Hourly`) và thuê qua đêm (`Overnight`) dùng chung một lịch phòng vật lý. Khi khách giữ chỗ trực tuyến, máy chủ khóa giao dịch và phân bổ phòng cụ thể ngay tại bước giữ chỗ.
+- **Thời lượng báo giá & Giữ chỗ (`D03, D18`):** Báo giá công khai (`Quote`) có hiệu lực **5 phút**; đơn giữ phòng trực tuyến (`PendingPayment`) có hiệu lực đúng **15 phút** (`900 giây`), quá hạn tự động thu hồi tồn phòng; tra cứu đơn qua token bảo mật hiệu lực đến `7 ngày` sau khi trả phòng.
+- **Giờ nhận/trả chuẩn & Đệm dọn phòng (`D06, D07, D14`):** Giờ nhận/trả qua đêm mặc định **`12:00 - 12:00`** ngày kế tiếp; gói thuê giờ đầu mặc định `2 giờ`, giờ lẻ làm tròn lên `60 phút`, trần thuê giờ mỗi chi nhánh từ `1 - 24 giờ` (mặc định `12 giờ`); khoảng đệm dọn phòng (`BufferMinutes`) tối thiểu **30 phút** (chi nhánh chỉ được cấu hình tăng, không được giảm dưới 30 phút).
+- **Đặt cọc, Đối soát & Hoàn tiền (`D15 - D23`):** Đơn đặt trực tuyến B2C yêu cầu cọc **`30%`** tổng tiền qua **VietQR + SePay Webhook** (cổng **VNPay** giới hạn trong phạm vi Sandbox kiểm thử kỹ thuật); đơn tạo nội bộ tại quầy không bắt buộc thu cọc trước; phê duyệt hoàn tiền (`D23`) chỉ thuộc thẩm quyền `Tenant Owner` hoặc `Property Manager` (nhân sự Kế toán/Thu ngân không được duyệt).
+- **Zero-Trust Quản trị Nền tảng (`D24`):** `Platform SuperAdmin` không được vượt qua bộ lọc `TenantId` / `PropertyId` trên dữ liệu vận hành khách sạn; mọi phiên hỗ trợ kỹ thuật phải có `SupportAccessGrant` có thời hạn do chủ doanh nghiệp cấp.
 
-| Thời điểm hủy | Phí hủy | Hoàn tiền |
-|---------------|---------|----------|
-| ≥ 48h trước check-in | 0% | Hoàn 100% |
-| 24h - 48h trước check-in | 50% giá phòng đêm đầu | Hoàn 50% đêm đầu |
-| < 24h trước check-in | 100% giá phòng đêm đầu | Hoàn các đêm còn lại |
-| Sau check-in (early checkout) | Không hoàn tiền đêm đã ở | Hoàn đêm chưa ở (tùy policy) |
-| No-show | 100% tổng tiền | Không hoàn |
+---
 
-### POL-C02: Quy trình hủy
+## 1. Quy tắc Đặt phòng, Tồn kho & Đệm Dọn phòng (`Reservation Rules`)
+
+### `BR-TURN01`: Khoảng đệm dọn phòng tối thiểu 30 phút giữa hai lượt khách
+- Áp dụng đồng nhất cho thuê theo giờ, thuê qua đêm và chuyển tiếp giữa hai hình thức trên cùng một phòng vật lý.
+- Ràng buộc cấu hình: `Property.BufferMinutes >= 30` (cấu hình `< 30` bị từ chối ngay tại tầng kiểm tra dữ liệu).
+- Ràng buộc xếp lịch: `StartAtUtc(lượt sau) >= EndAtUtc(lượt trước) + BufferMinutes`; khóa giao dịch chống trùng lịch bao gồm toàn bộ khoảng đệm này.
+- Ràng buộc nhận phòng thực tế: phòng chỉ được `Check-in` khi đã qua đủ `BufferMinutes` sau thời điểm trả phòng thực tế của lượt trước **và** trạng thái phòng đã được xác nhận `Clean` (hệ thống không tự động chuyển phòng sang `Clean` theo đồng hồ đếm ngược). Ví dụ: trả phòng lúc `12:00` thì `12:29` bị chặn; đến `12:30` vẫn bị chặn nếu phòng còn ở trạng thái `Dirty` hoặc `Cleaning`.
+
+### `BR-R01`: Chống đặt trùng phòng đồng thời (`Concurrency & Overlap Check`)
+```text
+Quy tắc: Một phòng vật lý không thể có hai đơn đang hiệu lực giao nhau về thời gian (kể cả khoảng đệm BufferMinutes).
+         Trạng thái hiệu lực = Status IN (PendingPayment, Confirmed, CheckedIn)
+Cơ chế:  Sử dụng khóa tư vấn mức giao dịch PostgreSQL (pg_advisory_xact_lock) theo khóa phòng/chi nhánh
+         trước khi kiểm tra giao thoa [StartAtUtc, EndAtUtc + BufferMinutes) và ghi bản ghi Reservation.
+```
+
+### `BR-R02`: Quy tắc thời lượng thuê theo Giờ (`Hourly`) và Qua đêm (`Overnight`)
+- **Thuê qua đêm (`Overnight`):** Tối thiểu `1 đêm` (`CheckOutDate > CheckInDate`), tính theo khung giờ chuẩn của chi nhánh (mặc định `12:00` ngày nhận đến `12:00` ngày trả).
+- **Thuê theo giờ (`Hourly`):** Tính gói giờ đầu (`FirstHours`, mặc định `2 giờ` với mức giá `FirstHoursPrice`), phần thời gian vượt quá gói đầu được làm tròn lên từng bước `60 phút` nhân với `AdditionalHourPrice`.
+- **Giới hạn trần thuê giờ (`D14`):** Mỗi chi nhánh cấu hình `MaxHourlyHours` trong khoảng `1..24` giờ (mặc định `12 giờ`). Nếu yêu cầu thuê giờ vượt quá `MaxHourlyHours`, hệ thống từ chối với mã lỗi `ERR_HOURLY_LIMIT_EXCEEDED` và không tự ý chuyển đổi sang đơn qua đêm.
+
+### `BR-R03` - `BR-R05`: Giới hạn thời gian đặt trước, sức chứa & mã đặt phòng
+- **`BR-R03`:** Ngày nhận phòng không nằm trong quá khứ và không vượt quá `365 ngày` kể từ ngày hiện tại.
+- **`BR-R04`:** `1 <= NumberOfGuests <= RoomType.MaxOccupancy`.
+- **`BR-R05`:** Mỗi đơn sinh mã xác nhận `ConfirmationCode` định dạng dễ đọc (ví dụ `RES-R6NF7V`); đơn đặt trực tuyến B2C được cấp thêm `LookupToken` ngẫu nhiên mật mã học phục vụ tra cứu đầy đủ, trong khi đơn Walk-in tại quầy chủ đích giữ `LookupToken = null` theo quyết định `D21` để tra cứu qua `?code=RES-...` không làm lộ `SmartLockPin`.
+
+### `BR-R06`: Tự động thu hồi đơn giữ phòng quá hạn 15 phút
+```text
+Quy tắc: Đơn đặt phòng trực tuyến ở trạng thái PendingPayment có thời hạn giữ chỗ đúng 15 phút (900 giây).
+         Nếu hết 15 phút chưa ghi nhận giao dịch thanh toán cọc hợp lệ:
+         -> Tiến trình nền ExpiredHoldSweepBackgroundService tự động hủy giữ chỗ và trả phòng về kho trống.
+         -> Khoản chuyển khoản đến muộn sau khi đơn đã hết hạn không tự động khôi phục giữ chỗ (chuyển sang quy trình đối soát/hoàn trả của thu ngân).
+```
+
+### `BR-PRICE01` & `BR-PRICE02`: Phiên bản lịch sử giá và bản chụp giá bất biến
+- Mỗi bản ghi `RoomTypeRate` có khoảng hiệu lực `[EffectiveFrom, EffectiveTo)` không chồng lấn trên cùng hạng phòng; mọi thao tác chỉnh sửa giá sinh bản ghi kiểm toán `RoomTypeRateAudit` lưu giá cũ, giá mới, người thực hiện và thời điểm `UTC`.
+- Khi tạo đơn đặt phòng, hệ thống chụp cứng bảng tính giá vào đơn; việc thay đổi bảng giá về sau không làm thay đổi tổng tiền của các đơn đã tạo.
+- Đề xuất giá từ AI (`AI Dynamic Pricing`) chỉ mang tính tham khảo; hệ thống không tự động sửa giá khi chưa có xác nhận của `Tenant Owner` hoặc `Property Manager`.
+
+---
+
+## 2. Chính sách Hủy phòng & Xử lý Không đến (`Cancellation & No-Show Policy`)
+
+### `POL-C01`: Khung phí hủy chuẩn cấu hình theo chi nhánh (`D16, D17`)
+
+| Hình thức / Thời điểm hủy so với giờ nhận phòng | Mức phí hủy áp dụng | Số tiền hoàn lại từ khoản đã thu |
+| :--- | :--- | :--- |
+| **Thuê theo giờ (`Hourly`):** Hủy trước `>= 2 giờ` | `0%` (Miễn phí) | Hoàn `100%` khoản đã thanh toán |
+| **Thuê qua đêm (`Overnight`):** Hủy trước `>= 24 giờ` | `0%` (Miễn phí) | Hoàn `100%` khoản đã thanh toán |
+| **Hủy muộn** (`< 2 giờ` với Hourly hoặc `< 24 giờ` với Overnight) | **`30%` tổng giá trị đơn** (tương ứng tiền cọc chuẩn) | Hoàn phần đã thu vượt quá `30%` (nếu có) |
+| **Không đến nhận phòng (`No-Show`)** | Xác nhận thủ công bởi Lễ tân/Quản lý; thu phí theo chính sách đã chụp trên đơn | Hoàn phần chênh lệch còn dư (nếu khách đã trả trước nhiều hơn phí No-Show) |
 
 ```mermaid
 flowchart TD
-    Cancel["Yêu cầu hủy"] --> WhoCancel{"Ai hủy?"}
-    WhoCancel -->|Guest| GuestCancel["Guest cancel qua portal"]
-    WhoCancel -->|Staff| StaffCancel["Staff cancel qua management"]
+    Req["Yêu cầu hủy đơn đặt phòng"] --> CalcWindow{"Kiểm tra mốc thời gian<br/>so với StartAtUtc & StayType"}
+    CalcWindow -->|"Đủ thời hạn miễn phí<br/>(>= 2h Hourly / >= 24h Overnight)"| FreeCancel["Phí hủy = 0 ₫<br/>Đủ điều kiện hoàn 100% tiền đã thu"]
+    CalcWindow -->|"Hủy muộn trong ngưỡng tính phí"| LateCancel["Phí hủy = 30% tổng đơn theo snapshot<br/>Tính số tiền hoàn chênh lệch (nếu có)"]
 
-    GuestCancel --> TimeCheck{"Thời điểm<br/>so với check-in?"}
-    StaffCancel --> TimeCheck
+    FreeCancel --> HasPaid{"Đơn đã có khoản thu<br/>Completed?"}
+    LateCancel --> HasPaid
 
-    TimeCheck -->|"≥ 48h"| Free["Hủy miễn phí<br/>Hoàn 100%"]
-    TimeCheck -->|"24-48h"| Partial["Tính phí 50% đêm đầu<br/>Hoàn phần còn lại"]
-    TimeCheck -->|"< 24h"| Full["Tính phí 100% đêm đầu<br/>Hoàn đêm còn lại"]
-
-    Free --> Process["Reservation → Cancelled<br/>Room → Available<br/>Tạo refund record"]
-    Partial --> Process
-    Full --> Process
-
-    Process --> Notify["📧 Email xác nhận hủy<br/>📱 Notification"]
-```
-
-### POL-C03: Chính sách tùy chỉnh (Owner configurable)
-
-```
-Property owner có thể cấu hình:
-- cancellation_free_hours: int (default 48)
-- cancellation_partial_hours: int (default 24)
-- cancellation_partial_percent: decimal (default 50%)
-- no_show_charge_percent: decimal (default 100%)
-- allow_guest_cancel: bool (default true)
+    HasPaid -->|Chưa thu tiền| CloseNow["Chuyển trạng thái Reservation -> Cancelled<br/>Giải phóng tồn phòng ngay"]
+    HasPaid -->|Có tiền cần hoàn| WaitD23["Tạo yêu cầu hoàn tiền chờ Owner / Manager<br/>phê duyệt theo quy tắc D23"]
 ```
 
 ---
 
-## 3. Chính sách thanh toán (Payment Policy)
+## 3. Chính sách Thanh toán, Ca Thu ngân & Hoàn tiền (`Payment & Cashier Rules`)
 
-### POL-P01: Phương thức thanh toán
+### `POL-P01`: Phân vai các phương thức thanh toán
 
-| Phương thức | Khi nào | Xử lý |
-|------------|---------|-------|
-| **VNPay** | Đặt phòng online | Redirect → VNPay sandbox → Callback |
-| **Cash** | Tại quầy lễ tân | Staff ghi nhận → Payment record |
-| **Bank Transfer** | Trước check-in | Khách chuyển → Staff xác nhận |
-| **Credit Card** | Tương lai (Phase sau) | Stripe / VNPay token |
+| Phương thức | Phạm vi sử dụng thực tế | Cơ chế ghi nhận & Đối soát |
+| :--- | :--- | :--- |
+| **VietQR + SePay Webhook** | **Luồng thanh toán trực tuyến B2C chính** (cọc `30%`) và chuyển khoản tại quầy / gói thuê bao SaaS | Sinh mã VietQR từ `PrintTemplateConfig` của từng chi nhánh; SePay gọi `POST /api/webhooks/sepay/{propertyId}` xác thực `SepayApiKey` hằng thời gian và tự động chuyển đơn sang `Confirmed`. |
+| **Tiền mặt (`Cash`) & Chuyển khoản quầy** | Đặt phòng nội bộ, Walk-in, tất toán phụ phí khi `Check-out` | Lễ tân/Thu ngân ghi nhận trực tiếp vào đơn và cộng dồn tự động vào ca thu ngân (`CashierShift`) đang mở. |
+| **VNPay (`Sandbox`)** | **Giới hạn trong môi trường Sandbox và kiểm thử kỹ thuật** | Ký số `HMAC-SHA512` và kiểm tra callback idempotent tại `GET /api/payments/vnpay/ipn`; không mở làm cổng thanh toán thương mại trực tiếp trên B2C. |
 
-### POL-P02: Quy tắc thanh toán
+### `POL-P02`: Quy tắc giao dịch tài chính, hóa đơn & hoàn tiền `D23`
+- **`BR-P01` (Chống ghi trùng):** Mọi giao dịch `Payment` kiểm tra khóa chống trùng (`IdempotencyKey` / mã tham chiếu giao dịch); webhook hoặc IPN gọi lặp không bao giờ cộng tiền hai lần.
+- **`BR-P02` (Tỷ lệ đặt cọc):** Đơn đặt trực tuyến B2C yêu cầu thanh toán cọc **`30%`** trong vòng **15 phút** giữ chỗ; đơn nội bộ/Walk-in cho phép tất toán toàn bộ trước khi hoàn tất `Check-out`.
+- **`BR-P03` (Phân tách thẩm quyền hoàn tiền `D23`):** Chỉ tài khoản có vai trò `Tenant Owner / Admin` hoặc `Property Manager` mới được phê duyệt hoàn tiền; nhân viên vai trò Kế toán/Thu ngân/Lễ tân bị chặn `403 Forbidden`. Thao tác duyệt hoàn tiền sử dụng khóa giao dịch chống chi hoàn tiền kép khi có nhiều yêu cầu đồng thời.
+- **`BR-P04` (Hóa đơn PDF gắn mã QR):** Hóa đơn phát hành lưu đơn vị `VND`, điền sẵn `PropertyTaxCode` từ `PrintTemplateConfig.TaxNumber` ngay khi `Check-out` hoặc phát hành hóa đơn (kèm fallback khi kết xuất PDF cho hóa đơn cũ), nhúng mã QR tra cứu từ `LookupToken` cho đơn B2C hoặc đường dẫn QR dự phòng `?code=RES-...` khi `LookupToken` là `null` ở đơn Walk-in (bảo toàn quy tắc `D21` không lộ `SmartLockPin`), và hỗ trợ gửi tệp PDF qua `GmailSmtpEmailService`.
 
-```
-BR-P01: Mỗi payment có IdempotencyKey unique → tránh duplicate charge
-BR-P02: VNPay callback timeout = 15 phút
-BR-P03: Booking online bắt buộc thanh toán 100% trước
-BR-P04: Booking walk-in cho phép thanh toán khi check-out
-BR-P05: Refund chỉ Manager/Owner approve được
-BR-P06: Currency mặc định: VND (đ)
-BR-P07: Giá phòng đã bao gồm thuế VAT (hiển thị riêng trên invoice)
-```
-
-### POL-P03: Chính sách hoàn tiền (Refund Policy)
-
-```mermaid
-flowchart TD
-    Req["Yêu cầu hoàn tiền"] --> Check{"Lý do?"}
-    Check -->|Hủy booking| CancelRefund["Áp dụng Cancellation Policy<br/>(POL-C01)"]
-    Check -->|Lỗi hệ thống| SystemRefund["Hoàn 100%<br/>Ưu tiên xử lý"]
-    Check -->|Khiếu nại| ComplaintRefund["Manager review<br/>→ Quyết định case-by-case"]
-
-    CancelRefund --> Approve{"Manager approve?"}
-    SystemRefund --> AutoApprove["Auto approve"]
-    ComplaintRefund --> Approve
-
-    Approve -->|Có| Process["Tạo Refund record<br/>Payment → Refunded"]
-    Approve -->|Không| Deny["Từ chối + Ghi lý do"]
-    AutoApprove --> Process
-
-    Process --> Method{"Phương thức<br/>gốc?"}
-    Method -->|VNPay| VNPayRefund["VNPay refund API"]
-    Method -->|Cash| CashRefund["Hoàn tiền mặt tại quầy"]
-    Method -->|Transfer| TransferRefund["Chuyển khoản hoàn"]
-
-    VNPayRefund --> Done["📧 Email xác nhận hoàn tiền"]
-    CashRefund --> Done
-    TransferRefund --> Done
-```
+### `BR-SHIFT01`: Quy tắc quản lý Ca thu ngân (`CashierShift`)
+- Mỗi thu ngân tại một chi nhánh chỉ mở tối đa `1` ca ở trạng thái `Open` tại một thời điểm, khai báo rõ quỹ tiền mặt đầu ca (`OpeningFloatVnd`).
+- Khi đóng ca, hệ thống đối chiếu `ExpectedCashVnd = OpeningFloatVnd + CashRevenueVnd - CashRefundPayoutVnd` với số tiền kiểm đếm thực tế `ActualCountedCashVnd` để tính và lưu cố định chênh lệch `VarianceVnd`.
 
 ---
 
-## 4. Chính sách check-in / check-out
+## 4. Chính sách Nhận/Trả phòng & Phụ thu (`Check-in / Check-out & Surcharges`)
 
-### POL-IO01: Giờ check-in / check-out mặc định
-
-```
-Check-in time:  12:00 (configurable per property)
-Check-out time: 12:00 (configurable per property)
-Early check-in: Tùy thuộc phòng trống, không tính phí thêm
-Late check-out: Sau 12:00 → tính phí:
-  - 12:00 - 15:00: +30% giá phòng 1 đêm
-  - 15:00 - 18:00: +50% giá phòng 1 đêm
-  - Sau 18:00: +100% (tính thêm 1 đêm)
-```
-
-### POL-IO02: Quy trình check-in
-
-```
-1. Khách đến quầy → Lễ tân tìm booking (tên/SĐT/mã)
-2. Xác minh CCCD/Passport (ghi nhận số giấy tờ)
-3. Xác nhận thanh toán deposit (nếu chưa thanh toán)
-4. Click Check-in → Reservation → CheckedIn, Room → Occupied
-5. Phát key card / chìa khóa
-6. Hướng dẫn khách (wifi, tiện ích, quy định)
-Target: ≤ 2 phút toàn bộ flow trên hệ thống
-```
-
-### POL-IO03: Quy trình check-out
-
-```
-1. Khách thông báo check-out
-2. Lễ tân kiểm tra Folio (room charge + minibar + extras)
-3. Thu thanh toán còn lại (nếu có balance > 0)
-4. Click Check-out → Reservation → CheckedOut, Room → Dirty
-5. Auto tạo HousekeepingTask cho phòng
-6. Xuất Invoice (PDF hoặc email)
-```
+### `POL-IO01`: Khung giờ tiêu chuẩn & Chính sách phụ thu chi nhánh
+- Giờ nhận phòng tiêu chuẩn mặc định: **`12:00`**; giờ trả phòng tiêu chuẩn mặc định: **`12:00`** ngày kế tiếp (cấu hình riêng được trên từng `Property`).
+- Mỗi chi nhánh thiết lập bảng phụ thu nhận phòng sớm / trả phòng muộn thông qua thực thể `PropertySurchargePolicy` (hỗ trợ tính theo tỷ lệ `%` giá đêm hoặc số tiền cố định `FlatAmount` theo từng khung giờ như `12:00 - 15:00`, `15:00 - 18:00`, sau `18:00`).
 
 ---
 
-## 5. Chính sách trẻ em & giường phụ
+## 5. Chính sách Gói Thuê bao SaaS (`Subscription Tiers`)
 
-### POL-KID01
-
-```
-- Trẻ em < 6 tuổi: MIỄN PHÍ (nằm chung giường bố mẹ)
-- Trẻ em 6-12 tuổi: +30% giá phòng (nếu cần giường phụ)
-- Trẻ em > 12 tuổi: Tính như người lớn
-- Giường phụ: tùy property cấu hình (ví dụ +200,000 VND/đêm)
-- Configurable per property: childFreeAge, childDiscountAge,
-  childDiscountPercent, extraBedPrice
-```
+### `POL-SUB01`: Kiểm soát hạn ngạch theo Gói thuê bao
+- Mỗi doanh nghiệp (`Tenant`) gắn với một gói thuê bao (`SubscriptionPlan`: `Starter` / `Basic`, `Pro`, `Enterprise`) quy định rõ giới hạn `MaxProperties`, `MaxRooms` và `MaxStaff`.
+- Khi doanh nghiệp tạo thêm chi nhánh, phòng hoặc nhân sự vượt hạn ngạch gói hiện hành, Backend chặn thao tác với mã lỗi `ERR_QUOTA_EXCEEDED`.
+- Khi doanh nghiệp thanh toán nâng cấp gói (qua đối soát hoặc xác nhận thanh toán cấp Platform `POST /api/platform/subscriptions/payments/{id}/confirm`), hạn ngạch mới được mở khóa ngay lập tức.
 
 ---
 
-## 6. Chính sách vật nuôi (Pet Policy)
+## 6. Quy tắc Phân quyền RBAC, Buồng phòng, SmartLock, AI & Bảo mật
 
-### POL-PET01
+### `BR-AUTH01` & `BR-AUTH02`: Bitmask RBAC 3 tầng & Zero-Trust `D24`
+- Danh mục phân quyền gồm **`19` `PermissionFunction`** kết hợp **`7` cờ bit `PermissionAction`**: `Read = 1`, `Create = 2`, `Update = 4`, `Delete = 8`, `Approve = 16`, `Export = 32`, `Manage = 64`.
+- Quyền hạn được thẩm định trực tiếp trên cơ sở dữ liệu theo từng request (`(grantedMask & requiredMask) == requiredMask`) kết hợp phạm vi `TenantId` và `PropertyId` từ `TenantPropertyContextMiddleware`.
+- **`BR-ROLE06` (Zero-Trust `D24` - Đã hiện thực và kiểm chứng E2E):** Tài khoản `SuperAdmin` hoàn toàn không có quyền bypass bộ lọc `TenantId` / `PropertyId` trên dữ liệu vận hành khách sạn. Mọi truy cập hỗ trợ kỹ thuật vào dữ liệu doanh nghiệp bắt buộc phải có bản ghi `SupportAccessGrant` chưa hết hạn (tối đa `8 giờ`), chưa bị thu hồi, người nhận nằm trong danh sách cho phép và mọi thao tác đều ghi vào `SupportAuditLog`.
 
-```
-- Mặc định: KHÔNG cho phép vật nuôi
-- Nếu property cho phép: cấu hình petPolicy field
-  + Phí vật nuôi / đêm (configurable)
-  + Loại vật nuôi cho phép (chó, mèo...)
-  + Giới hạn cân nặng (ví dụ: < 10kg)
-```
+### `BR-HK01`: Quy tắc điều phối Buồng phòng
+- Hoàn tất `Check-out` tự động chuyển phòng sang `Dirty` và khởi tạo `HousekeepingTask` (`Status = Pending`, `Priority = Normal`).
+- Máy trạng thái phòng tuân thủ các chuyển đổi hợp lệ giữa `Clean`, `Dirty`, `Cleaning`, `Occupied` và `OutOfService` (bao gồm chiều khôi phục `OutOfService -> Clean` sau bảo trì).
 
----
+### `BR-LOCK01`: Quy tắc Khóa phòng Thông minh Mô phỏng (`SmartLock`)
+- Chức năng khóa thông minh vận hành trong phạm vi **mô phỏng phần mềm** (`SmartLockDevice` với `Provider = MockVirtual`), mỗi phòng gắn tối đa một thiết bị hoạt động (`UNIQUE(PropertyId, RoomId)`).
+- Mọi sự kiện cấp mới, cấp lại, thu hồi mã PIN hoặc kiểm tra kết nối đều ghi vào `SmartLockAccessLog` với trường `MaskedPin` đã che (`******`); tuyệt đối không lưu mã PIN dạng rõ trong bảng nhật ký hay xuất ra giao diện danh sách.
 
-## 7. Chính sách subscription (SaaS Tier)
+### `BR-AI01`: Quy tắc Trợ lý AI (`gemini-3.5-flash-lite`)
+- Mọi lệnh gọi AI qua `GeminiAiClient` đều ghi nhật ký `AiUsageLog` (`ModelUsed = "gemini-3.5-flash-lite"` hoặc `"rule-fallback"`, số token vào/ra, thời gian xử lý).
+- Kết quả tìm kiếm phòng và báo giá của AI luôn lấy từ truy vấn dữ liệu thật của Backend; khi Gemini lỗi hoặc quá hạn thời gian chờ, hệ thống tự động chuyển về `rule-fallback`.
 
-### POL-SUB01: Feature Gating theo Subscription Tier
-
-| Feature | Basic (Free) | Pro | Enterprise |
-|---------|:----:|:---:|:----------:|
-| Số phòng tối đa | 15 | 50 | Unlimited |
-| Quản lý booking | ✅ | ✅ | ✅ |
-| Check-in / Check-out | ✅ | ✅ | ✅ |
-| Housekeeping cơ bản | ✅ | ✅ | ✅ |
-| RBAC tùy chỉnh (custom roles) | ❌ | ✅ | ✅ |
-| VNPay integration | ❌ | ✅ | ✅ |
-| Folio management | ❌ | ✅ | ✅ |
-| Realtime (SignalR) | ❌ | ✅ | ✅ |
-| Revenue Reports | ❌ | ✅ | ✅ |
-| AI Concierge | ❌ | ❌ | ✅ |
-| AI Dynamic Pricing | ❌ | ❌ | ✅ |
-| Multi-branch | ❌ | ❌ | ✅ |
-| Số staff accounts | 2 | 10 | Unlimited |
-| API access | ❌ | ❌ | ✅ |
-| Priority support | ❌ | ❌ | ✅ |
-
-### POL-SUB02: Quy tắc nâng/hạ gói
-
-```
-BR-SUB01: Nâng gói → hiệu lực ngay, tính prorated
-BR-SUB02: Hạ gói → hiệu lực cuối chu kỳ billing
-BR-SUB03: Hạ gói khi đang vượt giới hạn (ví dụ 20 phòng → Basic max 15)
-           → Cảnh báo + yêu cầu giảm phòng active trước
-BR-SUB04: Trial period: 14 ngày Pro miễn phí cho property mới
-BR-SUB05: Suspend sau 30 ngày quá hạn thanh toán
-```
+### `BR-SEC01`: Quy tắc Bảo mật Dữ liệu & Phiên Đăng nhập
+- Mật khẩu băm bằng `BCrypt`; đăng nhập sai `5` lần liên tiếp khóa tài khoản `15 phút` (`FailedLoginCount`, `LockoutEndUtc`).
+- `RefreshToken` xoay vòng mỗi lần cấp mới (thu hồi token cũ ngay khi dùng); phía trình duyệt quản lý lưu trữ token qua `TokenStorageService` theo lựa chọn `rememberMe`.
+- Dữ liệu định danh nhạy cảm như số CCCD/Hộ chiếu được che hiển thị dạng `********1234`; nhật ký ứng dụng (Loki) và kho Git (`gitleaks`) tuân thủ nguyên tắc `0` lộ lọt mật khẩu, API Key, mã OTP hay `LookupToken`.
 
 ---
 
-## 8. Quy tắc RBAC (Authorization Rules)
-
-### BR-AUTH01: Permission Check Flow
-
-```
-1. JWT token → extract claims (userId, tenantId, permissions[])
-2. Permission claim format: "FUNCTION_CODE:ACTION_MASK"
-   Ví dụ: "RESERVATION:7" = Read(1) + Create(2) + Update(4) = 7
-3. Authorization check: (userMask & requiredMask) == requiredMask
-4. Tenant scope: mọi query tự động filter by tenantId (Global Query Filter)
-```
-
-### BR-AUTH02: Quy tắc Role
-
-```
-BR-ROLE01: Owner LUÔN có full permissions (không thể thu hồi)
-BR-ROLE02: Mỗi Tenant phải có ít nhất 1 Owner cấp doanh nghiệp; mỗi Property có thể có một hoặc nhiều Property Manager
-BR-ROLE03: Không thể xóa role đang được gán cho staff
-BR-ROLE04: System roles (Owner, default roles) không thể xóa
-BR-ROLE05: Custom role chỉ visible trong tenant tạo ra nó
-BR-ROLE06: SuperAdmin KHÔNG bypass tenant/property filter trên dữ liệu vận hành (D24 Zero-Trust). Chỉ được truy cập khi có SupportAccessGrant hợp lệ do Tenant Owner cấp; người nhận thuộc Support Recipient Allowlist và hành động thuộc Support Action Allowlist. Thiết kế bãi bỏ bypass trong P1A, loại bỏ code bypass trong P1B.
-```
-
----
-
-## 9. Quy tắc Housekeeping
-
-### BR-HK01
-
-```
-BR-HK01: Check-out → auto tạo HousekeepingTask (Priority: Normal)
-BR-HK02: Phòng OutOfService → không tạo task, không available cho booking
-BR-HK03: Task Completed → Room status auto → Clean
-BR-HK04: Housekeeper chỉ thấy tasks của property mình
-BR-HK05: Manager có thể reassign task
-BR-HK06: Housekeeper có thể self-claim task unassigned
-```
-
----
-
-## 10. Quy tắc AI
-
-### BR-AI01
-
-```
-BR-AI01: Mọi AI call PHẢI log vào AiUsageLog table
-BR-AI02: AI fail → hệ thống vẫn hoạt động (graceful degradation)
-BR-AI03: AI response PHẢI có disclaimer "Kết quả từ AI, cần kiểm tra"
-BR-AI04: Dynamic Pricing → chỉ GỢI Ý, Owner/Manager phải approve
-BR-AI05: Chatbot không được tiết lộ thông tin khách khác
-BR-AI06: Rate limit AI calls: 10 calls/phút/tenant (Basic), 50 (Pro), 200 (Enterprise)
-```
-
----
-
-## 11. Quy tắc bảo mật dữ liệu
-
-### BR-SEC01
-
-```
-BR-SEC01: Password hash bằng bcrypt, ≥ 10 rounds
-BR-SEC02: Refresh token rotate mỗi lần sử dụng (old token invalidate)
-BR-SEC03: 5 lần login sai → lock 15 phút
-BR-SEC04: Sensitive data (CCCD, passport) encrypt at rest
-BR-SEC05: Audit log cho mọi thao tác CUD (Create, Update, Delete)
-BR-SEC06: Không log raw password, token, hoặc PII trong application logs
-BR-SEC07: Session timeout: 30 phút không hoạt động → yêu cầu re-authenticate
-```
-
----
-
-*Tài liệu này chứa 60+ business rules và 11 chính sách, phục vụ TC2.1 (business rules, ràng buộc nghiệp vụ).*
+*Tài liệu này quy định hệ thống quy tắc nghiệp vụ thống nhất xuyên suốt dự án, phục vụ Tiêu chí Rubric `TC2.1` Mức 5.*

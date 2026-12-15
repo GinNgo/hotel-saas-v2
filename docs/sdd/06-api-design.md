@@ -1,17 +1,16 @@
 # 🌐 API Design & Endpoint Catalog
 
-> **Tài liệu:** SDD-06 | **Phiên bản:** 2.1 (Week 9 Baseline Sync) | **Cập nhật:** 2026-12-05
-> **Git Baseline:** `develop @ f3ecf12` (ASP.NET Core / .NET 10 WebApi)
+> **Tài liệu:** SDD-06 | **Phiên bản:** 2.2 (Week 10 Baseline Sync) | **Cập nhật:** 2026-12-16
+> **Git Baseline:** `origin/main @ d88ed2b` (`origin/develop @ 64213c3` — ASP.NET Core / .NET 10 WebApi)
 > **Trạng thái kiểm kê thực tế (`backend/src/HotelSaas.WebApi/Controllers/*.cs`):**
-> - **Đã triển khai (`[Implemented]`):** **32** file controller (**31** concrete API controllers + **1** abstract `BaseApiController.cs`), **204** HTTP action methods, **213** `[Http*]` route bindings (9 actions có alias route/HTTP verb), **4** minimal endpoints (`/health`, `/health/live`, `/health/ready`, `/metrics`), và **1** SignalR Hub (`/hubs/notifications`).
-> - **Dự kiến Tuần 9 Bước 1 (`[Planned - W9 Step 1]`):** **+2** concrete controllers (`CashierShiftsController`, `SmartLocksController`) + nâng cấp `GuestsController` nối bảng `GuestProfile` DB → tổng dự kiến **33** concrete controllers (**34** file).
+> - **Đã triển khai đầy đủ (`[Implemented]`):** **34** file controller (**33** concrete API controllers + **1** abstract `BaseApiController.cs`), **215** HTTP action methods, **225** `[Http*]` route bindings (10 actions có alias route/HTTP verb), **4** minimal endpoints (`/health`, `/health/live`, `/health/ready`, `/metrics`), và **1** SignalR Hub (`/hubs/notifications`).
 > **Rubric mapping:** TC2.1 (thiết kế giải pháp)
 
 ---
 
 ## 1. API Convention
 
-| Quy tắc | Chi tiết thực tế (`develop @ f3ecf12`) |
+| Quy tắc | Chi tiết thực tế (`origin/main @ d88ed2b`) |
 |---|---|
 | Base URL | `/api/` *(lưu ý: bản nháp v1.0 từng ghi `/api/v1/`, mã nguồn thực tế map trực tiếp `/api/`)* |
 | URL format | `kebab-case` (ví dụ: `/api/room-types`, `/api/auth/switch-context`, `/api/audit-logs`) |
@@ -29,12 +28,12 @@
 
 ---
 
-## 2. Tổng Hợp 32 File Controllers (`[Implemented]`) + 2 Controllers (`[Planned - W9 Step 1]`)
+## 2. Tổng Hợp Đầy Đủ 34 File Controllers (33 Concrete + 1 Abstract Base — 100% `[Implemented]`)
 
 | # | Controller File | Base Route | `[Http*]` Routes | Actions | Trạng thái |
 |:---:|---|---|:---:|:---:|---|
 | — | `BaseApiController.cs` | `api/[controller]` *(abstract)* | 0 | 0 | `[Implemented]` |
-| 1 | `AuthController.cs` | `/api/auth` | 19 | 19 | `[Implemented]` |
+| 1 | `AuthController.cs` | `/api/auth` | 21 | 21 | `[Implemented]` |
 | 2 | `TenantsController.cs` | `/api/tenants` | 5 | 5 | `[Implemented]` |
 | 3 | `PropertiesController.cs` | `/api/properties` | 5 | 5 | `[Implemented]` |
 | 4 | `RoomTypesController.cs` | `/api/room-types` | 8 | 8 | `[Implemented]` |
@@ -46,7 +45,7 @@
 | 10 | `InvoicesController.cs` | `/api/invoices` | 5 | 5 | `[Implemented]` |
 | 11 | `PrintDocumentsController.cs` | `/api/print` | 5 | 5 | `[Implemented]` |
 | 12 | `HousekeepingController.cs` | `/api/housekeeping` | 7 | 7 | `[Implemented]` |
-| 13 | `GuestsController.cs` | `/api/guests` | 3 | 3 | `[Implemented]` |
+| 13 | `GuestsController.cs` | `/api/guests` | 4 | 3 | `[Implemented]` |
 | 14 | `GuestPortalController.cs` | `/api/guest` | 10 | 10 | `[Implemented]` |
 | 15 | `PromotionsController.cs` | `/api/promotions` | 4 | 4 | `[Implemented]` |
 | 16 | `ReviewsController.cs` | `/api/reviews` | 3 | 3 | `[Implemented]` |
@@ -59,19 +58,19 @@
 | 23 | `LocationsController.cs` | `/api/locations` | 5 | 5 | `[Implemented]` |
 | 24 | `PublicController.cs` | `/api/public` | 19 | 18 | `[Implemented]` |
 | 25 | `PlatformOverviewController.cs` | `/api` | 4 | 4 | `[Implemented]` |
-| 26 | `PlatformTenantsController.cs` | `/api/platform` | 5 | 5 | `[Implemented]` |
+| 26 | `PlatformTenantsController.cs` | `/api/platform` | 6 | 6 | `[Implemented]` |
 | 27 | `PlatformUsersController.cs` | `/api/platform/users` | 4 | 4 | `[Implemented]` |
 | 28 | `PlatformObservabilityController.cs` | `/api/platform/observability` | 3 | 3 | `[Implemented]` |
 | 29 | `AdminBannersController.cs` | `/api/admin/banners` *(+ `/api/banners/active`)* | 5 | 5 | `[Implemented]` |
 | 30 | `AdminContractsController.cs` | `/api/admin/contracts` | 4 | 4 | `[Implemented]` |
 | 31 | `AdminPlansController.cs` | `/api/admin/plans` | 5 | 5 | `[Implemented]` |
-| **Tổng đã triển khai** | **32 files (31 concrete + 1 base)** | — | **213** | **204** | **`[Implemented]`** |
-| 32 | `CashierShiftsController.cs` | `/api/cashier-shifts` | TBD (4) | TBD (4) | `[Planned - W9 Step 1]` |
-| 33 | `SmartLocksController.cs` | `/api/smart-locks` | TBD (4) | TBD (4) | `[Planned - W9 Step 1]` |
+| 32 | `CashierShiftsController.cs` | `/api/cashier-shifts` | 4 | 4 | `[Implemented]` |
+| 33 | `SmartLocksController.cs` | `/api/smart-locks` | 4 | 4 | `[Implemented]` |
+| **Tổng đã triển khai** | **34 files (33 concrete + 1 base)** | — | **225** | **215** | **`[Implemented]`** |
 
 ---
 
-## 3. Endpoint Catalog Chi Tiết (31 Concrete Controllers Đã Triển Khai)
+## 3. Endpoint Catalog Chi Tiết (33 Concrete Controllers Đã Triển Khai)
 
 ### 3.1. Authentication & Context — `AuthController` (`/api/auth`)
 
@@ -81,16 +80,18 @@
 | POST / GET | `/api/auth/confirm-email` | AllowAnonymous | Xác nhận email qua token (2 action riêng cho POST & GET) |
 | POST | `/api/auth/resend-confirmation` | AllowAnonymous | Gửi lại email xác nhận tài khoản |
 | POST | `/api/auth/partner-register` | AllowAnonymous | Đăng ký đối tác khách sạn (tạo `Tenant` + `Property` + Owner) |
-| POST | `/api/auth/login` | Public | Đăng nhập mật khẩu (tích hợp khóa brute-force `BR-SEC03`: `FailedLoginCount` / `LockoutEndUtc`) |
-| POST | `/api/auth/google-login` | AllowAnonymous | Đăng nhập bằng Google Identity Services (GIS) token đã xác thực |
+| POST | `/api/auth/login` | Public | Đăng nhập Gói A hợp nhất 1 ô `identifier` (Email / Username / SĐT chuẩn hóa E.164), hỗ trợ `rememberMe` TTL & khóa brute-force `BR-SEC03` (`FailedLoginCount` / `LockoutEndUtc`) |
+| POST | `/api/auth/google-login` | AllowAnonymous | Đăng nhập bằng Google Identity Services (GIS) ID Token, xử lý an toàn xung đột đồng thời `23505` |
 | POST | `/api/auth/social-login` | AllowAnonymous | Endpoint kế thừa **đã vô hiệu hóa vĩnh viễn** (`503 SOCIAL_LOGIN_DISABLED`) |
-| POST | `/api/auth/verify-phone-firebase` | AllowAnonymous | Xác thực / liên kết số điện thoại qua Firebase Phone OTP |
+| POST | `/api/auth/verify-phone-firebase` | AllowAnonymous | Xác thực / liên kết số điện thoại qua Firebase Phone OTP (Admin SDK + dự phòng chữ ký RS256 JWKS) |
 | POST | `/api/auth/refresh-token` | Public | Làm mới JWT Access Token bằng Refresh Token rotation |
 | POST | `/api/auth/revoke-token` | Authenticated | Thu hồi Refresh Token hiện tại (đăng xuất) |
 | POST | `/api/auth/switch-context` | Authenticated | Đổi ngữ cảnh chi nhánh (`PropertyId`) → cấp JWT mới kèm bitmask quyền |
 | GET | `/api/auth/me/memberships` | Authenticated | Danh sách doanh nghiệp / chi nhánh người dùng được phép truy cập |
-| POST | `/api/auth/forgot-password` | AllowAnonymous | Gửi yêu cầu đặt lại mật khẩu |
-| POST | `/api/auth/reset-password` | AllowAnonymous | Đặt lại mật khẩu bằng mã khôi phục |
+| PATCH | `/api/auth/me/display-name` | Authenticated | Cập nhật tên hiển thị của người dùng hiện tại (`>= 2` ký tự, Gói A Auth) |
+| POST | `/api/auth/forgot-password` | AllowAnonymous | Gửi yêu cầu đặt lại mật khẩu qua Email |
+| POST | `/api/auth/reset-password` | AllowAnonymous | Đặt lại mật khẩu bằng mã khôi phục Email |
+| POST | `/api/auth/reset-password-phone` | AllowAnonymous | Đặt lại mật khẩu qua xác thực Firebase SMS OTP (`ResetPasswordByPhoneCommand`) |
 | POST | `/api/auth/change-password` | Authenticated | Đổi mật khẩu tài khoản đang đăng nhập |
 | GET | `/api/auth/social-accounts` | Authenticated | Xem danh sách tài khoản OAuth đã liên kết |
 | POST | `/api/auth/social-accounts/link` | Authenticated | Liên kết thêm nhà cung cấp đăng nhập |
@@ -230,7 +231,7 @@
 |---|---|---|---|
 | GET | `/api/guests` | `GUESTS:Read` (1) | Danh bạ khách hàng chuỗi/chi nhánh (hỗ trợ cả khách thiếu SĐT) |
 | GET | `/api/guests/history` | `GUESTS:Read` (1) | Lịch sử lưu trú của khách |
-| PUT | `/api/guests/notes` | `GUESTS:Update` (4) | Cập nhật ghi chú / cờ VIP / Blacklist *(Tuần 9 Bước 1 nâng cấp lưu xuống bảng `GuestProfile`)* |
+| PUT | `/api/guests/notes` *(alias `PUT /api/guests/profile`)* | `GUESTS:Update` (4) | Upsert hồ sơ khách hàng vào bảng `GuestProfile` (CCCD/Passport, `IdType`, `Nationality`, `DateOfBirth`, ghi chú, cờ `IsVip`, `IsBlacklisted`) |
 
 ### 3.14. Guest Portal (B2C Self-Service) — `GuestPortalController` (`/api/guest`)
 
@@ -267,23 +268,23 @@
 |---|---|---|---|
 | GET | `/api/reports/group-analytics` | `REPORTS:Read` | Phân tích tổng hợp đa chi nhánh (Owner HQ) |
 | GET | `/api/reports/revenue-summary` | `REPORTS:Read` | Doanh thu thuần tổng hợp bằng SQL `GroupBy` |
-| GET | `/api/reports/ai-summary` | `REPORTS:Read` | Tóm tắt nhận định doanh thu bằng AI (Gemini 2.5 Flash / `rule-fallback`) |
+| GET | `/api/reports/ai-summary` | `REPORTS:Read` | Tóm tắt nhận định doanh thu bằng AI (`gemini-3.5-flash-lite` / `rule-fallback`) |
 | GET | `/api/reports/pms-kpi` | `REPORTS:Read` | Chỉ số KPI PMS (Occupancy, ADR, RevPAR, ...) |
 | GET | `/api/reports/room-types` | `REPORTS:Read` | Doanh thu & công suất theo hạng phòng |
 | GET | `/api/reports/export-csv` | `REPORTS:Read` | Xuất báo cáo CSV |
 | GET | `/api/reports/export-excel` | `REPORTS:Read` | Xuất báo cáo Excel |
 | GET | `/api/reports/export-pdf` | `REPORTS:Read` | Xuất báo cáo PDF |
-| GET | `/api/reports/reservations/{reservationId:guid}/invoice.pdf` | `REPORTS:Read` | Xuất file PDF hóa đơn kèm mã QR (`QRCoder`) |
+| GET | `/api/reports/reservations/{reservationId:guid}/invoice.pdf` | `REPORTS:Read` | Xuất file PDF hóa đơn kèm mã QR (`QRCoder` từ `LookupToken` hoặc fallback `?code=RES-...` & `TaxNumber` cho đơn Walk-in) |
 
-### 3.17. AI Features (Gemini 2.5 Flash) — `AiController` (`/api/ai`)
+### 3.17. AI Features (`gemini-3.5-flash-lite`) — `AiController` (`/api/ai`)
 
 | Method | Endpoint | Auth / Permission | Mô tả |
 |---|---|---|---|
-| POST | `/api/ai/concierge` | AllowAnonymous | Trợ lý AI tư vấn khách sạn / đặt phòng (3-Stage Grounding) |
+| POST | `/api/ai/concierge` | AllowAnonymous | Trợ lý AI tư vấn khách sạn / đặt phòng (3-Stage Grounding trên dữ liệu DB thật) |
 | GET | `/api/ai/usage-status` | Authenticated | Hạn mức & trạng thái sử dụng AI |
 | GET | `/api/ai/dynamic-pricing/recommendations` | `AI_FEATURES:Read` | Lấy đề xuất giá động theo công suất & nhu cầu |
-| POST | `/api/ai/dynamic-pricing/apply` | `AI_FEATURES:Update` | Áp dụng đề xuất giá động (ghi `RoomTypeRateAudit`) |
-| POST | `/api/ai/smart-search` | AllowAnonymous | Tìm kiếm thông minh ngôn ngữ tự nhiên (`gemini-2.5-flash` hoặc `rule-fallback`) |
+| POST | `/api/ai/dynamic-pricing/apply` | `AI_FEATURES:Update` | Áp dụng đề xuất giá động sau khi quản lý xác nhận (ghi `RoomTypeRateAudit`) |
+| POST | `/api/ai/smart-search` | AllowAnonymous | Tìm kiếm thông minh ngôn ngữ tự nhiên (`gemini-3.5-flash-lite` hoặc `rule-fallback`) |
 | POST | `/api/ai/chat` | AllowAnonymous | Chat AI ngữ cảnh bản đồ & phòng trống |
 
 ### 3.18. Notifications — `NotificationsController` (`/api/notifications`)
@@ -335,7 +336,7 @@
 
 | Method | Endpoint | Auth / Permission | Mô tả |
 |---|---|---|---|
-| GET | `/api/locations/provinces` | AllowAnonymous | Danh mục 34 tỉnh/thành phố chuẩn 2 cấp |
+| GET | `/api/locations/provinces` | AllowAnonymous | Danh mục 34 tỉnh/thành phố chuẩn 2 cấp (tích hợp **bộ đệm byte UTF-8 trong tiến trình** tại `d2bec82`, đạt `p99 = 213,66 ms < 400 ms` ở tải cao 100 VUs) |
 | GET | `/api/locations/provinces/{provinceCode}/wards` | AllowAnonymous | Danh sách phường/xã thuộc tỉnh |
 | GET | `/api/locations/tourist-zones` | AllowAnonymous | Khu du lịch theo tỉnh |
 | GET | `/api/locations/landmarks` | AllowAnonymous | Địa danh nổi bật theo tỉnh / khu du lịch |
@@ -353,8 +354,8 @@
 | GET | `/api/public/properties/{slug}/room-types` | AllowAnonymous | Danh sách hạng phòng công khai |
 | GET | `/api/public/properties/{slug}/availability` | AllowAnonymous | Tra cứu phòng trống & giá realtime |
 | GET | `/api/public/promotions` | AllowAnonymous | Khuyến mãi công khai đang hiệu lực |
-| POST | `/api/public/quotes/calculate` *(alias `/api/public/quotes`)* | AllowAnonymous | Tính báo giá B2C |
-| POST | `/api/public/bookings/hold` | AllowAnonymous | Giữ phòng tạm thời (`lookupToken` + TTL) |
+| POST | `/api/public/quotes/calculate` *(alias `/api/public/quotes`)* | AllowAnonymous | Tính báo giá B2C (TTL **5 phút**, cọc `30%`) |
+| POST | `/api/public/bookings/hold` | AllowAnonymous | Giữ phòng tạm thời (**TTL 15 phút**, cấp `lookupToken`; yêu cầu Firebase SMS OTP hoặc tài khoản đăng nhập đã xác thực SĐT) |
 | GET | `/api/public/bookings/{lookupToken}` | AllowAnonymous | Tra cứu trạng thái booking bằng `lookupToken` |
 | POST | `/api/public/bookings/{lookupToken}/extend` | AllowAnonymous | Gia hạn thời gian giữ phòng |
 | POST | `/api/public/bookings/{lookupToken}/reschedule` | AllowAnonymous | Đổi lịch đặt phòng |
@@ -377,6 +378,7 @@
   - `POST /api/platform/properties/{id:guid}/publish-approval`
   - `GET /api/platform/support-grants`
   - `GET /api/platform/support-grants/{grantId:guid}/diagnostics`
+  - `POST /api/platform/subscriptions/payments/{paymentId:guid}/confirm` *(SuperAdmin xác nhận hoàn tất thanh toán nâng cấp gói thuê bao SaaS — PR #53 `1c9364e`)*
 - **`PlatformUsersController` (`/api/platform/users`, `SuperAdmin`):**
   - `GET /api/platform/users`
   - `POST /api/platform/users/admins`
@@ -405,31 +407,27 @@
 
 ---
 
-## 4. `[Planned - W9 Step 1]` Controllers & Enhancements (Chưa Triển Khai Trên `develop @ f3ecf12`)
+## 4. Phân Hệ Vận Hành Ca Thu Ngân & Khóa Phòng Thông Minh Mô Phỏng (`[Implemented]`)
 
-> Các endpoint dưới đây được lên kế hoạch cho **Tuần 9 Bước 1** (nhánh `feature/tan-week9-shift-guestprofile-smartlock`, sau khi hợp nhất migration `AddGuestProfileCashierShiftAndSmartLock`) theo `docs/team/KE-HOACH-CHI-TIET-TUAN-9.md` mục 3.3. Đường dẫn cụ thể sẽ chốt theo PR Bước 1.
+> Hai controller dưới đây cùng bảng `GuestProfile` đã được triển khai hoàn chỉnh, hợp nhất lên `origin/main` và kiểm thử hồi quy E2E từ Tuần 09 – Tuần 10.
 
-### 4.1. `CashierShiftsController` (`/api/cashier-shifts`) `[Planned - W9 Step 1]`
+### 4.1. `CashierShiftsController` (`/api/cashier-shifts`) `[Implemented]`
 
-| Method | Endpoint dự kiến | Permission dự kiến | CQRS Handler |
+| Method | Endpoint | Auth / Permission | CQRS Handler & Mô tả |
 |---|---|---|---|
-| GET | `/api/cashier-shifts/current` | `PAYMENTS:Read` | `GetCurrentCashierShiftQuery` |
-| GET | `/api/cashier-shifts` | `PAYMENTS:Read` | `GetCashierShiftHistoryQuery` |
-| POST | `/api/cashier-shifts/open` | `PAYMENTS:Update` | `OpenCashierShiftCommand` (chống mở trùng 2 ca `Open`) |
-| POST | `/api/cashier-shifts/{id:guid}/close` | `PAYMENTS:Update` | `CloseCashierShiftCommand` (tổng hợp `Payments`, tính `VarianceVnd`, ghi `AuditLog`) |
+| GET | `/api/cashier-shifts/current` | `PAYMENTS:Read` | `GetCurrentCashierShiftQuery` — Lấy ca thu ngân đang mở tại chi nhánh |
+| GET | `/api/cashier-shifts/history` | `PAYMENTS:Read` | `GetCashierShiftHistoryQuery` — Lịch sử các ca đã đóng & chênh lệch tiền mặt |
+| POST | `/api/cashier-shifts/open` | `PAYMENTS:Update` | `OpenCashierShiftCommand` — Mở ca mới với `OpeningFloatVnd` (chống mở trùng 2 ca `Open`) |
+| POST | `/api/cashier-shifts/{id:guid}/close` | `PAYMENTS:Update` | `CloseCashierShiftCommand` — Tổng hợp `Payments`, đối chiếu `ActualCountedCashVnd`, tính `VarianceVnd` và ghi `AuditLog` |
 
-### 4.2. `SmartLocksController` (`/api/smart-locks`) `[Planned - W9 Step 1]`
+### 4.2. `SmartLocksController` (`/api/smart-locks`) `[Implemented - Software Simulation]`
 
-| Method | Endpoint dự kiến | Permission dự kiến | CQRS Handler |
+| Method | Endpoint | Auth / Permission | CQRS Handler & Mô tả |
 |---|---|---|---|
-| GET | `/api/smart-locks/devices` | `ROOMS:Read` | `GetSmartLockDevicesQuery` (pin, online, PIN hiện hành phòng `CheckedIn`) |
-| PUT | `/api/smart-locks/devices` | `ROOMS:Update` | `UpsertSmartLockDeviceCommand` (gán `DeviceCode`, `Provider` cho `RoomId`) |
-| GET | `/api/smart-locks/access-logs` | `ROOMS:Read` | `GetSmartLockAccessLogsQuery` (**chỉ trả `MaskedPin`**, không lộ plaintext PIN) |
-| POST | `/api/smart-locks/devices/{id:guid}/test` | `ROOMS:Update` | `TriggerSmartLockTestCommand` (ghi `TestConnection` vào `SmartLockAccessLog`) |
-
-### 4.3. Nâng Cấp `GuestsController` (`/api/guests`) `[Planned - W9 Step 1]`
-
-- Nối `GET /api/guests`, `GET /api/guests/history`, `PUT /api/guests/notes` (và bổ sung upsert hồ sơ CCCD/Passport, `IdType`, `Nationality`, `DateOfBirth`, `IsVip`, `IsBlacklisted`) vào bảng `GuestProfile` DB thay vì chỉ đọc `Reservation.Notes` JSON; giữ tương thích fallback đọc dữ liệu booking cũ.
+| GET | `/api/smart-locks/devices` | `ROOMS:Read` | `GetSmartLockDevicesQuery` — Danh sách khóa mô phỏng (`MockVirtual`), trạng thái pin/online theo phòng |
+| PUT | `/api/smart-locks/devices` | `ROOMS:Update` | `UpsertSmartLockDeviceCommand` — Gán hoặc cập nhật `DeviceCode`, `Provider` cho `RoomId` |
+| GET | `/api/smart-locks/access-logs` | `ROOMS:Read` | `GetSmartLockAccessLogsQuery` — Nhật ký thao tác khóa (**chỉ trả `MaskedPin`**, `0` lần lộ PIN dạng rõ) |
+| POST | `/api/smart-locks/devices/{roomId:guid}/test` | `ROOMS:Update` | `TriggerSmartLockTestCommand` — Kiểm tra kết nối mô phỏng theo `roomId` và ghi `TestConnection` vào `SmartLockAccessLog` |
 
 ---
 

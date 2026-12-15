@@ -137,4 +137,4 @@
 Việc rà soát và kế thừa có chọn lọc từ dự án cũ mang lại 3 lợi thế vượt trội cho nhóm:
 1. **Tiết kiệm thời gian phân tích nghiệp vụ:** Nhóm không cần phải tự nghĩ ra quy trình vận hành khách sạn từ đầu mà đã có sẵn một khung nghiệp vụ hoàn chỉnh, thực tế và đã được kiểm nghiệm.
 2. **Nâng cấp công nghệ hiện đại:** Đưa toàn bộ quy trình cũ lên nền tảng công nghệ mới nhất hiện nay (.NET 10, Angular 22, SaaS đa chi nhánh, Trợ lý AI Gemini), tạo điểm nhấn nổi bật cho đề tài tốt nghiệp.
-3. **Minh chứng học thuật vững chắc:** Cung cấp tài liệu đối chiếu (Parity Matrix) khoa học, rõ ràng để báo cáo với GVHD ThS. Phùng Hữu Xuân và Hội đồng chấm điểm đồ án.
+3. **Minh chứng học thuật vững chắc:** Cung cấp tài liệu đối chiếu (Parity Matrix) khoa học, rõ ràng để báo cáo với GVHD ThS. Huỳnh Xuân Phụng và Hội đồng chấm điểm đồ án.

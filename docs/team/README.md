@@ -37,12 +37,12 @@ Gói tài liệu enablement được tổ chức thành các chuyên đề rõ r
 | Tên File | Chuyên Đề | Nội Dung Chính | Đối Tượng Sử Dụng |
 | :--- | :--- | :--- | :--- |
 | [`README.md`](./README.md) | **Tổng quan gói Enablement** | Mục tiêu, quyết định PO, ranh giới an toàn, bản đồ tài liệu và checklist PO cần duyệt. | Toàn bộ team, PO, Reviewer |
-| [`onboarding.md`](./onboarding.md) | **Hướng dẫn Onboarding thành viên** | Chuẩn hóa môi trường (Node v22.22.3, npm 11.13.0, .NET 10, PG17), setup DB riêng, seed dữ liệu mẫu với input an toàn (không hardcode password), chạy local. | Nguyên, Tân, Developer mới |
-| [`database-guide.md`](./database-guide.md) | **Kiến trúc & Vận hành CSDL** | Quy ước DB cá nhân, thiết kế Staging tập trung, role `migration_owner`, default privileges đúng scope, thu hồi quyền `PUBLIC`, VPN/SSH, checklist STAGING-SETUP-01. | Backend, DevOps, DBA, PO |
-| [`user-guide.md`](./user-guide.md) | **Hướng dẫn Sử dụng & Vận hành UI** | Hướng dẫn luồng Auth/Context Selector, ảnh màn hình thực tế trong `./assets/screenshots/`, trạng thái các trang ("Chưa có" nếu chưa code), mã lỗi thường gặp, đề xuất E2E. | Nguyên, Tân, Tester, PO |
-| [`task-board.md`](./task-board.md) | **Bảng Công Việc & Task Full-Stack** | Chi tiết tickets FE-AUTH-01, FE-ROOM-01, FE-HK-01, DOC-API-01; scope, tiêu chí nghiệm thu DoD, files được phép sửa, drafts GitHub Issues. Tất cả ở `Backlog`. | Nguyên, Tân, Reviewer, PO |
-| [`review-checklist.md`](./review-checklist.md) | **Checklist Kiểm Duyệt & Nghiệm Thu** | Quy trình review chéo 3 cổng, checklist an toàn bảo mật multi-tenant, kiểm thử hồi quy 220 tests, tiêu chí chuyển trạng thái ticket. | Nguyên, Tân, Reviewer |
-| [`ui-test-plan.md`](./ui-test-plan.md) | **Kế Hoạch Kiểm Thử Giao Diện** | Chiến lược kiểm thử UI (Unit, Component, E2E cô lập), ma trận kịch bản test (Happy path, 409 stale conflict, switch context). Không tự ý cài đặt package. | Nguyên, Tân, QA/Tester |
+| [`ROADMAP-CHI-TIET-3-THANH-VIEN.md`](./ROADMAP-CHI-TIET-3-THANH-VIEN.md) | **Lộ trình Phối hợp 3 Thành viên** | Lộ trình phân công công việc song song cho An, Nguyên, Tân xuyên suốt các tuần phát triển. | Toàn bộ team, GVHD |
+| [`../sdd/01-erd.md`](../sdd/01-erd.md) | **Kiến trúc & Lược đồ CSDL (38 Entities)** | Thiết kế cơ sở dữ liệu PostgreSQL 17, 17 EF Core Migrations, Global Query Filters và chiến lược Index. | Backend, DevOps, DBA |
+| [`../guidelines/coding-convention.md`](../guidelines/coding-convention.md) | **Quy chuẩn Lập trình & Vận hành** | Quy ước mã nguồn `.NET 10` Clean Architecture và `Angular 22` Standalone Signals. | Nguyên, Tân, An |
+| [`task-board.md`](./task-board.md) | **Bảng Công Việc & Task Full-Stack** | Chi tiết tickets FE-AUTH-01, FE-ROOM-01, FE-HK-01, DOC-API-01; scope, tiêu chí nghiệm thu DoD, files được phép sửa. | Nguyên, Tân, Reviewer, PO |
+| [`review-checklist.md`](./review-checklist.md) | **Checklist Kiểm Duyệt & Nghiệm Thu** | Quy trình review chéo 3 cổng, checklist an toàn bảo mật multi-tenant, tiêu chí chuyển trạng thái ticket. | Nguyên, Tân, Reviewer |
+| [`../test-plan/01-test-strategy.md`](../test-plan/01-test-strategy.md) | **Kế Hoạch & Chiến Lược Kiểm Thử Đa Tầng** | Chiến lược kiểm thử 5 tầng (`xUnit`, `Vitest`, `Playwright`, `k6`, `Bruno` / `axe-core`) và ngưỡng coverage `>= 70%`. | Nguyên, Tân, An, QA |
 
 ---
 

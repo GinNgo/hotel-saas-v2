@@ -1,300 +1,187 @@
-# 📖 Data Dictionary (Từ điển dữ liệu Hệ thống Hotel SaaS)
+# Từ điển Dữ liệu Hệ thống (Data Dictionary)
 
-> **Tài liệu:** SRS-06 | **Phiên bản:** 2.0 (Cập nhật Kiến trúc Đa chi nhánh P1A - 2026-10-06)  
-> **Rubric mapping:** TC2.1 Mức 5 (Từ điển dữ liệu chuẩn hóa, phân loại Scope rõ ràng)
-
----
-
-## 0. Ma trận Phân loại Phạm vi Thực thể (Entity Scope Classification)
-
-Hệ thống phân định các phạm vi dữ liệu độc lập nhằm thực thi triệt để nguyên tắc **Fail-Closed**, **Zero-Trust** và **Bảo vệ dữ liệu nhạy cảm**:
-
-| Phạm vi (Scope) | Định nghĩa & Nguyên tắc Cách ly | Danh sách Thực thể |
-|---|---|---|
-| **[Platform / System]** | Toàn bộ nền tảng SaaS dùng chung; chỉ SuperAdmin hoặc luồng hệ thống truy cập. | `User`, `AccessRole`, `PermissionFunction`, `RolePermission`, `SubscriptionPlan`, `SystemBanner` |
-| **[Tenant-wide]** | Cấp Doanh nghiệp / Pháp nhân sở hữu; quản lý gói cước và toàn chuỗi chi nhánh. | `Tenant`, `TenantStaff` (khi `PropertyId IS NULL`), `Subscription`, `SubscriptionPayment`, `SupportAccessGrant` |
-| **[Property-scoped]** | Cấp Chi nhánh khách sạn vật lý; bắt buộc có `PropertyId`. Thiếu context -> Fail-Closed. | `Property`, `TenantStaff` (khi `PropertyId IS NOT NULL`), `RoomType`, `RoomTypeRate`, `Room`, `Reservation`, `Payment`, `Invoice`, `InvoiceItem`, `HousekeepingTask`, `GuestReview`, `Promotion` |
-| **[Protected / Security Data]** | Dữ liệu bảo mật nhạy cảm cao; kiểm soát phiên xác thực, mã hóa nghiêm ngặt. | `RefreshToken` (Quản lý phiên đăng nhập, chống đánh cắp danh tính) |
-| **[Protected / User Data]** | Dữ liệu thông tin cá nhân và thông báo riêng tư của người dùng; cách ly theo User/Tenant. | `Notification` (Chứa PII, mã đơn đặt phòng, cảnh báo phân công việc) |
-| **[Public / Ephemeral]** | Dữ liệu công khai cho khách tìm kiếm hoặc dữ liệu viễn trắc/nhật ký nặc danh. | Danh mục phòng xuất bản, Đánh giá công khai (`GuestReview`), `AiUsageLog` (Telemetry nặc danh) |
+> **Tài liệu:** `SRS-06` | **Phiên bản:** `2.1` | **Cập nhật:** `16/12/2026` (Đồng bộ `1:1` với **38 Domain Entities** tại `SDD-01` và `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC2.1` Mức 5 (Từ điển dữ liệu chuẩn hóa kiểu dữ liệu, ràng buộc và phạm vi cô lập Multi-Tenant)
 
 ---
 
-## 1. Tenant (Doanh nghiệp / Pháp nhân kinh doanh) `[Tenant-wide]`
+## 0. Ma trận Phân loại Phạm vi 38 Thực thể (`Entity Scope Classification`)
 
-Đại diện cho một công ty, hộ kinh doanh hoặc chủ sở hữu chuỗi lưu trú ký hợp đồng sử dụng nền tảng SaaS.
+Hệ thống phân tách toàn bộ **38 thực thể Domain** (`backend/src/HotelSaas.Domain/Entities/*.cs`) vào các tầng phạm vi độc lập nhằm thực thi cơ chế **Fail-Closed**, **Zero-Trust `D24`** và bảo vệ dữ liệu nhạy cảm:
 
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh duy nhất của doanh nghiệp |
-| Name | varchar(200) | ✗ | — | — | Tên pháp nhân / Tên thương hiệu doanh nghiệp |
-| Code | varchar(50) | ✗ | — | UNIQUE | Mã định danh nội bộ doanh nghiệp (VD: "sen-vang-group") |
-| Slug | varchar(200) | ✗ | — | UNIQUE | URL slug đại diện doanh nghiệp |
-| TaxCode | varchar(50) | ✓ | null | — | Mã số thuế doanh nghiệp |
-| BusinessLicenseNumber | varchar(100) | ✓ | null | — | Số giấy phép đăng ký kinh doanh |
-| LegalRepresentative | varchar(200) | ✓ | null | — | Họ tên người đại diện theo pháp luật |
-| HeadquartersAddress | varchar(500) | ✓ | null | — | Địa chỉ trụ sở chính của doanh nghiệp |
-| ContactEmail | varchar(200) | ✗ | — | — | Email liên hệ chính thức nhận hóa đơn SaaS |
-| ContactPhone | varchar(20) | ✗ | — | — | Số điện thoại liên hệ đại diện doanh nghiệp |
-| Status | enum | ✗ | Active | — | Trạng thái (`PendingApproval`, `Active`, `Suspended`) |
-| SubscriptionTier | enum | ✗ | Basic | — | Gói cước SaaS đang sử dụng (`Basic`, `Pro`, `Enterprise`) |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm đăng ký doanh nghiệp |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm cập nhật hồ sơ doanh nghiệp |
+| Phạm vi (`Scope`) | Nguyên tắc Cách ly tại `ApplicationDbContext` & Middleware | Danh sách Thực thể (`38 Entities`) |
+| :--- | :--- | :--- |
+| **`[Platform / Global]`** (`6`) | Danh mục nền tảng hoặc tài khoản định danh gốc; các thao tác quản trị yêu cầu `GlobalRole = SuperAdmin`. | `User`, `AccessRole` *(vai trò hệ thống khi `TenantId IS NULL`)*, `PermissionFunction` (`19` mã), `RolePermission`, `SubscriptionPlan`, `SystemBanner` |
+| **`[Protected Auth]`** (`2`) | Dữ liệu xác thực phiên và liên kết OAuth riêng của từng người dùng (`UserId`). | `RefreshToken`, `SocialIdentity` |
+| **`[Tenant-wide]`** (`15`) | Cấp Doanh nghiệp (`ITenantScopedEntity` - lọc theo `TenantId`); bao gồm hồ sơ chuỗi, gói thuê bao, CRM và nhật ký kiểm toán. | `Tenant`, `TenantStaff` *(khi `PropertyId IS NULL`)*, `SupportAccessGrant`, `SupportAuditLog`, `PrintTemplateConfig` *(mẫu chung hoặc ghi đè theo `PropertyId`)*, `Invoice`, `InvoiceItem` *(qua FK `Invoice`)*, `Promotion`, `GuestLoyaltyMembership`, `LoyaltyPointTransaction`, `GuestReview`, `Notification`, `AuditLog`, `AiUsageLog`, `GuestProfile` |
+| **`[SaaS Billing]`** (`3`) | Hồ sơ hợp đồng và thanh toán thuê bao giữa Doanh nghiệp với Nền tảng (`TenantId`). | `Subscription`, `SubscriptionPayment`, `TenantContract` |
+| **`[Property-scoped]`** (`12`) | Cấp Chi nhánh khách sạn vật lý (`IPropertyScopedEntity` hoặc gắn trực tiếp `Property` / `Room`); thiếu `X-Property-Id` hợp lệ -> từ chối Fail-Closed (`401`/`403`). | `Property`, `TenantStaff` *(khi `PropertyId IS NOT NULL`)*, `RoomType`, `RoomTypeRate`, `RoomTypeRateAudit`, `PropertySurchargePolicy`, `Room`, `Reservation`, `Payment`, `HousekeepingTask` *(qua `Room`)*, `CashierShift`, `SmartLockDevice`, `SmartLockAccessLog` |
+
+*(Ghi chú kiểm đếm: `TenantStaff` xuất hiện theo 2 chế độ phạm vi tùy giá trị `PropertyId`; tổng số lớp thực thể độc lập trong Domain đúng bằng **38**).*
 
 ---
 
-## 2. Property (Chi nhánh / Cơ sở lưu trú vật lý) `[Property-scoped]`
+## 1. `Tenant` (Doanh nghiệp / Pháp nhân Kinh doanh) `[Tenant-wide]`
 
-Đại diện cho một khách sạn, resort hoặc cơ sở lưu trú vật lý cụ thể thuộc quyền sở hữu của Tenant. Khách sạn độc lập có đúng 1 Property.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh chi nhánh |
-| TenantId | UUID | ✗ | — | FK → Tenant | Thuộc doanh nghiệp nào |
-| Name | varchar(200) | ✗ | — | — | Tên chi nhánh (VD: "Khách sạn Sen Vàng - Chi nhánh Đà Nẵng") |
-| Code | varchar(50) | ✗ | — | UNIQUE per Tenant | Mã chi nhánh (VD: "SV-DN") |
-| Slug | varchar(200) | ✗ | — | UNIQUE | URL slug công khai để khách đặt phòng |
-| Address | varchar(500) | ✗ | — | — | Địa chỉ vật lý chi tiết |
-| City | varchar(100) | ✗ | — | — | Thành phố / Tỉnh |
-| ProvinceCode | varchar(20) | ✓ | null | — | Mã tỉnh/thành theo danh mục hành chính |
-| Ward | varchar(150) | ✓ | null | — | Phường / Xã |
-| WardCode | varchar(20) | ✓ | null | — | Mã phường/xã |
-| PhoneNumber | varchar(20) | ✓ | null | — | Số điện thoại lễ tân chi nhánh |
-| Email | varchar(200) | ✓ | null | — | Email lễ tân / tiếp nhận booking |
-| PropertyType | enum | ✗ | Hotel | — | Loại hình (`Hotel`, `Resort`, `Hostel`, `BAndB`, `Villa`, `Homestay`, `Apartment`) |
-| StarRating | int | ✗ | 0 | 0-5 | Tiêu chuẩn sao |
-| CheckInTime | time | ✗ | 12:00 | Theo D06 | **Giờ nhận phòng tiêu chuẩn mặc định 12:00** (Quyết định D06 thay thế mốc 14:00 cũ) |
-| CheckOutTime | time | ✗ | 12:00 | Theo D06 | **Giờ trả phòng tiêu chuẩn mặc định 12:00 ngày hôm sau** |
-| HousekeepingBufferMinutes | int | ✗ | 30 | Theo D07 (≥ 30) | Thời gian tối thiểu đệm dọn phòng giữa 2 lượt khách (min 30 phút) |
-| CancellationPolicy | text | ✓ | null | — | Chính sách hủy phòng áp dụng tại chi nhánh |
-| ChildrenPolicy | text | ✓ | null | — | Chính sách trẻ em |
-| PetPolicy | text | ✓ | null | — | Chính sách thú cưng |
-| HouseRules | text | ✓ | null | — | Nội quy chi nhánh |
-| TaxRatePercent | decimal(5,2) | ✗ | 10.00 | ≥ 0 | Thuế VAT áp dụng tại chi nhánh (%) |
-| ServiceFeeRatePercent | decimal(5,2) | ✗ | 5.00 | ≥ 0 | Phí phục vụ (%) |
-| Latitude | double | ✓ | null | -90 to 90 | Tọa độ GPS vĩ độ |
-| Longitude | double | ✓ | null | -180 to 180 | Tọa độ GPS kinh độ |
-| IsPublished | bool | ✗ | false | — | Đã duyệt và xuất bản trên cổng tìm kiếm công khai? |
-| IsActive | bool | ✗ | true | — | Chi nhánh đang mở cửa hoạt động? |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm cập nhật |
+| Trường (`Field`) | Kiểu dữ liệu | Null | Mặc định | Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `Id` | `uuid` | Không | `gen_random_uuid()` | `PK` | Mã định danh duy nhất của doanh nghiệp trên nền tảng |
+| `Name` | `varchar(200)` | Không | - | - | Tên thương hiệu / pháp nhân sở hữu chuỗi lưu trú |
+| `Code` | `varchar(50)` | Không | - | `UNIQUE` | Mã định danh nội bộ của doanh nghiệp |
+| `Slug` | `varchar(200)` | Không | - | `UNIQUE` | Đường dẫn định danh thương hiệu trên cổng công khai |
+| `Address` / `City` | `varchar(500)` / `varchar(100)` | Không | - | - | Địa chỉ trụ sở và tỉnh/thành phố chính |
+| `PhoneNumber` / `Email` | `varchar(20)` / `varchar(200)` | Có | `null` | - | Thông tin liên hệ đại diện doanh nghiệp |
+| `CheckInTime` / `CheckOutTime` | `time` | Không | `12:00` | Quyết định `D06` | Khung giờ nhận/trả phòng mặc định cấp chuỗi |
+| `TaxRatePercent` / `ServiceFeeRatePercent` | `numeric(5,2)` | Không | `10.00` / `5.00` | `>= 0` | Tỷ lệ thuế GTGT và phí dịch vụ mặc định |
+| `SubscriptionTier` | `enum` | Không | `Starter` | - | Cấp gói thuê bao hiện tại (`Starter`, `Pro`, `Enterprise`) |
+| `Status` | `enum` | Không | `Active` | - | Trạng thái hoạt động (`PendingApproval`, `Active`, `Suspended`) |
+| `CreatedAtUtc` / `UpdatedAtUtc` | `timestamptz` | Không | `now()` | `UTC` | Dấu thời gian khởi tạo và cập nhật bản ghi |
 
 ---
 
-## 3. User (Người dùng toàn cục) `[Platform / System]`
+## 2. `Property` (Chi nhánh / Cơ sở Lưu trú Vật lý) `[Property-scoped]`
 
-Tài khoản cá nhân duy nhất của người dùng trên toàn hệ thống.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh tài khoản |
-| Username | varchar(100) | ✗ | — | UNIQUE | Tên đăng nhập |
-| Email | varchar(200) | ✗ | — | UNIQUE | Email đăng nhập & nhận mã bảo mật |
-| PasswordHash | varchar(500) | ✗ | — | — | Bcrypt hash |
-| FullName | varchar(200) | ✗ | — | — | Họ tên đầy đủ |
-| PhoneNumber | varchar(20) | ✓ | null | — | Số điện thoại liên hệ |
-| AvatarUrl | varchar(500) | ✓ | null | — | Ảnh đại diện |
-| EmailVerifiedAtUtc | datetime | ✓ | null | — | Thời điểm xác minh email |
-| GlobalRole | enum | ✗ | Customer | — | Vai trò nền tảng (`SuperAdmin`, `Customer`, `TenantStaff`) |
-| IsActive | bool | ✗ | true | — | Trạng thái tài khoản |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
-
----
-
-## 4. TenantStaff (Hồ sơ Nhân sự & Phân quyền) `[Tenant / Property Scope]`
-
-Liên kết giữa tài khoản `User` với một doanh nghiệp (`Tenant`) và chi nhánh (`Property`) kèm vai trò RBAC.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh hồ sơ nhân sự |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp quản lý |
-| PropertyId | UUID | ✓ | null | FK → Property | **Chi nhánh được gán** (Null = Quyền cấp Doanh nghiệp Tenant-wide) |
-| UserId | UUID | ✗ | — | FK → User | Tài khoản người dùng |
-| RoleId | UUID | ✗ | — | FK → AccessRole | Vai trò RBAC tương ứng |
-| StaffRole | enum | ✗ | Staff | — | Chức danh hiển thị (`Owner`, `Manager`, `Receptionist`, `Housekeeper`) |
-| IsActive | bool | ✗ | true | — | Trạng thái hoạt động của nhân sự |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm bổ nhiệm |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
-
-> **Ràng buộc duy nhất (Uniqueness Constraints):**
-> 1. `uq_tenant_staff_tenant_wide`: UNIQUE (`TenantId`, `UserId`) WHERE `PropertyId IS NULL`. (Tối đa 1 vai trò Tenant-wide trên 1 DN).
-> 2. `uq_tenant_staff_property_scoped`: UNIQUE (`TenantId`, `UserId`, `PropertyId`) WHERE `PropertyId IS NOT NULL`. (Tối đa 1 vai trò trên mỗi chi nhánh cụ thể).
+| Trường (`Field`) | Kiểu dữ liệu | Null | Mặc định | Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `Id` | `uuid` | Không | `gen_random_uuid()` | `PK` | Mã định danh chi nhánh khách sạn |
+| `TenantId` | `uuid` | Không | - | `FK -> Tenant` | Doanh nghiệp chủ quản của chi nhánh |
+| `Name` | `varchar(200)` | Không | - | - | Tên hiển thị của chi nhánh (ví dụ: `Anantara Hoi An Resort`) |
+| `Code` | `varchar(50)` | Không | - | `UNIQUE(TenantId, Code)` | Mã chi nhánh duy nhất trong phạm vi một doanh nghiệp |
+| `Slug` | `varchar(200)` | Không | - | `UNIQUE` | Đường dẫn chi tiết chi nhánh trên cổng đặt phòng B2C |
+| `Address` / `City` | `varchar(500)` / `varchar(100)` | Không | - | 34 tỉnh/thành 2 cấp | Địa chỉ chi tiết và tên tỉnh/thành phố trực thuộc Trung ương |
+| `PropertyType` | `enum` | Không | `Hotel` | - | Loại hình lưu trú (`Hotel`, `Resort`, `Hostel`, `Villa`, `Homestay`...) |
+| `StarRating` | `int` | Không | `0` | `0..5` | Xếp hạng sao của cơ sở |
+| `CheckInTime` / `CheckOutTime` | `time` | Không | `12:00` | Quyết định `D06` | Giờ nhận phòng và trả phòng tiêu chuẩn của chi nhánh |
+| `BufferMinutes` | `int` | Không | `30` | `>= 30` (`BR-TURN01`) | Khoảng đệm dọn phòng tối thiểu giữa 2 lượt khách (tối thiểu 30 phút) |
+| `MaxHourlyHours` | `int` | Không | `12` | `1..24` (`D14`) | Thời lượng tối đa cho một đơn thuê phòng theo giờ tại chi nhánh |
+| `AllowHourlyBooking` / `AllowOvernightBooking` / `AllowDailyBooking` | `boolean` | Không | `true` | - | Cờ cho phép các chế độ đặt phòng theo giờ, qua đêm, nhiều ngày |
+| `Latitude` / `Longitude` | `double precision` | Có | `null` | Hệ tọa độ WGS84 | Tọa độ hiển thị ghim trên bản đồ Leaflet/OpenStreetMap |
+| `TouristZoneSlug` / `TouristZoneName` | `varchar(150)` | Có | `null` | - | Khu vực du lịch trọng điểm phục vụ bộ lọc khám phá B2C |
+| `IsPublished` | `boolean` | Không | `false` | - | Trạng thái xuất bản lên sàn tìm kiếm công khai B2C |
+| `Status` | `enum` | Không | `Active` | - | Trạng thái vận hành của chi nhánh |
 
 ---
 
-## 5. SupportAccessGrant (Ủy quyền Hỗ trợ Kỹ thuật Platform) `[Tenant-wide / Security]`
+## 3. `User` & `SocialIdentity` (Định danh Người dùng & Xác thực Gói A) `[Platform / Protected Auth]`
 
-Bản ghi cấp quyền tạm thời, có thời hạn và lý do cho nhân viên Platform truy cập dữ liệu của khách hàng.
+| Trường trên `User` | Kiểu dữ liệu | Null | Mặc định | Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- | :--- |
+| `Id` | `uuid` | Không | `gen_random_uuid()` | `PK` | Mã định danh người dùng toàn hệ thống |
+| `Username` | `varchar(100)` | Không | - | `UNIQUE` | Tên đăng nhập (hỗ trợ nhập vào ô `identifier` hợp nhất) |
+| `Email` | `varchar(200)` | Không | - | `UNIQUE` | Địa chỉ email đăng nhập và nhận thông báo / hóa đơn |
+| `PasswordHash` | `varchar(500)` | Không | - | `BCrypt` | Chuỗi băm mật khẩu |
+| `PhoneNumber` | `varchar(20)` | Có | `null` | Chuẩn hóa E.164 | Số điện thoại đăng nhập / liên hệ (`PhoneNumberNormalizer`) |
+| `PhoneVerifiedAtUtc` | `timestamptz` | Có | `null` | Firebase SMS OTP | Thời điểm xác thực số điện thoại thành công qua Firebase |
+| `EmailVerifiedAtUtc` | `timestamptz` | Có | `null` | - | Thời điểm xác thực địa chỉ email |
+| `FailedLoginCount` / `LockoutEndUtc` | `int` / `timestamptz` | Không / Có | `0` / `null` | `BR-SEC03` | Bộ đếm đăng nhập sai và thời hạn khóa tạm 15 phút sau 5 lần sai |
+| `FullName` | `varchar(200)` | Không | - | `>= 2` ký tự | Họ tên hiển thị (cập nhật qua `PATCH /api/auth/me/display-name`) |
+| `GlobalRole` | `enum` | Không | `Customer` | - | Vai trò gốc (`SuperAdmin = 1`, `Customer = 2`, `TenantStaff = 3`) |
+| `CompanyName` / `CompanyTaxCode` / `CompanyAddress` | `varchar` | Có | `null` | - | Thông tin xuất hóa đơn VAT mặc định của khách hàng |
 
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh đợt ủy quyền |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp cấp quyền |
-| PropertyId | UUID | ✓ | null | FK → Property | Giới hạn chi nhánh (Null = Hỗ trợ toàn bộ chi nhánh) |
-| GrantedToUserId | UUID | ✗ | — | FK → User, Allowlist | Tài khoản nhân viên Platform (bắt buộc thuộc Support Allowlist) |
-| GrantedByUserId | UUID | ✗ | — | FK → User | Tài khoản Tenant Owner ký duyệt cấp quyền |
-| Reason | text | ✗ | — | min 20 chars | Lý do cấp quyền hỗ trợ kỹ thuật (bắt buộc) |
-| Scope | enum | ✗ | READ_ONLY | — | Phạm vi thao tác (`READ_ONLY`, `DIAGNOSTIC`) |
-| ExpiresAtUtc | datetime | ✗ | — | max 8 hours | Thời điểm hết hạn hiệu lực (tối đa 480 phút) |
-| RevokedAtUtc | datetime | ✓ | null | — | Thời điểm bị hủy quyền sớm (nếu có) |
-| RevokedByUserId | UUID | ✓ | null | FK → User | Người thực hiện thu hồi quyền (Owner hoặc SuperAdmin khẩn cấp) |
-| RevocationReason | text | ✓ | null | — | Lý do thu hồi quyền sớm |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm khởi tạo |
-
----
-
-## 6. RoomType (Loại phòng) `[Property-scoped]`
-
-Danh mục phân loại buồng phòng thuộc một chi nhánh cụ thể.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh loại phòng |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp sở hữu |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh trực thuộc** |
-| Name | varchar(100) | ✗ | — | — | Tên loại phòng (VD: "Deluxe Double Ocean View") |
-| Code | varchar(50) | ✗ | — | UNIQUE per Property | Mã loại phòng (VD: "DLX-OV") |
-| Description | text | ✓ | null | — | Mô tả tiện nghi chi tiết |
-| BasePrice | decimal(18,2) | ✗ | — | > 0 | Giá niêm yết cơ bản / đêm (VND) |
-| MaxOccupancy | int | ✗ | 2 | ≥ 1 | Số khách tối đa |
-| BedType | varchar(50) | ✓ | null | — | Loại giường (Single/Double/Twin/King) |
-| SquareMeters | decimal(8,2) | ✓ | null | > 0 | Diện tích phòng (m²) |
-| ImageUrl | varchar(500) | ✓ | null | — | Ảnh đại diện loại phòng |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
+- **Thực thể liên kết `SocialIdentity`:** Lưu `(UserId, Provider, ProviderSubject, ProviderEmail, LastLoginAtUtc)` với chỉ mục duy nhất `UX_SocialIdentities_Provider_Subject` và `UX_SocialIdentities_User_Provider` phục vụ đăng nhập Google Identity Services (`POST /api/auth/google-login`).
 
 ---
 
-## 7. Room (Phòng vật lý) `[Property-scoped]`
+## 4. `TenantStaff` & `SupportAccessGrant` (Nhân sự RBAC & Ủy quyền Hỗ trợ `D24`)
 
-Phòng vật lý thực tế tại chi nhánh.
+### 4.1. `TenantStaff`
+- Khóa chính `Id`, khóa ngoại `TenantId` (`NOT NULL`), `PropertyId` (`NULL` = quyền toàn chuỗi doanh nghiệp; `NOT NULL` = quyền giới hạn tại 1 chi nhánh), `UserId`, `RoleId` (`FK -> AccessRole`), `StaffRole`, `IsActive`.
+- Cặp chỉ mục duy nhất bộ phận (`uq_tenant_staff_tenant_wide` và `uq_tenant_staff_property_scoped`) ngăn gán trùng vai trò trong cùng phạm vi.
 
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh phòng |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp sở hữu |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh trực thuộc** |
-| RoomTypeId | UUID | ✗ | — | FK → RoomType | Thuộc loại phòng nào |
-| RoomNumber | varchar(20) | ✗ | — | UNIQUE per Property | Số phòng hiển thị (VD: "201", "B-305") |
-| Floor | int | ✗ | 1 | ≥ 0 | Tầng phòng |
-| Status | enum | ✗ | Clean | — | Trạng thái buồng phòng (`Clean`, `Dirty`, `Cleaning`, `Occupied`, `OutOfService`) |
-| Notes | text | ✓ | null | — | Ghi chú vận hành bảo trì |
-| IsActive | bool | ✗ | true | — | Phòng sẵn sàng kinh doanh? |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
-
----
-
-## 8. Reservation (Đơn đặt phòng) `[Property-scoped]`
-
-Giao dịch đặt phòng của khách tại một chi nhánh cụ thể (Lưu trữ UTC timestamps theo D11, hiển thị/tính ngày theo giờ cơ sở D06).
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh đơn đặt phòng |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp sở hữu |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh tiếp nhận booking** |
-| RoomId | UUID | ✗ | — | FK → Room | Phòng được phân bổ |
-| GuestUserId | UUID | ✓ | null | FK → User | Tài khoản khách đã đăng nhập (null = walk-in / guest checkout) |
-| GuestName | varchar(200) | ✗ | — | — | Họ tên khách đại diện đặt phòng |
-| GuestEmail | varchar(200) | ✗ | — | — | Email nhận xác nhận |
-| GuestPhone | varchar(20) | ✓ | null | — | SĐT khách |
-| StartAtUtc | datetime | ✗ | — | Theo D11 | **Thời điểm bắt đầu lưu trú chuẩn UTC** |
-| EndAtUtc | datetime | ✗ | — | > StartAtUtc | **Thời điểm kết thúc lưu trú chuẩn UTC** |
-| StayType | enum | ✗ | Overnight | Theo D04 | Hình thức thuê (`Hourly = 1`, `Overnight = 2`) |
-| CheckInDate | date | ✗ | — | Local date | Ngày nhận phòng tính theo giờ địa phương (Asia/Ho_Chi_Minh) |
-| CheckOutDate | date | ✗ | — | Local date | Ngày trả phòng tính theo giờ địa phương |
-| NumberOfGuests | int | ✗ | 1 | ≥ 1 | Số lượng khách |
-| TotalAmount | decimal(18,2) | ✗ | — | ≥ 0 | Tổng tiền đơn đặt (VND) |
-| Currency | char(3) | ✗ | VND | Theo D11 | Tiền tệ đơn hàng |
-| PricingSnapshot | jsonb | ✗ | — | Immutable | Bản chụp chi tiết giá từng đêm, thuế, phí |
-| Status | enum | ✗ | PendingPayment | — | Trạng thái đơn (`PendingPayment`, `Confirmed`, `CheckedIn`, `CheckedOut`, `Cancelled`, `NoShow`) |
-| ConfirmationCode | varchar(6) | ✗ | auto | UNIQUE per Property | Mã đặt phòng rút gọn cho khách tra cứu |
-| CancelledAtUtc | datetime | ✓ | null | — | Thời điểm hủy (nếu có) |
-| CancellationReason | text | ✓ | null | — | Lý do hủy đơn |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo đơn |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
+### 4.2. `SupportAccessGrant` (Zero-Trust `D24`)
+| Trường (`Field`) | Kiểu dữ liệu | Null | Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- |
+| `Id` | `uuid` | Không | `PK` | Mã đợt cấp quyền hỗ trợ kỹ thuật |
+| `TenantId` | `uuid` | Không | `FK -> Tenant` | Doanh nghiệp chủ động cấp quyền |
+| `GrantedByUserId` | `uuid` | Không | `Tenant Owner / Admin` | Người đại diện doanh nghiệp phê duyệt cấp quyền |
+| `TargetSupportUserId` | `uuid` | Không | `Support Allowlist` | Kỹ thuật viên nền tảng được nhận quyền truy cập tạm thời |
+| `Scope` | `varchar(30)` | Không | `READ_ONLY` / `DIAGNOSTIC` | Giới hạn chế độ thao tác được phép |
+| `Reason` | `text` | Không | Bắt buộc nêu rõ lý do | Lý do nghiệp vụ yêu cầu hỗ trợ |
+| `ExpiresAtUtc` / `RevokedAtUtc` | `timestamptz` | Không / Có | Tối đa `8 giờ` | Thời điểm hết hạn tự động hoặc bị thu hồi khẩn cấp |
 
 ---
 
-## 9. Payment (Thanh toán) `[Property-scoped]`
+## 5. `RoomType`, `RoomTypeRate`, `PropertySurchargePolicy` & `Room` `[Property-scoped]`
 
-Giao dịch thanh toán tiền phòng và dịch vụ tại chi nhánh.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh giao dịch thanh toán |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp thụ hưởng |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh phát sinh thu chi** |
-| ReservationId | UUID | ✗ | — | FK → Reservation | Gắn với đơn đặt phòng nào |
-| Amount | decimal(18,2) | ✗ | — | > 0 | Số tiền thanh toán (VND) |
-| Method | enum | ✗ | — | — | Phương thức (`Cash`, `BankTransfer`, `VNPay`, `CreditCard`) |
-| Status | enum | ✗ | Pending | — | Trạng thái (`Pending`, `Completed`, `Failed`, `Refunded`) |
-| TransactionRef | varchar(100) | ✓ | null | — | Mã tham chiếu cổng thanh toán |
-| IdempotencyKey | varchar(100) | ✗ | auto | UNIQUE | Khóa chống trùng lặp thanh toán |
-| RefundApprovedById | UUID | ✓ | null | FK → User | **Người duyệt hoàn tiền** (Chỉ Tenant Owner/Admin hoặc Property Manager theo D23; **Accountant KHÔNG có quyền duyệt**) |
-| RefundReason | text | ✓ | null | — | Lý do duyệt hoàn tiền |
-| PaidAtUtc | datetime | ✓ | null | — | Thời điểm giao dịch hoàn tất |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
+- **`RoomType`:** `Id`, `TenantId`, `PropertyId`, `Name`, `Code` (`UNIQUE(PropertyId, Code)`), `BasePrice`, `MaxOccupancy`, `BedType`, `SquareMeters`, `ImageUrl`.
+- **`RoomTypeRate`:** Phiên bản giá theo khoảng ngày `[EffectiveFrom, EffectiveTo)` gồm `FirstHours` (mặc định 2h), `FirstHoursPrice`, `AdditionalHourPrice`, `NightlyPrice`, `Currency = 'VND'`, `CreatedByUserId`, `ChangeReason`, `IsActive`. Mọi biến động được ghi vào **`RoomTypeRateAudit`**.
+- **`PropertySurchargePolicy`:** Cấu hình phụ thu nhận sớm / trả trễ theo chi nhánh (`SurchargeType`, `FromTime`, `ToTime`, `CalculationMethod`, `Percentage`, `FlatAmount`, `IsActive`).
+- **`Room`:** Phòng vật lý thực tế gồm `Id`, `TenantId`, `PropertyId`, `RoomTypeId`, `RoomNumber` (`UNIQUE(PropertyId, RoomNumber)`), `Floor`, `Status` (`Clean`, `Dirty`, `Cleaning`, `Occupied`, `OutOfService`), `Notes`, `IsActive`.
 
 ---
 
-## 10. Invoice (Hóa đơn lưu trú) `[Property-scoped]`
+## 6. `Reservation`, `Payment`, `Invoice` & `PrintTemplateConfig` `[Booking & Billing]`
 
-Chứng từ xuất hóa đơn thanh toán cho khách tại chi nhánh.
+### 6.1. `Reservation` (Đơn đặt phòng & Giữ chỗ 15 phút)
+| Trường trọng tâm | Kiểu dữ liệu | Null | Ràng buộc | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- | :--- |
+| `Id` / `TenantId` / `PropertyId` / `RoomId` | `uuid` | Không | `PK`, `FK` (`Restrict` xóa phòng) | Định danh đơn và phòng vật lý được phân bổ |
+| `GuestUserId` | `uuid` | Có | `FK -> User` | Tài khoản khách đặt (rỗng nếu khách vãng lai OTP hoặc Walk-in) |
+| `GuestName` / `GuestEmail` / `GuestPhone` | `varchar` | Không / Không / Có | - | Thông tin người nhận phòng thực tế (hỗ trợ cả chế độ đặt hộ) |
+| `CheckInDate` / `CheckOutDate` | `date` | Không | `Asia/Ho_Chi_Minh` | Ngày lưu trú nghiệp vụ kết hợp khung giờ chuẩn UTC |
+| `NumberOfGuests` / `TotalAmount` | `int` / `numeric(18,2)` | Không | `VND` | Số lượng khách và tổng giá trị đơn đã khóa theo báo giá |
+| `Status` | `enum` | Không | `1..6` | `PendingPayment` (giữ chỗ **15 phút**), `Confirmed`, `CheckedIn`, `CheckedOut`, `Cancelled`, `NoShow` |
+| `ConfirmationCode` | `varchar(20)` | Không | `IX_Reservations_ConfirmationCode` | Mã đặt phòng tra cứu nhanh (ví dụ `RES-R6NF7V`) |
+| `BuyerCompanyName` / `BuyerTaxCode` / `BuyerAddress` / `BuyerEmail` | `varchar` | Có | - | Thông tin người mua phục vụ xuất hóa đơn thuế GTGT |
+| `SmartLockPin` / `SmartLockStatus` / `SmartLockActivatedAtUtc` | `varchar` / `timestamptz` | Có | Mô phỏng phần mềm | Trạng thái và mã khóa phòng mô phỏng trong thời gian khách đang lưu trú |
 
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh hóa đơn |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp phát hành |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh xuất hóa đơn** |
-| ReservationId | UUID | ✗ | — | FK → Reservation | Gắn với booking |
-| InvoiceNumber | varchar(50) | ✗ | auto | UNIQUE per Property | Số hóa đơn (VD: "INV-202610-001") |
-| SubTotal | decimal(18,2) | ✗ | — | ≥ 0 | Tiền trước thuế và phí dịch vụ |
-| TaxAmount | decimal(18,2) | ✗ | — | ≥ 0 | Tiền thuế GTGT |
-| ServiceFeeAmount | decimal(18,2) | ✗ | — | ≥ 0 | Tiền phí dịch vụ |
-| TotalAmount | decimal(18,2) | ✗ | — | ≥ 0 | Tổng tiền thanh toán cuối cùng |
-| Status | enum | ✗ | Draft | — | Trạng thái (`Draft`, `Issued`, `Paid`, `Void`, `Refunded`) |
-| IssuedAtUtc | datetime | ✓ | null | — | Thời điểm phát hành hóa đơn |
-| PaidAtUtc | datetime | ✓ | null | — | Thời điểm thanh toán |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
+### 6.2. `Payment` (Giao dịch thu tiền & Hoàn tiền `D23`)
+- Gồm `Id`, `TenantId`, `PropertyId`, `ReservationId`, `Amount` (`VND`), `Method` (`VNPay = 1` Sandbox, `Cash = 2`, `BankTransfer = 3` VietQR/SePay, `CreditCard = 4`), `Status` (`Pending`, `Completed`, `Failed`, `Refunded`, `Expired`), `TransactionRef`, khóa chống trùng và thông tin phê duyệt hoàn tiền theo quy tắc `D23`.
 
----
+### 6.3. `Invoice` & `InvoiceItem` (Hóa đơn Lưu trú PDF/QR)
+| Trường trên `Invoice` | Kiểu dữ liệu | Null | Ý nghĩa nghiệp vụ (khớp `SDD-01`) |
+| :--- | :--- | :---: | :--- |
+| `Id` / `TenantId` / `ReservationId` | `uuid` | Không | Khóa chính và liên kết tới đơn đặt phòng gốc |
+| `InvoiceNumber` / `IssuedAtUtc` | `varchar(50)` / `timestamptz` | Không | Số chứng từ hóa đơn (ví dụ `INV-20261211-RES-65KMN7`) và thời điểm phát hành |
+| `PropertyName` / `PropertyAddress` / `PropertyTaxCode` | `varchar` | Không / Không / Có | Thông tin đơn vị bán hàng in trên PDF (nếu `PropertyTaxCode` rỗng, `ReportExportService` lấy fallback từ `PrintTemplateConfig.TaxNumber`) |
+| `Subtotal` / `TaxAmount` / `ServiceFeeAmount` / `DiscountAmount` | `numeric(18,2)` | Không | Các thành phần tiền phòng, thuế GTGT, phí dịch vụ và chiết khấu |
+| `GrandTotal` / `PaidAmount` / `Balance` | `numeric(18,2)` | Không | Tổng thanh toán cuối cùng (`GrandTotal`), số đã thu và dư nợ còn lại (`Balance`) |
+| `Status` | `enum` | Không | Trạng thái hóa đơn (`Issued`, `Paid`, `Void`, `Refunded`) |
 
-## 11. HousekeepingTask (Nhiệm vụ Buồng phòng) `[Property-scoped]`
-
-Công việc dọn dẹp vệ sinh phòng tại chi nhánh.
-
-| Field | Type | Null | Default | Constraint | Mô tả |
-|-------|------|:----:|---------|-----------|-------|
-| Id | UUID | ✗ | newguid() | PK | Mã định danh nhiệm vụ dọn phòng |
-| TenantId | UUID | ✗ | — | FK → Tenant | Doanh nghiệp sở hữu |
-| PropertyId | UUID | ✗ | — | FK → Property | **Chi nhánh phát sinh việc** |
-| RoomId | UUID | ✗ | — | FK → Room | Phòng cần dọn |
-| AssignedToId | UUID | ✓ | null | FK → User | Nhân viên buồng phòng được phân công |
-| CreatedById | UUID | ✗ | — | FK → User | Người tạo task (Lễ tân/Hệ thống tự động) |
-| Priority | enum | ✗ | Normal | — | Mức ưu tiên (`Low`, `Normal`, `High`, `Urgent`) |
-| Status | enum | ✗ | Pending | — | Trạng thái (`Pending`, `Claimed`, `InProgress`, `Completed`) |
-| CompletedAtUtc | datetime | ✓ | null | — | Thời điểm hoàn thành dọn phòng |
-| CreatedAtUtc | datetime | ✗ | utcnow() | — | Thời điểm tạo |
-| UpdatedAtUtc | datetime | ✗ | utcnow() | — | Cập nhật lần cuối |
+### 6.4. `PrintTemplateConfig` (Cấu hình Mẫu in, Tài khoản VietQR & `SepayApiKey` theo Chi nhánh)
+| Trường (`Field`) | Kiểu dữ liệu | Null | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- |
+| `Id` / `TenantId` / `PropertyId` | `uuid` | Không / Không / Có | Mẫu cấu hình chung của doanh nghiệp hoặc ghi đè riêng cho từng chi nhánh (`PropertyId`) |
+| `HeaderCompanyName` / `HeaderAddress` / `TaxNumber` / `Hotline` | `varchar` | Không | Tên đơn vị, địa chỉ, **Mã số thuế (`TaxNumber`)** và đường dây nóng in trên hóa đơn A4 |
+| `BankName` / `BankAccountNumber` / `BankAccountHolder` | `varchar` | Không | Ngân hàng và tài khoản thụ hưởng dùng để sinh mã **VietQR** |
+| `ShowVietQrCode` / `DefaultPaperSize` | `boolean` / `varchar` | Không | Cờ bật in mã QR thanh toán/tra cứu và khổ giấy mặc định (`A4` / `K80`) |
+| `SepayApiKey` | `varchar(256)` | Có | Khóa bí mật xác thực webhook đối soát tự động `POST /api/webhooks/sepay/{propertyId}` riêng cho từng chi nhánh |
 
 ---
 
-## 12. Enums Reference Chuẩn hóa
+## 7. Nhóm Thực thể Vận hành Mở rộng: Buồng phòng, Ca Thu ngân, CRM & SmartLock
 
-| Tên Enum | Giá trị Enum (`int`) | Ý nghĩa nghiệp vụ |
-|---|---|---|
-| **GlobalUserRole** | `SuperAdmin = 1`, `Customer = 2`, `TenantStaff = 3` | Vai trò định danh toàn cục trên nền tảng |
-| **StaffRole** | `Owner = 1`, `Manager = 2`, `Receptionist = 3`, `Housekeeper = 4` | Chức vụ nhân sự |
-| **TenantStatus** | `PendingApproval = 1`, `Active = 2`, `Suspended = 3` | Trạng thái doanh nghiệp |
-| **PropertyType** | `Hotel = 1`, `Resort = 2`, `Hostel = 3`, `BAndB = 4`, `Villa = 5`, `Apartment = 6`, `Motel = 7`, `Homestay = 8` | Phân loại cơ sở lưu trú |
-| **RoomStatus** | `Clean = 1`, `Dirty = 2`, `Cleaning = 3`, `Occupied = 4`, `OutOfService = 5` | Trạng thái vận hành phòng |
-| **ReservationStatus**| `PendingPayment = 1`, `Confirmed = 2`, `CheckedIn = 3`, `CheckedOut = 4`, `Cancelled = 5`, `NoShow = 6` | Vòng đời đơn đặt phòng |
-| **PaymentStatus** | `Pending = 1`, `Completed = 2`, `Failed = 3`, `Refunded = 4`, `Expired = 5` | Trạng thái giao dịch tiền |
-| **PaymentMethod** | `VNPay = 1`, `Cash = 2`, `BankTransfer = 3`, `CreditCard = 4` | Phương thức thanh toán |
-| **HousekeepingTaskStatus** | `Pending = 1`, `Claimed = 2`, `InProgress = 3`, `Completed = 4` | Trạng thái nhiệm vụ buồng phòng |
-| **SupportGrantScope**| `READ_ONLY = 1`, `DIAGNOSTIC = 2` | Phạm vi quyền hạn Platform Support |
+### 7.1. `HousekeepingTask` `[Operations]`
+- `Id`, `TenantId`, `RoomId` (`FK -> Room`), `AssignedToUserId` (`nullable FK -> User`), `Status` (`Pending`, `Claimed`, `InProgress`, `Completed`), `Priority`, `Notes`, `StartedAtUtc`, `CompletedAtUtc`, `CreatedAtUtc`, `UpdatedAtUtc`.
+
+### 7.2. `CashierShift` (Ca Thu ngân Quầy) `[Property-scoped]`
+| Trường (`Field`) | Kiểu dữ liệu | Null | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- |
+| `Id` / `TenantId` / `PropertyId` | `uuid` | Không | Định danh ca trực thu ngân tại một chi nhánh cụ thể |
+| `CashierUserId` / `CashierName` / `ShiftCode` | `uuid` / `varchar` | Không | Nhân viên đứng ca và mã ca trực |
+| `OpenedAtUtc` / `ClosedAtUtc` | `timestamptz` | Không / Có | Thời điểm mở ca và đóng ca |
+| `OpeningFloatVnd` / `ExpectedCashVnd` | `numeric(18,2)` | Không | Tiền mặt đầu ca và tổng tiền mặt lý thuyết phải có trong két |
+| `ActualCountedCashVnd` / `VarianceVnd` | `numeric(18,2)` | Có | Tiền mặt kiểm đếm thực tế cuối ca và độ lệch thừa/thiếu |
+| `CashRevenueVnd` / `TransferRevenueVnd` / `RefundPayoutVnd` | `numeric(18,2)` | Không | Tổng thu tiền mặt, thu chuyển khoản và chi hoàn tiền phát sinh trong ca |
+| `Status` / `HandoverNotes` | `enum` / `text` | Không / Có | Trạng thái ca (`Open`, `Closed`) và ghi chú bàn giao ca |
+
+### 7.3. `GuestProfile` (Hồ sơ Khách hàng CRM Chuỗi) `[Tenant-wide]`
+| Trường (`Field`) | Kiểu dữ liệu | Null | Ý nghĩa nghiệp vụ |
+| :--- | :--- | :---: | :--- |
+| `Id` / `TenantId` | `uuid` | Không | Hồ sơ khách hàng dùng chung giữa các chi nhánh trong cùng một `Tenant` |
+| `FullName` / `NormalizedPhone` / `NormalizedEmail` | `varchar` | Không / Có / Có | Họ tên và SĐT chuẩn hóa (chỉ mục duy nhất có điều kiện `WHERE NormalizedPhone IS NOT NULL`) |
+| `IdNumber` / `IdType` / `Nationality` | `varchar` | Có | Số CCCD/Hộ chiếu (che hiển thị trên giao diện danh sách), loại giấy tờ và quốc tịch |
+| `IsVip` / `IsBlacklisted` / `Notes` | `boolean` / `text` | Không / Không / Có | Cờ đánh dấu khách ưu tiên (`VIP`) hoặc cảnh báo từ chối phục vụ (`Blacklist`) |
+| `TotalStays` / `TotalSpentVnd` / `LastStayAtUtc` | `int` / `numeric` / `timestamptz` | Không / Không / Có | Thống kê tích lũy số lần lưu trú và tổng chi tiêu (`VND`) |
+
+### 7.4. `SmartLockDevice` & `SmartLockAccessLog` (Khóa phòng Thông minh Mô phỏng) `[Property-scoped]`
+- **`SmartLockDevice`:** `Id`, `TenantId`, `PropertyId`, `RoomId` (`UNIQUE(PropertyId, RoomId)`), `DeviceCode` (`UNIQUE(PropertyId, DeviceCode)`), `DeviceName`, `Provider` (`MockVirtual` cho môi trường mô phỏng phần mềm đồ án; cấu trúc mở rộng sẵn cho `TTLock`, `Yale`, `GenericWebhook`), `BatteryPercent`, `IsOnline`, `FirmwareVersion`, `LastHeartbeatUtc`.
+- **`SmartLockAccessLog`:** Nhật ký sự kiện khóa phòng gồm `Id`, `TenantId`, `PropertyId`, `RoomId`, `SmartLockDeviceId`, `ReservationId`, `Action` (`Issued`, `Regenerated`, `Revoked`, `DoorUnlocked`, `TestConnection`), **`MaskedPin`** (chỉ lưu chuỗi đã che như `******`, tuyệt đối không lưu PIN rõ), `ActorUserId`, `ActorName`, `Reason`, `CreatedAtUtc`.
+
+### 7.5. `AuditLog` & `AiUsageLog` `[Governance & AI]`
+- **`AuditLog`:** Bảng nhật ký kiểm toán bất biến (không có `UpdatedAtUtc`), lưu `TenantId` (`Guid.Empty` cho thao tác cấp Platform), `PropertyId`, `UserId`, `Action`, `EntityName`, `EntityId`, `OldValues` (`jsonb`), `NewValues` (`jsonb`), `IpAddress`, `CreatedAtUtc`.
+- **`AiUsageLog`:** Lưu vết sử dụng AI theo doanh nghiệp gồm `Feature`, `Prompt`, `Response`, `ModelUsed` (**`gemini-3.5-flash-lite`** hoặc **`rule-fallback`**), `InputTokens`, `OutputTokens`, `DurationMs`, `IsSuccess`, `CreatedAtUtc`.
+
+---
+
+*Tài liệu này đồng bộ trực tiếp với lược đồ cơ sở dữ liệu PostgreSQL 17 tại [`../sdd/01-erd.md`](../sdd/01-erd.md), phục vụ Tiêu chí Rubric `TC2.1` Mức 5.*
