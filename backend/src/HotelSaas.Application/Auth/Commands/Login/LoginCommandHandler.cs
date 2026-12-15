@@ -1,6 +1,7 @@
 using System.Text.Json;
 using HotelSaas.Application.Auth.DTOs;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Utils;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -52,33 +53,32 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
     /// <returns>The authenticated session and available memberships.</returns>
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken cancellationToken)
     {
-        var safeEmail = request.Email?.Trim() ?? string.Empty;
+        var effectiveIdentifier = request.GetEffectiveIdentifier();
 
-        // 1. Authenticate user credentials first
-        var user = await _context.Users
-            .FirstOrDefaultAsync(u => u.Email.ToLower() == safeEmail.ToLower(), cancellationToken);
+        // 1. Resolve user by unified identifier (Email -> Phone with E.164/local normalization -> Username)
+        var user = await ResolveUserByIdentifierAsync(effectiveIdentifier, cancellationToken);
 
         if (user is null || !user.IsActive)
         {
             await RecordFailedLoginAsync(
                 user,
-                safeEmail,
+                effectiveIdentifier,
                 reason: user is null ? "AccountNotFound" : "AccountInactive",
                 cancellationToken);
-            throw new UnauthorizedAccessException("Email hoặc mật khẩu không đúng.");
+            throw new UnauthorizedAccessException("Thông tin đăng nhập hoặc mật khẩu không đúng.");
         }
 
-        await RejectLockedAccountAsync(user, safeEmail, cancellationToken);
+        await RejectLockedAccountAsync(user, effectiveIdentifier, cancellationToken);
 
         if (!_passwordHasher.Verify(request.Password, user.PasswordHash))
         {
-            await PersistFailedPasswordAttemptAsync(user, safeEmail, cancellationToken);
+            await PersistFailedPasswordAttemptAsync(user, effectiveIdentifier, cancellationToken);
             await RecordFailedLoginAsync(
                 user,
-                safeEmail,
+                effectiveIdentifier,
                 reason: "InvalidPassword",
                 cancellationToken);
-            throw new UnauthorizedAccessException("Email hoặc mật khẩu không đúng.");
+            throw new UnauthorizedAccessException("Thông tin đăng nhập hoặc mật khẩu không đúng.");
         }
 
         // 1.1 Dual-Verification Policy Enforcement:
@@ -109,101 +109,19 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             }
         }
 
-        // 2. Query memberships independently of ambient tenant/property context ONLY for password-verified user
-        // Using IgnoreQueryFilters on TenantStaffMembers ensures bootstrap discovery works when TenantId is null
-        // without weakening business entity query filters.
-        var staffProfiles = await _context.TenantStaffMembers
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Include(ts => ts.Tenant)
-            .Include(ts => ts.Property)
-            .Include(ts => ts.Role!)
-                .ThenInclude(r => r.Permissions)
-                    .ThenInclude(rp => rp.Function)
-            .Where(ts => ts.UserId == user.Id)
-            .ToListAsync(cancellationToken);
-
-        // 3. Strict verification of membership status, Tenant status, and Property status
-        var activeStaffProfiles = staffProfiles
-            .Where(ts => ts.IsActive &&
-                         ts.Tenant != null && ts.Tenant.Status == TenantStatus.Active &&
-                         (ts.PropertyId == null || (ts.Property != null && ts.Property.Status == PropertyStatus.Active)))
-            .ToList();
-
-        // 4. Map all valid memberships for client bootstrap selection
-        var validMemberships = activeStaffProfiles.Select(ts => new UserMembershipDto(
-            ts.Id,
-            ts.TenantId,
-            ts.Tenant?.Name ?? string.Empty,
-            ts.Tenant?.Code ?? string.Empty,
-            ts.PropertyId,
-            ts.Property?.Name,
-            ts.Property?.Code,
-            ts.StaffRole.ToString(),
-            ts.Role?.Name ?? ts.StaffRole.ToString(),
-            ts.PropertyId == null
-        )).ToList();
-
-        // 5. Resolve context without implicitly picking first branch
-        Guid? tenantId = null;
-        Guid? propertyId = null;
-        string? scope = null;
-        string? staffRole = null;
-        IReadOnlyList<string>? permissionClaims = null;
-
-        if (activeStaffProfiles.Count == 1)
-        {
-            // Unambiguous: exactly one valid active profile
-            var single = activeStaffProfiles[0];
-            tenantId = single.TenantId;
-            var isTenantWide = single.PropertyId == null;
-            propertyId = single.PropertyId;
-            scope = isTenantWide ? "TenantWide" : "PropertyScoped";
-            staffRole = single.StaffRole.ToString();
-            permissionClaims = single.Role?.Permissions
-                .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
-                .ToList();
-        }
-        else if (activeStaffProfiles.Count > 1)
-        {
-            // Multiple memberships exist: check if one of them is Tenant-Wide
-            var tenantWideProfile = activeStaffProfiles.FirstOrDefault(ts => ts.PropertyId == null);
-            if (tenantWideProfile != null)
-            {
-                // Tenant-wide authority: operates tenant-wide, does NOT arbitrarily pick a branch
-                tenantId = tenantWideProfile.TenantId;
-                propertyId = null;
-                scope = "TenantWide";
-                staffRole = tenantWideProfile.StaffRole.ToString();
-                permissionClaims = tenantWideProfile.Role?.Permissions
-                    .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
-                    .ToList();
-            }
-            else
-            {
-                // Multi-branch staff with NO tenant-wide role:
-                // DO NOT implicitly pick the first branch! Issue bootstrap token.
-                // PropertyId and scope remain null until the user explicitly selects a branch via switch-context.
-                tenantId = activeStaffProfiles.All(ts => ts.TenantId == activeStaffProfiles[0].TenantId)
-                    ? activeStaffProfiles[0].TenantId
-                    : null;
-                propertyId = null;
-                scope = null;
-                staffRole = null;
-                permissionClaims = null;
-            }
-        }
+        // 2. Resolve active memberships and initial token scope consistently across login flows
+        var sessionContext = await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
-            permissionClaims,
-            propertyId,
-            scope,
-            staffRole);
+            sessionContext.TenantId,
+            sessionContext.PermissionClaims,
+            sessionContext.PropertyId,
+            sessionContext.Scope,
+            sessionContext.StaffRole);
 
         // Create and persist refresh token (stored as SHA-256 hex digest; raw token returned to client)
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -211,7 +129,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(refreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(_jwtService.GetRefreshTokenExpirationDays())
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(AuthSessionHelper.GetRefreshTokenExpirationDays(request.RememberMe))
         };
 
         if (user.FailedLoginCount > 0 || user.LockoutEndUtc.HasValue)
@@ -228,12 +146,64 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
+            sessionContext.TenantId,
             user.PhoneNumber,
             user.PhoneVerifiedAtUtc.HasValue,
             user.EmailVerifiedAtUtc.HasValue);
 
-        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, validMemberships);
+        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, sessionContext.ValidMemberships, IsNewUser: false);
+    }
+
+    private async Task<User?> ResolveUserByIdentifierAsync(string identifier, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(identifier))
+        {
+            return null;
+        }
+
+        if (identifier.Contains('@'))
+        {
+            var normalizedEmail = identifier.ToLowerInvariant();
+            return await _context.Users
+                .FirstOrDefaultAsync(u => u.Email.ToLower() == normalizedEmail, cancellationToken);
+        }
+
+        if (PhoneNumberNormalizer.IsLikelyPhoneIdentifier(identifier))
+        {
+            var phoneVariants = PhoneNumberNormalizer.GetLookupVariants(identifier);
+            var phoneMatches = await _context.Users
+                .Where(u => u.PhoneNumber != null && phoneVariants.Contains(u.PhoneNumber))
+                .ToListAsync(cancellationToken);
+
+            var activeMatches = phoneMatches.Where(u => u.IsActive).ToList();
+            if (activeMatches.Count == 1)
+            {
+                return activeMatches[0];
+            }
+
+            if (activeMatches.Count > 1)
+            {
+                var verifiedMatches = activeMatches.Where(u => u.PhoneVerifiedAtUtc.HasValue).ToList();
+                if (verifiedMatches.Count == 1)
+                {
+                    return verifiedMatches[0];
+                }
+
+                await RecordFailedLoginAsync(
+                    null,
+                    identifier,
+                    reason: "AmbiguousPhoneIdentifier",
+                    cancellationToken);
+                throw new UnauthorizedAccessException(
+                    "Số điện thoại này đang liên kết với nhiều tài khoản chưa xác thực. Vui lòng đăng nhập bằng email hoặc SMS OTP.");
+            }
+
+            return phoneMatches.FirstOrDefault();
+        }
+
+        var normalizedUsername = identifier.ToLowerInvariant();
+        return await _context.Users
+            .FirstOrDefaultAsync(u => u.Username.ToLower() == normalizedUsername, cancellationToken);
     }
 
     /// <summary>

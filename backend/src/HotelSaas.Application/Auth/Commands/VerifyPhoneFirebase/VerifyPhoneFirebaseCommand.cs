@@ -8,7 +8,9 @@ namespace HotelSaas.Application.Auth.Commands.VerifyPhoneFirebase;
 /// </summary>
 /// <param name="FirebaseIdToken">The cryptographic ID token issued by Firebase after client SMS OTP confirmation.</param>
 /// <param name="FullName">Optional full name when auto-provisioning a new customer account.</param>
+/// <param name="RememberMe">When true, issues a 30-day persistent refresh token; otherwise 1-day session refresh token.</param>
 public sealed record VerifyPhoneFirebaseCommand(
     string FirebaseIdToken,
-    string? FullName = null
+    string? FullName = null,
+    bool RememberMe = true
 ) : IRequest<LoginResponse>;

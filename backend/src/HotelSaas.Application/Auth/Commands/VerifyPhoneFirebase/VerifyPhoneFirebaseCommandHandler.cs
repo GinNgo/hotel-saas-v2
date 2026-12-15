@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Auth.DTOs;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Utils;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -61,8 +62,10 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             throw new BadRequestException("ERR_INVALID_FIREBASE_TOKEN", verification.ErrorMessage ?? "Mã xác thực số điện thoại Firebase không hợp lệ hoặc đã hết hạn.");
         }
 
-        var verifiedPhone = verification.PhoneNumber;
+        var verifiedPhone = PhoneNumberNormalizer.Normalize(verification.PhoneNumber);
+        var phoneVariants = PhoneNumberNormalizer.GetLookupVariants(verifiedPhone);
         User user;
+        var isNewUser = false;
 
         // ── SCENARIO A: Currently logged-in user linking/verifying their phone number ──
         if (_currentUserContext.IsAuthenticated && _currentUserContext.UserId != Guid.Empty)
@@ -71,9 +74,11 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             user = await _context.Users.FirstOrDefaultAsync(u => u.Id == currentUserId, cancellationToken)
                 ?? throw new NotFoundException("Tài khoản người dùng hiện tại không tồn tại trong hệ thống.");
 
-            // Check if phone number is already taken by another account
+            // Check if phone number (in either E.164 or local VN format) is already taken by another account
             var duplicateUser = await _context.Users
-                .FirstOrDefaultAsync(u => u.PhoneNumber == verifiedPhone && u.Id != currentUserId, cancellationToken);
+                .FirstOrDefaultAsync(
+                    u => u.PhoneNumber != null && phoneVariants.Contains(u.PhoneNumber) && u.Id != currentUserId,
+                    cancellationToken);
 
             if (duplicateUser != null)
             {
@@ -90,8 +95,34 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
         // ── SCENARIO B: Guest user phone login or auto-provision ──
         else
         {
-            var existingUser = await _context.Users
-                .FirstOrDefaultAsync(u => u.PhoneNumber == verifiedPhone, cancellationToken);
+            var phoneCandidates = await _context.Users
+                .Where(u => u.PhoneNumber != null && phoneVariants.Contains(u.PhoneNumber))
+                .ToListAsync(cancellationToken);
+
+            var activeCandidates = phoneCandidates.Where(u => u.IsActive).ToList();
+            User? existingUser;
+
+            if (activeCandidates.Count == 1)
+            {
+                existingUser = activeCandidates[0];
+            }
+            else if (activeCandidates.Count > 1)
+            {
+                var verifiedCandidates = activeCandidates.Where(u => u.PhoneVerifiedAtUtc.HasValue).ToList();
+                if (verifiedCandidates.Count == 1)
+                {
+                    existingUser = verifiedCandidates[0];
+                }
+                else
+                {
+                    throw new UnauthorizedAccessException(
+                        "Số điện thoại này đang liên kết với nhiều tài khoản chưa xác thực. Vui lòng liên hệ bộ phận hỗ trợ.");
+                }
+            }
+            else
+            {
+                existingUser = phoneCandidates.FirstOrDefault();
+            }
 
             if (existingUser != null)
             {
@@ -101,6 +132,7 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
                     throw new UnauthorizedAccessException("Tài khoản đã bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
                 }
 
+                user.PhoneNumber = verifiedPhone;
                 user.PhoneVerifiedAtUtc = DateTime.UtcNow;
                 user.UpdatedAtUtc = DateTime.UtcNow;
                 _logger.LogInformation("Existing user {UserId} logged in via verified phone {Phone}", user.Id, verifiedPhone);
@@ -108,17 +140,19 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             else
             {
                 // Auto-provision new Customer account
+                isNewUser = true;
                 var shortPhone = verifiedPhone.Length >= 4 ? verifiedPhone[^4..] : verifiedPhone;
                 var displayName = !string.IsNullOrWhiteSpace(request.FullName)
                     ? request.FullName.Trim()
                     : $"Khách {shortPhone}";
 
                 var syntheticEmail = $"{verifiedPhone.Replace("+", "").Trim()}@phone.hotelsaas.local";
+                var uniqueUsername = await AuthSessionHelper.ResolveUniqueUsernameAsync(_context, verifiedPhone, cancellationToken);
 
                 user = new User
                 {
                     Id = Guid.NewGuid(),
-                    Username = verifiedPhone,
+                    Username = uniqueUsername,
                     Email = syntheticEmail,
                     FullName = displayName,
                     PhoneNumber = verifiedPhone,
@@ -163,55 +197,8 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             }
         }
 
-        // 2. Resolve active tenant/property memberships (for staff users if any)
-        var staffProfiles = await _context.TenantStaffMembers
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Include(ts => ts.Tenant)
-            .Include(ts => ts.Property)
-            .Include(ts => ts.Role!)
-                .ThenInclude(r => r.Permissions)
-                    .ThenInclude(rp => rp.Function)
-            .Where(ts => ts.UserId == user.Id)
-            .ToListAsync(cancellationToken);
-
-        var activeStaffProfiles = staffProfiles
-            .Where(ts => ts.IsActive &&
-                         ts.Tenant != null && ts.Tenant.Status == TenantStatus.Active &&
-                         (ts.PropertyId == null || (ts.Property != null && ts.Property.Status == PropertyStatus.Active)))
-            .ToList();
-
-        var validMemberships = activeStaffProfiles.Select(ts => new UserMembershipDto(
-            ts.Id,
-            ts.TenantId,
-            ts.Tenant?.Name ?? string.Empty,
-            ts.Tenant?.Code ?? string.Empty,
-            ts.PropertyId,
-            ts.Property?.Name,
-            ts.Property?.Code,
-            ts.StaffRole.ToString(),
-            ts.Role?.Name ?? ts.StaffRole.ToString(),
-            ts.PropertyId == null
-        )).ToList();
-
-        Guid? tenantId = null;
-        Guid? propertyId = null;
-        string? scope = null;
-        string? staffRole = null;
-        IReadOnlyList<string>? permissionClaims = null;
-
-        if (activeStaffProfiles.Count == 1)
-        {
-            var single = activeStaffProfiles[0];
-            tenantId = single.TenantId;
-            var isTenantWide = single.PropertyId == null;
-            propertyId = single.PropertyId;
-            scope = isTenantWide ? "TenantWide" : "PropertyScoped";
-            staffRole = single.StaffRole.ToString();
-            permissionClaims = single.Role?.Permissions
-                .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
-                .ToList();
-        }
+        // 2. Resolve active tenant/property memberships consistently with LoginCommandHandler
+        var sessionContext = await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
         // 3. Issue signed JWT Access and Refresh Tokens
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
@@ -219,11 +206,11 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
-            permissionClaims,
-            propertyId,
-            scope,
-            staffRole);
+            sessionContext.TenantId,
+            sessionContext.PermissionClaims,
+            sessionContext.PropertyId,
+            sessionContext.Scope,
+            sessionContext.StaffRole);
 
         // Persist refresh token as SHA-256 hex digest; raw token is returned to client
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -231,7 +218,7 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(refreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(_jwtService.GetRefreshTokenExpirationDays())
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(AuthSessionHelper.GetRefreshTokenExpirationDays(request.RememberMe))
         };
 
         _context.RefreshTokens.Add(refreshTokenEntity);
@@ -242,11 +229,11 @@ public sealed class VerifyPhoneFirebaseCommandHandler : IRequestHandler<VerifyPh
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
+            sessionContext.TenantId,
             user.PhoneNumber,
             user.PhoneVerifiedAtUtc.HasValue,
             user.EmailVerifiedAtUtc.HasValue);
 
-        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, validMemberships);
+        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, sessionContext.ValidMemberships, isNewUser);
     }
 }

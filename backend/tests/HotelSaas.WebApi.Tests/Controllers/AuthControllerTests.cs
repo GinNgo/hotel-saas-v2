@@ -1,12 +1,17 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Auth.Commands.Register;
+using HotelSaas.Application.Auth.Commands.ResetPasswordByPhone;
+using HotelSaas.Application.Auth.Commands.UpdateDisplayName;
 using HotelSaas.Application.Auth.DTOs;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.WebApi.Controllers;
 using MediatR;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Xunit;
@@ -78,5 +83,60 @@ public sealed class AuthControllerTests
         var data = json.GetProperty("data");
         Assert.Equal(expectedUserId, data.GetProperty("userId").GetGuid());
         Assert.Equal(expectedMessage, data.GetProperty("message").GetString());
+    }
+
+    [Fact]
+    public async Task UpdateDisplayName_ReturnsHttp200WithUpdatedFullName_AndRequiresAuthorize()
+    {
+        var method = typeof(AuthController).GetMethod(nameof(AuthController.UpdateDisplayName))!;
+        Assert.NotNull(method.GetCustomAttribute<AuthorizeAttribute>());
+        var patchAttr = method.GetCustomAttribute<HttpPatchAttribute>();
+        Assert.NotNull(patchAttr);
+        Assert.Equal("me/display-name", patchAttr!.Template);
+
+        object? captured = null;
+        var expected = ApiResponse.Ok(new UpdateDisplayNameResponse("Nguyễn Minh Khôi"), "Cập nhật tên hiển thị thành công.");
+        var mediator = new FakeMediator((req, _) =>
+        {
+            captured = req;
+            return Task.FromResult<object?>(expected);
+        });
+        var controller = new AuthController(mediator);
+
+        var actionResult = await controller.UpdateDisplayName(new UpdateDisplayNameCommand("Nguyễn Minh Khôi"), CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(actionResult);
+        var payload = Assert.IsType<ApiResponse<UpdateDisplayNameResponse>>(ok.Value);
+        Assert.True(payload.Success);
+        Assert.Equal("Nguyễn Minh Khôi", payload.Data?.FullName);
+        Assert.IsType<UpdateDisplayNameCommand>(captured);
+    }
+
+    [Fact]
+    public async Task ResetPasswordByPhone_ReturnsHttp200_AndAllowsAnonymous()
+    {
+        var method = typeof(AuthController).GetMethod(nameof(AuthController.ResetPasswordByPhone))!;
+        Assert.NotNull(method.GetCustomAttribute<AllowAnonymousAttribute>());
+        var postAttr = method.GetCustomAttribute<HttpPostAttribute>();
+        Assert.NotNull(postAttr);
+        Assert.Equal("reset-password-phone", postAttr!.Template);
+
+        object? captured = null;
+        var expected = ApiResponse.Ok("Đặt lại mật khẩu thành công.");
+        var mediator = new FakeMediator((req, _) =>
+        {
+            captured = req;
+            return Task.FromResult<object?>(expected);
+        });
+        var controller = new AuthController(mediator);
+
+        var actionResult = await controller.ResetPasswordByPhone(
+            new ResetPasswordByPhoneCommand("firebase-token", "NewStrong@2026!"),
+            CancellationToken.None);
+
+        var ok = Assert.IsType<OkObjectResult>(actionResult);
+        var payload = Assert.IsType<ApiResponse<object?>>(ok.Value);
+        Assert.True(payload.Success);
+        Assert.IsType<ResetPasswordByPhoneCommand>(captured);
     }
 }
