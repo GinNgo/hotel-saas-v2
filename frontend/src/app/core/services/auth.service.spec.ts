@@ -9,11 +9,15 @@ import { TokenStorageService } from './token-storage.service';
 
 describe('Guest session initialization', () => {
   function create(role: string) {
-    const http = { get: vi.fn().mockReturnValue(of([])), post: vi.fn().mockReturnValue(of({
-      accessToken: 'guest-token', refreshToken: 'refresh',
-      user: { id: 'guest', email: 'guest@example.test', fullName: 'Guest', globalRole: role, tenantId: null },
-      memberships: []
-    })) };
+    const http = {
+      get: vi.fn().mockReturnValue(of([])),
+      patch: vi.fn().mockReturnValue(of({ success: true })),
+      post: vi.fn().mockReturnValue(of({
+        accessToken: 'guest-token', refreshToken: 'refresh',
+        user: { id: 'guest', email: 'guest@example.test', fullName: 'Guest', globalRole: role, tenantId: null },
+        memberships: []
+      }))
+    };
     const tokens = {
       getDecodedToken: () => ({ sub: 'guest', email: 'guest@example.test', fullName: 'Guest', globalRole: role }),
       isTokenExpired: () => false,
@@ -88,5 +92,41 @@ describe('Guest session initialization', () => {
     expect(service.activePropertyCode()).toBeNull();
     expect(service.activeRoleName()).toBe('Owner');
     expect(receivedPropertyId).toBeNull();
+  });
+
+  it('sends both email and identifier with rememberMe on login, updates display name via PATCH, and resets password via phone OTP', () => {
+    const { service, http, tokens } = create('Customer');
+
+    service.login({ identifier: '0912345678', password: 'Password@1', rememberMe: false }).subscribe();
+    expect(http.post).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/login'),
+      { email: '0912345678', identifier: '0912345678', password: 'Password@1', rememberMe: false }
+    );
+    expect(tokens.setTokens).toHaveBeenCalledWith('guest-token', 'refresh', false);
+
+    service.googleLogin('google-id-tok', false).subscribe();
+    expect(http.post).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/google-login'),
+      { idToken: 'google-id-tok', rememberMe: false }
+    );
+
+    service.verifyPhoneFirebase({ firebaseIdToken: 'fb-tok', rememberMe: false }).subscribe();
+    expect(http.post).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/verify-phone-firebase'),
+      { firebaseIdToken: 'fb-tok', rememberMe: false }
+    );
+
+    service.updateDisplayName('  Nguyễn Minh An  ').subscribe();
+    expect(http.patch).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/me/display-name'),
+      { fullName: 'Nguyễn Minh An' }
+    );
+    expect(service.currentUser?.fullName).toBe('Nguyễn Minh An');
+
+    service.resetPasswordByPhone('fb-reset-tok', 'StrongPass@123').subscribe();
+    expect(http.post).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/reset-password-phone'),
+      { firebaseIdToken: 'fb-reset-tok', newPassword: 'StrongPass@123' }
+    );
   });
 });

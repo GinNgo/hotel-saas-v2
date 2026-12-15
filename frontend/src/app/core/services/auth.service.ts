@@ -20,6 +20,9 @@ import {
   SwitchContextResponse,
   ForgotPasswordRequest,
   ResetPasswordRequest,
+  ResetPasswordByPhoneRequest,
+  UpdateDisplayNameRequest,
+  VerifyPhoneFirebaseRequest,
   ChangePasswordRequest,
   ResendConfirmationRequest,
   SocialAccountsResponseDto,
@@ -85,23 +88,12 @@ export class AuthService {
    * Đăng nhập một chạm bằng Google OAuth (Google Identity Services / Firebase Google Provider).
    * Tự động xác thực tài khoản và cấp thẻ thành viên Silver theo cơ chế Soft-Gating.
    */
-  googleLogin(idToken: string): Observable<LoginResponse> {
+  googleLogin(idToken: string, rememberMe: boolean = true): Observable<LoginResponse> {
     return this.http
-      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/google-login`, { idToken })
+      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/google-login`, { idToken, rememberMe })
       .pipe(
         map(res => this.unwrapLoginPayload(res)),
-        tap(data => {
-          if (data?.accessToken) {
-            this.tokenStorage.setTokens(data.accessToken, data.refreshToken);
-            this.currentUserSubject.next(data.user);
-            const memberships = data.memberships || [];
-            this.tokenStorage.setMemberships(memberships);
-            this.membershipsSubject.next(memberships);
-            if (data.user.globalRole === 'Customer' || data.user.globalRole === 'Guest') {
-              this.clearPropertyContext();
-            }
-          }
-        })
+        tap(data => this.applyAuthenticatedSession(data, rememberMe))
       );
   }
 
@@ -109,77 +101,94 @@ export class AuthService {
    * Đăng nhập hoặc liên kết tài khoản bằng SĐT qua Firebase Phone Auth (Google Identity Platform).
    * Kèm token idToken do Firebase cấp sau khi nhập đúng SMS OTP.
    */
-  verifyPhoneFirebase(request: { firebaseIdToken: string; fullName?: string }): Observable<LoginResponse> {
+  verifyPhoneFirebase(request: VerifyPhoneFirebaseRequest): Observable<LoginResponse> {
+    const rememberMe = request.rememberMe ?? true;
+    const payload: VerifyPhoneFirebaseRequest = {
+      firebaseIdToken: request.firebaseIdToken,
+      ...(request.fullName ? { fullName: request.fullName } : {}),
+      rememberMe
+    };
     return this.http
-      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/verify-phone-firebase`, request)
+      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/verify-phone-firebase`, payload)
       .pipe(
         map(res => this.unwrapLoginPayload(res)),
-        tap(data => {
-          if (data?.accessToken) {
-            this.tokenStorage.setTokens(data.accessToken, data.refreshToken);
-            this.currentUserSubject.next(data.user);
-            const memberships = data.memberships || [];
-            this.tokenStorage.setMemberships(memberships);
-            this.membershipsSubject.next(memberships);
-            if (data.user.globalRole === 'Customer' || data.user.globalRole === 'Guest') {
-              this.clearPropertyContext();
-            }
-          }
-        })
+        tap(data => this.applyAuthenticatedSession(data, rememberMe))
       );
   }
 
   /**
    * Đăng nhập hệ thống:
-   * Backend trả trực tiếp LoginResponse ở root: { accessToken, refreshToken, expiresAtUtc, user, memberships }
-   * Hỗ trợ đồng thời cả format bọc ApiResponse<{...}> phòng hờ.
+   * Backend trả trực tiếp LoginResponse ở root: { accessToken, refreshToken, expiresAtUtc, user, memberships, isNewUser }
+   * Gửi đồng thời cả email và identifier để tương thích ngược tuyệt đối.
    */
   login(request: LoginRequest): Observable<LoginResponse> {
+    const rawIdentifier = (request.identifier ?? request.email ?? '').trim();
+    const rememberMe = request.rememberMe ?? true;
+    const payload = {
+      email: rawIdentifier,
+      identifier: rawIdentifier,
+      password: request.password,
+      rememberMe
+    };
+
     return this.http
-      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/login`, request)
+      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/login`, payload)
       .pipe(
         map(res => this.unwrapLoginPayload(res)),
-        tap(data => {
-          if (data?.accessToken) {
-            this.tokenStorage.setTokens(data.accessToken, data.refreshToken);
-            this.currentUserSubject.next(data.user);
-
-            const memberships = data.memberships || [];
-            this.tokenStorage.setMemberships(memberships);
-            this.membershipsSubject.next(memberships);
-
-            // Kiểm tra xem token đã có propertyId chưa (trường hợp user chỉ có 1 branch hoặc token đã gán)
-            if (data.user.globalRole === 'Customer' || data.user.globalRole === 'Guest') {
-              this.clearPropertyContext();
-              return;
-            }
-            const decoded = this.tokenStorage.getDecodedToken();
-            const propId = decoded?.propertyId || decoded?.pid;
-            if (propId) {
-              const matched = memberships.find(m => m.propertyId?.toLowerCase() === propId.toLowerCase());
-              this.setActivePropertyContext(propId, matched?.propertyName, matched?.propertyCode, matched?.roleName);
-            } else {
-              this.tokenStorage.clearContextMode?.();
-              if (!memberships.some(m => !!m.propertyId)) {
-                // Tải danh sách chi nhánh mở rộng (cho tài khoản Tenant-Wide)
-                this.pipeDestroy(this.fetchMyMemberships()).subscribe({
-                  next: (fullList) => {
-                    if (this.tokenStorage.getContextMode?.() === 'hq') {
-                      return;
-                    }
-                    const branchMembers = fullList.filter(m => !!m.propertyId);
-                    if (branchMembers.length > 0 && !this.activePropertyId()) {
-                      const defaultBranch = branchMembers[0];
-                      this.setActivePropertyContext(defaultBranch.propertyId!, defaultBranch.propertyName, defaultBranch.propertyCode, defaultBranch.roleName);
-                    }
-                  },
-                  error: () => {}
-                });
-              }
-            }
-          }
-        })
+        tap(data => this.applyAuthenticatedSession(data, rememberMe))
       );
+  }
+
+  private applyAuthenticatedSession(data: LoginResponse | null | undefined, rememberMe: boolean): void {
+    if (!data?.accessToken) {
+      return;
+    }
+
+    this.tokenStorage.setTokens(data.accessToken, data.refreshToken, rememberMe);
+    this.currentUserSubject.next(data.user);
+
+    const memberships = data.memberships || [];
+    this.tokenStorage.setMemberships(memberships);
+    this.membershipsSubject.next(memberships);
+
+    if (
+      data.user.globalRole === 'Customer' ||
+      data.user.globalRole === 'Guest' ||
+      data.user.globalRole === 'SuperAdmin'
+    ) {
+      this.clearPropertyContext();
+      return;
+    }
+
+    const decoded = this.tokenStorage.getDecodedToken();
+    const propId = decoded?.propertyId || decoded?.pid;
+    if (propId) {
+      const matched = memberships.find(m => m.propertyId?.toLowerCase() === propId.toLowerCase());
+      this.setActivePropertyContext(propId, matched?.propertyName, matched?.propertyCode, matched?.roleName);
+      return;
+    }
+
+    this.tokenStorage.clearContextMode?.();
+    if (!memberships.some(m => !!m.propertyId)) {
+      this.pipeDestroy(this.fetchMyMemberships()).subscribe({
+        next: (fullList) => {
+          if (this.tokenStorage.getContextMode?.() === 'hq') {
+            return;
+          }
+          const branchMembers = fullList.filter(m => !!m.propertyId);
+          if (branchMembers.length > 0 && !this.activePropertyId()) {
+            const defaultBranch = branchMembers[0];
+            this.setActivePropertyContext(
+              defaultBranch.propertyId!,
+              defaultBranch.propertyName,
+              defaultBranch.propertyCode,
+              defaultBranch.roleName
+            );
+          }
+        },
+        error: () => {}
+      });
+    }
   }
 
   /**
@@ -406,6 +415,25 @@ export class AuthService {
 
   resetPassword(request: ResetPasswordRequest): Observable<ApiResponse<unknown>> {
     return this.http.post<ApiResponse<unknown>>(`${this.apiUrl}/reset-password`, request);
+  }
+
+  resetPasswordByPhone(firebaseIdToken: string, newPassword: string): Observable<ApiResponse<unknown>> {
+    const payload: ResetPasswordByPhoneRequest = { firebaseIdToken, newPassword };
+    return this.http.post<ApiResponse<unknown>>(`${this.apiUrl}/reset-password-phone`, payload);
+  }
+
+  updateDisplayName(fullName: string): Observable<ApiResponse<unknown>> {
+    const trimmed = fullName.trim();
+    const payload: UpdateDisplayNameRequest = { fullName: trimmed };
+    return this.http
+      .patch<ApiResponse<unknown>>(`${this.apiUrl}/me/display-name`, payload)
+      .pipe(
+        tap(() => {
+          if (trimmed) {
+            this.updateCurrentUser({ fullName: trimmed });
+          }
+        })
+      );
   }
 
   changePassword(request: ChangePasswordRequest): Observable<ApiResponse<unknown>> {

@@ -156,6 +156,7 @@ public sealed class TenantPropertyContextMiddleware
         // ── 3. Pipeline Classification: Group 3 - Context-Bootstrap, Switching & Self-Auth Endpoints ──
         if (path.Equals("/api/auth/switch-context", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/me/memberships", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/auth/me/display-name", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/revoke-token", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/change-password", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/social-accounts", StringComparison.OrdinalIgnoreCase) ||
@@ -586,7 +587,8 @@ public sealed class TenantPropertyContextMiddleware
             path.Equals("/api/auth/login", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/register", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/partner-register", StringComparison.OrdinalIgnoreCase) ||
-            path.Equals("/api/auth/refresh-token", StringComparison.OrdinalIgnoreCase))
+            path.Equals("/api/auth/refresh-token", StringComparison.OrdinalIgnoreCase) ||
+            path.Equals("/api/auth/reset-password-phone", StringComparison.OrdinalIgnoreCase))
         {
             return true;
         }

@@ -56,8 +56,10 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
         var subject = verification.Subject.Trim();
         var email = verification.Email.Trim().ToLowerInvariant();
         var displayName = !string.IsNullOrWhiteSpace(verification.FullName) ? verification.FullName.Trim() : email.Split('@')[0];
+        var now = DateTime.UtcNow;
+        var isNewUser = false;
 
-        // 2. Check existing social link
+        // 2. Check existing social link by (Provider, ProviderSubject)
         var socialLink = await _context.SocialIdentities
             .Include(si => si.User)
             .FirstOrDefaultAsync(si => si.Provider == provider && si.ProviderSubject == subject, cancellationToken);
@@ -73,9 +75,15 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             }
 
             // Google OAuth email is verified by Google
-            user.EmailVerifiedAtUtc ??= DateTime.UtcNow;
-            socialLink.LastLoginAtUtc = DateTime.UtcNow;
+            user.EmailVerifiedAtUtc ??= now;
+            user.UpdatedAtUtc = now;
+            socialLink.LastLoginAtUtc = now;
             socialLink.ProviderEmail = email;
+            if (!string.IsNullOrWhiteSpace(verification.AvatarUrl))
+            {
+                socialLink.AvatarUrl = verification.AvatarUrl;
+            }
+            socialLink.UpdatedAtUtc = now;
 
             if (!string.IsNullOrWhiteSpace(verification.AvatarUrl) && string.IsNullOrWhiteSpace(user.AvatarUrl))
             {
@@ -96,7 +104,8 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
                     throw new UnauthorizedAccessException("Tài khoản đã bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
                 }
 
-                user.EmailVerifiedAtUtc ??= DateTime.UtcNow;
+                user.EmailVerifiedAtUtc ??= now;
+                user.UpdatedAtUtc = now;
 
                 if (!string.IsNullOrWhiteSpace(verification.AvatarUrl) && string.IsNullOrWhiteSpace(user.AvatarUrl))
                 {
@@ -105,103 +114,74 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             }
             else
             {
-                // Auto-provision brand new Customer user with Soft-Gating pre-verified email
+                // Auto-provision brand new Customer user with collision-safe Username and pre-verified email
+                isNewUser = true;
+                var uniqueUsername = await AuthSessionHelper.ResolveUniqueUsernameAsync(_context, email, cancellationToken);
+
                 user = new User
                 {
                     Id = Guid.NewGuid(),
                     Email = email,
-                    Username = email,
+                    Username = uniqueUsername,
                     FullName = displayName,
                     AvatarUrl = verification.AvatarUrl,
                     PasswordHash = _passwordHasher.Hash(Guid.NewGuid().ToString("N")),
                     GlobalRole = GlobalUserRole.Customer,
                     IsActive = true,
-                    EmailVerifiedAtUtc = DateTime.UtcNow,
-                    CreatedAtUtc = DateTime.UtcNow,
-                    UpdatedAtUtc = DateTime.UtcNow
+                    EmailVerifiedAtUtc = now,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
                 };
 
                 _context.Users.Add(user);
                 await _context.SaveChangesAsync(cancellationToken);
             }
 
-            // Create SocialIdentity link
-            var newSocialIdentity = new SocialIdentity
+            // Upsert SocialIdentity by (UserId, Provider) to avoid UX_SocialIdentities_User_Provider (23505)
+            // when a user already has a legacy Google subject linked to their account.
+            var existingProviderLink = await _context.SocialIdentities
+                .FirstOrDefaultAsync(si => si.UserId == user.Id && si.Provider == provider, cancellationToken);
+
+            if (existingProviderLink != null)
             {
-                Id = Guid.NewGuid(),
-                UserId = user.Id,
-                Provider = provider,
-                ProviderSubject = subject,
-                ProviderEmail = email,
-                AvatarUrl = verification.AvatarUrl,
-                LastLoginAtUtc = DateTime.UtcNow,
-                CreatedAtUtc = DateTime.UtcNow,
-                UpdatedAtUtc = DateTime.UtcNow
-            };
+                existingProviderLink.ProviderSubject = subject;
+                existingProviderLink.ProviderEmail = email;
+                existingProviderLink.AvatarUrl = verification.AvatarUrl;
+                existingProviderLink.LastLoginAtUtc = now;
+                existingProviderLink.UpdatedAtUtc = now;
+            }
+            else
+            {
+                var newSocialIdentity = new SocialIdentity
+                {
+                    Id = Guid.NewGuid(),
+                    UserId = user.Id,
+                    Provider = provider,
+                    ProviderSubject = subject,
+                    ProviderEmail = email,
+                    AvatarUrl = verification.AvatarUrl,
+                    LastLoginAtUtc = now,
+                    CreatedAtUtc = now,
+                    UpdatedAtUtc = now
+                };
 
-            _context.SocialIdentities.Add(newSocialIdentity);
+                _context.SocialIdentities.Add(newSocialIdentity);
+            }
         }
 
-        // 4. Resolve context memberships (in case user has staff profiles)
-        var staffProfiles = await _context.TenantStaffMembers
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Include(ts => ts.Tenant)
-            .Include(ts => ts.Property)
-            .Include(ts => ts.Role!)
-                .ThenInclude(r => r.Permissions)
-                    .ThenInclude(rp => rp.Function)
-            .Where(ts => ts.UserId == user.Id)
-            .ToListAsync(cancellationToken);
-
-        var activeStaffProfiles = staffProfiles
-            .Where(ts => ts.IsActive &&
-                         ts.Tenant != null && ts.Tenant.Status == TenantStatus.Active &&
-                         (ts.PropertyId == null || (ts.Property != null && ts.Property.Status == PropertyStatus.Active)))
-            .ToList();
-
-        var validMemberships = activeStaffProfiles.Select(ts => new UserMembershipDto(
-            ts.Id,
-            ts.TenantId,
-            ts.Tenant?.Name ?? string.Empty,
-            ts.Tenant?.Code ?? string.Empty,
-            ts.PropertyId,
-            ts.Property?.Name,
-            ts.Property?.Code,
-            ts.StaffRole.ToString(),
-            ts.Role?.Name ?? ts.StaffRole.ToString(),
-            ts.PropertyId == null
-        )).ToList();
-
-        Guid? tenantId = null;
-        Guid? propertyId = null;
-        string? scope = null;
-        string? staffRole = null;
-        IReadOnlyList<string>? permissionClaims = null;
-
-        if (activeStaffProfiles.Count == 1)
-        {
-            var single = activeStaffProfiles[0];
-            tenantId = single.TenantId;
-            var isTenantWide = single.PropertyId == null;
-            propertyId = single.PropertyId;
-            scope = isTenantWide ? "TenantWide" : "PropertyScoped";
-            staffRole = single.StaffRole.ToString();
-            permissionClaims = single.Role?.Permissions
-                .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
-                .ToList();
-        }
+        // 4. Resolve context memberships consistently with LoginCommandHandler (including multi-branch TenantWide)
+        var sessionContext = await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
-            permissionClaims,
-            propertyId,
-            scope,
-            staffRole);
+            sessionContext.TenantId,
+            sessionContext.PermissionClaims,
+            sessionContext.PropertyId,
+            sessionContext.Scope,
+            sessionContext.StaffRole);
 
         // Persist refresh token as SHA-256 hex digest; raw token is returned to client
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -209,7 +189,7 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(refreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(_jwtService.GetRefreshTokenExpirationDays())
+            ExpiresAtUtc = DateTime.UtcNow.AddDays(AuthSessionHelper.GetRefreshTokenExpirationDays(request.RememberMe))
         };
 
         _context.RefreshTokens.Add(refreshTokenEntity);
@@ -220,12 +200,12 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             user.Email,
             user.FullName,
             user.GlobalRole.ToString(),
-            tenantId,
+            sessionContext.TenantId,
             user.PhoneNumber,
             user.PhoneVerifiedAtUtc.HasValue,
             user.EmailVerifiedAtUtc.HasValue);
 
         _logger.LogInformation("Google OAuth login succeeded for user {UserId} ({Email})", user.Id, user.Email);
-        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, validMemberships);
+        return new LoginResponse(accessToken, refreshToken, expiresAtUtc, userDto, sessionContext.ValidMemberships, isNewUser);
     }
 }

@@ -927,4 +927,58 @@ public sealed class TenantPropertyContextMiddlewareTests
             Assert.Equal("ERR_SUPPORT_GRANT_INVALID", doc.RootElement.GetProperty("errorCode").GetString());
         }
     }
+
+    [Fact]
+    public async Task Group3_UpdateDisplayName_AllowsAuthenticatedCustomerWithoutTenantOrPropertyContext()
+    {
+        var userId = Guid.NewGuid();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim("sub", userId.ToString()),
+            new Claim("globalRole", "Customer")
+        }, "TestAuth"));
+
+        var (context, _) = CreateHttpContext("/api/auth/me/display-name", principal);
+        context.Request.Method = HttpMethods.Patch;
+
+        var tenantService = new MockTenantService();
+        var propService = new MockPropertyService();
+        var userContext = new CurrentUserContext(tenantService, propService);
+        var nextCalled = false;
+
+        var middleware = new TenantPropertyContextMiddleware(
+            _ => { nextCalled = true; return Task.CompletedTask; },
+            NullLogger<TenantPropertyContextMiddleware>.Instance);
+
+        await middleware.InvokeAsync(
+            context,
+            tenantService,
+            propService,
+            userContext,
+            new MockMembershipLookupService());
+
+        Assert.True(nextCalled);
+        Assert.Equal(userId, userContext.UserId);
+    }
+
+    [Fact]
+    public async Task PublicEndpoint_ResetPasswordPhone_AllowsAnonymous()
+    {
+        var (context, _) = CreateHttpContext("/api/auth/reset-password-phone");
+        context.Request.Method = HttpMethods.Post;
+
+        var nextCalled = false;
+        var middleware = new TenantPropertyContextMiddleware(
+            _ => { nextCalled = true; return Task.CompletedTask; },
+            NullLogger<TenantPropertyContextMiddleware>.Instance);
+
+        await middleware.InvokeAsync(
+            context,
+            new MockTenantService(),
+            new MockPropertyService(),
+            new CurrentUserContext(new MockTenantService(), new MockPropertyService()),
+            new MockMembershipLookupService());
+
+        Assert.True(nextCalled);
+    }
 }

@@ -12,8 +12,10 @@ public sealed class LoginCommandValidator : AbstractValidator<LoginCommand>
     /// </summary>
     public LoginCommandValidator()
     {
-        RuleFor(x => x.Email)
-            .NotEmpty().WithMessage("Email không được để trống.");
+        RuleFor(x => x)
+            .Must(x => !string.IsNullOrWhiteSpace(x.GetEffectiveIdentifier()))
+            .WithName("Identifier")
+            .WithMessage("Vui lòng nhập email, số điện thoại hoặc tên đăng nhập.");
 
         RuleFor(x => x.Password)
             .NotEmpty().WithMessage("Mật khẩu không được để trống.");
