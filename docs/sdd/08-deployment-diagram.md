@@ -1,6 +1,7 @@
 # 🚀 Deployment Diagram & CI/CD Pipeline
 
-> **Tài liệu:** SDD-08 | **Phiên bản:** 2.1 (Week 9 Staging VPS & PLG Sync) | **Cập nhật:** 2026-12-05
+> **Tài liệu:** SDD-08 | **Phiên bản:** 2.2 (Week 10 Staging VPS & PLG Sync) | **Cập nhật:** 2026-12-16
+> **Git Baseline:** `origin/main @ d88ed2b` (`origin/develop @ 64213c3`)
 > **Staging VPS Live URL:** `https://luxustay.duckdns.org`
 > **Nguồn đối soát:** `deploy/Caddyfile`, `deploy/docker-compose.staging.yml`, `deploy/docker-compose.staging.override.yml`, `deploy/vps-rolling-update.sh`, `docker/docker-compose.observability.yml`, `docker/observability/prometheus.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `.github/workflows/{ci,cd-vps,playwright-e2e}.yml`.
 > **Rubric mapping:** TC2.1 (deployment diagram), TC2.6 (CI/CD ≥4 stages)
@@ -37,14 +38,14 @@ flowchart TD
     end
 
     subgraph DataLayer["Database Layer"]
-        PG["PostgreSQL 17\nSTAGING_DB_CONNECTION via env\n34 Implemented + 4 W9 Foundation Tables"]
+        PG["PostgreSQL 17\nSTAGING_DB_CONNECTION via env\n38 Implemented Tables (17 EF Migrations)"]
     end
 
     subgraph External["External Integrations"]
-        Gemini["Google Gemini 2.5 Flash\nFallback: rule-fallback"]
-        Firebase["Firebase Auth / Phone OTP\n& Google Identity Services"]
-        SMTP["SMTP Gmail - smtp.gmail.com:587\nTransactional & PDF Invoice Email"]
-        VNPay["VNPay Sandbox\nCompatibility Return / IPN"]
+        Gemini["Google Gemini 3.5 Flash Lite\n(gemini-3.5-flash-lite + rule-fallback)"]
+        Firebase["Firebase Auth / Phone OTP\n(Admin SDK + RS256 JWKS Fallback)\n& Google Identity Services"]
+        SMTP["SMTP Gmail - smtp.gmail.com:587\nTransactional & PDF/QR Invoice Email"]
+        VNPay["VNPay Sandbox\nTechnical Integration Testing Only"]
     end
 
     Browser -->|"HTTPS :443 / HTTP3"| Caddy
@@ -141,11 +142,11 @@ flowchart LR
    - **Stage 1 (`isolation-gate`):** Chạy bộ test cô lập Multi-Tenant, Cross-Branch, SignalR Hub Security, VNPay, SePay Webhook, Wave 10 Security Hardening, Observability Metrics.
    - **Stage 2 (`build-and-push`):** Build & push Docker image gắn tag bất biến `sha-<12-hex>` (và `latest`) lên `ghcr.io/ginngo/hotel-saas-backend` và `ghcr.io/ginngo/hotel-saas-frontend`.
    - **Stage 3 (`deploy-vps`, chỉ chạy trên `main` hoặc `workflow_dispatch`):** SCP `docker-compose.observability.yml`, `docker/observability/`, `deploy/Caddyfile`, `deploy/docker-compose.staging.override.yml`, `deploy/vps-rolling-update.sh` lên `/opt/hotel-saas`, chạy script `vps-rolling-update.sh` (6 bước: kiểm tra `.env` hygiene → `docker login ghcr.io` → pull `IMAGE_TAG` → rolling update `backend` & `frontend` → đồng bộ PLG observability & `metrics_api_key` → vá/validate/reload Caddy → smoke check `/health == healthy`, `/health/ready == 200`, VietQR `200/422`, `/metrics == 403`, `/swagger == 403`).
-3. **`playwright-e2e.yml` (`Playwright E2E` — mới ở Tuần 9):**
+3. **`playwright-e2e.yml` (`Playwright E2E` — `3` tệp spec / `17` kịch bản):**
    - Trigger: **chỉ `workflow_dispatch`** (không làm gián đoạn required checks của `ci.yml`, không chạy cron gây nhiễu).
    - Quyền tối thiểu: `permissions: { contents: read }`.
    - Inputs: `base_url` (mặc định `https://luxustay.duckdns.org`), `grep` (mặc định `@public`), `project` (`chromium`), `allow_mutations` (mặc định `false`).
-   - Nạp tùy chọn các biến `E2E_*` từ GitHub Secrets (thiếu fixture → `support.ts` tự bỏ qua `BLOCKED`, không hardcode mật khẩu).
+   - Nạp tùy chọn các biến `E2E_*` từ GitHub Secrets (bao gồm `E2E_INVOICE_EMAIL`, `E2E_EXPECT_SMTP_DELIVERY`, `E2E_CASHIER_ROLE`; thiếu fixture → `support.ts` tự đánh dấu `BLOCKED`, không hardcode mật khẩu).
    - Luôn upload **Playwright HTML Report** và **Traces / Test Results** (`if: always()`, `retention-days: 14`) từ `${{ runner.temp }}`.
 
 ---
@@ -194,8 +195,8 @@ flowchart LR
 |---|---|---|
 | Database & JWT | `STAGING_DB_CONNECTION`, `JWT_SECRET_KEY` | `/opt/hotel-saas/.env` (`chmod 600`); script `vps-rolling-update.sh` từ chối & tự xoay khóa nếu phát hiện placeholder dev |
 | Thanh toán SePay | `SEPAY_API_KEY`, `SEPAY_PLATFORM_BANK_NAME`, `SEPAY_PLATFORM_ACCOUNT`, `SEPAY_PLATFORM_ACCOUNT_HOLDER`, `SEPAY_OVERRIDE_AMOUNT_VND` (mặc định `2000` ở Staging) | GitHub Secrets → SSH env → VPS `.env` (khóa riêng từng chi nhánh lưu tại `PrintTemplateConfig.SepayApiKey`) |
-| AI (Gemini) | `GEMINI_API_KEY`, `GEMINI_MODEL` (`gemini-2.5-flash`) | Tùy chọn; nếu bỏ trống, hệ thống hạ cấp an toàn sang `rule-fallback` |
-| Email PDF (SMTP) | `SMTP_HOST` (`smtp.gmail.com`), `SMTP_PORT` (`587`), `SMTP_USERNAME`, `SMTP_PASSWORD` | GitHub Secrets → VPS `.env`, phục vụ email xác thực & đính kèm PDF hóa đơn |
-| Firebase Admin | `/opt/hotel-saas/secrets/firebase-adminsdk.json` (`FIREBASE_CONFIG_PATH`) | Volume host mount read-only (`:ro`) vào container backend |
+| AI (Gemini) | `GEMINI_API_KEY`, `GEMINI_MODEL` (**`gemini-3.5-flash-lite`**) | Tùy chọn; nếu bỏ trống hoặc dịch vụ ngoài lỗi, hệ thống hạ cấp an toàn sang `rule-fallback` |
+| Email PDF (SMTP) | `SMTP_HOST` (`smtp.gmail.com`), `SMTP_PORT` (`587`), `SMTP_USERNAME`, `SMTP_PASSWORD` | GitHub Secrets → VPS `.env`, phục vụ email xác thực & đính kèm PDF hóa đơn có mã QR |
+| Firebase Admin & JWKS | `/opt/hotel-saas/secrets/firebase-adminsdk.json` (`chmod 0400`, `FIREBASE_CONFIG_PATH`), `Firebase:ProjectId` | Volume host mount read-only (`:ro`) vào container backend (`UID 1654`); tự động dùng cơ chế dự phòng xác minh chữ ký **RS256 JWKS** (`FirebaseAuthService`) khi chạy không có tệp khóa dịch vụ và trả `503` rõ ràng nếu cấu hình rỗng |
 | Observability | `METRICS_API_KEY` (đồng bộ ra `/etc/hotelsaas/metrics_api_key`), `GRAFANA_ADMIN_USER`, `GRAFANA_ADMIN_PASSWORD` | Không có password mặc định cho Grafana (`:?required` trong compose) |
-| Playwright E2E | `E2E_*` (`E2E_OWNER_*`, `E2E_RECEPTIONIST_*`, `E2E_SEPAY_*`, ...) | GitHub Secrets tùy chọn cho `playwright-e2e.yml` |
+| Playwright E2E | `E2E_*` (`E2E_OWNER_*`, `E2E_RECEPTIONIST_*`, `E2E_CASHIER_ROLE`, `E2E_INVOICE_EMAIL`, `E2E_EXPECT_SMTP_DELIVERY`, `E2E_SEPAY_*`, ...) | GitHub Secrets tùy chọn cho `playwright-e2e.yml` |

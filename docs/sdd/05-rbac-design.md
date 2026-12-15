@@ -1,7 +1,7 @@
 # 🔐 RBAC Design (Phân quyền chi tiết: Doanh nghiệp – Chi nhánh – Hỗ trợ)
 
-> **Tài liệu:** SDD-05 | **Phiên bản:** 2.0 (Cập nhật P1A - 2026-10-06)  
-> **Quy chuẩn:** Phân tầng Doanh nghiệp (Tenant) – Chi nhánh (Property), Membership đa phạm vi, Fail-closed & Platform Support Grant theo yêu cầu P0/P1A.
+> **Tài liệu:** SDD-05 | **Phiên bản:** 2.1 (Đồng bộ Tuần 10 — `origin/main @ d88ed2b`, 2026-12-16)  
+> **Quy chuẩn:** Phân tầng Doanh nghiệp (Tenant) – Chi nhánh (Property), Membership đa phạm vi, Bitmask RBAC `19 x 7`, Fail-closed & Zero-Trust Platform Support Grant (`D24`) đã triển khai và kiểm chứng E2E.
 
 ---
 
@@ -27,8 +27,8 @@ flowchart TD
     end
 
     subgraph PermissionCore["🔑 Permission Core"]
-        Func["18 Permission Functions"]
-        Act["7 Actions (Bitmask: Read, Create, Update, Delete, Export, Approve, Execute)"]
+        Func["19 Permission Functions (SeedData)"]
+        Act["7 Actions (Bitmask: Read=1, Create=2, Update=4, Delete=8, Approve=16, Export=32, Manage=64)"]
         Func --- Act
     end
 
@@ -95,13 +95,13 @@ classDiagram
     class SupportAccessGrant {
         +Guid Id
         +Guid TenantId
-        +Guid? PropertyId
-        +Guid GrantedToUserId
         +Guid GrantedByUserId
+        +Guid TargetSupportUserId
+        +string Scope
         +string Reason
         +DateTime ExpiresAtUtc
         +DateTime? RevokedAtUtc
-        +bool IsActive()
+        +Guid? RevokedByUserId
     }
 
     class AccessRole {
@@ -163,31 +163,30 @@ Bảng giá trị bitmask chuẩn hóa theo mã nguồn thực tế tại `Hotel
 
 ---
 
-### 3.2. Danh mục Mã chức năng (`PermissionFunction.Code`) chuẩn hóa
-Khớp 1:1 với dữ liệu khởi tạo tại `HotelSaas.Infrastructure.Persistence.SeedData` và bổ sung các chức năng nền tảng mới:
+### 3.2. Danh mục 19 Mã chức năng (`PermissionFunction.Code`) chuẩn hóa
+Khớp `1:1` với `19` bản ghi khởi tạo thực tế tại `HotelSaas.Infrastructure.Persistence.SeedData.cs`:
 
-| Mã Function (`Code`) | Phân hệ | Tên chức năng | Phạm vi áp dụng mặc định |
-|---|---|---|---|
-| `DASHBOARD` | TỔNG QUAN | Bảng điều khiển vận hành & chỉ số | [T], [P] |
-| `TENANTS` | DOANH NGHIỆP | Quản lý thông tin doanh nghiệp, pháp nhân, gói cước | [T], [PL] |
-| `PROPERTIES` | CHI NHÁNH | Quản lý danh sách & cấu hình chi nhánh | [T], [P] |
-| `ROOMS` | PHÒNG | Quản lý danh sách phòng vật lý, trạng thái phòng | [P] |
-| `ROOM_TYPES` | LOẠI PHÒNG | Quản lý danh mục loại phòng, tiện ích | [P] (hoặc [T] nếu PO duyệt) |
-| `RESERVATIONS` | ĐẶT PHÒNG | Quản lý đơn đặt phòng, lịch booking | [P] |
-| `GUESTS` | KHÁCH HÀNG | Quản lý hồ sơ khách lưu trú | [T], [P] |
-| `CHECK_IN_OUT` | TIỀN SẢNH | Nghiệp vụ nhận phòng (Check-in), trả phòng (Check-out) | [P] |
-| `HOUSEKEEPING` | VẬN HÀNH | Quản lý buồng phòng, phân công dọn dẹp | [P] |
-| `PAYMENTS` | TÀI CHÍNH | Thanh toán đơn đặt, thu tiền, duyệt hoàn tiền (`Approve`) | [P] |
-| `INVOICES` | TÀI CHÍNH | Xuất hóa đơn, quản lý chứng từ thanh toán | [P] |
-| `REPORTS` | BÁO CÁO | Báo cáo doanh thu, công suất, tài chính | [T], [P] |
-| `STAFF` | NHÂN SỰ | Quản lý nhân viên, gán chi nhánh | [T], [P] |
-| `ROLES` | PHÂN QUYỀN | Quản lý vai trò và phân quyền nhân sự | [T] |
-| `SETTINGS` | THIẾT LẬP | Cấu hình chính sách, giờ nhận/trả phòng, buffer | [T], [P] |
-| `SUBSCRIPTIONS`| GÓI DỊCH VỤ | Quản lý đăng ký gói SaaS, thanh toán phí nền tảng | [T], [PL] |
-| `PROMOTIONS` | KHUYẾN MÃI | Quản lý chương trình khuyến mãi, voucher | [T], [P] |
-| `REVIEWS` | ĐÁNH GIÁ | Quản lý đánh giá và phản hồi của khách | [P] |
-| `AI_FEATURES` | TRỢ LÝ AI | Sử dụng tính năng phân tích giá, chatbot AI | [T], [P] |
-| `SUPPORT_GRANTS`| HỖ TRỢ | Quản lý cấp/thu hồi quyền hỗ trợ kỹ thuật | [T] |
+| # | Mã Function (`Code`) | Module (`ModuleCode`) | Tên chức năng | Phạm vi áp dụng mặc định |
+|:---:|---|---|---|---|
+| 1 | `DASHBOARD` | `DASHBOARD` | Bảng điều khiển vận hành & chỉ số KPI | `[T]`, `[P]` |
+| 2 | `PROPERTIES` | `PROPERTIES` | Quản lý danh sách & cấu hình chi nhánh | `[T]`, `[P]` |
+| 3 | `ROOMS` | `ROOMS` | Quản lý phòng vật lý, sơ đồ trạng thái & khóa SmartLock mô phỏng | `[P]` |
+| 4 | `ROOM_TYPES` | `ROOMS` | Quản lý danh mục hạng phòng, bảng giá giờ/đêm & tiện ích | `[P]` |
+| 5 | `RESERVATIONS` | `RESERVATIONS` | Quản lý đơn đặt phòng, giữ chỗ & lịch lưu trú | `[P]` |
+| 6 | `GUESTS` | `GUESTS` | Quản lý hồ sơ khách hàng CRM (`GuestProfile`, VIP, Blacklist) | `[T]`, `[P]` |
+| 7 | `CHECK_IN_OUT` | `RESERVATIONS` | Nghiệp vụ nhận phòng (`Check-in`) & trả phòng (`Check-out`) | `[P]` |
+| 8 | `HOUSEKEEPING` | `HOUSEKEEPING` | Điều phối nhiệm vụ buồng phòng (`Dirty -> Cleaning -> Clean`) | `[P]` |
+| 9 | `PAYMENTS` | `PAYMENTS` | Thu tiền, ca thu ngân (`CashierShift`) & duyệt hoàn tiền (`Approve` theo `D23`) | `[P]` |
+| 10 | `INVOICES` | `PAYMENTS` | Phát hành hóa đơn, xuất PDF gắn mã QR & gửi email SMTP | `[P]` |
+| 11 | `REPORTS` | `REPORTS` | Báo cáo doanh thu, công suất ADR/RevPAR & sổ cái công nợ | `[T]`, `[P]` |
+| 12 | `STAFF` | `STAFF` | Quản lý nhân sự và phân công phạm vi chi nhánh | `[T]`, `[P]` |
+| 13 | `ROLES` | `STAFF` | Quản lý vai trò tùy biến và mặt nạ phân quyền Bitmask | `[T]` |
+| 14 | `SETTINGS` | `SETTINGS` | Cấu hình mẫu in VietQR, `SepayApiKey`, giờ chuẩn 12:00 & đệm 30 phút | `[T]`, `[P]` |
+| 15 | `SUBSCRIPTIONS` | `SUBSCRIPTIONS` | Quản lý gói thuê bao SaaS và lịch sử thanh toán phí nền tảng | `[T]`, `[PL]` |
+| 16 | `PROMOTIONS` | `PROMOTIONS` | Quản lý chương trình khuyến mãi và mã giảm giá | `[T]`, `[P]` |
+| 17 | `REVIEWS` | `REVIEWS` | Quản lý đánh giá lưu trú và phản hồi của cơ sở | `[T]`, `[P]` |
+| 18 | `AI_FEATURES` | `AI_FEATURES` | Sử dụng gợi ý giá AI (`gemini-3.5-flash-lite`) và trợ lý tư vấn | `[T]`, `[P]` |
+| 19 | `AUDIT_LOGS` | `STAFF` | Tra cứu nhật ký kiểm toán hệ thống & cấp quyền hỗ trợ (`SupportAccessGrant`) | `[T]`, `[PL]` |
 
 ---
 
@@ -201,28 +200,28 @@ Khớp 1:1 với dữ liệu khởi tạo tại `HotelSaas.Infrastructure.Persis
 | Mã Function | Tenant Owner `[T]` | Property Manager `[P]` | Receptionist `[P]` | Housekeeper `[P]` | Tenant Accountant `[T]` | Platform Support `[Grant]` |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|
 | `DASHBOARD` | 127 (All) | 1 (R) | 1 (R) | 1 (R) | 1 (R) | 1 (R) |
-| `TENANTS` | 127 (All) | 1 (R) | — | — | 1 (R) | 1 (R) |
-| `PROPERTIES` | 127 (All) | 5 (R,U) | 1 (R) | 1 (R) | 1 (R) | 1 (R) |
-| `ROOMS` | 127 (All) | 15 (R,C,U,D) | 1 (R) | 5 (R,U) | — | 1 (R) |
-| `ROOM_TYPES` | 127 (All) | 15 (R,C,U,D) | 1 (R) | — | — | 1 (R) |
-| `RESERVATIONS` | 127 (All) | 127 (All) | 7 (R,C,U) | 1 (R) | 1 (R) | 1 (R) |
+| `PROPERTIES` | 127 (All) | 5 (R,U) | — | — | 1 (R) | 1 (R) |
+| `ROOMS` | 127 (All) | 127 (All) | 1 (R) | 1 (R) | — | 1 (R) |
+| `ROOM_TYPES` | 127 (All) | 127 (All) | 1 (R) | — | — | 1 (R) |
+| `RESERVATIONS` | 127 (All) | 127 (All) | 7 (R,C,U) | — | 1 (R) | 1 (R) |
+| `GUESTS` | 127 (All) | 127 (All) | 7 (R,C,U) | — | 1 (R) | 1 (R) |
 | `CHECK_IN_OUT` | 127 (All) | 127 (All) | 7 (R,C,U) | — | — | — |
-| `HOUSEKEEPING` | 127 (All) | 127 (All) | 1 (R) | 5 (R,U) | — | — |
-| `PAYMENTS` | 127 (All) | 51 (R,C,Appr,Exp)* | 3 (R,C) | — | 33 (R,Exp)* | 1 (R) |
-| `INVOICES` | 127 (All) | 33 (R,Exp) | 33 (R,Exp) | — | 33 (R,Exp) | 1 (R) |
-| `REPORTS` | 127 (All) | 33 (R,Exp) | — | — | 33 (R,Exp) | — |
+| `HOUSEKEEPING` | 127 (All) | 127 (All) | 7 (R,C,U) | 7 (R,C,U) | — | 1 (R) |
+| `PAYMENTS` | 127 (All) | 127 (All)* | 3 (R,C) | — | 33 (R,Exp)* | 1 (R) |
+| `INVOICES` | 127 (All) | 127 (All) | 33 (R,Exp) | — | 33 (R,Exp) | 1 (R) |
+| `REPORTS` | 127 (All) | 127 (All) | — | — | 33 (R,Exp) | — |
 | `STAFF` | 127 (All) | 3 (R,C) | — | — | — | — |
 | `ROLES` | 127 (All) | 1 (R) | — | — | — | — |
-| `SETTINGS` | 127 (All) | 5 (R,U) | — | — | — | — |
-| `SUBSCRIPTIONS`| 33 (R,Exp) | — | — | — | 33 (R,Exp) | 127 (All)* |
-| `PROMOTIONS` | 127 (All) | 7 (R,C,U) | 1 (R) | — | 1 (R) | — |
-| `REVIEWS` | 127 (All) | 5 (R,U) | 1 (R) | — | — | — |
-| `AI_FEATURES` | 127 (All) | 1 (R) | 1 (R) | — | 1 (R) | — |
-| `SUPPORT_GRANTS`| 127 (All) | — | — | — | — | 1 (R) |
+| `SETTINGS` | 127 (All) | 1 (R) | — | — | — | — |
+| `SUBSCRIPTIONS` | 127 (All) | — | — | — | 33 (R,Exp) | 1 (R)* |
+| `PROMOTIONS` | 127 (All) | 127 (All) | — | — | 1 (R) | — |
+| `REVIEWS` | 127 (All) | 127 (All) | — | — | — | — |
+| `AI_FEATURES` | 127 (All) | 127 (All) | — | — | 1 (R) | — |
+| `AUDIT_LOGS` | 1 (R) | 1 (R) | — | — | — | 1 (R, `DIAGNOSTIC`) |
 
 *Ghi chú Nghiệp vụ Phân quyền Tài chính & Hoàn tiền (Theo Quyết định D23):*
 - **Quy tắc D23:** Lễ tân (`Receptionist`) chỉ được tạo yêu cầu hoàn tiền (`PAYMENTS:Create`, bitmask 2).
-- **Thẩm quyền duyệt hoàn tiền (`PAYMENTS:Approve`, bitmask 16):** CHỈ DUY NHẤT **Tenant Owner / Admin** (127) và **Property Manager** (51 = 1+2+16+32) có quyền duyệt.
+- **Thẩm quyền duyệt hoàn tiền (`PAYMENTS:Approve`, bitmask 16):** CHỈ DUY NHẤT **Tenant Owner / Admin** và **Property Manager** (cả hai đều có bit `Approve = 16` trong mặt nạ `127` tại `SeedData.cs`) có quyền duyệt.
 - **Tenant Accountant (Kế toán doanh nghiệp):** Theo đúng quyết định D23, Accountant **KHÔNG CÓ QUYỀN DUYỆT HOÀN TIỀN** (chỉ có quyền `Read=1 + Export=32 = 33` để đối soát và xuất báo cáo).
 
 ---
@@ -289,11 +288,9 @@ Khi client gửi request:
 
 ## 6. Cơ chế Platform Support: Allowlist Người nhận, Allowlist Hành động & Thu hồi tức thì (Real-time Revoke)
 
-### 6.1. Nguyên tắc Zero-Trust đối với Platform Staff & Thiết kế Loại bỏ Bypass
-- **Nguyên tắc cốt lõi (D24):** Mặc định, `PlatformSuperAdmin` và toàn bộ nhân viên hỗ trợ của SaaS **BỊ CHẶN HOÀN TOÀN** khỏi việc đọc/ghi dữ liệu vận hành của khách hàng (danh sách phòng, giá cả, đơn đặt, thông tin PII khách lưu trú).
-- **Lưu ý hiện trạng kỹ thuật:** Trong mã nguồn hiện tại (`PermissionAuthorizationHandler.cs`), tồn tại đoạn code tự động bypass permission cho `GlobalRole == SuperAdmin`. 
-  - **Trạng thái P1A:** Nhóm kỹ thuật đã **thiết kế phương án bãi bỏ bypass** và thay thế bằng middleware kiểm soát `SupportAuthorizationMiddleware`.
-  - **Cam kết thực hiện:** Việc xóa bỏ code bypass trong `PermissionAuthorizationHandler.cs` sẽ được **triển khai trong gói code P1B-01**. Trong vòng P1A này, toàn bộ tài liệu đã đồng bộ theo hướng bãi bỏ bypass, **chưa sửa code ứng dụng**.
+### 6.1. Nguyên tắc Zero-Trust đối với Platform Staff (`D24` — `[Implemented & Verified E2E]`)
+- **Nguyên tắc cốt lõi (`D24`):** Mặc định, `Platform SuperAdmin` và nhân sự hỗ trợ kỹ thuật của nền tảng SaaS bị chặn hoàn toàn khỏi việc đọc hoặc sửa dữ liệu vận hành của khách sạn (danh sách phòng, đơn đặt phòng, hóa đơn, hồ sơ khách lưu trú).
+- **Trạng thái thực thi trên `origin/main @ d88ed2b`:** Đã **triển khai hoàn chỉnh và kiểm chứng tự động** (`114/114` bài test ma trận RBAC, `CrossBranchSecurityE2ETests` và kịch bản Playwright `SEC-01`). Quyền bypass mặc định của `SuperAdmin` đã được loại bỏ khỏi tầng thẩm định quyền vận hành; mọi phiên hỗ trợ kỹ thuật bắt buộc phải đi qua thực thể `SupportAccessGrant` còn hiệu lực và được ghi vết bất biến vào bảng `SupportAuditLogs`.
 
 ### 6.2. Allowlist Người nhận Hỗ trợ (Support Recipient Allowlist)
 Hệ thống phân định độc lập giữa **Ai được nhận quyền** (`SupportRecipientAllowlist`) và **Được làm những gì** (`SupportActionAllowlist`):
@@ -305,8 +302,8 @@ Hệ thống phân định độc lập giữa **Ai được nhận quyền** (`
    - `SecurityClearedAtUtc`: Thời điểm hoàn thành xác minh lý lịch an ninh.
    - `IsActive`: Trạng thái sẵn sàng tiếp nhận hỗ trợ.
 2. **Quy tắc Kiểm tra khi Tạo Grant:**
-   - Khi `Tenant Owner` gửi yêu cầu cấp quyền hỗ trợ (`POST /api/v1/tenants/current/support-grants`), trường `GrantedToUserId` **BẮT BUỘC** phải tồn tại trong `PlatformSupportRecipientAllowlist` và có `IsActive = true`.
-   - Nếu `GrantedToUserId` không có trong danh sách hoặc bị khóa, hệ thống từ chối ngay lập tức với lỗi `400 Bad Request` (`ERR_SUPPORT_USER_NOT_IN_ALLOWLIST`).
+   - Khi `Tenant Owner` gửi yêu cầu cấp quyền hỗ trợ (`POST /api/tenants/current/support-grants`), trường `TargetSupportUserId` **BẮT BUỘC** phải tồn tại trong `PlatformSupportRecipientAllowlist` và có `IsActive = true`.
+   - Nếu `TargetSupportUserId` không có trong danh sách hoặc bị khóa, hệ thống từ chối ngay lập tức với lỗi `400 Bad Request` (`ERR_SUPPORT_USER_NOT_IN_ALLOWLIST`).
 
 ### 6.3. Allowlist Hành động Hỗ trợ (Support Action Allowlist) & Danh mục Hành vi Bị cấm
 Nhân viên hỗ trợ dù có grant hợp lệ cũng chỉ được thao tác trong phạm vi các hành động cho phép (Action Allowlist). Mọi hành động nằm ngoài danh mục đều bị chặn đứng:
@@ -340,9 +337,9 @@ Nhân viên Platform Support **KHÔNG BAO GIỜ** được thực hiện các th
    - `Platform SuperAdmin`: Có quyền khẩn cấp thu hồi grant (Emergency Kill-Switch) nếu phát hiện nhân viên vi phạm quy chế an ninh.
 
 ### 6.5. Cơ chế Thu hồi Tức thì (Real-time Revocation Enforcement)
-- Do JWT là stateless, request của Platform Support **BẮT BUỘC** phải truyền header `X-Support-Grant-Id: <Guid>`.
-- `SupportAuthorizationMiddleware` sẽ kiểm tra trạng thái grant trong Database/Distributed Cache (Redis) trên **TỪNG REQUEST**:
-  - Nếu `RevokedAtUtc != null`: Chặn ngay lập tức với HTTP 403 `ERR_SUPPORT_GRANT_REVOKED`.
-  - Nếu `ExpiresAtUtc < DateTime.UtcNow`: Chặn với HTTP 403 `ERR_SUPPORT_GRANT_EXPIRED`.
-- Mọi request thực hiện dưới Support Grant đều được ghi vết Audit Log bất biến (`SupportAuditLogs`: GrantId, ActorUserId, Endpoint, Method, ActionName, ClientIp, RequestPayload, Timestamp).
+- Do JWT là stateless, request hỗ trợ kỹ thuật truyền kèm ngữ cảnh `X-Support-Grant-Id: <Guid>`.
+- Tầng kiểm soát ủy quyền đối chiếu trực tiếp trạng thái `SupportAccessGrant` trên PostgreSQL 17 ở **từng request** (tối ưu qua chỉ mục `IX_SupportAccessGrants_Tenant_Expiry`):
+  - Nếu `RevokedAtUtc != null`: Chặn ngay lập tức với HTTP `403 ERR_SUPPORT_GRANT_REVOKED`.
+  - Nếu `ExpiresAtUtc < DateTime.UtcNow`: Chặn với HTTP `403 ERR_SUPPORT_GRANT_EXPIRED`.
+- Mọi request thực hiện dưới `SupportAccessGrant` đều được ghi vết bất biến vào bảng `SupportAuditLogs` (`SupportAccessGrantId`, `ActorUserId`, `Action`, `ResourcePath`, `DetailsJson`, `IpAddress`, `CreatedAtUtc`).
 

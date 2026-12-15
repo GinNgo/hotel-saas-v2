@@ -1,309 +1,286 @@
-# 🔀 Sequence Diagrams
+# Sơ đồ Tuần tự Hệ thống (Sequence Diagrams)
 
-> **Tài liệu:** SDD-04 | **Phiên bản:** 1.0 | **Ngày:** 2026-10-03
-> **Rubric mapping:** TC2.1 Mức 5 (≥4 loại sơ đồ — Sequence là loại thứ 4)
+> **Tài liệu:** `SDD-04` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC2.1` Mức 5 (8 sơ đồ tuần tự phản ánh chính xác API endpoints, `NotificationHub`, giữ chỗ 15 phút và đối soát VietQR/SePay thực tế)
 
 ---
 
-## SEQ-01: User Registration
+## `SEQ-01`: Đăng ký Tài khoản & Xác thực Số điện thoại qua Firebase SMS OTP
 
 ```mermaid
 sequenceDiagram
-    actor G as Guest
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant Email as Email Service
+    actor G as Khách hàng (Guest)
+    participant SPA as Angular 22 SPA
+    participant FB as Firebase Auth (SMS / JWKS)
+    participant API as .NET 10 Web API
+    participant DB as PostgreSQL 17
 
-    G->>SPA: Nhập email, password, fullName
-    SPA->>SPA: Client-side validation
+    G->>SPA: Nhập họ tên (>= 2 ký tự), email, mật khẩu
     SPA->>API: POST /api/auth/register
-    API->>API: FluentValidation (email format, password strength)
-    API->>DB: Check email exists?
-    alt Email đã tồn tại
-        DB-->>API: User found
-        API-->>SPA: 409 Conflict "Email đã được sử dụng"
-        SPA-->>G: Hiển thị lỗi
-    else Email mới
-        DB-->>API: Not found
-        API->>API: Hash password (bcrypt 10 rounds)
-        API->>DB: INSERT User (GlobalRole=Customer)
-        API->>API: Generate verification token
-        API->>Email: Send verification email
-        API-->>SPA: 201 Created { userId }
-        SPA-->>G: "Đăng ký thành công! Kiểm tra email"
+    API->>DB: Kiểm tra trùng Email / Username
+    alt Đã tồn tại tài khoản trùng khóa
+        DB-->>API: Trùng bản ghi
+        API-->>SPA: 409 Conflict (Thông báo lỗi nghiệp vụ)
+    else Hợp lệ
+        API->>DB: INSERT User (BCrypt hash, GlobalRole = Customer)
+        API-->>SPA: 201 Created
     end
+
+    G->>SPA: Nhập SĐT & mã SMS OTP xác minh
+    SPA->>FB: Xác thực OTP -> nhận Firebase ID Token (RS256)
+    SPA->>API: POST /api/auth/verify-phone-firebase { idToken }
+    API->>FB: FirebaseAuthService xác minh chữ ký (Admin SDK hoặc JWKS RS256 fallback)
+    API->>DB: Chuẩn hóa SĐT E.164 (PhoneNumberNormalizer) & cập nhật PhoneVerifiedAtUtc
+    API-->>SPA: 200 OK (Tài khoản đã xác thực SĐT)
 ```
 
 ---
 
-## SEQ-02: Login + JWT Flow
+## `SEQ-02`: Đăng nhập Hợp nhất Gói A (`identifier` + `rememberMe`), Google GIS & Khóa Tạm `BR-SEC03`
 
 ```mermaid
 sequenceDiagram
-    actor U as User
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
+    actor U as Người dùng (Guest / Staff / Owner)
+    participant SPA as Angular 22 SPA (TokenStorageService)
+    participant API as AuthController (.NET 10)
+    participant DB as PostgreSQL 17
 
-    U->>SPA: Nhập email, password
-    SPA->>API: POST /api/auth/login
-    API->>DB: Find user by email
-    alt User not found or inactive
-        API-->>SPA: 401 "Email hoặc mật khẩu không đúng"
-    else User found
-        API->>API: Verify bcrypt hash
-        alt Password sai
-            API->>DB: Increment failedLoginCount
-            API-->>SPA: 401 "Email hoặc mật khẩu không đúng"
-        else Password đúng
-            API->>DB: Load TenantStaff + Roles + Permissions
-            API->>API: Generate JWT (userId, tenantId, permissions[])
-            API->>API: Generate Refresh Token
-            API->>DB: Save RefreshToken
-            API-->>SPA: 200 { accessToken, refreshToken, user }
-            SPA->>SPA: Store tokens (memory + localStorage)
-            SPA-->>U: Redirect to Dashboard
+    U->>SPA: Nhập identifier (Email / Username / SĐT) + password + rememberMe
+    SPA->>API: POST /api/auth/login { identifier, password, rememberMe, returnUrl }
+    API->>DB: Tra cứu User theo Email, Username hoặc SĐT chuẩn hóa E.164
+    alt Tài khoản đang trong thời hạn LockoutEndUtc
+        API-->>SPA: 423 / 401 (Tài khoản tạm khóa 15 phút do nhập sai 5 lần)
+    else Sai mật khẩu
+        API->>DB: Tăng FailedLoginCount (đạt 5 lần -> gán LockoutEndUtc = UtcNow + 15 phút)
+        API-->>SPA: 401 Unauthorized (Thông báo chung không lộ danh tính)
+    else Mật khẩu hợp lệ
+        API->>DB: Đặt lại FailedLoginCount = 0; nạp TenantStaff, AccessRole & RolePermissions
+        API->>DB: Kiểm tra Dual-Verification (nếu là nhân sự truy cập cổng quản trị PMS)
+        API->>DB: Lưu RefreshToken xoay vòng theo thời hạn rememberMe
+        API-->>SPA: 200 OK { accessToken, refreshToken, user, memberships }
+        SPA->>SPA: TokenStorageService lưu token theo chế độ rememberMe
+        SPA->>SPA: Điều hướng an toàn qua router.navigateByUrl(safeReturnUrl)
+    end
+```
+
+*(Ghi chú: Luồng đăng nhập một chạm `POST /api/auth/google-login` xác minh Google ID Token, đối sánh tài khoản hiện hữu có kiểm soát xung đột `23505`, còn luồng quên mật khẩu kênh SMS gọi `POST /api/auth/reset-password-phone` (`ResetPasswordByPhoneCommand`) và thu hồi toàn bộ `RefreshToken` cũ).*
+
+---
+
+## `SEQ-03`: Thẩm định Ngữ cảnh Đa Chi nhánh, Bitmask RBAC & Zero-Trust `D24`
+
+```mermaid
+sequenceDiagram
+    participant SPA as Angular 22 SPA
+    participant MW as TenantPropertyContextMiddleware
+    participant RBAC as PermissionAuthorizationHandler
+    participant H as MediatR Query/Command Handler
+    participant DB as PostgreSQL 17 (Global Query Filters)
+
+    SPA->>MW: GET /api/reservations (Bearer JWT + X-Tenant-Id + X-Property-Id)
+    MW->>MW: Đối chiếu JWT claims với X-Tenant-Id & X-Property-Id
+    alt Xung đột hoặc thiếu ngữ cảnh chi nhánh trên tuyến Property-scoped
+        MW-->>SPA: 400 / 403 Fail-Closed (ERR_CONTEXT_MISMATCH / ERR_PROPERTY_FORBIDDEN)
+    else Tài khoản là SuperAdmin truy cập dữ liệu vận hành (Quy tắc D24)
+        MW->>DB: Kiểm tra SupportAccessGrant (chưa hết hạn, RevokedAtUtc == null, đúng Scope)
+        alt Không có Grant hợp lệ
+            MW-->>SPA: 403 Forbidden (Zero-Trust D24 chặn mặc định)
+        else Có Grant hợp lệ
+            MW->>DB: Ghi bất biến vào SupportAuditLogs
         end
     end
-```
-
----
-
-## SEQ-03: RBAC Permission Check
-
-```mermaid
-sequenceDiagram
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant MW as TenantMiddleware
-    participant Auth as JwtBearerAuth
-    participant RBAC as PermissionHandler
-    participant Handler as CommandHandler
-    participant DB as PostgreSQL
-
-    SPA->>API: GET /api/reservations (Authorization: Bearer <token>)
-    API->>Auth: Validate JWT signature + expiry
-    alt Token invalid / expired
-        Auth-->>SPA: 401 Unauthorized
+    MW->>RBAC: Kiểm tra [RequirePermission("RESERVATIONS", PermissionAction.Read)]
+    RBAC->>DB: Thẩm định mặt nạ quyền thực tế: (grantedMask & 1) == 1
+    alt Thiếu quyền bitmask
+        RBAC-->>SPA: 403 Forbidden
+    else Đủ quyền
+        RBAC->>H: Chuyển tiếp vào Handler
+        H->>DB: Truy vấn AsNoTracking() có Global Query Filter (TenantId, PropertyId)
+        DB-->>H: Danh sách đơn đúng phạm vi chi nhánh
+        H-->>SPA: 200 OK ApiResponse
     end
-    Auth->>MW: Extract TenantId from claims
-    MW->>MW: Set CurrentTenantService.TenantId
-    Auth->>RBAC: Check [RequirePermission("RESERVATION", Read)]
-    RBAC->>RBAC: Extract claims: "RESERVATION:7"
-    RBAC->>RBAC: Check: (7 & 1) == 1 → ✅ has Read
-    RBAC-->>Handler: Authorized
-    Handler->>DB: SELECT * FROM Reservations WHERE TenantId = @current
-    Note over DB: Global Query Filter auto-appends<br/>WHERE TenantId = @tenantId
-    DB-->>Handler: Results (tenant-scoped)
-    Handler-->>SPA: 200 [reservations]
 ```
 
 ---
 
-## SEQ-04: Guest Booking Flow (Online)
+## `SEQ-04`: Đặt phòng B2C (Báo giá 5 Phút -> OTP / Thẻ Đã Đăng nhập -> Giữ chỗ 15 Phút -> VietQR & SePay)
 
 ```mermaid
 sequenceDiagram
-    actor G as Guest
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant VNPay as VNPay Gateway
-    participant Email as Email Service
-    participant Worker as BookingHoldCleanup
+    actor G as Khách đặt phòng (Guest)
+    participant SPA as Angular 22 SPA
+    participant API as .NET 10 Web API
+    participant DB as PostgreSQL 17
+    participant SePay as SePay Webhook
+    participant Hub as NotificationHub (/hubs/notifications)
+    participant Sweep as ExpiredHoldSweepBackgroundService
 
-    G->>SPA: Search (location, dates, guests)
-    SPA->>API: GET /api/public/search?city=...&checkIn=...&checkOut=...
-    API->>DB: Query available rooms (no overlap, status != OutOfService)
-    DB-->>API: Available rooms + types + prices
-    API-->>SPA: Room list with pricing
+    G->>SPA: Tìm phòng & chọn hạng phòng tại chi nhánh đã xuất bản
+    SPA->>API: POST /api/public/quotes/calculate
+    API->>DB: Tính giá theo bảng giá hiệu lực & kiểm tra tồn kho + đệm 30 phút
+    API-->>SPA: 200 OK { quoteToken (TTL 5 phút), totalAmount, deposit30Percent }
 
-    G->>SPA: Select room, fill guest info
-    SPA->>API: POST /api/public/bookings
-    API->>API: Validate (dates, overlap, capacity)
-    API->>DB: INSERT Reservation (PendingPayment)
-    API->>API: Generate ConfirmationCode (6 chars)
-    API-->>SPA: 201 { reservationId, confirmationCode }
+    alt Khách vãng lai hoặc chưa xác thực SĐT
+        G->>SPA: Xác thực Firebase SMS OTP trên /booking/hold
+    else Khách đã đăng nhập có SĐT đã xác thực
+        SPA->>SPA: Tự động điền Thẻ giữ phòng (hoặc bật chế độ Đặt hộ người khác)
+    end
 
-    G->>SPA: Chọn thanh toán VNPay
-    SPA->>API: POST /api/payments/vnpay/create { reservationId }
-    API->>API: Generate VNPay URL + idempotencyKey
-    API->>DB: INSERT Payment (Pending)
-    API-->>SPA: { vnpayRedirectUrl }
-    SPA->>VNPay: Redirect to VNPay
-    G->>VNPay: Xác nhận thanh toán
+    SPA->>API: POST /api/public/bookings/hold { quoteToken, guestInfo, firebaseIdToken? }
+    API->>DB: pg_advisory_xact_lock -> phân bổ phòng -> INSERT Reservation (PendingPayment, TTL 15 phút)
+    API-->>SPA: 201 Created { confirmationCode: "RES-xxxxxx", lookupToken, expiresInSec: 900 }
 
-    VNPay->>API: GET /api/payments/vnpay/callback?vnp_ResponseCode=00
-    API->>API: Verify HMAC signature
-    API->>DB: Check idempotencyKey (chống duplicate)
-    API->>DB: UPDATE Payment → Completed
-    API->>DB: UPDATE Reservation → Confirmed
-    API->>Email: Send confirmation email
-    API-->>VNPay: 302 Redirect to frontend/booking/success
+    SPA->>API: Lấy thông tin mã VietQR từ PrintTemplateConfig chi nhánh
+    API-->>SPA: Dữ liệu VietQR (Ngân hàng chi nhánh, cọc 30%, nội dung mã đơn)
+    G->>SePay: Quét VietQR chuyển khoản qua ứng dụng ngân hàng
 
-    Note over Worker: Chạy mỗi 5 phút
-    Worker->>DB: SELECT bookings WHERE status=PendingPayment AND age > 30min
-    Worker->>DB: UPDATE → Cancelled (auto)
+    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Apikey)
+    API->>API: So khớp SepayApiKey hằng thời gian & kiểm tra chống ghi trùng
+    API->>DB: INSERT Payment (Completed) + UPDATE Reservation -> Confirmed
+    API->>Hub: Đẩy sự kiện NewPayment & ReservationUpdated tới chi nhánh/khách
+    API-->>SePay: 200 OK
+
+    Note over Sweep,DB: Quét định kỳ tự động trên tiến trình nền
+    Sweep->>DB: Tìm đơn PendingPayment quá hạn giữ chỗ 15 phút chưa thanh toán
+    Sweep->>DB: Tự động chuyển trạng thái hủy giữ chỗ & giải phóng tồn phòng
 ```
 
 ---
 
-## SEQ-05: Check-in Flow
+## `SEQ-05`: Nhận phòng (`Check-in`), Kiểm tra Đệm 30 Phút & Cấp PIN `SmartLock` Mô phỏng
 
 ```mermaid
 sequenceDiagram
-    actor R as Receptionist
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant Hub as RoomStatusHub
+    actor R as Lễ tân (Receptionist)
+    participant SPA as Angular 22 SPA
+    participant API as ReservationsController / SmartLocksController
+    participant DB as PostgreSQL 17
+    participant Hub as NotificationHub (/hubs/notifications)
 
-    R->>SPA: Tìm booking (tên/SĐT/mã xác nhận)
-    SPA->>API: GET /api/reservations?search=HK7B2M
-    API->>DB: Query reservation by confirmationCode
-    DB-->>API: Reservation details
-    API-->>SPA: Reservation + Room + Guest info
+    R->>SPA: Tra cứu mã đơn RES-xxxxxx & đối chiếu hồ sơ GuestProfile (VIP / Blacklist)
+    SPA->>API: GET /api/reservations?search=RES-xxxxxx (X-Property-Id)
+    API-->>SPA: Chi tiết đơn + trạng thái phòng hiện tại
 
-    R->>SPA: Click "Check-in"
+    R->>SPA: Bấm "Nhận phòng (Check-in)"
     SPA->>API: POST /api/reservations/{id}/check-in
-
-    API->>DB: Verify reservation.Status == Confirmed
-    alt Status != Confirmed
-        API-->>SPA: 400 "Booking chưa xác nhận thanh toán"
+    API->>DB: Kiểm tra Reservation == Confirmed, Room == Clean & đủ BufferMinutes (>= 30 phút)
+    alt Phòng còn Dirty/Cleaning hoặc chưa đủ đệm 30 phút
+        API-->>SPA: 400 / 409 (Chặn nhận phòng theo quy tắc BR-TURN01)
+    else Đủ điều kiện
+        API->>DB: UPDATE Reservation -> CheckedIn, Room -> Occupied
+        API->>DB: Cấp mã PIN mô phỏng trên Reservation & ghi SmartLockAccessLog (MaskedPin = "******")
+        API->>Hub: Phát sự kiện RoomStatusChanged tới group property:{propertyId}
+        Hub-->>SPA: Cập nhật tức thì màu thẻ phòng trên /rooms
+        API-->>SPA: 200 OK
     end
-    API->>DB: UPDATE Reservation.Status → CheckedIn
-    API->>DB: UPDATE Room.Status → Occupied
-    API->>Hub: Broadcast("RoomStatusChanged", { roomId, status: "Occupied" })
-    Hub-->>SPA: SignalR push to all connected clients
-    API-->>SPA: 200 { reservation (updated) }
-    SPA-->>R: ✅ "Check-in thành công — Phòng 205"
 ```
 
 ---
 
-## SEQ-06: Check-out + Invoice
+## `SEQ-06`: Trả phòng (`Check-out`), Xuất Hóa đơn PDF gắn Mã QR & Gửi Email Gmail SMTP
 
 ```mermaid
 sequenceDiagram
-    actor R as Receptionist
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant Hub as RoomStatusHub
-    participant PDF as PDF Generator
+    actor R as Lễ tân / Thu ngân
+    participant SPA as Angular 22 SPA
+    participant API as Reservations / InvoicesController
+    participant DB as PostgreSQL 17
+    participant PDF as ReportExportService (QuestPDF + QRCoder)
+    participant SMTP as GmailSmtpEmailService (smtp.gmail.com:587)
+    participant Hub as NotificationHub
 
-    R->>SPA: Tìm reservation đang CheckedIn
-    SPA->>API: GET /api/reservations/{id}/folio
-    API->>DB: Load folio items (room charge, minibar, tax, service fee)
-    API-->>SPA: Folio summary { items[], balance }
-
-    alt Balance > 0
-        R->>SPA: Thu thanh toán (Cash)
-        SPA->>API: POST /api/payments { method: "Cash", amount: balance }
+    R->>SPA: Mở đơn đang CheckedIn để quyết toán trả phòng
+    alt Còn dư nợ chưa thu (Balance > 0)
+        R->>SPA: Ghi nhận thu tiền tất toán tại quầy
+        SPA->>API: POST /api/payments (cộng dồn vào CashierShift đang Open)
         API->>DB: INSERT Payment (Completed)
     end
 
-    R->>SPA: Click "Check-out"
+    R->>SPA: Bấm "Hoàn tất Trả phòng (Check-out)"
     SPA->>API: POST /api/reservations/{id}/check-out
-    API->>DB: Verify balance == 0
-    API->>DB: UPDATE Reservation.Status → CheckedOut
-    API->>DB: UPDATE Room.Status → Dirty
-    API->>DB: INSERT HousekeepingTask (Priority: Normal, Status: Pending)
-    API->>Hub: Broadcast("RoomStatusChanged", { roomId, status: "Dirty" })
-    API-->>SPA: 200 { reservation, housekeepingTaskId }
+    API->>DB: UPDATE Reservation -> CheckedOut, Room -> Dirty, thu hồi PIN SmartLock
+    API->>DB: INSERT HousekeepingTask (Pending) & INSERT Invoice (kèm MST từ PrintTemplateConfig)
+    API->>Hub: Phát sự kiện RoomStatusChanged & HousekeepingTaskCreated
+    API-->>SPA: 200 OK { invoiceId, housekeepingTaskId }
 
-    R->>SPA: Click "Xuất Invoice"
-    SPA->>API: GET /api/invoices/{reservationId}/pdf
-    API->>PDF: Generate PDF (property info, guest, items, tax, total)
-    API-->>SPA: application/pdf
-    SPA-->>R: Download PDF
+    R->>SPA: Bấm "Tải PDF" và "Gửi Email Hóa đơn"
+    SPA->>API: POST /api/invoices/send-email { invoiceId, recipientEmail }
+    API->>DB: Đọc LookupToken (nếu đơn B2C) hoặc giữ null dùng fallback ?code=RES-... (đơn Walk-in, D21) & lấy TaxNumber
+    API->>PDF: Kết xuất PDF A4 nhúng ảnh mã QR góc dưới phải
+    API->>SMTP: Gửi email đính kèm tệp PDF qua TLS :587 (ghi log CorrelationId)
+    API-->>SPA: 200 OK { sent: true, hasPdfAttachment: true }
 ```
 
 ---
 
-## SEQ-07: Housekeeping Task Lifecycle
+## `SEQ-07`: Điều phối Buồng phòng Thời gian thực trên Thiết bị Di động (`375x812`)
 
 ```mermaid
 sequenceDiagram
-    actor M as Manager
-    actor H as Housekeeper
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant Hub as RoomStatusHub
-    participant Notif as NotificationHub
+    actor H as Nhân viên Buồng phòng (Mobile 375x812)
+    actor R as Lễ tân (Desktop /rooms)
+    participant SPA as Angular 22 SPA
+    participant API as HousekeepingController
+    participant DB as PostgreSQL 17
+    participant Hub as NotificationHub (/hubs/notifications)
 
-    Note over API: Auto-triggered by Check-out
-    API->>DB: INSERT HousekeepingTask (Pending, unassigned)
-    API->>Notif: Push to Manager "Phòng 205 cần dọn"
+    Note over API,Hub: Sau khi khách Check-out, phòng chuyển sang Dirty & sinh HousekeepingTask (Pending)
+    Hub-->>SPA: Đẩy thông báo phòng mới chờ dọn xuống màn hình /housekeeping
 
-    M->>SPA: Assign task cho Housekeeper
-    SPA->>API: PUT /api/housekeeping/{id}/assign { staffId }
-    API->>DB: UPDATE task.AssignedToId
-    API->>Notif: Push to Housekeeper "Bạn được giao dọn phòng 205"
-    API-->>SPA: 200
+    H->>SPA: Bấm "Nhận việc & Bắt đầu dọn"
+    SPA->>API: POST /api/housekeeping/{id}/claim & POST /api/housekeeping/{id}/start
+    API->>DB: Gán AssignedToUserId, StartedAtUtc = UtcNow, Task -> InProgress, Room -> Cleaning
+    API->>Hub: Phát RoomStatusChanged (Cleaning) tới group property:{propertyId}
+    Hub-->>R: Sơ đồ phòng của Lễ tân đổi trạng thái sang Đang dọn
 
-    H->>SPA: Bắt đầu dọn → "Start"
-    SPA->>API: PUT /api/housekeeping/{id}/status { status: "InProgress" }
-    API->>DB: UPDATE task.Status → InProgress
-    API-->>SPA: 200
-
-    H->>SPA: Hoàn thành → "Complete"
-    SPA->>API: PUT /api/housekeeping/{id}/status { status: "Completed" }
-    API->>DB: UPDATE task.Status → Completed, CompletedAtUtc = now
-    API->>DB: UPDATE Room.Status → Clean
-    API->>Hub: Broadcast("RoomStatusChanged", { roomId, status: "Clean" })
-    API-->>SPA: 200
-    SPA-->>H: ✅ "Hoàn thành — Phòng 205 sẵn sàng"
+    H->>SPA: Hoàn tất kiểm tra phòng -> Bấm "Hoàn thành"
+    SPA->>API: POST /api/housekeeping/{id}/complete
+    API->>DB: Lưu CompletedAtUtc = UtcNow, Task -> Completed, Room -> Clean
+    API->>Hub: Phát RoomStatusChanged (Clean) tới group property:{propertyId}
+    Hub-->>R: Sơ đồ phòng của Lễ tân đổi ngay sang Phòng sạch (Clean)
 ```
 
 ---
 
-## SEQ-08: AI Concierge Query
+## `SEQ-08`: Truy vấn AI Smart Search & Gợi ý Giá với `gemini-3.5-flash-lite` + `rule-fallback`
 
 ```mermaid
 sequenceDiagram
-    actor G as Guest
-    participant SPA as Angular SPA
-    participant API as .NET API
-    participant DB as PostgreSQL
-    participant Gemini as Gemini AI API
+    actor G as Khách hàng / Quản lý
+    participant SPA as Angular 22 SPA
+    participant API as AiController / GeminiAiClient
+    participant DB as PostgreSQL 17
+    participant Gemini as Google Gemini API (gemini-3.5-flash-lite)
 
-    G->>SPA: Mở chatbot, hỏi "Khách sạn có chỗ đỗ xe không?"
-    SPA->>API: POST /api/ai/concierge { query, propertyId }
-    API->>DB: Load property info (amenities, policies, address)
-    API->>API: Build system prompt + property context
-
-    API->>Gemini: generateContent({ systemPrompt, userQuery })
-    Gemini-->>API: AI response
-
-    API->>DB: INSERT AiUsageLog { tool, scope, prompt, response, tokens }
-    API-->>SPA: { response, disclaimer: "Kết quả từ AI" }
-    SPA-->>G: 💬 "Có ạ! Khách sạn có bãi đỗ xe miễn phí..."
-
-    G->>SPA: 👍 Feedback "Hữu ích"
-    SPA->>API: POST /api/ai/feedback { logId, positive: true }
-    API->>DB: UPDATE AiUsageLog.Feedback = positive
+    G->>SPA: Nhập câu hỏi tiếng Việt tự nhiên (VD: "Phòng đôi Hội An dưới 2 triệu cuối tuần này")
+    SPA->>API: POST /api/ai/smart-search { query }
+    API->>Gemini: Gửi prompt trích xuất tham số có cấu trúc tới gemini-3.5-flash-lite
+    alt Gemini API phản hồi thành công
+        Gemini-->>API: Bộ lọc có cấu trúc (địa điểm, ngày, số khách, trần giá)
+    else Gemini lỗi mạng / quá thời gian chờ
+        API->>API: Chuyển sang bộ phân tích quy tắc nội bộ (isFallback = true, ModelUsed = "rule-fallback")
+    end
+    API->>DB: Truy vấn phòng trống & bảng giá thực tế khớp bộ lọc trên PostgreSQL 17
+    API->>DB: INSERT AiUsageLog (Feature, ModelUsed, InputTokens, OutputTokens, DurationMs, IsSuccess)
+    API-->>SPA: 200 OK { resultsFromDatabase, interpretedFilters, isFallback }
+    SPA-->>G: Hiển thị danh sách phòng thật còn trống & bộ lọc đã áp dụng
 ```
 
 ---
 
-## Tổng hợp Sequence Diagrams
+## Tổng hợp 8 Sơ đồ Tuần tự Cốt lõi
 
-| # | Flow | Actors | Hệ thống tương tác |
-|---|------|--------|-------------------|
-| SEQ-01 | Registration | Guest | SPA → API → DB → Email |
-| SEQ-02 | Login + JWT | User | SPA → API → DB |
-| SEQ-03 | RBAC Check | Any | SPA → API (Middleware pipeline) → DB |
-| SEQ-04 | Guest Booking | Guest | SPA → API → DB → VNPay → Email |
-| SEQ-05 | Check-in | Receptionist | SPA → API → DB → SignalR |
-| SEQ-06 | Check-out + Invoice | Receptionist | SPA → API → DB → SignalR → PDF |
-| SEQ-07 | Housekeeping | Manager, Housekeeper | SPA → API → DB → SignalR → Notification |
-| SEQ-08 | AI Concierge | Guest | SPA → API → DB → Gemini AI |
-
-> ✅ **8 sequence diagrams** bao phủ tất cả core flows
+| Mã sơ đồ | Luồng nghiệp vụ | Thành phần tham gia chính |
+| :---: | :--- | :--- |
+| `SEQ-01` | Đăng ký & Xác thực SĐT Firebase SMS OTP | SPA -> `AuthController` -> `FirebaseAuthService` (Admin SDK / JWKS) -> PostgreSQL 17 |
+| `SEQ-02` | Đăng nhập Gói A (`identifier`, `rememberMe`) & Khóa tạm | SPA (`TokenStorageService`) -> `AuthController` -> PostgreSQL 17 |
+| `SEQ-03` | Kiểm tra Ngữ cảnh Chi nhánh, Bitmask RBAC & Zero-Trust `D24` | `TenantPropertyContextMiddleware` -> `PermissionAuthorizationHandler` -> Global Query Filters |
+| `SEQ-04` | Đặt phòng B2C: Báo giá 5m -> Giữ chỗ **15m** -> VietQR / SePay | `QuotesController` -> `PublicController` -> `WebhooksController` -> `NotificationHub` & `ExpiredHoldSweep` |
+| `SEQ-05` | Nhận phòng (`Check-in`), Đệm 30 phút & PIN `SmartLock` | `ReservationsController` -> PostgreSQL 17 (`SmartLockAccessLog` `MaskedPin`) -> `NotificationHub` |
+| `SEQ-06` | Trả phòng (`Check-out`), Hóa đơn PDF/QR & Gmail SMTP | `InvoicesController` -> `ReportExportService` (`QRCoder`) -> `GmailSmtpEmailService` |
+| `SEQ-07` | Điều phối Buồng phòng Thời gian thực (`375x812`) | `HousekeepingController` -> PostgreSQL 17 -> `NotificationHub` (2 chiều Lễ tân & Buồng phòng) |
+| `SEQ-08` | AI Smart Search & Dự phòng (`gemini-3.5-flash-lite`) | `AiController` -> `GeminiAiClient` (+ `rule-fallback`) -> PostgreSQL 17 (`AiUsageLog`) |
 
 ---
 
-*Tài liệu này phục vụ TC2.1 Mức 5 (sequence diagram — loại sơ đồ thứ 4+).*
+*Tài liệu này thuộc bộ Thiết kế Kiến trúc Hệ thống (SDD), phục vụ Tiêu chí Rubric `TC2.1` Mức 5.*

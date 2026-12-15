@@ -1,203 +1,195 @@
-# 📐 C4 Model Diagrams
+# Biểu đồ Kiến trúc C4 Model (`C1 Context`, `C2 Container`, `C3 Component`)
 
-> **Tài liệu:** SDD-03 | **Phiên bản:** 1.0 | **Ngày:** 2026-10-03
-> **Rubric mapping:** TC2.1 Mức 5 (context + component diagram)
-> **Loại sơ đồ:** Context Diagram, Container Diagram, Component Diagram
+> **Tài liệu:** `SDD-03` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ hạ tầng và mã nguồn `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC2.1` Mức 5 (Mô hình hóa kiến trúc đa mức C4 khớp 100% với topology triển khai thực tế tại `SDD-08`)
 
 ---
 
-## Level 1: System Context Diagram
-
-> Ai tương tác với hệ thống? Hệ thống tích hợp với cái gì?
+## Mức 1 (`C1`): Sơ đồ Ngữ cảnh Hệ thống (`System Context Diagram`)
 
 ```mermaid
 flowchart TD
-    Guest["🧑 Guest<br/>(Khách đặt phòng)<br/>───<br/>Tìm kiếm, đặt phòng,<br/>thanh toán, review"]
-    Staff["👷 Staff<br/>(Lễ tân, Buồng phòng)<br/>───<br/>Check-in/out, housekeeping,<br/>quản lý phòng"]
-    Owner["👤 Owner / Manager<br/>(Chủ/Quản lý cơ sở)<br/>───<br/>Cấu hình, RBAC,<br/>reports, AI"]
-    Admin["🔑 Platform Admin<br/>───<br/>Duyệt property,<br/>quản lý subscription"]
+    Guest["Khách đặt phòng (Guest)<br/>Tìm kiếm 34 tỉnh/thành, giữ chỗ 15 phút,<br/>quét VietQR cọc 30%, tra cứu hóa đơn QR"]
+    Staff["Nhân sự Chi nhánh (Lễ tân, Thu ngân, Buồng phòng)<br/>Check-in/out, mở/đóng ca thu ngân,<br/>dọn phòng 375x812, khóa SmartLock mô phỏng"]
+    Owner["Chủ Doanh nghiệp & Quản lý Chi nhánh<br/>Cấu hình chuỗi, bảng giá giờ/đêm, RBAC 19x7,<br/>duyệt hoàn tiền D23, báo cáo doanh thu"]
+    Admin["Platform SuperAdmin & Support<br/>Quản trị vòng đời Tenant, gói thuê bao,<br/>giám sát PLG & hỗ trợ có SupportAccessGrant D24"]
 
-    System["🏨 Hotel SaaS Platform<br/>───<br/>Hệ thống quản lý<br/>khách sạn / nhà nghỉ<br/>SaaS + RBAC"]
+    System["Hotel SaaS Platform v2 (LuxeStay Cloud)<br/>Nền tảng Quản lý Khách sạn Đa chi nhánh<br/>& Sàn Đặt phòng Trực tuyến (.NET 10 + Angular 22)"]
 
-    VNPay["💳 VNPay Gateway<br/>───<br/>Xử lý thanh toán<br/>online"]
-    GeminiAI["🤖 Gemini AI API<br/>───<br/>Chatbot, pricing,<br/>reports"]
-    EmailSvc["📧 Email Service<br/>(SMTP)<br/>───<br/>Confirmation,<br/>notification"]
-    MapSvc["🗺️ Map provider (TBD)<br/>───<br/>Bản đồ Việt Nam<br/>hiển thị vị trí"]
+    SePay["SePay & VietQR<br/>Đối soát chuyển khoản ngân hàng<br/>tự động qua Webhook theo chi nhánh"]
+    VNPay["VNPay Sandbox<br/>Môi trường kiểm thử kỹ thuật<br/>luồng chuyển hướng & IPN"]
+    FirebaseGoogle["Firebase Auth & Google Identity Services<br/>Xác thực SMS OTP số điện thoại thực<br/>& đăng nhập Google OAuth2"]
+    GeminiAI["Google Gemini API<br/>Mô hình gemini-3.5-flash-lite<br/>(Smart Search, Concierge, Gợi ý giá)"]
+    GmailOSM["Gmail SMTP & OpenStreetMap (Leaflet)<br/>Gửi hóa đơn PDF gắn mã QR<br/>& hiển thị bản đồ vị trí cơ sở"]
 
-    Guest -->|"Đặt phòng,<br/>thanh toán"| System
-    Staff -->|"Quản lý<br/>operations"| System
-    Owner -->|"Cấu hình,<br/>báo cáo"| System
-    Admin -->|"Quản trị<br/>platform"| System
+    Guest -->|"HTTPS (Trình duyệt Web / Mobile)"| System
+    Staff -->|"HTTPS + WebSocket SignalR"| System
+    Owner -->|"HTTPS + WebSocket SignalR"| System
+    Admin -->|"HTTPS"| System
 
-    System -->|"Payment API"| VNPay
-    System -->|"AI Inference"| GeminiAI
-    System -->|"Send emails"| EmailSvc
-    System -->|"Map tiles"| MapSvc
+    SePay -->|"POST /api/webhooks/sepay/{propertyId}"| System
+    System <-->|"HTTPS Redirect & IPN (Sandbox)"| VNPay
+    System -->|"Xác minh RS256 ID Token / JWKS"| FirebaseGoogle
+    System -->|"REST HTTPS (GeminiAiClient)"| GeminiAI
+    System -->|"SMTP TLS :587 & Tile Maps"| GmailOSM
 
-    style System fill:#1565c0,color:#fff
+    style System fill:#0f766e,color:#fff
 ```
 
 ---
 
-## Level 2: Container Diagram
+## Mức 2 (`C2`): Sơ đồ Container Thực tế trên Cụm Docker (`Container Diagram`)
 
-> Hệ thống gồm những container (process/deployment unit) nào?
+> **Lưu ý đồng bộ kiến trúc:** Hệ thống thực tế trên Staging (`https://luxustay.duckdns.org`) **không** sử dụng container Redis hay Seq rời; thay vào đó sử dụng bộ đệm byte UTF-8 trực tiếp trong tiến trình `.NET 10 API` (`p99 = 213,66 ms` ở 100 VUs), `Caddy 2` làm cổng Reverse Proxy TLS và cụm giám sát tập trung **PLG (`Prometheus + Loki + Promtail + Grafana`)**.
 
 ```mermaid
 flowchart TD
-    subgraph Users["Người dùng"]
-        Browser["🌐 Web Browser<br/>(Guest / Staff / Owner)"]
+    subgraph Clients["Thiết bị Người dùng & Dịch vụ Gọi vào"]
+        Browser["Trình duyệt Web & Di động (375x812 -> Desktop)"]
+        SepayHook["SePay Webhook Server"]
     end
 
-    subgraph Platform["🏨 Hotel SaaS Platform"]
-        SPA["📱 Angular 22 SPA<br/>───<br/>PrimeNG, Chart.js<br/>Leaflet, SignalR Client<br/>───<br/>Port: 4200"]
+    subgraph VpsCluster["Cụm Docker Compose (Hotel SaaS Platform v2)"]
+        Caddy["Caddy 2 Reverse Proxy (:80 / :443)<br/>Tự động TLS Let's Encrypt<br/>Chặn /metrics & /swagger* trả HTTP 403"]
 
-        API["⚙️ .NET 10 Web API<br/>───<br/>REST + SignalR<br/>MediatR (CQRS)<br/>JWT + RBAC<br/>───<br/>Port: 5000"]
+        SPA["Frontend Container (Nginx + Angular 22 SPA)<br/>Standalone Signals, Tailwind LuxeStay v3,<br/>I18nService VI/EN, Cache-Control favicon v3"]
 
-        DB["🗄️ PostgreSQL 17<br/>───<br/>EF Core 10<br/>Global Query Filters<br/>───<br/>Port: 5432"]
+        API["Backend Container (.NET 10 Web API :5000)<br/>33 Concrete Controllers + MediatR CQRS<br/>1 Unified NotificationHub (/hubs/notifications)<br/>In-process UTF-8 Province Cache"]
 
-        Cache["⚡ Redis 7<br/>───<br/>Session cache<br/>Rate limiting<br/>───<br/>Port: 6379"]
+        DB["PostgreSQL 17 Container (:5432)<br/>38 Domain Entities, 17 EF Migrations<br/>Global Query Filters & pg_advisory_xact_lock"]
 
-        Seq["📊 Seq<br/>───<br/>Structured logs<br/>Dashboard<br/>───<br/>Port: 5341"]
+        subgraph PLG["Cụm Giám sát Nội bộ (PLG Stack)"]
+            Prom["Prometheus (:9090)<br/>Thu thập /metrics nội bộ"]
+            Promtail["Promtail<br/>Thu gom JSON container logs"]
+            Loki["Loki (:3100)<br/>Lưu trữ & truy vấn log CorrelationId"]
+            Grafana["Grafana (:3000)<br/>Bảng điều khiển vận hành Tiếng Việt"]
+        end
     end
 
-    subgraph External["Dịch vụ bên ngoài"]
-        VNPay["💳 VNPay"]
-        Gemini["🤖 Gemini AI"]
-        SMTP["📧 SMTP"]
+    subgraph ExternalApis["Dịch vụ Đám mây Bên ngoài"]
+        Firebase["Firebase Auth / Google JWKS"]
+        Gemini["Gemini API (gemini-3.5-flash-lite)"]
+        Gmail["Gmail SMTP (smtp.gmail.com:587)"]
+        VnPaySb["VNPay Sandbox"]
     end
 
-    Browser -->|"HTTPS"| SPA
-    SPA -->|"REST API + SignalR<br/>(JSON over HTTPS)"| API
-    API -->|"Npgsql<br/>(TCP 5432)"| DB
-    API -->|"StackExchange.Redis<br/>(TCP 6379)"| Cache
-    API -->|"Serilog<br/>(HTTP 5341)"| Seq
-    API -->|"HTTPS"| VNPay
+    Browser -->|"HTTPS / WSS"| Caddy
+    SepayHook -->|"HTTPS POST Webhook"| Caddy
+
+    Caddy -->|"/* (Static SPA)"| SPA
+    Caddy -->|"/api/*, /hubs/*, /health*"| API
+    Caddy -->|"/grafana/*"| Grafana
+
+    API -->|"Npgsql TCP :5432"| DB
+    Prom -->|"Scrape nội bộ"| API
+    Promtail -->|"Đẩy log JSON"| Loki
+    Grafana -->|"Truy vấn Metrics & Logs"| Prom
+    Grafana -->|"LogQL"| Loki
+
+    API -->|"HTTPS"| Firebase
     API -->|"HTTPS"| Gemini
-    API -->|"SMTP"| SMTP
+    API -->|"STARTTLS :587"| Gmail
+    API -->|"HTTPS"| VnPaySb
 
-    style SPA fill:#e8f5e9
-    style API fill:#e3f2fd
-    style DB fill:#fff3e0
-    style Cache fill:#fce4ec
-    style Seq fill:#f3e5f5
+    style Caddy fill:#e0f2fe,stroke:#0369a1
+    style SPA fill:#ecfdf5,stroke:#047857
+    style API fill:#eff6ff,stroke:#1d4ed8
+    style DB fill:#fffbeb,stroke:#b45309
 ```
 
 ---
 
-## Level 3: Component Diagram — API (bên trong .NET 10 Web API)
-
-> Bên trong API container có những component nào?
+## Mức 3 (`C3` - Backend): Sơ đồ Thành phần bên trong `.NET 10 Web API`
 
 ```mermaid
 flowchart TD
-    subgraph WebAPI["🌐 WebAPI Layer"]
-        AuthCtrl["AuthController<br/>Login, Register,<br/>Refresh, Logout"]
-        RoomCtrl["RoomController<br/>CRUD Rooms,<br/>Room Status"]
-        ResCtrl["ReservationController<br/>CRUD Bookings,<br/>Check-in/out"]
-        PayCtrl["PaymentController<br/>VNPay, Cash,<br/>Refund"]
-        HKCtrl["HousekeepingController<br/>Tasks CRUD"]
-        ReportCtrl["ReportController<br/>Revenue, Analytics"]
-        AICtrl["AiController<br/>Chatbot, Pricing"]
-        AdminCtrl["AdminController<br/>Platform mgmt"]
+    subgraph WebApiLayer["Tầng WebApi (HotelSaas.WebApi)"]
+        MW["Chuỗi Middleware Bảo vệ<br/>CorrelationId -> ExceptionHandling -> RateLimiter (120/m)<br/>-> JwtBearer -> TenantPropertyContext (Fail-Closed & D24)<br/>-> PermissionAuthorizationHandler (Bitmask O(1))"]
 
-        MW["Middleware Pipeline"]
-        MW --> TenantMW["TenantMiddleware<br/>Extract TenantId"]
-        MW --> AuthMW["JwtBearerAuth<br/>Validate token"]
-        MW --> RBACHandler["PermissionHandler<br/>Bitmask check"]
-        MW --> ErrMW["ErrorHandling<br/>Global exception"]
+        PubCtrls["Nhóm Cổng B2C & Địa lý<br/>PublicController, QuotesController,<br/>LocationsController (UTF-8 Byte Cache),<br/>GuestPortalController, ReviewsController"]
 
-        Hubs["SignalR Hubs"]
-        Hubs --> RoomHub["RoomStatusHub<br/>Broadcast changes"]
-        Hubs --> NotifHub["NotificationHub<br/>Push notifications"]
+        AuthCtrls["Nhóm Định danh & Quản trị Chuỗi<br/>AuthController (Gói A, Google GIS, SMS Reset),<br/>TenantsController, PropertiesController,<br/>StaffController, AuditLogsController"]
+
+        OpsCtrls["Nhóm Vận hành PMS & Tài chính<br/>ReservationsController, RoomsController, RoomTypesController,<br/>HousekeepingController, GuestsController, SmartLocksController,<br/>CashierShiftsController, PaymentsController, WebhooksController (SePay),<br/>InvoicesController, PrintDocumentsController, ReportsController"]
+
+        PlatAiCtrls["Nhóm AI & Quản trị Nền tảng SaaS<br/>AiController, SubscriptionsController, PromotionsController,<br/>PlatformTenantsController, PlatformUsersController,<br/>PlatformOverviewController, PlatformObservabilityController"]
+
+        NotifHub["SignalR Hub Hợp nhất Duy nhất<br/>NotificationHub (/hubs/notifications)<br/>Groups: tenant:{id}, property:{id}, user:{id}"]
     end
 
-    subgraph Application["⚙️ Application Layer"]
-        AuthHandlers["Auth Handlers<br/>RegisterCommand<br/>LoginQuery"]
-        RoomHandlers["Room Handlers<br/>CreateRoomCommand<br/>GetRoomsQuery"]
-        ResHandlers["Reservation Handlers<br/>CreateBookingCommand<br/>CheckInCommand"]
-        PayHandlers["Payment Handlers<br/>ProcessPaymentCommand<br/>VNPayCallbackCommand"]
-        HKHandlers["Housekeeping Handlers<br/>CreateTaskCommand<br/>CompleteTaskCommand"]
-        Validators["FluentValidation<br/>Validators"]
+    subgraph AppLayer["Tầng Application (HotelSaas.Application)"]
+        MediatR["MediatR CQRS Dispatcher<br/>ValidationBehavior (FluentValidation)"]
+        Handlers["Command & Query Handlers<br/>Booking/Hold 15m, Pricing 4 chế độ, Refund D23,<br/>CashierShift, SmartLock, GuestProfile, Auth Gói A"]
     end
 
-    subgraph Infra["🔧 Infrastructure Layer"]
-        DbCtx["ApplicationDbContext<br/>EF Core 10<br/>Global Query Filters"]
-        TenantSvc["CurrentTenantService"]
-        EmailSvc["EmailService"]
-        AISvc["GeminiAiService"]
-        VNPaySvc["VNPayService"]
-        BgJobs["Background Workers<br/>BookingHoldCleanup<br/>NotificationRetention"]
+    subgraph InfraLayer["Tầng Infrastructure (HotelSaas.Infrastructure)"]
+        DbCtx["ApplicationDbContext (PostgreSQL 17)<br/>Global Query Filters + TenantPropertySaveChangesInterceptor<br/>+ AuditSaveChangesInterceptor"]
+        FirebaseSvc["FirebaseAuthService (Admin SDK + RS256 JWKS Fallback)<br/>& GoogleAuthService"]
+        AiSvc["GeminiAiClient (gemini-3.5-flash-lite + rule-fallback)"]
+        DocMailSvc["ReportExportService (QuestPDF + QRCoder)<br/>& GmailSmtpEmailService + VnPayService"]
+        SweepWorker["ExpiredHoldSweepBackgroundService<br/>(Quét thu hồi giữ chỗ quá 15 phút)"]
     end
 
-    AuthCtrl --> AuthHandlers
-    RoomCtrl --> RoomHandlers
-    ResCtrl --> ResHandlers
-    PayCtrl --> PayHandlers
-    HKCtrl --> HKHandlers
+    MW --> PubCtrls
+    MW --> AuthCtrls
+    MW --> OpsCtrls
+    MW --> PlatAiCtrls
+    MW --> NotifHub
 
-    AuthHandlers --> DbCtx
-    RoomHandlers --> DbCtx
-    ResHandlers --> DbCtx
-    PayHandlers --> VNPaySvc
-    HKHandlers --> DbCtx
+    PubCtrls --> MediatR
+    AuthCtrls --> MediatR
+    OpsCtrls --> MediatR
+    PlatAiCtrls --> MediatR
+    MediatR --> Handlers
 
-    ResHandlers --> RoomHub
-    AISvc --> Gemini["🤖 Gemini API"]
-
-    style WebAPI fill:#fce4ec
-    style Application fill:#e3f2fd
-    style Infra fill:#fff3e0
+    Handlers --> DbCtx
+    Handlers --> NotifHub
+    Handlers --> FirebaseSvc
+    Handlers --> AiSvc
+    Handlers --> DocMailSvc
+    SweepWorker --> DbCtx
 ```
 
 ---
 
-## Level 3: Component Diagram — Frontend (bên trong Angular 22 SPA)
+## Mức 3 (`C3` - Frontend): Sơ đồ Thành phần bên trong `Angular 22 SPA`
 
 ```mermaid
 flowchart TD
-    subgraph Core["Core Module"]
-        AuthSvc["AuthService<br/>Login, Token mgmt"]
-        PermSvc["PermissionService<br/>Check user perms"]
-        TenantSvc["TenantService<br/>Current property"]
-        JwtInt["JwtInterceptor<br/>Attach token to requests"]
-        ErrInt["ErrorInterceptor<br/>Handle 401, 403, 500"]
-        AuthGuard["AuthGuard<br/>Route protection"]
-        PermGuard["PermissionGuard<br/>RBAC route check"]
+    subgraph Layouts["Khung Giao diện (Layouts - Dark/Light LuxeStay v3)"]
+        GuestL["GuestLayout<br/>Cổng đặt phòng B2C"]
+        AdminL["AdminLayout (375x812 Responsive)<br/>Bộ chọn chi nhánh, LanguageSwitcher, NotificationBell"]
+        AuthL["AuthLayout<br/>Đăng nhập Gói A, Đăng ký, Khôi phục mật khẩu"]
     end
 
-    subgraph Features["Feature Modules"]
-        AuthFeat["Auth Feature<br/>Login, Register,<br/>Forgot Password"]
-        DashFeat["Dashboard Feature<br/>KPI cards, charts"]
-        RoomFeat["Rooms Feature<br/>Room grid, calendar"]
-        ResFeat["Reservations Feature<br/>Booking list, form"]
-        HKFeat["Housekeeping Feature<br/>Task board"]
-        FinFeat["Finance Feature<br/>Payments, Invoices"]
-        AdminFeat["Admin Feature<br/>Roles, Users, Settings"]
-        PublicFeat["Public Feature<br/>Search, Booking,<br/>Property page"]
+    subgraph Features["Các Phân hệ Tính năng (Lazy-loaded Standalone Pages - OnPush)"]
+        B2C["Phân hệ B2C Marketplace<br/>Home, Explore (Leaflet Map), PropertyDetail,<br/>BookingHold (OTP / Thẻ đã đăng nhập / Đặt hộ),<br/>BookingStatus (VietQR), BookingLookup"]
+        PMS["Phân hệ Vận hành PMS<br/>Dashboard, Rooms (+ SmartLockDrawer), Reservations,<br/>Housekeeping, Guests (CRM), Payments & CashierShifts,<br/>Rates (+ AI Pricing), Reports (+ PDF/QR & SMTP)"]
+        Gov["Phân hệ Quản trị Chuỗi & Platform<br/>Properties, Staff & Roles (Bitmask 19x7), Subscriptions,<br/>AuditLogs, PlatformTenants, PlatformMonitoring"]
     end
 
-    subgraph Shared["Shared Module"]
-        DataTable["DataTable Component"]
-        Dialog["Dialog Component"]
-        Toast["Toast Notification"]
-        Sidebar["Sidebar Drawer"]
-        ChatWidget["AI Chat Widget"]
+    subgraph Shared["Thành phần Dùng chung (src/app/shared/)"]
+        UIComp["BrandLogoComponent (Crest v3), PageHeader, StatCard,<br/>StatusBadge (WCAG AA 5.48:1), Pagination, EmptyState,<br/>DateRangeFilter, LanguageSwitcher"]
+        Pipes["TranslatePipe (VI/EN), VndCurrencyPipe, BusinessDatePipe"]
     end
 
-    subgraph Layout["Layout"]
-        TopBar["TopBar<br/>Search, notifications, user"]
-        SideNav["SideNav<br/>Menu items by permission"]
-        Content["Content Area<br/>Router outlet"]
+    subgraph Core["Dịch vụ Lõi & Bảo vệ Tuyến (src/app/core/)"]
+        CoreSvcs["AuthService + TokenStorageService (rememberMe),<br/>I18nService (Signals), PermissionService,<br/>SignalRService (/hubs/notifications), ApiServices"]
+        GuardsInt["authGuard, permissionGuard,<br/>jwtInterceptor (Bearer + X-Tenant-Id + X-Property-Id),<br/>errorInterceptor"]
     end
 
-    AuthGuard --> AuthSvc
-    PermGuard --> PermSvc
-    Features --> Core
-    Features --> Shared
-    Layout --> Features
+    GuestL --> B2C
+    AdminL --> PMS
+    AdminL --> Gov
+    B2C --> Shared
+    PMS --> Shared
+    Gov --> Shared
+    B2C --> CoreSvcs
+    PMS --> CoreSvcs
+    Gov --> CoreSvcs
+    CoreSvcs --> GuardsInt
 ```
 
 ---
 
-*Tài liệu này chứa 4 C4 diagrams (Context + Container + 2 Component), phục vụ TC2.1 Mức 5.*
+*Tài liệu này gồm 4 biểu đồ C4 (`C1`, `C2`, `2 x C3`) đồng bộ trực tiếp với cấu trúc mã nguồn và hạ tầng VPS Tuần 10, phục vụ Tiêu chí Rubric `TC2.1` Mức 5.*

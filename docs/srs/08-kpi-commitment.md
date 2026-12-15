@@ -1,131 +1,109 @@
-# 🎯 KPI nghiệp vụ & Bản cam kết sản phẩm
+# Chỉ số KPI Nghiệp vụ, Bộ 19 Metric Nghiệm thu & Bản Cam kết Sản phẩm
 
-> **Tài liệu:** SRS-08 | **Phiên bản:** 1.0 | **Ngày:** 2026-10-03
-> **Rubric mapping:** TC1 Mức 5 (≥5 KPI định lượng) + Quy trình Bước 3
-
----
-
-## 1. KPI nghiệp vụ (≥6 KPI)
-
-### KPI đo hiệu quả hệ thống
-
-| # | KPI | Mục tiêu | Cách đo | Tần suất |
-|---|-----|----------|---------|---------|
-| K1 | **Thời gian check-in** | ≤ 2 phút | Timestamp (click Check-in - mở booking) | Mỗi lần check-in |
-| K2 | **Thời gian tạo booking** | ≤ 3 phút | UX testing (from search to confirmed) | User testing |
-| K3 | **Độ chính xác inventory** | ≥ 99% | So sánh room status hệ thống vs thực tế | Weekly audit |
-| K4 | **API response time P95** | ≤ 300ms | APM monitoring (Serilog metrics) | Continuous |
-| K5 | **Task success rate** | ≥ 85% | Usability testing (hoàn thành task / tổng task) | User testing |
-| K6 | **SUS score** | ≥ 68 (target 80) | System Usability Scale questionnaire (≥10 users) | P7 |
-| K7 | **Booking conversion rate** | ≥ 60% | (Bookings confirmed / Search sessions) × 100 | Weekly |
-| K8 | **Housekeeping turnaround** | ≤ 30 phút | Timestamp (task created → completed) | Mỗi task |
-
-### KPI đo chất lượng phát triển
-
-| # | KPI | Mục tiêu | Cách đo |
-|---|-----|----------|---------|
-| D1 | **Test coverage** | ≥ 70% core modules | Coverage report (dotnet test + Istanbul) |
-| D2 | **Lint errors** | ≤ 5/1000 LOC | ESLint + Roslyn analyzers |
-| D3 | **CI build success rate** | ≥ 90% | GitHub Actions stats |
-| D4 | **PR merge time** | ≤ 24h | GitHub PR metrics |
-| D5 | **Commit frequency** | ≥ 75% weeks | Git log analysis |
+> **Tài liệu:** `SRS-08` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ chính thức Đề tài 578 theo mốc `origin/main @ d88ed2b`)  
+> **Ánh xạ Rubric:** `TC1` Mức 5 (`>= 5` KPI định lượng), `TC2.5` - `TC2.7` và Hồ sơ Cam kết Sản phẩm của Nhóm 3 Thành viên  
+> **Tài liệu tham chiếu liên quan:** [`../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md`](../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md) · [`../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md`](../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md)
 
 ---
 
-## 2. Bản cam kết sản phẩm
+## 1. Hệ thống 19 Chỉ số Đo lường & Nghiệm thu Sản phẩm (`M01` - `M19`)
 
-> ⚠️ **Lưu ý:** Bản cam kết chính thức phải nộp trước mốc 50% thời gian
-> (Quy trình Bước 3 trong rubric). Bản dưới đây là draft.
+Nhóm chuẩn hóa toàn bộ các chỉ tiêu nghiệp vụ (`K1..K8`) và chỉ tiêu kỹ thuật/chất lượng (`D1..D5`, `NFR-01..09`) thành **19 Metric định lượng (`M01` - `M19`)** có ngưỡng đạt/trượt và phương pháp thu thập bằng chứng rõ ràng:
 
-### 2.1 Phạm vi MVP và các phase thực hiện
+### 1.1. Nhóm Metric Nghiệp vụ, Trải nghiệm Người dùng & Giao diện (`M01` - `M08`)
 
-> Cập nhật 2026-10-05 theo yêu cầu người dùng. Lộ trình này thay thế đề xuất catalog-first trước đó. Đây là kế hoạch, không phải báo cáo hoàn thành.
-> Chi tiết task, dependency, write scope, exit gate và traceability: [Lộ trình thực hiện](../implementation-phases.md).
+| Mã Metric | Ánh xạ KPI | Chỉ tiêu cam kết | Ngưỡng nghiệm thu | Phương pháp đo kiểm thực chứng |
+| :---: | :---: | :--- | :--- | :--- |
+| **`M01`** | `KPI-01` (`K2`) | Thời gian tìm kiếm đến giữ phòng B2C | `<= 3 phút` (`180 giây`) / lượt | Bấm giờ thực tế `>= 10` lượt người dùng thật trên Staging (không dùng thời gian chạy script tự động) |
+| **`M02`** | `KPI-02` (`K1`) | Thời gian Nhận phòng & Trả phòng tại quầy | Check-in `<= 2 phút` (`120s`); Check-out `<= 2 phút` (`120s`) | Bấm giờ tách riêng từng thao tác trong phiên UAT vai trò Lễ tân trên Staging |
+| **`M03`** | `K3` (`BR-TURN01`) | Độ chính xác tồn phòng & đệm dọn phòng 30 phút | Khớp `>= 99%`; `0` ca đặt vi phạm đệm `30 phút` | Đối chiếu chéo lịch phòng B2C, sơ đồ PMS và truy vấn chỉ đọc trên PostgreSQL 17 |
+| **`M04`** | `K5` | Tỷ lệ hoàn thành tác vụ UAT đa vai trò | `>= 85%` tác vụ hoàn thành đúng | Thực nghiệm UAT trên 4 vai trò: Khách đặt phòng B2C, Lễ tân, Thu ngân, Nhân viên buồng phòng |
+| **`M05`** | `KPI-05` (`K6`) | Điểm khả năng sử dụng hệ thống (`SUS`) | Trung bình **`>= 68 / 100`** (mục tiêu `>= 80`) | Khảo sát 10 câu hỏi Likert 1-5 chuẩn Brooke (1996) với `>= 10` người tham gia độc lập, ẩn danh PII |
+| **`M06`** | `K8` | Thời gian xử lý nhiệm vụ buồng phòng thử nghiệm | `<= 30 phút` từ khi sinh việc đến khi `Clean` | Đối chiếu dấu thời gian `CreatedAtUtc -> StartedAtUtc -> CompletedAtUtc` trên khung nhìn di động `375x812` |
+| **`M07`** | `K7` | Tỷ lệ chuyển đổi đặt phòng trong phiên UAT | `>= 60%` phiên tìm kiếm hợp lệ có đơn `Confirmed` | Thống kê tỷ lệ phiên thử nghiệm B2C hoàn tất xác nhận thanh toán trên tổng phiên tìm kiếm hợp lệ |
+| **`M08`** | `NFR-06/07` | Đáp ứng di động `375x812`, WCAG 2.1 AA & Song ngữ | `0px` tràn ngang; đạt WCAG AA phạm vi quét; `100%` test `VI/EN` PASS | Quét `axe-core` (đã nâng tương phản `5,48:1`), kiểm thử viewport `375x812` và `22/22` bài test `I18nService` |
 
-MVP ưu tiên vận hành nội bộ, thuê theo giờ và theo đêm, doanh nghiệp một/nhiều cơ sở; online dùng chung tồn phòng; AI tìm phòng thuộc MVP đồ án.
+### 1.2. Nhóm Metric Hiệu năng, Vận hành, Bảo mật & Kiểm thử Tự động (`M09` - `M19`)
 
-| Phase | Phạm vi | Điều kiện hoàn thành |
-|---|---|---|
-| P0 | Chốt Tenant/Property, quyền, giờ/đêm, giá/hold và đồng bộ SRS/SDD | Rule/API/ERD thống nhất, không blocker P1–P3 |
-| P1 | Tenant doanh nghiệp, chi nhánh, membership, fail-closed, migration/CI | Hai tenant/nhiều branch cách ly đúng; upgrade/recovery có evidence |
-| P2 | Phòng/loại phòng theo branch, giá giờ/đêm và lịch sử | CRUD UI/API thật; fixture giá đúng, không ghi đè lịch sử |
-| P3 | Booking nội bộ, shared availability, snapshot, check-in/out | Giờ/đêm end-to-end; concurrency không double-book |
-| P4 | Thu tiền/công nợ/audit và dashboard thật | Đối chiếu được, retry không thu trùng, báo cáo đúng scope |
-| P5 | Online tối giản, hold/expiry/confirm chung inventory | Race online/internal một bên thắng; hết hold trả tồn |
-| P6 | AI tìm phòng tiếng Việt qua search backend | Không bịa giá/tồn, hỏi lại thiếu dữ liệu, fallback khi AI lỗi |
-| P7 | E2E, security/accessibility, backup/restore, nghiệm thu | Demo tái lập, CI chạy thật, evidence và hạn chế công khai |
+| Mã Metric | Ánh xạ NFR/KPI | Chỉ tiêu cam kết | Ngưỡng nghiệm thu | Phương pháp đo & Trạng thái kỹ thuật hiện tại |
+| :---: | :---: | :--- | :--- | :--- |
+| **`M09`** | `KPI-04` (`K4`) | Hiệu năng tải chuẩn `50 VUs` (`k6 load` ~6 phút) | Province `P95 <= 300 ms`; Search `P95 <= 300 ms`; `0%` `5xx` | `public-search.k6.js` trên Staging (đạt `112,98 ms` & `106,47 ms`; tách bạch rõ phản hồi `HTTP 429`) |
+| **`M10`** | `NFR-01` | Độ ổn định tải cao `100 VUs` (`k6 stress` ~5 phút) | Province `P95 < 200 ms`, **`P99 < 400 ms`**; Search `P95 < 800 ms`; `0%` `5xx` | Sau tối ưu cache byte UTF-8 (`d2bec82`), Staging đạt `P95 = 54,09 ms`, **`P99 = 213,66 ms`** |
+| **`M11`** | `NFR-01` | Hiệu năng SignalR `NotificationHub` & Webhook IPN | Negotiate `P95 < 100 ms`; Join `P95 < 200 ms`; IPN `P95 < 300 ms` | Bộ kịch bản `signalr-hub.k6.js` và `vnpay-checkout-ipn.k6.js` |
+| **`M12`** | `NFR-04` | Triển khai tự động & Quay lui khôi phục VPS | `/health`, `/health/ready`, `/grafana/api/health` trả `HTTP 200` | Pipeline `cd-vps.yml` lên `luxustay.duckdns.org`, diễn tập `deploy.sh --rollback` & `pg_dump`/`pg_restore` |
+| **`M13`** | `NFR-03` | Cách ly dữ liệu Đa doanh nghiệp & Đa chi nhánh | `100%` truy cập trái phép bị từ chối (`401`/`403`/`404`) | `CrossBranchSecurityE2ETests` (`7/7`), RBAC Matrix (`114/114`), CD `isolation-gate` (`35/35`), SignalR guard |
+| **`M14`** | `NFR-09` | Chống đặt trùng phòng & Thu/Chi hoàn tiền kép | `0` ca đặt trùng; `0` giao dịch ghi thu hoặc hoàn tiền lặp | Khóa `pg_advisory_xact_lock`, kiểm thử đồng thời hoàn tiền `D23` (`15/15`) và idempotency thanh toán (`75/75`) |
+| **`M15`** | `NFR-03` | Vệ sinh bảo mật, che PIN/CCCD & đóng cổng nội bộ | `0` secret Git; `0` lỗi npm `Critical`; `/metrics` & `/swagger` trả `403`; `0` lộ PIN rõ | Cổng `gitleaks`, `npm audit`, vá `NU1903` (`1c9364e`), `Caddyfile` chặn cổng nội bộ, `MaskedPin` |
+| **`M16`** | `BR-AI01` | Độ tin cậy AI Smart Search & Cơ chế dự phòng | `100%` gợi ý khớp dữ liệu DB thật; `100%` ca lỗi AI trả `rule-fallback` | Tích hợp `gemini-3.5-flash-lite` bám dữ liệu PostgreSQL + kiểm thử nhánh fallback xác định |
+| **`M17`** | `D3` | Cổng kiểm thử hồi quy tự động trên CI | Build sạch `0` lỗi; `100%` bài kiểm thử hồi quy PASS | GitHub Actions `ci.yml`: **`1.119 / 1.119`** Backend xUnit + **`1.186 / 1.186`** Frontend Vitest (`91` files) |
+| **`M18`** | `D1` (`NFR-08`) | Độ bao phủ mã nguồn các phân hệ cốt lõi | **`>= 70%`** Line Coverage trên 4 nhóm phân hệ lõi | Trích xuất báo cáo **Coverlet** (Backend) và **Vitest V8** (Frontend) cho `Booking, Pricing, Payments, RBAC` |
+| **`M19`** | `TC2.5` | Kiểm thử đầu cuối trình duyệt Playwright E2E | Thực thi trọn bộ **`3` tệp spec (`17` kịch bản)** | `core-flows.spec.ts`, `housekeeping-crm.spec.ts`, `week9-operations.spec.ts` (`17/17` PASS Local + workflow CI) |
 
-#### Quy tắc triển khai
+---
 
-- Tenant = doanh nghiệp, Property = chi nhánh; khách sạn độc lập có một Property. Tài khoản cá nhân có membership scope, không tài khoản branch chung.
-- Giờ/đêm cùng lịch phòng theo thời điểm và timezone cơ sở; khác pricing policy, lưu snapshot. DateOnly-only không đủ cho thuê giờ.
-- Đã duyệt phân phòng online sớm, guest checkout, hold 15 phút; không mặc định quota riêng online. Hold/booking hai kênh dùng chung concurrency/idempotency. Xem [quyết định P0](../p0-decisions.md) cho D01–D10 và acceptance criteria.
-- Index/unique/FK phản ánh tenant/branch và truy vấn thật. Đo trên fixture an toàn trước tối ưu; không partition/cache mặc định.
-- Mọi phase có test/evidence; không coi config hoặc test rỗng là chức năng đã xác minh. Migration phải thử dữ liệu cũ và recovery.
-- Đã duyệt gói đầu 2 giờ, thêm giờ làm tròn lên 60 phút; giờ đêm 12:00–12:00 ngày kế tiếp và buffer tối thiểu 30 phút, chi nhánh được cấu hình tăng, vẫn xác nhận đã dọn. Timezone Asia/Ho_Chi_Minh, VND; quote 5 phút/hold 15 phút; Standard demo 150.000đ/gói + 50.000đ/giờ thêm, 400.000đ/đêm. Online cọc 30% xác nhận thủ công, nội bộ không bắt buộc cọc; hủy miễn phí trước 2 giờ/24 giờ, muộn phí 30%, no-show thủ công theo snapshot; refund manager/admin duyệt; lookup email TTL 7 ngày sau checkout; platform support cấp có hạn. D14 chưa chọn; các contract còn mở xem p0-decisions.md. AI cả online/nội bộ.
+## 2. Phạm vi 15 Nhóm Chức năng Bàn giao Chính thức
 
-### 2.2 Danh sách chức năng và traceability phase
+Toàn bộ các nhóm chức năng dưới đây đã được hiện thực trong mã nguồn (`origin/main @ d88ed2b`) và đưa vào phạm vi kiểm thử nghiệm thu của đồ án:
 
-| ID | Chức năng | Phase | Trạng thái kế hoạch |
-|---|---|---|---|
-| F1 | Owner đăng ký/đăng nhập, doanh nghiệp | P1 | MVP, chưa nghiệm thu |
-| F2 | Platform tenant administration | P1 | MVP, chưa nghiệm thu |
-| F3 | Chi nhánh, membership/quyền và xuất bản cơ sở | P1/P5 | MVP, chưa nghiệm thu |
-| F4 | Phòng/loại phòng theo chi nhánh | P2 | MVP, chưa nghiệm thu |
-| F5 | Giá giờ/đêm, lịch sử và snapshot | P2/P3 | MVP, chưa nghiệm thu |
-| F6 | Tìm phòng tại cơ sở, tồn và giá thật | P3/P5 | MVP; catalog toàn nền tảng sau MVP |
-| F7 | Bản đồ toàn nền tảng | Sau P7 | Sau MVP/theo rubric |
-| F8 | Online hold/booking, chống trùng | P5 | MVP, chưa nghiệm thu |
-| F9 | Booking nội bộ/check-in/out | P3 | MVP, chưa nghiệm thu |
-| F10 | Readiness sau dọn; phân công housekeeping | P3 / sau P7 | Readiness MVP; phân công sau MVP |
-| F11 | Ghi nhận thu tiền/công nợ; gateway/refund automation | P4 / sau P7 | Thủ công MVP; gateway theo rubric |
-| F12 | Dashboard cơ bản; báo cáo nâng cao | P4 / sau P7 | Cơ bản MVP; nâng cao sau MVP |
-| F13 | AI tìm phòng tiếng Việt | P6 | MVP, chưa nghiệm thu |
-| F14 | Subscription billing/feature gating | Sau P7 | Sau MVP |
-| F15 | AI dynamic pricing/reports | Sau P7 | Chưa cam kết |
-| F16 | Review/rating | Sau P7 | Sau MVP |
-| F17 | CI/test/recovery/evidence | Xuyên suốt/P7 | Bắt buộc, chưa nghiệm thu |
-| F18 | Đa chi nhánh và quyền theo phạm vi | P0/P1 | MVP, chưa nghiệm thu |
+| Mã nhóm | Nhóm chức năng sản phẩm | Trạng thái mã nguồn (`main @ d88ed2b`) |
+| :---: | :--- | :---: |
+| **`FG-01`** | Quản trị đa doanh nghiệp (`Tenant`), đa chi nhánh (`Property`) và cách ly dữ liệu Fail-Closed | Đã hoàn thành (`[Implemented]`) |
+| **`FG-02`** | Xác thực Gói A (đăng nhập hợp nhất Email/Username/SĐT, `rememberMe`, Google GIS, khôi phục mật khẩu Email + Firebase SMS OTP, Dual-Verification) | Đã hoàn thành (`[Implemented]`) |
+| **`FG-03`** | Phân quyền Bitmask RBAC 3 tầng (`19` chức năng x `7` hành động) và ủy quyền hỗ trợ kỹ thuật Zero-Trust (`D24` `SupportAccessGrant`) | Đã hoàn thành (`[Implemented]`) |
+| **`FG-04`** | Quản lý danh mục hạng phòng, phòng vật lý, bảng giá thuê giờ / qua đêm có lịch sử kiểm toán và chính sách phụ thu | Đã hoàn thành (`[Implemented]`) |
+| **`FG-05`** | Cổng khám phá B2C theo danh mục 34 tỉnh/thành & 10.060 xã/phường 2 cấp, bản đồ Leaflet/OpenStreetMap và bộ lọc thời gian thực | Đã hoàn thành (`[Implemented]`) |
+| **`FG-06`** | Báo giá 5 phút, giữ phòng trực tuyến **15 phút** (xác thực OTP hoặc thẻ khách đã đăng nhập / đặt hộ) và quét thu hồi giữ chỗ quá hạn | Đã hoàn thành (`[Implemented]`) |
+| **`FG-07`** | Nghiệp vụ quầy Lễ tân: đặt phòng nội bộ / Walk-in, Check-in, Check-out, kiểm soát đệm dọn phòng tối thiểu **30 phút** | Đã hoàn thành (`[Implemented]`) |
+| **`FG-08`** | Điều phối Buồng phòng thời gian thực (`Dirty -> Cleaning -> Clean`, tự nhận việc trên di động `375x812`) qua SignalR `NotificationHub` | Đã hoàn thành (`[Implemented]`) |
+| **`FG-09`** | Thanh toán cọc `30%` bằng **VietQR + đối soát tự động SePay Webhook** theo từng chi nhánh; cổng **VNPay** trong phạm vi Sandbox kỹ thuật | Đã hoàn thành (`[Implemented]`) |
+| **`FG-10`** | Quản lý Ca thu ngân (`CashierShift`), xuất hóa đơn PDF A4 gắn mã QR tra cứu (`LookupToken` / Walk-in fallback), gửi Gmail SMTP và duyệt hoàn tiền `D23` | Đã hoàn thành (`[Implemented]`) |
+| **`FG-11`** | Hồ sơ khách hàng CRM tập trung cấp chuỗi (`GuestProfile`: lịch sử lưu trú, chi tiêu, gắn nhãn `VIP` và cảnh báo `Blacklist`) | Đã hoàn thành (`[Implemented]`) |
+| **`FG-12`** | Khóa phòng thông minh **mô phỏng phần mềm** (`SmartLockDevice` `MockVirtual`, cấp/đổi/thu hồi mã PIN và nhật ký `SmartLockAccessLog` `MaskedPin`) | Đã hoàn thành (`[Implemented - Simulated]`) |
+| **`FG-13`** | Quản lý gói thuê bao SaaS (`Subscription`, hạn ngạch phòng/chi nhánh/nhân sự), khuyến mãi, tích điểm thành viên và đánh giá lưu trú (`GuestReview`) | Đã hoàn thành (`[Implemented]`) |
+| **`FG-14`** | Ứng dụng AI với `gemini-3.5-flash-lite`: AI Smart Search tiếng Việt, AI Concierge và gợi ý giá động có bước xác nhận quản lý + `rule-fallback` | Đã hoàn thành (`[Implemented]`) |
+| **`FG-15`** | Đa ngôn ngữ `VI/EN`, giao diện LuxeStay v3 Dark/Light đạt chuẩn tương phản WCAG 2.1 AA, CI/CD tự động lên VPS và cụm giám sát PLG | Đã hoàn thành (`[Implemented]`) |
 
-### 2.3 Scope ngoài MVP (nice-to-have)
+---
 
-| # | Chức năng | Lý do không cam kết |
-|---|----------|-------------------|
-| N1 | Channel Manager (OTA integration) | Cần API partner, phức tạp |
-| N2 | Mobile App (React Native) | Ngoài scope, đã có responsive web |
-| N3 | Stripe payment | Gateway không bắt buộc trong MVP vận hành; đối chiếu rubric trước tích hợp |
-| N4 | Tối ưu phân phòng muộn | Đa chi nhánh đã thuộc P1; phân phòng muộn để sau khi tồn phòng chung ổn định |
-| N5 | Offline mode | Phức tạp, ít priority |
-| N6 | Tự động geocoding/chuẩn hóa địa chỉ bằng dịch vụ ngoài | Cần so sánh dữ liệu địa giới Việt Nam, quota, phí và giấy phép |
-| N7 | AI cá nhân hóa nâng cao | AI tìm phòng cơ bản thuộc P6; cá nhân hóa nâng cao sau MVP |
+## 3. Ranh giới Phạm vi & Các Hạng mục Giới hạn Chủ động
 
-### 2.4 Mẫu bản cam kết (để ký)
+Để bảo đảm tính trung thực học thuật và tập trung chiều sâu kỹ thuật cho kiến trúc SaaS cốt lõi, nhóm xác định rõ các giới hạn phạm vi sau:
+1. **Không đồng bộ hai chiều với sàn OTA bên ngoài** (Booking.com, Agoda, Traveloka).
+2. **Không phát triển ứng dụng di động Native (iOS/Android)** và **không hỗ trợ chế độ ngoại tuyến (Offline mode)**; người dùng thao tác trên ứng dụng Web Responsive (`375x812` đến Desktop).
+3. **Khóa phòng thông minh (`SmartLock`) giới hạn ở mức mô phỏng phần mềm (`MockVirtual`)**, không kết nối phần cứng khóa cửa vật lý.
+4. **Cổng VNPay giới hạn trong môi trường Sandbox và kiểm thử kỹ thuật**; luồng đối soát chuyển khoản trực tuyến chính thức thực hiện qua **VietQR + SePay Webhook**.
+5. **Trí tuệ nhân tạo (`gemini-3.5-flash-lite`) chỉ đóng vai trò tìm kiếm, tư vấn và đề xuất tham khảo** dựa trên dữ liệu Backend; không tự động thay đổi bảng giá hoặc quyết định giao dịch tài chính khi chưa có xác nhận của người có thẩm quyền.
 
-```
-╔══════════════════════════════════════════════════════════════╗
-║                    BẢN CAM KẾT SẢN PHẨM                    ║
-║                                                              ║
-║  Đề tài: Hệ thống quản lý khách sạn / nhà nghỉ SaaS + RBAC ║
-║  Nhóm:   [TÊN NHÓM]                                         ║
-║  GVHD:   [TÊN GIẢNG VIÊN]                                   ║
-║  Ngày:   [NGÀY KÝ]                                          ║
-║                                                              ║
-║  Nhóm cam kết hoàn thành:                                    ║
-║  • 18 chức năng chính (F1-F18)                              ║
-║  • 8 KPI nghiệp vụ đạt mục tiêu                            ║
-║  • Test coverage ≥ 70% core modules                          ║
-║  • CI/CD pipeline ≥ 4 stages                                ║
-║  • User testing ≥ 10 người                                   ║
-║  • Deploy staging accessible                                 ║
-║                                                              ║
-║  Ký tên:                                                     ║
-║  [Thành viên 1] ___________                                  ║
-║  [Thành viên 2] ___________                                  ║
-║  [Thành viên 3] ___________                                  ║
-║  [Thành viên 4] ___________                                  ║
-╚══════════════════════════════════════════════════════════════╝
+---
+
+## 4. Khung Cam kết Thực hiện Đồ án của Nhóm 3 Thành viên
+
+```text
+========================================================================
+                 BẢN CAM KẾT SẢN PHẨM & CHỈ SỐ NGHIỆM THU
+========================================================================
+  Mã & Tên đề tài : 578 - Nền tảng Quản lý Khách sạn Đa chi nhánh theo
+                    Mô hình SaaS (Hotel SaaS Platform v2 - LuxeStay Cloud)
+  Đơn vị          : Khoa Công nghệ Thông tin - Bộ môn Công nghệ Phần mềm
+                    Trường Đại học Sư phạm Kỹ thuật TP.HCM (HCMUTE)
+  Giảng viên HD   : ThS. Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)
+  Kho mã nguồn    : https://github.com/GinNgo/hotel-saas-v2
+  Môi trường thực : https://luxustay.duckdns.org
+
+  Nhóm thực hiện cam kết bàn giao & kiểm chứng trung thực:
+  1. 15 nhóm chức năng nghiệp vụ & nền tảng SaaS (FG-01 đến FG-15).
+  2. Bộ 19 Metric định lượng (M01 đến M19) với bằng chứng kiểm thử thật.
+  3. Độ bao phủ kiểm thử tự động >= 70% trên 4 nhóm phân hệ cốt lõi.
+  4. Pipeline CI/CD tự động >= 4 chặng, triển khai VPS & giám sát PLG.
+  5. Thực nghiệm người dùng thật đa vai trò & khảo sát SUS >= 10 người.
+
+  Danh sách thành viên cam kết (Đúng 3 thành viên):
+  1. Ngô Võ Tuấn An     - MSSV: 24TX810001 (Nhóm trưởng / GitHub: GinNgo)
+  2. Nguyễn Khôi Nguyên - MSSV: 24TX810011 (Thành viên  / GitHub: khoinguyen1310)
+  3. Trần Trọng Tân     - MSSV: 24TX810025 (Thành viên  / GitHub: trantrongtan096)
+========================================================================
 ```
 
 ---
 
-*Tài liệu này phục vụ TC1 Mức 5 (≥5 KPI) và Quy trình Bước 3 (bản cam kết sản phẩm).*
+*Tài liệu này thuộc bộ hồ sơ Đặc tả Yêu cầu Phần mềm (SRS), phục vụ Tiêu chí Rubric `TC1` Mức 5 và đối chiếu nghiệm thu cuối kỳ tại Chương 9 Báo cáo Tốt nghiệp.*
