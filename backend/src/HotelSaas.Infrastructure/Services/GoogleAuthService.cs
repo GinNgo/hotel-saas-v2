@@ -20,15 +20,18 @@ public sealed class GoogleAuthService : IGoogleAuthService
     private readonly IConfiguration _configuration;
     private readonly ILogger<GoogleAuthService> _logger;
     private readonly IHostEnvironment? _environment;
+    private readonly IFirebaseAuthService? _firebaseAuthService;
 
     public GoogleAuthService(
         IConfiguration configuration,
         ILogger<GoogleAuthService> logger,
-        IHostEnvironment? environment = null)
+        IHostEnvironment? environment = null,
+        IFirebaseAuthService? firebaseAuthService = null)
     {
         _configuration = configuration ?? throw new ArgumentNullException(nameof(configuration));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _environment = environment;
+        _firebaseAuthService = firebaseAuthService;
     }
 
     public async Task<GoogleTokenVerificationResult> VerifyGoogleTokenAsync(string idToken, CancellationToken cancellationToken = default)
@@ -111,9 +114,17 @@ public sealed class GoogleAuthService : IGoogleAuthService
         // ── 3. Graceful Fallback: Firebase ID Token with Google Provider ──
         try
         {
-            if (FirebaseApp.DefaultInstance != null)
+            // Ensure FirebaseAuthService DI instance has initialized FirebaseApp on cold boot when available
+            _ = _firebaseAuthService;
+            var projectId = _configuration["Firebase:ProjectId"]
+                ?? Environment.GetEnvironmentVariable("FIREBASE_PROJECT_ID")
+                ?? FirebaseAuthService.DefaultProjectId;
+            var firebaseApp = FirebaseApp.DefaultInstance
+                ?? FirebaseApp.GetInstance($"hotelsaas-firebase-{projectId.Trim()}");
+
+            if (firebaseApp != null)
             {
-                var auth = FirebaseAuth.DefaultInstance;
+                var auth = FirebaseAuth.GetAuth(firebaseApp);
                 var decodedToken = await auth.VerifyIdTokenAsync(idToken, cancellationToken);
                 if (decodedToken != null)
                 {

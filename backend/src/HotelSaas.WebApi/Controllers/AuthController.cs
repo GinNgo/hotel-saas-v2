@@ -7,9 +7,11 @@ using HotelSaas.Application.Auth.Commands.RefreshToken;
 using HotelSaas.Application.Auth.Commands.Register;
 using HotelSaas.Application.Auth.Commands.ResendConfirmation;
 using HotelSaas.Application.Auth.Commands.ResetPassword;
+using HotelSaas.Application.Auth.Commands.ResetPasswordByPhone;
 using HotelSaas.Application.Auth.Commands.RevokeToken;
 using HotelSaas.Application.Auth.Commands.SwitchContext;
 using HotelSaas.Application.Auth.Commands.UnlinkSocialAccount;
+using HotelSaas.Application.Auth.Commands.UpdateDisplayName;
 using HotelSaas.Application.Auth.Queries.GetSocialIdentities;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -121,7 +123,7 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Authenticates a user with email and password credentials.
+    /// Authenticates a user with a unified identifier (email, phone number, or username) and password.
     /// </summary>
     /// <param name="command">Login credentials.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -275,6 +277,25 @@ public sealed class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Updates the display name of the currently authenticated user (e.g., post-OTP onboarding).
+    /// </summary>
+    /// <param name="command">The updated display name (2 to 100 characters).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The updated display name.</returns>
+    [HttpPatch("me/display-name")]
+    [Authorize]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    public async Task<IActionResult> UpdateDisplayName(
+        [FromBody] UpdateDisplayNameCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Requests a password reset link for an account by email.
     /// Always returns HTTP 200 to prevent account enumeration.
     /// </summary>
@@ -308,6 +329,26 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordCommand command,
+        CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(command, cancellationToken);
+        return Ok(result);
+    }
+
+    /// <summary>
+    /// Resets an account's password after verifying phone ownership via Firebase SMS OTP.
+    /// Clears lockout state and revokes all active refresh tokens for security.
+    /// </summary>
+    /// <param name="command">Verified Firebase ID token and new strong password.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Password reset confirmation.</returns>
+    [HttpPost("reset-password-phone")]
+    [AllowAnonymous]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<IActionResult> ResetPasswordByPhone(
+        [FromBody] ResetPasswordByPhoneCommand command,
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(command, cancellationToken);
