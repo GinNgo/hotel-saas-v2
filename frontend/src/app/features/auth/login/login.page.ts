@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, ElementRef, NgZone, OnInit, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import { AbstractControl, FormBuilder, FormsModule, ReactiveFormsModule, ValidationErrors, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Title } from '@angular/platform-browser';
@@ -12,11 +12,29 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ContextSelectorDialogComponent } from '../context-selector/context-selector.dialog';
 import { LoginResponse, UserMembershipDto } from '../../../core/models/auth.model';
 import { FormFieldComponent, FormControlDirective } from '../../../shared/components/form-field/form-field.component';
-import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
+import { PhoneOtpModalComponent, PhoneOtpVerifiedEvent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
 import { environment } from '../../../../environments/environment';
 
 export type PortalType = 'guest' | 'admin';
+export type LoginErrorKind = 'credentials' | 'oauth' | 'system';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_PATTERN = /^(\+?\d[\d\s.-]{7,15})$/;
+const USERNAME_PATTERN = /^\S{3,}$/;
+
+export function isValidEmailIdentifier(value: string): boolean {
+  return EMAIL_PATTERN.test(value.trim());
+}
+
+export function isValidPhoneIdentifier(value: string): boolean {
+  const trimmed = value.trim();
+  if (!PHONE_PATTERN.test(trimmed)) {
+    return false;
+  }
+  const digits = trimmed.replace(/\D/g, '');
+  return digits.length >= 8 && digits.length <= 15;
+}
 
 const GOOGLE_GIS_BUTTON_OPTIONS = {
   text: 'continue_with' as const,
@@ -27,9 +45,9 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
 
 /**
  * Trang Đăng nhập hệ thống LuxeStay phân hệ kép (Dual-Portal Architecture).
- * - Cổng Khách hàng Lưu trú (Guest / Customer Portal): Tra cứu đặt phòng, xem voucher, quản lý thẻ thành viên chuỗi & ví điểm.
- * - Cổng Quản trị Khách sạn & Nền tảng (PMS & Platform Admin Portal): Quản lý chi nhánh, phòng, buồng phòng, thu ngân & hợp đồng SaaS.
- * - Tự động điều hướng thông minh (Role-Based Smart Redirection) chống hoàn toàn xung đột quyền hạn 403 Forbidden.
+ * - Cổng Khách hàng Lưu trú (Guest / Customer Portal): Đăng nhập bằng Email / SĐT, Google OAuth hoặc SMS OTP.
+ * - Cổng Quản trị Khách sạn & Nền tảng (PMS & Platform Admin Portal): Đăng nhập bằng Email / Tên đăng nhập.
+ * - Tự động điều hướng thông minh (Role-Based Smart Redirection) thống nhất cho mọi phương thức đăng nhập.
  */
 @Component({
   selector: 'app-login',
@@ -57,12 +75,14 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
     <div class="w-full" [attr.data-shell]="portal() === 'guest' ? 'marketplace' : 'pms-ops'">
       <!-- 1. BỘ CHUYỂN ĐỔI PHÂN HỆ CỔNG ĐĂNG NHẬP (CHỈ HIỂN THỊ KHI Ở CỔNG ĐỐI TÁC / ADMIN) -->
       @if (portal() === 'admin' && !isGuestBookingReturnUrl()) {
-        <div class="flex items-center gap-1 p-1 mb-5 bg-[var(--surface-subtle)] rounded-xl">
+        <div class="auth-tabs mb-5">
           <button
             type="button"
             (click)="setPortal('guest')"
             class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs transition-colors duration-200 cursor-pointer"
-            [ngClass]="portal() === 'guest' ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] font-semibold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+            [ngClass]="portal() === 'guest'
+              ? 'bg-[var(--auth-tab-active-bg)] text-[var(--auth-tab-active-fg)] font-semibold shadow-[var(--shadow-xs)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
           >
             <i class="pi pi-user text-xs" [ngClass]="portal() === 'guest' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'" aria-hidden="true"></i>
             <span>Khách hàng Lưu trú</span>
@@ -72,7 +92,9 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             type="button"
             (click)="setPortal('admin')"
             class="flex-1 min-h-11 flex items-center justify-center gap-2 py-2 px-3 rounded-lg text-xs transition-colors duration-200 cursor-pointer"
-            [ngClass]="portal() === 'admin' ? 'bg-[var(--surface-card)] text-[var(--brand-primary)] font-semibold' : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
+            [ngClass]="portal() === 'admin'
+              ? 'bg-[var(--auth-tab-active-bg)] text-[var(--auth-tab-active-fg)] font-semibold shadow-[var(--shadow-xs)]'
+              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
           >
             <i class="pi pi-shield text-xs" [ngClass]="portal() === 'admin' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'" aria-hidden="true"></i>
             <span>Quản trị Khách sạn (PMS)</span>
@@ -91,40 +113,79 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
         }
       </div>
 
-      <!-- 3. THÔNG BÁO LỖI NẾU CÓ -->
+      <!-- 3. THÔNG BÁO LỖI CÓ CẤU TRÚC & HÀNH ĐỘNG KHÔI PHỤC -->
       @if (errorMessage()) {
-        <div role="alert" class="mb-4 p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in">
-          <i class="pi pi-exclamation-triangle text-base text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
+        <div
+          role="alert"
+          data-testid="login-error-banner"
+          class="mb-4 p-3.5 rounded-xl border text-sm animate-fade-in space-y-2.5"
+          [ngClass]="errorKind() === 'credentials'
+            ? 'bg-[var(--auth-alert-danger-bg)] border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)]'
+            : 'bg-[var(--auth-alert-warn-bg)] border-[var(--auth-alert-warn-border)] text-[var(--auth-alert-warn-fg)]'"
+        >
+          <div class="flex items-start gap-2.5">
+            <i
+              class="pi text-base mt-0.5 shrink-0"
+              [ngClass]="errorKind() === 'credentials'
+                ? 'pi-exclamation-triangle text-[var(--auth-alert-danger-fg)]'
+                : 'pi-info-circle text-[var(--auth-alert-warn-fg)]'"
+              aria-hidden="true"
+            ></i>
+            <span class="text-pretty leading-relaxed">{{ errorMessage() }}</span>
+          </div>
+
+          @if (errorKind() === 'oauth' || errorKind() === 'system') {
+            <div class="flex flex-wrap items-center gap-2 pl-6">
+              <button
+                type="button"
+                data-testid="login-error-retry"
+                (click)="retryLastAction()"
+                [disabled]="loading()"
+                class="min-h-11 px-3 py-1.5 rounded-lg border border-[var(--auth-alert-warn-border)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+              >
+                Thử lại
+              </button>
+              @if (!isAdminPortal()) {
+                <button
+                  type="button"
+                  data-testid="login-error-use-otp"
+                  (click)="openPhoneOtpModal()"
+                  [disabled]="loading()"
+                  class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Dùng SMS OTP
+                </button>
+              }
+            </div>
+          }
         </div>
       }
 
-      <!-- 4. FORM NHẬP EMAIL & MẬT KHẨU -->
+      <!-- 4. FORM NHẬP ĐỊNH DANH THỐNG NHẤT & MẬT KHẨU -->
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" novalidate class="space-y-3.5">
-        <!-- Email Field -->
-        <app-form-field #emailField controlId="email" label="Email" [required]="true" [error]="emailError">
+        <!-- Unified Identifier Field -->
+        <app-form-field
+          #identifierField
+          controlId="identifier"
+          [label]="identifierLabel()"
+          [required]="true"
+          [error]="identifierError"
+        >
           <input
-            [appFormControl]="emailField"
-            formControlName="email"
-            type="email"
-            placeholder="ten@vidu.vn"
+            [appFormControl]="identifierField"
+            formControlName="identifier"
+            data-testid="login-identifier-input"
+            type="text"
+            inputmode="email"
+            [placeholder]="identifierPlaceholder()"
             autocomplete="username"
-            class="placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+            class="bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             required
           />
         </app-form-field>
 
-        <!-- Password Field -->
+        <!-- Password Field (clean label row, utility row directly below) -->
         <app-form-field #passwordField controlId="password" label="Mật khẩu" [required]="true" [error]="passwordError">
-          <button
-            #forgotPasswordBtn
-            slot="action"
-            type="button"
-            (click)="navigateToForgotPassword()"
-            class="inline-flex items-center min-h-11 px-1 text-xs font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline transition-colors cursor-pointer"
-          >
-            Quên mật khẩu?
-          </button>
           <p-password
             inputId="password"
             formControlName="password"
@@ -132,7 +193,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             [toggleMask]="true"
             placeholder="Nhập mật khẩu của bạn"
             styleClass="w-full"
-            inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+            inputStyleClass="app-form-control bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             autocomplete="current-password"
             [required]="true"
             [invalid]="!!passwordError"
@@ -140,8 +201,30 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           />
         </app-form-field>
 
+        <!-- Utility Row: Remember Me + Forgot Password -->
+        <div class="flex items-center justify-between gap-2">
+          <label class="auth-checkbox text-xs font-medium text-[var(--text-secondary)]">
+            <input
+              type="checkbox"
+              id="rememberMe"
+              data-testid="login-remember-me"
+              formControlName="rememberMe"
+            />
+            <span>Ghi nhớ đăng nhập</span>
+          </label>
+
+          <button
+            #forgotPasswordBtn
+            type="button"
+            (click)="navigateToForgotPassword()"
+            class="inline-flex items-center min-h-11 px-1 text-xs font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline transition-colors cursor-pointer"
+          >
+            Quên mật khẩu?
+          </button>
+        </div>
+
         <!-- Submit Button (Consistent brand token colors) -->
-        <div class="pt-1">
+        <div class="pt-0.5">
           <button
             type="submit"
             [disabled]="loading()"
@@ -180,13 +263,14 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               [class.min-h-11]="googleGisRendered()"
             ></div>
 
-            <!-- Fallback Google Button (khi SDK chưa tải xong hoặc bị chặn bởi trình duyệt) -->
+            <!-- Fallback Google Button (uniform rounded-xl & semantic hover state) -->
             @if (!googleGisRendered()) {
               <button
                 type="button"
+                data-testid="google-fallback-btn"
                 (click)="loginWithGoogle()"
                 [disabled]="loading()"
-                class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-subtle)] disabled:cursor-not-allowed"
               >
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                   <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
@@ -199,12 +283,13 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             }
           </div>
 
-          <!-- Nút Đăng nhập nhanh bằng SĐT qua SMS OTP (Firebase Phone Auth) -->
+          <!-- Nút Đăng nhập nhanh bằng SĐT qua SMS OTP (uniform rounded-xl & semantic hover state) -->
           <button
             type="button"
-            (click)="showPhoneOtpModal.set(true)"
+            data-testid="phone-otp-login-btn"
+            (click)="openPhoneOtpModal()"
             [disabled]="loading()"
-            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-subtle)] disabled:cursor-not-allowed"
           >
             <i class="pi pi-phone text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
             <span>Đăng nhập bằng Số điện thoại (SMS OTP)</span>
@@ -411,7 +496,10 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       [visible]="showPhoneOtpModal()"
       (visibleChange)="showPhoneOtpModal.set($event)"
       [mode]="'login'"
+      [rememberMe]="rememberMeValue"
+      [initialPhoneNumber]="prefillPhoneForOtp()"
       (verified)="onPhoneLoginSuccess($event)"
+      (switchToPassword)="onSwitchFromOtpToPassword($event)"
     />
   `
 })
@@ -427,27 +515,22 @@ export class LoginPage implements OnInit {
   private readonly ngZone = inject(NgZone);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly googleBtnContainer = viewChild<ElementRef<HTMLElement>>('googleBtnContainer');
   readonly forgotPasswordBtn = viewChild<ElementRef<HTMLButtonElement>>('forgotPasswordBtn');
   readonly googleGisRendered = signal(false);
   private googleRenderVersion = 0;
 
-  get emailError(): string {
-    const control = this.loginForm.controls.email;
-    if (!control.touched) return '';
-    return control.hasError('required') ? 'Email không được để trống' : control.hasError('email') ? 'Email không đúng định dạng' : '';
-  }
-
-  get passwordError(): string {
-    const control = this.loginForm.controls.password;
-    return control.touched && control.hasError('required') ? 'Mật khẩu không được để trống' : '';
-  }
-
-  private readonly destroyRef = inject(DestroyRef);
   readonly isDevDemoVisible = !environment.production;
   portal = signal<PortalType>('guest');
   readonly isAdminPortal = computed(() => this.portal() === 'admin');
+  readonly identifierLabel = computed(() =>
+    this.isAdminPortal() ? 'Email hoặc Tên đăng nhập' : 'Email hoặc Số điện thoại'
+  );
+  readonly identifierPlaceholder = computed(() =>
+    this.isAdminPortal() ? 'ten@khachsan.vn hoặc admin' : 'ten@vidu.vn hoặc 0912 345 678'
+  );
   readonly portalQueryParam = signal<string | null>(null);
   readonly returnUrl = signal<string | null>(null);
   readonly registerQueryParams = computed<Record<string, string>>(() => {
@@ -459,20 +542,61 @@ export class LoginPage implements OnInit {
     return params;
   });
   readonly isGuestBookingReturnUrl = computed(() => (this.returnUrl() ?? '').trim().startsWith('/booking'));
+
   loading = signal(false);
   errorMessage = signal<string | null>(null);
+  errorKind = signal<LoginErrorKind | null>(null);
+  lastFailedAction = signal<'password' | 'google' | null>(null);
   showBranchSelector = signal(false);
   showPhoneOtpModal = signal(false);
+  readonly prefillPhoneForOtp = signal<string>('');
 
-  onPhoneLoginSuccess(_event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    this.router.navigate([returnUrl || '/booking/profile']);
-  }
+  private readonly identifierValidator = (control: AbstractControl): ValidationErrors | null => {
+    const raw = typeof control.value === 'string' ? control.value.trim() : '';
+    if (!raw) {
+      return null;
+    }
+    if (this.portal() === 'admin') {
+      return isValidEmailIdentifier(raw) || USERNAME_PATTERN.test(raw)
+        ? null
+        : { invalidAdminIdentifier: true };
+    }
+    return isValidEmailIdentifier(raw) || isValidPhoneIdentifier(raw)
+      ? null
+      : { invalidGuestIdentifier: true };
+  };
 
   loginForm = this.fb.group({
-    email: ['', [Validators.required, Validators.email]],
-    password: ['', [Validators.required]]
+    identifier: ['', [Validators.required, this.identifierValidator]],
+    password: ['', [Validators.required]],
+    rememberMe: [true]
   });
+
+  get rememberMeValue(): boolean {
+    return this.loginForm.controls.rememberMe.value ?? true;
+  }
+
+  get identifierError(): string {
+    const control = this.loginForm.controls.identifier;
+    if (!control.touched) return '';
+    if (control.hasError('required')) {
+      return this.isAdminPortal()
+        ? 'Vui lòng nhập email hoặc tên đăng nhập'
+        : 'Vui lòng nhập email hoặc số điện thoại';
+    }
+    if (control.hasError('invalidAdminIdentifier')) {
+      return 'Email hoặc tên đăng nhập không hợp lệ (tối thiểu 3 ký tự, không chứa khoảng trắng)';
+    }
+    if (control.hasError('invalidGuestIdentifier')) {
+      return 'Vui lòng nhập email hoặc số điện thoại hợp lệ';
+    }
+    return '';
+  }
+
+  get passwordError(): string {
+    const control = this.loginForm.controls.password;
+    return control.touched && control.hasError('required') ? 'Mật khẩu không được để trống' : '';
+  }
 
   constructor() {
     effect(() => {
@@ -519,7 +643,6 @@ export class LoginPage implements OnInit {
   }
 
   ngOnInit(): void {
-    // Đọc query param 'portal' và 'returnUrl' nếu có trên URL
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       const p = params.get('portal');
       this.portalQueryParam.set(p);
@@ -527,12 +650,18 @@ export class LoginPage implements OnInit {
         this.setPortal(p, false);
       }
       this.returnUrl.set(params.get('returnUrl'));
+
+      const prefill = (params.get('identifier') ?? params.get('email') ?? '').trim();
+      if (prefill && !this.loginForm.controls.identifier.dirty) {
+        this.loginForm.patchValue({ identifier: prefill });
+      }
     });
   }
 
   setPortal(type: PortalType, resetPassword: boolean = true): void {
     this.portal.set(type);
-    this.errorMessage.set(null);
+    this.clearError();
+    this.loginForm.controls.identifier.updateValueAndValidity({ emitEvent: false });
 
     if (resetPassword) {
       this.loginForm.patchValue({ password: '' });
@@ -546,25 +675,56 @@ export class LoginPage implements OnInit {
     }
   }
 
-  quickFill(email: string): void {
+  quickFill(identifier: string): void {
     if (!this.isDevDemoVisible) return;
     this.loginForm.patchValue({
-      email,
+      identifier,
       password: ''
     });
     this.element.nativeElement.querySelector<HTMLInputElement>('#password')?.focus();
   }
 
+  openPhoneOtpModal(): void {
+    const typed = this.loginForm.controls.identifier.value?.trim() ?? '';
+    this.prefillPhoneForOtp.set(isValidPhoneIdentifier(typed) ? typed : '');
+    this.clearError();
+    this.showPhoneOtpModal.set(true);
+  }
+
+  onSwitchFromOtpToPassword(phone: string): void {
+    if (phone.trim()) {
+      this.loginForm.patchValue({ identifier: phone.trim() });
+      this.loginForm.controls.identifier.updateValueAndValidity();
+    }
+    this.clearError();
+    this.cdr.markForCheck();
+    queueMicrotask(() => {
+      this.element.nativeElement.querySelector<HTMLInputElement>('#password')?.focus();
+    });
+  }
+
   navigateToForgotPassword(): void {
-    const trimmedEmail = this.loginForm.controls.email.value?.trim() ?? '';
+    const trimmed = this.loginForm.controls.identifier.value?.trim() ?? '';
+    const passableIdentifier = isValidEmailIdentifier(trimmed) || isValidPhoneIdentifier(trimmed) ? trimmed : '';
     const ret = this.returnUrl()?.trim() ?? '';
     void this.router.navigate(['/auth/forgot-password'], {
       queryParams: {
         portal: this.isAdminPortal() ? 'admin' : 'guest',
         ...(ret ? { returnUrl: ret } : {}),
-        ...(trimmedEmail ? { email: trimmedEmail } : {})
+        ...(passableIdentifier ? { identifier: passableIdentifier } : {})
       }
     });
+  }
+
+  retryLastAction(): void {
+    const action = this.lastFailedAction();
+    if (action === 'google') {
+      void this.loginWithGoogle();
+      return;
+    }
+    if (action === 'password') {
+      this.onSubmit();
+    }
   }
 
   onSubmit(): void {
@@ -572,120 +732,160 @@ export class LoginPage implements OnInit {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       this.cdr.markForCheck();
-      const field = this.loginForm.controls.email.invalid ? 'email' : 'password';
+      const field = this.loginForm.controls.identifier.invalid ? 'identifier' : 'password';
       this.element.nativeElement.querySelector<HTMLInputElement>(`#${field}`)?.focus();
       return;
     }
 
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.clearError();
 
-    const { email, password } = this.loginForm.getRawValue();
-    this.attemptLogin(email!, password!);
+    const { identifier, password, rememberMe } = this.loginForm.getRawValue();
+    this.attemptLogin(identifier!.trim(), password!, rememberMe ?? true);
   }
 
-  private attemptLogin(email: string, password: string): void {
-    this.authService.login({ email, password }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => {
-        this.loading.set(false);
-        const globalRole = response.user.globalRole;
-
-        // PHÂN HỆ 1: Khách hàng Lưu trú (Customer / Guest) -> 100% không cho vào PMS dashboard, điều hướng sang Profile & Ví điểm
-        if (globalRole === 'Customer' || globalRole === 'Guest') {
-          this.notification.success(`Chào mừng quý khách ${response.user.fullName}!`);
-          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          this.router.navigate([returnUrl || '/booking/profile']);
-          return;
+  private attemptLogin(identifier: string, password: string, rememberMe: boolean): void {
+    this.authService
+      .login({ email: identifier, identifier, password, rememberMe })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.loading.set(false);
+          this.handleLoginSuccess(response, 'password');
+        },
+        error: (err: HttpErrorResponse) => {
+          this.loading.set(false);
+          this.lastFailedAction.set('password');
+          if (err.status === 0 || err.status >= 500 || err.status === 429) {
+            this.errorKind.set('system');
+            this.errorMessage.set(
+              err.error?.detail ||
+                err.error?.message ||
+                'Hệ thống đang tạm gián đoạn. Vui lòng thử lại sau giây lát.'
+            );
+            return;
+          }
+          this.errorKind.set('credentials');
+          const detail =
+            err.error?.title ||
+            err.error?.detail ||
+            err.error?.message ||
+            'Tài khoản hoặc mật khẩu không chính xác.';
+          this.errorMessage.set(detail);
         }
+      });
+  }
 
-        // PHÂN HỆ 2: Quản trị viên Nền tảng SaaS (SuperAdmin) -> Điều hướng về Dashboard Tổng quan Nền tảng
-        if (globalRole === 'SuperAdmin') {
-          this.notification.success(`Chào mừng Quản trị viên Nền tảng: ${response.user.fullName}`);
-          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-          this.router.navigate([returnUrl || '/dashboard']);
-          return;
-        }
+  onPhoneLoginSuccess(event: PhoneOtpVerifiedEvent): void {
+    if (event.loginResponse) {
+      this.handleLoginSuccess(event.loginResponse, 'phone');
+      return;
+    }
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    void this.router.navigate([returnUrl || '/booking/profile']);
+  }
 
-        // PHÂN HỆ 3: Nhân sự & Quản lý Khách sạn / Chuỗi (TenantStaff)
-        const memberships = response.memberships || [];
-        const branchMemberships = memberships.filter(m => !!m.propertyId);
+  private handleLoginSuccess(response: LoginResponse, method: 'password' | 'google' | 'phone'): void {
+    const globalRole = response.user.globalRole;
+    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
 
-        // Trường hợp 3a: Quản lý từ 2 chi nhánh trở lên -> BẮT BUỘC hiện modal chọn chi nhánh làm việc
-        if (branchMemberships.length > 1) {
-          this.notification.info('Vui lòng chọn chi nhánh làm việc.');
-          this.showBranchSelector.set(true);
-          return;
-        }
-
-        // Trường hợp 3b: Nhân viên có duy nhất 1 chi nhánh -> Tự động kích hoạt ngữ cảnh chi nhánh đó
-        if (branchMemberships.length === 1) {
-          const soleBranch = branchMemberships[0];
-          this.authService.switchContext(soleBranch.propertyId!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-            next: () => {
-              this.notification.success(`Đăng nhập thành công chi nhánh: ${soleBranch.propertyName || soleBranch.propertyCode}`);
-              this.router.navigate(['/dashboard']);
-            },
-            error: () => {
-              this.router.navigate(['/dashboard']);
-            }
-          });
-          return;
-        }
-
-        // Trường hợp 3c: Chủ sở hữu cấp Chuỗi (Tenant-wide Owner)
-        this.notification.success('Đăng nhập thành công!');
-        this.router.navigate(['/dashboard']);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loading.set(false);
-        const detail = err.error?.title || err.error?.message || 'Email hoặc mật khẩu không chính xác.';
-        this.errorMessage.set(detail);
+    // PHÂN HỆ 1: Khách hàng Lưu trú (Customer / Guest)
+    if (globalRole === 'Customer' || globalRole === 'Guest') {
+      if (method === 'google') {
+        this.notification.success(`Đăng nhập Google thành công! Chào mừng ${response.user.fullName}`);
+      } else if (method === 'password') {
+        this.notification.success(`Chào mừng quý khách ${response.user.fullName}!`);
       }
-    });
+      void this.router.navigate([returnUrl || '/booking/profile']);
+      return;
+    }
+
+    // PHÂN HỆ 2: Quản trị viên Nền tảng SaaS (SuperAdmin)
+    if (globalRole === 'SuperAdmin') {
+      this.notification.success(`Chào mừng Quản trị viên Nền tảng: ${response.user.fullName}`);
+      void this.router.navigate([returnUrl || '/dashboard']);
+      return;
+    }
+
+    // PHÂN HỆ 3: Nhân sự & Quản lý Khách sạn / Chuỗi (TenantStaff)
+    const memberships = response.memberships || [];
+    const branchMemberships = memberships.filter(m => !!m.propertyId);
+
+    // Trường hợp 3a: Quản lý từ 2 chi nhánh trở lên -> BẮT BUỘC hiện modal chọn chi nhánh làm việc
+    if (branchMemberships.length > 1) {
+      this.notification.info('Vui lòng chọn chi nhánh làm việc.');
+      this.showBranchSelector.set(true);
+      return;
+    }
+
+    // Trường hợp 3b: Nhân viên có duy nhất 1 chi nhánh -> Tự động kích hoạt ngữ cảnh chi nhánh đó
+    if (branchMemberships.length === 1) {
+      const soleBranch = branchMemberships[0];
+      this.authService.switchContext(soleBranch.propertyId!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+        next: () => {
+          this.notification.success(`Đăng nhập thành công chi nhánh: ${soleBranch.propertyName || soleBranch.propertyCode}`);
+          void this.router.navigate(['/dashboard']);
+        },
+        error: () => {
+          void this.router.navigate(['/dashboard']);
+        }
+      });
+      return;
+    }
+
+    // Trường hợp 3c: Chủ sở hữu cấp Chuỗi (Tenant-wide Owner)
+    this.notification.success('Đăng nhập thành công!');
+    void this.router.navigate(['/dashboard']);
   }
 
   onBranchSelected(_membership: UserMembershipDto): void {
     this.showBranchSelector.set(false);
-    this.router.navigate(['/dashboard']);
+    void this.router.navigate(['/dashboard']);
   }
 
   onBranchSelectCancelled(): void {
     this.showBranchSelector.set(false);
     this.loading.set(false);
-    this.errorMessage.set(null);
+    this.clearError();
     this.loginForm.patchValue({ password: '' });
     if (this.isAdminPortal()) {
       void this.router.navigate(['/auth/login'], { queryParams: { portal: 'admin' } }).catch(() => undefined);
     }
-    this.element.nativeElement.querySelector<HTMLInputElement>('#email')?.focus();
+    this.element.nativeElement.querySelector<HTMLInputElement>('#identifier')?.focus();
   }
 
   private handleGoogleCredential(idToken: string): void {
     if (!idToken || this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.clearError();
     this.submitGoogleIdToken(idToken);
   }
 
   private submitGoogleIdToken(idToken: string): void {
-    this.authService.googleLogin(idToken).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: (response) => {
-        this.loading.set(false);
-        this.notification.success(`Đăng nhập Google thành công! Chào mừng ${response.user.fullName}`);
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-        this.router.navigate([returnUrl || '/booking/profile']);
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loading.set(false);
-        this.errorMessage.set(err.error?.detail || err.error?.message || 'Đăng nhập Google thất bại.');
-      }
-    });
+    this.authService
+      .googleLogin(idToken, this.rememberMeValue)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (response) => {
+          this.loading.set(false);
+          this.handleLoginSuccess(response, 'google');
+        },
+        error: (err: HttpErrorResponse) => {
+          this.loading.set(false);
+          this.lastFailedAction.set('google');
+          this.errorKind.set('oauth');
+          const serverDetail = err.status >= 500 || err.status === 0
+            ? 'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại hoặc dùng Email/SĐT.'
+            : (err.error?.detail || err.error?.message || 'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại hoặc dùng Email/SĐT.');
+          this.errorMessage.set(serverDetail);
+        }
+      });
   }
 
   async loginWithGoogle(): Promise<void> {
     if (this.loading()) return;
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.clearError();
 
     try {
       const user = await this.socialAuth.signInWithGoogle();
@@ -697,8 +897,19 @@ export class LoginPage implements OnInit {
       this.submitGoogleIdToken(idToken);
     } catch (err: unknown) {
       this.loading.set(false);
-      const msg = err instanceof Error && err.message ? err.message : 'Đăng nhập Google không thành công.';
+      this.lastFailedAction.set('google');
+      this.errorKind.set('oauth');
+      const msg =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Không thể đăng nhập bằng Google lúc này. Vui lòng thử lại hoặc dùng Email/SĐT.';
       this.errorMessage.set(msg);
     }
+  }
+
+  private clearError(): void {
+    this.errorMessage.set(null);
+    this.errorKind.set(null);
+    this.lastFailedAction.set(null);
   }
 }

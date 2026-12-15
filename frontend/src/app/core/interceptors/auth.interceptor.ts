@@ -20,9 +20,21 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
   }
 
   // Không gắn X-Property-Id cho các endpoint auth công khai
-  const isAuthPublic = req.url.includes('/auth/login') ||
-                       req.url.includes('/auth/register') ||
-                       req.url.includes('/auth/refresh-token');
+  const publicAuthPaths = [
+    '/auth/login',
+    '/auth/register',
+    '/auth/partner-register',
+    '/auth/refresh-token',
+    '/auth/social-login',
+    '/auth/google-login',
+    '/auth/verify-phone-firebase',
+    '/auth/forgot-password',
+    '/auth/reset-password',
+    '/auth/reset-password-phone',
+    '/auth/confirm-email',
+    '/auth/resend-confirmation'
+  ];
+  const isAuthPublic = publicAuthPaths.some(path => req.url.includes(path));
 
   if (activePropertyId && !isAuthPublic) {
     headers['X-Property-Id'] = activePropertyId;

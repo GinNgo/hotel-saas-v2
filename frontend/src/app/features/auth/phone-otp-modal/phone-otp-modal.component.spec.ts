@@ -30,6 +30,7 @@ describe('PhoneOtpModalComponent', () => {
   const mockVerifyPhoneOtp = vi.fn();
   const mockReset = vi.fn();
   const mockVerifyPhoneFirebase = vi.fn();
+  const mockUpdateDisplayName = vi.fn();
   const mockNotification = {
     success: vi.fn(),
     error: vi.fn(),
@@ -42,6 +43,7 @@ describe('PhoneOtpModalComponent', () => {
     originalQuickFillFlag = envFlags.enableDevQuickFill;
     delete envFlags.enableDevQuickFill;
     vi.clearAllMocks();
+    mockUpdateDisplayName.mockReturnValue(of({ success: true }));
     TestBed.configureTestingModule({
       imports: [PhoneOtpModalComponent],
       providers: [
@@ -56,7 +58,8 @@ describe('PhoneOtpModalComponent', () => {
         {
           provide: AuthService,
           useValue: {
-            verifyPhoneFirebase: mockVerifyPhoneFirebase
+            verifyPhoneFirebase: mockVerifyPhoneFirebase,
+            updateDisplayName: mockUpdateDisplayName
           }
         },
         {
@@ -94,8 +97,10 @@ describe('PhoneOtpModalComponent', () => {
 
     expect(el.querySelector('label[for="phone-otp-number"]')).not.toBeNull();
     expect(el.querySelector('input#phone-otp-number')?.className).toContain('min-h-11');
-    expect(el.querySelector('label[for="phone-otp-fullname"]')).not.toBeNull();
-    expect(el.querySelector('input#phone-otp-fullname')?.className).toContain('min-h-11');
+    // Upfront display name input is omitted in login mode to remove friction for existing users
+    expect(el.querySelector('label[for="phone-otp-fullname"]')).toBeNull();
+    expect(el.querySelector('input#phone-otp-fullname')).toBeNull();
+    expect(el.querySelector('[data-testid="otp-switch-to-password"]')).not.toBeNull();
 
     expect(el.textContent).toContain('Xác thực bảo mật qua tin nhắn SMS');
     expect(el.textContent).not.toMatch(/Firebase|reCAPTCHA|Google Identity Platform/);
@@ -220,7 +225,8 @@ describe('PhoneOtpModalComponent', () => {
     expect(mockVerifyPhoneOtp).toHaveBeenCalledWith('123456');
     expect(mockVerifyPhoneFirebase).toHaveBeenCalledWith({
       firebaseIdToken: 'dev-mock-token:+84987654321',
-      fullName: undefined
+      fullName: undefined,
+      rememberMe: true
     });
     expect(mockNotification.success).toHaveBeenCalled();
     expect(emittedResults[0]?.success).toBe(true);
@@ -243,7 +249,7 @@ describe('PhoneOtpModalComponent', () => {
       fixture.detectChanges();
 
       const dialogBefore = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
-      expect(dialogBefore?.classList.contains('z-40')).toBe(true);
+      expect(dialogBefore?.classList.contains('z-[60]')).toBe(true);
       expect(dialogBefore?.classList.contains('pointer-events-none')).toBe(false);
       expect(dialogBefore?.classList.contains('backdrop-blur-xs')).toBe(true);
 
@@ -407,5 +413,106 @@ describe('PhoneOtpModalComponent', () => {
     expect(cmp.step()).toBe('phone');
     expect(cmp.errorMessage()).toBe('Dịch vụ SMS tạm thời gián đoạn.');
     cmp.closeModal();
+  });
+
+  it('shows conditional Step 3 (complete-profile) ONLY when isNewUser=true in login mode and supports Hoàn tất & Bỏ qua', async () => {
+    mockVerifyPhoneOtp.mockResolvedValue({
+      success: true,
+      idToken: 'fb-new-user-token',
+      phoneNumber: '+84901112222'
+    });
+    mockVerifyPhoneFirebase.mockReturnValue(of({
+      accessToken: 'new-tok',
+      refreshToken: 'new-ref',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      isNewUser: true,
+      user: {
+        id: 'u-new',
+        fullName: 'Khách 2222',
+        email: '',
+        globalRole: 'Customer',
+        tenantId: null
+      },
+      memberships: []
+    }));
+
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const cmp = fixture.componentInstance;
+    cmp.visible = true;
+    cmp.mode = 'login';
+    cmp.rememberMe = false;
+    cmp.otpCode = '123456';
+    cmp.step.set('otp');
+    fixture.detectChanges();
+
+    const emitted: Array<{ success: boolean; loginResponse?: LoginResponse; phoneNumber: string }> = [];
+    cmp.verified.subscribe(ev => emitted.push(ev));
+
+    await cmp.verifyOtp();
+    fixture.detectChanges();
+
+    expect(mockVerifyPhoneFirebase).toHaveBeenCalledWith({
+      firebaseIdToken: 'fb-new-user-token',
+      fullName: undefined,
+      rememberMe: false
+    });
+    expect(cmp.step()).toBe('complete-profile');
+    expect(cmp.visible).toBe(true);
+    expect(emitted).toHaveLength(0);
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('input#phone-otp-complete-fullname')).not.toBeNull();
+    expect(el.querySelector('[data-testid="otp-complete-profile-skip"]')).not.toBeNull();
+
+    cmp.fullName = 'Trần Bảo An';
+    cmp.completeProfile();
+    fixture.detectChanges();
+
+    expect(mockUpdateDisplayName).toHaveBeenCalledWith('Trần Bảo An');
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0]?.loginResponse?.user.fullName).toBe('Trần Bảo An');
+    expect(cmp.visible).toBe(false);
+  });
+
+  it('emits switchToPassword with formatted phone and supports reset-password verify-only mode without calling verifyPhoneFirebase', async () => {
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const cmp = fixture.componentInstance;
+    cmp.visible = true;
+    cmp.mode = 'login';
+    cmp.phoneNumber = '912 345 678';
+    fixture.detectChanges();
+
+    const switched: string[] = [];
+    cmp.switchToPassword.subscribe(v => switched.push(v));
+    const switchBtn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="otp-switch-to-password"]');
+    switchBtn?.click();
+    fixture.detectChanges();
+
+    expect(switched).toEqual(['0912345678']);
+    expect(cmp.visible).toBe(false);
+
+    // reset-password mode
+    mockVerifyPhoneOtp.mockResolvedValue({
+      success: true,
+      idToken: 'fb-reset-tok-999',
+      phoneNumber: '+84912345678'
+    });
+    cmp.mode = 'reset-password';
+    cmp.visible = true;
+    cmp.step.set('otp');
+    cmp.otpCode = '654321';
+    fixture.detectChanges();
+
+    const verifiedEvents: Array<{ success: boolean; phoneNumber: string; firebaseIdToken?: string }> = [];
+    cmp.verified.subscribe(e => verifiedEvents.push(e));
+    await cmp.verifyOtp();
+
+    expect(mockVerifyPhoneFirebase).not.toHaveBeenCalled();
+    expect(verifiedEvents).toEqual([{
+      success: true,
+      phoneNumber: '+84912345678',
+      firebaseIdToken: 'fb-reset-tok-999'
+    }]);
+    expect(cmp.visible).toBe(false);
   });
 });

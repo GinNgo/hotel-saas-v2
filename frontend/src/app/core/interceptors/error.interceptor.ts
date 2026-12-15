@@ -38,8 +38,18 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
   const publicPath = `${apiPath}/public`;
   const isPublicBooking = requestPath === publicPath || requestPath.startsWith(`${publicPath}/`);
   const isHealthProbe = requestPath === '/health' || requestPath.startsWith('/health/');
-  const isPublicAuth = ['login', 'register', 'partner-register', 'social-login', 'google-login', 'verify-phone-firebase', 'refresh-token']
-    .some(endpoint => requestPath === `${apiPath}/auth/${endpoint}`);
+  const isPublicAuth = [
+    'login',
+    'register',
+    'partner-register',
+    'social-login',
+    'google-login',
+    'verify-phone-firebase',
+    'refresh-token',
+    'forgot-password',
+    'reset-password',
+    'reset-password-phone'
+  ].some(endpoint => requestPath === `${apiPath}/auth/${endpoint}`);
 
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {

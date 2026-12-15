@@ -28,9 +28,18 @@ import {
   formatLocalPhoneForDisplay,
 } from '../../../core/constants/phone-dial-codes.constant';
 
-export type PhoneOtpMode = 'login' | 'verify' | 'register' | 'link' | 'verify-for-booking';
+export type PhoneOtpMode = 'login' | 'verify' | 'register' | 'link' | 'verify-for-booking' | 'reset-password';
+
+export type PhoneOtpStep = 'phone' | 'otp' | 'complete-profile';
 
 export type PhoneDialCodeOption = SupportedPhoneDialCode;
+
+export interface PhoneOtpVerifiedEvent {
+  success: boolean;
+  loginResponse?: LoginResponse;
+  phoneNumber: string;
+  firebaseIdToken?: string;
+}
 
 export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTED_PHONE_DIAL_CODES;
 
@@ -50,7 +59,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
       <div
         [cdkTrapFocus]="!awaitingRecaptcha()"
         [cdkTrapFocusAutoCapture]="!awaitingRecaptcha()"
-        class="fixed inset-0 z-40 flex items-center justify-center p-4 bg-[var(--surface-overlay)] animate-fade-in"
+        class="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[var(--surface-overlay)] animate-fade-in"
         [class.backdrop-blur-xs]="!awaitingRecaptcha()"
         [class.pointer-events-none]="awaitingRecaptcha()"
         role="dialog"
@@ -58,7 +67,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
         aria-labelledby="phone-otp-modal-title"
         (keydown.escape)="closeModal()"
       >
-        <div class="pointer-events-auto bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in duration-150">
+        <div class="relative z-[65] pointer-events-auto bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] shadow-2xl max-w-md w-full p-6 space-y-4 animate-in fade-in zoom-in duration-150">
           <!-- 1. Header -->
           <div class="flex items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -69,7 +78,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 <h2 id="phone-otp-modal-title" class="font-bold text-[var(--text-primary)] text-sm text-balance">
                   {{ modalTitle }}
                 </h2>
-                <p class="text-xs text-[var(--text-muted)]">Xác thực bảo mật qua tin nhắn SMS</p>
+                <p class="text-xs text-[var(--text-muted)]">{{ modalSubtitle }}</p>
               </div>
             </div>
             <button
@@ -83,23 +92,38 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
           </div>
 
           <!-- Mode Notice for Booking -->
-          @if (isVerifyOnlyMode) {
-            <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
+          @if (isBookingVerifyMode) {
+            <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
               <i class="pi pi-shield text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
               <span class="text-pretty">Cần xác thực số điện thoại qua tin nhắn SMS OTP để cấp quyền giữ chỗ và mã PIN khóa&nbsp;phòng.</span>
             </div>
           }
 
+          <!-- Mode Notice for Password Reset -->
+          @if (mode === 'reset-password') {
+            <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
+              <i class="pi pi-lock text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
+              <span class="text-pretty">Xác thực số điện thoại đã đăng ký để tạo mật khẩu mới mà không làm lộ phiên đăng&nbsp;nhập.</span>
+            </div>
+          }
+
           <!-- 2. Thông báo lỗi / trạng thái -->
           @if (errorMessage()) {
-            <div id="phone-otp-error" role="alert" class="px-3.5 py-3 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs leading-relaxed flex items-start gap-2.5">
-              <i class="pi pi-exclamation-circle text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
+            <div
+              id="phone-otp-error"
+              role="alert"
+              class="px-3.5 py-3 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-xs leading-relaxed flex items-start gap-2.5"
+            >
+              <i class="pi pi-exclamation-circle text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
               <span class="text-pretty">{{ errorMessage() }}</span>
             </div>
           }
 
           @if (statusMessage()) {
-            <div role="status" class="px-3.5 py-3 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-xs leading-relaxed flex items-start gap-2.5">
+            <div
+              role="status"
+              class="px-3.5 py-3 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] text-xs leading-relaxed flex items-start gap-2.5"
+            >
               <i class="pi pi-check-circle text-[var(--status-success-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
               <span class="text-pretty">{{ statusMessage() }}</span>
             </div>
@@ -107,10 +131,10 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
 
           <!-- BƯỚC 1: NHẬP SỐ ĐIỆN THOẠI -->
           @if (step() === 'phone') {
-            <div class="space-y-3.5">
+            <form (ngSubmit)="sendOtp()" novalidate class="space-y-3.5">
               <div>
                 <label for="phone-otp-number" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
-                  Số điện thoại <span class="text-[var(--status-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  Số điện thoại <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
                 </label>
                 <div class="flex items-center gap-2">
                   <div class="relative shrink-0">
@@ -120,7 +144,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                       [(ngModel)]="selectedDialCode"
                       aria-label="Chọn mã vùng quốc gia"
                       title="Chọn mã vùng quốc gia"
-                      class="min-h-11 h-11 pl-3 pr-7 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)] cursor-pointer appearance-none shadow-2xs transition-colors"
+                      class="app-form-control !w-auto min-h-11 h-11 pl-3 pr-7 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer appearance-none"
                     >
                       @for (opt of dialCodeOptions; track opt.dialCode) {
                         <option [value]="opt.dialCode" [title]="opt.fullNameLabel" [attr.aria-label]="opt.fullNameLabel">{{ opt.compactLabel }}</option>
@@ -140,7 +164,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                       maxlength="20"
                       aria-describedby="phone-otp-number-hint"
                       [attr.aria-invalid]="errorMessage() ? 'true' : null"
-                      class="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-sm font-mono placeholder:text-[var(--text-muted)] placeholder:opacity-100 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)]"
+                      class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm font-mono placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                     />
                   </div>
                 </div>
@@ -149,7 +173,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 </p>
               </div>
 
-              @if (mode === 'login' || mode === 'register') {
+              @if (mode === 'register') {
                 <div>
                   <label for="phone-otp-fullname" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
                     Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
@@ -162,7 +186,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     [(ngModel)]="fullName"
                     placeholder="Nguyễn Văn A"
                     aria-describedby="phone-otp-fullname-hint"
-                    class="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)]"
+                    class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                   />
                   <p id="phone-otp-fullname-hint" class="text-xs text-[var(--text-muted)] mt-1.5">Dành cho khách hàng mới đăng ký lần đầu</p>
                 </div>
@@ -171,8 +195,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
               <!-- Action buttons -->
               <div class="pt-2 space-y-2">
                 <button
-                  type="button"
-                  (click)="sendOtp()"
+                  type="submit"
                   [disabled]="loading() || !phoneNumber.trim()"
                   class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
                 >
@@ -184,6 +207,17 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     <span>{{ sendOtpActionLabel }}</span>
                   }
                 </button>
+
+                @if (mode === 'login') {
+                  <button
+                    type="button"
+                    data-testid="otp-switch-to-password"
+                    (click)="onSwitchToPassword()"
+                    class="w-full min-h-11 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
+                  >
+                    Đăng nhập bằng mật khẩu thay thế
+                  </button>
+                }
 
                 @if (enableDevQuickFill) {
                   <button
@@ -197,9 +231,9 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 }
 
                 @if (awaitingRecaptcha()) {
-                  <div class="px-3.5 py-3 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] text-xs space-y-2.5">
+                  <div class="px-3.5 py-3 rounded-xl bg-[var(--auth-alert-warn-bg)] border border-[var(--auth-alert-warn-border)] text-[var(--auth-alert-warn-fg)] text-xs space-y-2.5">
                     <div class="flex items-start gap-2">
-                      <i class="pi pi-shield text-[var(--status-warning-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
+                      <i class="pi pi-shield text-[var(--auth-alert-warn-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
                       <span class="text-pretty">Nếu khung xác minh bảo mật hiện ra, vui lòng hoàn thành để nhận mã&nbsp;SMS.</span>
                     </div>
                     @if (showRecaptchaCancel()) {
@@ -214,12 +248,12 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                   </div>
                 }
               </div>
-            </div>
+            </form>
           }
 
           <!-- BƯỚC 2: NHẬP MÃ OTP 6 CHỮ SỐ -->
           @if (step() === 'otp') {
-            <div class="space-y-4">
+            <form (ngSubmit)="verifyOtp()" novalidate class="space-y-4">
               <div class="text-center py-1">
                 <span class="text-xs text-[var(--text-muted)]">Mã xác thực đã được gửi tới:</span>
                 <div class="text-sm font-mono font-bold text-[var(--brand-primary)] mt-0.5">{{ normalizedPhone() }}</div>
@@ -227,7 +261,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
 
               <div>
                 <label for="phone-otp-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5 text-center">
-                  Nhập mã OTP gồm 6 chữ số <span class="text-[var(--status-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  Nhập mã OTP gồm 6 chữ số <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
                 </label>
                 <div class="flex justify-center">
                   <input
@@ -236,11 +270,12 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     type="text"
                     inputmode="numeric"
                     autocomplete="one-time-code"
-                    [(ngModel)]="otpCode"
+                    [ngModel]="otpCode"
+                    (ngModelChange)="onOtpInputChange($event)"
                     maxlength="6"
                     placeholder="••••••"
                     [attr.aria-invalid]="errorMessage() ? 'true' : null"
-                    class="w-48 min-h-12 h-12 text-center text-xl font-mono tracking-widest font-extrabold rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)]"
+                    class="app-form-control !w-48 min-h-12 !h-12 text-center !text-xl font-mono tracking-widest font-extrabold bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                   />
                 </div>
               </div>
@@ -263,8 +298,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
 
               <div class="pt-2 space-y-2">
                 <button
-                  type="button"
-                  (click)="verifyOtp()"
+                  type="submit"
                   [disabled]="loading() || otpCode.trim().length < 6"
                   class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
                 >
@@ -292,14 +326,65 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                       type="button"
                       data-testid="otp-dev-quick-fill-code"
                       (click)="quickFillOtp('123456')"
-                      class="min-h-11 px-2.5 inline-flex items-center text-xs text-[var(--status-warning-fg)] hover:underline font-bold cursor-pointer"
+                      class="min-h-11 px-2.5 inline-flex items-center text-xs text-[var(--auth-alert-warn-fg)] hover:underline font-bold cursor-pointer"
                     >
                       Nhập mã mẫu 123456
                     </button>
                   }
                 </div>
               </div>
-            </div>
+            </form>
+          }
+
+          <!-- BƯỚC 3 (CÓ ĐIỀU KIỆN): BỔ SUNG TÊN HIỂN THỊ CHO KHÁCH HÀNG MỚI -->
+          @if (step() === 'complete-profile') {
+            <form (ngSubmit)="completeProfile()" novalidate class="space-y-4">
+              <div>
+                <label for="phone-otp-complete-fullname" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
+                  Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
+                </label>
+                <input
+                  id="phone-otp-complete-fullname"
+                  name="phoneOtpCompleteFullName"
+                  type="text"
+                  autocomplete="name"
+                  [(ngModel)]="fullName"
+                  maxlength="100"
+                  placeholder="Ví dụ: Nguyễn Văn A"
+                  aria-describedby="phone-otp-complete-fullname-hint"
+                  class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100"
+                />
+                <p id="phone-otp-complete-fullname-hint" class="text-xs text-[var(--text-muted)] mt-1.5">
+                  Giúp khách sạn xưng hô và in phiếu xác nhận đặt phòng chính xác hơn. Bạn có thể cập nhật sau trong hồ sơ.
+                </p>
+              </div>
+
+              <div class="flex items-center gap-2.5 pt-1">
+                <button
+                  type="button"
+                  data-testid="otp-complete-profile-skip"
+                  [disabled]="loading()"
+                  (click)="skipCompleteProfile()"
+                  class="flex-1 min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  Bỏ qua
+                </button>
+                <button
+                  type="submit"
+                  data-testid="otp-complete-profile-submit"
+                  [disabled]="loading()"
+                  class="flex-1 min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+                >
+                  @if (loading()) {
+                    <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
+                    <span>Đang lưu...</span>
+                  } @else {
+                    <i class="pi pi-check text-xs" aria-hidden="true"></i>
+                    <span>Hoàn tất</span>
+                  }
+                </button>
+              </div>
+            </form>
           }
 
           <!-- Neo xác thực bảo mật ẩn (luôn tồn tại khi modal mở để hỗ trợ tự động gửi & gửi lại mã) -->
@@ -323,13 +408,10 @@ export class PhoneOtpModalComponent implements OnChanges {
   @Input() initialPhoneNumber?: string;
   @Input() initialPhone?: string;
   @Input() autoSendOnOpen: boolean = false;
+  @Input() rememberMe: boolean = true;
   @Output() visibleChange = new EventEmitter<boolean>();
-  @Output() verified = new EventEmitter<{
-    success: boolean;
-    loginResponse?: LoginResponse;
-    phoneNumber: string;
-    firebaseIdToken?: string;
-  }>();
+  @Output() verified = new EventEmitter<PhoneOtpVerifiedEvent>();
+  @Output() switchToPassword = new EventEmitter<string>();
 
   readonly dialCodeOptions = SUPPORTED_PHONE_DIAL_CODES;
   private readonly sortedDialCodesByLength = SORTED_PHONE_DIAL_CODES_BY_LENGTH;
@@ -344,19 +426,31 @@ export class PhoneOtpModalComponent implements OnChanges {
       : 'Gửi mã xác thực OTP (Miễn phí SMS)';
   }
 
-  get isVerifyOnlyMode(): boolean {
+  get isBookingVerifyMode(): boolean {
     return this.mode === 'verify' || this.mode === 'verify-for-booking';
   }
 
+  get isVerifyOnlyMode(): boolean {
+    return this.isBookingVerifyMode || this.mode === 'reset-password';
+  }
+
   get modalTitle(): string {
+    if (this.step() === 'complete-profile') return 'Chào mừng thành viên mới';
     if (this.mode === 'register') return 'Xác thực SĐT đăng ký tài khoản';
     if (this.mode === 'link') return 'Liên kết Số Điện Thoại';
-    if (this.isVerifyOnlyMode) return 'Xác thực SĐT Giữ Phòng';
+    if (this.mode === 'reset-password') return 'Xác thực SĐT đặt lại mật khẩu';
+    if (this.isBookingVerifyMode) return 'Xác thực SĐT Giữ Phòng';
     return 'Đăng nhập qua SMS OTP';
   }
 
+  get modalSubtitle(): string {
+    if (this.step() === 'complete-profile') return 'Bổ sung tên hiển thị cho tài khoản của bạn';
+    return 'Xác thực bảo mật qua tin nhắn SMS';
+  }
+
   get verifyActionLabel(): string {
-    if (this.isVerifyOnlyMode) return 'Xác thực & Tiến hành Giữ phòng';
+    if (this.mode === 'reset-password') return 'Xác nhận mã & Đặt lại mật khẩu';
+    if (this.isBookingVerifyMode) return 'Xác thực & Tiến hành Giữ phòng';
     if (this.mode === 'register') return 'Xác nhận & Hoàn tất đăng ký';
     if (this.mode === 'link') return 'Xác nhận & Liên kết SĐT';
     return 'Xác nhận & Đăng nhập';
@@ -366,7 +460,7 @@ export class PhoneOtpModalComponent implements OnChanges {
     return Boolean((environment as typeof environment & { enableDevQuickFill?: boolean }).enableDevQuickFill);
   }
 
-  step = signal<'phone' | 'otp'>('phone');
+  step = signal<PhoneOtpStep>('phone');
   loading = signal<boolean>(false);
   awaitingRecaptcha = signal<boolean>(false);
   showRecaptchaCancel = signal<boolean>(false);
@@ -380,6 +474,7 @@ export class PhoneOtpModalComponent implements OnChanges {
   fullName: string = '';
   otpCode: string = '';
 
+  private pendingLoginResult: PhoneOtpVerifiedEvent | null = null;
   private countdownInterval: ReturnType<typeof setInterval> | null = null;
   private recaptchaCancelTimer: ReturnType<typeof setTimeout> | null = null;
   private sendAttemptId = 0;
@@ -406,6 +501,10 @@ export class PhoneOtpModalComponent implements OnChanges {
       this.errorMessage.set(null);
       this.statusMessage.set(null);
       this.otpCode = '';
+      this.pendingLoginResult = null;
+      if (this.mode === 'login') {
+        this.fullName = '';
+      }
     }
 
     if ((changes['dialCode'] || openingModal) && this.dialCode?.trim()) {
@@ -449,6 +548,29 @@ export class PhoneOtpModalComponent implements OnChanges {
     this.phoneNumber = formatLocalPhoneForDisplay(trimmed, this.selectedDialCode);
   }
 
+  onOtpInputChange(value: string): void {
+    this.otpCode = (value || '').replace(/\D/g, '').slice(0, 6);
+  }
+
+  onSwitchToPassword(): void {
+    const typedPhone = this.buildFormattedPhoneForPrefill();
+    this.switchToPassword.emit(typedPhone);
+    this.closeModal();
+  }
+
+  private buildFormattedPhoneForPrefill(): string {
+    const compact = this.phoneNumber.trim().replace(/[\s\-\.\(\)]/g, '');
+    if (!compact) return '';
+    if (compact.startsWith('+')) return compact;
+    const digits = compact.replace(/\D/g, '');
+    if (!digits) return '';
+    if (this.selectedDialCode === '+84') {
+      return digits.startsWith('0') ? digits : `0${digits}`;
+    }
+    const localDigits = digits.startsWith('0') ? digits.substring(1) : digits;
+    return `${this.selectedDialCode}${localDigits}`;
+  }
+
   private hasValidPhoneForAutoSend(): boolean {
     const digits = this.phoneNumber.replace(/\D/g, '');
     return digits.length >= 8 && digits.length <= 15;
@@ -480,6 +602,11 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   closeModal(): void {
+    if (this.step() === 'complete-profile' && this.pendingLoginResult) {
+      const pending = this.pendingLoginResult;
+      this.pendingLoginResult = null;
+      this.verified.emit(pending);
+    }
     this.sendAttemptId++;
     this.stopCountdown();
     this.clearRecaptchaState();
@@ -502,12 +629,14 @@ export class PhoneOtpModalComponent implements OnChanges {
     if (!this.enableDevQuickFill) return;
     this.selectedDialCode = '+84';
     this.phoneNumber = '0123456789';
-    this.fullName = 'Khách Kiểm Thử (+84123456789)';
+    if (this.mode === 'register') {
+      this.fullName = 'Khách Kiểm Thử (+84123456789)';
+    }
   }
 
   quickFillOtp(code: string): void {
     if (!this.enableDevQuickFill) return;
-    this.otpCode = code;
+    this.otpCode = code.replace(/\D/g, '').slice(0, 6);
   }
 
   backToPhoneStep(): void {
@@ -519,6 +648,9 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   async sendOtp(): Promise<void> {
+    if (this.loading()) {
+      return;
+    }
     if (!this.phoneNumber.trim()) {
       this.errorMessage.set('Vui lòng nhập số điện thoại hợp lệ.');
       return;
@@ -573,6 +705,9 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   async verifyOtp(): Promise<void> {
+    if (this.loading()) {
+      return;
+    }
     const trimmedOtp = this.otpCode.trim();
     if (trimmedOtp.length < 6) {
       this.errorMessage.set('Mã OTP phải bao gồm 6 chữ số.');
@@ -586,7 +721,7 @@ export class PhoneOtpModalComponent implements OnChanges {
       // 1. Kiểm tra mã OTP qua dịch vụ xác thực số điện thoại
       const verifyRes = await this.firebaseAuth.verifyPhoneOtp(trimmedOtp);
 
-      // Kịch bản Verify-only (verify / verify-for-booking): Không gọi authService.verifyPhoneFirebase (tránh đăng nhập/tạo tài khoản ngoài ý muốn)
+      // Kịch bản Verify-only (verify / verify-for-booking / reset-password): không gọi authService.verifyPhoneFirebase
       if (this.isVerifyOnlyMode) {
         this.loading.set(false);
         this.notification.success(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`);
@@ -599,20 +734,34 @@ export class PhoneOtpModalComponent implements OnChanges {
         return;
       }
 
-      // 2. Gửi mã xác thực về WebApi Backend (cho mode login hoặc link)
+      // 2. Gửi mã xác thực về WebApi Backend (cho mode login, register hoặc link)
+      const submittedFullName = this.mode === 'register' ? (this.fullName.trim() || undefined) : undefined;
       this.authService.verifyPhoneFirebase({
         firebaseIdToken: verifyRes.idToken,
-        fullName: this.fullName.trim() || undefined
+        fullName: submittedFullName,
+        rememberMe: this.rememberMe
       }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: (loginResponse) => {
           this.loading.set(false);
-          this.notification.success(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`);
-          this.verified.emit({
+          const resultEvent: PhoneOtpVerifiedEvent = {
             success: true,
             loginResponse,
             phoneNumber: verifyRes.phoneNumber,
             firebaseIdToken: verifyRes.idToken
-          });
+          };
+
+          if (this.mode === 'login' && loginResponse.isNewUser === true) {
+            this.stopCountdown();
+            this.pendingLoginResult = resultEvent;
+            this.fullName = '';
+            this.errorMessage.set(null);
+            this.statusMessage.set('Xác thực thành công! Bạn có thể bổ sung tên hiển thị hoặc bỏ qua để tiếp tục.');
+            this.step.set('complete-profile');
+            return;
+          }
+
+          this.notification.success(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`);
+          this.verified.emit(resultEvent);
           this.closeModal();
         },
         error: (backendErr) => {
@@ -626,6 +775,57 @@ export class PhoneOtpModalComponent implements OnChanges {
       const msg = verifyErr instanceof Error && verifyErr.message ? verifyErr.message : 'Mã OTP không hợp lệ hoặc đã hết hạn.';
       this.errorMessage.set(msg);
     }
+  }
+
+  completeProfile(): void {
+    if (this.loading()) {
+      return;
+    }
+    const trimmedName = this.fullName.trim();
+    if (!trimmedName) {
+      this.skipCompleteProfile();
+      return;
+    }
+
+    this.loading.set(true);
+    this.errorMessage.set(null);
+
+    this.authService.updateDisplayName(trimmedName).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.loading.set(false);
+        const pending = this.pendingLoginResult;
+        this.pendingLoginResult = null;
+        if (pending?.loginResponse?.user) {
+          pending.loginResponse = {
+            ...pending.loginResponse,
+            user: {
+              ...pending.loginResponse.user,
+              fullName: trimmedName
+            }
+          };
+        }
+        this.notification.success(`Chào mừng ${trimmedName}!`);
+        if (pending) {
+          this.verified.emit(pending);
+        }
+        this.closeModal();
+      },
+      error: (err) => {
+        this.loading.set(false);
+        const detail = err?.error?.detail || err?.error?.message || 'Không thể cập nhật tên hiển thị lúc này. Bạn có thể bấm Bỏ qua để tiếp tục.';
+        this.errorMessage.set(detail);
+      }
+    });
+  }
+
+  skipCompleteProfile(): void {
+    const pending = this.pendingLoginResult;
+    this.pendingLoginResult = null;
+    if (pending) {
+      this.notification.success(`Xác thực SĐT ${pending.phoneNumber} thành công!`);
+      this.verified.emit(pending);
+    }
+    this.closeModal();
   }
 
   private startCountdown(seconds: number): void {

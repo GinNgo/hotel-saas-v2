@@ -336,6 +336,58 @@ body.dark-theme [data-shell="governance"] {
   --focus-ring: #818CF8;
 }
 
+/* ==========================================================================
+   LAYER 3: AUTH COMPONENT TOKENS (Auto-resolves across Light/Dark & Shells)
+   ========================================================================== */
+:root,
+[data-theme="light"],
+[data-theme="dark"],
+body.light-theme,
+body.dark-theme,
+[data-shell] {
+  --auth-tab-track-bg: var(--surface-subtle);
+  --auth-tab-active-bg: var(--surface-card);
+  --auth-tab-active-fg: var(--text-primary);
+  --auth-control-bg: var(--control-bg);
+  --auth-control-border: var(--control-border);
+  --auth-alert-danger-bg: var(--status-danger-bg);
+  --auth-alert-danger-fg: var(--status-danger-fg);
+  --auth-alert-danger-border: var(--status-danger-border);
+  --auth-alert-warn-bg: var(--status-warning-bg);
+  --auth-alert-warn-fg: var(--status-warning-fg);
+  --auth-alert-warn-border: var(--status-warning-border);
+  --auth-modal-backdrop-z: var(--z-modal-backdrop);
+  --auth-modal-z: var(--z-modal);
+}
+
+.auth-tabs {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border-radius: var(--radius-xl);
+  background: var(--auth-tab-track-bg);
+}
+
+.auth-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--touch-min, 44px);
+  cursor: pointer;
+  user-select: none;
+}
+
+.auth-checkbox input[type="checkbox"] {
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 0.25rem;
+  border: 1px solid var(--auth-control-border);
+  background: var(--auth-control-bg);
+  accent-color: var(--brand-primary);
+  cursor: pointer;
+}
+
 html, body {
   height: 100%;
 }

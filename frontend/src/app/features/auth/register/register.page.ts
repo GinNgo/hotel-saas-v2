@@ -130,7 +130,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       <div
         role="tablist"
         aria-label="Phương thức đăng ký"
-        class="flex items-center gap-1 bg-[var(--surface-subtle)] p-1 rounded-xl mb-5"
+        class="auth-tabs mb-5"
       >
         <button
           #emailTabBtn
@@ -144,7 +144,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           (keydown)="onTabKeydown($event)"
           class="flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs leading-snug transition-colors duration-200 cursor-pointer"
           [ngClass]="activeTab() === 'email'
-            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold'
+            ? 'bg-[var(--auth-tab-active-bg)] text-[var(--auth-tab-active-fg)] font-semibold shadow-[var(--shadow-xs)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
         >
           <i
@@ -167,7 +167,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           (keydown)="onTabKeydown($event)"
           class="flex-1 min-h-11 flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg text-xs leading-snug transition-colors duration-200 cursor-pointer"
           [ngClass]="activeTab() === 'phone'
-            ? 'bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold'
+            ? 'bg-[var(--auth-tab-active-bg)] text-[var(--auth-tab-active-fg)] font-semibold shadow-[var(--shadow-xs)]'
             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-medium'"
         >
           <i
@@ -182,9 +182,9 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       @if (errorMessage()) {
         <div
           role="alert"
-          class="mb-5 p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
+          class="mb-5 p-3.5 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
         >
-          <i class="pi pi-exclamation-triangle text-base text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
+          <i class="pi pi-exclamation-triangle text-base text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
           <span>{{ errorMessage() }}</span>
         </div>
       }
@@ -352,7 +352,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 <select
                   name="selectedDialCode"
                   [(ngModel)]="selectedDialCode"
-                  class="min-h-11 h-11 pl-3 pr-8 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] text-xs font-semibold focus:outline-none focus:border-[var(--focus-ring)] cursor-pointer appearance-none shadow-2xs transition-colors"
+                  class="app-form-control !w-auto min-h-11 h-11 pl-3 pr-8 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer appearance-none"
                   aria-label="Chọn mã vùng quốc gia"
                   title="Chọn mã vùng quốc gia"
                 >
@@ -436,7 +436,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               type="button"
               (click)="registerWithGoogle()"
               [disabled]="loading()"
-              class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-subtle)] disabled:cursor-not-allowed"
             >
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.261 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
