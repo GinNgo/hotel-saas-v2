@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>LuxeStay</title>
+  <defs>
+    <radialGradient id="emeraldGrad" cx="50%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#115E59"/>
+      <stop offset="100%" stop-color="#0D2E28"/>
+    </radialGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#emeraldGrad)" stroke="#DFBA73" stroke-width="2" stroke-opacity="0.9"/>
+  <path d="M16 50V33A16 16 0 0 1 22.5 20.1" fill="none" stroke="#FDE68A" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M48 50V33A16 16 0 0 0 41.5 20.1" fill="none" stroke="#FDE68A" stroke-width="4.4" stroke-linecap="round"/>
+  <path d="M32 9.5L34 14L38.5 16L34 18L32 22.5L30 18L25.5 16L30 14Z" fill="#F59E0B"/>
+  <path d="M25 28H30.5V44.5H40.5V50H25Z" fill="#FDE68A"/>
+</svg>
