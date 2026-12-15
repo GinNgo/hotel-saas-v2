@@ -445,6 +445,91 @@ describe('LoginPage security & accessibility', () => {
 
     expect(cmp.showBranchSelector()).toBe(true);
   });
+
+  it('preserves query parameters in returnUrl via router.navigateByUrl without URL-encoding', () => {
+    TestBed.resetTestingModule();
+    const targetReturnUrl = '/booking/hold?propertySlug=anantara&guests=2';
+    const paramMap = convertToParamMap({ portal: 'guest', returnUrl: targetReturnUrl });
+    login.mockReturnValue(of({
+      accessToken: 'tok',
+      refreshToken: 'ref',
+      expiresAtUtc: '2026-12-31T00:00:00Z',
+      user: { id: 'u1', email: 'guest@luxestay.vn', fullName: 'Khách VIP', globalRole: 'Customer', tenantId: null },
+      memberships: []
+    }));
+
+    TestBed.configureTestingModule({
+      imports: [LoginPage],
+      providers: [
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: of(paramMap), snapshot: { queryParamMap: paramMap } } },
+        { provide: AuthService, useValue: { login, googleLogin, memberships: [], fetchMyMemberships: () => of([]) } },
+        { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+      ]
+    });
+
+    const router = TestBed.inject(Router);
+    const navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+    const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    fixture.componentInstance.loginForm.setValue({
+      email: 'guest@luxestay.vn',
+      password: 'Password@1',
+      rememberMe: true
+    });
+    fixture.componentInstance.onSubmit();
+
+    expect(navigateByUrlSpy).toHaveBeenCalledWith(targetReturnUrl);
+    expect(navigateSpy).not.toHaveBeenCalled();
+  });
+
+  it('rejects open-redirect returnUrl values (//evil.com, /\\evil.com, https://evil.com, javascript:alert(1), /\\t//evil.com) and falls back to /booking/profile', () => {
+    const unsafeReturnUrls = [
+      '//evil.com',
+      '/\\evil.com',
+      'https://evil.com',
+      'javascript:alert(1)',
+      '/\t//evil.com'
+    ];
+
+    for (const unsafeUrl of unsafeReturnUrls) {
+      TestBed.resetTestingModule();
+      const paramMap = convertToParamMap({ portal: 'guest', returnUrl: unsafeUrl });
+      login.mockReturnValue(of({
+        accessToken: 'tok',
+        refreshToken: 'ref',
+        expiresAtUtc: '2026-12-31T00:00:00Z',
+        user: { id: 'u1', email: 'guest@luxestay.vn', fullName: 'Khách VIP', globalRole: 'Customer', tenantId: null },
+        memberships: []
+      }));
+
+      TestBed.configureTestingModule({
+        imports: [LoginPage],
+        providers: [
+          provideRouter([]),
+          { provide: ActivatedRoute, useValue: { queryParamMap: of(paramMap), snapshot: { queryParamMap: paramMap } } },
+          { provide: AuthService, useValue: { login, googleLogin, memberships: [], fetchMyMemberships: () => of([]) } },
+          { provide: NotificationService, useValue: { success: vi.fn(), error: vi.fn(), info: vi.fn() } },
+        ]
+      });
+
+      const router = TestBed.inject(Router);
+      const navigateByUrlSpy = vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+      const fixture = TestBed.createComponent(LoginPage);
+      fixture.detectChanges();
+      fixture.componentInstance.loginForm.setValue({
+        email: 'guest@luxestay.vn',
+        password: 'Password@1',
+        rememberMe: true
+      });
+      fixture.componentInstance.onSubmit();
+
+      expect(navigateByUrlSpy).toHaveBeenCalledWith('/booking/profile');
+    }
+  });
 });
 
 describe('ForgotPasswordPage email prefill & social helper note (F13)', () => {

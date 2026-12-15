@@ -781,13 +781,25 @@ export class LoginPage implements OnInit {
       this.handleLoginSuccess(event.loginResponse, 'phone');
       return;
     }
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
-    void this.router.navigate([returnUrl || '/booking/profile']);
+    const returnUrl = this.route.snapshot?.queryParamMap?.get('returnUrl') ?? this.returnUrl();
+    this.navigateToReturnUrl(returnUrl, '/booking/profile');
+  }
+
+  private navigateToReturnUrl(rawReturnUrl: string | null, fallback: string): void {
+    const candidate = rawReturnUrl?.trim() ?? '';
+    const hasUnsafeChars =
+      /[\u0000-\u001F\u007F]/.test(candidate) ||
+      candidate.split(/[?#]/)[0].includes('\\');
+    const safeTarget =
+      candidate.startsWith('/') && !candidate.startsWith('//') && !hasUnsafeChars
+        ? candidate
+        : fallback;
+    void this.router.navigateByUrl(safeTarget);
   }
 
   private handleLoginSuccess(response: LoginResponse, method: 'password' | 'google' | 'phone'): void {
     const globalRole = response.user.globalRole;
-    const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+    const returnUrl = this.route.snapshot?.queryParamMap?.get('returnUrl') ?? this.returnUrl();
 
     // PHÂN HỆ 1: Khách hàng Lưu trú (Customer / Guest)
     if (globalRole === 'Customer' || globalRole === 'Guest') {
@@ -796,14 +808,14 @@ export class LoginPage implements OnInit {
       } else if (method === 'password') {
         this.notification.success(`Chào mừng quý khách ${response.user.fullName}!`);
       }
-      void this.router.navigate([returnUrl || '/booking/profile']);
+      this.navigateToReturnUrl(returnUrl, '/booking/profile');
       return;
     }
 
     // PHÂN HỆ 2: Quản trị viên Nền tảng SaaS (SuperAdmin)
     if (globalRole === 'SuperAdmin') {
       this.notification.success(`Chào mừng Quản trị viên Nền tảng: ${response.user.fullName}`);
-      void this.router.navigate([returnUrl || '/dashboard']);
+      this.navigateToReturnUrl(returnUrl, '/dashboard');
       return;
     }
 

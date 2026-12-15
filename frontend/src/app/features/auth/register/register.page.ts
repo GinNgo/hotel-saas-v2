@@ -761,10 +761,22 @@ export class RegisterPage implements OnInit {
     this.showPhoneOtpModal.set(true);
   }
 
+  private navigateToReturnUrl(rawReturnUrl: string | null, fallback: string): void {
+    const candidate = rawReturnUrl?.trim() ?? '';
+    const hasUnsafeChars =
+      /[\u0000-\u001F\u007F]/.test(candidate) ||
+      candidate.split(/[?#]/)[0].includes('\\');
+    const safeTarget =
+      candidate.startsWith('/') && !candidate.startsWith('//') && !hasUnsafeChars
+        ? candidate
+        : fallback;
+    void this.router.navigateByUrl(safeTarget);
+  }
+
   onPhoneRegistered(event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
     if (event.success) {
       this.notification.success(`Chào mừng quý khách! Đăng ký thành công số điện thoại ${event.phoneNumber}`);
-      void this.router.navigate([this.returnUrl() || '/booking/profile']);
+      this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
     }
   }
 
@@ -780,7 +792,7 @@ export class RegisterPage implements OnInit {
       next: (response) => {
         this.loading.set(false);
         this.notification.success(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`);
-        void this.router.navigate([this.returnUrl() || '/booking/profile']);
+        this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
       },
       error: (err: HttpErrorResponse) => {
         this.loading.set(false);

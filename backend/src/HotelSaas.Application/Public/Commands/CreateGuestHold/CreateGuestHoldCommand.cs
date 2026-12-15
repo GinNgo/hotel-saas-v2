@@ -119,6 +119,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         DateTime? phoneVerifiedAtUtc = null;
 
         // Path A: Authenticated member whose profile phone has already been verified
+        // (supports both self-booking and booking on behalf of another recipient without extra SMS OTP)
         if (request.GuestUserId.HasValue && request.GuestUserId.Value != Guid.Empty)
         {
             var guestUser = await _context.Users
@@ -128,13 +129,8 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
 
             if (guestUser != null && guestUser.PhoneVerifiedAtUtc.HasValue && !string.IsNullOrWhiteSpace(guestUser.PhoneNumber))
             {
-                var normalizedUserPhone = PhoneNumberNormalizer.Normalize(guestUser.PhoneNumber);
-                var normalizedInputPhone = PhoneNumberNormalizer.Normalize(request.GuestPhone);
-                if (string.Equals(normalizedUserPhone, normalizedInputPhone, StringComparison.OrdinalIgnoreCase))
-                {
-                    isPhoneVerified = true;
-                    phoneVerifiedAtUtc = guestUser.PhoneVerifiedAtUtc.Value;
-                }
+                isPhoneVerified = true;
+                phoneVerifiedAtUtc = guestUser.PhoneVerifiedAtUtc.Value;
             }
         }
 

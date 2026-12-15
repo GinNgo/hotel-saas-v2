@@ -275,4 +275,69 @@ public sealed class CreateGuestHoldPhoneVerificationTests
         Assert.NotNull(snap);
         Assert.True(snap.IsPhoneVerified);
     }
+
+    [Fact]
+    public async Task CreateGuestHold_AuthenticatedGuest_WithPreVerifiedPhone_BookingForSomeoneElse_BypassesToken()
+    {
+        var testSuite = new P5_GuestBookingTests();
+        await using var fixture = await P5_GuestBookingTests.TestFixture.CreateAsync(testSuite, roomCount: 1);
+        var tenantSvc = new P5_GuestBookingTests.MockTenantService { TenantId = fixture.TenantId };
+        var propSvc = new P5_GuestBookingTests.MockPropertyService { PropertyId = fixture.PropertyId };
+        await using var ctx = fixture.CreateDbContext(tenantSvc, propSvc);
+
+        // Seed authenticated customer with pre-verified phone
+        var memberUser = new User
+        {
+            Id = Guid.NewGuid(),
+            Username = "+84901112233",
+            Email = "member.booker@example.com",
+            FullName = "Người Đặt Hộ",
+            PhoneNumber = "+84901112233",
+            PhoneVerifiedAtUtc = DateTime.UtcNow.AddDays(-5),
+            PasswordHash = "dummyhash",
+            GlobalRole = GlobalUserRole.Customer,
+            IsActive = true
+        };
+        ctx.Users.Add(memberUser);
+        await ctx.SaveChangesAsync();
+
+        var pc = new PricingCalculator(ctx);
+        var firebaseAuth = CreateFirebaseAuthService();
+        var handler = new CreateGuestHoldCommandHandler(ctx, pc, tenantSvc, propSvc, firebaseAuth);
+
+        var startUtc = new DateTime(2026, 11, 22, 7, 0, 0, DateTimeKind.Utc);
+        var endUtc = new DateTime(2026, 11, 23, 5, 0, 0, DateTimeKind.Utc);
+
+        // Authenticated user books for a DIFFERENT recipient name/phone/email without SMS OTP token
+        var cmd = new CreateGuestHoldCommand(
+            PropertySlug: fixture.PropertySlug,
+            RoomTypeId: fixture.RoomTypeId,
+            RentalType: RentalType.Overnight,
+            StartAtUtc: startUtc,
+            EndAtUtc: endUtc,
+            GuestName: "Người Nhận Phòng Khác",
+            GuestEmail: "recipient@example.com",
+            GuestPhone: "+84988777666",
+            NumberOfGuests: 1,
+            CheckInDate: new DateOnly(2026, 11, 22),
+            CheckOutDate: new DateOnly(2026, 11, 23),
+            GuestUserId: memberUser.Id,
+            FirebaseIdToken: null
+        );
+
+        var hold = await handler.Handle(cmd, CancellationToken.None);
+
+        Assert.NotNull(hold);
+        Assert.True(hold.IsPhoneVerified);
+
+        var savedRes = await ctx.Reservations.IgnoreQueryFilters().FirstAsync(r => r.Id == hold.ReservationId);
+        Assert.Equal(memberUser.Id, savedRes.GuestUserId);
+        Assert.Equal("Người Nhận Phòng Khác", savedRes.GuestName);
+        Assert.Equal("+84988777666", savedRes.GuestPhone);
+
+        var snap = ReservationSnapshotHelper.TryDeserialize(savedRes.Notes);
+        Assert.NotNull(snap);
+        Assert.True(snap.IsPhoneVerified);
+        Assert.NotNull(snap.PhoneVerifiedAtUtc);
+    }
 }
