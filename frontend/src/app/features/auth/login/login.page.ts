@@ -163,17 +163,17 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
 
       <!-- 4. FORM NHẬP ĐỊNH DANH THỐNG NHẤT & MẬT KHẨU -->
       <form [formGroup]="loginForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="loading()" novalidate class="space-y-3.5">
-        <!-- Unified Identifier Field -->
+        <!-- Unified Identifier Field (preserves formControlName="email" & id="email" for Playwright E2E compatibility) -->
         <app-form-field
           #identifierField
-          controlId="identifier"
+          controlId="email"
           [label]="identifierLabel()"
           [required]="true"
           [error]="identifierError"
         >
           <input
             [appFormControl]="identifierField"
-            formControlName="identifier"
+            formControlName="email"
             data-testid="login-identifier-input"
             type="text"
             inputmode="email"
@@ -567,7 +567,7 @@ export class LoginPage implements OnInit {
   };
 
   loginForm = this.fb.group({
-    identifier: ['', [Validators.required, this.identifierValidator]],
+    email: ['', [Validators.required, this.identifierValidator]],
     password: ['', [Validators.required]],
     rememberMe: [true]
   });
@@ -577,7 +577,7 @@ export class LoginPage implements OnInit {
   }
 
   get identifierError(): string {
-    const control = this.loginForm.controls.identifier;
+    const control = this.loginForm.controls.email;
     if (!control.touched) return '';
     if (control.hasError('required')) {
       return this.isAdminPortal()
@@ -652,8 +652,8 @@ export class LoginPage implements OnInit {
       this.returnUrl.set(params.get('returnUrl'));
 
       const prefill = (params.get('identifier') ?? params.get('email') ?? '').trim();
-      if (prefill && !this.loginForm.controls.identifier.dirty) {
-        this.loginForm.patchValue({ identifier: prefill });
+      if (prefill && !this.loginForm.controls.email.dirty) {
+        this.loginForm.patchValue({ email: prefill });
       }
     });
   }
@@ -661,7 +661,7 @@ export class LoginPage implements OnInit {
   setPortal(type: PortalType, resetPassword: boolean = true): void {
     this.portal.set(type);
     this.clearError();
-    this.loginForm.controls.identifier.updateValueAndValidity({ emitEvent: false });
+    this.loginForm.controls.email.updateValueAndValidity({ emitEvent: false });
 
     if (resetPassword) {
       this.loginForm.patchValue({ password: '' });
@@ -678,14 +678,14 @@ export class LoginPage implements OnInit {
   quickFill(identifier: string): void {
     if (!this.isDevDemoVisible) return;
     this.loginForm.patchValue({
-      identifier,
+      email: identifier,
       password: ''
     });
     this.element.nativeElement.querySelector<HTMLInputElement>('#password')?.focus();
   }
 
   openPhoneOtpModal(): void {
-    const typed = this.loginForm.controls.identifier.value?.trim() ?? '';
+    const typed = this.loginForm.controls.email.value?.trim() ?? '';
     this.prefillPhoneForOtp.set(isValidPhoneIdentifier(typed) ? typed : '');
     this.clearError();
     this.showPhoneOtpModal.set(true);
@@ -693,8 +693,8 @@ export class LoginPage implements OnInit {
 
   onSwitchFromOtpToPassword(phone: string): void {
     if (phone.trim()) {
-      this.loginForm.patchValue({ identifier: phone.trim() });
-      this.loginForm.controls.identifier.updateValueAndValidity();
+      this.loginForm.patchValue({ email: phone.trim() });
+      this.loginForm.controls.email.updateValueAndValidity();
     }
     this.clearError();
     this.cdr.markForCheck();
@@ -704,7 +704,7 @@ export class LoginPage implements OnInit {
   }
 
   navigateToForgotPassword(): void {
-    const trimmed = this.loginForm.controls.identifier.value?.trim() ?? '';
+    const trimmed = this.loginForm.controls.email.value?.trim() ?? '';
     const passableIdentifier = isValidEmailIdentifier(trimmed) || isValidPhoneIdentifier(trimmed) ? trimmed : '';
     const ret = this.returnUrl()?.trim() ?? '';
     void this.router.navigate(['/auth/forgot-password'], {
@@ -732,7 +732,7 @@ export class LoginPage implements OnInit {
     if (this.loginForm.invalid) {
       this.loginForm.markAllAsTouched();
       this.cdr.markForCheck();
-      const field = this.loginForm.controls.identifier.invalid ? 'identifier' : 'password';
+      const field = this.loginForm.controls.email.invalid ? 'email' : 'password';
       this.element.nativeElement.querySelector<HTMLInputElement>(`#${field}`)?.focus();
       return;
     }
@@ -740,8 +740,8 @@ export class LoginPage implements OnInit {
     this.loading.set(true);
     this.clearError();
 
-    const { identifier, password, rememberMe } = this.loginForm.getRawValue();
-    this.attemptLogin(identifier!.trim(), password!, rememberMe ?? true);
+    const { email, password, rememberMe } = this.loginForm.getRawValue();
+    this.attemptLogin(email!.trim(), password!, rememberMe ?? true);
   }
 
   private attemptLogin(identifier: string, password: string, rememberMe: boolean): void {
@@ -851,7 +851,7 @@ export class LoginPage implements OnInit {
     if (this.isAdminPortal()) {
       void this.router.navigate(['/auth/login'], { queryParams: { portal: 'admin' } }).catch(() => undefined);
     }
-    this.element.nativeElement.querySelector<HTMLInputElement>('#identifier')?.focus();
+    this.element.nativeElement.querySelector<HTMLInputElement>('#email')?.focus();
   }
 
   private handleGoogleCredential(idToken: string): void {

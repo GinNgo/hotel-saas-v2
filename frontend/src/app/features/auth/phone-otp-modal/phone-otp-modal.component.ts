@@ -786,6 +786,10 @@ export class PhoneOtpModalComponent implements OnChanges {
       this.skipCompleteProfile();
       return;
     }
+    if (trimmedName.length < 2) {
+      this.errorMessage.set('Họ và tên hiển thị cần ít nhất 2 ký tự (hoặc bấm Bỏ qua để tiếp tục).');
+      return;
+    }
 
     this.loading.set(true);
     this.errorMessage.set(null);

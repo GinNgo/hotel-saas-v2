@@ -464,6 +464,14 @@ describe('PhoneOtpModalComponent', () => {
     expect(el.querySelector('input#phone-otp-complete-fullname')).not.toBeNull();
     expect(el.querySelector('[data-testid="otp-complete-profile-skip"]')).not.toBeNull();
 
+    // 1-char name fails client-side guard matching backend 2-100 char validation
+    cmp.fullName = 'A';
+    cmp.completeProfile();
+    fixture.detectChanges();
+    expect(mockUpdateDisplayName).not.toHaveBeenCalled();
+    expect(cmp.errorMessage()).toContain('2 ký tự');
+    expect(cmp.visible).toBe(true);
+
     cmp.fullName = 'Trần Bảo An';
     cmp.completeProfile();
     fixture.detectChanges();

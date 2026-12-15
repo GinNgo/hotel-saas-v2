@@ -61,15 +61,15 @@ describe('LoginPage security & accessibility', () => {
       fixture.detectChanges();
 
       expect(login).not.toHaveBeenCalled();
-      expect(fixture.componentInstance.loginForm.controls.identifier.touched).toBe(true);
+      expect(fixture.componentInstance.loginForm.controls.email.touched).toBe(true);
       expect(fixture.componentInstance.loginForm.controls.password.touched).toBe(true);
-      expect(element.querySelector('#identifier-error')?.getAttribute('role')).toBe('alert');
+      expect(element.querySelector('#email-error')?.getAttribute('role')).toBe('alert');
       expect(element.querySelector('#password-error')?.getAttribute('role')).toBe('alert');
-      expect(element.querySelector('input#identifier')?.getAttribute('aria-describedby')).toBe('identifier-error');
+      expect(element.querySelector('input#email')?.getAttribute('aria-describedby')).toBe('email-error');
       expect(element.querySelector('input#password')?.getAttribute('aria-describedby')).toBe('password-error');
       expect(element.querySelector('input#password')?.getAttribute('aria-invalid')).toBe('true');
       expect(element.querySelector('label[for="password"]')).not.toBeNull();
-      expect(document.activeElement).toBe(element.querySelector('input#identifier'));
+      expect(document.activeElement).toBe(element.querySelector('input#email'));
     } finally {
       element.remove();
     }
@@ -80,7 +80,7 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ identifier: '', password: '', rememberMe: true });
+    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ email: '', password: '', rememberMe: true });
     expect(element.textContent).not.toContain('Facebook');
     expect(element.textContent).not.toContain('Admin@123456');
     expect(element.textContent).not.toContain('HotelDev@2026!');
@@ -109,14 +109,14 @@ describe('LoginPage security & accessibility', () => {
     });
 
     // 2. Guest portal with typed email (trimmed -> passed via ?identifier)
-    fixture.componentInstance.loginForm.controls.identifier.setValue('  khach.vip@luxestay.vn  ');
+    fixture.componentInstance.loginForm.controls.email.setValue('  khach.vip@luxestay.vn  ');
     forgotBtn!.click();
     expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
       queryParams: { portal: 'guest', identifier: 'khach.vip@luxestay.vn' }
     });
 
     // 2b. Guest portal with typed phone (passed via ?identifier)
-    fixture.componentInstance.loginForm.controls.identifier.setValue(' 0912 345 678 ');
+    fixture.componentInstance.loginForm.controls.email.setValue(' 0912 345 678 ');
     forgotBtn!.click();
     expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
       queryParams: { portal: 'guest', identifier: '0912 345 678' }
@@ -124,7 +124,7 @@ describe('LoginPage security & accessibility', () => {
 
     // 3. Admin portal with typed email
     fixture.componentInstance.setPortal('admin', false);
-    fixture.componentInstance.loginForm.controls.identifier.setValue('  owner@hotelsaas.local  ');
+    fixture.componentInstance.loginForm.controls.email.setValue('  owner@hotelsaas.local  ');
     fixture.detectChanges();
     forgotBtn!.click();
     expect(navigateSpy).toHaveBeenLastCalledWith(['/auth/forgot-password'], {
@@ -151,8 +151,10 @@ describe('LoginPage security & accessibility', () => {
     expect(partnerRegisterLink).not.toBeNull();
     expect(element.querySelector('a[href="/partner-register"]')).toBeNull();
 
-    const identifierInput = element.querySelector<HTMLInputElement>('input#identifier');
+    const identifierInput = element.querySelector<HTMLInputElement>('input#email');
     const passwordInput = element.querySelector<HTMLInputElement>('input#password');
+    expect(identifierInput?.getAttribute('formcontrolname')).toBe('email');
+    expect(identifierInput?.getAttribute('data-testid')).toBe('login-identifier-input');
     expect(identifierInput?.className).toContain('app-form-control');
     expect(identifierInput?.className).toContain('placeholder:text-[var(--text-muted)]');
     expect(identifierInput?.className).toContain('placeholder:opacity-100');
@@ -163,7 +165,7 @@ describe('LoginPage security & accessibility', () => {
   it('does not submit again while a request is pending and never auto-retries failed logins', () => {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.componentInstance.loginForm.setValue({
-      identifier: 'superadmin@hotelsaas.platform',
+      email: 'superadmin@hotelsaas.platform',
       password: 'UserEnteredSecret!1',
       rememberMe: true
     });
@@ -347,7 +349,7 @@ describe('LoginPage security & accessibility', () => {
     expect(el.querySelector('h1')?.className).not.toContain('font-display');
 
     // Trigger branch selector escape cancel
-    fixture.componentInstance.loginForm.patchValue({ identifier: 'manager.both@hotelsaas.local', password: 'SecretPassword@1' });
+    fixture.componentInstance.loginForm.patchValue({ email: 'manager.both@hotelsaas.local', password: 'SecretPassword@1' });
     fixture.componentInstance.showBranchSelector.set(true);
     fixture.componentInstance.onBranchSelectCancelled();
     expect(fixture.componentInstance.showBranchSelector()).toBe(false);
@@ -368,11 +370,11 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
 
     // Guest accepts VN phone and rejects bare username
-    cmp.loginForm.patchValue({ identifier: 'admin', password: 'Password@1', rememberMe: false });
-    expect(cmp.loginForm.controls.identifier.invalid).toBe(true);
+    cmp.loginForm.patchValue({ email: 'admin', password: 'Password@1', rememberMe: false });
+    expect(cmp.loginForm.controls.email.invalid).toBe(true);
 
-    cmp.loginForm.patchValue({ identifier: '0912 345 678', password: 'Password@1', rememberMe: false });
-    expect(cmp.loginForm.controls.identifier.valid).toBe(true);
+    cmp.loginForm.patchValue({ email: '0912 345 678', password: 'Password@1', rememberMe: false });
+    expect(cmp.loginForm.controls.email.valid).toBe(true);
     cmp.onSubmit();
     expect(login).toHaveBeenCalledWith({
       email: '0912 345 678',
@@ -384,11 +386,11 @@ describe('LoginPage security & accessibility', () => {
     // Admin accepts username (>=3 chars, no spaces) and rejects spaces
     login.mockClear();
     cmp.setPortal('admin', false);
-    cmp.loginForm.patchValue({ identifier: 'ab', password: 'Password@1' });
-    expect(cmp.loginForm.controls.identifier.invalid).toBe(true);
+    cmp.loginForm.patchValue({ email: 'ab', password: 'Password@1' });
+    expect(cmp.loginForm.controls.email.invalid).toBe(true);
 
-    cmp.loginForm.patchValue({ identifier: 'admin', password: 'Password@1', rememberMe: true });
-    expect(cmp.loginForm.controls.identifier.valid).toBe(true);
+    cmp.loginForm.patchValue({ email: 'admin', password: 'Password@1', rememberMe: true });
+    expect(cmp.loginForm.controls.email.valid).toBe(true);
     cmp.onSubmit();
     expect(login).toHaveBeenCalledWith({
       email: 'admin',
@@ -405,7 +407,7 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
 
-    cmp.loginForm.setValue({ identifier: '0912345678', password: 'Password@1', rememberMe: true });
+    cmp.loginForm.setValue({ email: '0912345678', password: 'Password@1', rememberMe: true });
     cmp.onSubmit();
     fixture.detectChanges();
 
@@ -417,7 +419,7 @@ describe('LoginPage security & accessibility', () => {
 
     // Switch from OTP modal back to password prefills identifier
     cmp.onSwitchFromOtpToPassword('0988777666');
-    expect(cmp.loginForm.controls.identifier.value).toBe('0988777666');
+    expect(cmp.loginForm.controls.email.value).toBe('0988777666');
     expect(cmp.errorMessage()).toBeNull();
   });
 

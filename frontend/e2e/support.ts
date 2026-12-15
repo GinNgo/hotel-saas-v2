@@ -16,7 +16,7 @@ export async function login(page: Page, role: string, returnUrl?: string): Promi
   const portal = role === 'GUEST' ? 'guest' : 'admin';
   const query = returnUrl ? `portal=${portal}&returnUrl=${encodeURIComponent(returnUrl)}` : `portal=${portal}`;
   await page.goto(`/auth/login?${query}`);
-  await page.locator('[formControlName="identifier"], [formControlName="email"], #identifier, #email').first().fill(email);
+  await page.locator('[formControlName="email"]').fill(email);
   await page.locator('#password, [formControlName="password"] input').first().fill(password);
   const response = page.waitForResponse(r => r.url().includes('/api/auth/login') && r.request().method() === 'POST');
   await page.locator('button[type="submit"]').click();
