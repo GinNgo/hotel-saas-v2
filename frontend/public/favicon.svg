@@ -1,14 +1,46 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
   <title>LuxeStay</title>
   <defs>
-    <radialGradient id="emeraldGrad" cx="50%" cy="38%" r="65%">
-      <stop offset="0%" stop-color="#115E59"/>
-      <stop offset="100%" stop-color="#0D2E28"/>
+    <radialGradient id="jadeBg" cx="50%" cy="20%" r="85%" fx="50%" fy="16%">
+      <stop offset="0%" stop-color="#176353"/>
+      <stop offset="48%" stop-color="#0C382F"/>
+      <stop offset="100%" stop-color="#061E19"/>
     </radialGradient>
+    <radialGradient id="jadeGlow" cx="32" cy="13" r="28" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#288872" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#061E19" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="archGold" x1="10" y1="8" x2="54" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFF5D6"/>
+      <stop offset="46%" stop-color="#E8C67A"/>
+      <stop offset="100%" stop-color="#BA8E38"/>
+    </linearGradient>
+    <linearGradient id="lSun" x1="22" y1="28" x2="43" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF4"/>
+      <stop offset="65%" stop-color="#FFF6DC"/>
+      <stop offset="100%" stop-color="#F2DA96"/>
+    </linearGradient>
+    <linearGradient id="lGold" x1="25" y1="28" x2="44" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E8C068"/>
+      <stop offset="52%" stop-color="#D4A84B"/>
+      <stop offset="100%" stop-color="#B07E24"/>
+    </linearGradient>
   </defs>
-  <rect x="1.5" y="1.5" width="61" height="61" rx="15" fill="url(#emeraldGrad)" stroke="#DFBA73" stroke-width="2" stroke-opacity="0.9"/>
-  <path d="M16 50V33A16 16 0 0 1 22.5 20.1" fill="none" stroke="#FDE68A" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M48 50V33A16 16 0 0 0 41.5 20.1" fill="none" stroke="#FDE68A" stroke-width="4.4" stroke-linecap="round"/>
-  <path d="M32 9.5L34 14L38.5 16L34 18L32 22.5L30 18L25.5 16L30 14Z" fill="#F59E0B"/>
-  <path d="M25 28H30.5V44.5H40.5V50H25Z" fill="#FDE68A"/>
+
+  <!-- Imperial Jade-Emerald Squircle + Bright Champagne Gold Rim (High-Contrast on Light & Dark Browser Tabs) -->
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="url(#jadeBg)"/>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="14.5" fill="url(#jadeGlow)" stroke="#E8C67A" stroke-width="2.2"/>
+
+  <!-- Optically Weighted Tapered Calligraphic Indochine Pointed Archway & Plinths (16x16 Pixel-Grid Tuned) -->
+  <path d="M32 8.2C41 12.2 50.8 21.2 51.4 32.4L52.2 50.6C52.3 51.4 52.9 51.8 53.8 51.8H54.4V54.6H46.4V51.8H46.8C47.4 51.8 47.8 51.4 47.8 50.6L47.2 32.4C46.7 23.2 39.2 16 32 13.4C24.8 16 17.3 23.2 16.8 32.4L16.2 50.6C16.2 51.4 16.6 51.8 17.2 51.8H17.6V54.6H9.6V51.8H10.2C11.1 51.8 11.7 51.4 11.8 50.6L12.6 32.4C13.2 21.2 23 12.2 32 8.2Z" fill="url(#archGold)"/>
+
+  <!-- Faceted 8-Point North Star Keystone -->
+  <path d="M32 18.6L34.5 17.2L33.1 19.7L34.5 22.2L32 20.8L29.5 22.2L30.9 19.7L29.5 17.2Z" fill="#D9A441"/>
+  <path d="M32 15.1L33.15 18.55L36.6 19.7L33.15 20.85L32 24.3L30.85 20.85L27.4 19.7L30.85 18.55Z" fill="#FFF8E7"/>
+  <circle cx="32" cy="19.7" r="1" fill="#FFFFFF"/>
+
+  <!-- Optically Weighted Couture Didone "L" Monogram (Clear 16x16 Channel Separation) -->
+  <path d="M22 28H33.8V30.1C31.9 30.2 31.2 30.9 31.2 32.5V43C31.2 45.1 32.2 46 34.4 46H36.8C39.6 46 41 44.3 41.8 40H43.5L42.2 49.6H22V47.5C23.8 47.4 24.4 46.7 24.4 45.1V32.5C24.4 30.9 23.8 30.2 22 30.1Z" fill="url(#lGold)"/>
+  <path d="M22 28H33.8L32.3 29L27.8 30.1V47.8L22 49.6V47.5C23.8 47.4 24.4 46.7 24.4 45.1V32.5C24.4 30.9 23.8 30.2 22 30.1Z" fill="url(#lSun)"/>
+  <path d="M27.8 47.8L31.975 45.3625C32.5 45.8375 33.3 46 34.4 46H36.8C39.6 46 41 44.3 41.8 40H43.5L41.1 47.8Z" fill="url(#lSun)"/>
 </svg>

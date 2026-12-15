@@ -23,6 +23,7 @@ import { NotificationBellComponent } from '../../shared/components/notification-
 import { BreadcrumbComponent } from '../../shared/components/breadcrumb/breadcrumb.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
 import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
+import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { NotificationItem } from '../../shared/components/notification-bell/notification-bell.model';
 import { UserMembershipDto } from '../../core/models/auth.model';
 
@@ -44,6 +45,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
     BreadcrumbComponent,
     SystemBannerBarComponent,
     LanguageSwitcherComponent,
+    BrandLogoComponent,
     TranslatePipe
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -97,12 +99,12 @@ import { UserMembershipDto } from '../../core/models/auth.model';
       >
         <!-- Logo Header -->
         <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
-          <div
-            class="flex items-center justify-center w-9 h-9 rounded-xl text-white shadow-xs shrink-0"
-            [class]="isSuperAdmin() ? 'bg-indigo-700 shadow-indigo-700/30' : 'bg-emerald-700 shadow-emerald-700/30'"
-          >
-            <i class="pi pi-building text-base" aria-hidden="true"></i>
-          </div>
+          <app-brand-logo
+            size="md"
+            [showWordmark]="false"
+            [showTagline]="false"
+            [linkTarget]="isSuperAdmin() ? '/platform/tenants' : '/dashboard'"
+          />
           <div class="min-w-0">
             <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">{{ 'nav.brandTitle' | t }}</span>
             <span
