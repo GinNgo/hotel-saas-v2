@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { allowMutation, expectMutation, fixture, login, token } from './support';
+import { allowMutation, buildWalkInSchedule, expectMutation, fixture, login, token } from './support';
 
 test('01 B2C public discovery exposes 34 provinces, filter bar, and search results @public', async ({ page, request }) => {
   const provinces = await request.get('/api/locations/provinces');
@@ -31,24 +31,50 @@ test('03 verified guest applies promotion and creates a 15-minute hold', async (
   const holdUrl = fixture('E2E_HOLD_URL');
   const promo = fixture('E2E_PROMO_CODE');
   const guestName = fixture('E2E_GUEST_NAME');
+  const guestPhone = fixture('E2E_GUEST_PHONE');
+  const guestEmail = fixture('E2E_GUEST_EMAIL');
   await login(page, 'GUEST'); // Pre-verified Firebase test user; never a dev mock token.
   await page.goto(holdUrl);
-  await page.locator('input[name="name"]').fill(guestName);
-  await page.locator('input[name="phone"]').fill(fixture('E2E_GUEST_PHONE'));
-  await page.locator('input[name="email"]').fill(fixture('E2E_GUEST_EMAIL'));
-  await page.getByPlaceholder(/Nhập mã ưu đãi/).fill(promo);
+  await expect(page.getByTestId('hold-summary-groups')).toBeVisible();
+  const verifiedCard = page.getByTestId('hold-verified-account-card');
+  const nameInput = page.locator('input[name="name"]');
+  if ((await verifiedCard.isVisible()) && !(await nameInput.isVisible())) {
+    await expect(verifiedCard).toContainText(/SĐT đã xác thực/i);
+  } else {
+    await nameInput.fill(guestName);
+    await page.locator('input[name="phone"]').fill(guestPhone);
+    await page.locator('input[name="email"]').fill(guestEmail);
+  }
+  const promoInput = page.getByPlaceholder(/Nhập mã ưu đãi/);
+  if (!(await promoInput.isVisible())) {
+    await page.getByText(/Mã khuyến mãi/i).first().click();
+  }
+  await expect(promoInput).toBeVisible();
+  await promoInput.fill(promo);
+  const promoQuoteResp = page.waitForResponse(
+    r => r.url().includes('/api/public/quotes') && r.request().method() === 'POST'
+  );
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  expect((await promoQuoteResp).ok(), 'Promotion quote calculation must succeed').toBeTruthy();
   await expect(page.getByText(promo, { exact: false }).last()).toBeVisible();
   const response = page.waitForResponse(r => r.url().includes('/api/public/bookings/hold') && r.request().method() === 'POST');
   const started = Date.now();
-  await page.getByRole('button', { name: 'Xác Nhận Giữ Phòng Ngay' }).click();
+  await page.getByRole('button', { name: /Xác nhận giữ phòng ngay/i }).click();
   const hold = await response;
   expect(hold.status()).toBe(201);
-  const raw = await hold.json() as { data?: { holdExpiresAtUtc: string }; holdExpiresAtUtc?: string };
+  const raw = await hold.json() as {
+    data?: { holdExpiresAtUtc: string; lookupToken?: string };
+    holdExpiresAtUtc?: string;
+    lookupToken?: string;
+  };
   const expires = Date.parse(raw.data?.holdExpiresAtUtc ?? raw.holdExpiresAtUtc ?? '');
   expect(expires - started).toBeGreaterThan(14 * 60_000);
   expect(expires - started).toBeLessThan(16 * 60_000);
-  await expect(page.getByText('Giữ phòng thành công!', { exact: false })).toBeVisible();
+  const lookupToken = raw.data?.lookupToken ?? raw.lookupToken;
+  if (lookupToken) {
+    await expect(page).toHaveURL(new RegExp(`/booking/status/${encodeURIComponent(lookupToken)}`));
+  }
+  await expect(page.getByText(/Giữ phòng thành công!|Đang giữ phòng|Chờ thanh toán|VietQR/i).first()).toBeVisible();
 });
 
 test('04 VietQR-only B2C checkout, vnpay-return compatibility, and SePay webhook HMAC-SHA256 / Apikey @public', async ({ page, request }) => {
@@ -174,15 +200,36 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
   await page.getByRole('button', { name: 'Tạo đặt phòng mới' }).first().click();
   const dialog = page.locator('[role="dialog"][aria-label="Tạo đặt phòng mới"]');
   await expect(dialog).toBeVisible();
-  await dialog.locator('input[formControlName="checkInTime"]').fill('14:00');
-  await dialog.locator('input[formControlName="checkOutTime"]').fill('12:00');
+  const schedule = buildWalkInSchedule();
+  const checkInDateInput = dialog.getByRole('combobox', { name: 'Ngày nhận phòng' }).or(dialog.locator('input[aria-label="Ngày nhận phòng"]')).first();
+  const checkOutDateInput = dialog.getByRole('combobox', { name: 'Ngày trả phòng' }).or(dialog.locator('input[aria-label="Ngày trả phòng"]')).first();
+  await checkInDateInput.fill(schedule.checkInDateDisplay);
+  await checkInDateInput.press('Tab');
+  await checkOutDateInput.fill(schedule.checkOutDateDisplay);
+  await checkOutDateInput.press('Tab');
+  await dialog.locator('input[formControlName="checkInTime"]').fill(schedule.checkInTime);
+  await dialog.locator('input[formControlName="checkOutTime"]').fill(schedule.checkOutTime);
   const roomTypeSelect = dialog.locator('select[formControlName="roomTypeId"]');
   await expect.poll(() => roomTypeSelect.locator('option').count()).toBeGreaterThan(1);
   const firstRoomTypeValue = await roomTypeSelect.locator('option').nth(1).getAttribute('value');
   expect(firstRoomTypeValue).toBeTruthy();
   await roomTypeSelect.selectOption(firstRoomTypeValue!);
+  const availRespPromise = page.waitForResponse(
+    r => r.url().includes('/api/reservations/availability') && r.request().method() === 'GET'
+  );
   await dialog.getByRole('button', { name: /Kiểm tra & Tính giá/i }).click();
-  const availableRoomBtn = dialog.locator('button:not([disabled])').filter({ hasText: /^Phòng\s+/ }).first();
+  const availResp = await availRespPromise;
+  expect(availResp.ok(), `Availability check returned HTTP ${availResp.status()}`).toBeTruthy();
+  const availBody = await availResp.json() as
+    | { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[]
+    | { data?: { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[] };
+  const availList = Array.isArray(availBody) ? availBody : (availBody.data ?? []);
+  const cleanAvail = availList.find(
+    a => a.isAvailable && (a.housekeepingStatus === 'Clean' || a.housekeepingStatus === 0)
+  );
+  const availableRoomBtn = cleanAvail
+    ? dialog.locator('button:not([disabled])').filter({ hasText: new RegExp(`^Phòng\\s+${cleanAvail.roomNumber}\\b`) }).first()
+    : dialog.locator('button:not([disabled])').filter({ hasText: /^Phòng\s+/ }).first();
   await expect(availableRoomBtn).toBeVisible();
   await availableRoomBtn.click();
   await dialog.locator('input[formControlName="guestName"]').fill(guestName);
