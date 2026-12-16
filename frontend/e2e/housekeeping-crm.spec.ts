@@ -74,7 +74,7 @@ test('12 guest CRM UI displays phone-less guest and persists VIP override and Bl
 
   await page.locator('#guest-internal-notes').fill(noteText);
   await page.locator('#guest-vip').selectOption({ label: 'VIP thủ công' });
-  const blacklistCheckbox = page.locator('label', { hasText: /Blacklist/i }).locator('input[type="checkbox"]');
+  const blacklistCheckbox = page.getByRole('checkbox', { name: /Blacklist — cần lưu ý phục vụ/i });
   if (!(await blacklistCheckbox.isChecked())) {
     await blacklistCheckbox.check();
   }

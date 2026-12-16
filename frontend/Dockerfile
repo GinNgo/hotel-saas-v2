@@ -4,7 +4,7 @@
 # ═══════════════════════════════════════════════════════════════
 
 # ── Stage 1: Build Angular Static Bundle ──
-FROM node:22-alpine AS build
+FROM mirror.gcr.io/library/node:22-alpine AS build
 WORKDIR /app
 
 # Copy dependency manifests first to leverage Docker layer caching
@@ -20,7 +20,7 @@ COPY . .
 RUN npm run build -- --configuration production
 
 # ── Stage 2: Production Nginx High-Performance Web Server ──
-FROM nginx:1.27-alpine AS runtime
+FROM mirror.gcr.io/library/nginx:1.27-alpine AS runtime
 
 # Remove default boilerplate website
 RUN rm -rf /usr/share/nginx/html/*
