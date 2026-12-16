@@ -7,6 +7,7 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -20,19 +21,22 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
     private readonly ICurrentUserContext _userContext;
     private readonly IMembershipLookupService _membershipLookupService;
     private readonly ICurrentPropertyService? _propertyService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public GetReservationsQueryHandler(
         IApplicationDbContext context,
         ICurrentTenantService tenantService,
         ICurrentUserContext userContext,
         IMembershipLookupService membershipLookupService,
-        ICurrentPropertyService? propertyService = null)
+        ICurrentPropertyService? propertyService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
         _membershipLookupService = membershipLookupService ?? throw new ArgumentNullException(nameof(membershipLookupService));
         _propertyService = propertyService;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<PagedResult<ReservationDto>> Handle(GetReservationsQuery request, CancellationToken cancellationToken)
@@ -145,11 +149,19 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 
+        var hardwareMap = await _smartLockLifecycle.GetHardwareMapForRoomsAsync(
+            tenantId.Value,
+            request.PropertyId,
+            items.Select(r => r.RoomId).Distinct().ToList(),
+            cancellationToken);
+
         var dtos = items.Select(r =>
         {
             var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
             var (startUtc, endUtc) = ReservationTimeHelper.GetEffectiveStayUtcInterval(r, property);
             var rentalType = snapshot?.RentalType ?? RentalType.Overnight;
+            hardwareMap.TryGetValue(r.RoomId, out var hardware);
+            var smartLock = SmartLockLifecycleService.ProjectForPmsDto(r, hardware);
 
             return new ReservationDto
             {
@@ -174,6 +186,10 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
                 Status = r.Status,
                 ConfirmationCode = r.ConfirmationCode,
                 Notes = snapshot?.CustomerNotes ?? r.Notes,
+                HasSmartLock = smartLock.HasSmartLock,
+                SmartLockDeviceCode = smartLock.SmartLockDeviceCode,
+                SmartLockPin = smartLock.SmartLockPin,
+                SmartLockStatus = smartLock.SmartLockStatus,
                 HoldExpiresAtUtc = snapshot?.IsOnlineHold == true ? snapshot.HoldExpiresAtUtc : null,
                 HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
                 IsHoldExpired = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true && snapshot.HoldExpiresAtUtc.HasValue && snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow,

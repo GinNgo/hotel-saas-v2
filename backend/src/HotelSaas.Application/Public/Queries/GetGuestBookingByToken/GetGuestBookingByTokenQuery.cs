@@ -35,13 +35,16 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             throw new BadRequestException("ERR_INVALID_TOKEN", "Mã tra cứu không hợp lệ.");
 
         var token = request.LookupToken.Trim();
+        var upperToken = token.ToUpperInvariant();
 
         var reservation = await _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(r =>
-                (r.ConfirmationCode != null && r.ConfirmationCode.ToUpper() == token.ToUpper()) ||
-                (r.Notes != null && r.Notes.Contains(token)), cancellationToken);
+            .Where(r =>
+                (r.ConfirmationCode != null && r.ConfirmationCode.ToUpper() == upperToken) ||
+                (r.Notes != null && r.Notes.Contains(token)))
+            .OrderByDescending(r => r.ConfirmationCode != null && r.ConfirmationCode.ToUpper() == upperToken)
+            .FirstOrDefaultAsync(cancellationToken);
 
         if (reservation == null)
             throw new NotFoundException("Không tìm thấy thông tin đặt phòng với mã tra cứu này.");
@@ -154,10 +157,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
         var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
         var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
 
-        // Security / IoT Policy: Only disclose door PIN when reservation has an active online LookupToken AND is Confirmed/CheckedIn with Active smart lock
-        bool isPinPermitted = hasLookupToken &&
-                              (reservation.Status == ReservationStatus.Confirmed || reservation.Status == ReservationStatus.CheckedIn) &&
-                              string.Equals(reservation.SmartLockStatus, "Active", StringComparison.OrdinalIgnoreCase);
+        // Authoritative Domain & Security Policy:
+        // Public B2C booking/status pages ONLY provide Booking Confirmation Codes and Lookup Tokens.
+        // Door keys / SmartLock PINs are strictly handed over by hotel front-desk staff at Check-in (NEVER disclosed on public web).
 
         // Authoritative hold state: Once confirmed/checked-in/checked-out/cancelled, temporary hold is fulfilled and not active.
         // For PendingPayment, preserve hold timestamp and clamp secondsRemaining to 0 if expired (per T04 contract).
@@ -273,7 +275,7 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
             HoldExtendedAtUtc = snapshot?.HoldExtendedAtUtc,
             CanExtendHold = !isSettled && !isHoldExpired && snapshot is { IsOnlineHold: true, HoldExtensionCount: < 1 } && effectiveSecondsRemaining.HasValue && effectiveSecondsRemaining.Value > 0 && effectiveSecondsRemaining.Value <= 180,
-            SmartLockPin = isPinPermitted ? reservation.SmartLockPin : null,
+            SmartLockPin = null,
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             CancelledAtUtc = reservation.CancelledAtUtc,

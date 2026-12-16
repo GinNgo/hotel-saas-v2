@@ -32,6 +32,7 @@ public static class DependencyInjection
         services.AddScoped<Loyalty.Services.ILoyaltyLedgerService, Loyalty.Services.LoyaltyLedgerService>();
         services.AddScoped<Pricing.Services.IDynamicPricingService, Pricing.Services.DynamicPricingService>();
         services.AddScoped<Reservations.Services.ICancellationPolicyService, Reservations.Services.CancellationPolicyService>();
+        services.AddScoped<SmartLocks.Services.ISmartLockLifecycleService, SmartLocks.Services.SmartLockLifecycleService>();
 
         return services;
     }

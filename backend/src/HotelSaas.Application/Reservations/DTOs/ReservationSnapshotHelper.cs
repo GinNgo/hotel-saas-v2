@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Text.Json;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 
@@ -61,11 +62,15 @@ public static class ReservationSnapshotHelper
         return trimmed;
     }
 
-    public static ReservationDetailDto MapToDetailDto(Reservation r, Property property)
+    public static ReservationDetailDto MapToDetailDto(
+        Reservation r,
+        Property property,
+        SmartLockRoomHardwareInfo hardware = default)
     {
         var snapshot = TryDeserialize(r.Notes);
         var (startUtc, endUtc) = ReservationTimeHelper.GetEffectiveStayUtcInterval(r, property);
         var rentalType = snapshot?.RentalType ?? RentalType.Overnight;
+        var smartLock = SmartLockLifecycleService.ProjectForPmsDto(r, hardware);
 
         var breakdown = snapshot?.Breakdown ?? new List<QuoteBreakdownItemDto>
         {
@@ -109,8 +114,10 @@ public static class ReservationSnapshotHelper
             Status = r.Status,
             ConfirmationCode = r.ConfirmationCode,
             Notes = CleanCustomerNotes(r.Notes, snapshot),
-            SmartLockPin = r.SmartLockPin,
-            SmartLockStatus = r.SmartLockStatus,
+            HasSmartLock = smartLock.HasSmartLock,
+            SmartLockDeviceCode = smartLock.SmartLockDeviceCode,
+            SmartLockPin = smartLock.SmartLockPin,
+            SmartLockStatus = smartLock.SmartLockStatus,
             HoldExpiresAtUtc = snapshot?.IsOnlineHold == true ? snapshot.HoldExpiresAtUtc : null,
             HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
             IsHoldExpired = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true && snapshot.HoldExpiresAtUtc.HasValue && snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow,

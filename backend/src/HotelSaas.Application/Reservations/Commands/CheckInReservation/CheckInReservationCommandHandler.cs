@@ -9,6 +9,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Reservations.Commands.CheckOutReservation;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -30,6 +31,7 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
     private readonly ICurrentPropertyService _propertyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
     private readonly IAuditLogService? _auditLogService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CheckInReservationCommandHandler(
         IApplicationDbContext context,
@@ -38,7 +40,8 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
         IMembershipLookupService membershipLookupService,
         ICurrentPropertyService propertyService,
         INotificationDispatcher? notificationDispatcher = null,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -47,6 +50,7 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
         _notificationDispatcher = notificationDispatcher;
         _auditLogService = auditLogService;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(CheckInReservationCommand request, CancellationToken cancellationToken)
@@ -258,14 +262,16 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
 
         var minimumDeposit30 = Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
 
-        // 7. Execute atomic state transitions
+        // 7. Execute atomic state transitions & hardware-checked SmartLock PIN issuance
         reservation.Status = ReservationStatus.CheckedIn;
-        if (string.IsNullOrWhiteSpace(reservation.SmartLockPin))
-        {
-            reservation.SmartLockPin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-        }
-        reservation.SmartLockStatus = "Active";
-        reservation.SmartLockActivatedAtUtc = utcNow;
+        var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Reception";
+        var hardware = await _smartLockLifecycle.IssuePinOnCheckInAsync(
+            reservation,
+            userId,
+            actorName,
+            utcNow,
+            "Cấp mã PIN tự động khi Lễ tân nhận phòng (Check-in)",
+            cancellationToken);
         reservation.UpdatedAtUtc = utcNow;
 
         room.Status = RoomStatus.Occupied;
@@ -320,6 +326,6 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
             }
         }
 
-        return ReservationSnapshotHelper.MapToDetailDto(reservation, property);
+        return ReservationSnapshotHelper.MapToDetailDto(reservation, property, hardware);
     }
 }

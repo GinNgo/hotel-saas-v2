@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -43,6 +44,8 @@ public sealed class NightAuditBackgroundService : BackgroundService
         var tenantService = scope.ServiceProvider.GetService<ICurrentTenantService>();
         var propertyService = scope.ServiceProvider.GetService<ICurrentPropertyService>();
         var dispatcher = scope.ServiceProvider.GetService<INotificationDispatcher>();
+        var smartLockLifecycle = scope.ServiceProvider.GetService<ISmartLockLifecycleService>()
+                                 ?? new SmartLockLifecycleService(context);
 
         var originalTenantId = tenantService?.TenantId;
         var originalPropertyId = propertyService?.PropertyId;
@@ -136,7 +139,14 @@ public sealed class NightAuditBackgroundService : BackgroundService
                 foreach (var r in group)
                 {
                     r.Status = ReservationStatus.NoShow;
-                    r.SmartLockStatus = "Revoked";
+                    await smartLockLifecycle.RevokeOrExpirePinAsync(
+                        r,
+                        targetSmartLockStatus: "Revoked",
+                        actorUserId: null,
+                        actorName: "NightAudit",
+                        utcNow: utcNow,
+                        reason: "Thu hồi tự động mã PIN Smart Lock do quá hạn nhận phòng (Night Audit Auto No-Show)",
+                        cancellationToken: cancellationToken);
                     r.UpdatedAtUtc = utcNow;
                     updatedCount++;
                     changedReservations.Add(r);

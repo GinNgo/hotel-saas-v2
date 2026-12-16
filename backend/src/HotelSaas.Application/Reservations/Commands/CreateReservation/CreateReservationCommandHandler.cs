@@ -9,6 +9,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Quotes.Queries.CalculateQuote;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -29,6 +30,7 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
     private readonly ICurrentPropertyService? _propertyService;
     private readonly ISender _mediator;
     private readonly INotificationDispatcher? _notificationDispatcher;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CreateReservationCommandHandler(
         IApplicationDbContext context,
@@ -37,7 +39,8 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         IMembershipLookupService membershipLookupService,
         ISender mediator,
         ICurrentPropertyService? propertyService = null,
-        INotificationDispatcher? notificationDispatcher = null)
+        INotificationDispatcher? notificationDispatcher = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -46,6 +49,7 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
         _propertyService = propertyService;
         _notificationDispatcher = notificationDispatcher;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(CreateReservationCommand request, CancellationToken cancellationToken)
@@ -183,7 +187,12 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
                 {
                     if (IsExactPayloadMatch(ex, snap, request, effectiveStartUtc, effectiveEndUtc, checkInDate, checkOutDate))
                     {
-                        return MapToDetailDto(ex, snap);
+                        var exHardware = await _smartLockLifecycle.GetRoomHardwareInfoAsync(
+                            tenantId.Value,
+                            request.PropertyId,
+                            ex.RoomId,
+                            cancellationToken);
+                        return MapToDetailDto(ex, snap, exHardware);
                     }
                     else
                     {
@@ -220,7 +229,12 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
                     await transaction.RollbackAsync(cancellationToken);
                     if (IsExactPayloadMatch(ex, snap, request, effectiveStartUtc, effectiveEndUtc, checkInDate, checkOutDate))
                     {
-                        return MapToDetailDto(ex, snap);
+                        var exHardware = await _smartLockLifecycle.GetRoomHardwareInfoAsync(
+                            tenantId.Value,
+                            request.PropertyId,
+                            ex.RoomId,
+                            cancellationToken);
+                        return MapToDetailDto(ex, snap, exHardware);
                     }
                     else
                     {
@@ -358,9 +372,6 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         };
 
         var isImmediateCheckIn = request.ImmediateCheckIn;
-        var smartLockPin = isImmediateCheckIn
-            ? RandomNumberGenerator.GetInt32(100000, 999999).ToString()
-            : null;
         var nowUtcAction = DateTime.UtcNow;
 
         var reservation = new Reservation
@@ -377,22 +388,36 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
             NumberOfGuests = request.NumberOfGuests,
             TotalAmount = quote.TotalAmount,
             Status = isImmediateCheckIn ? ReservationStatus.CheckedIn : ReservationStatus.Confirmed,
-            SmartLockPin = smartLockPin,
-            SmartLockStatus = isImmediateCheckIn ? "Active" : null,
-            SmartLockActivatedAtUtc = isImmediateCheckIn ? nowUtcAction : null,
+            SmartLockPin = null,
+            SmartLockStatus = null,
+            SmartLockActivatedAtUtc = null,
             Notes = ReservationSnapshotHelper.Serialize(snapshot),
             ConfirmationCode = confirmationCode,
             CreatedAtUtc = nowUtcAction,
             UpdatedAtUtc = nowUtcAction
         };
 
+        _context.Reservations.Add(reservation);
+
+        SmartLockRoomHardwareInfo hardware;
         if (isImmediateCheckIn)
         {
             room.Status = RoomStatus.Occupied;
             room.UpdatedAtUtc = nowUtcAction;
+            var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Reception";
+            hardware = await _smartLockLifecycle.IssuePinOnCheckInAsync(
+                reservation,
+                userId,
+                actorName,
+                nowUtcAction,
+                "Cấp mã PIN tự động khi nhận phòng trực tiếp tại quầy (Walk-in Check-in)",
+                cancellationToken);
+        }
+        else
+        {
+            hardware = await _smartLockLifecycle.PrepareForConfirmedAsync(reservation, cancellationToken);
         }
 
-        _context.Reservations.Add(reservation);
         await _context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
@@ -415,6 +440,8 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
                 // Dispatch failure should never fail an already committed transaction
             }
         }
+
+        var pmsSmartLock = SmartLockLifecycleService.ProjectForPmsDto(reservation, hardware);
 
         return new ReservationDetailDto
         {
@@ -439,8 +466,10 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
             Status = reservation.Status,
             ConfirmationCode = reservation.ConfirmationCode,
             Notes = request.CustomerNotes,
-            SmartLockPin = reservation.SmartLockPin,
-            SmartLockStatus = reservation.SmartLockStatus,
+            HasSmartLock = pmsSmartLock.HasSmartLock,
+            SmartLockDeviceCode = pmsSmartLock.SmartLockDeviceCode,
+            SmartLockPin = pmsSmartLock.SmartLockPin,
+            SmartLockStatus = pmsSmartLock.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             Breakdown = snapshot.Breakdown,
             AppliedPolicies = snapshot.AppliedPolicies
@@ -471,8 +500,13 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         return true;
     }
 
-    private static ReservationDetailDto MapToDetailDto(Reservation reservation, ReservationSnapshot snapshot)
+    private static ReservationDetailDto MapToDetailDto(
+        Reservation reservation,
+        ReservationSnapshot snapshot,
+        SmartLockRoomHardwareInfo hardware = default)
     {
+        var pmsSmartLock = SmartLockLifecycleService.ProjectForPmsDto(reservation, hardware);
+
         return new ReservationDetailDto
         {
             Id = reservation.Id,
@@ -496,6 +530,10 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
             Status = reservation.Status,
             ConfirmationCode = reservation.ConfirmationCode,
             Notes = snapshot.CustomerNotes,
+            HasSmartLock = pmsSmartLock.HasSmartLock,
+            SmartLockDeviceCode = pmsSmartLock.SmartLockDeviceCode,
+            SmartLockPin = pmsSmartLock.SmartLockPin,
+            SmartLockStatus = pmsSmartLock.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             Breakdown = snapshot.Breakdown,
             AppliedPolicies = snapshot.AppliedPolicies

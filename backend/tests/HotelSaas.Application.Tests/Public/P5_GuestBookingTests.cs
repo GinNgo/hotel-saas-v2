@@ -1750,8 +1750,8 @@ public sealed class P5_GuestBookingTests
     }
 
     [Theory]
-    [InlineData(ReservationStatus.Confirmed, "Active", "123456", false, true, "123456", "Active", "Confirmed")]
-    [InlineData(ReservationStatus.CheckedIn, "Active", "654321", false, true, "654321", "Active", "CheckedIn")]
+    [InlineData(ReservationStatus.Confirmed, "Active", "123456", false, false, null, "Active", "Confirmed")]
+    [InlineData(ReservationStatus.CheckedIn, "Active", "654321", false, false, null, "Active", "CheckedIn")]
     [InlineData(ReservationStatus.Cancelled, "Revoked", "999111", false, false, null, "Revoked", "Cancelled")]
     [InlineData(ReservationStatus.CheckedOut, "Expired", "999222", false, false, null, "Expired", "CheckedOut")]
     [InlineData(ReservationStatus.PendingPayment, "Inactive", "999333", false, false, null, "Inactive", "PendingPayment")]
@@ -2266,8 +2266,8 @@ public sealed class P5_GuestBookingTests
         Assert.Null(detail.HoldExpiresAtUtc);
         Assert.Null(detail.SecondsRemaining);
 
-        // Smart lock PIN is accessible because Confirmed + Active
-        Assert.Equal("308077", detail.SmartLockPin);
+        // Authoritative Domain & Security Policy: Public B2C lookup NEVER discloses door PINs at any status (even legacy rows with stored PINs)
+        Assert.Null(detail.SmartLockPin);
         Assert.Equal("Active", detail.SmartLockStatus);
     }
 

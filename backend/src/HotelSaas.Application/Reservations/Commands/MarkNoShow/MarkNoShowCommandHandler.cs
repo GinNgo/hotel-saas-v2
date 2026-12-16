@@ -7,6 +7,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -23,6 +24,7 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
     private readonly ICurrentPropertyService _propertyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
     private readonly IAuditLogService? _auditLogService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public MarkNoShowCommandHandler(
         IApplicationDbContext context,
@@ -31,7 +33,8 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
         IMembershipLookupService membershipLookupService,
         ICurrentPropertyService propertyService,
         INotificationDispatcher? notificationDispatcher = null,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -40,6 +43,7 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
         _notificationDispatcher = notificationDispatcher;
         _auditLogService = auditLogService;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(MarkNoShowCommand request, CancellationToken cancellationToken)
@@ -144,8 +148,20 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
 
         var utcNow = DateTime.UtcNow;
         var previousStatus = reservation.Status;
+        var noShowReason = string.IsNullOrWhiteSpace(request.Reason)
+            ? "Khách không đến nhận phòng (No-Show)"
+            : request.Reason.Trim();
+        var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Staff";
+
         reservation.Status = ReservationStatus.NoShow;
-        reservation.SmartLockStatus = "Revoked";
+        var hardware = await _smartLockLifecycle.RevokeOrExpirePinAsync(
+            reservation,
+            targetSmartLockStatus: "Revoked",
+            actorUserId: userId,
+            actorName: actorName,
+            utcNow: utcNow,
+            reason: $"Thu hồi tự động mã PIN Smart Lock do vắng mặt ({noShowReason})",
+            cancellationToken: cancellationToken);
         reservation.UpdatedAtUtc = utcNow;
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -155,7 +171,7 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
         {
             Status = ReservationStatus.NoShow.ToString(),
             SmartLockStatus = "Revoked",
-            Reason = string.IsNullOrWhiteSpace(request.Reason) ? "Khách không đến nhận phòng (No-Show)" : request.Reason.Trim()
+            Reason = noShowReason
         });
 
         if (_auditLogService != null)
@@ -224,6 +240,6 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
             }
         }
 
-        return ReservationSnapshotHelper.MapToDetailDto(reservation, property);
+        return ReservationSnapshotHelper.MapToDetailDto(reservation, property, hardware);
     }
 }
