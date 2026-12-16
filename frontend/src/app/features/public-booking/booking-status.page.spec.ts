@@ -271,35 +271,26 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     expect(component.getPrintButtonLabel('CheckedOut')).toBe('In phiếu xác nhận');
   });
 
-  // 10. Chỉ hiển thị Smart Lock PIN khi Confirmed hoặc CheckedIn và Backend cung cấp PIN Active (G0-03)
-  it('10. should display Smart Lock PIN when Confirmed or CheckedIn with active backend pin, and hide when PendingPayment or inactive', () => {
-    // Đơn PendingPayment không có Smart Lock PIN
-    component.booking.set(sampleBookingA);
+  // 10. B2C Bảo mật tuyệt đối: KHÔNG BAO GIỜ hiển thị Smart Lock PIN trên web công khai ở bất kỳ trạng thái nào
+  it('10. should NEVER render smart-lock-pin-card or raw smartLockPin digits across PendingPayment, Confirmed, CheckedIn, and CheckedOut', () => {
     fixture.detectChanges();
-    let compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).not.toContain('886912'); // Không hiển thị mã PIN giả
-    expect(compiled.textContent).not.toContain('Chạm NFC'); // Không có nút giả lập NFC
-
-    // Đơn Confirmed có PIN Active HIỂN THỊ PIN (G0-03)
-    component.booking.set(sampleBookingB);
-    fixture.detectChanges();
-    compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('123456');
-    expect(compiled.textContent).toContain('Sao chép PIN');
-
-    // Đơn Confirmed nhưng SmartLockStatus không Active KHÔNG hiển thị PIN
-    component.booking.set({ ...sampleBookingB, smartLockStatus: 'Revoked' });
-    fixture.detectChanges();
-    compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).not.toContain('123456');
-
-    // Đơn CheckedIn hiển thị Smart Lock PIN
-    const checkedInBooking = { ...sampleBookingB, status: 'CheckedIn' };
-    component.booking.set(checkedInBooking);
-    fixture.detectChanges();
-    compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('123456');
-    expect(compiled.textContent).toContain('Sao chép PIN');
+    for (const status of ['PendingPayment', 'Confirmed', 'CheckedIn', 'CheckedOut', 'Cancelled'] as const) {
+      component.booking.set({
+        ...sampleBookingB,
+        status,
+        smartLockPin: '849271',
+        smartLockStatus: 'Active'
+      });
+      fixture.detectChanges();
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('849271');
+      expect(compiled.textContent).not.toContain('886912');
+      expect(compiled.textContent).not.toContain('Sao chép PIN');
+      expect(compiled.textContent).not.toContain('Mã Mở Khóa Cửa Điện Tử');
+      expect(compiled.textContent).not.toContain('Mã PIN Mở Cửa');
+      expect(compiled.textContent).not.toContain('Chạm NFC');
+    }
   });
 
   // 11. Hướng dẫn bước tiếp theo phù hợp từng trạng thái (không trùng lặp với card tài chính)
@@ -435,23 +426,18 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     expect(expiredRebookBtn?.className).toContain('bg-[var(--brand-primary)]');
   });
 
-  // 19. FIX 07: In ấn an toàn, tiêu đề đúng và ẩn Smart Lock PIN khỏi bản in
-  it('19. should distinguish print header title and hide smart lock PIN during printing', () => {
+  // 19. FIX 07: In ấn an toàn, tiêu đề đúng và không bao giờ hiển thị Smart Lock PIN trên màn hình hoặc bản in
+  it('19. should distinguish print header title and never render smart lock PIN on screen or print sheet', () => {
     expect(component.isConfirmedStatus('Confirmed')).toBe(true);
     expect(component.isConfirmedStatus('CheckedIn')).toBe(true);
     expect(component.isConfirmedStatus('PendingPayment')).toBe(false);
 
-    // Kiểm tra class print:hidden trên smart lock PIN block khi CheckedIn có PIN
-    mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn' }));
+    mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn', smartLockPin: '123456', smartLockStatus: 'Active' }));
     component.fetchBooking('tok-token-bbb');
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    const pinContainer = compiled.querySelector('[data-testid="smart-lock-pin-card"]');
-    expect(pinContainer).toBeTruthy();
-    expect(pinContainer?.classList.contains('print:hidden')).toBe(true);
-    expect(pinContainer?.className).toContain('bg-[var(--surface-card)]');
-    expect(pinContainer?.className).toContain('border-[var(--brand-primary)]');
-    expect(pinContainer?.className).not.toContain('bg-gradient-to-br');
+    expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+    expect(compiled.textContent).not.toContain('123456');
   });
 
   // 20. Đổi route param token A -> B trong cùng component: dọn dữ liệu A, tải B, bỏ qua phản hồi A về muộn
@@ -615,58 +601,49 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       });
     });
 
-    // 24. Copy PIN: resolve -> thông báo thành công KHÔNG chứa giá trị PIN thô
-    it('24. should report success without leaking raw PIN in alert message when copyPin resolves', async () => {
-      const writeTextMock = vi.fn().mockResolvedValue(undefined);
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: writeTextMock },
-        configurable: true,
-        writable: true
-      });
+    // 24. B2C Zero-PIN Invariant: Không tồn tại nút Sao chép PIN hay hàm copyPin trên trang B2C công khai
+    it('24. should expose zero door PIN copy buttons or PIN disclosure on public B2C page even when DTO carries smartLockPin', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn', smartLockPin: '849271', smartLockStatus: 'Active' }));
+      component.fetchBooking('tok-token-bbb');
+      fixture.detectChanges();
 
-      component.booking.set(sampleBookingB);
-      component.copyPin('123456');
-
-      expect(writeTextMock).toHaveBeenCalledWith('123456');
-      await Promise.resolve();
-
-      expect(mockAlertService.success).toHaveBeenCalledWith('Đã sao chép mã PIN mở cửa.');
-      expect(mockAlertService.success).not.toHaveBeenCalledWith(expect.stringContaining('123456'));
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect('copyPin' in component).toBe(false);
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('849271');
+      const pinCopyBtn = Array.from(compiled.querySelectorAll('button')).find(b => b.textContent?.includes('Sao chép PIN'));
+      expect(pinCopyBtn).toBeUndefined();
+      const lookupCopyBtn = Array.from(compiled.querySelectorAll('button')).find(b => b.textContent?.includes('Sao chép mã tra cứu'));
+      expect(lookupCopyBtn).toBeDefined();
     });
 
-    // 25. Copy PIN: reject -> hiển thị cảnh báo không báo thành công giả, không chứa PIN
-    it('25. should show warning toast and not report fake success when copyPin rejects', async () => {
-      const writeTextMock = vi.fn().mockRejectedValue(new Error('Clipboard error'));
-      Object.defineProperty(navigator, 'clipboard', {
-        value: { writeText: writeTextMock },
-        configurable: true,
-        writable: true
-      });
+    // 25. B2C Confirmed Hero: Chỉ hiển thị Mã đặt phòng RES-XXXXXX và hướng dẫn xuất trình CCCD/Hộ chiếu nhận chìa khóa / thẻ phòng tại lễ tân
+    it('25. should render only Confirmation Code and front-desk CCCD/Passport keycard instructions on Confirmed status', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'Confirmed', smartLockPin: '849271', smartLockStatus: 'Active' }));
+      component.fetchBooking('tok-token-bbb');
+      fixture.detectChanges();
 
-      component.booking.set(sampleBookingB);
-      component.copyPin('123456');
-
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(mockAlertService.success).not.toHaveBeenCalled();
-      expect(mockAlertService.toastWarning).toHaveBeenCalledWith('Không thể tự động sao chép mã PIN. Vui lòng chọn và sao chép thủ công.');
-      expect(mockAlertService.toastWarning).not.toHaveBeenCalledWith(expect.stringContaining('123456'));
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('RES-B222');
+      expect(compiled.textContent).toContain(
+        'Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.'
+      );
+      expect(compiled.textContent).not.toContain('849271');
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
     });
 
-    // 26. Copy PIN: clipboard không hỗ trợ -> cảnh báo phù hợp
-    it('26. should show fallback warning when navigator.clipboard is unavailable for copyPin', () => {
-      Object.defineProperty(navigator, 'clipboard', {
-        value: undefined,
-        configurable: true,
-        writable: true
-      });
+    // 26. B2C CheckedIn & CheckedOut: Không bao giờ hiển thị chữ số PIN hoặc trạng thái SmartLock
+    it('26. should never render smartLockPin digits or SmartLock status badges on CheckedIn or CheckedOut', () => {
+      fixture.detectChanges();
+      for (const status of ['CheckedIn', 'CheckedOut'] as const) {
+        component.booking.set({ ...sampleBookingB, status, smartLockPin: '654321', smartLockStatus: 'Active' });
+        fixture.detectChanges();
 
-      component.booking.set(sampleBookingB);
-      component.copyPin('123456');
-
-      expect(mockAlertService.success).not.toHaveBeenCalled();
-      expect(mockAlertService.toastWarning).toHaveBeenCalledWith('Trình duyệt không hỗ trợ tự động sao chép. Vui lòng chọn và sao chép thủ công.');
+        const compiled = fixture.nativeElement as HTMLElement;
+        expect(compiled.textContent).not.toContain('654321');
+        expect(compiled.textContent).not.toContain('Mã Mở Khóa Cửa Điện Tử');
+        expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      }
     });
 
     // 27. Copy Token: resolve -> isCopied true
@@ -707,62 +684,37 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       expect(mockAlertService.toastWarning).not.toHaveBeenCalledWith(expect.stringContaining('tok-token-bbb'));
     });
 
-    // 29a. Copy PIN: hai đơn có cùng mã PIN vẫn không nhận callback của nhau (cả resolve và reject)
-    it('29a. should isolate copyPin callbacks when switching between two bookings that have identical PINs', async () => {
+    // 29a. Copy ConfirmationCode: hai đơn khác nhau không nhận callback sao chép trễ của nhau
+    it('29a. should isolate copyConfirmationCode callbacks when switching between two bookings', async () => {
       let resolveA!: () => void;
       const deferredA = new Promise<void>((resolve) => {
         resolveA = resolve;
       });
-      const writeTextMock = vi.fn().mockImplementation((pin: string) => {
-        return deferredA;
-      });
+      const writeTextMock = vi.fn().mockImplementation(() => deferredA);
       Object.defineProperty(navigator, 'clipboard', {
         value: { writeText: writeTextMock },
         configurable: true,
         writable: true
       });
 
-      const bookingA = { ...sampleBookingB, lookupToken: 'tok-token-aaa', smartLockPin: '123456' };
-      const bookingB = { ...sampleBookingB, lookupToken: 'tok-token-bbb', smartLockPin: '123456' };
+      const bookingA = { ...sampleBookingB, lookupToken: 'tok-token-aaa', confirmationCode: 'RES-A111' };
+      const bookingB = { ...sampleBookingB, lookupToken: 'tok-token-bbb', confirmationCode: 'RES-B222' };
 
-      // 1. Đang ở đơn A (PIN 123456), bấm copy PIN
       component.booking.set(bookingA);
-      component.copyPin('123456');
+      component.copyConfirmationCode('RES-A111');
 
-      // 2. Chuyển sang đơn B (CŨNG CÓ PIN 123456 NHƯNG KHÁC NGỮ CẢNH ĐƠN)
       component.fetchBooking('tok-token-bbb');
       component.booking.set(bookingB);
 
-      // 3. Promise A resolve muộn -> Không được phát thông báo thành công cho đơn B
       resolveA();
       await deferredA;
 
-      expect(mockAlertService.success).not.toHaveBeenCalled();
-      expect(mockAlertService.toastWarning).not.toHaveBeenCalled();
-
-      // 4. Kiểm tra trường hợp Promise A reject muộn
-      let rejectLate!: (err: any) => void;
-      const deferredLate = new Promise<void>((_, rej) => {
-        rejectLate = rej;
-      });
-      writeTextMock.mockReturnValue(deferredLate);
-
-      component.booking.set(bookingA);
-      component.copyPin('123456');
-
-      component.fetchBooking('tok-token-bbb');
-      component.booking.set(bookingB);
-
-      rejectLate(new Error('late clipboard error'));
-      await Promise.resolve();
-      await Promise.resolve();
-
-      expect(mockAlertService.toastWarning).not.toHaveBeenCalled();
+      expect(component.isCodeCopied()).toBe(false);
       expect(mockAlertService.success).not.toHaveBeenCalled();
     });
 
-    // 29b. Copy PIN: resetToSearch vô hiệu hóa callback đang chờ
-    it('29b. should discard in-flight copyPin callback when resetToSearch is called', async () => {
+    // 29b. Copy ConfirmationCode: resetToSearch vô hiệu hóa callback đang chờ
+    it('29b. should discard in-flight copyConfirmationCode callback when resetToSearch is called', async () => {
       let resolvePromise!: () => void;
       const deferred = new Promise<void>((resolve) => {
         resolvePromise = resolve;
@@ -775,21 +727,20 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       });
 
       component.booking.set(sampleBookingB);
-      component.copyPin('123456');
+      component.copyConfirmationCode('RES-B222');
 
-      // Reset tra cứu
       component.resetToSearch();
       expect(component.booking()).toBeNull();
 
       resolvePromise();
       await deferred;
 
+      expect(component.isCodeCopied()).toBe(false);
       expect(mockAlertService.success).not.toHaveBeenCalled();
-      expect(mockAlertService.toastWarning).not.toHaveBeenCalled();
     });
 
-    // 29c. Copy PIN: hủy component trước khi Promise hoàn tất
-    it('29c. should not show toast or update state if destroyed before copyPin finishes', async () => {
+    // 29c. Copy ConfirmationCode: hủy component trước khi Promise hoàn tất
+    it('29c. should not show toast or update state if destroyed before copyConfirmationCode finishes', async () => {
       let resolvePromise!: () => void;
       const deferred = new Promise<void>((resolve) => {
         resolvePromise = resolve;
@@ -802,15 +753,15 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       });
 
       component.booking.set(sampleBookingB);
-      component.copyPin('123456');
+      component.copyConfirmationCode('RES-B222');
 
       component.ngOnDestroy();
 
       resolvePromise();
       await deferred;
 
+      expect(component.isCodeCopied()).toBe(false);
       expect(mockAlertService.success).not.toHaveBeenCalled();
-      expect(mockAlertService.toastWarning).not.toHaveBeenCalled();
     });
 
     // 29d. Copy Token: bỏ qua phản hồi trễ nếu booking đã đổi (cả resolve và reject)
@@ -1053,18 +1004,16 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       dynamicFixture.destroy();
     });
 
-    // 34. In phiếu xác nhận: Ẩn Smart Lock PIN trên bản in (print:hidden)
-    it('34. should have print:hidden on Smart Lock PIN container to prevent PIN leakage on paper', () => {
-      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn' }));
+    // 34. In phiếu xác nhận: Tuyệt đối không render smart-lock-pin-card hoặc mã PIN trên màn hình và bản in
+    it('34. should never render smart-lock-pin-card or raw PIN digits on screen or print sheet when CheckedIn', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn', smartLockPin: '123456', smartLockStatus: 'Active' }));
       component.fetchBooking('tok-token-bbb');
       fixture.detectChanges();
 
       const compiled = fixture.nativeElement as HTMLElement;
-      const pinContainer = compiled.querySelector('[data-testid="smart-lock-pin-card"]');
-      expect(pinContainer).not.toBeNull();
-      expect(pinContainer?.classList.contains('print:hidden')).toBe(true);
-      expect(pinContainer?.className).toContain('bg-[var(--surface-card)]');
-      expect(pinContainer?.className).toContain('text-[var(--text-primary)]');
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('123456');
+      expect(compiled.querySelector('.print-sheet')?.textContent).not.toContain('123456');
     });
 
     // 35. In phiếu xác nhận: Gọi window.print và phân biệt nhãn in theo trạng thái
@@ -1251,7 +1200,7 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
 
       const compiled = fixture.nativeElement as HTMLElement;
       expect(compiled.textContent).toContain('Đặt phòng đã được xác nhận');
-      expect(compiled.textContent).toContain('Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân tại quầy lễ tân để làm thủ tục nhận phòng.');
+      expect(compiled.textContent).toContain('Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.');
       expect(compiled.textContent).toContain('MÃ ĐẶT PHÒNG');
       expect(compiled.textContent).toContain(sampleBookingB.confirmationCode);
       expect(compiled.textContent).toContain('Vui lòng cung cấp mã này tại quầy lễ tân');
@@ -1389,21 +1338,33 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       expect(compiled.querySelector('section[aria-label="Tiến trình đặt phòng"]')).toBeNull();
     });
 
-    // 54. G0-03: Smart Lock PIN displays on Confirmed when Active and stays hidden when status is CheckedOut or inactive
-    it('54. should display Smart Lock PIN on Confirmed when active and hide on CheckedOut or inactive status', () => {
-      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingB));
+    // 54. Bảo mật B2C: Luôn ẩn hoàn toàn Smart Lock PIN ở mọi trạng thái kể cả khi DTO chứa smartLockPin Active
+    it('54. should never display Smart Lock PIN on B2C status page across Confirmed, CheckedIn, and CheckedOut even if DTO carries active PIN', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'Confirmed', smartLockPin: '123456', smartLockStatus: 'Active' }));
       component.fetchBooking('tok-confirmed');
       fixture.detectChanges();
 
       let compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.textContent).toContain('123456');
-      expect(compiled.textContent).toContain('Sao chép PIN');
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('123456');
+      expect(compiled.textContent).not.toContain('Sao chép PIN');
+      expect(compiled.textContent).toContain('RES-B222');
 
-      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut' }));
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedIn', smartLockPin: '123456', smartLockStatus: 'Active' }));
+      component.fetchBooking('tok-checkedin-pin');
+      fixture.detectChanges();
+
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('123456');
+      expect(compiled.textContent).not.toContain('Sao chép PIN');
+
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut', smartLockPin: '123456', smartLockStatus: 'Expired' }));
       component.fetchBooking('tok-checkedout');
       fixture.detectChanges();
 
       compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="smart-lock-pin-card"]')).toBeNull();
       expect(compiled.textContent).not.toContain('123456');
       expect(compiled.textContent).not.toContain('Sao chép PIN');
     });

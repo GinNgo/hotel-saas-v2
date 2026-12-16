@@ -90,6 +90,8 @@ export interface ReservationDto {
   currency: string;
   status: ReservationStatus;
   confirmationCode: string;
+  hasSmartLock?: boolean;
+  smartLockDeviceCode?: string | null;
   smartLockPin?: string | null;
   smartLockStatus?: string | null;
   notes?: string;

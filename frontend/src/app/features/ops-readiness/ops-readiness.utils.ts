@@ -424,7 +424,7 @@ export function simulateLoadTestRun(
     securityChecksPassedPercent: 100.0,
     slaPassed: true,
     highlights: [
-      `Đúng 1/1 giao dịch gốc trả về RspCode="00" (Confirm Success) và kích hoạt SmartLock PIN 6 số`,
+      `Đúng 1/1 giao dịch gốc trả về RspCode="00" (Confirm Success) — xác nhận đặt phòng (mã khóa phòng chỉ cấp tại quầy lễ tân khi Check-in)`,
       `100% gói tin IPN trùng lặp đồng thời trả về RspCode="02" (Order already confirmed) — 0 bản ghi Payment trùng`,
       `100% gói tin bị sửa số tiền (Tampered vnp_Amount) bị từ chối với RspCode="97" (Invalid Checksum)`
     ]
