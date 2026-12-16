@@ -668,8 +668,6 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
         var depositRequired = snapshot.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
         var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
         var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
-        bool isPinPermitted = (reservation.Status == ReservationStatus.Confirmed || reservation.Status == ReservationStatus.CheckedIn) &&
-                              string.Equals(reservation.SmartLockStatus, "Active", StringComparison.OrdinalIgnoreCase);
 
         return new GuestBookingDetailDto
         {
@@ -701,7 +699,7 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             HoldExtensionCount = snapshot.HoldExtensionCount,
             HoldExtendedAtUtc = snapshot.HoldExtendedAtUtc,
             CanExtendHold = !isSettled && snapshot.IsOnlineHold && snapshot.HoldExtensionCount < 1 && effectiveSecondsRemaining.HasValue && effectiveSecondsRemaining.Value > 0 && effectiveSecondsRemaining.Value <= 180,
-            SmartLockPin = isPinPermitted ? reservation.SmartLockPin : null,
+            SmartLockPin = null,
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             IsPhoneVerified = snapshot.IsPhoneVerified,

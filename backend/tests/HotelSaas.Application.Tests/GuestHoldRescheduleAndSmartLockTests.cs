@@ -17,6 +17,7 @@ using HotelSaas.Application.Reservations.Commands.RegenerateSmartLockPin;
 using HotelSaas.Application.Reservations.Commands.RevokeSmartLockPin;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks;
 using HotelSaas.Domain.Common;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -355,6 +356,8 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         public List<Promotion> PromotionList { get; } = new();
         public List<GuestLoyaltyMembership> MembershipList { get; } = new();
         public List<LoyaltyPointTransaction> PointTransactionList { get; } = new();
+        public List<SmartLockDevice> SmartLockDeviceList { get; } = new();
+        public List<SmartLockAccessLog> SmartLockAccessLogList { get; } = new();
 
         public StubApplicationDbContext(ICurrentTenantService tenantService)
         {
@@ -371,6 +374,8 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
             Promotions = new StubAsyncDbSet<Promotion>(PromotionList, tenantService);
             GuestLoyaltyMemberships = new StubAsyncDbSet<GuestLoyaltyMembership>(MembershipList, tenantService);
             LoyaltyPointTransactions = new StubAsyncDbSet<LoyaltyPointTransaction>(PointTransactionList, tenantService);
+            SmartLockDevices = new StubAsyncDbSet<SmartLockDevice>(SmartLockDeviceList, tenantService);
+            SmartLockAccessLogs = new StubAsyncDbSet<SmartLockAccessLog>(SmartLockAccessLogList, tenantService);
         }
 
         public DbSet<User> Users { get; }
@@ -402,6 +407,8 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         public DbSet<GuestReview> GuestReviews => throw new NotImplementedException();
         public DbSet<AiUsageLog> AiUsageLogs => throw new NotImplementedException();
         public DbSet<Promotion> Promotions { get; }
+        public DbSet<SmartLockDevice> SmartLockDevices { get; }
+        public DbSet<SmartLockAccessLog> SmartLockAccessLogs { get; }
 
         public Task<IDbContextTransaction> BeginTransactionAsync(CancellationToken cancellationToken = default)
             => Task.FromResult<IDbContextTransaction>(new NoopTransaction());
@@ -788,7 +795,7 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         Assert.Equal(newCheckIn, result.CheckInDate);
         Assert.Equal(newCheckOut, result.CheckOutDate);
         Assert.Equal("tok-reschedule-valid-01", result.LookupToken);
-        Assert.Equal("654321", result.SmartLockPin);
+        Assert.Null(result.SmartLockPin);
 
         var updatedSnap = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
         Assert.NotNull(updatedSnap);
@@ -995,6 +1002,21 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         var (tenantSvc, propSvc, userCtx, ctx, property, _, room) = CreateSeededFixture();
         var membershipLookup = new StubMembershipLookupService(property.Id);
 
+        var device = new SmartLockDevice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            RoomId = room.Id,
+            Room = room,
+            DeviceCode = "MOCK-STG-104",
+            DeviceName = "Room 104 SmartLock",
+            Provider = SmartLockProvider.MockVirtual,
+            IsOnline = true,
+            BatteryPercent = 92
+        };
+        ctx.SmartLockDeviceList.Add(device);
+
         var reservation = new Reservation
         {
             Id = Guid.NewGuid(),
@@ -1002,9 +1024,9 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
             PropertyId = property.Id,
             RoomId = room.Id,
             Room = room,
-            Status = ReservationStatus.Confirmed,
+            Status = ReservationStatus.CheckedIn,
             SmartLockPin = "111222",
-            SmartLockStatus = "Revoked",
+            SmartLockStatus = "Active",
             ConfirmationCode = "RES-SL01"
         };
         ctx.ReservationList.Add(reservation);
@@ -1014,11 +1036,19 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
             new RegenerateSmartLockPinCommand(reservation.Id, property.Id, "Khách báo quên mã PIN"),
             CancellationToken.None);
 
+        Assert.True(result.HasSmartLock);
+        Assert.Equal("MOCK-STG-104", result.SmartLockDeviceCode);
         Assert.Equal("Active", result.SmartLockStatus);
         Assert.NotNull(result.SmartLockPin);
         Assert.Matches(@"^\d{6}$", result.SmartLockPin!);
         Assert.NotEqual("111222", result.SmartLockPin);
         Assert.NotNull(reservation.SmartLockActivatedAtUtc);
+
+        var accessLog = Assert.Single(ctx.SmartLockAccessLogList);
+        Assert.Equal(SmartLockAccessAction.Regenerated, accessLog.Action);
+        Assert.Equal(device.Id, accessLog.SmartLockDeviceId);
+        Assert.Equal(SmartLockPinMasker.MaskPin(result.SmartLockPin), accessLog.MaskedPin);
+        Assert.False(SmartLockPinMasker.ContainsPlaintextPin(accessLog.MaskedPin, result.SmartLockPin));
 
         var audit = Assert.Single(ctx.AuditLogList);
         Assert.Equal("RegenerateSmartLockPin", audit.Action);
@@ -1032,6 +1062,21 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         var (tenantSvc, propSvc, userCtx, ctx, property, _, room) = CreateSeededFixture();
         var membershipLookup = new StubMembershipLookupService(property.Id);
         var activatedAt = DateTime.UtcNow.AddHours(-2);
+
+        var device = new SmartLockDevice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            RoomId = room.Id,
+            Room = room,
+            DeviceCode = "MOCK-STG-104",
+            DeviceName = "Room 104 SmartLock",
+            Provider = SmartLockProvider.MockVirtual,
+            IsOnline = true,
+            BatteryPercent = 90
+        };
+        ctx.SmartLockDeviceList.Add(device);
 
         var reservation = new Reservation
         {
@@ -1053,8 +1098,17 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
             new RevokeSmartLockPinCommand(reservation.Id, property.Id, "Khách làm mất thẻ từ"),
             CancellationToken.None);
 
+        Assert.True(result.HasSmartLock);
+        Assert.Equal("MOCK-STG-104", result.SmartLockDeviceCode);
         Assert.Equal("Revoked", result.SmartLockStatus);
+        Assert.Null(result.SmartLockPin);
+        Assert.Null(reservation.SmartLockPin);
         Assert.Equal(activatedAt, reservation.SmartLockActivatedAtUtc);
+
+        var accessLog = Assert.Single(ctx.SmartLockAccessLogList);
+        Assert.Equal(SmartLockAccessAction.Revoked, accessLog.Action);
+        Assert.Equal(device.Id, accessLog.SmartLockDeviceId);
+        Assert.Equal("****21", accessLog.MaskedPin);
 
         var audit = Assert.Single(ctx.AuditLogList);
         Assert.Equal("RevokeSmartLockPin", audit.Action);
@@ -1082,7 +1136,25 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
             Status = ReservationStatus.PendingPayment,
             ConfirmationCode = "RES-SL03"
         };
-        ctx.ReservationList.Add(pendingRes);
+        var confirmedRes = new Reservation
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            RoomId = room.Id,
+            Status = ReservationStatus.Confirmed,
+            ConfirmationCode = "RES-SL04"
+        };
+        var checkedInNoDeviceRes = new Reservation
+        {
+            Id = Guid.NewGuid(),
+            TenantId = property.TenantId,
+            PropertyId = property.Id,
+            RoomId = room.Id,
+            Status = ReservationStatus.CheckedIn,
+            ConfirmationCode = "RES-SL05"
+        };
+        ctx.ReservationList.AddRange(new[] { pendingRes, confirmedRes, checkedInNoDeviceRes });
 
         var regenHandler = new RegenerateSmartLockPinCommandHandler(ctx, tenantSvc, propSvc, userCtx);
         var revokeHandler = new RevokeSmartLockPinCommandHandler(ctx, tenantSvc, propSvc, userCtx);
@@ -1099,6 +1171,24 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         var revokeStatusEx = await Assert.ThrowsAsync<ConflictException>(() =>
             revokeHandler.Handle(new RevokeSmartLockPinCommand(pendingRes.Id, property.Id), CancellationToken.None));
         Assert.Equal("ERR_INVALID_STATUS_TRANSITION", revokeStatusEx.ErrorCode);
+
+        // Confirmed reservation (pre-check-in) ALSO cannot regenerate or revoke
+        var regenConfirmedEx = await Assert.ThrowsAsync<ConflictException>(() =>
+            regenHandler.Handle(new RegenerateSmartLockPinCommand(confirmedRes.Id, property.Id), CancellationToken.None));
+        Assert.Equal("ERR_INVALID_STATUS_TRANSITION", regenConfirmedEx.ErrorCode);
+
+        var revokeConfirmedEx = await Assert.ThrowsAsync<ConflictException>(() =>
+            revokeHandler.Handle(new RevokeSmartLockPinCommand(confirmedRes.Id, property.Id), CancellationToken.None));
+        Assert.Equal("ERR_INVALID_STATUS_TRANSITION", revokeConfirmedEx.ErrorCode);
+
+        // CheckedIn reservation on a room WITHOUT SmartLockDevice throws ERR_SMART_LOCK_DEVICE_NOT_CONFIGURED
+        var regenNoDeviceEx = await Assert.ThrowsAsync<ConflictException>(() =>
+            regenHandler.Handle(new RegenerateSmartLockPinCommand(checkedInNoDeviceRes.Id, property.Id), CancellationToken.None));
+        Assert.Equal("ERR_SMART_LOCK_DEVICE_NOT_CONFIGURED", regenNoDeviceEx.ErrorCode);
+
+        var revokeNoDeviceEx = await Assert.ThrowsAsync<ConflictException>(() =>
+            revokeHandler.Handle(new RevokeSmartLockPinCommand(checkedInNoDeviceRes.Id, property.Id), CancellationToken.None));
+        Assert.Equal("ERR_SMART_LOCK_DEVICE_NOT_CONFIGURED", revokeNoDeviceEx.ErrorCode);
     }
 
     [Fact]
