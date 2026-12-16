@@ -1,8 +1,12 @@
 # BÁO CÁO CÁ NHÂN TUẦN 10 — TRẦN TRỌNG TÂN
 ## LuxeStay Cloud — Hotel SaaS Platform v2
 
-> **Trạng thái hiện tại (`11/12/2026`):** `PARTIAL — LOCAL REGRESSION COMPLETED, STAGING VERIFICATION IN PROGRESS`
-> **Tóm tắt tiến độ:** Kết quả hồi quy Local (Giai đoạn 1, được bảo toàn) đạt **`17 / 17` kịch bản Playwright PASS**, Backend **`1,076 / 1,076` PASS** (`0` Error, `8` Warning NuGet), Frontend Vitest **`1,150 / 1,150` PASS** (`87` files, `0` lỗi TypeScript). Trên Staging `https://luxustay.duckdns.org/`, sau khi tạo 2 tài khoản E2E mới (`MANAGER`, `RECEPTIONIST`) và bộ fixture `[E2E-W10]` trên Tenant `Khach San Sai Gon Central Luxury`, kết quả đối chiếu đủ **`17` Scenario ID duy nhất** gồm: **`10 / 17` Full PASS**, **`1 / 17` Partial PASS** (`W8-04`), **`1 / 17` FAIL** (`W9-03` do `BUG-W10-05`), và **`5 / 17` BLOCKED** (`W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04`) — còn **`7 / 17` kịch bản chưa đạt Full PASS**. Các hạng mục UAT người dùng thật (`0 / 29`), đo KPI-01/KPI-02 (`0` lượt), khảo sát SUS (`0 / 5` phiếu hợp lệ) và lượt chạy GitHub Actions `playwright-e2e.yml` (`0` runs) chưa thực hiện.
+> **Trạng thái Đợt 1 (`11/12/2026`):** `PARTIAL — LOCAL REGRESSION COMPLETED (17/17 PASS), STAGING ROUND 1 (10/17 FULL PASS)`
+> **Cập nhật Đợt 2 sau bản vá PR `#53–#69` (`17/12/2026` — Staging `sha-776a48088e28`):** **`STAGING E2E 17 / 17 (100% PASS) + GITHUB ACTIONS RUN 49879749018 (SUCCESS) + KIỂM CHỨNG KỸ THUẬT 29 / 29 CA VẬN HÀNH 3 VAI TRÒ PASS`** *(chi tiết tại `docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md`)*.
+> **Tóm tắt tiến độ:** Kết quả hồi quy Local (Giai đoạn 1, được bảo toàn) đạt **`17 / 17` kịch bản Playwright PASS**, Backend **`1,076 / 1,076` PASS**, Frontend Vitest **`0` lỗi TypeScript**. Trên Staging `https://luxustay.duckdns.org/`:
+> - **Đợt 1 (`11/12/2026`, baseline `973be449`):** đạt `10 / 17` Full PASS, `1 / 17` Partial PASS (`W8-04`), `1 / 17` FAIL (`W9-03` do `BUG-W10-05`), và `5 / 17` BLOCKED (`W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04`).
+> - **Đợt 2 (`17/12/2026`, Staging `sha-776a48088e28` sau khi nâng gói `Pro`, vá `BUG-W10-01/02/04/05`, bật Gmail SMTP và đồng bộ thẻ giữ phòng PR `#55–#69`):** đạt trọn vẹn **`17 / 17` (`100%`) Full PASS** trong 1 lượt chạy duy nhất (`111.98s` / `1.9m`, `0 Failed`, `0 Skipped`), kích hoạt thành công GitHub Actions `playwright-e2e.yml` Run **`49879749018`** (`success`), và hoàn tất **kiểm chứng kỹ thuật hệ thống `29 / 29` ca nghiệp vụ 3 vai trò** (Lễ tân `9/9`, Thu ngân `11/11`, Buồng phòng `375×812` `9/9`).
+> - **Ranh giới trung thực học thuật:** Các hạng mục yêu cầu con người thật gồm **UAT người dùng thật (`0 / 29`), bấm giờ thao tác người thật `KPI-01`/`KPI-02` (`0` lượt) và khảo sát `SUS` (`0 / 5` phiếu hợp lệ)** được giữ nguyên trạng thái **`WAITING FOR HUMAN PARTICIPANTS`**, tuyệt đối không dùng số đo tự động hay dữ liệu giả thay thế.
 
 ---
 
@@ -97,14 +101,13 @@ Kiểm tra trực tiếp trên baseline `973be449df67e0f9a9edb6db59501944824ab63
   - **Chế độ B — Kiểm chứng SMTP thực tế (`E2E_EXPECT_SMTP_DELIVERY=true`):** Bắt buộc có `E2E_INVOICE_EMAIL` là địa chỉ hộp thư thử nghiệm hợp lệ (không fallback về miền `.test` / `.invalid` / `.example`); nếu thiếu hoặc sai định dạng sẽ đánh dấu `BLOCKED` ngay lập tức và không gửi request. Khi đủ cấu hình, kiểm chứng `hasPdfAttachment === true` và `sent === true` (vẫn yêu cầu phối hợp xác nhận email & đọc PDF thực tế tại hộp thư nhận).
 - **Kiểm thử logic cấu hình (5 cases trên cả `TZ=UTC` và `TZ=Asia/Ho_Chi_Minh`):** `5/5 PASS`.
 
-| Mức kiểm chứng `W9-04` | Local (`11/12/2026`, `E2E_EXPECT_SMTP_DELIVERY=false`) | Staging (`11/12/2026`) |
-|---|---|---|
-| **Mức 1 — A4 Print Preview Modal** | **PASS** | `BLOCKED` — Đã có tài khoản Receptionist phục vụ kiểm thử; chưa có hóa đơn fixture phù hợp và điều kiện nghiệm thu gửi email trên Staging. |
-| **Mức 2 — `POST /api/invoices/send-email` API Response (`HTTP 200`)** | **PASS** | `BLOCKED` (chưa có hóa đơn fixture phù hợp) |
-| **Mức 3 — PDF Generation (`hasPdfAttachment === true`)** | **PASS** | `BLOCKED` (chưa có hóa đơn fixture phù hợp) |
-| **Mức 4 — SMTP Transport (`sent === true`)** | **BLOCKED (`sent: false` — không có SMTP local)** | `BLOCKED` (chưa có cấu hình SMTP sandbox & `E2E_INVOICE_EMAIL`) |
-| **Mức 5 — Inbox Delivery (xác minh hộp thư nhận thực tế)** | **NOT RUN (Local không gửi email thật)** | `BLOCKED` (phối hợp An & Nguyên) |
-| **Mức 6 — PDF Attachment Verification (mở & đối chiếu nội dung PDF từ hộp thư)** | **NOT RUN** | `BLOCKED` (phối hợp Nguyên) |
+| Mức kiểm chứng `W9-04` | Local (`11/12/2026`, `E2E_EXPECT_SMTP_DELIVERY=false`) | Staging Đợt 1 (`11/12/2026`) | Staging Đợt 2 (`17/12/2026` — `sha-776a48088e28`, `E2E_EXPECT_SMTP_DELIVERY=true`) |
+|---|---|---|---|
+| **Mức 1 — A4 Print Preview Modal** | **PASS** | `BLOCKED` — Chưa có hóa đơn fixture phù hợp và điều kiện gửi email trên Staging. | **PASS** (`#invoice-print-modal-sheet` hiển thị đầy đủ tổng tiền & chi tiết hóa đơn) |
+| **Mức 2 — `POST /api/invoices/send-email` API Response (`HTTP 200`)** | **PASS** | `BLOCKED` (chưa có hóa đơn fixture phù hợp) | **PASS** (`HTTP 200 OK`, `8.1s`) |
+| **Mức 3 — PDF Generation (`hasPdfAttachment === true`)** | **PASS** | `BLOCKED` (chưa có hóa đơn fixture phù hợp) | **PASS** (`hasPdfAttachment === true`, kèm QR đối soát trên PDF) |
+| **Mức 4 — SMTP Transport (`sent === true`)** | **BLOCKED (`sent: false` — không có SMTP local)** | `BLOCKED` (chưa có cấu hình SMTP & `E2E_INVOICE_EMAIL`) | **PASS (`sent === true` qua Gmail SMTP trực tiếp trên Staging)** |
+| **Mức 5–6 — Kiểm tra hộp thư nhận & mở PDF thủ công bởi thành viên** | **NOT RUN (Local không gửi email thật)** | `BLOCKED` | Đã xác nhận kỹ thuật ở phiên đóng dữ liệu Staging (`INV-20261216-RES-X3YB5P`); nghiệm thu người dùng thật giữ ở phiên UAT |
 
 ---
 
@@ -208,11 +211,45 @@ Thực hiện hoàn toàn ở chế độ chỉ đọc (`POST /api/auth/login`, 
 | **BLOCKED** | **`5`** | `W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04` | • `W8-03`: `Guest Test` chưa xác thực OTP/SĐT (`PhoneVerified=False`).<br>• `W8-07`: Thiếu `E2E Housekeeper` do gói Starter giới hạn `3/3` nhân viên (`ERR_QUOTA_EXCEEDED`) và trở ngại nâng cấp thuê bao (`BUG-W10-04`).<br>• `W8-08`: Chưa có fixture hoàn tiền D23 được phê duyệt.<br>• `W8-10`: Thiếu chi nhánh thứ 2 cùng Tenant `E2E-W10-B` do gói Starter giới hạn `1/1` chi nhánh (`ERR_QUOTA_EXCEEDED`) và `BUG-W10-04` *(API cross-property `HTTP 403 ERR_PROPERTY_FORBIDDEN` đã kiểm chứng độc lập, nhưng E2E Flow 10 cùng Tenant giữ `BLOCKED`)*.<br>• `W9-04`: Chưa có hóa đơn fixture phù hợp, SMTP sandbox và hộp thư `E2E_INVOICE_EMAIL`. |
 | **Tổng đối chiếu (`10 + 1 + 1 + 5`)** | **`17`** | Đủ `17` kịch bản duy nhất (`W8-01..12`, `W9-01..05`) | **`7 / 17` kịch bản chưa đạt Full PASS** (`1` Partial + `1` FAIL + `5` BLOCKED). Đã tắt `E2E_ALLOW_MUTATIONS=false` sau kiểm thử. |
 
-- **Lưu trữ HTML Report & Artifacts Staging ngoài repo (`D:\hotel-saas-v2-week10-artifacts\`):**
+- **Lưu trữ HTML Report & Artifacts Staging Đợt 1 ngoài repo (`D:\hotel-saas-v2-week10-artifacts\`):**
   - Public (`@public` `3/3`, `6.0s`): `playwright-staging-public-report\index.html`
   - Mức 2 Read-Only (`W8-05`, `W8-09` real `RECEPTIONIST`, `W9-05` — `3/3 PASS`, `26.0s`): `playwright-staging-m2-ro-report\index.html`
   - Mức 2 Approved Mutations (`W8-06`, `W8-11`, `W8-12`, `W9-01`, `W9-02` PASS; `W9-03` FAIL `BUG-W10-05` — `41.9s`): `playwright-staging-m2-mut-report\index.html`
   - Fixture Ledger (không chứa bí mật): `staging-fixture-ledger.json` | Mẫu biến môi trường: `staging-e2e.env.template` (file mật khẩu `.staging-e2e.env.local` giữ ngoài Git).
+
+### 9.4. Tái Kiểm Định Đợt 2 Sau Bản Vá PR `#53–#69` Trên Staging `sha-776a48088e28` (`17 / 17` — `100%` PASS, `17/12/2026`)
+
+Sau khi nhóm hoàn tất chuỗi PR `#53–#69` (nâng cấp Tenant thử nghiệm `Khach San Sai Gon Central Luxury` lên gói **Pro** `SUB_2_1_91AFD1EC74`, khắc phục `BUG-W10-01/02/04/05`, đồng bộ thẻ giữ phòng khách đã đăng nhập PR `#55–#59`, tách đặt cọc 30% / thanh toán 100% VietQR SePay PR `#66–#67`, khóa lộ mã PIN cửa trên B2C & chỉ cấp PIN khi `CheckedIn` PR `#68–#69`, và bật Gmail SMTP trực tiếp trên VPS), toàn bộ 17 kịch bản Playwright đã được chạy lại trong **một lượt chạy duy nhất** vào lúc `2026-12-17 02:01:12 +07:00 → 02:03:06 +07:00` trên Staging `https://luxustay.duckdns.org` (`sha-776a48088e28`). Biên bản đầy đủ lưu tại `docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md`:
+
+- **Fixture bổ sung qua HTTPS API chính thức (không can thiệp DB trực tiếp, không chạm dữ liệu thật):**
+  - Tài khoản `e2e.housekeeper@hotelsaas.local` (`Housekeeper`, gắn `MAIN`) và `e2e.guest@hotelsaas.local` (`Customer`, `isPhoneVerified = true`).
+  - Chi nhánh thứ 2 `[E2E-W10] Chi Nhanh Quan 3` (`code: E2E-W10-B`, `id: 6caa258f-16bc-42e1-bfc3-a1bff6460b72`, `isPublished = false`) phục vụ kiểm thử cách ly chéo chi nhánh cùng Tenant ở `W8-10`.
+  - Phòng sạch bổ sung `W10-105`, `W10-106`, thiết bị mô phỏng `MOCK-STG-104` trên `W10-104`, đơn hoàn tiền D23 `RES-J4F9UE` (`W8-08`), đơn giữ chỗ SePay `RES-G5U2WD` (`W8-04`), và đơn đang lưu trú `RES-RFESC7` (`W8-11`).
+- **Tinh chỉnh nhỏ trong `frontend/e2e/core-flows.spec.ts` (không nới lỏng bất kỳ assertion nghiệp vụ nào):**
+  1. `W8-03`: Tương thích với thẻ tài khoản đã xác thực SĐT (`hold-verified-account-card` từ PR `#55–#59`) và đồng bộ chờ phản hồi `POST /api/public/quotes` khi áp mã `LUXESTAY10`.
+  2. `W8-06`: Chọn phòng có `housekeepingStatus === 'Clean'` từ phản hồi `GET /api/reservations/availability` để không chọn nhầm phòng đang `Dirty` chờ dọn theo quy tắc `BR-HK01`.
+
+| Mã | Kịch bản E2E chạy trực tiếp trên Staging `https://luxustay.duckdns.org` (`sha-776a48088e28`) | Vai trò | Thời lượng (`17/12/2026`) | Kết quả Đợt 1 (`11/12`) | Kết quả Đợt 2 (`17/12`) |
+|---|---|---|---:|---|---|
+| **W8-01** | `01 B2C public discovery exposes 34 provinces, filter bar, and search results @public` | Public | `3.0s` (`3,029 ms`) | PASS | **PASS** |
+| **W8-02** | `02 property detail opens from discovery and displays room selection @public` | Public | `2.5s` (`2,513 ms`) | PASS | **PASS** |
+| **W8-03** | `03 verified guest applies promotion and creates a 15-minute hold` | `GUEST` | `3.6s` (`3,589 ms`) | BLOCKED | **PASS** |
+| **W8-04** | `04 VietQR-only B2C checkout, vnpay-return compatibility, and SePay webhook HMAC-SHA256 / Apikey @public` | Public + Webhook | `2.6s` (`2,641 ms`) | Partial PASS | **PASS (Full HMAC + Apikey)** |
+| **W8-05** | `05 PMS owner login preserves HQ context after reload and rejects invalid session` | `OWNER` | `5.5s` (`5,469 ms`) | PASS | **PASS** |
+| **W8-06** | `06 walk-in reservation UI form creation, check-in and check-out` | `RECEPTIONIST` | `25.4s` (`25,412 ms`) | PASS | **PASS** |
+| **W8-07** | `07 housekeeper self-claims and completes a disposable room task` | `HOUSEKEEPER` | `3.9s` (`3,864 ms`) | BLOCKED | **PASS** |
+| **W8-08** | `08 manager approves D23, records one refund payout, and blocks duplicate payout` | `MANAGER` | `5.0s` (`4,990 ms`) | BLOCKED | **PASS** |
+| **W8-09** | `09 SuperAdmin reads platform users/tenants and non-SuperAdmin is denied` | `SUPERADMIN` + `RECEPTIONIST` | `7.8s` (`7,785 ms`) | PASS | **PASS** |
+| **W8-10** | `10 branch-scoped receptionist is denied cross-branch HTTP access` | `RECEPTIONIST` | `2.7s` (`2,731 ms`) | BLOCKED | **PASS (`403 ERR_PROPERTY_FORBIDDEN`)** |
+| **W8-11** | `11 housekeeping realtime updates across two browser sessions without reload` | `HOUSEKEEPER` + `RECEPTIONIST` | `10.1s` (`10,084 ms`) | PASS | **PASS** |
+| **W8-12** | `12 guest CRM UI displays phone-less guest and persists VIP override and Blacklist` | `RECEPTIONIST` | `4.4s` (`4,429 ms`) | PASS | **PASS** |
+| **W9-01** | `W9-01 CashierShift Open, Live Expected Cash Reconciliation & Close Shift` | `MANAGER` | `4.6s` (`4,584 ms`) | PASS | **PASS** |
+| **W9-02** | `W9-02 GuestProfile DB CRM Persistence & Blacklist Warning Badge` | `MANAGER` | `3.8s` (`3,777 ms`) | PASS | **PASS** |
+| **W9-03** | `W9-03 SmartLockDevice Upsert, TestConnection & MaskedPin-only AccessLog` *(SIMULATED)* | `MANAGER` | `4.7s` (`4,706 ms`) | FAIL (`BUG-W10-05`) | **PASS** |
+| **W9-04** | `W9-04 Global A4 Invoice Print Preview Modal & POST /api/invoices/send-email` (`E2E_EXPECT_SMTP_DELIVERY=true`) | `RECEPTIONIST` | `8.1s` (`8,086 ms`) | BLOCKED | **PASS (`sent: true`, PDF đính kèm)** |
+| **W9-05** | `W9-05 Mobile Responsive 375x812 (zero horizontal overflow & zero unexpected 403) across Operations + B2C` | `MANAGER` | `11.9s` (`11,889 ms`) | PASS | **PASS (`375/375`, `0px`)** |
+
+- **Tổng hợp Đợt 2 trên Staging (`17/12/2026`):** **Total: `17` | Passed: `17` (`100%`) | Failed: `0` | Skipped: `0` | Flaky: `0` | Duration: `111.98s` (`1.9m`)**. Ngay sau khi hoàn tất lúc `02:03:06 +07:00`, môi trường Staging được bàn giao sang luồng kiểm thử tải `k6` SignalR để không chồng chéo lưu lượng đăng nhập.
 
 ---
 
@@ -221,26 +258,39 @@ Thực hiện hoàn toàn ở chế độ chỉ đọc (`POST /api/auth/login`, 
 - Đã đọc chỉ đọc `.github/workflows/playwright-e2e.yml` (`156` dòng, không chỉnh sửa):
   - Trigger: `workflow_dispatch` thủ công với `base_url` (mặc định `https://luxustay.duckdns.org`), `grep` (mặc định `@public`), `project` (`chromium`), `allow_mutations` (mặc định `false`).
   - Đã ánh xạ các GitHub Secrets cho bộ Tuần 8 (`E2E_*`), chưa có `E2E_INVOICE_EMAIL`, `E2E_EXPECT_SMTP_DELIVERY`, và `E2E_CASHIER_ROLE` cho Tuần 9–10.
-- **Kiểm tra lịch sử chạy bằng `gh run list -R GinNgo/hotel-saas-v2 --workflow playwright-e2e.yml --limit 5` (thời điểm kiểm tra: `11/12/2026 10:06 +07:00`):** **`0` lượt chạy** *(chưa có CI Run URL nào cho `playwright-e2e.yml`; không tự trigger workflow khi chưa phối hợp cùng An)*.
-- **Đối chiếu phiên bản mã nguồn và Staging (`11/12/2026 10:06 +07:00`):**
-  - Baseline mã nguồn kiểm thử Local (`origin/develop`): `973be449df67e0f9a9edb6db59501944824ab63f`.
-  - Mốc `origin/main` đã ghi nhận: `a711ddfbd2e04220cb1a56568ca46baad59fbef9`.
-  - Phiên bản commit SHA đang deploy trên Staging `https://luxustay.duckdns.org/`: **`UNKNOWN / PENDING CONFIRMATION`** (`/health/ready` trả `HTTP 200` với `status: ready, database: connected`, không xuất commit SHA; cần An xác nhận).
+- **Lịch sử kiểm tra Đợt 1 (`11/12/2026 10:06 +07:00`):** `0` lượt chạy *(tại thời điểm chưa phối hợp kích hoạt workflow)*.
+- **Lượt chạy chính thức trên GitHub Actions Đợt 2 (`17/12/2026`):**
+  - **Run ID:** **`49879749018`** (Job ID: `153711860603` — `E2E (chromium)`)
+  - **URL:** `https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018`
+  - **Tham số & Commit:** `base_url=https://luxustay.duckdns.org`, `grep=@public`, `project=chromium`, `headSha = 776a48088e28cdd31687cdd55a3233ce903654a9`
+  - **Thời gian & Kết quả:** `2026-12-17 02:04:55 +07:00 → 02:06:30 +07:00` (`1m 35s`) — **`conclusion: success`** (`100%` PASS, đã xuất artifact HTML report).
+- **Đối chiếu phiên bản mã nguồn và Staging:**
+  - Đợt 1 (`11/12/2026`): Local `origin/develop @ 973be449df67e0f9a9edb6db59501944824ab63f`, `origin/main @ a711ddfbd2e04220cb1a56568ca46baad59fbef9`.
+  - Đợt 2 (`17/12/2026`): Container thực tế đang chạy trên VPS Staging được xác nhận là `ghcr.io/ginngo/hotel-saas-backend:sha-776a48088e28` và `ghcr.io/ginngo/hotel-saas-frontend:sha-776a48088e28` (khớp 1:1 với `origin/main @ 776a48088e28cdd31687cdd55a3233ce903654a9` và `origin/develop @ d273de242e1e7e8e0622ed8883b49d0b1c038100`).
 
 ---
 
-## 11. UAT Ba Nhóm Nghiệp Vụ Vận Hành
+## 11. UAT Ba Nhóm Nghiệp Vụ Vận Hành & Kiểm Chứng Kỹ Thuật 29/29 Ca Trên Staging
 
-Bộ **29 test cases UAT** (`9` Lễ tân `UAT-REC-01..09`, `11` Thu ngân `UAT-CS-01..11`, `9` Buồng phòng Mobile `375×812` `UAT-HK-01..09`) kèm biểu mẫu ghi nhận kết quả người dùng thật đã được chuẩn bị tại `docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md`.
+### 11.1. Trạng thái chuẩn bị biểu mẫu & phiên người dùng thật
 
-- **Phân biệt rõ 3 mức:** (1) **Automated E2E** là kiểm thử tự động Playwright (`17/17` Local; Staging `10` Full PASS / `1` Partial / `1` FAIL / `5` BLOCKED); (2) **Technical Dry-Run** là ánh xạ tham chiếu kỹ thuật từ E2E sang các nhóm nghiệp vụ, không khẳng định toàn bộ `29` test cases UAT đã được kiểm chứng riêng lẻ từng case; (3) **User Acceptance Testing (UAT)** do người dùng thật thực hiện trên Staging hiện đạt **`0 / 29` (`NOT RUN`)**.
-- **Độ sẵn sàng tài khoản UAT trên Staging:** `E2E Manager` (có `PAYMENTS:Update`) và `E2E Receptionist` đã sẵn sàng; `E2E Housekeeper` vẫn đang `BLOCKED` do hạn mức Starter `3/3` nhân viên.
+Bộ **29 test cases UAT** (`9` Lễ tân `UAT-REC-01..09`, `11` Thu ngân `UAT-CS-01..11`, `9` Buồng phòng Mobile `375×812` `UAT-HK-01..09`) kèm biểu mẫu ghi nhận kết quả người dùng thật được trình bày tại `docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md`.
 
-| Nhóm nghiệp vụ | Số TC đã chuẩn bị | Trạng thái tài khoản Staging | UAT người dùng thật | Trạng thái UAT |
+- **Độ sẵn sàng tài khoản & dữ liệu trên Staging (`17/12/2026`):** Toàn bộ **`6 / 6` vai trò** (`SUPERADMIN`, `OWNER`, `MANAGER` có `PAYMENTS:Update`, `RECEPTIONIST`, `HOUSEKEEPER`, `GUEST` đã xác thực SĐT) cùng chi nhánh thứ 2 `E2E-W10-B` và Gmail SMTP đã sẵn sàng `100%`.
+- **Trạng thái nghiệm thu người dùng thật:** **`0 / 29` (`WAITING FOR HUMAN PARTICIPANTS`)** — giữ trống toàn bộ dòng người tham gia cho đến khi tổ chức phiên thao tác thực tế.
+
+| Nhóm nghiệp vụ | Số TC | Trạng thái kỹ thuật Staging (`17/12/2026`) | Lượt UAT người dùng thật | Trạng thái UAT người thật |
 |---|---:|---|---:|---|
-| **Lễ tân (`UAT-REC-01..09`)** | `9` | `RECEPTIONIST` đã sẵn sàng (thiếu CN thứ 2 cho case cross-branch) | `0` | `NOT RUN — WAITING FOR USER PARTICIPANT` |
-| **Thu ngân (`UAT-CS-01..11`)** | `11` | `MANAGER` (`PAYMENTS:127`) đã sẵn sàng (thiếu D23 & SMTP) | `0` | `NOT RUN — WAITING FOR USER PARTICIPANT` |
-| **Buồng phòng Mobile `375×812` (`UAT-HK-01..09`)** | `9` | `HOUSEKEEPER` đang `BLOCKED` (Starter `3/3`) | `0` | `BLOCKED — HOUSEKEEPER ACCOUNT` / `NOT RUN` |
+| **Lễ tân (`UAT-REC-01..09`)** | `9` | **`9 / 9` TECHNICAL PASS** (gồm CN thứ 2 `E2E-W10-B` & SmartLock Check-in-only) | `0` | `WAITING FOR HUMAN PARTICIPANTS` |
+| **Thu ngân (`UAT-CS-01..11`)** | `11` | **`11 / 11` TECHNICAL PASS** (gồm hoàn tiền D23, chặn mở 2 ca & Gmail SMTP `sent: true`) | `0` | `WAITING FOR HUMAN PARTICIPANTS` |
+| **Buồng phòng Mobile `375×812` (`UAT-HK-01..09`)** | `9` | **`9 / 9` TECHNICAL PASS** (gồm `HOUSEKEEPER` thật, SignalR, `BR-HK01` & biên RBAC `403`) | `0` | `WAITING FOR HUMAN PARTICIPANTS` |
+
+### 11.2. Kiểm chứng Kỹ thuật Hệ thống 29/29 Ca Nghiệp vụ 3 Vai trò trên Staging (`sha-776a48088e28`)
+
+Tách biệt hoàn toàn với phiên UAT người dùng thật, toàn bộ **29/29 tiêu chí chức năng kỹ thuật** của 3 vai trò vận hành đã được kiểm chứng trực tiếp trên Staging `sha-776a48088e28` ngày `17/12/2026` (bảng đối chiếu từng mã ca `UAT-REC-01..09`, `UAT-CS-01..11`, `UAT-HK-01..09` lưu tại Mục `2.5` của `docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md` và Mục `5` của `docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md`):
+- **Lễ tân (`9 / 9` PASS):** Đăng nhập đúng chi nhánh `MAIN`, báo giá động `Asia/Ho_Chi_Minh`, tạo đơn walk-in (`201`), tra cứu CRM khách không SĐT + cảnh báo `Blacklist`/`VIP`, nhận phòng/trả phòng, vòng đời SmartLock mô phỏng theo PR `#68–#69` trên đơn `RES-BDU79U` (trước check-in `smartLockPin = null`, check-in cấp PIN 6 số `Active`, `regenerate` xoay PIN `200`, `revoke` thu hồi `Revoked` `200`, nhật ký chỉ lưu `******`), và chặn truy cập chéo sang `/platform-users` (`/forbidden`) cũng như sang chi nhánh `E2E-W10-B` (`HTTP 403 ERR_PROPERTY_FORBIDDEN`).
+- **Thu ngân (`11 / 11` PASS):** Mở ca `SH-20261216-04` (`201`), chặn mở ca trùng (`HTTP 409 ERR_CASHIER_SHIFT_ALREADY_OPEN`), hạch toán riêng thu tiền mặt tại quầy và chuyển khoản VietQR SePay (`RES-G5U2WD` `240.000 ₫`), phê duyệt & chi trả hoàn tiền D23 (`RES-J4F9UE`) kèm khóa chi lặp, đối soát `ExpectedCashVnd` / `ActualCountedCashVnd` với `VarianceVnd = 0 ₫`, đóng ca lưu lịch sử (`200`), và xem trước hóa đơn A4 + gửi PDF qua Gmail SMTP (`HTTP 200`, `hasPdfAttachment: true`, `sent: true`).
+- **Buồng phòng Mobile `375×812` (`9 / 9` PASS):** Tài khoản `e2e.housekeeper@hotelsaas.local` vào thẳng `/housekeeping`, nhận đồng bộ SignalR tức thời khi Lễ tân trả phòng `RES-RFESC7` (`W10-105`) không cần F5, thực hiện trọn vòng đời `Claim → Start → Complete` trên Phòng `101` và đồng bộ trạng thái `Clean` ngay cho Lễ tân check-in, thực thi quy tắc `BR-HK01` chặn nhận phòng `Dirty` (`HTTP 409`), đạt `scrollWidth = 375px = clientWidth` (`0px` tràn ngang) trên viewport `375×812`, và đảm bảo biên quyền RBAC (`GET /api/housekeeping` `200`, `GET /api/payments` & `GET /api/invoices` `403`).
 
 ---
 
@@ -435,6 +485,6 @@ Chi tiết đầy đủ đã ghi nhận tại `docs/reports/uat/WEEK10-OPERATION
 
 ## 19. Tổng Kết Tuần 10
 
-- **Kết quả đã đạt được:** Đã khắc phục lỗi sử dụng giờ check-in cố định trong **Flow 06** bằng cơ chế tạo ngày giờ động theo múi giờ `Asia/Ho_Chi_Minh` (`9/9` mốc giả định trên 2 timezone; thành công `3` lượt E2E trên Local và `1` lượt trên Staging), nâng cấp **W9-04** hỗ trợ `E2E_INVOICE_EMAIL` và 2 chế độ Local/SMTP. Bộ kiểm thử Giai đoạn 1 trên Local được bảo toàn với **`17 / 17` Playwright PASS** (dùng disposable DB bootstrap từ DB dev cục bộ; chưa tái lập được từ DB rỗng do `BUG-W10-01`), **`1,076 / 1,076` Backend PASS** (`0` Error, `8` Warning NuGet), **`1,150 / 1,150` Frontend Vitest PASS** (`87` files, `0` lỗi TypeScript). Trên Staging `https://luxustay.duckdns.org/`, đã tạo và xác minh `2` tài khoản E2E mới (`MANAGER`, `RECEPTIONIST`), chuẩn bị bộ fixture `[E2E-W10]`, thu thập `26` ảnh minh chứng (`12` Local, `14` Staging), chuẩn bị `29` test cases UAT, biểu mẫu KPI/SUS và nhật ký lỗi ngoài phạm vi.
-- **Đối chiếu 17 kịch bản Staging:** **`10` Full PASS**, **`1` Partial PASS** (`W8-04`), **`1` FAIL** (`W9-03` do `BUG-W10-05`), và **`5` BLOCKED** (`W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04`) — còn **`7 / 17` kịch bản chưa đạt Full PASS**. UAT người dùng thật (`0 / 29`), đo KPI (`0` lượt) và khảo sát SUS (`0 / 5` phiếu hợp lệ) chưa triển khai.
-- **Trạng thái hiện tại:** **`PARTIAL — LOCAL REGRESSION COMPLETED, STAGING VERIFICATION IN PROGRESS`** — báo cáo ghi nhận kết quả kiểm thử và tiến độ tại thời điểm chuẩn bị commit đầu tiên của Tuần 10; minh chứng commit và tác giả được đối chiếu sau khi đẩy nhánh cá nhân lên GitHub, đồng thời chờ nhóm trưởng An xác nhận các đầu mục tại Mục 18.1 để hoàn tất 7 kịch bản Staging còn lại và tổ chức nghiệm thu người dùng thật.
+- **Kết quả Giai đoạn 1 & Staging Đợt 1 (`11/12/2026` — bảo toàn lịch sử):** Đã khắc phục lỗi sử dụng giờ check-in cố định trong **Flow 06** bằng cơ chế tạo ngày giờ động theo múi giờ `Asia/Ho_Chi_Minh`, nâng cấp **W9-04** hỗ trợ `E2E_INVOICE_EMAIL` và 2 chế độ Local/SMTP. Bộ kiểm thử Local đạt **`17 / 17` Playwright PASS**, **`1,076 / 1,076` Backend PASS**, **`1,150 / 1,150` Frontend Vitest PASS**. Trên Staging Đợt 1 (`973be449`), ghi nhận `10` Full PASS, `1` Partial PASS (`W8-04`), `1` FAIL (`W9-03` do `BUG-W10-05`), `5` BLOCKED (`W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04`), cùng `26` ảnh minh chứng và bộ biểu mẫu UAT/KPI/SUS.
+- **Kết quả Tái kiểm định Staging Đợt 2 sau bản vá PR `#53–#69` (`17/12/2026` — `sha-776a48088e28`):** Sau khi nâng Tenant thử nghiệm lên gói **Pro**, khắc phục `BUG-W10-01/02/04/05`, bật Gmail SMTP và đồng bộ giao diện PR `#55–#69`, bộ Playwright E2E chạy trực tiếp trên `https://luxustay.duckdns.org` đã đạt **`17 / 17` (`100%`) Full PASS** trong 1 lượt chạy duy nhất (`111.98s`, `0 Failed`, `0 Skipped`), workflow GitHub Actions `playwright-e2e.yml` hoàn tất xanh tại Run ID **`49879749018`**, và toàn bộ **`29 / 29` ca nghiệp vụ 3 vai trò** (Lễ tân `9/9`, Thu ngân `11/11`, Buồng phòng `375×812` `9/9`) đã vượt qua kiểm chứng kỹ thuật hệ thống trên Staging.
+- **Trạng thái hiện tại (`17/12/2026`):** **`AUTOMATED E2E (17/17 LOCAL & 17/17 STAGING) + GITHUB ACTIONS + 29/29 TECHNICAL ROLE VERIFICATION COMPLETED — HUMAN UAT / KPI / SUS WAITING FOR HUMAN PARTICIPANTS`** (`0 / 29` lượt UAT người dùng thật, `0` lượt bấm giờ người thật `KPI-01`/`KPI-02`, `0 / 5` phiếu `SUS` hợp lệ; giữ nguyên ranh giới trung thực học thuật, sẵn sàng 100% cho phiên trải nghiệm người dùng thực tế).

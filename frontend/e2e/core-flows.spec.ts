@@ -31,22 +31,35 @@ test('03 verified guest applies promotion and creates a 15-minute hold', async (
   const holdUrl = fixture('E2E_HOLD_URL');
   const promo = fixture('E2E_PROMO_CODE');
   const guestName = fixture('E2E_GUEST_NAME');
+  const guestPhone = fixture('E2E_GUEST_PHONE');
+  const guestEmail = fixture('E2E_GUEST_EMAIL');
   await login(page, 'GUEST'); // Pre-verified Firebase test user; never a dev mock token.
   await page.goto(holdUrl);
-  await page.locator('input[name="name"]').fill(guestName);
-  await page.locator('input[name="phone"]').fill(fixture('E2E_GUEST_PHONE'));
-  await page.locator('input[name="email"]').fill(fixture('E2E_GUEST_EMAIL'));
+  await expect(page.getByTestId('hold-summary-groups')).toBeVisible();
+  const verifiedCard = page.getByTestId('hold-verified-account-card');
+  const nameInput = page.locator('input[name="name"]');
+  if ((await verifiedCard.isVisible()) && !(await nameInput.isVisible())) {
+    await expect(verifiedCard).toContainText(/SĐT đã xác thực/i);
+  } else {
+    await nameInput.fill(guestName);
+    await page.locator('input[name="phone"]').fill(guestPhone);
+    await page.locator('input[name="email"]').fill(guestEmail);
+  }
   const promoInput = page.getByPlaceholder(/Nhập mã ưu đãi/);
   if (!(await promoInput.isVisible())) {
     await page.getByText(/Mã khuyến mãi/i).first().click();
   }
   await expect(promoInput).toBeVisible();
   await promoInput.fill(promo);
+  const promoQuoteResp = page.waitForResponse(
+    r => r.url().includes('/api/public/quotes') && r.request().method() === 'POST'
+  );
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
+  expect((await promoQuoteResp).ok(), 'Promotion quote calculation must succeed').toBeTruthy();
   await expect(page.getByText(promo, { exact: false }).last()).toBeVisible();
   const response = page.waitForResponse(r => r.url().includes('/api/public/bookings/hold') && r.request().method() === 'POST');
   const started = Date.now();
-  await page.getByRole('button', { name: 'Xác Nhận Giữ Phòng Ngay' }).click();
+  await page.getByRole('button', { name: /Xác nhận giữ phòng ngay/i }).click();
   const hold = await response;
   expect(hold.status()).toBe(201);
   const raw = await hold.json() as {
@@ -201,8 +214,22 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
   const firstRoomTypeValue = await roomTypeSelect.locator('option').nth(1).getAttribute('value');
   expect(firstRoomTypeValue).toBeTruthy();
   await roomTypeSelect.selectOption(firstRoomTypeValue!);
+  const availRespPromise = page.waitForResponse(
+    r => r.url().includes('/api/reservations/availability') && r.request().method() === 'GET'
+  );
   await dialog.getByRole('button', { name: /Kiểm tra & Tính giá/i }).click();
-  const availableRoomBtn = dialog.locator('button:not([disabled])').filter({ hasText: /^Phòng\s+/ }).first();
+  const availResp = await availRespPromise;
+  expect(availResp.ok(), `Availability check returned HTTP ${availResp.status()}`).toBeTruthy();
+  const availBody = await availResp.json() as
+    | { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[]
+    | { data?: { roomNumber: string; isAvailable: boolean; housekeepingStatus?: string | number }[] };
+  const availList = Array.isArray(availBody) ? availBody : (availBody.data ?? []);
+  const cleanAvail = availList.find(
+    a => a.isAvailable && (a.housekeepingStatus === 'Clean' || a.housekeepingStatus === 0)
+  );
+  const availableRoomBtn = cleanAvail
+    ? dialog.locator('button:not([disabled])').filter({ hasText: new RegExp(`^Phòng\\s+${cleanAvail.roomNumber}\\b`) }).first()
+    : dialog.locator('button:not([disabled])').filter({ hasText: /^Phòng\s+/ }).first();
   await expect(availableRoomBtn).toBeVisible();
   await availableRoomBtn.click();
   await dialog.locator('input[formControlName="guestName"]').fill(guestName);

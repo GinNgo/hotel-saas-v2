@@ -5,29 +5,29 @@
 |---|---|
 | **Sinh viên phụ trách** | Trần Trọng Tân — MSSV `24TX810025` (`trantrongtan096`) |
 | **Nhánh làm việc** | `feature/tan-week10-e2e-staging-uat-sus` |
-| **Baseline mã nguồn** | `origin/develop @ 973be449df67e0f9a9edb6db59501944824ab63f` |
-| **Môi trường UAT mục tiêu** | Staging `https://luxustay.duckdns.org/` |
-| **Trạng thái UAT người dùng thật** | **`NOT RUN — WAITING FOR USER PARTICIPANT` & `BLOCKED — PARTIAL STAGING PREREQUISITES`** *(đã tạo 2 tài khoản `MANAGER` & `RECEPTIONIST` cùng dữ liệu `[E2E-W10]` trên Tenant `Khach San Sai Gon Central Luxury`; tài khoản `HOUSEKEEPER` và chi nhánh thứ 2 còn `BLOCKED` do hạn mức Starter `3/3` nhân viên & `1/1` chi nhánh; còn chờ An xử lý `BUG-W10-04`, `BUG-W10-05`, SMTP sandbox và tổ chức phiên người dùng thật)* |
-| **Tham chiếu Automated E2E / Technical Dry-Run** | **Local (GĐ1 bảo toàn):** `17 / 17` Playwright PASS • **Staging (`17` ID duy nhất):** `10` Full PASS (`W8-01/02/05/06/09/11/12`, `W9-01/02/05`), `1` Partial PASS (`W8-04`), `1` FAIL (`W9-03` — `BUG-W10-05`), `5` BLOCKED (`W8-03/07/08/10`, `W9-04`) — tổng **`7 / 17` kịch bản chưa đạt Full PASS** |
+| **Baseline mã nguồn** | Đợt 1 (`11/12/2026`): `origin/develop @ 973be449df67e0f9a9edb6db59501944824ab63f` • Đợt 2 (`17/12/2026`): `origin/main @ 776a48088e28cdd31687cdd55a3233ce903654a9` (`sha-776a48088e28` trên Staging) |
+| **Môi trường UAT mục tiêu** | Staging `https://luxustay.duckdns.org/` (`sha-776a48088e28`) |
+| **Trạng thái UAT người dùng thật** | **`WAITING FOR HUMAN PARTICIPANTS` (`0 / 29` lượt người dùng thật)** *(Đợt 1 ngày `11/12/2026` còn vướng hạn mức Starter, `BUG-W10-04`, `BUG-W10-05` và SMTP; đến Đợt 2 ngày `17/12/2026`, toàn bộ điều kiện tiên quyết kỹ thuật `6/6` vai trò, chi nhánh thứ 2 `E2E-W10-B`, bản vá `BUG-W10-05` và Gmail SMTP `sent: true` đã **100% READY**, còn chờ người tham gia thực tế thực hiện phiên UAT)* |
+| **Tham chiếu Automated E2E / Kiểm chứng kỹ thuật** | • **Local (GĐ1 bảo toàn, `11/12/2026`):** `17 / 17` Playwright PASS<br>• **Staging Đợt 1 (`11/12/2026`, `973be449`):** `10 / 17` Full PASS (`W8-01/02/05/06/09/11/12`, `W9-01/02/05`), `1` Partial PASS (`W8-04`), `1` FAIL (`W9-03` — `BUG-W10-05`), `5` BLOCKED (`W8-03/07/08/10`, `W9-04`)<br>• **Staging Đợt 2 sau vá (`17/12/2026`, `sha-776a48088e28`):** **`17 / 17` (`100%`) Playwright Full PASS** (`111.98s`, xem `PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md`) + GitHub Actions `playwright-e2e.yml` Run **`49879749018`** (`success`) + **Kiểm chứng kỹ thuật hệ thống `29 / 29` ca nghiệp vụ 3 vai trò PASS** |
 
 > **Phân biệt 3 mức kiểm định:**
-> 1. **Automated E2E:** Kiểm thử tự động bằng Playwright chạy theo kịch bản định sẵn trên Local (`17/17 PASS`) và Staging (`10` Full PASS / `1` Partial PASS / `1` FAIL / `5` BLOCKED).
-> 2. **Technical Dry-Run:** Việc đối chiếu kỹ thuật giữa luồng E2E tự động với nhóm nghiệp vụ để kiểm tra tính sẵn sàng giao diện/API trước khi mời người dùng. Các ánh xạ ở bảng dưới chỉ mang tính tham chiếu kỹ thuật, **không** khẳng định toàn bộ `29` test cases UAT đã được kiểm chứng đầy đủ từng case.
-> 3. **User Acceptance Testing (UAT):** Phiên nghiệm thu do người dùng thật thao tác trên Staging và đánh giá chấp nhận. Hiện tại mới đạt **`0 / 29` UAT người dùng thật (`NOT RUN`)** và **`0` lượt đo KPI người dùng thật**; không điền sẵn dữ liệu giả.
+> 1. **Automated E2E:** Kiểm thử tự động bằng Playwright chạy theo kịch bản định sẵn trên Local (`17/17 PASS`) và Staging (Đợt 1 `11/12/2026`: `10/17` Full PASS; Đợt 2 sau vá `17/12/2026` trên `sha-776a48088e28`: **`17/17` (`100%`) Full PASS** + GitHub Actions Run `49879749018`).
+> 2. **Kiểm chứng kỹ thuật hệ thống (Technical Role Verification):** Đối chiếu trực tiếp từng tiêu chí chức năng của `29` ca nghiệp vụ vận hành (`9` Lễ tân + `11` Thu ngân + `9` Buồng phòng `375×812`) qua Playwright E2E và API trực tiếp trên Staging `sha-776a48088e28` (chi tiết tại Mục `2.5` — đạt **`29 / 29` tiêu chí kỹ thuật**). Mức này xác nhận phần mềm sẵn sàng vận hành, nhưng **không đồng nhất** với nghiệm thu cảm nhận người dùng.
+> 3. **User Acceptance Testing (UAT):** Phiên nghiệm thu do người dùng thật thao tác trên Staging và đánh giá chấp nhận. Hiện tại vẫn ở trạng thái **`0 / 29` UAT người dùng thật (`WAITING FOR HUMAN PARTICIPANTS`)** và **`0` lượt đo KPI người dùng thật**; tuyệt đối không điền sẵn dữ liệu giả.
 
 ---
 
 ## 1. Điều Kiện Tiên Quyết Trước Khi Chạy UAT Trên Staging
 
-| STT | Điều kiện | Trạng thái (`11/12/2026`) | Người phụ trách |
-|---:|---|---|---|
-| 1 | Staging `/health/ready` hoạt động (`database: connected`) | **READY** (`HTTP 200`, kiểm tra lúc `10:06 +07:00`) | An |
-| 2 | Tài khoản kiểm thử có xác thực đủ 6 vai trò (Guest verified, Receptionist, Housekeeper, Manager có `PAYMENTS:Update`, Owner, SuperAdmin) | **PARTIAL (`4 / 6` READY)** *(Đã sẵn sàng trên Staging: `Platform Admin`, `Owner B`, `E2E Manager` có `PAYMENTS:127`, `E2E Receptionist`. Còn thiếu: `E2E Housekeeper` bị chặn bởi hạn mức Starter `3/3` nhân viên + `BUG-W10-04`, và `Guest Test` chưa xác thực OTP/SĐT)* | An (đối chiếu `BUG-W10-04` & gói thuê bao) & Tân |
-| 3 | Dữ liệu kiểm thử tách biệt `[E2E-W10]` trên Tenant `Khach San Sai Gon Central Luxury` (`IsPublished=false`) | **PARTIAL READY** *(Đã tạo: `RoomType E2E_W10`, bảng giá, `5` phòng `101`/`W10-101..104` gồm sạch và bẩn, `3` đơn đặt phòng, `6` biểu phí phụ thu nhận sớm/trả muộn, `GuestProfile` không SĐT + VIP/Blacklist, `CashierShift` `SH-20261211-01`, `SmartLock MOCK-STG-104`. Còn thiếu: chi nhánh thứ 2 `E2E-W10-B` do Starter `1/1`, hóa đơn đã xuất, hoàn tiền D23)* | An & Tân |
-| 4 | Khắc phục lỗi UI nút SmartLock tràn thẻ phòng trên `/rooms` (`BUG-W10-05`) | **OPEN BUG (`W9-03` FAIL trên Staging)** | An / Nguyên |
-| 5 | Cấu hình SMTP sandbox & hộp thư nhận thử nghiệm (`E2E_INVOICE_EMAIL`) | **MISSING / BLOCKED** | An |
-| 6 | Thống nhất lịch tách biệt khỏi đợt chạy tải k6 của Nguyên | **PENDING COORDINATION** | Nguyên & Tân |
-| 7 | Người dùng thật tham gia trải nghiệm (Lễ tân, Thu ngân, Buồng phòng, Khách B2C) | **WAITING FOR PARTICIPANTS** | Tân (phối hợp Nguyên cho B2C) |
+| STT | Điều kiện | Lịch sử Đợt 1 (`11/12/2026`) | Cập nhật Đợt 2 (`17/12/2026` — `sha-776a48088e28`) | Người phụ trách |
+|---:|---|---|---|---|
+| 1 | Staging `/health/ready` hoạt động (`database: connected`) | **READY** (`HTTP 200`, kiểm tra lúc `10:06 +07:00`) | **READY** (`HTTP 200`, container `sha-776a48088e28`, `0` restart) | An |
+| 2 | Tài khoản kiểm thử có xác thực đủ 6 vai trò (Guest verified, Receptionist, Housekeeper, Manager có `PAYMENTS:Update`, Owner, SuperAdmin) | **PARTIAL (`4 / 6` READY)** *(Thiếu `E2E Housekeeper` do Starter `3/3` + `BUG-W10-04`, và `Guest Test` chưa xác thực OTP/SĐT)* | **READY (`6 / 6` READY)** *(Đã bổ sung `e2e.housekeeper@hotelsaas.local` sau khi nâng gói `Pro` `SUB_2_1_91AFD1EC74`, và `e2e.guest@hotelsaas.local` `isPhoneVerified=true`)* | An & Tân |
+| 3 | Dữ liệu kiểm thử tách biệt `[E2E-W10]` trên Tenant `Khach San Sai Gon Central Luxury` | **PARTIAL READY** *(Thiếu chi nhánh thứ 2 `E2E-W10-B` do Starter `1/1`, hóa đơn đã xuất, hoàn tiền D23)* | **READY (`100%`)** *(Đã tạo CN thứ 2 `[E2E-W10] Chi Nhanh Quan 3` `E2E-W10-B` `6caa258f-...` `IsPublished=false`, hóa đơn VAT `INV-20261216-RES-X3YB5P`, hoàn tiền D23 `RES-J4F9UE`, phòng `101` & `W10-101..106`, `MOCK-STG-104`)* | An & Tân |
+| 4 | Khắc phục lỗi UI nút SmartLock tràn thẻ phòng trên `/rooms` (`BUG-W10-05`) | **OPEN BUG (`W9-03` FAIL trên Staging)** | **RESOLVED & VERIFIED** *(`rooms.page.ts` đã vá `min-w-0 overflow-hidden` + lưới `xl:grid-cols-4`; `W9-03` **PASS** `4.7s` trên Staging)* | An / Nguyên |
+| 5 | Cấu hình SMTP & hộp thư nhận thử nghiệm (`E2E_INVOICE_EMAIL`) | **MISSING / BLOCKED** | **READY & VERIFIED** *(Gmail SMTP hoạt động trực tiếp trên Staging; `W9-04` **PASS** `8.1s` với `hasPdfAttachment: true`, `sent: true`)* | An |
+| 6 | Thống nhất lịch tách biệt khỏi đợt chạy tải k6 của Nguyên | **PENDING COORDINATION** | **COORDINATED** *(Hoàn tất `17/17` Playwright lúc `02:03:06 +07:00` rồi mới bàn giao Staging cho đợt tải `k6` SignalR)* | Nguyên & Tân |
+| 7 | Người dùng thật tham gia trải nghiệm (Lễ tân, Thu ngân, Buồng phòng, Khách B2C) | **WAITING FOR PARTICIPANTS** | **`WAITING FOR HUMAN PARTICIPANTS`** *(Giữ nguyên, không tạo dữ liệu giả)* | Tân (phối hợp Nguyên cho B2C) |
 
 ---
 
@@ -83,13 +83,61 @@
 
 ### 2.4. Bảng Ghi Nhận Kết Quả Thực Tế UAT Người Dùng (Dành Cho Phiên Thực Tế)
 
-> **Trạng thái hiện tại:** `NOT RUN — WAITING FOR USER PARTICIPANT` *(0 lượt người dùng thật đã thực hiện; giữ trống tuyệt đối, không điền dữ liệu giả)*.
+> **Trạng thái hiện tại:** `WAITING FOR HUMAN PARTICIPANTS` *(0 lượt người dùng thật đã thực hiện; giữ trống tuyệt đối, không điền dữ liệu giả)*.
 
 | Test Case ID | Participant Code | Vai trò | Môi trường | Ngày giờ | Fixture | Actual Result | Trạng thái (`PASS`/`FAIL`/`BLOCKED`/`NOT RUN`) | Bug ID | Evidence | Nhận xét người dùng |
 |---|---|---|---|---|---|---|---|---|---|---|
-| `UAT-REC-01..09` | *(Chưa có)* | Lễ tân | Staging | *(Chưa chạy)* | *(Chờ An)* | *(Chưa có dữ liệu)* | `NOT RUN — WAITING FOR USER PARTICIPANT` | — | — | — |
-| `UAT-CS-01..11` | *(Chưa có)* | Thu ngân | Staging | *(Chưa chạy)* | *(Chờ An)* | *(Chưa có dữ liệu)* | `NOT RUN — WAITING FOR USER PARTICIPANT` | — | — | — |
-| `UAT-HK-01..09` | *(Chưa có)* | Buồng phòng | Staging (`375×812`) | *(Chưa chạy)* | *(Chờ An)* | *(Chưa có dữ liệu)* | `NOT RUN — WAITING FOR USER PARTICIPANT` | — | — | — |
+| `UAT-REC-01..09` | *(Chưa có)* | Lễ tân | Staging | *(Chưa chạy)* | `[E2E-W10]` sẵn sàng | *(Chưa có dữ liệu)* | `WAITING FOR HUMAN PARTICIPANTS` | — | — | — |
+| `UAT-CS-01..11` | *(Chưa có)* | Thu ngân | Staging | *(Chưa chạy)* | `[E2E-W10]` sẵn sàng | *(Chưa có dữ liệu)* | `WAITING FOR HUMAN PARTICIPANTS` | — | — | — |
+| `UAT-HK-01..09` | *(Chưa có)* | Buồng phòng | Staging (`375×812`) | *(Chưa chạy)* | `[E2E-W10]` sẵn sàng | *(Chưa có dữ liệu)* | `WAITING FOR HUMAN PARTICIPANTS` | — | — | — |
+
+### 2.5. Kiểm chứng Kỹ thuật Hệ thống 29/29 Ca Nghiệp vụ 3 Vai trò trên Staging (`sha-776a48088e28`)
+
+> **Tách biệt minh bạch:** Mục này ghi nhận kết quả **kiểm chứng kỹ thuật tự động trên Staging `sha-776a48088e28`** (ngày `17/12/2026`, `02:01–02:04 +07:00`, đối chiếu chi tiết tại `docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md`), xác nhận toàn bộ **29/29 tiêu chí kỹ thuật chức năng** của 3 vai trò vận hành hoạt động chính xác trên môi trường thật; hoàn toàn tách riêng với bảng người dùng thật ở Mục `2.4`.
+
+#### A. Vai trò Lễ tân (`Receptionist` — `9 / 9` tiêu chí kỹ thuật PASS)
+
+| Mã ca | Kết quả kỹ thuật | Bằng chứng thực thi trực tiếp trên Staging (`sha-776a48088e28`) |
+|---|---|---|
+| `UAT-REC-01` | **TECHNICAL PASS** | Playwright `W8-06` & `W8-10`: `e2e.receptionist@hotelsaas.local` đăng nhập `/auth/login?portal=admin`, gán đúng ngữ cảnh chi nhánh `MAIN` (`1552b7f4-...`) với tập quyền `Receptionist`. |
+| `UAT-REC-02` | **TECHNICAL PASS** | Playwright `W8-06`: Mở modal **Tạo đặt phòng mới**, chọn `[E2E-W10] Deluxe Test`, giờ động `Asia/Ho_Chi_Minh`, bấm **Kiểm tra & Tính giá** trả `GET /api/reservations/availability` `HTTP 200` và danh sách phòng sạch khả dụng. |
+| `UAT-REC-03` | **TECHNICAL PASS** | Playwright `W8-06` (`25.4s`): Tạo đơn walk-in từ UI thành công (`POST /api/reservations` `HTTP 201`), sinh mã `RES-*` và hiển thị ngay trên bảng `/reservations`. |
+| `UAT-REC-04` | **TECHNICAL PASS** | Playwright `W8-12` (`4.4s`) & `W9-02` (`3.8s`): Mở `/guests`, tra cứu khách (gồm khách không SĐT `e2e.w10.nophone@example.test`), xem lịch sử lưu trú và lưu bền vững CCCD/Quốc tịch/VIP vào PostgreSQL 17. |
+| `UAT-REC-05` | **TECHNICAL PASS** | Playwright `W8-06`: Tick xác nhận đối chiếu giấy tờ tùy thân và bấm **Xác nhận nhận phòng** (`POST /check-in` `HTTP 200`), đơn chuyển `CheckedIn`. |
+| `UAT-REC-06` | **TECHNICAL PASS** *(SIMULATED)* | Playwright `W9-03` (`4.7s`) + kiểm chứng vòng đời PR `#68-#69` trên đơn `RES-BDU79U` (Phòng `101`, `MOCK-UAT-REC06`): trước check-in `smartLockPin = null`; sau `POST /check-in` (`200`) cấp PIN 6 số (`smartLockStatus = "Active"`); `POST /smart-lock/regenerate` (`200`) đổi mã PIN mới; `POST /smart-lock/revoke` (`200`) thu hồi về `Revoked` (`smartLockPin = null`); nhật ký `SmartLockAccessLog` chỉ lưu `******`. |
+| `UAT-REC-07` | **TECHNICAL PASS** | Playwright `W8-12` & `W9-02`: Bật cờ Blacklist hiển thị ngay `blacklist-warning-banner` trong hồ sơ và huy hiệu `guest-blacklist-badge` trên danh bạ khách sau khi tải lại trang. |
+| `UAT-REC-08` | **TECHNICAL PASS** | Playwright `W8-06` & `W8-11` (`RES-RFESC7` / `W10-105`): Bấm **Trả phòng** (`POST /check-out` `HTTP 200`), đơn chuyển `CheckedOut` (`Đã trả phòng`), phòng chuyển `Dirty` và phát sự kiện tạo việc buồng phòng. |
+| `UAT-REC-09` | **TECHNICAL PASS** | Playwright `W8-09` (`7.8s`) & `W8-10` (`2.7s`): Truy cập `/platform-users` bị điều hướng về `/forbidden`; gọi `GET /api/rooms` kèm `X-Property-Id` sang chi nhánh `E2E-W10-B` (`6caa258f-...`) bị chặn `HTTP 403 ERR_PROPERTY_FORBIDDEN`. |
+
+#### B. Vai trò Thu ngân (`Cashier` / `MANAGER` có `PAYMENTS:Update` — `11 / 11` tiêu chí kỹ thuật PASS)
+
+| Mã ca | Kết quả kỹ thuật | Bằng chứng thực thi trực tiếp trên Staging (`sha-776a48088e28`) |
+|---|---|---|
+| `UAT-CS-01` | **TECHNICAL PASS** | Playwright `W9-01` (`4.6s`): Đăng nhập `e2e.manager@hotelsaas.local` vào `/payments`, không phát sinh `403`, panel Ca Thu ngân hiển thị trực tiếp (`cashier-shift-prototype-banner = 0`). |
+| `UAT-CS-02` | **TECHNICAL PASS** | Playwright `W9-01` & ca `SH-20261216-04`: `POST /api/cashier-shifts/open` trả `HTTP 201`, ghi nhận chính xác tiền quỹ đầu ca (`1.500.000 ₫` / `1.000.000 ₫`). |
+| `UAT-CS-03` | **TECHNICAL PASS** | Playwright `W8-06` & `RES-BDU79U`: Ghi nhận thanh toán tiền mặt (`Cash`) trạng thái `Completed`, cập nhật đúng vào tổng thu tiền mặt của ca. |
+| `UAT-CS-04` | **TECHNICAL PASS** | Playwright `W8-04` (`2.6s`, `RES-G5U2WD` `240.000 ₫` VietQR SePay): Giao dịch chuyển khoản tự động xác nhận đơn, ghi nhận riêng kênh chuyển khoản và không cộng sai vào quỹ tiền mặt dự kiến trong két. |
+| `UAT-CS-05` | **TECHNICAL PASS** | Playwright `W8-08` (`5.0s`, `RES-J4F9UE`): Phê duyệt yêu cầu hoàn tiền D23 (`POST /approve` `200`) và xác nhận chi trả kèm mã chứng từ (`POST /confirm-payout` `200`). |
+| `UAT-CS-06` | **TECHNICAL PASS** | Playwright `W8-08` xác nhận ẩn/khóa hoàn toàn nút duyệt và chi trả lại sau khi hoàn tất; kiểm chứng API gọi mở ca lần 2 khi `SH-20261216-04` đang mở bị chặn `HTTP 409 ERR_CASHIER_SHIFT_ALREADY_OPEN`. |
+| `UAT-CS-07` | **TECHNICAL PASS** | Playwright `W9-01`: Modal chốt két hiển thị `expected-cash-value` khớp công thức `OpeningFloatVnd + CashRevenueVnd - CashRefundPayoutVnd`. |
+| `UAT-CS-08` | **TECHNICAL PASS** | Playwright `W9-01` & ca `SH-20261216-04`: Nhập tiền mặt kiểm đếm thực tế (`ActualCountedCashVnd`) định dạng VND hợp lệ. |
+| `UAT-CS-09` | **TECHNICAL PASS** | Playwright `W9-01` & ca `SH-20261216-04`: `computed-variance-value` hiển thị tức thời `VarianceVnd = ActualCountedCashVnd - ExpectedCashVnd = 0 ₫`. |
+| `UAT-CS-10` | **TECHNICAL PASS** | Playwright `W9-01` & ca `SH-20261216-04`: `POST /api/cashier-shifts/{id}/close` trả `HTTP 200`, đóng modal và lưu lịch sử ca `Closed` bền vững. |
+| `UAT-CS-11` | **TECHNICAL PASS** | Playwright `W9-04` (`8.1s`): Mở nút **In hóa đơn** cho đơn `CheckedOut`, hiển thị tờ hóa đơn A4 (`#invoice-print-modal-sheet`) và gửi email PDF thực tế qua Gmail SMTP (`HTTP 200`, `hasPdfAttachment: true`, `sent: true`). |
+
+#### C. Vai trò Buồng phòng (`Housekeeper` Mobile `375×812` — `9 / 9` tiêu chí kỹ thuật PASS)
+
+| Mã ca | Kết quả kỹ thuật | Bằng chứng thực thi trực tiếp trên Staging (`sha-776a48088e28`) |
+|---|---|---|
+| `UAT-HK-01` | **TECHNICAL PASS** | Playwright `W8-07` (`3.9s`) & `W8-11`: Tài khoản `e2e.housekeeper@hotelsaas.local` đăng nhập thẳng vào `/housekeeping`, không bị chuyển hướng `/forbidden`, `0` lỗi `403`. |
+| `UAT-HK-02` | **TECHNICAL PASS** | Playwright `W8-11` (`10.1s`): Chuông thông báo hiển thị `Trực tiếp`; khi Lễ tân trả phòng `RES-RFESC7` (`W10-105`), phiên Buồng phòng tự động nhận tín hiệu SignalR và làm mới danh sách không cần tải lại trang. |
+| `UAT-HK-03` | **TECHNICAL PASS** | Playwright `W8-07`: Bấm **Tự nhận việc phòng 101** (`POST /claim` `HTTP 200`), gán nhiệm vụ cho `e2e.housekeeper@hotelsaas.local`. |
+| `UAT-HK-04` | **TECHNICAL PASS** | Playwright `W8-07`: Bấm **Bắt đầu dọn phòng 101** (`POST /start` `HTTP 200`), trạng thái chuyển `Dirty → Cleaning`. |
+| `UAT-HK-05` | **TECHNICAL PASS** | Playwright `W8-07`: Bấm **Hoàn tất sạch phòng 101** (`POST /complete` `HTTP 200`), trạng thái phòng chuyển `Cleaning → Clean` (`Sẵn sàng`). |
+| `UAT-HK-06` | **TECHNICAL PASS** | Sau khi `W8-07` hoàn tất dọn sạch Phòng `101`, Lễ tân tra cứu `/api/reservations/availability` thấy Phòng `101` ở trạng thái `Clean` khả dụng và thực hiện check-in đơn `RES-BDU79U` (`HTTP 200`) đồng bộ tức thời. |
+| `UAT-HK-07` | **TECHNICAL PASS** | Quy tắc `BR-HK01` đã xác minh trực tiếp trên Staging: gọi `POST /check-in` vào phòng đang `Dirty` bị Backend chặn `HTTP 409 Conflict` kèm thông báo yêu cầu hoàn thành dọn phòng trước khi nhận phòng. |
+| `UAT-HK-08` | **TECHNICAL PASS** | Playwright `W9-05` (`11.9s`): Kiểm định viewport `375×812` trên `/housekeeping` và 5 tuyến liên quan đạt `scrollWidth = 375px <= clientWidth = 375px` (`0px` tràn ngang, `0` lỗi console). |
+| `UAT-HK-09` | **TECHNICAL PASS** | Kiểm chứng biên quyền RBAC của `e2e.housekeeper@hotelsaas.local`: `GET /api/housekeeping` trả `HTTP 200`, trong khi `GET /api/payments` và `GET /api/invoices` đều bị từ chối `HTTP 403 Forbidden`. |
 
 ---
 
