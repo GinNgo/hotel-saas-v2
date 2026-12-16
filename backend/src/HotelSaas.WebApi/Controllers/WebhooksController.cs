@@ -69,10 +69,22 @@ public sealed class WebhooksController : ControllerBase
         HandleSepayWebhook(payload, propertyId: null, cancellationToken);
 
     /// <summary>
-    /// Receives incoming bank transfer notifications from SePay using constant-time Apikey authentication.
+    /// Receives incoming bank transfer notifications from SePay using constant-time Apikey or HMAC-SHA256 authentication.
     /// Supports both global webhook endpoint (<c>/api/webhooks/sepay</c>) and property-scoped endpoint (<c>/api/webhooks/sepay/{propertyId}</c>).
     /// Always returns HTTP 200 OK after authentication for handled, ignored, duplicate, partial, or expired events.
     /// </summary>
+    /// <remarks>
+    /// <para>
+    /// <b>[CHẾ ĐỘ DEMO ĐỒ ÁN / STAGING OVERRIDE (<c>Payment:Sepay:OverrideAmountVnd &gt; 0</c>, VD: <c>2.000đ</c>)]:</b>
+    /// Cho phép quét VietQR thật 2.000đ để bắt webhook SePay thật trực tiếp trong buổi bảo vệ đồ án và tự động
+    /// đối soát tròn mức Đặt cọc 30% (<c>DATCOC</c>/<c>DATPHONG</c>) hoặc Thanh toán 100% (<c>THANHTOAN</c>/<c>PreferFullPayment</c>),
+    /// kèm hậu tố kiểm toán <c>[DEMO_OVERRIDE:2000-&gt;...]</c> trong <c>Payment.TransactionRef</c>.
+    /// </para>
+    /// <para>
+    /// <b>[CHẾ ĐỘ PRODUCTION (<c>Payment:Sepay:OverrideAmountVnd</c> = <c>null</c> hoặc <c>&lt;= 0</c>)]:</b>
+    /// Nhánh quy đổi demo tự động tắt 100%; hệ thống ghi nhận chính xác 1:1 số tiền ngân hàng thực nhận.
+    /// </para>
+    /// </remarks>
     [HttpPost("sepay")]
     [HttpPost("sepay/{propertyId:guid}")]
     [AllowAnonymous]
@@ -198,6 +210,10 @@ public sealed class WebhooksController : ControllerBase
         return Ok(new SepayWebhookHttpResponse(true, result.Status, result.Message));
     }
 
+    /// <summary>
+    /// Resolves optional Staging / Graduation Thesis live demo override threshold (<c>Payment:Sepay:OverrideAmountVnd</c>, e.g. 2,000 VND).
+    /// Returns <c>null</c> when unset or <c>&lt;= 0</c> in Production so 1:1 real VND accounting is strictly enforced.
+    /// </summary>
     private decimal? ResolveSepayOverrideAmountVnd()
     {
         var raw = _configuration["Payment:Sepay:OverrideAmountVnd"];

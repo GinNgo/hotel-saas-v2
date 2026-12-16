@@ -270,4 +270,6 @@ export interface VietQrResultDto {
   description: string;
   confirmationCode: string;
   quickPayDeepLink: string;
+  targetAmount?: number | null;
+  isDemoOverride?: boolean;
 }

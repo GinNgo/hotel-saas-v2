@@ -402,6 +402,7 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             PaidAmount = paidAmount,
             RemainingBalance = remainingBalance,
             IsFullyPaid = isFullyPaid,
+            PreferFullPayment = snapshot.PreferFullPayment,
             Status = reservation.Status.ToString(),
             MaskedGuestName = PiiMaskingHelper.MaskName(reservation.GuestName),
             MaskedGuestEmail = PiiMaskingHelper.MaskEmail(reservation.GuestEmail),

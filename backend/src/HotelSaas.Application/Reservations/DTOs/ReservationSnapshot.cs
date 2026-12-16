@@ -39,4 +39,5 @@ public sealed class ReservationSnapshot
     public DateTime? PhoneVerifiedAtUtc { get; set; }
     public DateTime? HoldExpiredNotifiedAtUtc { get; set; }
     public PaymentMethodPreference PaymentMethodPreference { get; set; } = PaymentMethodPreference.VNPay;
+    public bool PreferFullPayment { get; set; }
 }

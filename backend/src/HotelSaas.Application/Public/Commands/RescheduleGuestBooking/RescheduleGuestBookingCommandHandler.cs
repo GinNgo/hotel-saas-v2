@@ -304,7 +304,8 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             IsPhoneVerified = snapshot.IsPhoneVerified,
             PhoneVerifiedAtUtc = snapshot.PhoneVerifiedAtUtc,
             HoldExpiredNotifiedAtUtc = snapshot.HoldExpiredNotifiedAtUtc,
-            PaymentMethodPreference = snapshot.PaymentMethodPreference
+            PaymentMethodPreference = snapshot.PaymentMethodPreference,
+            PreferFullPayment = snapshot.PreferFullPayment
         };
 
         reservation.CheckInDate = checkInDate;
@@ -690,6 +691,7 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             PaidAmount = paidAmount,
             RemainingBalance = remainingBalance,
             IsFullyPaid = isFullyPaid,
+            PreferFullPayment = snapshot.PreferFullPayment,
             Status = reservation.Status.ToString(),
             MaskedGuestName = PiiMaskingHelper.MaskName(reservation.GuestName),
             MaskedGuestEmail = PiiMaskingHelper.MaskEmail(reservation.GuestEmail),

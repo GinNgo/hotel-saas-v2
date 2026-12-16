@@ -332,10 +332,14 @@ type QuoteWithPromo = PublicQuoteDto;
                 <div class="space-y-1">
                   <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">
                     <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
-                    <span>Bước cuối: Thanh toán cọc SePay VietQR 24/7</span>
+                    <span>{{ paymentScope() === 'full' ? 'Bước cuối: Thanh toán 100% SePay VietQR 24/7' : 'Bước cuối: Thanh toán cọc SePay VietQR 24/7' }}</span>
                   </div>
                   <p class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                    Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
+                    @if (paymentScope() === 'full') {
+                      Cần thanh toán {{ (detail.remainingBalance || detail.totalAmount) | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
+                    } @else {
+                      Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
+                    }
                   </p>
                   <p class="text-xs text-[var(--text-secondary)] text-pretty">
                     Nếu hết thời hạn giữ phòng 15&nbsp;phút trước khi chuyển khoản, vui lòng đặt lại trước khi thanh toán (nếu đã lỡ chuyển sau khi hết hạn, liên hệ Hotline&nbsp;1900&nbsp;6868 để được đối soát hoàn&nbsp;tiền).
@@ -343,7 +347,7 @@ type QuoteWithPromo = PublicQuoteDto;
                 </div>
                 <a
                   [routerLink]="['/booking/status', detail.lookupToken]"
-                  [queryParams]="{ paymentMethod: selectedPaymentMethod }"
+                  [queryParams]="{ paymentMethod: selectedPaymentMethod, paymentScope: paymentScope() }"
                   class="min-h-12 w-full sm:w-auto px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm shadow-md transition-all inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
                 >
                   <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
@@ -423,8 +427,12 @@ type QuoteWithPromo = PublicQuoteDto;
                 }
               </div>
               <div class="sm:text-right">
-                <div class="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wide">Đặt cọc yêu cầu theo quy định</div>
-                <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">{{ detail.depositRequired | vndCurrency }}</div>
+                <div class="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wide">
+                  {{ paymentScope() === 'full' ? 'Mức thanh toán đã chọn (100%)' : 'Đặt cọc yêu cầu theo quy định' }}
+                </div>
+                <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">
+                  {{ (paymentScope() === 'full' ? (detail.remainingBalance || detail.totalAmount) : detail.depositRequired) | vndCurrency }}
+                </div>
               </div>
             </div>
           </section>
@@ -763,6 +771,82 @@ type QuoteWithPromo = PublicQuoteDto;
                 </section>
               }
 
+              @if (quote() && effectiveDepositRequired() > 0 && effectiveDepositRequired() < quoteTotal() && selectedPaymentMethod !== 'PayAtHotel') {
+                <fieldset
+                  data-testid="hold-payment-scope-selector"
+                  class="space-y-2.5"
+                >
+                  <legend class="text-sm font-bold text-[var(--text-primary)]">
+                    Mức thanh toán ngay qua VietQR
+                  </legend>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <label
+                      data-testid="hold-payment-scope-deposit"
+                      (click)="selectPaymentScope('deposit')"
+                      class="min-h-11 rounded-2xl border p-3.5 cursor-pointer transition-all flex items-start gap-3 select-none"
+                      [ngClass]="paymentScope() === 'deposit'
+                        ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
+                    >
+                      <input
+                        type="radio"
+                        name="holdPaymentScope"
+                        value="deposit"
+                        [checked]="paymentScope() === 'deposit'"
+                        (change)="selectPaymentScope('deposit')"
+                        [disabled]="isSubmitting() || loading()"
+                        class="mt-1 w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
+                      />
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                          <span class="text-xs font-bold text-[var(--text-primary)]">
+                            Đặt cọc giữ chỗ ({{ effectiveDepositRatePercent() }}%)
+                          </span>
+                          <span class="font-sans text-sm font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
+                            {{ effectiveDepositRequired() | vndCurrency }}
+                          </span>
+                        </div>
+                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty tabular-nums">
+                          Thanh toán phần còn lại ({{ (quoteTotal() - effectiveDepositRequired()) | vndCurrency }}) tại lễ tân
+                        </p>
+                      </div>
+                    </label>
+
+                    <label
+                      data-testid="hold-payment-scope-full"
+                      (click)="selectPaymentScope('full')"
+                      class="min-h-11 rounded-2xl border p-3.5 cursor-pointer transition-all flex items-start gap-3 select-none"
+                      [ngClass]="paymentScope() === 'full'
+                        ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
+                        : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
+                    >
+                      <input
+                        type="radio"
+                        name="holdPaymentScope"
+                        value="full"
+                        [checked]="paymentScope() === 'full'"
+                        (change)="selectPaymentScope('full')"
+                        [disabled]="isSubmitting() || loading()"
+                        class="mt-1 w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
+                      />
+                      <div class="min-w-0 flex-1 space-y-1">
+                        <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                          <span class="text-xs font-bold text-[var(--text-primary)]">
+                            Thanh toán trước 100%
+                          </span>
+                          <span class="font-sans text-sm font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
+                            {{ quoteTotal() | vndCurrency }}
+                          </span>
+                        </div>
+                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
+                          Tất toán trọn gói lưu trú, không cần đóng thêm tiền phòng tại quầy
+                        </p>
+                      </div>
+                    </label>
+                  </div>
+                </fieldset>
+              }
+
               <!-- Compact mobile-only policy reminder above Submit CTA -->
               @if (quote()) {
                 <div
@@ -770,8 +854,8 @@ type QuoteWithPromo = PublicQuoteDto;
                   class="lg:hidden p-3.5 rounded-2xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] space-y-1"
                 >
                   <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
-                    <span>Đặt cọc giữ chỗ ({{ effectiveDepositRatePercent() }}%):</span>
-                    <span class="font-sans text-sm text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ effectiveDepositRequired() | vndCurrency }}</span>
+                    <span>{{ paymentScope() === 'full' ? 'Thanh toán trước 100%:' : 'Đặt cọc giữ chỗ (' + effectiveDepositRatePercent() + '%):' }}</span>
+                    <span class="font-sans text-sm text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}</span>
                   </div>
                   <p class="leading-relaxed text-pretty">
                     Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} giờ</strong> &bull; Hủy lượt giữ phòng chưa thanh toán <strong class="text-[var(--status-success-fg)]">0đ</strong> &bull; VietQR SePay xác nhận 2–5&nbsp;giây.
@@ -1508,6 +1592,24 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         }
       });
     });
+
+    effect(() => {
+      const q = this.quote();
+      const dep = this.effectiveDepositRequired();
+      const tot = this.quoteTotal();
+      untracked(() => {
+        if (!q) return;
+        if (dep <= 0 || dep >= tot) {
+          if (this.paymentScope() !== 'full') {
+            this.autoClampedToFull = true;
+            this.paymentScope.set('full');
+          }
+        } else if (this.autoClampedToFull) {
+          this.autoClampedToFull = false;
+          this.paymentScope.set('deposit');
+        }
+      });
+    });
   }
 
   readonly isExtendingHold = signal(false);
@@ -1554,6 +1656,25 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   readonly estimatedFinalTotal = computed<number>(() =>
     Math.max(0, (this.quote()?.totalAmount ?? 0) - this.estimatedPointsDiscount())
   );
+
+  readonly quoteTotal = computed<number>(() => this.estimatedFinalTotal());
+
+  readonly paymentScope = signal<'deposit' | 'full'>('deposit');
+  private autoClampedToFull = false;
+
+  selectPaymentScope(scope: 'deposit' | 'full'): void {
+    if (
+      scope === 'deposit' &&
+      this.quote() &&
+      (this.effectiveDepositRequired() <= 0 || this.effectiveDepositRequired() >= this.quoteTotal())
+    ) {
+      this.autoClampedToFull = true;
+      this.paymentScope.set('full');
+      return;
+    }
+    this.autoClampedToFull = false;
+    this.paymentScope.set(scope);
+  }
 
   readonly effectiveDepositRatePercent = computed<number>(
     () => this.quote()?.depositRatePercent ?? 30
@@ -1758,6 +1879,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     const queryParamMap$ = this.route.queryParamMap ?? of(this.route.snapshot?.queryParamMap ?? { get: () => null });
     queryParamMap$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.selectPaymentMethod(params.get('paymentMethod'));
+      const rawScope = params.get('paymentScope');
+      if (rawScope === 'full' || rawScope === 'deposit') {
+        this.selectPaymentScope(rawScope);
+      }
     });
 
     if (typeof document !== 'undefined') {
@@ -2127,6 +2252,13 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         if (generation !== this.bookingGeneration) return;
         this.loading.set(false);
         this.booking.set(detail);
+        if (
+          detail.preferFullPayment === true ||
+          (detail.depositRequired ?? 0) <= 0 ||
+          (detail.depositRequired ?? 0) >= detail.totalAmount
+        ) {
+          this.paymentScope.set('full');
+        }
 
         if (detail.status === 'Confirmed' || detail.status === 'CheckedIn') {
           this.router.navigate(['/booking/status', token]);
@@ -2422,6 +2554,11 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       const trimmedSpecialRequests = this.specialRequests().trim();
       const pointsToRedeem = this.effectivePointsToRedeem();
 
+      const isFullPaymentScope =
+        this.paymentScope() === 'full' ||
+        this.effectiveDepositRequired() <= 0 ||
+        this.effectiveDepositRequired() >= this.quoteTotal();
+
       const requestPayload: CreateGuestHoldRequest = {
         propertySlug: params['propertySlug'],
         roomTypeId: params['roomTypeId'],
@@ -2436,6 +2573,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         firebaseIdToken: firebaseIdToken,
         guestUserId: currentUser?.id,
         paymentMethodPreference: this.selectedPaymentMethod === 'PayAtHotel' ? 'Cash' : this.selectedPaymentMethod,
+        preferFullPayment: isFullPaymentScope,
         ...(activePromo ? { promoCode: activePromo } : {}),
         ...(pointsToRedeem > 0 ? { pointsToRedeem } : {}),
         ...(trimmedSpecialRequests ? { specialRequests: trimmedSpecialRequests } : {})
@@ -2453,6 +2591,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         numberOfGuests: requestPayload.numberOfGuests,
         expectedTotalAmount: requestPayload.expectedTotalAmount,
         paymentMethodPreference: requestPayload.paymentMethodPreference,
+        preferFullPayment: requestPayload.preferFullPayment ?? false,
         promoCode: requestPayload.promoCode ?? null,
         pointsToRedeem: requestPayload.pointsToRedeem ?? 0,
         specialRequests: requestPayload.specialRequests ?? null
@@ -2498,7 +2637,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           this.error.set('');
           this.toast.set(null);
           this.router.navigate(['/booking/status', trimmedToken], {
-            queryParams: { paymentMethod: this.selectedPaymentMethod }
+            queryParams: {
+              paymentMethod: this.selectedPaymentMethod,
+              paymentScope: isFullPaymentScope ? 'full' : 'deposit',
+            }
           });
         },
         error: err => {
