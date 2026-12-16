@@ -165,6 +165,20 @@ public sealed class VnpayIntegrationTests
             };
             context.Rooms.Add(room);
 
+            var device = new SmartLockDevice
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenant.Id,
+                PropertyId = prop.Id,
+                RoomId = room.Id,
+                DeviceCode = "MOCK-VNP-101",
+                DeviceName = "VNPay Room 101 Lock",
+                Provider = SmartLockProvider.MockVirtual,
+                BatteryPercent = 100,
+                IsOnline = true
+            };
+            context.SmartLockDevices.Add(device);
+
             var reservation = new Reservation
             {
                 Id = Guid.NewGuid(),
@@ -221,13 +235,15 @@ public sealed class VnpayIntegrationTests
             Assert.Equal("00", response.RspCode);
             Assert.Equal("Confirm Success", response.Message);
 
-            // 4. Verify Database State
+            // 4. Verify Database State (Confirmed without premature SmartLock PIN; PIN is issued only at front-desk Check-in)
             var updatedRes = await context.Reservations.IgnoreQueryFilters().AsNoTracking().FirstAsync(r => r.Id == reservation.Id);
             Assert.Equal(ReservationStatus.Confirmed, updatedRes.Status);
-            Assert.NotNull(updatedRes.SmartLockPin);
-            Assert.Equal(6, updatedRes.SmartLockPin.Length);
-            Assert.Equal("Active", updatedRes.SmartLockStatus);
-            Assert.NotNull(updatedRes.SmartLockActivatedAtUtc);
+            Assert.Null(updatedRes.SmartLockPin);
+            Assert.Equal("PendingCheckIn", updatedRes.SmartLockStatus);
+            Assert.Null(updatedRes.SmartLockActivatedAtUtc);
+
+            var accessLogCount = await context.SmartLockAccessLogs.IgnoreQueryFilters().CountAsync(l => l.ReservationId == reservation.Id);
+            Assert.Equal(0, accessLogCount);
 
             var payment = await context.Payments.IgnoreQueryFilters().AsNoTracking().FirstAsync(p => p.ReservationId == reservation.Id);
             Assert.Equal(PaymentMethod.VNPay, payment.Method);

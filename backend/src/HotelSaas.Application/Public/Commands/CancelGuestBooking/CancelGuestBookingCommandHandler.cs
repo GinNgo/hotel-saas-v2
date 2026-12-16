@@ -11,6 +11,7 @@ using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -32,6 +33,7 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
     private readonly ICurrentTenantService? _tenantService;
     private readonly ICurrentPropertyService? _propertyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CancelGuestBookingCommandHandler(
         IApplicationDbContext context,
@@ -40,7 +42,8 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         ICancellationPolicyService? cancellationPolicyService = null,
         ICurrentTenantService? tenantService = null,
         ICurrentPropertyService? propertyService = null,
-        INotificationDispatcher? notificationDispatcher = null)
+        INotificationDispatcher? notificationDispatcher = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
@@ -49,6 +52,7 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         _tenantService = tenantService;
         _propertyService = propertyService;
         _notificationDispatcher = notificationDispatcher;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<GuestBookingDetailDto> Handle(CancelGuestBookingCommand request, CancellationToken cancellationToken)
@@ -238,14 +242,22 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
                 estimate.IneligibilityReason ?? "Đơn đặt phòng không đủ điều kiện để thực hiện hủy.");
         }
 
-        // 7. Update Reservation FSM State
+        // 7. Update Reservation FSM State & scrub any legacy/issued SmartLock PIN
         var oldStatus = reservation.Status;
         reservation.Status = ReservationStatus.Cancelled;
         reservation.CancelledAtUtc = nowUtc;
         reservation.CancellationReason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
             : "Khách tự hủy qua cổng trực tuyến";
-        reservation.SmartLockStatus = "Revoked";
+        await _smartLockLifecycle.RevokeOrExpirePinAsync(
+            reservation,
+            targetSmartLockStatus: "Revoked",
+            actorUserId: reservation.GuestUserId,
+            actorName: !string.IsNullOrWhiteSpace(reservation.GuestEmail) ? reservation.GuestEmail : "GuestPortal",
+            utcNow: nowUtc,
+            reason: $"Thu hồi mã PIN Smart Lock do khách hủy đặt phòng ({reservation.CancellationReason})",
+            cancellationToken: cancellationToken);
+        reservation.UpdatedAtUtc = nowUtc;
 
         // 8. Rule C: Automatic, idempotent points refund on cancellation via LoyaltyLedgerService
         if (reservation.PointsRedeemed > 0 && reservation.PointsRefunded == 0)

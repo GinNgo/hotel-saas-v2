@@ -9,6 +9,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Payments.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -28,6 +29,7 @@ public sealed class CreatePaymentCommandHandler : IRequestHandler<CreatePaymentC
     private readonly IMembershipLookupService _membershipLookupService;
     private readonly ICurrentPropertyService? _propertyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CreatePaymentCommandHandler(
         IApplicationDbContext context,
@@ -35,7 +37,8 @@ public sealed class CreatePaymentCommandHandler : IRequestHandler<CreatePaymentC
         ICurrentUserContext userContext,
         IMembershipLookupService membershipLookupService,
         ICurrentPropertyService? propertyService = null,
-        INotificationDispatcher? notificationDispatcher = null)
+        INotificationDispatcher? notificationDispatcher = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -43,6 +46,7 @@ public sealed class CreatePaymentCommandHandler : IRequestHandler<CreatePaymentC
         _membershipLookupService = membershipLookupService ?? throw new ArgumentNullException(nameof(membershipLookupService));
         _propertyService = propertyService;
         _notificationDispatcher = notificationDispatcher;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<PaymentDto> Handle(CreatePaymentCommand request, CancellationToken cancellationToken)
@@ -322,16 +326,11 @@ public sealed class CreatePaymentCommandHandler : IRequestHandler<CreatePaymentC
 
         _context.Payments.Add(payment);
 
-        // Transition PendingPayment -> Confirmed upon receiving valid deposit/payment
+        // Transition PendingPayment -> Confirmed upon receiving valid deposit/payment (SmartLock PIN is only issued at front-desk Check-in)
         if (reservation.Status == ReservationStatus.PendingPayment)
         {
             reservation.Status = ReservationStatus.Confirmed;
-            if (string.IsNullOrWhiteSpace(reservation.SmartLockPin))
-            {
-                reservation.SmartLockPin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-            }
-            reservation.SmartLockStatus = "Active";
-            reservation.SmartLockActivatedAtUtc = DateTime.UtcNow;
+            await _smartLockLifecycle.PrepareForConfirmedAsync(reservation, cancellationToken);
             reservation.UpdatedAtUtc = DateTime.UtcNow;
         }
 

@@ -8,6 +8,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.SmartLocks;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -31,6 +32,7 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
     private readonly ICurrentUserContext _userContext;
     private readonly IMembershipLookupService? _membershipLookupService;
     private readonly IAuditLogService? _auditLogService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public RegenerateSmartLockPinCommandHandler(
         IApplicationDbContext context,
@@ -38,7 +40,8 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
         ICurrentPropertyService propertyService,
         ICurrentUserContext userContext,
         IMembershipLookupService? membershipLookupService = null,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -46,6 +49,7 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
         _membershipLookupService = membershipLookupService;
         _auditLogService = auditLogService;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(RegenerateSmartLockPinCommand request, CancellationToken cancellationToken)
@@ -91,68 +95,47 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
             throw new NotFoundException("Không tìm thấy đơn đặt phòng.");
         }
 
-        if (reservation.Status != ReservationStatus.Confirmed && reservation.Status != ReservationStatus.CheckedIn)
+        if (reservation.Status != ReservationStatus.CheckedIn)
         {
             await transaction.RollbackAsync(cancellationToken);
             throw new ConflictException("ERR_INVALID_STATUS_TRANSITION",
-                $"Chỉ có thể cấp lại mã PIN Smart Lock cho đơn đã xác nhận (Confirmed) hoặc đang lưu trú (CheckedIn). Trạng thái hiện tại: {reservation.Status}.");
+                $"Chỉ có thể cấp lại mã PIN Smart Lock cho khách đang lưu trú tại phòng (CheckedIn). Trạng thái hiện tại: {reservation.Status}.");
+        }
+
+        var device = await _smartLockLifecycle.FindPairedDeviceAsync(
+            tenantId,
+            request.PropertyId,
+            reservation.RoomId,
+            cancellationToken);
+
+        if (device == null)
+        {
+            await transaction.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_SMART_LOCK_DEVICE_NOT_CONFIGURED",
+                "Phòng này chưa được cấu hình thiết bị khóa thông minh (SmartLockDevice), không thể cấp mã PIN.");
         }
 
         var oldPin = reservation.SmartLockPin;
         var oldStatus = reservation.SmartLockStatus;
-        string newPin;
-        do
-        {
-            newPin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString("D6");
-        } while (string.Equals(newPin, oldPin, StringComparison.Ordinal));
-
         var utcNow = DateTime.UtcNow;
-        reservation.SmartLockPin = newPin;
-        reservation.SmartLockStatus = "Active";
-        reservation.SmartLockActivatedAtUtc = utcNow;
-        reservation.UpdatedAtUtc = utcNow;
-
-        await _context.SaveChangesAsync(cancellationToken);
-
         var trimmedReason = string.IsNullOrWhiteSpace(request.Reason)
             ? "Nhân viên cấp lại mã PIN Smart Lock mới"
             : request.Reason.Trim();
+        var actorName = !string.IsNullOrWhiteSpace(_userContext.Email)
+            ? _userContext.Email.Trim()
+            : "Staff";
 
-        try
-        {
-            var pairedDeviceId = await _context.SmartLockDevices
-                .AsNoTracking()
-                .Where(d => d.TenantId == tenantId &&
-                            d.PropertyId == request.PropertyId &&
-                            d.RoomId == reservation.RoomId)
-                .Select(d => (Guid?)d.Id)
-                .FirstOrDefaultAsync(cancellationToken);
+        var hardware = await _smartLockLifecycle.RegeneratePinAsync(
+            reservation,
+            device,
+            userId,
+            actorName,
+            utcNow,
+            trimmedReason,
+            cancellationToken);
+        reservation.UpdatedAtUtc = utcNow;
 
-            var actorName = !string.IsNullOrWhiteSpace(_userContext.Email)
-                ? _userContext.Email.Trim()
-                : "Staff";
-
-            _context.SmartLockAccessLogs.Add(new SmartLockAccessLog
-            {
-                TenantId = tenantId,
-                PropertyId = request.PropertyId,
-                RoomId = reservation.RoomId,
-                SmartLockDeviceId = pairedDeviceId,
-                ReservationId = reservation.Id,
-                Action = SmartLockAccessAction.Regenerated,
-                MaskedPin = SmartLockPinMasker.MaskPin(newPin),
-                ActorUserId = userId != Guid.Empty ? userId : null,
-                ActorName = actorName,
-                Reason = trimmedReason,
-                CreatedAtUtc = utcNow,
-                UpdatedAtUtc = utcNow
-            });
-            await _context.SaveChangesAsync(cancellationToken);
-        }
-        catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
-        {
-            // Legacy test proxy without SmartLockDevices/SmartLockAccessLogs DbSets
-        }
+        await _context.SaveChangesAsync(cancellationToken);
 
         var oldJson = JsonSerializer.Serialize(new
         {
@@ -183,6 +166,6 @@ public sealed class RegenerateSmartLockPinCommandHandler : IRequestHandler<Regen
 
         await transaction.CommitAsync(cancellationToken);
 
-        return ReservationSnapshotHelper.MapToDetailDto(reservation, property);
+        return ReservationSnapshotHelper.MapToDetailDto(reservation, property, hardware);
     }
 }

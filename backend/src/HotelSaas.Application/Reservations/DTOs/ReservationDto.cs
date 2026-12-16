@@ -29,6 +29,8 @@ public record ReservationDto
     public ReservationStatus Status { get; init; }
     public string ConfirmationCode { get; init; } = string.Empty;
     public string? Notes { get; init; }
+    public bool HasSmartLock { get; init; } = false;
+    public string? SmartLockDeviceCode { get; init; } = null;
     public string? SmartLockPin { get; init; }
     public string? SmartLockStatus { get; init; }
     public DateTime? HoldExpiresAtUtc { get; init; }

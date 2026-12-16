@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Application.Subscriptions.Commands.ConfirmSubscriptionPayment;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -78,6 +79,7 @@ public sealed class ProcessSepayWebhookCommandHandler
     private readonly INotificationDispatcher? _notificationDispatcher;
     private readonly ILogger<ProcessSepayWebhookCommandHandler>? _logger;
     private readonly ISystemMetricsRecorder? _metricsRecorder;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public ProcessSepayWebhookCommandHandler(
         IApplicationDbContext context,
@@ -85,7 +87,8 @@ public sealed class ProcessSepayWebhookCommandHandler
         ICurrentPropertyService? propertyService = null,
         INotificationDispatcher? notificationDispatcher = null,
         ILogger<ProcessSepayWebhookCommandHandler>? logger = null,
-        ISystemMetricsRecorder? metricsRecorder = null)
+        ISystemMetricsRecorder? metricsRecorder = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService;
@@ -93,6 +96,7 @@ public sealed class ProcessSepayWebhookCommandHandler
         _notificationDispatcher = notificationDispatcher;
         _logger = logger;
         _metricsRecorder = metricsRecorder;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ProcessSepayWebhookResult> Handle(
@@ -513,14 +517,7 @@ public sealed class ProcessSepayWebhookCommandHandler
         {
             reservation.Status = ReservationStatus.Confirmed;
             newlyConfirmed = true;
-
-            if (string.IsNullOrWhiteSpace(reservation.SmartLockPin))
-            {
-                reservation.SmartLockPin = RandomNumberGenerator.GetInt32(100000, 1000000).ToString(CultureInfo.InvariantCulture);
-            }
-
-            reservation.SmartLockStatus = "Active";
-            reservation.SmartLockActivatedAtUtc = nowUtc;
+            await _smartLockLifecycle.PrepareForConfirmedAsync(reservation, cancellationToken);
             reservation.UpdatedAtUtc = nowUtc;
         }
 

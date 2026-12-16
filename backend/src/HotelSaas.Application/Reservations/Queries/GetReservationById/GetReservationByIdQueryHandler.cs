@@ -8,6 +8,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -22,6 +23,7 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
     private readonly IMembershipLookupService _membershipLookupService;
     private readonly ICurrentPropertyService? _propertyService;
     private readonly ICancellationPolicyService _cancellationPolicyService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public GetReservationByIdQueryHandler(
         IApplicationDbContext context,
@@ -29,7 +31,8 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
         ICurrentUserContext userContext,
         IMembershipLookupService membershipLookupService,
         ICurrentPropertyService? propertyService = null,
-        ICancellationPolicyService? cancellationPolicyService = null)
+        ICancellationPolicyService? cancellationPolicyService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -37,6 +40,7 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
         _membershipLookupService = membershipLookupService ?? throw new ArgumentNullException(nameof(membershipLookupService));
         _propertyService = propertyService;
         _cancellationPolicyService = cancellationPolicyService ?? new CancellationPolicyService();
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(GetReservationByIdQuery request, CancellationToken cancellationToken)
@@ -178,6 +182,13 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             }
         }
 
+        var hardware = await _smartLockLifecycle.GetRoomHardwareInfoAsync(
+            tenantId.Value,
+            request.PropertyId,
+            r.RoomId,
+            cancellationToken);
+        var smartLock = SmartLockLifecycleService.ProjectForPmsDto(r, hardware);
+
         return new ReservationDetailDto
         {
             Id = r.Id,
@@ -201,6 +212,10 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             Status = r.Status,
             ConfirmationCode = r.ConfirmationCode,
             Notes = customerNotes,
+            HasSmartLock = smartLock.HasSmartLock,
+            SmartLockDeviceCode = smartLock.SmartLockDeviceCode,
+            SmartLockPin = smartLock.SmartLockPin,
+            SmartLockStatus = smartLock.SmartLockStatus,
             HoldExpiresAtUtc = snapshot?.IsOnlineHold == true ? snapshot.HoldExpiresAtUtc : null,
             HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
             IsHoldExpired = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true && snapshot.HoldExpiresAtUtc.HasValue && snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow,
