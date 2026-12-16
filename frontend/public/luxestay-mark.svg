@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>LuxeStay</title>
+  <rect width="64" height="64" rx="15" fill="#0D2E28"/>
+  <path d="M15 48V31a17 17 0 0 1 34 0v17" fill="none" stroke="#FDE68A" stroke-width="3.5"/>
+  <path d="M24 28h5v15h11v5H24z" fill="#FDE68A"/>
+  <path d="m39 22 1.8 4.2L45 28l-4.2 1.8L39 34l-1.8-4.2L33 28l4.2-1.8z" fill="#F59E0B"/>
+</svg>
