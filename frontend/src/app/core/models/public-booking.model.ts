@@ -450,6 +450,7 @@ export interface GuestBookingDetailDto {
   paidAmount: number;
   remainingBalance: number;
   isFullyPaid: boolean;
+  preferFullPayment?: boolean;
   status: string;
   guestName?: string;
   guestEmail?: string;
@@ -533,6 +534,7 @@ export interface CreateGuestHoldRequest {
   guestUserId?: string;
   firebaseIdToken?: string;
   paymentMethodPreference?: 'Cash' | 'VietQR' | 'VNPay' | 'BankTransfer';
+  preferFullPayment?: boolean;
 }
 
 export interface RescheduleGuestBookingRequest {

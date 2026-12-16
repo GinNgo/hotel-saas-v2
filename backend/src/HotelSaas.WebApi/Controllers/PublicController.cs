@@ -344,7 +344,8 @@ public sealed class PublicController : ControllerBase
             request.FirebaseIdToken,
             request.PaymentMethodPreference,
             request.PromoCode,
-            request.SpecialRequests);
+            request.SpecialRequests,
+            request.PreferFullPayment);
 
         var result = await _mediator.Send(command, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, result);
@@ -627,7 +628,8 @@ public sealed record CreateGuestHoldRequest(
     string? FirebaseIdToken = null,
     PaymentMethodPreference PaymentMethodPreference = HotelSaas.Domain.Enums.PaymentMethodPreference.VNPay,
     string? PromoCode = null,
-    string? SpecialRequests = null
+    string? SpecialRequests = null,
+    bool PreferFullPayment = false
 );
 
 public sealed record RescheduleGuestBookingApiRequest(

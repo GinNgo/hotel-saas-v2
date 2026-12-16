@@ -353,7 +353,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
     expect(component.isSubmitting()).toBe(false);
     expect(component.holdDetail()?.lookupToken).toBe('tok-hold-abc-123');
     expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/status', 'tok-hold-abc-123'], {
-      queryParams: { paymentMethod: 'VietQR' }
+      queryParams: { paymentMethod: 'VietQR', paymentScope: 'deposit' }
     });
   });
 
@@ -1908,6 +1908,106 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(component.isPhoneOtpVerified()).toBe(false);
       expect(component.verifiedFirebaseIdToken()).toBeNull();
       expect(component.verifiedE164Phone()).toBeNull();
+    });
+
+    it('toggles hold-payment-scope-selector between deposit (30%) and full (100%), sends preferFullPayment in createHold, and passes paymentScope queryParam', () => {
+      component.booking.set(null);
+      fillValidContactForm();
+      component.quote.set({
+        ...sampleQuote,
+        totalAmount: 1500000,
+        depositRequired: 450000,
+        depositRatePercent: 30
+      });
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      const selector = el.querySelector('[data-testid="hold-payment-scope-selector"]');
+      expect(selector).not.toBeNull();
+      expect(component.paymentScope()).toBe('deposit');
+
+      const depositOption = el.querySelector<HTMLElement>('[data-testid="hold-payment-scope-deposit"]');
+      const fullOption = el.querySelector<HTMLElement>('[data-testid="hold-payment-scope-full"]');
+      expect(depositOption?.textContent?.replace(/\s+/g, ' ')).toContain('Đặt cọc giữ chỗ (30%)');
+      expect(depositOption?.textContent).toMatch(/450[.,]000/);
+      expect(depositOption?.textContent).toMatch(/1[.,]050[.,]000/);
+      expect(fullOption?.textContent?.replace(/\s+/g, ' ')).toContain('Thanh toán trước 100%');
+      expect(fullOption?.textContent).toMatch(/1[.,]500[.,]000/);
+      expect(fullOption?.textContent).toContain('Tất toán trọn gói lưu trú, không cần đóng thêm tiền phòng tại quầy');
+
+      // Toggle to 'full' and submit createHold
+      fullOption?.click();
+      fixture.detectChanges();
+      expect(component.paymentScope()).toBe('full');
+
+      component.confirmBooking();
+      expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
+      expect(mockBookingService.createHold).toHaveBeenCalledWith(
+        expect.objectContaining({
+          preferFullPayment: true
+        })
+      );
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/status', 'tok-hold-abc-123'], {
+        queryParams: { paymentMethod: 'VietQR', paymentScope: 'full' }
+      });
+
+      // Post-hold CTA reflects full scope when paymentScope is 'full'
+      component.booking.set({ ...sampleBookingDetail, preferFullPayment: true });
+      fixture.detectChanges();
+      const postHoldCta = el.querySelector('[data-testid="post-hold-vietqr-cta"]');
+      expect(postHoldCta?.textContent).toContain('Thanh toán 100% SePay VietQR 24/7');
+      expect(postHoldCta?.textContent).toMatch(/1[.,]500[.,]000/);
+
+      // Toggle back to 'deposit' when returning to pre-hold form
+      component.booking.set(null);
+      fixture.detectChanges();
+      el.querySelector<HTMLElement>('[data-testid="hold-payment-scope-deposit"]')?.click();
+      fixture.detectChanges();
+      expect(component.paymentScope()).toBe('deposit');
+
+      mockBookingService.createHold.mockClear();
+      component.confirmBooking();
+      expect(mockBookingService.createHold).toHaveBeenCalledWith(
+        expect.objectContaining({
+          preferFullPayment: false
+        })
+      );
+    });
+
+    it('clamps paymentScope to full and hides hold-payment-scope-selector when depositRequired is 0 or >= quoteTotal', () => {
+      const zeroDepositQuote = {
+        ...sampleQuote,
+        totalAmount: 800000,
+        depositRequired: 0,
+        depositRatePercent: 0
+      };
+      mockBookingService.calculateQuote.mockReturnValue(of(zeroDepositQuote));
+      component.booking.set(null);
+      fillValidContactForm();
+      component.quote.set(zeroDepositQuote);
+      fixture.detectChanges();
+
+      const el = fixture.nativeElement as HTMLElement;
+      expect(component.paymentScope()).toBe('full');
+      expect(el.querySelector('[data-testid="hold-payment-scope-selector"]')).toBeNull();
+
+      // Also clamps to full when depositRequired >= quoteTotal (100% deposit policy)
+      component.quote.set({
+        ...sampleQuote,
+        totalAmount: 800000,
+        depositRequired: 800000,
+        depositRatePercent: 100
+      });
+      fixture.detectChanges();
+      expect(component.paymentScope()).toBe('full');
+      expect(el.querySelector('[data-testid="hold-payment-scope-selector"]')).toBeNull();
+
+      component.confirmBooking();
+      expect(mockBookingService.createHold).toHaveBeenCalledWith(
+        expect.objectContaining({
+          preferFullPayment: true
+        })
+      );
     });
   });
 });

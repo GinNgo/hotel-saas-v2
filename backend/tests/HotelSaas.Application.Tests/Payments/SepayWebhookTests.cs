@@ -10,6 +10,7 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Payments.Commands.ProcessSepayWebhook;
 using HotelSaas.Application.Print.Commands.SavePrintTemplateConfig;
+using HotelSaas.Application.Public.Queries.GetGuestBookingByToken;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Subscriptions.Queries.GetSubscriptionVietQr;
 using HotelSaas.Domain.Entities;
@@ -1231,6 +1232,241 @@ public sealed class SepayWebhookTests
         Assert.NotNull(captured);
         Assert.Equal(2_000m, captured!.OverrideRequiredAmountVnd);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+        var settledPayment = Assert.Single(db.PaymentList);
+        Assert.Equal(750_000m, settledPayment.Amount);
+        Assert.Contains("[DEMO_OVERRIDE:2000->750000]", settledPayment.TransactionRef);
+    }
+
+    [Theory]
+    [InlineData("DATCOC RESDEP030")]
+    [InlineData("DATPHONG RESDEP030")]
+    public async Task ProcessSepayWebhook_DemoOverride2000_WithDepositScope_CreditsExact30PercentDepositAndLeaves70PercentBalance(
+        string transferMemo)
+    {
+        var db = new SepayFakeDbContext();
+        const string lookupToken = "tok-demo-deposit-30pct-001";
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-DEP030",
+            totalAmount: 800_000m,
+            depositRequired: 240_000m,
+            bankAccount: "33958647",
+            preferFullPayment: false,
+            lookupToken: lookupToken);
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        var result = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 99001,
+            Gateway: "ACB",
+            TransactionDate: "2026-12-16 09:00:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESDEP030",
+            Content: transferMemo,
+            TransferType: "in",
+            Description: $"Bank transfer {transferMemo}",
+            TransferAmount: 2_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-DEMO-DEP30",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("confirmed", result.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+
+        var payment = Assert.Single(db.PaymentList);
+        Assert.Equal(240_000m, payment.Amount);
+        Assert.Contains("[DEMO_OVERRIDE:2000->240000]", payment.TransactionRef);
+
+        var detail = await new GetGuestBookingByTokenQueryHandler(db).Handle(
+            new GetGuestBookingByTokenQuery(lookupToken),
+            CancellationToken.None);
+        Assert.Equal(800_000m, detail.TotalAmount);
+        Assert.Equal(240_000m, detail.DepositRequired);
+        Assert.Equal(240_000m, detail.PaidAmount);
+        Assert.Equal(560_000m, detail.RemainingBalance);
+        Assert.False(detail.IsFullyPaid);
+        Assert.False(detail.PreferFullPayment);
+    }
+
+    [Theory]
+    [InlineData("THANHTOAN RESFUL100", false)]
+    [InlineData("DATPHONG RESFUL100", true)]
+    public async Task ProcessSepayWebhook_DemoOverride2000_WithFullPaymentScope_Credits100PercentTotalAndZeroRemainingBalance(
+        string transferMemo,
+        bool preferFullPaymentInSnapshot)
+    {
+        var db = new SepayFakeDbContext();
+        const string lookupToken = "tok-demo-full-100pct-001";
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-FUL100",
+            totalAmount: 800_000m,
+            depositRequired: 240_000m,
+            bankAccount: "33958647",
+            preferFullPayment: preferFullPaymentInSnapshot,
+            lookupToken: lookupToken);
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        var result = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 99002,
+            Gateway: "ACB",
+            TransactionDate: "2026-12-16 09:05:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESFUL100",
+            Content: transferMemo,
+            TransferType: "in",
+            Description: $"Bank transfer {transferMemo}",
+            TransferAmount: 2_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-DEMO-FULL100",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("confirmed", result.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+
+        var payment = Assert.Single(db.PaymentList);
+        Assert.Equal(800_000m, payment.Amount);
+        Assert.Contains("[DEMO_OVERRIDE:2000->800000]", payment.TransactionRef);
+
+        var detail = await new GetGuestBookingByTokenQueryHandler(db).Handle(
+            new GetGuestBookingByTokenQuery(lookupToken),
+            CancellationToken.None);
+        Assert.Equal(800_000m, detail.TotalAmount);
+        Assert.Equal(800_000m, detail.PaidAmount);
+        Assert.Equal(0m, detail.RemainingBalance);
+        Assert.True(detail.IsFullyPaid);
+        Assert.Equal(preferFullPaymentInSnapshot, detail.PreferFullPayment);
+    }
+
+    [Fact]
+    public async Task ProcessSepayWebhook_DemoOverride2000_WhenPreferFullPaymentTrueButGuestSwitchesQrToDatCoc_Credits30PercentDeposit()
+    {
+        var db = new SepayFakeDbContext();
+        const string lookupToken = "tok-demo-switch-to-deposit-001";
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-SWC030",
+            totalAmount: 800_000m,
+            depositRequired: 240_000m,
+            bankAccount: "33958647",
+            preferFullPayment: true,
+            lookupToken: lookupToken);
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        var result = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 99003,
+            Gateway: "ACB",
+            TransactionDate: "2026-12-16 09:10:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESSWC030",
+            Content: "DATCOC RESSWC030",
+            TransferType: "in",
+            Description: "Guest switched back to 30% deposit QR on status page",
+            TransferAmount: 2_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-DEMO-SWC",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("confirmed", result.Status);
+        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
+
+        var payment = Assert.Single(db.PaymentList);
+        Assert.Equal(240_000m, payment.Amount);
+        Assert.Contains("[DEMO_OVERRIDE:2000->240000]", payment.TransactionRef);
+    }
+
+    [Fact]
+    public async Task ProcessSepayWebhook_DemoOverride2000_Underpayment1000Below1900_DoesNotInflateAndStaysPendingPartial()
+    {
+        var db = new SepayFakeDbContext();
+        const string lookupToken = "tok-demo-underpay-1000";
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-UND001",
+            totalAmount: 800_000m,
+            depositRequired: 240_000m,
+            bankAccount: "33958647",
+            preferFullPayment: true,
+            lookupToken: lookupToken);
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        var result = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 99004,
+            Gateway: "ACB",
+            TransactionDate: "2026-12-16 09:15:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESUND001",
+            Content: "THANHTOAN RESUND001",
+            TransferType: "in",
+            Description: "Underpayment below demo threshold",
+            TransferAmount: 1_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-DEMO-UND",
+            OverrideRequiredAmountVnd: 2_000m), CancellationToken.None);
+
+        Assert.Equal("partial", result.Status);
+        Assert.Equal(ReservationStatus.PendingPayment, reservation.Status);
+
+        var payment = Assert.Single(db.PaymentList);
+        Assert.Equal(1_000m, payment.Amount);
+        Assert.DoesNotContain("DEMO_OVERRIDE", payment.TransactionRef);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ProcessSepayWebhook_OfficialProductionMode_With2000Transfer_RecordsExact2000WithoutInflationAndStaysPendingPartial(
+        bool passZeroInsteadOfNull)
+    {
+        var db = new SepayFakeDbContext();
+        const string lookupToken = "tok-prod-2000-strict";
+        var (_, _, reservation) = SeedReservationWithBank(
+            db,
+            confirmationCode: "RES-PRD001",
+            totalAmount: 800_000m,
+            depositRequired: 240_000m,
+            bankAccount: "33958647",
+            preferFullPayment: true,
+            lookupToken: lookupToken);
+
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+
+        var result = await handler.Handle(new ProcessSepayWebhookCommand(
+            Id: 99005,
+            Gateway: "ACB",
+            TransactionDate: "2026-12-16 09:20:00",
+            AccountNumber: "33958647",
+            SubAccount: null,
+            Code: "RESPRD001",
+            Content: "THANHTOAN RESPRD001",
+            TransferType: "in",
+            Description: "2,000 VND transfer in official production mode",
+            TransferAmount: 2_000m,
+            Accumulated: null,
+            ReferenceCode: "FT-PROD-2000",
+            OverrideRequiredAmountVnd: passZeroInsteadOfNull ? 0m : null), CancellationToken.None);
+
+        Assert.Equal("partial", result.Status);
+        Assert.Equal(ReservationStatus.PendingPayment, reservation.Status);
+
+        var payment = Assert.Single(db.PaymentList);
+        Assert.Equal(2_000m, payment.Amount);
+        Assert.DoesNotContain("DEMO_OVERRIDE", payment.TransactionRef);
+
+        var detail = await new GetGuestBookingByTokenQueryHandler(db).Handle(
+            new GetGuestBookingByTokenQuery(lookupToken),
+            CancellationToken.None);
+        Assert.Equal(2_000m, detail.PaidAmount);
+        Assert.Equal(798_000m, detail.RemainingBalance);
+        Assert.False(detail.IsFullyPaid);
+        Assert.Equal("PendingPayment", detail.Status);
     }
 
     // ── Test Helpers & Fakes ─────────────────────────────────────────────────
@@ -1277,7 +1513,9 @@ public sealed class SepayWebhookTests
         decimal depositRequired,
         string bankAccount,
         ReservationStatus status = ReservationStatus.PendingPayment,
-        DateTime? holdExpiresAtUtc = null)
+        DateTime? holdExpiresAtUtc = null,
+        bool preferFullPayment = false,
+        string? lookupToken = null)
     {
         var tenant = new Tenant
         {
@@ -1298,7 +1536,10 @@ public sealed class SepayWebhookTests
         {
             IsOnlineHold = true,
             HoldExpiresAtUtc = holdExpiresAtUtc ?? DateTime.UtcNow.AddMinutes(15),
+            LookupToken = lookupToken,
+            TokenExpiresAtUtc = lookupToken != null ? DateTime.UtcNow.AddDays(30) : null,
             DepositRequired = depositRequired,
+            PreferFullPayment = preferFullPayment,
             RoomTypeName = "Deluxe Sea View",
             TotalAmount = totalAmount
         };

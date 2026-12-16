@@ -28,6 +28,7 @@ public sealed class GuestBookingDetailDto
     public decimal PaidAmount { get; set; }
     public decimal RemainingBalance { get; set; }
     public bool IsFullyPaid { get; set; }
+    public bool PreferFullPayment { get; set; }
     public string Status { get; set; } = string.Empty;
     public string MaskedGuestName { get; set; } = string.Empty;
     public string MaskedGuestEmail { get; set; } = string.Empty;
