@@ -1336,50 +1336,148 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 </div>
               }
 
-              <!-- Smart Lock Access PIN Management (M5 - G0-03) -->
-              @if (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.CheckedIn || detail.smartLockStatus) {
-                <div class="bg-slate-50/90 p-3.5 rounded-xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div class="space-y-0.5">
-                    <div class="flex items-center gap-2">
-                      <i class="pi pi-key text-indigo-600 text-xs"></i>
-                      <span class="font-bold text-slate-800 text-xs">Mã khóa phòng Smart Lock</span>
-                      <span
-                        class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
-                        [ngClass]="detail.smartLockStatus === 'Active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-600 border-slate-200'"
-                      >
-                        {{ detail.smartLockStatus === 'Active' ? 'Đang hoạt động' : (detail.smartLockStatus === 'Revoked' ? 'Đã thu hồi' : (detail.smartLockStatus || 'Chưa cấp')) }}
+              <!-- Smart Lock Front-Desk Handover & Access PIN Management -->
+              @if (!detail.hasSmartLock) {
+                <div
+                  data-testid="pms-smartlock-standard-note"
+                  class="bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] p-3.5 rounded-xl flex items-center gap-2.5 text-xs"
+                >
+                  <i class="pi pi-key text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
+                  <span>Phòng sử dụng chìa khóa cơ / thẻ từ tiêu chuẩn (chưa gắn thiết bị SmartLock)</span>
+                </div>
+              } @else if (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.PendingPayment) {
+                <div
+                  data-testid="pms-smartlock-pending-note"
+                  class="bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--text-primary)] p-3.5 rounded-xl flex items-start gap-2.5 text-xs"
+                >
+                  <i class="pi pi-info-circle text-[var(--status-info-fg)] text-sm mt-0.5 shrink-0" aria-hidden="true"></i>
+                  <span class="leading-relaxed">
+                    Phòng gắn khóa thông minh ({{ detail.smartLockDeviceCode || 'SmartLock' }}) — Mã PIN sẽ được cấp tự động khi Lễ tân bấm Nhận phòng (Check-in) để bàn giao cho khách tại quầy.
+                  </span>
+                </div>
+              } @else if (detail.status === ReservationStatus.CheckedIn) {
+                @if (detail.smartLockStatus === 'Revoked' || detail.smartLockStatus === 'Expired') {
+                  <div
+                    data-testid="pms-smartlock-revoked-note"
+                    class="bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                  >
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <i class="pi pi-lock text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
+                      <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                        Mã PIN khóa thông minh đã thu hồi / hết hiệu lực
                       </span>
                     </div>
-                    <div class="text-xs text-slate-600">
+                    @if (canCheckInOut()) {
+                      <button
+                        type="button"
+                        data-testid="pms-regenerate-smartlock-pin-btn"
+                        [disabled]="isActionLoading()"
+                        (click)="onRegenerateSmartLockPin(detail)"
+                        class="min-h-11 px-3.5 py-2 text-xs font-semibold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 rounded-lg transition cursor-pointer inline-flex items-center justify-center shrink-0"
+                      >
+                        <i class="pi pi-refresh mr-1.5" aria-hidden="true"></i>
+                        <span>Cấp mới mã PIN</span>
+                      </button>
+                    }
+                  </div>
+                } @else {
+                  <div
+                    data-testid="pms-smartlock-handover-panel"
+                    class="bg-[var(--surface-subtle)] p-3.5 rounded-xl border border-[var(--border-subtle)] flex flex-col gap-3"
+                  >
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div class="space-y-1">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <i class="pi pi-key text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                          <span class="font-bold text-[var(--text-primary)] text-xs">
+                            Mã khóa phòng Smart Lock ({{ detail.smartLockDeviceCode || 'SmartLock' }})
+                          </span>
+                          <span
+                            class="px-2 py-0.5 rounded-full text-xs font-bold border"
+                            [ngClass]="detail.smartLockStatus === 'Active' && detail.smartLockPin
+                              ? 'bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border-[var(--status-success-border)]'
+                              : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)]'"
+                          >
+                            {{ detail.smartLockStatus === 'Active' && detail.smartLockPin ? 'Đang hoạt động' : 'Chưa cấp' }}
+                          </span>
+                        </div>
+                        <div class="text-xs text-[var(--text-secondary)] flex items-center gap-2 flex-wrap">
+                          @if (detail.smartLockPin && detail.smartLockStatus === 'Active') {
+                            <span>Mã PIN bàn giao tại quầy:</span>
+                            <strong
+                              data-testid="pms-smartlock-pin-value"
+                              [attr.aria-label]="isPmsPinRevealed() ? 'Mã PIN đang hiển thị' : 'Mã PIN đang ẩn'"
+                              class="font-mono tracking-widest text-[var(--brand-primary)] text-sm font-bold px-2 py-0.5 rounded bg-[var(--surface-card)] border border-[var(--border-subtle)] tabular-nums"
+                            >
+                              {{ isPmsPinRevealed() ? detail.smartLockPin : '••••••' }}
+                            </strong>
+                            @if (isPmsPinRevealed()) {
+                              <span class="text-xs text-[var(--text-muted)]">(Tự động ẩn sau 15 giây)</span>
+                            }
+                          } @else {
+                            <span>Chưa có mã PIN hoạt động cho đơn lưu trú này.</span>
+                          }
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
                       @if (detail.smartLockPin && detail.smartLockStatus === 'Active') {
-                        <span>Mã PIN hiện tại: <strong class="font-mono tracking-widest text-indigo-700 text-sm">{{ detail.smartLockPin }}</strong></span>
-                      } @else {
-                        <span>Chưa có mã PIN hoạt động cho đơn lưu trú này.</span>
+                        <button
+                          type="button"
+                          data-testid="pms-toggle-smartlock-pin-btn"
+                          (click)="togglePmsSmartLockPin()"
+                          class="min-h-11 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] border border-[var(--border-strong)] hover:bg-[var(--surface-canvas)] rounded-lg transition cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          <i class="pi text-xs" [ngClass]="isPmsPinRevealed() ? 'pi-eye-slash' : 'pi-eye'" aria-hidden="true"></i>
+                          <span>{{ isPmsPinRevealed() ? 'Ẩn mã PIN' : 'Hiện mã PIN' }}</span>
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="pms-copy-smartlock-pin-btn"
+                          (click)="copyPmsSmartLockPin(detail.smartLockPin)"
+                          class="min-h-11 px-3.5 py-2 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] border border-[var(--border-strong)] hover:bg-[var(--surface-canvas)] rounded-lg transition cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          <i class="pi pi-copy text-xs" aria-hidden="true"></i>
+                          <span>Sao chép PIN</span>
+                        </button>
+                      }
+                      @if (canCheckInOut()) {
+                        <button
+                          type="button"
+                          data-testid="pms-regenerate-smartlock-pin-btn"
+                          [disabled]="isActionLoading()"
+                          (click)="onRegenerateSmartLockPin(detail)"
+                          class="min-h-11 px-3.5 py-2 text-xs font-semibold text-[var(--status-info-fg)] bg-[var(--status-info-bg)] border border-[var(--status-info-border)] hover:opacity-90 disabled:opacity-50 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5"
+                        >
+                          <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
+                          <span>Cấp mới mã PIN</span>
+                        </button>
+                        @if (detail.smartLockStatus === 'Active' && detail.smartLockPin) {
+                          <button
+                            type="button"
+                            data-testid="pms-revoke-smartlock-pin-btn"
+                            [disabled]="isActionLoading()"
+                            (click)="onRevokeSmartLockPin(detail)"
+                            class="min-h-11 px-3.5 py-2 text-xs font-semibold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] hover:opacity-90 disabled:opacity-50 rounded-lg transition cursor-pointer inline-flex items-center gap-1.5"
+                          >
+                            <i class="pi pi-ban text-xs" aria-hidden="true"></i>
+                            <span>Thu hồi PIN</span>
+                          </button>
+                        }
                       }
                     </div>
                   </div>
-                  @if (canCheckInOut() && (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.CheckedIn)) {
-                    <div class="flex items-center gap-2 shrink-0">
-                      <button
-                        type="button"
-                        [disabled]="isActionLoading()"
-                        (click)="onRegenerateSmartLockPin(detail)"
-                        class="min-h-11 px-3 py-1.5 text-xs font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 disabled:opacity-50 rounded-lg transition cursor-pointer"
-                      >
-                        <i class="pi pi-refresh mr-1"></i>Cấp mới mã PIN
-                      </button>
-                      @if (detail.smartLockStatus === 'Active' || detail.smartLockPin) {
-                        <button
-                          type="button"
-                          [disabled]="isActionLoading()"
-                          (click)="onRevokeSmartLockPin(detail)"
-                          class="min-h-11 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 hover:bg-rose-100 disabled:opacity-50 rounded-lg transition cursor-pointer"
-                        >
-                          <i class="pi pi-ban mr-1"></i>Thu hồi PIN
-                        </button>
-                      }
-                    </div>
-                  }
+                }
+              } @else {
+                <div
+                  data-testid="pms-smartlock-revoked-note"
+                  class="bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] p-3.5 rounded-xl flex items-center gap-2 text-xs"
+                >
+                  <i class="pi pi-lock text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+                    Mã PIN khóa thông minh đã thu hồi / hết hiệu lực
+                  </span>
                 </div>
               }
 
@@ -2898,9 +2996,13 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly paymentSummary = signal<PaymentSummaryDto | null>(null);
   readonly isLoadingSummary = signal<boolean>(false);
   readonly summaryError = signal<string | null>(null);
+  readonly isPmsPinRevealed = signal<boolean>(false);
   readonly formatVnDateDisplay = formatVnDateDisplay;
 
   paymentForm!: FormGroup;
+
+  private pmsPinRevealTimer: ReturnType<typeof setTimeout> | null = null;
+  private pmsCopyPinSessionId = 0;
 
   // Subscriptions & Request Generation Trackers
   private readonly searchDebounceSubject$ = new Subject<string>();
@@ -3012,6 +3114,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resetPmsPinReveal();
     this.queryParamsSub?.unsubscribe();
     this.searchDebounceSub?.unsubscribe();
     this.cancelPendingRequests();
@@ -3078,6 +3181,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   handlePropertyContextChange(newPropertyId: string | null): void {
+    this.resetPmsPinReveal();
     this.cancelPendingRequests();
 
     this.reservations.set([]);
@@ -3394,6 +3498,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
     const propId = this.activeProperty()?.id;
     if (!propId) return;
 
+    this.resetPmsPinReveal();
     this.detailSub?.unsubscribe();
     this.folioSub?.unsubscribe();
     const reqId = ++this.detailRequestId;
@@ -3413,6 +3518,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       .subscribe({
         next: (detail) => {
           if (reqId !== this.detailRequestId || this.activeProperty()?.id !== propId || this.detailReservationId() !== res.id) return;
+          this.resetPmsPinReveal();
           this.selectedReservationDetail.set(detail);
           this.cdr?.markForCheck();
         },
@@ -3427,6 +3533,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   closeDetailModal(): void {
+    this.resetPmsPinReveal();
     this.detailSub?.unsubscribe();
     this.folioSub?.unsubscribe();
     this.detailReservationId.set(null);
@@ -3878,6 +3985,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           this.checkOutOverrideReason.set('');
           this.alertService.toastSuccess(`Trả phòng thành công cho đơn ${updated.confirmationCode}! Phòng đã chuyển sang trạng thái Cần dọn dẹp (Dirty).`);
           if (this.selectedReservationDetail()?.id === res.id) {
+            this.resetPmsPinReveal();
             this.selectedReservationDetail.set(updated);
           }
           // Realtime notification to Housekeeping Board: Room transitions to Dirty automatically
@@ -3979,8 +4087,93 @@ export class ReservationsPage implements OnInit, OnDestroy {
       });
   }
 
+  togglePmsSmartLockPin(): void {
+    const detail = this.selectedReservationDetail();
+    if (
+      !detail?.hasSmartLock ||
+      detail.status !== ReservationStatus.CheckedIn ||
+      detail.smartLockStatus !== 'Active' ||
+      !detail.smartLockPin
+    ) {
+      this.resetPmsPinReveal();
+      return;
+    }
+
+    if (this.isPmsPinRevealed()) {
+      this.resetPmsPinReveal();
+      this.cdr?.markForCheck();
+      return;
+    }
+
+    this.clearPmsPinRevealTimer();
+    this.isPmsPinRevealed.set(true);
+    this.pmsPinRevealTimer = setTimeout(() => {
+      this.pmsPinRevealTimer = null;
+      this.isPmsPinRevealed.set(false);
+      this.cdr?.markForCheck();
+    }, 15_000);
+    this.cdr?.markForCheck();
+  }
+
+  resetPmsPinReveal(): void {
+    this.clearPmsPinRevealTimer();
+    this.pmsCopyPinSessionId++;
+    if (this.isPmsPinRevealed()) {
+      this.isPmsPinRevealed.set(false);
+    }
+  }
+
+  private clearPmsPinRevealTimer(): void {
+    if (this.pmsPinRevealTimer !== null) {
+      clearTimeout(this.pmsPinRevealTimer);
+      this.pmsPinRevealTimer = null;
+    }
+  }
+
+  copyPmsSmartLockPin(pin?: string | null): void {
+    const detail = this.selectedReservationDetail();
+    if (
+      !pin ||
+      this.isFallbackDestroyed ||
+      !detail?.hasSmartLock ||
+      detail.status !== ReservationStatus.CheckedIn ||
+      detail.smartLockStatus !== 'Active' ||
+      detail.smartLockPin !== pin
+    ) {
+      return;
+    }
+
+    const targetId = detail.id;
+    const opId = ++this.pmsCopyPinSessionId;
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      navigator.clipboard
+        .writeText(pin)
+        .then(() => {
+          if (this.isFallbackDestroyed || opId !== this.pmsCopyPinSessionId) return;
+          const current = this.selectedReservationDetail();
+          if (!current || current.id !== targetId || current.smartLockPin !== pin) return;
+          this.alertService.toastSuccess('Đã sao chép mã PIN khóa thông minh.');
+        })
+        .catch(() => {
+          if (this.isFallbackDestroyed || opId !== this.pmsCopyPinSessionId) return;
+          const current = this.selectedReservationDetail();
+          if (!current || current.id !== targetId || current.smartLockPin !== pin) return;
+          this.alertService.toastWarning('Không thể tự động sao chép mã PIN. Vui lòng hiển thị mã PIN để đọc trực tiếp tại quầy.');
+        });
+    } else {
+      this.alertService.toastWarning('Trình duyệt không hỗ trợ tự động sao chép mã PIN.');
+    }
+  }
+
   onRegenerateSmartLockPin(res: ReservationDto | ReservationDetailDto): void {
-    if (!this.canCheckInOut() || this.isActionLoading() || this.actionReservationId() !== null) {
+    if (
+      !this.canCheckInOut() ||
+      this.isActionLoading() ||
+      this.actionReservationId() !== null ||
+      !res.hasSmartLock ||
+      res.status !== ReservationStatus.CheckedIn
+    ) {
       return;
     }
     const propId = this.activeProperty()?.id;
@@ -4003,6 +4196,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
+          this.resetPmsPinReveal();
           this.alertService.toastSuccess(`Đã cấp mới mã PIN Smart Lock cho đơn ${updated.confirmationCode}.`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.selectedReservationDetail.set(updated);
@@ -4023,7 +4217,13 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   onRevokeSmartLockPin(res: ReservationDto | ReservationDetailDto): void {
-    if (!this.canCheckInOut() || this.isActionLoading() || this.actionReservationId() !== null) {
+    if (
+      !this.canCheckInOut() ||
+      this.isActionLoading() ||
+      this.actionReservationId() !== null ||
+      !res.hasSmartLock ||
+      res.status !== ReservationStatus.CheckedIn
+    ) {
       return;
     }
     const propId = this.activeProperty()?.id;
@@ -4046,6 +4246,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
+          this.resetPmsPinReveal();
           this.alertService.toastSuccess(`Đã thu hồi mã PIN Smart Lock cho đơn ${updated.confirmationCode}.`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.selectedReservationDetail.set(updated);

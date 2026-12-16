@@ -9,6 +9,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Loyalty.Services;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -35,6 +36,7 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
     private readonly ILoyaltyLedgerService _loyaltyLedgerService;
     private readonly ICancellationPolicyService _cancellationPolicyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CancelReservationCommandHandler(
         IApplicationDbContext context,
@@ -44,7 +46,8 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
         ICurrentPropertyService propertyService,
         ILoyaltyLedgerService? loyaltyLedgerService = null,
         ICancellationPolicyService? cancellationPolicyService = null,
-        INotificationDispatcher? notificationDispatcher = null)
+        INotificationDispatcher? notificationDispatcher = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -54,6 +57,7 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
         _loyaltyLedgerService = loyaltyLedgerService ?? new LoyaltyLedgerService(_context);
         _cancellationPolicyService = cancellationPolicyService ?? new CancellationPolicyService();
         _notificationDispatcher = notificationDispatcher;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(CancelReservationCommand request, CancellationToken cancellationToken)
@@ -228,11 +232,21 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
             ? request.Reason.Trim()
             : "Khách yêu cầu hủy đặt phòng";
 
+        var nowUtc = DateTime.UtcNow;
         var oldStatus = reservation.Status;
         reservation.Status = ReservationStatus.Cancelled;
-        reservation.CancelledAtUtc = DateTime.UtcNow;
+        reservation.CancelledAtUtc = nowUtc;
         reservation.CancellationReason = reason;
-        reservation.SmartLockStatus = "Revoked";
+        var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Staff";
+        var hardware = await _smartLockLifecycle.RevokeOrExpirePinAsync(
+            reservation,
+            targetSmartLockStatus: "Revoked",
+            actorUserId: userId,
+            actorName: actorName,
+            utcNow: nowUtc,
+            reason: $"Thu hồi tự động mã PIN Smart Lock do hủy đặt phòng ({reason})",
+            cancellationToken: cancellationToken);
+        reservation.UpdatedAtUtc = nowUtc;
 
         // 6. Rule C: Automatic, idempotent points refund on reservation cancellation via LoyaltyLedgerService
         if (reservation.PointsRedeemed > 0 && reservation.PointsRefunded == 0)
@@ -320,7 +334,7 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
             }
         }
 
-        var dto = ReservationSnapshotHelper.MapToDetailDto(reservation, property);
+        var dto = ReservationSnapshotHelper.MapToDetailDto(reservation, property, hardware);
         return dto with
         {
             CancellationFee = estimate.CancellationFee,

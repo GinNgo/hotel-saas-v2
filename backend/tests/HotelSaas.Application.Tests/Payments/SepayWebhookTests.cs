@@ -160,8 +160,10 @@ public sealed class SepayWebhookTests
         Assert.True(body.Success);
         Assert.Equal("confirmed", body.Status);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
-        Assert.NotNull(reservation.SmartLockPin);
-        Assert.Equal(6, reservation.SmartLockPin!.Length);
+        Assert.Null(reservation.SmartLockPin);
+        Assert.Null(reservation.SmartLockStatus);
+        Assert.Null(reservation.SmartLockActivatedAtUtc);
+        Assert.Empty(db.SmartLockAccessLogList);
         Assert.Equal(tenant.Id, tenantSvc.TenantId);
         Assert.Equal(property.Id, propSvc.PropertyId);
         Assert.Single(dispatcher.ConfirmedReservations);
@@ -171,12 +173,26 @@ public sealed class SepayWebhookTests
     public async Task ProcessSepayWebhook_DepositPayment_ConfirmsGenerates6DigitPinDispatchesSignalR_AndDeduplicates()
     {
         var db = new SepayFakeDbContext();
-        var (_, property, reservation) = SeedReservationWithBank(
+        var (tenant, property, reservation) = SeedReservationWithBank(
             db,
             confirmationCode: "RES-ABC123",
             totalAmount: 2_000_000m,
             depositRequired: 600_000m,
             bankAccount: "0987 654 321");
+
+        // Pair a SmartLockDevice on the room to verify Confirmed sets PendingCheckIn without generating a premature PIN
+        db.SmartLockDeviceList.Add(new SmartLockDevice
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenant.Id,
+            PropertyId = property.Id,
+            RoomId = reservation.RoomId,
+            DeviceCode = "MOCK-STG-104",
+            DeviceName = "Room 104 SmartLock",
+            Provider = SmartLockProvider.MockVirtual,
+            IsOnline = true,
+            BatteryPercent = 95
+        });
 
         var tenantSvc = new CurrentTenantService();
         var propSvc = new CurrentPropertyService();
@@ -197,17 +213,16 @@ public sealed class SepayWebhookTests
             Accumulated: 10_600_000m,
             ReferenceCode: "FT2611210001");
 
-        // Act 1: First webhook settles deposit & confirms reservation
+        // Act 1: First webhook settles deposit & confirms reservation (NO premature PIN issued before front-desk Check-in)
         var firstResult = await handler.Handle(cmd, CancellationToken.None);
 
         Assert.Equal("confirmed", firstResult.Status);
         Assert.Equal(reservation.Id, firstResult.ReservationId);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
-        Assert.NotNull(reservation.SmartLockPin);
-        Assert.Equal(6, reservation.SmartLockPin!.Length);
-        Assert.True(reservation.SmartLockPin.All(char.IsDigit));
-        Assert.Equal("Active", reservation.SmartLockStatus);
-        Assert.NotNull(reservation.SmartLockActivatedAtUtc);
+        Assert.Null(reservation.SmartLockPin);
+        Assert.Equal("PendingCheckIn", reservation.SmartLockStatus);
+        Assert.Null(reservation.SmartLockActivatedAtUtc);
+        Assert.Empty(db.SmartLockAccessLogList);
 
         var payment = Assert.Single(db.PaymentList);
         Assert.Equal(PaymentMethod.BankTransfer, payment.Method);
@@ -282,8 +297,10 @@ public sealed class SepayWebhookTests
 
         Assert.Equal("confirmed", confirmedResult.Status);
         Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
-        Assert.NotNull(reservation.SmartLockPin);
-        Assert.Equal(6, reservation.SmartLockPin!.Length);
+        Assert.Null(reservation.SmartLockPin);
+        Assert.Null(reservation.SmartLockStatus);
+        Assert.Null(reservation.SmartLockActivatedAtUtc);
+        Assert.Empty(db.SmartLockAccessLogList);
         Assert.Equal(2, db.PaymentList.Count);
         Assert.Single(dispatcher.ConfirmedReservations);
         Assert.Single(dispatcher.ConfirmedPayments);
@@ -1854,6 +1871,8 @@ public sealed class SepayWebhookTests
         public List<SubscriptionPayment> SubscriptionPaymentList { get; } = new();
         public List<SubscriptionPlan> SubscriptionPlanList { get; } = new();
         public List<AuditLog> AuditLogList { get; } = new();
+        public List<SmartLockDevice> SmartLockDeviceList { get; } = new();
+        public List<SmartLockAccessLog> SmartLockAccessLogList { get; } = new();
 
         public List<string> LockedIdempotencyKeys { get; } = new();
         public List<Guid> LockedReservationIds { get; } = new();
@@ -1870,6 +1889,8 @@ public sealed class SepayWebhookTests
             SubscriptionPayments = new FakeAsyncDbSet<SubscriptionPayment>(SubscriptionPaymentList);
             SubscriptionPlans = new FakeAsyncDbSet<SubscriptionPlan>(SubscriptionPlanList);
             AuditLogs = new FakeAsyncDbSet<AuditLog>(AuditLogList);
+            SmartLockDevices = new FakeAsyncDbSet<SmartLockDevice>(SmartLockDeviceList);
+            SmartLockAccessLogs = new FakeAsyncDbSet<SmartLockAccessLog>(SmartLockAccessLogList);
         }
 
         public DbSet<Tenant> Tenants { get; }
@@ -1881,6 +1902,8 @@ public sealed class SepayWebhookTests
         public DbSet<SubscriptionPayment> SubscriptionPayments { get; }
         public DbSet<SubscriptionPlan> SubscriptionPlans { get; }
         public DbSet<AuditLog> AuditLogs { get; }
+        public DbSet<SmartLockDevice> SmartLockDevices { get; }
+        public DbSet<SmartLockAccessLog> SmartLockAccessLogs { get; }
 
         public DbSet<User> Users => throw new NotImplementedException();
         public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();

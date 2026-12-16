@@ -1528,8 +1528,8 @@ public sealed class P5_GuestBookingHttpPipelineTests
             Assert.Equal("Confirmed", guestAfterConfirm.Status);
             Assert.Equal(390_000m, guestAfterConfirm.PaidAmount);
             Assert.Equal(910_000m, guestAfterConfirm.RemainingBalance); // 1,300,000 - 390,000 = 910,000
-            // Door PIN is now visible because Confirmed + Active:
-            Assert.Equal("123456", guestAfterConfirm.SmartLockPin);
+            // Public B2C endpoint NEVER discloses door PINs (strictly issued & handed over by front-desk PMS at Check-in):
+            Assert.Null(guestAfterConfirm.SmartLockPin);
 
             // Re-read Folio view after confirmation:
             using var reqFolioAfter = new HttpRequestMessage(HttpMethod.Get, $"/api/reservations/{reservationId}/folio?propertyId={prop1Id}");

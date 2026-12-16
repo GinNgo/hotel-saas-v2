@@ -10,6 +10,7 @@ using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Loyalty.Services;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -32,6 +33,7 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
     private readonly ILoyaltyLedgerService _loyaltyLedgerService;
     private readonly INotificationDispatcher? _notificationDispatcher;
     private readonly IAuditLogService? _auditLogService;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public CheckOutReservationCommandHandler(
         IApplicationDbContext context,
@@ -41,7 +43,8 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
         ICurrentPropertyService propertyService,
         ILoyaltyLedgerService? loyaltyLedgerService = null,
         INotificationDispatcher? notificationDispatcher = null,
-        IAuditLogService? auditLogService = null)
+        IAuditLogService? auditLogService = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
@@ -51,6 +54,7 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
         _loyaltyLedgerService = loyaltyLedgerService ?? new LoyaltyLedgerService(_context);
         _notificationDispatcher = notificationDispatcher;
         _auditLogService = auditLogService;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<ReservationDetailDto> Handle(CheckOutReservationCommand request, CancellationToken cancellationToken)
@@ -254,9 +258,17 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
                 $"Đơn đặt phòng còn dư nợ chưa thanh toán ({remainingBalance:N0} đ). Vui lòng thu đủ thanh toán trước khi trả phòng.");
         }
 
-        // 5. Execute atomic state transitions: Reservation -> CheckedOut, Room -> Dirty
+        // 5. Execute atomic state transitions: Reservation -> CheckedOut, scrub active SmartLock PIN, Room -> Dirty
         reservation.Status = ReservationStatus.CheckedOut;
-        reservation.SmartLockStatus = "Expired";
+        var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Reception";
+        var hardware = await _smartLockLifecycle.RevokeOrExpirePinAsync(
+            reservation,
+            targetSmartLockStatus: "Expired",
+            actorUserId: userId,
+            actorName: actorName,
+            utcNow: utcNow,
+            reason: "Thu hồi tự động mã PIN Smart Lock khi khách trả phòng (Check-out)",
+            cancellationToken: cancellationToken);
         reservation.UpdatedAtUtc = utcNow;
         room.Status = RoomStatus.Dirty;
         room.UpdatedAtUtc = utcNow;
@@ -570,6 +582,6 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
             }
         }
 
-        return ReservationSnapshotHelper.MapToDetailDto(reservation, property);
+        return ReservationSnapshotHelper.MapToDetailDto(reservation, property, hardware);
     }
 }

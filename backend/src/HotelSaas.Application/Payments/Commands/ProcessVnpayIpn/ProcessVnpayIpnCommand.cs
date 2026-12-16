@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -29,6 +29,7 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
     private readonly ICurrentPropertyService? _propertyService;
     private readonly INotificationDispatcher? _notificationDispatcher;
     private readonly ISystemMetricsRecorder? _metricsRecorder;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public ProcessVnpayIpnCommandHandler(
         IApplicationDbContext context,
@@ -36,7 +37,8 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
         ICurrentTenantService? tenantService = null,
         ICurrentPropertyService? propertyService = null,
         INotificationDispatcher? notificationDispatcher = null,
-        ISystemMetricsRecorder? metricsRecorder = null)
+        ISystemMetricsRecorder? metricsRecorder = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _vnpayService = vnpayService ?? throw new ArgumentNullException(nameof(vnpayService));
@@ -44,6 +46,7 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
         _propertyService = propertyService;
         _notificationDispatcher = notificationDispatcher;
         _metricsRecorder = metricsRecorder;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<VnpayIpnResponseDto> Handle(ProcessVnpayIpnCommand request, CancellationToken cancellationToken)
@@ -122,14 +125,10 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
 
             _context.Payments.Add(payment);
 
-            // Update reservation status
+            // Update reservation status (PIN is strictly issued at front-desk Check-in, never on payment)
             reservation.Status = ReservationStatus.Confirmed;
-
-            // Generate Simulated IoT Smart Lock 6-Digit PIN
-            var randomPin = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-            reservation.SmartLockPin = randomPin;
-            reservation.SmartLockStatus = "Active";
-            reservation.SmartLockActivatedAtUtc = DateTime.UtcNow;
+            await _smartLockLifecycle.PrepareForConfirmedAsync(reservation, cancellationToken);
+            reservation.UpdatedAtUtc = DateTime.UtcNow;
 
             await _context.SaveChangesAsync(cancellationToken);
             await tx.CommitAsync(cancellationToken);

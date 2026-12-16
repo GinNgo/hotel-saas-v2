@@ -10,6 +10,7 @@ using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -38,19 +39,22 @@ public sealed class ConfirmGuestBookingCommandHandler : IRequestHandler<ConfirmG
     private readonly ICurrentPropertyService _propertyService;
     private readonly ICurrentUserContext _userContext;
     private readonly INotificationDispatcher? _notificationDispatcher;
+    private readonly ISmartLockLifecycleService _smartLockLifecycle;
 
     public ConfirmGuestBookingCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService tenantService,
         ICurrentPropertyService propertyService,
         ICurrentUserContext userContext,
-        INotificationDispatcher? notificationDispatcher = null)
+        INotificationDispatcher? notificationDispatcher = null,
+        ISmartLockLifecycleService? smartLockLifecycle = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
         _notificationDispatcher = notificationDispatcher;
+        _smartLockLifecycle = smartLockLifecycle ?? new SmartLockLifecycleService(_context);
     }
 
     public async Task<GuestBookingDetailDto> Handle(ConfirmGuestBookingCommand request, CancellationToken cancellationToken)
@@ -341,12 +345,7 @@ public sealed class ConfirmGuestBookingCommandHandler : IRequestHandler<ConfirmG
         _context.Payments.Add(payment);
 
         reservation.Status = ReservationStatus.Confirmed;
-        if (string.IsNullOrWhiteSpace(reservation.SmartLockPin))
-        {
-            reservation.SmartLockPin = System.Security.Cryptography.RandomNumberGenerator.GetInt32(100000, 999999).ToString();
-        }
-        reservation.SmartLockStatus = "Active";
-        reservation.SmartLockActivatedAtUtc = nowUtc;
+        await _smartLockLifecycle.PrepareForConfirmedAsync(reservation, cancellationToken);
         reservation.UpdatedAtUtc = nowUtc;
 
         await _context.SaveChangesAsync(cancellationToken);
@@ -484,7 +483,7 @@ public sealed class ConfirmGuestBookingCommandHandler : IRequestHandler<ConfirmG
             HoldExtensionCount = snapshot.HoldExtensionCount,
             HoldExtendedAtUtc = snapshot.HoldExtendedAtUtc,
             CanExtendHold = false,
-            SmartLockPin = reservation.SmartLockPin,
+            SmartLockPin = null,
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             IsPhoneVerified = snapshot.IsPhoneVerified,

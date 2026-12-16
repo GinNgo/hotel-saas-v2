@@ -871,7 +871,7 @@ export interface StatusErrorState {
                       Đặt phòng đã được xác nhận
                     </h2>
                     <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-xl">
-                      Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân tại quầy lễ tân để làm thủ tục nhận phòng.
+                      Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.
                     </p>
                   </div>
                 </div>
@@ -1402,51 +1402,6 @@ export interface StatusErrorState {
                     </div>
                   </section>
                 }
-              </div>
-            }
-
-            <!-- C. KHÓA PHÒNG ĐIỆN TỬ SMART LOCK PIN (HIỂN THỊ KHI CONFIRMED HOẶC CHECKEDIN & CÓ PIN THẬT ACTIVE - ẨN KHI CHƯA XÁC NHẬN & KHI IN) -->
-            @if ((detail.status === 'Confirmed' || detail.status === 'CheckedIn') && detail.smartLockPin && detail.smartLockStatus === 'Active') {
-              <div
-                data-testid="smart-lock-pin-card"
-                class="mx-6 sm:mx-8 mb-6 p-6 sm:p-7 bg-[var(--surface-card)] border-2 border-[var(--brand-primary)] text-[var(--text-primary)] rounded-2xl sm:rounded-3xl shadow-sm relative overflow-hidden print:hidden"
-              >
-                <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
-                  <div class="space-y-2">
-                    <div class="flex items-center gap-2">
-                      <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wider uppercase bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                        <span class="w-1.5 h-1.5 rounded-full bg-[var(--status-success-fg)] animate-pulse"></span>
-                        {{ getSmartLockStatusLabel(detail.smartLockStatus) }}
-                      </span>
-                    </div>
-
-                    <h3 class="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                      <i class="pi pi-key text-[var(--brand-primary)]" aria-hidden="true"></i>
-                      <span>Mã Mở Khóa Cửa Điện Tử (Smart Lock PIN)</span>
-                    </h3>
-                    <p class="text-xs text-[var(--text-secondary)] max-w-md leading-relaxed">
-                      Sử dụng mã PIN này tại bàn phím số ổ khóa điện tử trước cửa phòng trong suốt thời gian lưu trú.
-                    </p>
-                  </div>
-
-                  <!-- PIN Code Display Box -->
-                  <div class="bg-[var(--surface-subtle)] border border-[var(--border-subtle)] rounded-2xl p-4 text-center shrink-0 min-w-[200px]">
-                    <div class="text-xs uppercase font-bold text-[var(--text-muted)] tracking-wider mb-1">Mã PIN Mở Cửa</div>
-                    <div class="text-3xl font-black font-mono tracking-widest text-[var(--brand-primary)] py-1 select-all tabular-nums">
-                      {{ detail.smartLockPin }}
-                    </div>
-                    <div class="mt-2 flex items-center justify-center gap-2">
-                      <button
-                        type="button"
-                        (click)="copyPin(detail.smartLockPin)"
-                        class="min-h-11 px-4 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] border border-[var(--border-strong)] text-xs font-semibold text-[var(--text-primary)] transition-colors inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-2xs"
-                      >
-                        <i class="pi pi-copy text-xs" aria-hidden="true"></i>
-                        <span>Sao chép PIN</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
               </div>
             }
 
@@ -2586,7 +2541,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   private copyCodeTimeout?: ReturnType<typeof setTimeout>;
   private copyTokenSessionId = 0;
   private copyCodeSessionId = 0;
-  private copyPinSessionId = 0;
   private lastBroadcastSyncAt = 0;
   private isDestroyed = false;
   private lastFetchedToken = '';
@@ -2862,7 +2816,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.fetchGeneration++;
     this.copyTokenSessionId++;
     this.copyCodeSessionId++;
-    this.copyPinSessionId++;
     this.booking.set(null);
     this.activeRouteToken.set('');
     this.searchError.set(null);
@@ -2978,7 +2931,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.stopPolling();
     this.copyTokenSessionId++;
     this.copyCodeSessionId++;
-    this.copyPinSessionId++;
     if (this.copyTimeout) {
       clearTimeout(this.copyTimeout);
       this.copyTimeout = undefined;
@@ -3248,7 +3200,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       case 'PendingPayment':
         return 'Đơn đang được giữ tạm thời và chưa xác nhận. Vui lòng hoàn tất khoản đặt cọc theo hướng dẫn hợp lệ trước khi thời hạn giữ phòng kết thúc.';
       case 'Confirmed':
-        return 'Đặt phòng đã được xác nhận. Vui lòng chuẩn bị giấy tờ tùy thân khi đến nhận phòng.';
+        return 'Đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.';
       case 'CheckedIn':
         return 'Bạn đã nhận phòng thành công. Chúc bạn có kỳ lưu trú thuận lợi.';
       case 'CheckedOut':
@@ -3301,7 +3253,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       case 'PendingPayment':
         return 'Đơn đang được giữ phòng tạm thời và chưa được xác nhận chính thức. Vui lòng hoàn tất các điều kiện đặt cọc theo quy định trước khi thời hạn giữ chỗ kết thúc.';
       case 'Confirmed':
-        return 'Đơn đặt phòng đã được xác nhận. Vui lòng chuẩn bị giấy tờ tùy thân khi làm thủ tục nhận phòng.';
+        return 'Đơn đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.';
       case 'CheckedIn':
         return 'Khách đã hoàn tất thủ tục nhận phòng và đang trong kỳ lưu trú.';
       case 'CheckedOut':
@@ -3381,16 +3333,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       }
     }
     return 'Theo giờ thỏa thuận';
-  }
-
-  getSmartLockStatusLabel(status?: string): string {
-    switch (status) {
-      case 'Active': return 'ĐANG HOẠT ĐỘNG';
-      case 'Pending': return 'CHỜ KÍCH HOẠT KHI NHẬN PHÒNG';
-      case 'Expired': return 'HẾT HIỆU LỰC';
-      case 'Revoked': return 'ĐÃ THU HỒI';
-      default: return 'CHỜ KÍCH HOẠT';
-    }
   }
 
   getRemainingDeposit(detail?: GuestBookingDetailDto | null): number {
@@ -3617,35 +3559,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.alertService.toastWarning('Kết nối cổng VNPay tạm thời gián đoạn. Vui lòng quét mã VietQR để chuyển khoản trực tiếp.');
       }
     });
-  }
-
-  copyPin(pin?: string): void {
-    if (!pin || this.isDestroyed) return;
-    const currentBooking = this.booking();
-    const contextToken = currentBooking?.lookupToken;
-    const contextPin = currentBooking?.smartLockPin;
-    if (!currentBooking || contextPin !== pin) return;
-
-    const opId = ++this.copyPinSessionId;
-
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(pin).then(() => {
-        if (this.isDestroyed || opId !== this.copyPinSessionId) return;
-        const b = this.booking();
-        if (!b || b.lookupToken !== contextToken || b.smartLockPin !== pin) return;
-
-        this.alertService.success('Đã sao chép mã PIN mở cửa.');
-      }).catch(() => {
-        if (this.isDestroyed || opId !== this.copyPinSessionId) return;
-        const b = this.booking();
-        if (!b || b.lookupToken !== contextToken || b.smartLockPin !== pin) return;
-
-        this.alertService.toastWarning('Không thể tự động sao chép mã PIN. Vui lòng chọn và sao chép thủ công.');
-      });
-    } else {
-      if (this.isDestroyed || opId !== this.copyPinSessionId) return;
-      this.alertService.toastWarning('Trình duyệt không hỗ trợ tự động sao chép. Vui lòng chọn và sao chép thủ công.');
-    }
   }
 
   copyConfirmationCode(code?: string): void {
@@ -4536,7 +4449,6 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.isDestroyed = true;
     this.copyTokenSessionId++;
     this.copyCodeSessionId++;
-    this.copyPinSessionId++;
     if (typeof document !== 'undefined') {
       document.removeEventListener('visibilitychange', this.onVisibilityChange);
     }
