@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { allowMutation, expectMutation, fixture, login, token } from './support';
+import { allowMutation, buildWalkInSchedule, expectMutation, fixture, login, token } from './support';
 
 test('01 B2C public discovery exposes 34 provinces, filter bar, and search results @public', async ({ page, request }) => {
   const provinces = await request.get('/api/locations/provinces');
@@ -36,7 +36,12 @@ test('03 verified guest applies promotion and creates a 15-minute hold', async (
   await page.locator('input[name="name"]').fill(guestName);
   await page.locator('input[name="phone"]').fill(fixture('E2E_GUEST_PHONE'));
   await page.locator('input[name="email"]').fill(fixture('E2E_GUEST_EMAIL'));
-  await page.getByPlaceholder(/Nhập mã ưu đãi/).fill(promo);
+  const promoInput = page.getByPlaceholder(/Nhập mã ưu đãi/);
+  if (!(await promoInput.isVisible())) {
+    await page.getByText(/Mã khuyến mãi/i).first().click();
+  }
+  await expect(promoInput).toBeVisible();
+  await promoInput.fill(promo);
   await page.getByRole('button', { name: 'Áp dụng', exact: true }).click();
   await expect(page.getByText(promo, { exact: false }).last()).toBeVisible();
   const response = page.waitForResponse(r => r.url().includes('/api/public/bookings/hold') && r.request().method() === 'POST');
@@ -44,11 +49,19 @@ test('03 verified guest applies promotion and creates a 15-minute hold', async (
   await page.getByRole('button', { name: 'Xác Nhận Giữ Phòng Ngay' }).click();
   const hold = await response;
   expect(hold.status()).toBe(201);
-  const raw = await hold.json() as { data?: { holdExpiresAtUtc: string }; holdExpiresAtUtc?: string };
+  const raw = await hold.json() as {
+    data?: { holdExpiresAtUtc: string; lookupToken?: string };
+    holdExpiresAtUtc?: string;
+    lookupToken?: string;
+  };
   const expires = Date.parse(raw.data?.holdExpiresAtUtc ?? raw.holdExpiresAtUtc ?? '');
   expect(expires - started).toBeGreaterThan(14 * 60_000);
   expect(expires - started).toBeLessThan(16 * 60_000);
-  await expect(page.getByText('Giữ phòng thành công!', { exact: false })).toBeVisible();
+  const lookupToken = raw.data?.lookupToken ?? raw.lookupToken;
+  if (lookupToken) {
+    await expect(page).toHaveURL(new RegExp(`/booking/status/${encodeURIComponent(lookupToken)}`));
+  }
+  await expect(page.getByText(/Giữ phòng thành công!|Đang giữ phòng|Chờ thanh toán|VietQR/i).first()).toBeVisible();
 });
 
 test('04 VietQR-only B2C checkout, vnpay-return compatibility, and SePay webhook HMAC-SHA256 / Apikey @public', async ({ page, request }) => {
@@ -174,8 +187,15 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
   await page.getByRole('button', { name: 'Tạo đặt phòng mới' }).first().click();
   const dialog = page.locator('[role="dialog"][aria-label="Tạo đặt phòng mới"]');
   await expect(dialog).toBeVisible();
-  await dialog.locator('input[formControlName="checkInTime"]').fill('14:00');
-  await dialog.locator('input[formControlName="checkOutTime"]').fill('12:00');
+  const schedule = buildWalkInSchedule();
+  const checkInDateInput = dialog.getByRole('combobox', { name: 'Ngày nhận phòng' }).or(dialog.locator('input[aria-label="Ngày nhận phòng"]')).first();
+  const checkOutDateInput = dialog.getByRole('combobox', { name: 'Ngày trả phòng' }).or(dialog.locator('input[aria-label="Ngày trả phòng"]')).first();
+  await checkInDateInput.fill(schedule.checkInDateDisplay);
+  await checkInDateInput.press('Tab');
+  await checkOutDateInput.fill(schedule.checkOutDateDisplay);
+  await checkOutDateInput.press('Tab');
+  await dialog.locator('input[formControlName="checkInTime"]').fill(schedule.checkInTime);
+  await dialog.locator('input[formControlName="checkOutTime"]').fill(schedule.checkOutTime);
   const roomTypeSelect = dialog.locator('select[formControlName="roomTypeId"]');
   await expect.poll(() => roomTypeSelect.locator('option').count()).toBeGreaterThan(1);
   const firstRoomTypeValue = await roomTypeSelect.locator('option').nth(1).getAttribute('value');
