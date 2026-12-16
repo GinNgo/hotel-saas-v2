@@ -396,7 +396,82 @@ public sealed class ProcessSepayWebhookCommandHandler
                         !p.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase))
             .Sum(p => p.Amount);
 
-        var totalPaid = existingPaid + request.TransferAmount;
+        var requiredAmount = snapshot?.DepositRequired is > 0m
+            ? snapshot.DepositRequired.Value
+            : reservation.TotalAmount;
+        var isDemoOverrideMode = request.OverrideRequiredAmountVnd is > 0m;
+        var effectiveRequiredAmount = isDemoOverrideMode
+            ? Math.Min(requiredAmount, request.OverrideRequiredAmountVnd!.Value)
+            : requiredAmount;
+
+        // =========================================================================================
+        // THUYẾT MINH CƠ CHẾ ĐỐI SOÁT SEPAY VIETQR CHO HỘI ĐỒNG BẢO VỆ ĐỒ ÁN (DEMO vs PRODUCTION)
+        // [THESIS DEFENSE COUNCIL DOCUMENTATION — STAGING DEMO OVERRIDE vs OFFICIAL PRODUCTION]
+        //
+        // 1. [CHẾ ĐỘ DEMO ĐỒ ÁN / STAGING OVERRIDE (Payment:Sepay:OverrideAmountVnd > 0, VD: 2.000đ)]:
+        //    Khi khách quét VietQR thật 2.000đ để bắt webhook SePay thật trong buổi bảo vệ đồ án
+        //    (số tiền thực chuyển đạt ngưỡng >= effectiveRequiredAmount - RoundingToleranceVnd),
+        //    hệ thống tự động quy đổi ghi nhận tròn đúng mức thanh toán mà khách đã chọn:
+        //    - Nếu khách chọn "Thanh toán toàn bộ (100%)" (nhận diện qua từ khóa THANHTOAN trong
+        //      Code/Content/Description, hoặc không có từ khóa DATCOC và snapshot?.PreferFullPayment == true):
+        //      quy đổi creditedAmount = Math.Max(request.TransferAmount, remainingTotal)
+        //      (với remainingTotal = Math.Max(0m, reservation.TotalAmount - existingPaid)),
+        //      giúp PaidAmount = TotalAmount, RemainingBalance = 0đ, IsFullyPaid = true.
+        //    - Nếu khách chọn "Đặt cọc giữ chỗ (30%)" (mặc định, nội dung DATCOC RES... hoặc DATPHONG RES...):
+        //      quy đổi creditedAmount = Math.Max(request.TransferAmount, remainingDeposit > 0m ? remainingDeposit : remainingTotal)
+        //      (với remainingDeposit = Math.Max(0m, requiredAmount - existingPaid)),
+        //      giúp PaidAmount tròn đúng mức cọc 30% (VD: 240.000đ), phần còn lại 70% hiển thị đúng công nợ thu tại quầy!
+        //    - Lưu Payment.Amount = creditedAmount, đồng thời nếu creditedAmount != request.TransferAmount
+        //      thì nối hậu tố minh bạch " [DEMO_OVERRIDE:{actual}->{credited}]" vào cuối Payment.TransactionRef
+        //      để giữ nguyên dấu vết giao dịch ngân hàng thật 2.000đ phục vụ kiểm toán.
+        //    - Bảo vệ chuyển thiếu kể cả trong chế độ Demo: nếu số tiền thực chuyển chưa đạt ngưỡng tối thiểu
+        //      (< effectiveRequiredAmount - RoundingToleranceVnd, VD: < 1.900đ khi override là 2.000đ),
+        //      KHÔNG quy đổi (creditedAmount = request.TransferAmount) và trả về "partial" (giữ PendingPayment).
+        //
+        // 2. [CHẾ ĐỘ PRODUCTION / WEBHOOK CHÍNH THỨC (Payment:Sepay:OverrideAmountVnd = null hoặc <= 0)]:
+        //    Nhánh quy đổi demo tự động TẮT 100%; creditedAmount = request.TransferAmount ghi nhận
+        //    chính xác từng đồng ngân hàng thực nhận (nếu khách chuyển 2.000đ trong Production thì chỉ
+        //    cộng 2.000đ và đơn giữ nguyên PendingPayment / "partial" chờ chuyển bù đủ cọc!).
+        //
+        // [ENGLISH SUMMARY]:
+        // - Staging/Thesis Demo (OverrideRequiredAmountVnd > 0, e.g. 2,000 VND): a real bank transfer
+        //   meeting the demo threshold settles the exact chosen scope — 100% full balance ("THANHTOAN"
+        //   memo or PreferFullPayment without "DATCOC") or 30% deposit ("DATCOC" / "DATPHONG"), with an
+        //   explicit "[DEMO_OVERRIDE:actual->credited]" audit suffix on Payment.TransactionRef.
+        //   Underpayments below effectiveRequiredAmount - RoundingToleranceVnd are never inflated ("partial").
+        // - Production (OverrideRequiredAmountVnd is null or <= 0): demo conversion is 100% disabled;
+        //   Payment.Amount strictly records request.TransferAmount 1:1.
+        // =========================================================================================
+        var remainingTotal = Math.Max(0m, reservation.TotalAmount - existingPaid);
+        var remainingDeposit = Math.Max(0m, requiredAmount - existingPaid);
+        var rawTotalPaid = existingPaid + request.TransferAmount;
+        var creditedAmount = request.TransferAmount;
+
+        if (isDemoOverrideMode)
+        {
+            var hasDepositKeyword = ContainsTransferKeyword("DATCOC", request.Code, request.Content, request.Description);
+            var hasFullPaymentKeyword = ContainsTransferKeyword("THANHTOAN", request.Code, request.Content, request.Description);
+            var isFullPaymentScope = !hasDepositKeyword &&
+                                     (hasFullPaymentKeyword || snapshot?.PreferFullPayment == true);
+
+            var postDepositDemoThreshold = Math.Min(remainingTotal, request.OverrideRequiredAmountVnd!.Value);
+            var qualifiesForDemoCredit = existingPaid < effectiveRequiredAmount - RoundingToleranceVnd
+                ? rawTotalPaid >= effectiveRequiredAmount - RoundingToleranceVnd
+                : (remainingTotal > 0m && request.TransferAmount >= postDepositDemoThreshold - RoundingToleranceVnd);
+
+            if (qualifiesForDemoCredit)
+            {
+                var targetCredit = isFullPaymentScope
+                    ? remainingTotal
+                    : (remainingDeposit > 0m ? remainingDeposit : remainingTotal);
+                creditedAmount = Math.Max(request.TransferAmount, targetCredit);
+            }
+        }
+
+        var totalPaid = existingPaid + creditedAmount;
+        var demoOverrideSuffix = creditedAmount != request.TransferAmount
+            ? string.Create(CultureInfo.InvariantCulture, $" [DEMO_OVERRIDE:{request.TransferAmount:0}->{creditedAmount:0}]")
+            : string.Empty;
 
         var payment = new Payment
         {
@@ -404,23 +479,22 @@ public sealed class ProcessSepayWebhookCommandHandler
             TenantId = reservation.TenantId,
             PropertyId = reservation.PropertyId,
             ReservationId = reservation.Id,
-            Amount = request.TransferAmount,
+            Amount = creditedAmount,
             Method = PaymentMethod.BankTransfer,
             Status = PaymentStatus.Completed,
-            TransactionRef = BuildSepayTransactionRef(sepayKey, request.ReferenceCode, request.Gateway, request.Content, request.Id),
+            TransactionRef = BuildSepayTransactionRef(
+                sepayKey,
+                request.ReferenceCode,
+                request.Gateway,
+                request.Content,
+                request.Id,
+                demoOverrideSuffix),
             PaidAtUtc = nowUtc,
             CreatedAtUtc = nowUtc,
             UpdatedAtUtc = nowUtc
         };
 
         _context.Payments.Add(payment);
-
-        var requiredAmount = snapshot?.DepositRequired is > 0m
-            ? snapshot.DepositRequired.Value
-            : reservation.TotalAmount;
-        var effectiveRequiredAmount = request.OverrideRequiredAmountVnd is > 0m
-            ? Math.Min(requiredAmount, request.OverrideRequiredAmountVnd.Value)
-            : requiredAmount;
 
         if (totalPaid < effectiveRequiredAmount - RoundingToleranceVnd)
         {
@@ -480,7 +554,7 @@ public sealed class ProcessSepayWebhookCommandHandler
                     reservation.ConfirmationCode,
                     reservation.GuestName,
                     reservation.TotalAmount,
-                    request.TransferAmount,
+                    creditedAmount,
                     "SepayVietQR",
                     cancellationToken);
             }
@@ -984,12 +1058,27 @@ public sealed class ProcessSepayWebhookCommandHandler
         return new string(value.Where(char.IsDigit).ToArray());
     }
 
+    private static bool ContainsTransferKeyword(string keyword, params string?[] sources)
+    {
+        foreach (var source in sources)
+        {
+            if (!string.IsNullOrWhiteSpace(source) &&
+                source.Contains(keyword, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static string BuildSepayTransactionRef(
         string sepayKey,
         string? referenceCode,
         string? gateway,
         string? content,
-        long sepayId)
+        long sepayId,
+        string? auditSuffix = null)
     {
         var refPart = !string.IsNullOrWhiteSpace(referenceCode)
             ? referenceCode.Trim()
@@ -998,9 +1087,15 @@ public sealed class ProcessSepayWebhookCommandHandler
         var primary = $"{sepayKey}|{refPart}";
         var gatewayPart = !string.IsNullOrWhiteSpace(gateway) ? $"|[SEPAY:{gateway.Trim()}]" : string.Empty;
         var contentPart = !string.IsNullOrWhiteSpace(content) ? $" {content.Trim()}" : string.Empty;
-        var full = $"{primary}{gatewayPart}{contentPart}";
+        var baseRef = $"{primary}{gatewayPart}{contentPart}";
+        var suffix = auditSuffix ?? string.Empty;
+        var maxBaseLen = Math.Max(primary.Length, 400 - suffix.Length);
+        if (baseRef.Length > maxBaseLen)
+        {
+            baseRef = baseRef[..maxBaseLen];
+        }
 
-        return full.Length <= 400 ? full : full[..400];
+        return $"{baseRef}{suffix}";
     }
 
     private sealed record ReservationHeader(

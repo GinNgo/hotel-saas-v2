@@ -143,9 +143,24 @@ public sealed class VietQrService : IVietQrService
             normalizedDesc = normalizedDesc[..25].Trim();
         }
 
+        // =========================================================================================
+        // [CHẾ ĐỘ DEMO ĐỒ ÁN TỐT NGHIỆP / STAGING OVERRIDE — Payment:Sepay:OverrideAmountVnd]
+        // - Cấu hình Payment:Sepay:OverrideAmountVnd chỉ dùng riêng cho môi trường Staging / Demo
+        //   bảo vệ đồ án tốt nghiệp (VD: 2.000 VNĐ) để quét VietQR thật và bắt webhook SePay thật,
+        //   trong khi TargetAmount vẫn giữ nguyên mức cọc 30% hoặc 100% tổng đơn và IsDemoOverride = true.
+        // - [CHẾ ĐỘ PRODUCTION]: Khi Payment:Sepay:OverrideAmountVnd không cấu hình hoặc <= 0,
+        //   Amount == TargetAmount (đúng 100% số tiền đặt cọc hoặc toàn bộ đơn thực tế) và IsDemoOverride = false.
+        //
+        // [STAGING / GRADUATION THESIS DEMO OVERRIDE vs PRODUCTION]:
+        // - Payment:Sepay:OverrideAmountVnd is strictly for Staging / Graduation Thesis live webhook
+        //   demos (e.g., 2,000 VND). When unset or 0 in Production, Amount == TargetAmount (full real
+        //   deposit or 100% total) and IsDemoOverride == false.
+        // =========================================================================================
+        var targetAmount = Math.Round(payload.Amount, 0, MidpointRounding.AwayFromZero);
         var effectiveAmount = _overrideAmountVnd > 0m && payload.Amount > 0m
             ? Math.Min(payload.Amount, _overrideAmountVnd)
             : payload.Amount;
+        var isDemoOverride = _overrideAmountVnd > 0m && effectiveAmount < payload.Amount;
         long roundedAmount = (long)Math.Max(0, Math.Round(effectiveAmount, 0, MidpointRounding.AwayFromZero));
 
         var encodedDesc = WebUtility.UrlEncode(normalizedDesc);
@@ -173,7 +188,9 @@ public sealed class VietQrService : IVietQrService
             Amount: roundedAmount,
             Description: normalizedDesc,
             ConfirmationCode: cleanCode,
-            QuickPayDeepLink: quickPayDeepLink
+            QuickPayDeepLink: quickPayDeepLink,
+            TargetAmount: targetAmount,
+            IsDemoOverride: isDemoOverride
         );
     }
 

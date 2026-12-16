@@ -36,6 +36,8 @@ public sealed class VietQrServiceTests
         Assert.Contains("MB Bank", result.BankName);
         Assert.Equal("0987654321", result.AccountNumber);
         Assert.Equal(1850000m, result.Amount);
+        Assert.Equal(1850000m, result.TargetAmount);
+        Assert.False(result.IsDemoOverride);
         Assert.Equal("DATPHONG DLE99281", result.Description);
         Assert.Equal("DLE99281", result.ConfirmationCode);
         Assert.StartsWith("https://img.vietqr.io/image/970422-0987654321-compact2.png", result.QrImageUrl);
@@ -163,14 +165,18 @@ public sealed class VietQrServiceTests
     }
 
     [Theory]
-    [InlineData("2000", 500000, 2000L)]
-    [InlineData("2000", 1500, 1500L)]
-    [InlineData("0", 500000, 500000L)]
-    [InlineData(null, 500000, 500000L)]
-    public void GenerateDynamicQr_WhenOverrideAmountVndConfigured_CapsPositiveAmountOnlyWhenOverridePositive(
+    [InlineData("2000", 240000, 2000L, 240000, true)]
+    [InlineData("2000", 800000, 2000L, 800000, true)]
+    [InlineData("2000", 500000, 2000L, 500000, true)]
+    [InlineData("2000", 1500, 1500L, 1500, false)]
+    [InlineData("0", 500000, 500000L, 500000, false)]
+    [InlineData(null, 500000, 500000L, 500000, false)]
+    public void GenerateDynamicQr_WhenOverrideAmountVndConfigured_CapsPositiveAmountAndPopulatesTargetAmountAndIsDemoOverride(
         string? overrideConfigValue,
         decimal payloadAmount,
-        long expectedQrAmount)
+        long expectedQrAmount,
+        decimal expectedTargetAmount,
+        bool expectedIsDemoOverride)
     {
         // Arrange
         var config = new ConfigurationBuilder()
@@ -194,6 +200,8 @@ public sealed class VietQrServiceTests
 
         // Assert
         Assert.Equal(expectedQrAmount, result.Amount);
+        Assert.Equal(expectedTargetAmount, result.TargetAmount);
+        Assert.Equal(expectedIsDemoOverride, result.IsDemoOverride);
         Assert.Contains($"amount={expectedQrAmount}&", result.QrImageUrl, StringComparison.Ordinal);
         Assert.Contains($"amount={expectedQrAmount}&", result.QuickPayDeepLink, StringComparison.Ordinal);
     }

@@ -263,6 +263,7 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             PaidAmount = paidAmount,
             RemainingBalance = remainingBalance,
             IsFullyPaid = isFullyPaid,
+            PreferFullPayment = snapshot?.PreferFullPayment ?? false,
             Status = statusDisplay,
             MaskedGuestName = PiiMaskingHelper.MaskName(reservation.GuestName),
             MaskedGuestEmail = PiiMaskingHelper.MaskEmail(reservation.GuestEmail),

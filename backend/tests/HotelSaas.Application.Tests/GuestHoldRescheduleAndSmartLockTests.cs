@@ -596,6 +596,48 @@ public sealed class GuestHoldRescheduleAndSmartLockTests
         Assert.NotNull(snap);
         Assert.Equal("Tầng cao, yên tĩnh, không hút thuốc", snap!.CustomerNotes);
         Assert.Equal("Tầng cao, yên tĩnh, không hút thuốc", ReservationSnapshotHelper.CleanCustomerNotes(saved.Notes, snap));
+        Assert.False(snap.PreferFullPayment);
+    }
+
+    [Fact]
+    public async Task CreateGuestHold_WithPreferFullPaymentTrue_PersistsInSnapshotAndExposesOnGuestBookingDetailDto()
+    {
+        var (tenantSvc, propSvc, _, ctx, property, roomType, _) = CreateSeededFixture();
+        var pc = new PricingCalculator(ctx);
+        var holdHandler = new CreateGuestHoldCommandHandler(ctx, pc, tenantSvc, propSvc);
+
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(6));
+        var checkOut = checkIn.AddDays(1);
+        var (startUtc, endUtc) = ReservationTimeHelper.GetOvernightUtcInterval(
+            checkIn, checkOut, property.CheckInTime, property.CheckOutTime);
+
+        var cmd = new CreateGuestHoldCommand(
+            PropertySlug: property.Slug,
+            RoomTypeId: roomType.Id,
+            RentalType: RentalType.Overnight,
+            StartAtUtc: startUtc,
+            EndAtUtc: endUtc,
+            GuestName: "Tran Thi B",
+            GuestEmail: "thib@example.com",
+            GuestPhone: "0912345679",
+            NumberOfGuests: 2,
+            CheckInDate: checkIn,
+            CheckOutDate: checkOut,
+            IdempotencyKey: "hold-prefer-full-001",
+            FirebaseIdToken: "mock-token",
+            PaymentMethodPreference: PaymentMethodPreference.VietQR,
+            PreferFullPayment: true);
+
+        var hold = await holdHandler.Handle(cmd, CancellationToken.None);
+
+        var saved = Assert.Single(ctx.ReservationList);
+        var snap = ReservationSnapshotHelper.TryDeserialize(saved.Notes);
+        Assert.NotNull(snap);
+        Assert.True(snap!.PreferFullPayment);
+
+        var detail = await new HotelSaas.Application.Public.Queries.GetGuestBookingByToken.GetGuestBookingByTokenQueryHandler(ctx)
+            .Handle(new HotelSaas.Application.Public.Queries.GetGuestBookingByToken.GetGuestBookingByTokenQuery(hold.LookupToken), CancellationToken.None);
+        Assert.True(detail.PreferFullPayment);
     }
 
     [Fact]

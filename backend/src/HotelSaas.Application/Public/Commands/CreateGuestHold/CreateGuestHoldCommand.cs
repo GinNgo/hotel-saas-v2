@@ -38,7 +38,8 @@ public sealed record CreateGuestHoldCommand(
     string? FirebaseIdToken = null,
     PaymentMethodPreference PaymentMethodPreference = HotelSaas.Domain.Enums.PaymentMethodPreference.VNPay,
     string? PromoCode = null,
-    string? SpecialRequests = null
+    string? SpecialRequests = null,
+    bool PreferFullPayment = false
 ) : IRequest<GuestHoldDto>;
 
 public sealed class CreateGuestHoldCommandValidator : AbstractValidator<CreateGuestHoldCommand>
@@ -565,6 +566,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
             RoomTypeName = roomType.Name,
             TotalAmount = finalTotalAmount,
             PaymentMethodPreference = request.PaymentMethodPreference,
+            PreferFullPayment = request.PreferFullPayment,
             Currency = quote.Currency,
             Breakdown = quote.Breakdown,
             AppliedPolicies = quote.AppliedPolicies,
