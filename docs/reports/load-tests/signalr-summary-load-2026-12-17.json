@@ -1,0 +1,248 @@
+{
+    "metrics": {
+        "http_req_connecting": {
+            "max": 1046.3875,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0.5688261995167414,
+            "min": 0,
+            "med": 0
+        },
+        "signalr_negotiate_duration_ms": {
+            "p(90)": 339.45753999999994,
+            "p(95)": 623.3132999999997,
+            "p(99)": 1563.609909999997,
+            "avg": 144.55139048071092,
+            "min": 24.933,
+            "med": 55.2722,
+            "max": 2799.5162,
+            "thresholds": {
+                "p(95)<200": true,
+                "p(99)<400": true
+            }
+        },
+        "ws_session_duration": {
+            "avg": 868.7618507680369,
+            "min": 184.7354,
+            "med": 597.92335,
+            "max": 36652.6453,
+            "p(90)": 1616.2846100000006,
+            "p(95)": 2395.277425,
+            "p(99)": 5181.782484999995
+        },
+        "data_sent": {
+            "count": 42320610,
+            "rate": 117368.47008619104
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 50
+        },
+        "vus_max": {
+            "value": 50,
+            "min": 50,
+            "max": 50
+        },
+        "iterations": {
+            "count": 11587,
+            "rate": 32.13442487924195
+        },
+        "http_req_sending": {
+            "p(99)": 2.0212779999999992,
+            "avg": 0.2811935277873663,
+            "min": 0,
+            "med": 0,
+            "max": 361.3759,
+            "p(90)": 0.5142,
+            "p(95)": 0.6265549999999998
+        },
+        "ws_connecting": {
+            "med": 183.28185,
+            "max": 36652.0636,
+            "p(90)": 1060.0224100000012,
+            "p(95)": 1523.1439699999999,
+            "p(99)": 3839.9627029999947,
+            "avg": 427.9214729288909,
+            "min": 83.7484
+        },
+        "signalr_ws_connection_success": {
+            "fails": 2,
+            "passes": 11585,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 0.999827392767757
+        },
+        "ws_sessions": {
+            "count": 11588,
+            "rate": 32.13719819631101
+        },
+        "checks": {
+            "passes": 57929,
+            "fails": 2,
+            "value": 0.9999654761699263
+        },
+        "iteration_duration": {
+            "med": 884.164,
+            "max": 37003.7709,
+            "p(90)": 2178.37746,
+            "p(95)": 3038.2678899999946,
+            "p(99)": 6545.85476599999,
+            "avg": 1217.9078571416223,
+            "min": 419.0126
+        },
+        "http_req_waiting": {
+            "max": 2799.5162,
+            "p(90)": 330.9259900000006,
+            "p(95)": 619.5314,
+            "p(99)": 1563.2848869999955,
+            "avg": 141.18429293234385,
+            "min": 22.4218,
+            "med": 53.2558
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 11588,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "signalr_join_property_duration_ms": {
+            "p(99)": 1027,
+            "avg": 171.50401381096245,
+            "min": 26,
+            "med": 122,
+            "max": 2623,
+            "p(90)": 330,
+            "p(95)": 430,
+            "thresholds": {
+                "p(95)<150": true,
+                "p(99)<300": true
+            }
+        },
+        "http_req_duration": {
+            "max": 2799.5162,
+            "p(90)": 339.44088000000016,
+            "p(95)": 623.3004999999998,
+            "p(99)": 1563.5575449999958,
+            "avg": 144.54136026061423,
+            "min": 24.933,
+            "med": 55.2722
+        },
+        "http_req_receiving": {
+            "avg": 3.075873800483264,
+            "min": 0,
+            "med": 0,
+            "max": 583.057,
+            "p(90)": 4.693680000000004,
+            "p(95)": 11.60404999999999,
+            "p(99)": 57.59613199999944
+        },
+        "data_received": {
+            "count": 72493508,
+            "rate": 201047.48313271123
+        },
+        "signalr_notifications_received_total": {
+            "count": 10,
+            "rate": 0.027733170690637736
+        },
+        "ws_msgs_received": {
+            "count": 45117,
+            "rate": 125.12374620495028
+        },
+        "signalr_cross_branch_isolation_blocked": {
+            "fails": 0,
+            "passes": 11585,
+            "thresholds": {
+                "rate==1.0": false
+            },
+            "value": 1
+        },
+        "http_reqs": {
+            "count": 11588,
+            "rate": 32.13719819631101
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(90)": 339.44088000000016,
+            "p(95)": 623.3004999999998,
+            "p(99)": 1563.5575449999958,
+            "avg": 144.54136026061423,
+            "min": 24.933,
+            "med": 55.2722,
+            "max": 2799.5162
+        },
+        "http_req_blocked": {
+            "avg": 1.0223218329306176,
+            "min": 0,
+            "med": 0,
+            "max": 1364.769,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 551.9946,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "avg": 0.44502033137728686
+        },
+        "ws_msgs_sent": {
+            "count": 46343,
+            "rate": 128.52383293162245
+        }
+    },
+    "setup_data": {
+        "authorizedPropertyId": "1552b7f4-2234-4918-8dac-6c30c9fad2b3",
+        "forbiddenPropertyId": "6caa258f-16bc-42e1-bfc3-a1bff6460b72",
+        "token": "<redacted>"
+    },
+    "root_group": {
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "negotiate status is 200": {
+                    "fails": 0,
+                    "name": "negotiate status is 200",
+                    "path": "::negotiate status is 200",
+                    "id": "e6633742d5a8c49be6314a630518130e",
+                    "passes": 11587
+                },
+                "negotiate returns connectionToken": {
+                    "name": "negotiate returns connectionToken",
+                    "path": "::negotiate returns connectionToken",
+                    "id": "c1d01af0d73d886159dd9eb0a0d6d31b",
+                    "passes": 11587,
+                    "fails": 0
+                },
+                "authorized JoinProperty succeeded without error": {
+                    "path": "::authorized JoinProperty succeeded without error",
+                    "id": "8d93214fe6cc59d7fb993d5aab4efb8b",
+                    "passes": 11585,
+                    "fails": 0,
+                    "name": "authorized JoinProperty succeeded without error"
+                },
+                "cross-branch JoinProperty blocked by fail-closed Hub guard": {
+                    "name": "cross-branch JoinProperty blocked by fail-closed Hub guard",
+                    "path": "::cross-branch JoinProperty blocked by fail-closed Hub guard",
+                    "id": "1388f2d44a55497a64e1197f8925411d",
+                    "passes": 11585,
+                    "fails": 0
+                },
+                "websocket upgraded with HTTP 101": {
+                    "name": "websocket upgraded with HTTP 101",
+                    "path": "::websocket upgraded with HTTP 101",
+                    "id": "1866dc43554a0f0329c38f5d51ce9aeb",
+                    "passes": 11585,
+                    "fails": 2
+                }
+            },
+        "name": "",
+        "path": ""
+    }
+}
