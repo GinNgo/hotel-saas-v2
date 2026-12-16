@@ -6,7 +6,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DatePicker } from 'primeng/datepicker';
 import { take } from 'rxjs';
-import { LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/services/public-booking.service';
+import { GenerateVietQrResult, LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
   GuestBookingDetailDto,
@@ -680,6 +680,66 @@ export interface StatusErrorState {
                         </span>
                       </div>
 
+                      @if (getRemainingDeposit(detail) > 0 && getRemainingDeposit(detail) < detail.remainingBalance) {
+                        <fieldset
+                          data-testid="status-payment-scope-selector"
+                          class="space-y-2"
+                        >
+                          <legend class="text-xs font-bold text-[var(--text-secondary)]">
+                            Chọn mức thanh toán VietQR
+                          </legend>
+                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <label
+                              data-testid="status-payment-scope-deposit"
+                              (click)="selectPaymentScope('deposit')"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              [ngClass]="paymentScope() === 'deposit'
+                                ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
+                            >
+                              <span class="inline-flex items-center gap-2.5 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="statusPaymentScope"
+                                  value="deposit"
+                                  [checked]="paymentScope() === 'deposit'"
+                                  (change)="selectPaymentScope('deposit')"
+                                  class="w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
+                                />
+                                <span class="text-xs font-bold text-[var(--text-primary)]">Đặt cọc giữ chỗ</span>
+                              </span>
+                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                                {{ getRemainingDeposit(detail) | vndCurrency }}
+                              </span>
+                            </label>
+
+                            <label
+                              data-testid="status-payment-scope-full"
+                              (click)="selectPaymentScope('full')"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              [ngClass]="paymentScope() === 'full'
+                                ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
+                                : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
+                            >
+                              <span class="inline-flex items-center gap-2.5 min-w-0">
+                                <input
+                                  type="radio"
+                                  name="statusPaymentScope"
+                                  value="full"
+                                  [checked]="paymentScope() === 'full'"
+                                  (change)="selectPaymentScope('full')"
+                                  class="w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
+                                />
+                                <span class="text-xs font-bold text-[var(--text-primary)]">Thanh toán toàn bộ 100%</span>
+                              </span>
+                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                                {{ detail.remainingBalance | vndCurrency }}
+                              </span>
+                            </label>
+                          </div>
+                        </fieldset>
+                      }
+
                       <div class="p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
                         @if (vietQr(); as qr) {
                           <div class="bg-[#ffffff] p-2 rounded-lg border border-[var(--border-strong)] shrink-0 shadow-2xs">
@@ -704,11 +764,30 @@ export interface StatusErrorState {
                           <div class="text-[var(--text-secondary)] text-xs">
                             CTK: <strong class="text-[var(--text-primary)]">{{ vietQr()?.accountName || '—' }}</strong>
                           </div>
-                          <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
-                            Số tiền: {{ (vietQr()?.amount ?? getRemainingDeposit(detail)) | vndCurrency }}
-                          </div>
+                          @if (vietQr(); as qrAmountInfo) {
+                            @if (qrAmountInfo.isDemoOverride && qrAmountInfo.targetAmount) {
+                              <div data-testid="vietqr-demo-amount" class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
+                                Số tiền quét thử (Demo): {{ qrAmountInfo.amount | vndCurrency }}
+                              </div>
+                              <div
+                                data-testid="vietqr-demo-override-pill"
+                                class="inline-flex items-start sm:items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--status-info-fg)] text-xs font-semibold font-sans tabular-nums leading-snug"
+                              >
+                                <i class="pi pi-info-circle text-xs shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
+                                <span>Chế độ Demo Đồ án: quét {{ qrAmountInfo.amount | vndCurrency }} tự động đối soát tròn {{ qrAmountInfo.targetAmount | vndCurrency }} ({{ paymentScope() === 'full' ? '100% đơn' : 'tiền cọc' }})</span>
+                              </div>
+                            } @else {
+                              <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
+                                Số tiền: {{ qrAmountInfo.amount | vndCurrency }}
+                              </div>
+                            }
+                          } @else {
+                            <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
+                              Số tiền: {{ getSelectedTargetAmount(detail) | vndCurrency }}
+                            </div>
+                          }
                           <div class="text-[var(--text-primary)] font-mono font-bold text-xs bg-[var(--surface-subtle)] px-2.5 py-1.5 rounded-lg break-all">
-                            CK: {{ vietQr()?.description || ('DATPHONG ' + detail.confirmationCode) }}
+                            CK: {{ vietQr()?.description || getExpectedTransferDescription(detail) }}
                           </div>
                           @if (vietQr(); as qr) {
                             <div class="flex items-center flex-wrap gap-2 pt-1.5">
@@ -2352,6 +2431,9 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   readonly selectedPaymentMethod = signal<'VNPay' | 'VietQR' | 'PayAtHotel' | 'BankTransfer'>(
     environment.enableVnpay ? 'VNPay' : 'VietQR'
   );
+  readonly paymentScope = signal<'deposit' | 'full'>('deposit');
+  private queryPaymentScope: 'deposit' | 'full' | null = null;
+  private initializedScopeForReservationId = '';
   readonly isSimulatingSepay = signal<boolean>(false);
   readonly isVerifyingVnpay = signal<boolean>(false);
   readonly vnpayReturnResult = signal<VnpayReturnVerificationDto | null>(null);
@@ -2362,17 +2444,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   readonly isHoldExpired = signal<boolean>(false);
   readonly isCopied = signal<boolean>(false);
   readonly isCodeCopied = signal<boolean>(false);
-  readonly vietQr = signal<{
-    qrImageUrl: string;
-    bankBin: string;
-    bankName: string;
-    accountNumber: string;
-    accountName: string;
-    amount: number;
-    description: string;
-    confirmationCode: string;
-    quickPayDeepLink: string;
-  } | null>(null);
+  readonly vietQr = signal<GenerateVietQrResult | null>(null);
   readonly isVietQrLoading = signal(false);
   readonly vietQrError = signal('');
   readonly isExtendingHold = signal<boolean>(false);
@@ -2653,6 +2725,21 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       this.selectedPaymentMethod.set(method);
     }
 
+    const rawScope = params['paymentScope'];
+    if (rawScope === 'full' || rawScope === 'deposit') {
+      this.queryPaymentScope = rawScope;
+      const currentDetail = this.booking();
+      const resolvedScope: 'deposit' | 'full' =
+        rawScope === 'full' || (currentDetail ? this.getRemainingDeposit(currentDetail) <= 0 : false)
+          ? 'full'
+          : 'deposit';
+      const changed = this.paymentScope() !== resolvedScope;
+      this.paymentScope.set(resolvedScope);
+      if (changed && currentDetail && currentDetail.status === 'PendingPayment') {
+        this.loadVietQr(currentDetail);
+      }
+    }
+
     const queryLookup = (params['token'] || params['lookupToken'] || params['code'] || '').trim();
     const hasRouteToken = Boolean(this.lastRouteToken || this.route.snapshot?.paramMap?.get('token')?.trim());
     if (queryLookup && !hasRouteToken && queryLookup !== this.lastFetchedToken) {
@@ -2796,6 +2883,9 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.searchToken = '';
     this.lastFetchedToken = '';
     this.lastQueryLookup = '';
+    this.initializedScopeForReservationId = '';
+    this.queryPaymentScope = null;
+    this.paymentScope.set('deposit');
     this.isVerifyingVnpay.set(false);
     this.vnpayReturnResult.set(null);
     this.vnpayVerifyError.set('');
@@ -2881,6 +2971,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (!token) return;
 
     this.booking.set(null); // CRITICAL T02: Xóa booking cũ ngay khi bắt đầu tra cứu mã mới
+    this.initializedScopeForReservationId = '';
     this.searchError.set(null);
     this.tokenError.set('');
     this.clearTimer();
@@ -3307,6 +3398,57 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     return Math.max(0, (detail.depositRequired || 0) - (detail.paidAmount || 0));
   }
 
+  getSelectedTargetAmount(detail?: GuestBookingDetailDto | null): number {
+    if (!detail) return 0;
+    const deposit = this.getRemainingDeposit(detail);
+    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
+    if (this.paymentScope() === 'full' || deposit <= 0) {
+      return fullAmount;
+    }
+    return deposit;
+  }
+
+  getExpectedTransferDescription(detail: GuestBookingDetailDto): string {
+    const code = detail.confirmationCode || detail.lookupToken;
+    const isFull = this.paymentScope() === 'full' || this.getRemainingDeposit(detail) <= 0;
+    return isFull ? `THANHTOAN ${code}` : `DATCOC ${code}`;
+  }
+
+  selectPaymentScope(scope: 'deposit' | 'full'): void {
+    const detail = this.booking();
+    const normalized: 'deposit' | 'full' =
+      scope === 'deposit' && detail && this.getRemainingDeposit(detail) <= 0
+        ? 'full'
+        : scope;
+    if (this.paymentScope() === normalized) return;
+    this.paymentScope.set(normalized);
+    if (detail && detail.status === 'PendingPayment') {
+      this.loadVietQr(detail);
+    }
+  }
+
+  private resolveInitialPaymentScope(detail: GuestBookingDetailDto): 'deposit' | 'full' {
+    if (this.getRemainingDeposit(detail) <= 0) {
+      return 'full';
+    }
+    const snapScope =
+      this.queryPaymentScope ??
+      this.route.snapshot?.queryParamMap?.get?.('paymentScope') ??
+      (typeof this.route.snapshot?.queryParams?.['paymentScope'] === 'string'
+        ? this.route.snapshot.queryParams['paymentScope']
+        : null);
+    if (snapScope === 'full') {
+      return 'full';
+    }
+    if (snapScope === 'deposit') {
+      return 'deposit';
+    }
+    if (detail.preferFullPayment === true) {
+      return 'full';
+    }
+    return 'deposit';
+  }
+
   readonly isVnpayRedirecting = signal<boolean>(false);
 
   loadVietQr(detail: GuestBookingDetailDto): void {
@@ -3316,12 +3458,20 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (detail.status !== 'PendingPayment') return;
     if (typeof this.publicBookingService.generateVietQr !== 'function') return;
     const deposit = this.getRemainingDeposit(detail);
-    const amount = deposit > 0 ? deposit : (detail.remainingBalance || detail.totalAmount || 0);
+    if (deposit <= 0 && this.paymentScope() !== 'full') {
+      this.paymentScope.set('full');
+    }
+    const isFull = this.paymentScope() === 'full' || deposit <= 0;
+    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
+    const amount = isFull ? fullAmount : (deposit > 0 ? deposit : fullAmount);
+    const code = detail.confirmationCode || detail.lookupToken;
+    const description = isFull ? `THANHTOAN ${code}` : `DATCOC ${code}`;
     this.isVietQrLoading.set(true);
     this.publicBookingService.generateVietQr({
       amount,
-      confirmationCode: detail.confirmationCode || detail.lookupToken,
+      confirmationCode: code,
       reservationId: detail.reservationId,
+      description,
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: qr => {
         if (generation !== this.vietQrGeneration || this.booking()?.reservationId !== detail.reservationId) return;
@@ -3405,8 +3555,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (!this.devMode || !detail || this.isSimulatingSepay()) return;
     if (typeof this.publicBookingService.simulateSepayWebhook !== 'function') return;
 
-    const depositDue = this.getRemainingDeposit(detail);
-    const amount = depositDue > 0 ? depositDue : (detail.remainingBalance || detail.totalAmount || 0);
+    const amount = this.getSelectedTargetAmount(detail);
     this.isSimulatingSepay.set(true);
 
     this.publicBookingService
@@ -3445,8 +3594,14 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
     this.isVnpayRedirecting.set(true);
     const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/booking/status/${detail.lookupToken}` : undefined;
+    const targetAmount = this.getSelectedTargetAmount(detail);
 
-    this.publicBookingService.createVnpayPaymentUrl(detail.reservationId, detail.confirmationCode || detail.lookupToken, returnUrl)
+    this.publicBookingService.createVnpayPaymentUrl(
+      detail.reservationId,
+      detail.confirmationCode || detail.lookupToken,
+      returnUrl,
+      targetAmount
+    )
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
       next: (res) => {
@@ -3709,6 +3864,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   }
 
   private applyBookingDetail(detail: GuestBookingDetailDto): void {
+    if (this.initializedScopeForReservationId !== detail.reservationId) {
+      this.initializedScopeForReservationId = detail.reservationId;
+      this.paymentScope.set(this.resolveInitialPaymentScope(detail));
+    } else if (this.getRemainingDeposit(detail) <= 0 && this.paymentScope() !== 'full') {
+      this.paymentScope.set('full');
+    }
     this.booking.set(detail);
     if (detail.hasReviewed || detail.existingReview) {
       this.submittedReview.set(detail.existingReview ?? null);

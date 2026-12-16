@@ -2290,7 +2290,8 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
         amount: 450000,
         confirmationCode: 'RES-A111',
-        reservationId: 'res-111-aaa'
+        reservationId: 'res-111-aaa',
+        description: 'DATCOC RES-A111'
       });
       const compiled = fixture.nativeElement as HTMLElement;
       const qrImg = compiled.querySelector('img[alt="Mã thanh toán VietQR"]') as HTMLImageElement | null;
@@ -2890,6 +2891,238 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(banner?.className).not.toContain('shadow');
       expect(banner?.querySelector('.bg-\\[var\\(--surface-card\\)\\]')).toBeNull();
       expect(banner?.textContent).toContain('Không tìm thấy thông tin đặt phòng');
+    });
+
+    it('toggles status-payment-scope-selector between deposit (DATCOC) and full (THANHTOAN) when calling generateVietQr and aligns VNPay amount', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      mockBookingService.createVnpayPaymentUrl = vi.fn().mockReturnValue(of({
+        paymentUrl: '',
+        transactionRef: 'TXN-FULL'
+      }));
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      const selector = compiled.querySelector('[data-testid="status-payment-scope-selector"]');
+      expect(selector).not.toBeNull();
+      expect(component.paymentScope()).toBe('deposit');
+      expect(selector?.textContent).toContain('Đặt cọc giữ chỗ');
+      expect(selector?.textContent).toMatch(/450[.,]000/);
+      expect(selector?.textContent).toContain('Thanh toán toàn bộ 100%');
+      expect(selector?.textContent).toMatch(/1[.,]500[.,]000/);
+
+      expect(mockBookingService.generateVietQr).toHaveBeenLastCalledWith({
+        amount: 450000,
+        confirmationCode: 'RES-A111',
+        reservationId: 'res-111-aaa',
+        description: 'DATCOC RES-A111'
+      });
+
+      // Toggle to 100% full payment -> regenerates VietQR with full remainingBalance & THANHTOAN memo
+      mockBookingService.generateVietQr.mockClear();
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?amount=1500000&des=THANHTOAN%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 1500000,
+        description: 'THANHTOAN RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+
+      compiled.querySelector<HTMLElement>('[data-testid="status-payment-scope-full"]')?.click();
+      fixture.detectChanges();
+
+      expect(component.paymentScope()).toBe('full');
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledTimes(1);
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
+        amount: 1500000,
+        confirmationCode: 'RES-A111',
+        reservationId: 'res-111-aaa',
+        description: 'THANHTOAN RES-A111'
+      });
+      expect(compiled.textContent).toContain('THANHTOAN RES-A111');
+
+      // VNPay redirect amount also aligns with full scope (1,500,000)
+      component.payWithVnpay();
+      expect(mockBookingService.createVnpayPaymentUrl).toHaveBeenCalledWith(
+        'res-111-aaa',
+        'RES-A111',
+        expect.any(String),
+        1500000
+      );
+
+      // Toggle back to deposit -> regenerates VietQR with deposit amount & DATCOC memo
+      mockBookingService.generateVietQr.mockClear();
+      compiled.querySelector<HTMLElement>('[data-testid="status-payment-scope-deposit"]')?.click();
+      fixture.detectChanges();
+
+      expect(component.paymentScope()).toBe('deposit');
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledTimes(1);
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
+        amount: 450000,
+        confirmationCode: 'RES-A111',
+        reservationId: 'res-111-aaa',
+        description: 'DATCOC RES-A111'
+      });
+    });
+
+    it('initializes paymentScope to full when detail.preferFullPayment is true or paymentScope=full queryParam is provided, and falls back to full when remaining deposit <= 0', () => {
+      // 1. detail.preferFullPayment === true
+      mockBookingService.generateVietQr.mockClear();
+      mockBookingService.getBookingByToken.mockReturnValue(of({
+        ...sampleBookingA,
+        reservationId: 'res-prefer-full-1',
+        confirmationCode: 'RES-FULL1',
+        preferFullPayment: true
+      }));
+      component.fetchBooking('tok-prefer-full-1');
+      fixture.detectChanges();
+
+      expect(component.paymentScope()).toBe('full');
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
+        amount: 1500000,
+        confirmationCode: 'RES-FULL1',
+        reservationId: 'res-prefer-full-1',
+        description: 'THANHTOAN RES-FULL1'
+      });
+
+      // 2. Remaining deposit <= 0 falls back to full and hides selector
+      mockBookingService.generateVietQr.mockClear();
+      mockBookingService.getBookingByToken.mockReturnValue(of({
+        ...sampleBookingA,
+        reservationId: 'res-no-dep-1',
+        confirmationCode: 'RES-NODEP1',
+        depositRequired: 0,
+        remainingBalance: 800000,
+        totalAmount: 800000,
+        preferFullPayment: false
+      }));
+      component.fetchBooking('tok-no-dep-1');
+      fixture.detectChanges();
+
+      expect(component.paymentScope()).toBe('full');
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="status-payment-scope-selector"]')).toBeNull();
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
+        amount: 800000,
+        confirmationCode: 'RES-NODEP1',
+        reservationId: 'res-no-dep-1',
+        description: 'THANHTOAN RES-NODEP1'
+      });
+
+      // 3. queryParamMap paymentScope=full initializes full even when detail.preferFullPayment is false
+      TestBed.resetTestingModule();
+      mockBookingService.generateVietQr.mockClear();
+      mockBookingService.getBookingByToken.mockReturnValue(of({
+        ...sampleBookingA,
+        reservationId: 'res-qp-full-1',
+        confirmationCode: 'RES-QPFULL',
+        preferFullPayment: false
+      }));
+      TestBed.configureTestingModule({
+        imports: [BookingStatusPage],
+        providers: [
+          { provide: PublicBookingService, useValue: mockBookingService },
+          { provide: AlertService, useValue: mockAlertService },
+          {
+            provide: ActivatedRoute,
+            useValue: {
+              paramMap: of({ get: (k: string) => (k === 'token' ? 'tok-qp-full' : null) }),
+              queryParamMap: of({
+                keys: ['paymentScope'],
+                get: (k: string) => (k === 'paymentScope' ? 'full' : null)
+              })
+            }
+          }
+        ]
+      });
+
+      const qpFixture = TestBed.createComponent(BookingStatusPage);
+      qpFixture.detectChanges();
+      expect(qpFixture.componentInstance.paymentScope()).toBe('full');
+      expect(mockBookingService.generateVietQr).toHaveBeenCalledWith({
+        amount: 1500000,
+        confirmationCode: 'RES-QPFULL',
+        reservationId: 'res-qp-full-1',
+        description: 'THANHTOAN RES-QPFULL'
+      });
+      qpFixture.destroy();
+    });
+
+    it('renders Staging Demo Override amount and info pill only when isDemoOverride is true, and zero demo text in Production', () => {
+      // Case 1: Demo Override ON (deposit scope)
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?amount=2000&des=DATCOC%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 2000,
+        targetAmount: 450000,
+        isDemoOverride: true,
+        description: 'DATCOC RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      let compiled = fixture.nativeElement as HTMLElement;
+      let demoPill = compiled.querySelector('[data-testid="vietqr-demo-override-pill"]');
+      expect(demoPill).not.toBeNull();
+      expect(compiled.textContent).toMatch(/Số tiền quét thử \(Demo\):\s*2[.,]000 ₫/);
+      expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
+        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 450[.,]000 ₫ \(tiền cọc\)/
+      );
+
+      // Toggle to full scope under Demo Override -> updates pill to (100% đơn) & 1.500.000 ₫
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?amount=2000&des=THANHTOAN%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 2000,
+        targetAmount: 1500000,
+        isDemoOverride: true,
+        description: 'THANHTOAN RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+      compiled.querySelector<HTMLElement>('[data-testid="status-payment-scope-full"]')?.click();
+      fixture.detectChanges();
+
+      demoPill = compiled.querySelector('[data-testid="vietqr-demo-override-pill"]');
+      expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
+        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 1[.,]500[.,]000 ₫ \(100% đơn\)/
+      );
+
+      // Case 2: Production mode (isDemoOverride: false) -> normal amount & ZERO demo text
+      mockBookingService.generateVietQr.mockReturnValue(of({
+        qrImageUrl: 'https://qr.sepay.vn/img?amount=450000&des=DATCOC%20RES-A111',
+        bankBin: '970422',
+        bankName: 'MB Bank',
+        accountNumber: '0345678910',
+        accountName: 'HOTEL SAAS',
+        amount: 450000,
+        targetAmount: 450000,
+        isDemoOverride: false,
+        description: 'DATCOC RES-A111',
+        confirmationCode: 'RES-A111',
+        quickPayDeepLink: 'vietqr://pay'
+      }));
+      compiled.querySelector<HTMLElement>('[data-testid="status-payment-scope-deposit"]')?.click();
+      fixture.detectChanges();
+
+      compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.querySelector('[data-testid="vietqr-demo-override-pill"]')).toBeNull();
+      expect(compiled.querySelector('[data-testid="vietqr-demo-amount"]')).toBeNull();
+      expect(compiled.textContent).not.toContain('Số tiền quét thử (Demo)');
+      expect(compiled.textContent).not.toContain('Chế độ Demo Đồ án');
+      expect(compiled.textContent).toMatch(/Số tiền:\s*450[.,]000 ₫/);
     });
   });
 });

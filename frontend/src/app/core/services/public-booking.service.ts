@@ -73,6 +73,7 @@ interface CreateVnpayUrlPayload {
   reservationId?: string;
   lookupToken?: string;
   returnUrl?: string;
+  amount?: number;
 }
 
 interface CreateVnpayUrlResult {
@@ -80,7 +81,7 @@ interface CreateVnpayUrlResult {
   transactionRef: string;
 }
 
-interface GenerateVietQrResult {
+export interface GenerateVietQrResult {
   qrImageUrl: string;
   bankBin: string;
   bankName: string;
@@ -90,6 +91,8 @@ interface GenerateVietQrResult {
   description: string;
   confirmationCode: string;
   quickPayDeepLink: string;
+  targetAmount?: number | null;
+  isDemoOverride?: boolean;
 }
 
 type PropertyReviewsApiPayload =
@@ -496,7 +499,8 @@ export class PublicBookingService {
   createVnpayPaymentUrl(
     reservationId?: string,
     lookupTokenOrReturnUrl?: string,
-    returnUrl?: string
+    returnUrl?: string,
+    amount?: number
   ): Observable<{ paymentUrl: string; transactionRef: string }> {
     let payload: CreateVnpayUrlPayload = {};
     if (returnUrl) {
@@ -505,6 +509,9 @@ export class PublicBookingService {
       payload = { reservationId, returnUrl: lookupTokenOrReturnUrl };
     } else {
       payload = { reservationId, lookupToken: lookupTokenOrReturnUrl };
+    }
+    if (typeof amount === 'number' && Number.isFinite(amount) && amount > 0) {
+      payload.amount = amount;
     }
 
     return this.http
