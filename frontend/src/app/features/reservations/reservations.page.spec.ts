@@ -1,8 +1,8 @@
 import '@angular/compiler';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError, Subject } from 'rxjs';
 import { ReservationsPage, getTodayVnDateString, addDaysToDateString, formatVnDateDisplay } from './reservations.page';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -197,6 +197,22 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       checkOut: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.CheckedOut })),
       markNoShow: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.NoShow })),
       cancel: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.Cancelled, cancellationReason: 'Test reason', cancelledAtUtc: '2026-10-10T12:00:00Z' })),
+      regenerateSmartLockPin: vi.fn().mockReturnValue(of({
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.CheckedIn,
+        hasSmartLock: true,
+        smartLockDeviceCode: 'MOCK-STG-104',
+        smartLockPin: '987654',
+        smartLockStatus: 'Active'
+      })),
+      revokeSmartLockPin: vi.fn().mockReturnValue(of({
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.CheckedIn,
+        hasSmartLock: true,
+        smartLockDeviceCode: 'MOCK-STG-104',
+        smartLockPin: null,
+        smartLockStatus: 'Revoked'
+      })),
       getTimelineReservations: vi.fn().mockReturnValue(of([sampleReservationDto]))
     };
 
@@ -2148,5 +2164,229 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
 
     const tooltip = comp.getBookingTooltip({ ...sampleReservationDto, rentalType: RentalType.Daily });
     expect(tooltip).toContain('Theo ngày');
+  });
+
+  describe('PMS Front-Desk SmartLock Handover & PIN Privacy Controls', () => {
+    let fixture: ComponentFixture<ReservationsPage> | null = null;
+
+    afterEach(() => {
+      vi.useRealTimers();
+      fixture?.destroy();
+      fixture = null;
+      TestBed.resetTestingModule();
+    });
+
+    async function createRenderedFixture(): Promise<ComponentFixture<ReservationsPage>> {
+      TestBed.resetTestingModule();
+      await TestBed.configureTestingModule({
+        imports: [ReservationsPage],
+        providers: [
+          { provide: ReservationService, useValue: mockReservationService },
+          { provide: RoomTypeService, useValue: mockRoomTypeService },
+          { provide: RoomService, useValue: mockRoomService },
+          { provide: LocationService, useValue: mockLocationService },
+          { provide: PolicyService, useValue: mockPolicyService },
+          { provide: PaymentService, useValue: mockPaymentService },
+          { provide: AuthService, useValue: mockAuthService },
+          { provide: AlertService, useValue: mockAlertService }
+        ]
+      }).compileComponents();
+
+      fixture = TestBed.createComponent(ReservationsPage);
+      fixture.detectChanges();
+      return fixture;
+    }
+
+    it('55. should show standard physical key/keycard note and ZERO PIN controls when !hasSmartLock', async () => {
+      const standardCheckedIn: ReservationDetailDto = {
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.CheckedIn,
+        hasSmartLock: false,
+        smartLockPin: '849271',
+        smartLockStatus: 'Active'
+      };
+      mockReservationService.getReservationById.mockReturnValue(of(standardCheckedIn));
+
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      comp.viewDetails(sampleReservationDto);
+      fx.detectChanges();
+
+      const el = fx.nativeElement as HTMLElement;
+      const standardNote = el.querySelector('[data-testid="pms-smartlock-standard-note"]');
+      expect(standardNote).not.toBeNull();
+      expect(standardNote?.textContent).toContain(
+        'Phòng sử dụng chìa khóa cơ / thẻ từ tiêu chuẩn (chưa gắn thiết bị SmartLock)'
+      );
+      expect(el.textContent).not.toContain('849271');
+      expect(el.querySelector('[data-testid="pms-toggle-smartlock-pin-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pms-regenerate-smartlock-pin-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pms-revoke-smartlock-pin-btn"]')).toBeNull();
+
+      comp.onRegenerateSmartLockPin(standardCheckedIn);
+      comp.onRevokeSmartLockPin(standardCheckedIn);
+      expect(mockReservationService.regenerateSmartLockPin).not.toHaveBeenCalled();
+      expect(mockReservationService.revokeSmartLockPin).not.toHaveBeenCalled();
+    });
+
+    it('56. should show pending front-desk check-in SmartLock note and block PIN actions when hasSmartLock && Confirmed', async () => {
+      const confirmedSmartLock: ReservationDetailDto = {
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.Confirmed,
+        hasSmartLock: true,
+        smartLockDeviceCode: 'MOCK-STG-104',
+        smartLockPin: null,
+        smartLockStatus: 'PendingCheckIn'
+      };
+      mockReservationService.getReservationById.mockReturnValue(of(confirmedSmartLock));
+
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      comp.viewDetails(sampleReservationDto);
+      fx.detectChanges();
+
+      const el = fx.nativeElement as HTMLElement;
+      const pendingNote = el.querySelector('[data-testid="pms-smartlock-pending-note"]');
+      expect(pendingNote).not.toBeNull();
+      expect(pendingNote?.textContent?.replace(/\s+/g, ' ')).toContain(
+        'Phòng gắn khóa thông minh (MOCK-STG-104) — Mã PIN sẽ được cấp tự động khi Lễ tân bấm Nhận phòng (Check-in) để bàn giao cho khách tại quầy.'
+      );
+      expect(el.querySelector('[data-testid="pms-toggle-smartlock-pin-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pms-regenerate-smartlock-pin-btn"]')).toBeNull();
+      expect(el.querySelector('[data-testid="pms-revoke-smartlock-pin-btn"]')).toBeNull();
+
+      comp.onRegenerateSmartLockPin(confirmedSmartLock);
+      comp.onRevokeSmartLockPin(confirmedSmartLock);
+      expect(mockReservationService.regenerateSmartLockPin).not.toHaveBeenCalled();
+      expect(mockReservationService.revokeSmartLockPin).not.toHaveBeenCalled();
+    });
+
+    it('57. should mask SmartLock PIN as •••••• by default on CheckedIn, toggle reveal with 15s auto-hide, copy safely, and support regenerate/revoke', async () => {
+      vi.useFakeTimers();
+      const checkedInSmartLock: ReservationDetailDto = {
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.CheckedIn,
+        hasSmartLock: true,
+        smartLockDeviceCode: 'MOCK-STG-104',
+        smartLockPin: '654321',
+        smartLockStatus: 'Active'
+      };
+      mockReservationService.getReservationById.mockReturnValue(of(checkedInSmartLock));
+
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      comp.viewDetails(sampleReservationDto);
+      fx.detectChanges();
+
+      const el = fx.nativeElement as HTMLElement;
+      const pinValue = el.querySelector('[data-testid="pms-smartlock-pin-value"]');
+      const toggleBtn = el.querySelector<HTMLButtonElement>('[data-testid="pms-toggle-smartlock-pin-btn"]');
+      expect(pinValue?.textContent?.trim()).toBe('••••••');
+      expect(el.textContent).not.toContain('654321');
+      expect(toggleBtn).not.toBeNull();
+      expect(toggleBtn?.className).toContain('min-h-11');
+      expect(toggleBtn?.textContent).toContain('Hiện mã PIN');
+
+      // 1. Click reveal toggle -> shows raw PIN
+      toggleBtn?.click();
+      fx.detectChanges();
+      expect(comp.isPmsPinRevealed()).toBe(true);
+      expect(el.querySelector('[data-testid="pms-smartlock-pin-value"]')?.textContent?.trim()).toBe('654321');
+      expect(toggleBtn?.textContent).toContain('Ẩn mã PIN');
+
+      // 2. Advance 15 seconds -> automatically re-masks to ••••••
+      vi.advanceTimersByTime(15_000);
+      fx.detectChanges();
+      expect(comp.isPmsPinRevealed()).toBe(false);
+      expect(el.querySelector('[data-testid="pms-smartlock-pin-value"]')?.textContent?.trim()).toBe('••••••');
+      expect(el.textContent).not.toContain('654321');
+
+      // 3. Copy PIN without echoing raw PIN in toast
+      const writeTextMock = vi.fn().mockResolvedValue(undefined);
+      const originalClipboard = navigator.clipboard;
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: writeTextMock },
+        configurable: true,
+        writable: true
+      });
+      try {
+        el.querySelector<HTMLButtonElement>('[data-testid="pms-copy-smartlock-pin-btn"]')?.click();
+        expect(writeTextMock).toHaveBeenCalledWith('654321');
+        await Promise.resolve();
+        expect(mockAlertService.toastSuccess).toHaveBeenCalledWith('Đã sao chép mã PIN khóa thông minh.');
+        expect(mockAlertService.toastSuccess).not.toHaveBeenCalledWith(expect.stringContaining('654321'));
+      } finally {
+        Object.defineProperty(navigator, 'clipboard', {
+          value: originalClipboard,
+          configurable: true,
+          writable: true
+        });
+      }
+
+      // 4. Reveal again, then Regenerate PIN -> updates to 987654 and resets mask to ••••••
+      toggleBtn?.click();
+      expect(comp.isPmsPinRevealed()).toBe(true);
+      el.querySelector<HTMLButtonElement>('[data-testid="pms-regenerate-smartlock-pin-btn"]')?.click();
+      fx.detectChanges();
+      expect(mockReservationService.regenerateSmartLockPin).toHaveBeenCalledWith('res-001', 'prop-123');
+      expect(comp.isPmsPinRevealed()).toBe(false);
+      expect(comp.selectedReservationDetail()?.smartLockPin).toBe('987654');
+      expect(el.querySelector('[data-testid="pms-smartlock-pin-value"]')?.textContent?.trim()).toBe('••••••');
+      expect(el.textContent).not.toContain('987654');
+
+      // 5. Revoke PIN -> shows revoked muted badge, hides raw PIN
+      el.querySelector<HTMLButtonElement>('[data-testid="pms-revoke-smartlock-pin-btn"]')?.click();
+      fx.detectChanges();
+      expect(mockReservationService.revokeSmartLockPin).toHaveBeenCalledWith('res-001', 'prop-123');
+      expect(el.querySelector('[data-testid="pms-smartlock-revoked-note"]')?.textContent).toContain(
+        'Mã PIN khóa thông minh đã thu hồi / hết hiệu lực'
+      );
+      expect(el.textContent).not.toContain('987654');
+    });
+
+    it('58. should reset isPmsPinRevealed on modal close, reservation switch, and destroy, and show revoked badge on CheckedOut/Cancelled', async () => {
+      const checkedInSmartLock: ReservationDetailDto = {
+        ...sampleReservationDetailDto,
+        status: ReservationStatus.CheckedIn,
+        hasSmartLock: true,
+        smartLockDeviceCode: 'MOCK-STG-104',
+        smartLockPin: '654321',
+        smartLockStatus: 'Active'
+      };
+      mockReservationService.getReservationById.mockReturnValue(of(checkedInSmartLock));
+
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      comp.viewDetails(sampleReservationDto);
+      fx.detectChanges();
+
+      comp.togglePmsSmartLockPin();
+      expect(comp.isPmsPinRevealed()).toBe(true);
+
+      // Modal close resets reveal state
+      comp.closeDetailModal();
+      expect(comp.isPmsPinRevealed()).toBe(false);
+
+      // Reopen & reveal, then switch reservation -> resets reveal state
+      comp.viewDetails(sampleReservationDto);
+      comp.togglePmsSmartLockPin();
+      expect(comp.isPmsPinRevealed()).toBe(true);
+      mockReservationService.getReservationById.mockReturnValue(of({
+        ...checkedInSmartLock,
+        id: 'res-002',
+        status: ReservationStatus.CheckedOut,
+        smartLockPin: '654321',
+        smartLockStatus: 'Expired'
+      }));
+      comp.viewDetails({ ...sampleReservationDto, id: 'res-002' });
+      fx.detectChanges();
+      expect(comp.isPmsPinRevealed()).toBe(false);
+
+      const el = fx.nativeElement as HTMLElement;
+      expect(el.querySelector('[data-testid="pms-smartlock-revoked-note"]')?.textContent).toContain(
+        'Mã PIN khóa thông minh đã thu hồi / hết hiệu lực'
+      );
+      expect(el.textContent).not.toContain('654321');
+    });
   });
 });
