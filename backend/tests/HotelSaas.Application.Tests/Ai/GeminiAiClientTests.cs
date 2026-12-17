@@ -4,6 +4,7 @@ using System.Text.Json;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Options;
 using HotelSaas.Infrastructure.Services;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace HotelSaas.Application.Tests.Ai;
@@ -217,6 +218,45 @@ public sealed class GeminiAiClientTests
         Assert.Equal(7, result.OutputTokens);
     }
 
+    /// <summary>Verifies HTTP 500, HTTP 429, and invalid response JSON log a Warning with error code and model name without leaking the API key or prompt.</summary>
+    [Theory]
+    [InlineData(HttpStatusCode.InternalServerError, "Provider error body", "http_500")]
+    [InlineData(HttpStatusCode.TooManyRequests, "Rate limit exceeded", "http_429")]
+    [InlineData(HttpStatusCode.OK, "{not-valid-json", "invalid_response_json")]
+    public async Task GenerateGroundedReplyAsync_LogsWarningWithoutLeakingApiKeyOnFailure(
+        HttpStatusCode statusCode,
+        string responseBody,
+        string expectedErrorCode)
+    {
+        const string syntheticKey = "synthetic-test-key";
+        const string modelName = "gemini-3.5-flash-lite";
+        const string systemPrompt = "Sensitive system instruction";
+        const string groundingSummary = "Sensitive prompt body";
+
+        var logger = new SpyLogger<GeminiAiClient>();
+        using var httpClient = new HttpClient(new StubHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(statusCode)
+            {
+                Content = new StringContent(responseBody, Encoding.UTF8, "application/json")
+            })));
+        var client = new GeminiAiClient(
+            Options.Create(new GeminiOptions { ApiKey = syntheticKey, Model = modelName }),
+            httpClient,
+            logger);
+
+        var result = await client.GenerateGroundedReplyAsync(new GeminiReplyRequest(systemPrompt, groundingSummary));
+
+        Assert.False(result.Success);
+        Assert.Equal(expectedErrorCode, result.ErrorCode);
+
+        var warning = Assert.Single(logger.Entries, entry => entry.Level == LogLevel.Warning);
+        Assert.Contains(expectedErrorCode, warning.Message, StringComparison.Ordinal);
+        Assert.Contains(modelName, warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(syntheticKey, warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(systemPrompt, warning.Message, StringComparison.Ordinal);
+        Assert.DoesNotContain(groundingSummary, warning.Message, StringComparison.Ordinal);
+    }
+
     /// <summary>Wraps fixture JSON in a successful Gemini response.</summary>
     /// <param name="json">The synthetic response body.</param>
     /// <returns>An HTTP 200 response for the stub transport.</returns>
@@ -241,5 +281,24 @@ public sealed class GeminiAiClientTests
         protected override Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken) => send(request, cancellationToken);
+    }
+
+    private sealed class SpyLogger<T> : ILogger<T>
+    {
+        public List<(LogLevel Level, string Message)> Entries { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            Entries.Add((logLevel, formatter(state, exception)));
+        }
     }
 }
