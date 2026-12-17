@@ -293,7 +293,7 @@ Trong Tuần 10, các thành viên sử dụng AI để hỗ trợ phân tích l
 | Thành viên | Công cụ AI | Phiên bản / Model |
 | :--- | :--- | :--- |
 | Ngô Võ Tuấn An | Google Antigravity | Gemini 4 Neon, Gemini 4 Carbon |
-| Nguyễn Khôi Nguyên | ChatGPT và OpenAI Codex | GPT-6.3 Astra |
+| Nguyễn Khôi Nguyên | ChatGPT và OpenAI Codex | GPT-6.2 Astra |
 | Trần Trọng Tân | Google Antigravity | Gemini 4 Neon |
 
 ---
