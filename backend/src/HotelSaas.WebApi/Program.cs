@@ -42,8 +42,11 @@ builder.Services.AddHttpClient(HotelSaas.WebApi.Services.ObservabilityControlSer
     client.Timeout = TimeSpan.FromSeconds(4);
 });
 builder.Services.AddSingleton(observabilityLevelSwitch);
+builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<IObservabilityControlService, HotelSaas.WebApi.Services.ObservabilityControlService>();
 builder.Services.AddSingleton<ISystemMetricsRecorder, SystemMetricsRecorder>();
+builder.Services.AddSingleton<HotelSaas.WebApi.Services.IPlatformTelemetryStore, HotelSaas.WebApi.Services.PlatformTelemetryStore>();
+builder.Services.AddScoped<IPlatformMonitoringService, HotelSaas.WebApi.Services.PlatformMonitoringService>();
 
 // ── JWT Authentication ───────────────────────────────────────────────
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -241,7 +244,7 @@ builder.Services.AddCors(options =>
             .WithOrigins(allowedOrigins)
             .AllowAnyHeader()
             .AllowAnyMethod()
-            .WithExposedHeaders("X-Total-Count", "X-Property-Facets")
+            .WithExposedHeaders("X-Total-Count", "X-Property-Facets", "X-Correlation-Id")
             .AllowCredentials()));
 
 var app = builder.Build();

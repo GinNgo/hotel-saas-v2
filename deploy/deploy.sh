@@ -7,7 +7,12 @@ set -euo pipefail
 TARGET_DIR="/opt/hotel-saas"
 DOMAIN="https://luxustay.duckdns.org"
 ROLLBACK_FILE="${TARGET_DIR}/.rollback_state"
-IMAGE_TAG="${IMAGE_TAG:-latest}"
+IMAGE_TAG_EXPLICIT=0
+if [ -n "${IMAGE_TAG:-}" ]; then
+  IMAGE_TAG_EXPLICIT=1
+else
+  IMAGE_TAG="latest"
+fi
 export IMAGE_TAG
 
 ROLLBACK_MODE=0
@@ -85,18 +90,28 @@ restore_previous_images() {
     echo "⚠️ No previous container image IDs available for rollback." >&2
     return 1
   fi
-  echo "⏪ Rolling back containers using IMAGE_TAG=${IMAGE_TAG}..."
+  echo "⏪ Rolling back containers using IMAGE_TAG=${IMAGE_TAG} (${COMPOSE_FILES[*]})..."
   if [ -n "${backend_img}" ]; then
     docker tag "${backend_img}" "ghcr.io/ginngo/hotel-saas-backend:${IMAGE_TAG}"
   fi
   if [ -n "${frontend_img}" ]; then
     docker tag "${frontend_img}" "ghcr.io/ginngo/hotel-saas-frontend:${IMAGE_TAG}"
   fi
-  docker compose -f docker-compose.staging.yml up -d --no-deps backend frontend
+  docker compose "${COMPOSE_ENV_ARGS[@]}" "${COMPOSE_FILES[@]}" up -d --no-deps backend frontend
 }
 
 echo "=== [1/5] Navigating to deployment directory: ${TARGET_DIR} ==="
 cd "${TARGET_DIR}"
+
+COMPOSE_FILES=(-f docker-compose.staging.yml)
+if [ -f deploy/docker-compose.staging.override.yml ]; then
+  COMPOSE_FILES+=(-f deploy/docker-compose.staging.override.yml)
+fi
+
+COMPOSE_ENV_ARGS=()
+if [ -f .env ]; then
+  COMPOSE_ENV_ARGS+=(--env-file .env)
+fi
 
 echo "--- Container inventory BEFORE deploy/rollback ---"
 docker ps --format "table {{.Names}}\t{{.Status}}\t{{.Ports}}"
@@ -119,6 +134,11 @@ if [ "${ROLLBACK_MODE}" -eq 1 ]; then
     exit 1
   fi
 
+  if [ "${IMAGE_TAG_EXPLICIT}" -eq 0 ] && [ -n "${PREV_IMAGE_TAG:-}" ]; then
+    IMAGE_TAG="${PREV_IMAGE_TAG}"
+    export IMAGE_TAG
+  fi
+
   echo "=== [3/5] Restoring previous images (recorded tag=${PREV_IMAGE_TAG:-unknown}) onto IMAGE_TAG=${IMAGE_TAG} ==="
   restore_previous_images "${PREV_BACKEND_IMG}" "${PREV_FRONTEND_IMG}"
 
@@ -136,27 +156,31 @@ if [ "${ROLLBACK_MODE}" -eq 1 ]; then
 fi
 
 PREV_BACKEND_IMG=$(docker inspect --format='{{.Image}}' hotelsaas-backend-api 2>/dev/null || true)
-PREV_FRONTEND_IMG=$(docker inspect --format='{{.Image}}' hotelsaas-frontend-app 2>/dev/null || docker inspect --format='{{.Image}}' hotelsaas-frontend-spa 2>/dev/null || true)
+PREV_FRONTEND_IMG=$(docker inspect --format='{{.Image}}' hotelsaas-frontend-spa 2>/dev/null || docker inspect --format='{{.Image}}' hotelsaas-frontend-app 2>/dev/null || true)
 PREV_BACKEND_REF=$(docker inspect --format='{{.Config.Image}}' hotelsaas-backend-api 2>/dev/null || true)
+if { [ -z "${PREV_BACKEND_REF}" ] || [ "${PREV_BACKEND_REF}" = "<no value>" ]; } && [ -n "${PREV_BACKEND_IMG}" ]; then
+  PREV_BACKEND_REF=$(docker inspect --format='{{index .RepoTags 0}}' "${PREV_BACKEND_IMG}" 2>/dev/null || true)
+fi
 PREV_IMAGE_TAG="${PREV_BACKEND_REF##*:}"
-if [ -z "${PREV_IMAGE_TAG}" ] || [ "${PREV_IMAGE_TAG}" = "${PREV_BACKEND_REF}" ]; then
+if [ -z "${PREV_IMAGE_TAG}" ] || [ "${PREV_IMAGE_TAG}" = "${PREV_BACKEND_REF}" ] || [ "${PREV_IMAGE_TAG}" = "<no value>" ]; then
   PREV_IMAGE_TAG="latest"
 fi
 
-if [ -n "${PREV_BACKEND_IMG}" ] || [ -n "${PREV_FRONTEND_IMG}" ]; then
+if { [ -n "${PREV_BACKEND_IMG}" ] || [ -n "${PREV_FRONTEND_IMG}" ]; } && { [ ! -f "${ROLLBACK_FILE}" ] || [ "${PREV_IMAGE_TAG}" != "${IMAGE_TAG}" ]; }; then
   {
     echo "PREV_BACKEND_IMG=${PREV_BACKEND_IMG}"
     echo "PREV_FRONTEND_IMG=${PREV_FRONTEND_IMG}"
     echo "PREV_IMAGE_TAG=${PREV_IMAGE_TAG}"
   } > "${ROLLBACK_FILE}"
+  chmod 600 "${ROLLBACK_FILE}"
   echo "Saved rollback snapshot to ${ROLLBACK_FILE} (tag=${PREV_IMAGE_TAG})"
 fi
 
 echo "=== [2/5] Pulling production images from GHCR (IMAGE_TAG=${IMAGE_TAG}) ==="
-docker compose -f docker-compose.staging.yml pull
+docker compose "${COMPOSE_ENV_ARGS[@]}" "${COMPOSE_FILES[@]}" pull
 
 echo "=== [3/5] Rolling update backend & frontend containers ==="
-docker compose -f docker-compose.staging.yml up -d --no-deps backend frontend
+docker compose "${COMPOSE_ENV_ARGS[@]}" "${COMPOSE_FILES[@]}" up -d --no-deps backend frontend
 
 echo "=== [4/5] Deploying observability stack (if configured) ==="
 if [ -f docker/docker-compose.observability.yml ]; then

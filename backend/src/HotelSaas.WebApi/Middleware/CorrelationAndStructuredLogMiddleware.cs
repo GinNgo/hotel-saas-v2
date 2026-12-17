@@ -48,7 +48,15 @@ public static class SystemMetricsRegistry
     ];
 
     private static long _totalRequests;
+    private static long _total2xx;
+    private static long _total4xx;
+    private static long _total429;
     private static long _totalErrors5xx;
+    private const int LatencyRingCapacity = 2048;
+    private static readonly double[] LatencyRing = new double[LatencyRingCapacity];
+    private static int _latencyRingIndex;
+    private static int _latencyRingCount;
+    private static readonly object LatencyRingLock = new();
     private static long _totalIsolationBlocks;
     private static long _activeSignalRConnections;
     private static long _vnpayIpnSuccessCount;
@@ -91,6 +99,15 @@ public static class SystemMetricsRegistry
         var elapsedSeconds = clampedElapsedMs / 1000.0;
         Interlocked.Increment(ref _latencyTotalCount);
         Interlocked.Add(ref _latencyTotalMicroseconds, (long)Math.Round(clampedElapsedMs * 1000.0));
+        lock (LatencyRingLock)
+        {
+            LatencyRing[_latencyRingIndex] = clampedElapsedMs;
+            _latencyRingIndex = (_latencyRingIndex + 1) % LatencyRingCapacity;
+            if (_latencyRingCount < LatencyRingCapacity)
+            {
+                _latencyRingCount++;
+            }
+        }
         for (var i = 0; i < LatencyBucketBounds.Length; i++)
         {
             if (elapsedSeconds <= LatencyBucketBounds[i])
@@ -111,7 +128,19 @@ public static class SystemMetricsRegistry
         var key = $"{method}:{normalizedRoute}:{statusCode}";
         IncrementBounded(RouteRequestCounts, key, $"OTHER:/_overflow:{statusCode}", "OTHER:/_overflow:other");
 
-        if (statusCode >= 500)
+        if (statusCode is >= 200 and < 300)
+        {
+            Interlocked.Increment(ref _total2xx);
+        }
+        else if (statusCode is >= 400 and < 500)
+        {
+            Interlocked.Increment(ref _total4xx);
+            if (statusCode == StatusCodes.Status429TooManyRequests)
+            {
+                Interlocked.Increment(ref _total429);
+            }
+        }
+        else if (statusCode >= 500)
         {
             Interlocked.Increment(ref _totalErrors5xx);
         }
@@ -143,6 +172,67 @@ public static class SystemMetricsRegistry
 
     public static (int RouteKeys, int IsolationReasonKeys, int TenantActiveKeys) GetCardinalitySnapshot() =>
         (RouteRequestCounts.Count, IsolationBlockReasons.Count, TenantActiveRequests.Count);
+
+    /// <summary>
+    /// Returns a thread-safe snapshot of HTTP request status counters and avg/p95/p99 latencies (ms)
+    /// computed from the bounded 2048-sample ring buffer.
+    /// </summary>
+    public static PlatformHttpSummaryDto GetHttpSummarySnapshot()
+    {
+        double[] samples;
+        lock (LatencyRingLock)
+        {
+            if (_latencyRingCount == 0)
+            {
+                samples = Array.Empty<double>();
+            }
+            else
+            {
+                samples = new double[_latencyRingCount];
+                Array.Copy(LatencyRing, 0, samples, 0, _latencyRingCount);
+            }
+        }
+
+        double avgMs = 0d;
+        double p95Ms = 0d;
+        double p99Ms = 0d;
+
+        if (samples.Length > 0)
+        {
+            double sum = 0d;
+            for (var i = 0; i < samples.Length; i++)
+            {
+                sum += samples[i];
+            }
+
+            avgMs = Math.Round(sum / samples.Length, 2);
+            Array.Sort(samples);
+            p95Ms = ComputePercentile(samples, 0.95);
+            p99Ms = ComputePercentile(samples, 0.99);
+        }
+
+        return new PlatformHttpSummaryDto(
+            TotalRequests: Interlocked.Read(ref _totalRequests),
+            Count2xx: Interlocked.Read(ref _total2xx),
+            Count4xx: Interlocked.Read(ref _total4xx),
+            Count429: Interlocked.Read(ref _total429),
+            Count5xx: Interlocked.Read(ref _totalErrors5xx),
+            AvgLatencyMs: avgMs,
+            P95LatencyMs: p95Ms,
+            P99LatencyMs: p99Ms);
+    }
+
+    private static double ComputePercentile(double[] sortedSamples, double percentile)
+    {
+        if (sortedSamples.Length == 0)
+        {
+            return 0d;
+        }
+
+        var index = (int)Math.Ceiling(percentile * sortedSamples.Length) - 1;
+        index = Math.Clamp(index, 0, sortedSamples.Length - 1);
+        return Math.Round(sortedSamples[index], 2);
+    }
 
     private static void IncrementBounded(
         ConcurrentDictionary<string, long> dict,
@@ -441,6 +531,7 @@ public sealed class CorrelationAndStructuredLogMiddleware
         var path = context.Request.Path.Value ?? "/";
         var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         var observabilityControl = context.RequestServices.GetService(typeof(IObservabilityControlService)) as IObservabilityControlService;
+        var telemetryStore = context.RequestServices.GetService(typeof(IPlatformTelemetryStore)) as IPlatformTelemetryStore;
         var capturePayload = (observabilityControl?.IsPayloadLoggingEnabled ?? false) &&
                              IsPayloadCaptureEligiblePath(path);
 
@@ -475,95 +566,123 @@ public sealed class CorrelationAndStructuredLogMiddleware
             }
 
             string? capturedResponsePayload = null;
-            if (capturePayload)
+            Exception? unhandledException = null;
+            try
             {
-                var originalBody = context.Response.Body;
-                using var responseBuffer = new MemoryStream();
-                context.Response.Body = responseBuffer;
-                try
+                if (capturePayload)
                 {
-                    await _next(context);
-                }
-                finally
-                {
-                    context.Response.Body = originalBody;
-                    if (responseBuffer.Length > 0)
+                    var originalBody = context.Response.Body;
+                    using var responseBuffer = new MemoryStream();
+                    context.Response.Body = responseBuffer;
+                    try
                     {
-                        responseBuffer.Position = 0;
-                        await responseBuffer.CopyToAsync(originalBody);
-
-                        if (IsJsonContentType(context.Response.ContentType))
+                        await _next(context);
+                    }
+                    finally
+                    {
+                        context.Response.Body = originalBody;
+                        if (responseBuffer.Length > 0)
                         {
                             responseBuffer.Position = 0;
-                            using var respReader = new StreamReader(
-                                responseBuffer,
-                                Encoding.UTF8,
-                                detectEncodingFromByteOrderMarks: false,
-                                bufferSize: 1024,
-                                leaveOpen: true);
-                            var rawResponse = await ReadBoundedAsync(respReader, MaxPayloadCaptureChars);
-                            capturedResponsePayload = ObservabilityControlService.SanitizePayload(rawResponse);
-                            if (!string.IsNullOrWhiteSpace(capturedResponsePayload))
+                            await responseBuffer.CopyToAsync(originalBody);
+
+                            if (IsJsonContentType(context.Response.ContentType))
                             {
-                                context.Items[ResponsePayloadItemKey] = capturedResponsePayload;
+                                responseBuffer.Position = 0;
+                                using var respReader = new StreamReader(
+                                    responseBuffer,
+                                    Encoding.UTF8,
+                                    detectEncodingFromByteOrderMarks: false,
+                                    bufferSize: 1024,
+                                    leaveOpen: true);
+                                var rawResponse = await ReadBoundedAsync(respReader, MaxPayloadCaptureChars);
+                                capturedResponsePayload = ObservabilityControlService.SanitizePayload(rawResponse);
+                                if (!string.IsNullOrWhiteSpace(capturedResponsePayload))
+                                {
+                                    context.Items[ResponsePayloadItemKey] = capturedResponsePayload;
+                                }
                             }
                         }
                     }
                 }
+                else
+                {
+                    await _next(context);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                await _next(context);
+                unhandledException = ex;
+                throw;
             }
-
-            sw.Stop();
-
-            var tenantId = tenantService.TenantId;
-            var propertyId = propertyService.PropertyId;
-            var isTenantWide = propertyService.IsTenantWide;
-            var statusCode = context.Response.StatusCode;
-            var elapsedMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
-
-            using (LogContext.PushProperty("TenantId", tenantId?.ToString() ?? "anonymous"))
-            using (LogContext.PushProperty("PropertyId", propertyId?.ToString() ?? (isTenantWide ? "tenant-wide" : "unscoped")))
-            using (LogContext.PushProperty("UserId", userContext.IsAuthenticated && userContext.UserId != Guid.Empty ? userContext.UserId.ToString() : "anonymous"))
-            using (LogContext.PushProperty("StatusCode", statusCode))
-            using (LogContext.PushProperty("ElapsedMs", elapsedMs))
-            using (!string.IsNullOrWhiteSpace(capturedRequestPayload)
-                ? LogContext.PushProperty(RequestPayloadItemKey, capturedRequestPayload)
-                : null)
-            using (!string.IsNullOrWhiteSpace(capturedResponsePayload)
-                ? LogContext.PushProperty(ResponsePayloadItemKey, capturedResponsePayload)
-                : null)
+            finally
             {
-                var errorCode = context.Items.TryGetValue("ErrorCode", out var codeObj) ? codeObj?.ToString() : null;
-                if (!IsObservabilityProbePath(path))
-                {
-                    SystemMetricsRegistry.RecordHttpRequest(method, path, statusCode, elapsedMs, tenantId, propertyId, errorCode);
-                }
+                sw.Stop();
 
-                var exceptionAlreadyLogged = context.Items.TryGetValue(ExceptionHandlingMiddleware.ExceptionLoggedItemKey, out var loggedObj)
-                    && loggedObj is true;
-                var structuredLoggingEnabled = observabilityControl?.IsStructuredRequestLoggingEnabled ?? true;
+                var tenantId = tenantService.TenantId;
+                var propertyId = propertyService.PropertyId;
+                var isTenantWide = propertyService.IsTenantWide;
+                var statusCode = unhandledException != null && context.Response.StatusCode < 400
+                    ? StatusCodes.Status500InternalServerError
+                    : context.Response.StatusCode;
+                var elapsedMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
 
-                if (structuredLoggingEnabled && statusCode >= 500 && !exceptionAlreadyLogged)
+                using (LogContext.PushProperty("TenantId", tenantId?.ToString() ?? "anonymous"))
+                using (LogContext.PushProperty("PropertyId", propertyId?.ToString() ?? (isTenantWide ? "tenant-wide" : "unscoped")))
+                using (LogContext.PushProperty("UserId", userContext.IsAuthenticated && userContext.UserId != Guid.Empty ? userContext.UserId.ToString() : "anonymous"))
+                using (LogContext.PushProperty("StatusCode", statusCode))
+                using (LogContext.PushProperty("ElapsedMs", elapsedMs))
+                using (!string.IsNullOrWhiteSpace(capturedRequestPayload)
+                    ? LogContext.PushProperty(RequestPayloadItemKey, capturedRequestPayload)
+                    : null)
+                using (!string.IsNullOrWhiteSpace(capturedResponsePayload)
+                    ? LogContext.PushProperty(ResponsePayloadItemKey, capturedResponsePayload)
+                    : null)
                 {
-                    _logger.LogError(
-                        "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs}ms [CorrelationId={CorrelationId}, TenantId={TenantId}, PropertyId={PropertyId}]",
-                        method, path, statusCode, elapsedMs, correlationId, tenantId, propertyId);
-                }
-                else if (structuredLoggingEnabled && statusCode is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
-                {
-                    _logger.LogWarning(
-                        "Security/Isolation Gate: HTTP {Method} {Path} blocked with {StatusCode} ({ErrorCode}) in {ElapsedMs}ms [CorrelationId={CorrelationId}, TenantId={TenantId}, PropertyId={PropertyId}]",
-                        method, path, statusCode, errorCode ?? "AUTH_DENIED", elapsedMs, correlationId, tenantId, propertyId);
-                }
-                else if (capturePayload &&
-                         (!string.IsNullOrWhiteSpace(capturedRequestPayload) || !string.IsNullOrWhiteSpace(capturedResponsePayload)))
-                {
-                    _logger.LogInformation(
-                        "HTTP Payload {Method} {Path} responded {StatusCode} in {ElapsedMs}ms [CorrelationId={CorrelationId}]",
-                        method, path, statusCode, elapsedMs, correlationId);
+                    var errorCode = context.Items.TryGetValue("ErrorCode", out var codeObj) ? codeObj?.ToString() : null;
+                    if (!IsObservabilityProbePath(path))
+                    {
+                        SystemMetricsRegistry.RecordHttpRequest(method, path, statusCode, elapsedMs, tenantId, propertyId, errorCode);
+
+                        if (telemetryStore != null &&
+                            (statusCode >= 400 || unhandledException != null || elapsedMs >= 500d))
+                        {
+                            telemetryStore.RecordHttpEvent(
+                                DateTime.UtcNow,
+                                correlationId,
+                                method,
+                                path,
+                                statusCode,
+                                elapsedMs,
+                                errorCode,
+                                unhandledException?.GetType().Name,
+                                unhandledException?.Message);
+                        }
+                    }
+
+                    var exceptionAlreadyLogged = context.Items.TryGetValue(ExceptionHandlingMiddleware.ExceptionLoggedItemKey, out var loggedObj)
+                        && loggedObj is true;
+                    var structuredLoggingEnabled = observabilityControl?.IsStructuredRequestLoggingEnabled ?? true;
+
+                    if (structuredLoggingEnabled && statusCode >= 500 && !exceptionAlreadyLogged)
+                    {
+                        _logger.LogError(
+                            "HTTP {Method} {Path} responded {StatusCode} in {ElapsedMs}ms [CorrelationId={CorrelationId}, TenantId={TenantId}, PropertyId={PropertyId}]",
+                            method, path, statusCode, elapsedMs, correlationId, tenantId, propertyId);
+                    }
+                    else if (structuredLoggingEnabled && statusCode is StatusCodes.Status401Unauthorized or StatusCodes.Status403Forbidden)
+                    {
+                        _logger.LogWarning(
+                            "Security/Isolation Gate: HTTP {Method} {Path} blocked with {StatusCode} ({ErrorCode}) in {ElapsedMs}ms [CorrelationId={CorrelationId}, TenantId={TenantId}, PropertyId={PropertyId}]",
+                            method, path, statusCode, errorCode ?? "AUTH_DENIED", elapsedMs, correlationId, tenantId, propertyId);
+                    }
+                    else if (capturePayload &&
+                             (!string.IsNullOrWhiteSpace(capturedRequestPayload) || !string.IsNullOrWhiteSpace(capturedResponsePayload)))
+                    {
+                        _logger.LogInformation(
+                            "HTTP Payload {Method} {Path} responded {StatusCode} in {ElapsedMs}ms [CorrelationId={CorrelationId}]",
+                            method, path, statusCode, elapsedMs, correlationId);
+                    }
                 }
             }
         }
