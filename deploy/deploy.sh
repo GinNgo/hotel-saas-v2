@@ -49,6 +49,14 @@ read_env_value() {
   printf '%s' "${val}"
 }
 
+inspect_container_field() {
+  local container="$1"
+  local format="$2"
+  if docker container inspect "${container}" >/dev/null 2>&1; then
+    (docker inspect --format="${format}" "${container}" 2>/dev/null || true) | tr -d '\r\n'
+  fi
+}
+
 sync_metrics_key_file() {
   local key_file="$1"
   local key_value="$2"
@@ -155,13 +163,16 @@ if [ "${ROLLBACK_MODE}" -eq 1 ]; then
   exit 0
 fi
 
-PREV_BACKEND_IMG=$(docker inspect --format='{{.Image}}' hotelsaas-backend-api 2>/dev/null || true)
-PREV_FRONTEND_IMG=$(docker inspect --format='{{.Image}}' hotelsaas-frontend-spa 2>/dev/null || docker inspect --format='{{.Image}}' hotelsaas-frontend-app 2>/dev/null || true)
-PREV_BACKEND_REF=$(docker inspect --format='{{.Config.Image}}' hotelsaas-backend-api 2>/dev/null || true)
-if { [ -z "${PREV_BACKEND_REF}" ] || [ "${PREV_BACKEND_REF}" = "<no value>" ]; } && [ -n "${PREV_BACKEND_IMG}" ]; then
-  PREV_BACKEND_REF=$(docker inspect --format='{{index .RepoTags 0}}' "${PREV_BACKEND_IMG}" 2>/dev/null || true)
+PREV_BACKEND_IMG="$(inspect_container_field hotelsaas-backend-api '{{.Image}}')"
+PREV_FRONTEND_IMG="$(inspect_container_field hotelsaas-frontend-app '{{.Image}}')"
+if [ -z "${PREV_FRONTEND_IMG}" ]; then
+  PREV_FRONTEND_IMG="$(inspect_container_field hotelsaas-frontend-spa '{{.Image}}')"
 fi
-PREV_IMAGE_TAG="${PREV_BACKEND_REF##*:}"
+PREV_BACKEND_REF="$(inspect_container_field hotelsaas-backend-api '{{.Config.Image}}')"
+if { [ -z "${PREV_BACKEND_REF}" ] || [ "${PREV_BACKEND_REF}" = "<no value>" ]; } && [ -n "${PREV_BACKEND_IMG}" ]; then
+  PREV_BACKEND_REF="$( (docker inspect --format='{{index .RepoTags 0}}' "${PREV_BACKEND_IMG}" 2>/dev/null || true) | tr -d '\r\n' )"
+fi
+PREV_IMAGE_TAG="$(printf '%s' "${PREV_BACKEND_REF##*:}" | tr -d '\r\n')"
 if [ -z "${PREV_IMAGE_TAG}" ] || [ "${PREV_IMAGE_TAG}" = "${PREV_BACKEND_REF}" ] || [ "${PREV_IMAGE_TAG}" = "<no value>" ]; then
   PREV_IMAGE_TAG="latest"
 fi
