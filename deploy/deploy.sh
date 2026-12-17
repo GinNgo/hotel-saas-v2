@@ -218,6 +218,10 @@ if ! verify_health_probes; then
   docker logs --tail 80 hotelsaas-backend-api || true
   if [ -n "${PREV_BACKEND_IMG}" ] || [ -n "${PREV_FRONTEND_IMG}" ]; then
     echo "⚠️ Triggering automatic rollback to previous container images..." >&2
+    if [ -n "${PREV_IMAGE_TAG:-}" ]; then
+      IMAGE_TAG="${PREV_IMAGE_TAG}"
+      export IMAGE_TAG
+    fi
     restore_previous_images "${PREV_BACKEND_IMG}" "${PREV_FRONTEND_IMG}" || true
   fi
   echo "--- Container inventory AFTER failed deploy / rollback ---"

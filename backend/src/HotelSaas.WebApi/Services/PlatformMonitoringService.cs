@@ -323,8 +323,21 @@ public sealed class PlatformMonitoringService : IPlatformMonitoringService
             var fileExistsAndNonEmpty = false;
             if (!string.IsNullOrWhiteSpace(candidatePath) && File.Exists(candidatePath))
             {
-                var fileInfo = new FileInfo(candidatePath);
-                fileExistsAndNonEmpty = fileInfo.Length > 0;
+                try
+                {
+                    using var fs = new FileStream(candidatePath, FileMode.Open, FileAccess.Read, FileShare.Read);
+                    fileExistsAndNonEmpty = fs.Length > 0;
+                }
+                catch (UnauthorizedAccessException)
+                {
+                    sw.Stop();
+                    return new PlatformServiceHealthDto(
+                        "firebase",
+                        "Firebase Admin",
+                        "degraded",
+                        sw.ElapsedMilliseconds,
+                        "Tệp FIREBASE_CONFIG_PATH không có quyền đọc bởi tiến trình API; đang dự phòng Google JWKS");
+                }
             }
 
             sw.Stop();
@@ -644,14 +657,22 @@ public sealed class PlatformMonitoringService : IPlatformMonitoringService
                 .AsNoTracking()
                 .OrderByDescending(a => a.CreatedAtUtc)
                 .Take(15)
+                .Select(a => new
+                {
+                    a.Id,
+                    a.Action,
+                    a.EntityName,
+                    a.CreatedAtUtc
+                })
+                .ToListAsync(cancellationToken);
+
+            return logs
                 .Select(a => new PlatformSecurityAuditItemDto(
                     a.Id,
                     a.Action,
                     a.EntityName,
                     DateTime.SpecifyKind(a.CreatedAtUtc, DateTimeKind.Utc)))
-                .ToListAsync(cancellationToken);
-
-            return logs;
+                .ToList();
         }
         catch (NotImplementedException)
         {

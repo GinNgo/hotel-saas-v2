@@ -184,9 +184,20 @@ public sealed class PlatformTelemetryStore : IPlatformTelemetryStore
 
         var safeMessage = CapLength(ScrubSensitiveText(request.Message?.Trim()), 500);
 
-        var timestamp = request.ClientTimestampUtc.HasValue
-            ? DateTime.SpecifyKind(request.ClientTimestampUtc.Value, DateTimeKind.Utc)
-            : DateTime.UtcNow;
+        var nowUtc = DateTime.UtcNow;
+        var timestamp = nowUtc;
+        if (request.ClientTimestampUtc.HasValue)
+        {
+            var rawTs = request.ClientTimestampUtc.Value;
+            var normalizedTs = rawTs.Kind == DateTimeKind.Local
+                ? rawTs.ToUniversalTime()
+                : DateTime.SpecifyKind(rawTs, DateTimeKind.Utc);
+
+            if (Math.Abs((normalizedTs - nowUtc).TotalMinutes) <= 5.0)
+            {
+                timestamp = normalizedTs;
+            }
+        }
 
         var level = request.HttpStatus is 0 or >= 500 ||
                     string.Equals(safeErrorCode, "CLIENT_RUNTIME_ERROR", StringComparison.OrdinalIgnoreCase)

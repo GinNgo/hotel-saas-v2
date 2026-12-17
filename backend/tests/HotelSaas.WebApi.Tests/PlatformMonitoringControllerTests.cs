@@ -881,4 +881,32 @@ public sealed class PlatformMonitoringControllerTests
         Assert.Equal("ERR_PROPERTY_FORBIDDEN", evt.ErrorCode);
         Assert.Equal(403, evt.StatusCode);
     }
+
+    [Fact]
+    public void RecordClientError_ClampsSpoofedTimestamps_AndConvertsLocalTimeToUtc()
+    {
+        var store = new PlatformTelemetryStore();
+        var nowUtc = DateTime.UtcNow;
+
+        // 1. Far-future spoofed timestamp -> clamped back to server UtcNow
+        store.RecordClientError(new ReportClientErrorRequest(
+            CorrelationId: "cli-spoof-2099",
+            Message: "Spoofed future timestamp",
+            ClientTimestampUtc: new DateTime(2099, 1, 1, 0, 0, 0, DateTimeKind.Utc)));
+
+        var spoofedEvt = Assert.Single(store.GetRecentEvents(60, "cli-spoof-2099"));
+        Assert.InRange(spoofedEvt.TimestampUtc, nowUtc.AddSeconds(-10), DateTime.UtcNow.AddSeconds(10));
+
+        // 2. Local timestamp within 5 minutes -> properly converted to UTC (not SpecifyKind shift)
+        var localRecent = DateTime.Now.AddMinutes(-1);
+        var expectedUtc = localRecent.ToUniversalTime();
+        store.RecordClientError(new ReportClientErrorRequest(
+            CorrelationId: "cli-local-tz",
+            Message: "Local TZ error",
+            ClientTimestampUtc: localRecent));
+
+        var localEvt = Assert.Single(store.GetRecentEvents(60, "cli-local-tz"));
+        Assert.Equal(DateTimeKind.Utc, localEvt.TimestampUtc.Kind);
+        Assert.True(Math.Abs((localEvt.TimestampUtc - expectedUtc).TotalSeconds) < 1.0);
+    }
 }
