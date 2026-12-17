@@ -1747,6 +1747,69 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         el = fixture.nativeElement as HTMLElement;
         expect(el.querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
       });
+
+      it('should hide + Phụ thu / Minibar button for string-serialized "CheckedOut" / "Cancelled" status and show it for "CheckedIn", while resetting inline form on reservation switch', () => {
+        const stringCheckedOutFolio: FolioDto = {
+          ...sampleFolio,
+          status: 'CheckedOut' as unknown as number,
+          statusName: 'Đã trả phòng'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCheckedOutFolio));
+
+        fixture = TestBed.createComponent(PaymentsPage);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+
+        const stringCancelledFolio: FolioDto = {
+          ...sampleFolio,
+          status: 'Cancelled' as unknown as number,
+          statusName: 'Đã hủy'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCancelledFolio));
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+
+        const stringCheckedInFolio: FolioDto = {
+          ...sampleFolio,
+          reservationId: 'res-002-dddd',
+          confirmationCode: 'CONF-22222',
+          status: 'CheckedIn' as unknown as number,
+          statusName: 'Đang lưu trú'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCheckedInFolio));
+
+        component.loadFolio('res-002-dddd');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(true);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).not.toBeNull();
+
+        // Open form & populate draft on res-002-dddd, then switch to res-003-eeee
+        component.toggleAddFolioItemForm();
+        component.folioItemDescription = 'Draft item';
+        expect(component.showAddFolioItemForm()).toBe(true);
+
+        const nextFolio: FolioDto = {
+          ...sampleFolio,
+          reservationId: 'res-003-eeee',
+          confirmationCode: 'CONF-33333',
+          status: 'Confirmed' as unknown as number
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(nextFolio));
+
+        component.loadFolio('res-003-eeee');
+        fixture.detectChanges();
+
+        expect(component.showAddFolioItemForm()).toBe(false);
+        expect(component.folioItemDescription).toBe('');
+      });
     });
   });
 });

@@ -786,7 +786,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                     <span class="text-xs text-slate-500 font-medium">
                       Phòng: <strong class="text-slate-800">{{ f.roomNumber || 'Chưa gán' }}</strong> ({{ f.roomTypeName || 'Tiêu chuẩn' }})
                     </span>
-                    @if (f.status !== ReservationStatus.Cancelled && f.status !== ReservationStatus.CheckedOut) {
+                    @if (canAddFolioItem(f)) {
                       <button
                         type="button"
                         data-testid="toggle-add-folio-item-btn"
@@ -813,7 +813,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 </div>
 
                 <!-- Inline Add Folio Item Form (Minibar / Services / Surcharges) -->
-                @if (showAddFolioItemForm() && f.status !== ReservationStatus.Cancelled && f.status !== ReservationStatus.CheckedOut) {
+                @if (showAddFolioItemForm() && canAddFolioItem(f)) {
                   <form
                     data-testid="add-folio-item-form"
                     (ngSubmit)="submitAddFolioItem(f.reservationId)"
@@ -2754,6 +2754,16 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   private fetchFolioById(resId: string, propId: string): void {
+    if (this.folio()?.reservationId !== resId) {
+      if (this.addFolioItemSub && !this.addFolioItemSub.closed) {
+        this.addFolioItemSub.unsubscribe();
+        this.addFolioItemSub = undefined;
+      }
+      this.isAddingFolioItem.set(false);
+      this.showAddFolioItemForm.set(false);
+      this.resetAddFolioItemForm();
+    }
+
     if (this.folioSub && !this.folioSub.closed) {
       this.folioSub.unsubscribe();
     }
@@ -3133,6 +3143,21 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.receiptVoucher.set(null);
   }
 
+  canAddFolioItem(folio: FolioDto | null): boolean {
+    if (!folio) return false;
+    const raw = folio.status as ReservationStatus | string | number;
+    if (typeof raw === 'string') {
+      const normalized = raw.trim().toLowerCase();
+      return (
+        normalized !== 'cancelled' &&
+        normalized !== 'checkedout' &&
+        normalized !== String(ReservationStatus.Cancelled) &&
+        normalized !== String(ReservationStatus.CheckedOut)
+      );
+    }
+    return raw !== ReservationStatus.Cancelled && raw !== ReservationStatus.CheckedOut;
+  }
+
   toggleAddFolioItemForm(): void {
     const nextOpen = !this.showAddFolioItemForm();
     this.showAddFolioItemForm.set(nextOpen);
@@ -3175,7 +3200,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     if (!propId) return;
 
     const activeFolio = this.folio();
-    if (activeFolio && (activeFolio.status === ReservationStatus.Cancelled || activeFolio.status === ReservationStatus.CheckedOut)) {
+    if (activeFolio && !this.canAddFolioItem(activeFolio)) {
       this.folioItemError.set('Không thể thêm phụ thu hoặc dịch vụ cho đơn đã hủy hoặc đã trả phòng.');
       return;
     }
@@ -3229,9 +3254,18 @@ export class PaymentsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updatedFolio) => {
+          if (this.activePropertyId() !== propId || this.isAccessDenied()) {
+            this.isAddingFolioItem.set(false);
+            return;
+          }
           this.isAddingFolioItem.set(false);
-          this.folio.set(updatedFolio);
-          this.paymentAmount = updatedFolio.remainingBalance > 0 ? updatedFolio.remainingBalance : 0;
+          if (this.folio()?.reservationId === reservationId) {
+            this.folio.set(updatedFolio);
+            this.paymentAmount = updatedFolio.remainingBalance > 0 ? updatedFolio.remainingBalance : 0;
+            if (this.paymentMethod() === PaymentMethod.BankTransfer) {
+              this.loadCashierVietQr();
+            }
+          }
           this.showAddFolioItemForm.set(false);
           this.resetAddFolioItemForm();
 
@@ -3244,6 +3278,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
           this.cdr?.markForCheck();
         },
         error: (err: HttpErrorResponse) => {
+          if (this.activePropertyId() !== propId || this.isAccessDenied()) {
+            this.isAddingFolioItem.set(false);
+            return;
+          }
           this.isAddingFolioItem.set(false);
           this.folioItemError.set(err?.error?.message || 'Không thể thêm khoản phụ thu hoặc dịch vụ vào Folio.');
           this.cdr?.markForCheck();
