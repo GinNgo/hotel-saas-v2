@@ -14,9 +14,11 @@
 **Tài liệu tham chiếu:**
 - [Cam kết sản phẩm và bộ 19 metric đánh giá Đề tài 578](../reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md)
 - [Báo cáo tiến độ Tuần 10](../reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md)
-- [Báo cáo độ bao phủ Backend M18](../reports/COVERAGE-M18-BACKEND-WEEK10.md)
-- [Biên bản Playwright Staging 17/17 & Kiểm chứng kỹ thuật 29/29 ca](../reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md)
+- [Báo cáo độ bao phủ Backend M18](../reports/COVERAGE-M18-BACKEND-WEEK10.md) · [Báo cáo độ bao phủ Frontend M18 (Vitest V8)](../reports/COVERAGE-M18-FRONTEND-WEEK11.md)
+- [Biên bản Playwright Staging 17/17 Tuần 10](../reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md) · [Biên bản Playwright Staging 19/19 & Giám sát 4 tầng Tuần 11](../reports/uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md)
 - [Báo cáo benchmark SignalR 50/100 VUs & Public Search cuối kỳ](../reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md)
+- [Biên bản OWASP ZAP Baseline M15](../reports/security/OWASP-ZAP-WEEK11.md) · [Biên bản DR & Rollback M12](../reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md) · [Tái kiểm định WCAG 2.1 AA M08](../reports/a11y/WCAG-21-AA-RETEST-WEEK11.md)
+- [Đối chiếu SQL tồn phòng & đệm 30 phút M03](../reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md) · [Kiểm chứng AI Grounding & Fallback M16](../reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md)
 - [Bộ giao việc và prompt thực hiện Tuần 11](GIAO-VIEC-VA-PROMPT-TUAN-11.txt)
 
 Trong Tuần 11 (`17/12 - 25/12/2026`), nhóm chuyển sang chặng hoàn tất thực nghiệm người dùng thật, bổ sung bảng điều khiển giám sát vận hành tiếng Việt 4 tầng `/platform-monitoring`, đóng hai biên bản kiểm định bảo mật/vận hành cuối kỳ (`OWASP ZAP Baseline` và diễn tập `--rollback` + `pg_dump`/`pg_restore`), đồng thời hoàn chỉnh quyển Báo cáo Hội đồng 9 chương đạt tỷ lệ trùng lặp `<= 20%`.
@@ -49,17 +51,34 @@ Trước khi bắt đầu bất kỳ công việc nào của Tuần 11, mỗi th
 | 2 | Nguyễn Khôi Nguyên | `24TX810011` | `khoinguyen1310` | `feature/nguyen-week11-sus-a11y-retest-thesis` | Giao diện Frontend `/platform-monitoring` (Signals + `OnPush` + WCAG AA), xuất `Vitest Coverage` Frontend (`M18`), tái kiểm tra `axe-core` WCAG 2.1 AA (`M08`) trên `6` tuyến cũ + `/platform-monitoring`, thu `>= 5` phiếu `SUS` (B2C/Quản lý) & phối hợp đo `KPI-01`. |
 | 3 | Trần Trọng Tân | `24TX810025` | `trantrongtan096` | `feature/tan-week11-human-uat-kpi-sus-thesis` | Tầng 1 `ClientErrorTelemetryHandler` (`X-Correlation-Id`) + test RBAC `403` & Playwright E2E cho `/platform-monitoring` (`M19`), đối chiếu SQL tồn phòng & đệm 30 phút (`M03 >= 99%`) trên DB Staging, tổ chức UAT người thật `29` ca 3 vai trò, bấm giờ `KPI-01 >= 10` lượt & `KPI-02`, thu `>= 5` phiếu `SUS` Vận hành (tổng nhóm `>= 10`). |
 
+### 1.3. Cập nhật tiến độ triển khai & kiểm chứng tự động Tuần 11 (`17/12/2026` — mốc `sha-2db3912d01c5`)
+
+Tính đến cuối ngày `17/12/2026`, toàn bộ gói phát triển kỹ thuật **Wave 1** (`/platform-monitoring` 4 tầng + Vitest V8 Coverage + hotfix rollback) và đợt kiểm định thực nghiệm tự động **Wave 3** trên VPS Staging (`https://luxustay.duckdns.org`, `origin/main @ 2db3912d01c5`) đã hoàn tất và có biên bản xác minh độc lập; riêng nhóm **nghiệm thu người dùng thật (`UAT/KPI/SUS`)** và **hoàn thiện/kiểm tra đạo văn Báo cáo Hội đồng** được tách bạch rõ ở trạng thái chờ/đang thực hiện:
+
+| Hạng mục Tuần 11 | Mốc PR / Commit / CI-CD | Kết quả xác minh thực tế (`17/12/2026`) |
+| :--- | :--- | :--- |
+| **Wave 1 — Giám sát 4 tầng `/platform-monitoring` & Coverage FE** | [PR #77](https://github.com/GinNgo/hotel-saas-v2/pull/77) (`e9b2738` BE + rollback hardening) · [PR #79](https://github.com/GinNgo/hotel-saas-v2/pull/79) (`98d960c` FE UI + Vitest V8) · [PR #78](https://github.com/GinNgo/hotel-saas-v2/pull/78) (`2bd1703` Tier-1 Telemetry + E2E) · Release [PR #80](https://github.com/GinNgo/hotel-saas-v2/pull/80) (`main @ 03d08096ea51`, [CD Run 50044577895](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50044577895)) | Đã triển khai `/platform-monitoring` đầy đủ 4 tầng; Frontend đạt `1.224 / 1.224` Vitest PASS (sau PR `#78`), V8 Line Coverage `68,66%` toàn FE (`3/4` nhóm cốt lõi `>= 70%`, xem [COVERAGE-M18-FRONTEND-WEEK11.md](../reports/COVERAGE-M18-FRONTEND-WEEK11.md)) |
+| **Hotfix Rollback Snapshot trước diễn tập DR** | [PR #81](https://github.com/GinNgo/hotel-saas-v2/pull/81) (`9a76bf8` -> `develop @ 3db1703`, [CI Run 50048113760](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50048113760) `4/4` PASS) · Release [PR #82](https://github.com/GinNgo/hotel-saas-v2/pull/82) (`main @ 2db3912d01c5`, [CI Run 50051330306](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50051330306), [CD Run 50051330293](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50051330293)) | Khắc phục lỗi xuống dòng trong `/opt/hotel-saas/.rollback_state` (`inspect_container_field()` ưu tiên `hotelsaas-frontend-app`, đúng `3` dòng sạch, `source` PASS) |
+| **Wave 3 — `OWASP ZAP Baseline` (`M15`)** | `sha-2db3912d01c5` · [OWASP-ZAP-WEEK11.md](../reports/security/OWASP-ZAP-WEEK11.md) | `15` URL, `PASS: 61`, `FAIL-NEW: 0`, `WARN-NEW: 7` (`0` High, `2` Medium `CSP`/`SRI`, `5` Low, `3` Info); Gitleaks `0` secret; `/metrics` & `/swagger` HTTP `403` |
+| **Wave 3 — Diễn tập DR & Rollback (`M12`)** | `sha-2db3912d01c5` <-> `sha-03d08096ea51` · [DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md](../reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md) | `pg_dump -Fc` `0,356s` (`295.282` bytes), `pg_restore` cô lập `1,132s` (`exit 0`), **`8/8` bảng khớp `100%`** (`710/710` dòng); `--rollback` **`9,923s`**, khôi phục tiến **`8,661s`**, dọn sạch `LEFT_CONTAINER=0` |
+| **Wave 3 — Tái kiểm định `axe-core` WCAG 2.1 AA (`M08`)** | `sha-2db3912d01c5` · [WCAG-21-AA-RETEST-WEEK11.md](../reports/a11y/WCAG-21-AA-RETEST-WEEK11.md) | **`6/6` tuyến gốc Tuần 10 đạt `0` vi phạm tự động** (`5/5` `<title>` riêng, `8/8` Tab focus, `0 px` tràn `375×812`); tuyến mới `/platform-monitoring` ghi nhận minh bạch `1` lỗi `serious` (`label-content-name-mismatch` ở `admin-layout.ts:472`) đưa vào backlog 1 dòng |
+| **Wave 3 — Đối chiếu SQL Tồn phòng & Đệm 30p (`M03`)** | `hotel_saas_staging` (`sha-2db3912d01c5`) · [M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md](../reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md) | **`0` double-booking (`100% >= 99%`)**, `47/47` cơ sở `BufferMinutes = 30`, ghi nhận minh bạch `14/14` giữ chỗ quá hạn còn ở `Status = 1` và `5` tenant `K6 * Chain` đang công bố |
+| **Wave 3 — Kiểm chứng AI Grounding (`M16`)** | `sha-2db3912d01c5` · [M16-AI-GROUNDING-VERIFICATION-WEEK11.md](../reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md) | **`8/8` HTTP `200`** (`7/8` `gemini-3.5-flash-lite` + `1/8` `rule-fallback`), `772,9–2.897,5 ms`, **`0` ảo giác (`100%` khớp DB)**; ghi nhận trung thực `aiSummary.calls24h = 0` với gọi B2C ẩn danh |
+| **Wave 3 — Playwright Staging `19/19` & RBAC/PII (`M19`)** | `sha-2db3912d01c5` · [PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md](../reports/uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md) | **`19/19` PASS (`102,79s`, `0` skipped, `0` failed, `0` flaky)** (`17/17` cũ + `2/2` `platform-monitoring.spec.ts`); RBAC `401/403/200` (`5/5` healthy, `lokiAvailable=true`); khử PII `w11-pii-25bc64469b` -> `[REDACTED]` (`LEAKED_PII=[]`) |
+| **UAT / KPI-01 / KPI-02 / SUS người dùng thật** | `GAP-W11-03` | **`WAITING FOR HUMAN PARTICIPANTS`** (`0` lượt người thật; phần kiểm toán SQL `M03` đã xong, phần trải nghiệm/bấm giờ/phiếu khảo sát con người chờ thực hiện trên Staging ổn định) |
+| **Báo cáo Hội đồng 9 chương & Đạo văn `<= 20%`** | `GAP-W11-05` | **Đang thực hiện theo Chặng 3 (`22/12 - 25/12/2026`)** — đồng bộ toàn bộ biên bản Wave 3 vừa khóa vào quyển báo cáo và nộp kiểm tra trùng lặp |
+
 ---
 
 ## 2. Danh mục mục tiêu và nhiệm vụ trọng tâm Tuần 11 (`17/12 - 25/12/2026`)
 
-| Mã nhiệm vụ | Ưu tiên | Nội dung cần hoàn thành | Chỉ tiêu liên kết | Người phụ trách |
-| :--- | :---: | :--- | :---: | :--- |
-| `GAP-W11-01` | **P0** | Xây dựng và triển khai bảng điều khiển truy vết 4 tầng tiếng Việt theo `CorrelationId` (`/platform-monitoring`) cho `SuperAdmin`: Backend tổng hợp Loki/Prometheus/Health & khử PII (An) + UI Angular Signals `OnPush` (Nguyên) + Tầng 1 `ClientErrorTelemetryHandler` & test `403`/E2E (Tân). | `OPS-01`, `M19` | An, Nguyên & Tân |
-| `GAP-W11-02` | **P0** | Thực hiện quét bảo mật động `OWASP ZAP Baseline` trên Staging, diễn tập khôi phục `pg_dump`/`pg_restore` (`8` bảng cốt lõi) kết hợp `deploy/deploy.sh --rollback` đo `RTO/RPO`, tách dữ liệu Demo `34` tỉnh khỏi tenant tải `k6`, và xuất `Vitest Coverage` Frontend (`@vitest/coverage-v8`). | `M15`, `M12`, `M18` | An & Nguyên |
-| `GAP-W11-03` | **P0** | Tổ chức phiên trải nghiệm với người tham gia thật để hoàn thành biên bản `29` ca UAT 3 vai trò, đo đồng hồ bấm giờ `KPI-01 >= 10` lượt (`<= 3 phút`), `KPI-02` (`<= 2 phút`), đối chiếu SQL `M03 >= 99%` và thu đủ `>= 10` phiếu khảo sát `SUS` hợp lệ. | `M01`, `M02`, `M03`, `M04`, `M05` | Tân & Nguyên (An hỗ trợ môi trường) |
-| `GAP-W11-04` | **P1** | Chạy tái kiểm định `axe-core` WCAG 2.1 AA sau bản vá [`4752e4b`](https://github.com/GinNgo/hotel-saas-v2/commit/4752e4bf7e8778a1e60ba26b29970d3621590501) trên 6 tuyến hiện hữu + `/platform-monitoring` và chạy hồi quy `17/17` + ca mới Playwright E2E sau tích hợp. | `M08 (NFR-06/07)`, `M19` | Nguyên & Tân |
-| `GAP-W11-05` | **P0** | Hoàn thiện quyển Báo cáo Hội đồng 9 chương theo Mẫu 5 Khoa CNTT, kiểm soát văn phong học thuật tự nhiên và nộp kiểm tra đạo văn đạt tỷ lệ trùng lặp `<= 20%` trong khung `17/12 - 25/12/2026`. | Quy định Khoa CNTT (`<= 20%`) | Cả nhóm (An chủ trì tích hợp) |
+| Mã nhiệm vụ | Ưu tiên | Nội dung cần hoàn thành | Chỉ tiêu liên kết | Người phụ trách | Trạng thái cập nhật (`17/12/2026`) |
+| :--- | :---: | :--- | :---: | :--- | :--- |
+| `GAP-W11-01` | **P0** | Xây dựng và triển khai bảng điều khiển truy vết 4 tầng tiếng Việt theo `CorrelationId` (`/platform-monitoring`) cho `SuperAdmin`: Backend tổng hợp Loki/Prometheus/Health & khử PII (An) + UI Angular Signals `OnPush` (Nguyên) + Tầng 1 `ClientErrorTelemetryHandler` & test `403`/E2E (Tân). | `OPS-01`, `M19` | An, Nguyên & Tân | **Đã hoàn thành & nghiệm thu kỹ thuật** ([PR #77](https://github.com/GinNgo/hotel-saas-v2/pull/77)–[#80](https://github.com/GinNgo/hotel-saas-v2/pull/80), `sha-2db3912d01c5`, `19/19` Playwright PASS, khử PII `LEAKED_PII=[]`) |
+| `GAP-W11-02` | **P0** | Thực hiện quét bảo mật động `OWASP ZAP Baseline` trên Staging, diễn tập khôi phục `pg_dump`/`pg_restore` (`8` bảng cốt lõi) kết hợp `deploy/deploy.sh --rollback` đo `RTO/RPO`, kiểm chứng `M16`, tách dữ liệu Demo `34` tỉnh khỏi tenant tải `k6`, và xuất `Vitest Coverage` Frontend (`@vitest/coverage-v8`). | `M15`, `M12`, `M16`, `M18` | An & Nguyên | **Hoàn tất 4/4 biên bản kiểm định** (`ZAP`, `DR/Rollback`, `M16`, `Coverage FE`); còn hạng mục vận hành ẩn `5` tenant `K6 * Chain` (đã kiểm kê chỉ đọc trong biên bản `M03`) trước buổi demo |
+| `GAP-W11-03` | **P0** | Tổ chức phiên trải nghiệm với người tham gia thật để hoàn thành biên bản `29` ca UAT 3 vai trò, đo đồng hồ bấm giờ `KPI-01 >= 10` lượt (`<= 3 phút`), `KPI-02` (`<= 2 phút`), đối chiếu SQL `M03 >= 99%` và thu đủ `>= 10` phiếu khảo sát `SUS` hợp lệ. | `M01`, `M02`, `M03`, `M04`, `M05` | Tân & Nguyên (An hỗ trợ môi trường) | **Hoàn tất SQL `M03` (`100%` sạch)** · **UAT / KPI-01 / KPI-02 / SUS: `WAITING FOR HUMAN PARTICIPANTS`** (`0` lượt người thật) |
+| `GAP-W11-04` | **P1** | Chạy tái kiểm định `axe-core` WCAG 2.1 AA sau bản vá [`4752e4b`](https://github.com/GinNgo/hotel-saas-v2/commit/4752e4bf7e8778a1e60ba26b29970d3621590501) trên 6 tuyến hiện hữu + `/platform-monitoring` và chạy hồi quy `17/17` + ca mới Playwright E2E sau tích hợp. | `M08 (NFR-06/07)`, `M19` | Nguyên & Tân | **Đã hoàn thành kiểm định** (`6/6` tuyến Tuần 10 đạt `0` vi phạm; `1` lỗi backlog 1 dòng ở `/platform-monitoring`; Playwright `19/19` PASS) |
+| `GAP-W11-05` | **P0** | Hoàn thiện quyển Báo cáo Hội đồng 9 chương theo Mẫu 5 Khoa CNTT, kiểm soát văn phong học thuật tự nhiên và nộp kiểm tra đạo văn đạt tỷ lệ trùng lặp `<= 20%` trong khung `17/12 - 25/12/2026`. | Quy định Khoa CNTT (`<= 20%`) | Cả nhóm (An chủ trì tích hợp) | **Đang thực hiện (Chặng 3: `22/12 - 25/12/2026`)** — chờ bổ sung số liệu UAT/KPI/SUS người thật để khóa báo cáo |
 
 ---
 
@@ -105,7 +124,7 @@ Xây dựng lớp Backend cho tuyến quản trị nền tảng `/platform-monit
    - Thực thi container chính thức `ghcr.io/zaproxy/zaproxy:stable` (`zap-baseline.py`) hướng vào `https://luxustay.duckdns.org` trong khung giờ thấp điểm.
    - Thống kê đầy đủ số lượng quy tắc `PASS`, `WARN-NEW` (`Informational / Low / Medium / High`) và `FAIL-NEW`.
    - Rà soát các header bảo mật tại `deploy/Caddyfile` và `frontend/nginx.conf` (`Strict-Transport-Security`, `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, cờ cookie `HttpOnly`/`Secure`/`SameSite`). Nếu phát hiện cảnh báo `Medium/High` có thể khắc phục an toàn, thực hiện bản vá và quét lại trước/sau; ghi nhận trung thực giới hạn của Baseline Scan thụ động.
-2. **Diễn tập khôi phục cơ sở dữ liệu và lùi phiên bản ứng dụng (`docs/reports/ops/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md`):**
+2. **Diễn tập khôi phục cơ sở dữ liệu và lùi phiên bản ứng dụng (`docs/reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md`):**
    - **Phần A - Sao lưu & Khôi phục PostgreSQL 17:** Chạy `pg_dump -Fc` xuất bản sao lưu nhị phân (lưu ngoài Git, kiểm tra quyền `0600`), dùng `pg_restore` nạp vào cơ sở dữ liệu kiểm thử độc lập `hotel_saas_dr_verify` (không chạm vào `hotel_saas_staging`), đối chiếu khớp `100%` số dòng trên **`8` bảng cốt lõi (`Tenants`, `Properties`, `Users`, `Rooms`, `Reservations`, `Payments`, `Invoices`, `AuditLogs`)** và đo thời gian khôi phục thực tế.
    - **Phần B - Diễn tập Rollback container trên VPS:** Thực thi **`deploy/deploy.sh --rollback`** lùi về thẻ ảnh liền trước rồi tiến lại thẻ ảnh hiện hành, ghi dấu mốc thời gian từng bước và xác nhận `/health` + `/health/ready` trả `HTTP 200` trong suốt quá trình để tính `RTO` (mục tiêu `<= 15 phút`) và `RPO` thực tế.
 
@@ -124,7 +143,8 @@ Xây dựng lớp Backend cho tuyến quản trị nền tảng `/platform-monit
   - `backend/tests/HotelSaas.WebApi.Tests/**` & `backend/tests/HotelSaas.Application.Tests/**` (chỉ các file test mới của `/platform-monitoring` & RBAC)
   - `deploy/**`, `.github/workflows/**`
   - `docs/reports/security/OWASP-ZAP-WEEK11.md`
-  - `docs/reports/ops/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md`
+  - `docs/reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md`
+  - `docs/reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md`
   - `docs/reports/BAO-CAO-TUAN-11-NGO-VO-TUAN-AN-24TX810001.md`
   - `docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md`
 - **`FORBIDDEN FILES`:**
@@ -177,7 +197,7 @@ Xây dựng lớp Backend cho tuyến quản trị nền tảng `/platform-monit
   - `docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md`
 - **`FORBIDDEN FILES`:**
   - `backend/**`, `frontend/src/app/core/handlers/**`, `frontend/src/app/core/interceptors/**`, `frontend/src/app/app.config.ts`, `frontend/e2e/**`, `deploy/**`, `.github/workflows/**`
-  - `docs/reports/security/**`, `docs/reports/ops/**`, `docs/reports/uat/**`
+  - `docs/reports/security/**`, `docs/reports/dr/**`, `docs/reports/uat/**`
   - Báo cáo cá nhân của An và Tân.
 
 ---
@@ -221,14 +241,15 @@ Xây dựng lớp Backend cho tuyến quản trị nền tảng `/platform-monit
   - `frontend/src/app/core/handlers/**`, `frontend/src/app/core/interceptors/**`, `frontend/src/app/app.config.ts` (chỉ cấu hình `ClientErrorTelemetryHandler` & `X-Correlation-Id`)
   - `frontend/e2e/**`
   - `docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md`
-  - `docs/reports/uat/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md`
+  - `docs/reports/uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md`
+  - `docs/reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md`
   - `docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md` & `docs/reports/uat/SUS-OPERATIONS-WEEK10.md` (chỉ cập nhật liên kết trỏ sang biên bản kết quả Tuần 11 nếu cần, bảo toàn lịch sử Tuần 10)
   - `docs/reports/evidence/week11/uat-*.png`, `docs/reports/evidence/week11/e2e-*.png`
   - `docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md`
 - **`FORBIDDEN FILES`:**
   - `backend/**`, `frontend/src/app/features/platform-monitoring/**`, `frontend/src/app/core/services/platform-monitoring*`, `frontend/src/app/app.routes.ts`, `frontend/src/app/layouts/admin-layout/**`, `frontend/src/app/core/i18n/**`
   - `deploy/**`, `.github/workflows/**`
-  - `docs/reports/security/**`, `docs/reports/ops/**`, `docs/reports/a11y/**`, `docs/reports/load-tests/**`
+  - `docs/reports/security/**`, `docs/reports/dr/**`, `docs/reports/a11y/**`, `docs/reports/load-tests/**`
   - Báo cáo cá nhân của An và Nguyên.
 
 ---
@@ -263,13 +284,17 @@ Xây dựng lớp Backend cho tuyến quản trị nền tảng `/platform-monit
 
 ## 9. Danh mục sản phẩm bàn giao cuối Tuần 11
 
-| STT | Sản phẩm / Biên bản bàn giao | Đường dẫn dự kiến trong kho mã nguồn | Người phụ trách |
-| :---: | :--- | :--- | :--- |
-| 1 | Bảng điều khiển giám sát vận hành tiếng Việt 4 tầng `/platform-monitoring` (BE + FE + Client Telemetry + Tests) | `backend/**`, `frontend/src/app/features/platform-monitoring/**` & `frontend/src/app/core/handlers/**` | An, Nguyên & Tân |
-| 2 | Biên bản quét bảo mật động `OWASP ZAP Baseline` trên Staging (`M15`) | `docs/reports/security/OWASP-ZAP-WEEK11.md` | An |
-| 3 | Biên bản diễn tập `pg_dump`/`pg_restore` (`8` bảng) & `deploy/deploy.sh --rollback` đo `RTO/RPO` (`M12`) | `docs/reports/ops/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md` | An |
-| 4 | Báo cáo `Vitest Coverage` Frontend (`M18`) & tái kiểm định WCAG 2.1 AA (`M08`) sau bản vá `4752e4b` | `docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md` & `docs/reports/a11y/WCAG-21-AA-RETEST-WEEK11.md` | Nguyên |
-| 5 | Biên bản UAT người dùng thật `29` ca, `KPI-01 >= 10` lượt / `KPI-02`, đối chiếu `M03 >= 99%` & `>= 10` phiếu `SUS` | `docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md` & `docs/reports/uat/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md` | Tân & Nguyên |
-| 6 | Báo cáo cá nhân Tuần 11 của ba thành viên | `docs/reports/BAO-CAO-TUAN-11-{NGO-VO-TUAN-AN-24TX810001,NGUYEN-KHOI-NGUYEN-24TX810011,TRAN-TRONG-TAN-24TX810025}.md` | Cả 3 thành viên |
-| 7 | Báo cáo tiến độ & Khai báo sử dụng AI Tuần 11 | `docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md` & `docs/reports/KHAI-BAO-AI-TUAN-11-DE-TAI-578.md` | Cả nhóm |
-| 8 | Báo cáo Tổng kết Đề tài 578 (Hội đồng 9 chương) đã kiểm tra đạo văn `<= 20%` | `docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md` *(kèm hồ sơ nộp kiểm tra trùng lặp)* | Cả nhóm (An chủ trì) |
+| STT | Sản phẩm / Biên bản bàn giao | Đường dẫn trong kho mã nguồn | Người phụ trách | Trạng thái (`17/12/2026`) |
+| :---: | :--- | :--- | :--- | :--- |
+| 1 | Bảng điều khiển giám sát vận hành tiếng Việt 4 tầng `/platform-monitoring` (BE + FE + Client Telemetry + Tests + Rollback Hotfix) | `backend/**`, `frontend/src/app/features/platform-monitoring/**`, `frontend/src/app/core/handlers/**`, `deploy/**` ([PR #77](https://github.com/GinNgo/hotel-saas-v2/pull/77)–[#82](https://github.com/GinNgo/hotel-saas-v2/pull/82)) | An, Nguyên & Tân | **Hoàn tất & Live Staging (`sha-2db3912d01c5`)** |
+| 2 | Báo cáo `Vitest Coverage` Frontend (`M18`) | [COVERAGE-M18-FRONTEND-WEEK11.md](../reports/COVERAGE-M18-FRONTEND-WEEK11.md) | Nguyên | **Hoàn tất ([PR #79](https://github.com/GinNgo/hotel-saas-v2/pull/79))** |
+| 3 | Biên bản quét bảo mật động `OWASP ZAP Baseline` trên Staging (`M15`) | [OWASP-ZAP-WEEK11.md](../reports/security/OWASP-ZAP-WEEK11.md) | An | **Hoàn tất (`0` High, `0` FAIL-NEW, Gitleaks `0`)** |
+| 4 | Biên bản diễn tập `pg_dump`/`pg_restore` (`8/8` bảng) & `deploy/deploy.sh --rollback` đo `RTO/RPO` (`M12`) | [DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md](../reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md) | An | **Hoàn tất (`8/8` khớp `100%`, rollback `9,923s`)** |
+| 5 | Biên bản tái kiểm định WCAG 2.1 AA (`M08`) sau bản vá `4752e4b` (`6` tuyến cũ + `/platform-monitoring`) | [WCAG-21-AA-RETEST-WEEK11.md](../reports/a11y/WCAG-21-AA-RETEST-WEEK11.md) | Nguyên | **Hoàn tất (`6/6` tuyến Tuần 10 `0` lỗi; `1` backlog ở `/platform-monitoring`)** |
+| 6 | Biên bản đối chiếu SQL tồn phòng & đệm 30 phút (`M03 >= 99%`) trên Staging | [M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md](../reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md) | Tân | **Hoàn tất (`0` double-booking, `47/47` `BufferMinutes=30`)** |
+| 7 | Biên bản kiểm chứng AI Grounding & `rule-fallback` (`M16`) | [M16-AI-GROUNDING-VERIFICATION-WEEK11.md](../reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md) | An | **Hoàn tất (`8/8` HTTP `200`, `0` ảo giác)** |
+| 8 | Biên bản tái kiểm thử Playwright Staging `19/19` & RBAC/PII `/platform-monitoring` (`M19`) | [PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md](../reports/uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md) | Tân | **Hoàn tất (`19/19` PASS `102,79s`, `LEAKED_PII=[]`)** |
+| 9 | Biên bản UAT người dùng thật `29` ca, bấm giờ `KPI-01 >= 10` lượt / `KPI-02` & tổng hợp `>= 10` phiếu `SUS` | `docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md` *(chưa phát hành)* | Tân & Nguyên | **`WAITING FOR HUMAN PARTICIPANTS` (`0` lượt người thật)** |
+| 10 | Báo cáo cá nhân Tuần 11 của ba thành viên | `docs/reports/BAO-CAO-TUAN-11-{NGO-VO-TUAN-AN-24TX810001,NGUYEN-KHOI-NGUYEN-24TX810011,TRAN-TRONG-TAN-24TX810025}.md` | Cả 3 thành viên | **Đang thực hiện (cuối Tuần 11)** |
+| 11 | Báo cáo tiến độ & Khai báo sử dụng AI Tuần 11 | `docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md` & `docs/reports/KHAI-BAO-AI-TUAN-11-DE-TAI-578.md` | Cả nhóm | **Đang thực hiện (cuối Tuần 11)** |
+| 12 | Báo cáo Tổng kết Đề tài 578 (Hội đồng 9 chương) đã kiểm tra đạo văn `<= 20%` | `docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md` *(kèm hồ sơ nộp kiểm tra trùng lặp)* | Cả nhóm (An chủ trì) | **Đang thực hiện (Chặng 3: `22/12 - 25/12/2026`)** |
