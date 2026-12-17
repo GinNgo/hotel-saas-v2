@@ -1,7 +1,7 @@
 # 🌐 API Design & Endpoint Catalog
 
-> **Tài liệu:** SDD-06 | **Phiên bản:** 2.2 (Week 10 Baseline Sync) | **Cập nhật:** 2026-12-16
-> **Git Baseline:** `origin/main @ d88ed2b` (`origin/develop @ 64213c3` — ASP.NET Core / .NET 10 WebApi)
+> **Tài liệu:** SDD-06 | **Phiên bản:** 2.3 (Week 10 Final Baseline Sync) | **Cập nhật:** 2026-12-17
+> **Git Baseline:** `origin/main @ 433d1ba` (`origin/develop @ 8544de46` — ASP.NET Core / .NET 10 WebApi)
 > **Trạng thái kiểm kê thực tế (`backend/src/HotelSaas.WebApi/Controllers/*.cs`):**
 > - **Đã triển khai đầy đủ (`[Implemented]`):** **34** file controller (**33** concrete API controllers + **1** abstract `BaseApiController.cs`), **215** HTTP action methods, **225** `[Http*]` route bindings (10 actions có alias route/HTTP verb), **4** minimal endpoints (`/health`, `/health/live`, `/health/ready`, `/metrics`), và **1** SignalR Hub (`/hubs/notifications`).
 > **Rubric mapping:** TC2.1 (thiết kế giải pháp)
@@ -10,7 +10,7 @@
 
 ## 1. API Convention
 
-| Quy tắc | Chi tiết thực tế (`origin/main @ d88ed2b`) |
+| Quy tắc | Chi tiết thực tế (`origin/main @ 433d1ba`) |
 |---|---|
 | Base URL | `/api/` *(lưu ý: bản nháp v1.0 từng ghi `/api/v1/`, mã nguồn thực tế map trực tiếp `/api/`)* |
 | URL format | `kebab-case` (ví dụ: `/api/room-types`, `/api/auth/switch-context`, `/api/audit-logs`) |
@@ -152,14 +152,14 @@
 | Method | Endpoint | Auth / Permission | Mô tả |
 |---|---|---|---|
 | POST | `/api/reservations` | `RESERVATIONS:Create` | Tạo đặt phòng nội bộ / walk-in |
-| GET | `/api/reservations` | `RESERVATIONS:Read` | Danh sách booking (lọc theo trạng thái, ngày, từ khóa) |
-| GET | `/api/reservations/{id:guid}` | `RESERVATIONS:Read` | Chi tiết booking |
+| GET | `/api/reservations` | `RESERVATIONS:Read` | Danh sách booking (lọc theo trạng thái, ngày, từ khóa; `ReservationDto` trả `HasSmartLock`, `SmartLockDeviceCode`, chỉ có `SmartLockPin` khi `CheckedIn`) |
+| GET | `/api/reservations/{id:guid}` | `RESERVATIONS:Read` | Chi tiết booking (kèm `HasSmartLock`, `SmartLockDeviceCode`) |
 | GET | `/api/reservations/availability` | `RESERVATIONS:Read` | Kiểm tra phòng trống theo khoảng thời gian |
-| POST | `/api/reservations/{id:guid}/check-in` | `CHECK_IN_OUT:Update` | Nhận phòng (`CheckedIn`) + kích hoạt PIN SmartLock |
-| POST | `/api/reservations/{id:guid}/check-out` | `CHECK_IN_OUT:Update` | Trả phòng (`CheckedOut`), tạo task buồng phòng, thu hồi PIN |
-| POST | `/api/reservations/{id:guid}/no-show` | `CHECK_IN_OUT:Update` | Đánh dấu khách không đến (`NoShow`) |
+| POST | `/api/reservations/{id:guid}/check-in` | `CHECK_IN_OUT:Update` | Nhận phòng (`CheckedIn`) + kích hoạt PIN SmartLock 6 số qua `ISmartLockLifecycleService.IssuePinOnCheckInAsync` (chỉ khi `HasSmartLock == true`) |
+| POST | `/api/reservations/{id:guid}/check-out` | `CHECK_IN_OUT:Update` | Trả phòng (`CheckedOut`), tạo task buồng phòng, thu hồi PIN qua `RevokeOrExpirePinAsync` |
+| POST | `/api/reservations/{id:guid}/no-show` | `CHECK_IN_OUT:Update` | Đánh dấu khách không đến (`NoShow`) và thu hồi PIN nếu có |
 | GET | `/api/reservations/{id:guid}/cancellation-preview` | `RESERVATIONS:Read` | Xem trước phí hủy & số tiền hoàn |
-| POST | `/api/reservations/{id:guid}/cancel` | `RESERVATIONS:Update` | Hủy booking theo chính sách |
+| POST | `/api/reservations/{id:guid}/cancel` | `RESERVATIONS:Update` | Hủy booking theo chính sách và thu hồi PIN qua `RevokeOrExpirePinAsync` |
 | GET | `/api/reservations/{id:guid}/folio` | `RESERVATIONS:Read` | Xem folio chi tiết chi phí & thanh toán |
 | POST | `/api/reservations/{id:guid}/confirm` | `RESERVATIONS:Update` + `PAYMENTS:Create` | Xác nhận booking & ghi nhận thanh toán |
 | POST | `/api/reservations/{id:guid}/folio/items` | `RESERVATIONS:Update` + `PAYMENTS:Create` | Thêm phụ phí folio (minibar, giặt ủi, ...) |
@@ -183,14 +183,14 @@
 | POST | `/api/payments/vnpay/create-url` *(alias `/api/public/payments/vnpay/create-url`)* | AllowAnonymous | Tạo URL thanh toán VNPay |
 | GET | `/api/payments/vnpay-ipn` *(alias `/api/public/payments/vnpay/ipn`)* | AllowAnonymous | Webhook IPN xác nhận VNPay |
 | GET | `/api/payments/vnpay-return` *(alias `/api/public/payments/vnpay/return`)* | AllowAnonymous | Return URL tương thích VNPay |
-| POST | `/api/payments/vietqr/generate` *(alias `/api/public/payments/vietqr/generate`)* | AllowAnonymous | Sinh ảnh / payload mã VietQR SePay (hỗ trợ `OverrideAmountVnd` ở Dev/Staging) |
+| POST | `/api/payments/vietqr/generate` *(alias `/api/public/payments/vietqr/generate`)* | AllowAnonymous | Sinh ảnh / payload mã VietQR SePay (`VietQrResult` gồm `Amount`, `TargetAmount`, `IsDemoOverride`, `Description` hỗ trợ cọc `30%` `DATCOC` hoặc toàn bộ `100%` `THANHTOAN`, `OverrideAmountVnd` ở Staging) |
 
 ### 3.9. Webhooks (SePay VietQR) — `WebhooksController` (`/api/webhooks`)
 
 | Method | Endpoint | Auth / Permission | Mô tả |
 |---|---|---|---|
-| POST | `/api/webhooks/sepay` | AllowAnonymous + `Apikey` / `HMAC-SHA256` | Nhận biến động số dư SePay (khóa toàn cục hoặc đối soát chi nhánh), trả `200 OK` sau xác thực, `401` nếu thiếu/sai khóa |
-| POST | `/api/webhooks/sepay/{propertyId:guid}` | AllowAnonymous + `Apikey` / `HMAC-SHA256` | Nhận webhook SePay gắn định danh chi nhánh (`PrintTemplateConfig.SepayApiKey`) |
+| POST | `/api/webhooks/sepay` | AllowAnonymous + `Apikey` / `HMAC-SHA256` | Nhận biến động số dư SePay (khóa toàn cục hoặc đối soát chi nhánh), quy đổi cọc `30%` (`DATCOC`/`DATPHONG`) hoặc `100%` (`THANHTOAN`/`PreferFullPayment`) khi bật `Payment:Sepay:OverrideAmountVnd` ở Staging (`[DEMO_OVERRIDE:{actual}->{credited}]` trên `TransactionRef`); Production ghi nhận `1:1`; trả `200 OK` sau xác thực, `401` nếu thiếu/sai khóa |
+| POST | `/api/webhooks/sepay/{propertyId:guid}` | AllowAnonymous + `Apikey` / `HMAC-SHA256` | Nhận webhook SePay gắn định danh chi nhánh (`PrintTemplateConfig.SepayApiKey`) với cùng cơ chế đối soát `30%` / `100%` |
 | POST | `/api/webhooks/sepay/simulate` | AllowAnonymous *(Dev only)* | Giả lập webhook SePay cho local dev; trả **`404 Not Found`** ở Staging/Production |
 
 ### 3.10. Invoices & Email PDF — `InvoicesController` (`/api/invoices`)
@@ -355,8 +355,8 @@
 | GET | `/api/public/properties/{slug}/availability` | AllowAnonymous | Tra cứu phòng trống & giá realtime |
 | GET | `/api/public/promotions` | AllowAnonymous | Khuyến mãi công khai đang hiệu lực |
 | POST | `/api/public/quotes/calculate` *(alias `/api/public/quotes`)* | AllowAnonymous | Tính báo giá B2C (TTL **5 phút**, cọc `30%`) |
-| POST | `/api/public/bookings/hold` | AllowAnonymous | Giữ phòng tạm thời (**TTL 15 phút**, cấp `lookupToken`; yêu cầu Firebase SMS OTP hoặc tài khoản đăng nhập đã xác thực SĐT) |
-| GET | `/api/public/bookings/{lookupToken}` | AllowAnonymous | Tra cứu trạng thái booking bằng `lookupToken` |
+| POST | `/api/public/bookings/hold` | AllowAnonymous | Giữ phòng tạm thời (**TTL 15 phút**, cấp `lookupToken`; nhận cờ `PreferFullPayment` cho cọc `30%` hoặc `100%`; yêu cầu Firebase SMS OTP hoặc tài khoản đăng nhập đã xác thực SĐT) |
+| GET | `/api/public/bookings/{lookupToken}` | AllowAnonymous | Tra cứu trạng thái booking bằng `lookupToken` (`GuestBookingDetailDto` trả `PreferFullPayment` và luôn khóa `SmartLockPin = null` — **B2C Zero-PIN**) |
 | POST | `/api/public/bookings/{lookupToken}/extend` | AllowAnonymous | Gia hạn thời gian giữ phòng |
 | POST | `/api/public/bookings/{lookupToken}/reschedule` | AllowAnonymous | Đổi lịch đặt phòng |
 | GET | `/api/public/bookings/{lookupToken}/cancel-preview` | AllowAnonymous | Xem trước hoàn tiền khi hủy |

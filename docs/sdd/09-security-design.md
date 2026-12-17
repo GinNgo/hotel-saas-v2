@@ -1,6 +1,6 @@
 # Thiết kế An toàn Bảo mật & Cô lập Dữ liệu (Security Design)
 
-> **Tài liệu:** `SDD-09` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ Gói A Auth, Zero-Trust `D24`, Firebase JWKS RS256, SePay Constant-time Auth và `origin/main @ d88ed2b`)  
+> **Tài liệu:** `SDD-09` | **Phiên bản:** `2.1` | **Cập nhật:** `17/12/2026` (Đồng bộ Gói A Auth, Zero-Trust `D24`, Firebase JWKS RS256, SePay Constant-time Auth, SmartLock B2C Zero-PIN & `origin/main @ 433d1ba`, `origin/develop @ 8544de46`)  
 > **Ánh xạ Rubric:** `TC2.1` (Yêu cầu phi chức năng về bảo mật), `TC2.4` (`0` lộ lọt secret trên Git) và `TC2.5` (Kiểm thử bảo mật tự động)
 
 ---
@@ -45,7 +45,7 @@ sequenceDiagram
 ## 2. Các Lớp Kiểm soát Bảo mật Thực tế Đang Vận hành
 
 ### 2.1. Bảo mật Mật khẩu, Định danh Xã hội & Firebase SMS OTP
-| Cơ chế bảo vệ | Hiện thực kỹ thuật trên `origin/main @ d88ed2b` |
+| Cơ chế bảo vệ | Hiện thực kỹ thuật trên `origin/main @ 433d1ba` |
 | :--- | :--- |
 | **Băm mật khẩu & Chống vét cạn** | `BCrypt` (cost factor `>= 10`); nhập sai `5` lần liên tiếp tăng `FailedLoginCount` và khóa tài khoản `15 phút` qua `LockoutEndUtc` (`BR-SEC03`). |
 | **Xác minh kép & Firebase RS256 JWKS (`a458469`)** | Nhân sự PMS bắt buộc xác thực cả Email và Số điện thoại; `FirebaseAuthService.cs` ưu tiên xác minh qua Firebase Admin SDK (file khóa mount chỉ đọc `:ro`) và tự động chuyển sang xác minh chữ ký số **RS256 qua bộ khóa công khai Google JWKS** (`issuer`, `audience`, `exp`, `phone_number`) khi chạy không có tệp khóa dịch vụ; ánh xạ rõ mã `503` nếu thiếu cấu hình. |
@@ -76,8 +76,9 @@ Lớp 5 (SignalR Isolation):      NotificationHub (/hubs/notifications) bắt bu
 - **Đóng cổng nội bộ tại biên (`deploy/Caddyfile`):** Mọi truy cập từ Internet vào `/metrics`, `/metrics/*` và `/swagger*` bị chặn trực tiếp tại Caddy 2 với mã **`HTTP 403 Forbidden`**. Ở mạng Docker nội bộ, endpoint `/metrics` còn yêu cầu lớp khóa thứ hai là header `X-Metrics-Key`.
 - **Giới hạn tần suất (`Rate Limiting`):** Áp dụng ngưỡng **`120 req/phút/IP`** cho nhóm API tìm kiếm công khai, trả mã `HTTP 429` chuẩn để bảo vệ PostgreSQL khỏi lưu lượng quét tự động.
 - **Container không chạy quyền `root`:** Container Backend `.NET 10` vận hành dưới tài khoản thường `USER app` (`UID 1654`), tệp khóa Firebase trên máy chủ đặt quyền `chmod 0400` và mount chỉ đọc (`:ro`).
-- **Che giấu thông tin nhạy cảm (`Masking`):**
+- **Che giấu thông tin nhạy cảm (`Masking`) & SmartLock B2C Zero-PIN (`PR #68-#69`):**
   * Số CCCD/Hộ chiếu khách hàng được che hiển thị dạng `********1234`.
+  * **Chính sách SmartLock B2C Zero-PIN & PMS CheckedIn-Only (`ISmartLockLifecycleService`):** Trang tra cứu công khai `/booking/status/:token` và `GetGuestBookingByTokenQuery` luôn trả `SmartLockPin = null` (`0` lần lộ mã cửa qua liên kết công khai). Hệ thống chỉ sinh mã PIN 6 số cho phòng có thiết bị ghép đôi (`HasSmartLock == true`) ngay tại bước Lễ tân xác nhận `CheckedIn` (`IssuePinOnCheckInAsync`), hiển thị tạm 15 giây tại `/reservations` để bàn giao trực tiếp và tự động thu hồi khi `CheckedOut` / `Cancelled` / `NoShow`.
   * Bảng nhật ký khóa phòng `SmartLockAccessLog` chỉ lưu trường **`MaskedPin` (`******`)**, đảm bảo `0` lần lộ mã PIN dạng rõ trên giao diện danh sách và tệp log.
   * Nhật ký cấu trúc đẩy về Grafana Loki không ghi mật khẩu thô, JWT, API Key hay `LookupToken` đầy đủ.
 
@@ -92,7 +93,7 @@ Lớp 5 (SignalR Isolation):      NotificationHub (/hubs/notifications) bắt bu
 | **A03** | Injection | Truy vấn tham số hóa hoàn toàn qua EF Core 10 kết hợp kiểm tra đầu vào bằng FluentValidation 12 | Đạt |
 | **A04** | Insecure Design | Thiết kế khóa giao dịch `pg_advisory_xact_lock`, xác thực OTP chống giữ phòng ảo, tách quyền duyệt hoàn tiền `D23` | Đạt |
 | **A05** | Security Misconfiguration | Chặn `/swagger*` và `/metrics` trả `403`, tắt seeding dev trên Cloud (`AllowStagingDevSeed=false`), bắt buộc mật khẩu Grafana qua biến môi trường | Đạt |
-| **A06** | Vulnerable Components | Cổng CI chạy `npm audit --audit-level=critical` (`0` Critical) và `dotnet list --vulnerable --include-transitive` (đã vá cảnh báo High `NU1903` tại `1c9364e`) | Đạt |
+| **A06** | Vulnerable Components | Cổng CI chạy `npm audit --audit-level=critical` (`0` lỗi npm sau bản vá `vite@8.3.8` tại `7940c80`) và `dotnet list --vulnerable --include-transitive` (`0` lỗ hổng NuGet sau vá `NU1903` tại `1c9364e`) | Đạt |
 | **A07** | Identification & Auth Failures | Khóa tạm 15 phút sau 5 lần đăng nhập sai, xoay vòng `RefreshToken`, kiểm tra `Tenant.IsActive` khi làm mới phiên | Đạt |
 | **A08** | Software & Data Integrity | Quét `gitleaks` fail-closed trên mọi PR (`0` secret), đóng gói Docker image gắn nhãn bất biến `sha-<12>` trên GHCR | Đạt |
 | **A09** | Security Logging & Monitoring | Bảng `AuditLogs` và `SupportAuditLogs` bất biến + cụm `Prometheus + Loki + Promtail + Grafana` có quy tắc cảnh báo | Đạt |
@@ -128,7 +129,7 @@ flowchart LR
 | Tên biến / Tệp bí mật | Nguồn cấp phát trên Staging / CI | Mục đích bảo vệ |
 | :--- | :--- | :--- |
 | `STAGING_DB_CONNECTION` | GitHub Secrets -> `/opt/hotel-saas/.env` | Chuỗi kết nối PostgreSQL 17 có xác thực |
-| `JWT_SECRET_KEY` | `/opt/hotel-saas/.env` (`vps-rolling-update.sh` kiểm tra chống khóa mẫu) | Khóa ký số JWT Access Token |
+| `JWT_SECRET_KEY` | `/opt/hotel-saas/.env` (script triển khai kiểm tra chống khóa mẫu) | Khóa ký số JWT Access Token |
 | `SEPAY_API_KEY` & `PrintTemplateConfig.SepayApiKey` | GitHub Secrets / Cấu hình bảo mật từng chi nhánh | Xác thực webhook biến động số dư VietQR từ SePay |
 | `/opt/hotel-saas/secrets/firebase-adminsdk.json` | Tệp khóa ngoài Git trên máy chủ (`chmod 0400`, mount `:ro`) | Khóa dịch vụ xác thực Firebase Admin SDK |
 | `GEMINI_API_KEY` | GitHub Secrets -> `/opt/hotel-saas/.env` | Khóa gọi mô hình `gemini-3.5-flash-lite` phía máy chủ |

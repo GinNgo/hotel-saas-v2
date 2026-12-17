@@ -9,7 +9,7 @@
   2. Nguyễn Khôi Nguyên (`24TX810011`, GitHub `khoinguyen1310`)
   3. Trần Trọng Tân (`24TX810025`, GitHub `trantrongtan096`)
 * **Mục đích:** Ghi nhận hồ sơ khai báo công cụ AI theo từng giai đoạn phát triển, các trường hợp phát hiện lỗi hoặc ảo giác kỹ thuật từ mã AI sinh ra, và kết quả kiểm thử độc lập của nhóm theo Tiêu chí Rubric `TC2.3`.
-* **Kho lưu trữ GitHub chính thức:** [https://github.com/GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2) (`origin/main @ d88ed2b`, `origin/develop @ 64213c3`)
+* **Kho lưu trữ GitHub chính thức:** [https://github.com/GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2) (`origin/main @ 433d1ba`, `origin/develop @ 8544de46`)
 
 > **Phân biệt công cụ AI hỗ trợ lập trình và mô hình AI tích hợp trong sản phẩm:** Các công cụ khai báo dưới đây (Google Antigravity, Google Gemini, ChatGPT / Codex, Kiro) là công cụ hỗ trợ sinh viên thiết kế, viết mã và rà soát kiểm thử. Riêng mô hình **`gemini-3.5-flash-lite`** chạy bên trong Backend (`GeminiAiClient.cs`) là thành phần nghiệp vụ phục vụ tìm kiếm thông minh, tư vấn phòng và gợi ý giá tham khảo của sản phẩm LuxeStay Cloud.
 
@@ -29,11 +29,11 @@ Toàn bộ lịch sử prompt theo 5 ô biểu mẫu của Khoa CNTT được l�
 | **Tuần 07** | [KHAI-BAO-AI-TUAN-07-DE-TAI-578.md](../reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md) · [BAO-CAO-NOP-TUAN-7-VA-KHAI-BAO-AI-CHINH-THUC.md](../reports/BAO-CAO-NOP-TUAN-7-VA-KHAI-BAO-AI-CHINH-THUC.md) | Đối soát chuyển khoản VietQR + SePay Webhook theo chi nhánh, Google Identity Services, CI/CD Staging VPS |
 | **Tuần 08** | [KHAI-BAO-AI-TUAN-08-DE-TAI-578.md](../reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md) · [BAO-CAO-TUAN-08-DE-TAI-578-HCMUTE.md](../reports/BAO-CAO-TUAN-08-DE-TAI-578-HCMUTE.md) | Giám sát tập trung PLG (`Prometheus + Loki + Promtail + Grafana`), bộ kiểm thử Playwright E2E và k6 |
 | **Tuần 09** | [KHAI-BAO-AI-TUAN-09-DE-TAI-578.md](../reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md) · [BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md](../reports/BAO-CAO-TUAN-09-DE-TAI-578-HCMUTE.md) | Ca thu ngân `CashierShift`, CRM `GuestProfile`, khóa `SmartLockDevice`, đa ngôn ngữ VI/EN, `gemini-3.5-flash-lite` |
-| **Tuần 10** | Các mục `ENTRY #006` đến `ENTRY #011` dưới đây · [BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md](../reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md) | Cache byte UTF-8 tỉnh/thành (`p99 = 213,66 ms`), Firebase JWKS RS256, QR hóa đơn walk-in, WCAG 2.1 AA, Gói A Auth |
+| **Tuần 10** | [KHAI-BAO-AI-TUAN-10-DE-TAI-578.md](../reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) · [KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt](../reports/KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt) · [BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md](../reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md) · Các mục `ENTRY #006` đến `ENTRY #012` dưới đây | Cache byte UTF-8 tỉnh/thành (`p99 = 213,66 ms`), Firebase JWKS RS256, QR hóa đơn walk-in, WCAG 2.1 AA, Gói A Auth, VietQR `30%`/`100%`, SmartLock B2C Zero-PIN (`PR #68-#69`), `17/17` Staging Playwright |
 
 ---
 
-## 2. NHẬT KÝ CÁC CA PHẢN BIỆN, PHÁT HIỆN LỖI AI VÀ SỬA CHỮA ĐIỂN HÌNH (`ENTRY #001` - `ENTRY #011`)
+## 2. NHẬT KÝ CÁC CA PHẢN BIỆN, PHÁT HIỆN LỖI AI VÀ SỬA CHỮA ĐIỂN HÌNH (`ENTRY #001` - `ENTRY #012`)
 
 ### ENTRY #001: Khởi tạo Kiến trúc Hệ thống & Scaffold Đồ án (Tuần 01)
 
@@ -200,8 +200,23 @@ Toàn bộ lịch sử prompt theo 5 ô biểu mẫu của Khoa CNTT được l�
 
 ---
 
+### ENTRY #012: Ngăn Lộ Mã PIN Khóa Phòng trên Cổng B2C & Khóa Cấp PIN Vào Thời Điểm `CheckedIn` tại Quầy PMS (Tuần 10)
+
+| Tiêu chí | Nội dung chi tiết |
+|:---|:---|
+| **Thời gian thực hiện** | 16/12/2026 |
+| **Thành viên thực hiện** | Ngô Võ Tuấn An (`24TX810001`) |
+| **Công cụ AI & Model** | Google Antigravity (`Gemini 4 Neon` & `Gemini 4 Carbon`) |
+| **Phạm vi công việc** | Tái cấu trúc vòng đời `SmartLock` trên Backend (`ISmartLockLifecycleService`, `GetGuestBookingByTokenQuery`, các handler đặt phòng/nhận phòng/trả phòng) và Frontend (`/booking/status/:token`, `/reservations`). |
+| **Nội dung Prompt chính** | Khắc phục lỗ hổng nghiệp vụ phát hiện khi kiểm thử đơn `RES-FZETVH` trên Staging: trang tra cứu B2C `/booking/status/:token` hiển thị mã PIN mở cửa 6 chữ số ngay sau khi chuyển khoản đặt cọc trực tuyến; yêu cầu loại bỏ hoàn toàn PIN khỏi B2C, chỉ cấp PIN khi lễ tân xác nhận `CheckedIn` đối với phòng có thiết bị khóa ghép đôi (`HasSmartLock == true`) và tự động thu hồi khi `CheckedOut` / `Cancelled` / `NoShow`. |
+| **Kết quả AI sinh ra** | Ở phiên bản tiền nhiệm, mã AI gợi ý trong `GetGuestBookingByTokenQueryHandler` cho phép trả `SmartLockPin` ngay khi đơn ở trạng thái `Confirmed` nếu tồn tại `LookupToken`, đồng thời sinh PIN sớm mà chưa gắn kiểm tra thiết bị `SmartLockDevice` thực tế của phòng và dùng hằng chuỗi test `IdempotencyKey` dễ kích hoạt cảnh báo `gitleaks`. |
+| **Lỗi AI phát hiện & Sửa chữa** | Sinh viên bác bỏ việc phát hành mã mở cửa ra liên kết công khai trước khi đối chiếu giấy tờ tùy thân tại quầy lễ tân (tránh rủi ro an ninh vật lý nếu lộ `lookupToken` hoặc khách chưa làm thủ tục nhận phòng). Sinh viên chuẩn hóa `ISmartLockLifecycleService` (`SmartLockLifecycleService.cs`) ép `SmartLockPin = null` tuyệt đối trên `GetGuestBookingByTokenQuery` và `booking-status.page.ts` (**B2C Zero-PIN**), bổ sung `HasSmartLock` & `SmartLockDeviceCode` vào `ReservationDto`, khóa lệnh cấp PIN CSPRNG 6 chữ số vào `IssuePinOnCheckInAsync` khi `CheckedIn` (cho phép lễ tân xem tạm 15 giây tại `/reservations`), ghi nhật ký ẩn `MaskedPin = "******"`, giữ nguyên cấu hình `gitleaks` nghiêm ngặt (đổi chuỗi test sang `Guid.NewGuid().ToString()`), và bổ sung `1.011` dòng test hồi quy trong `SmartLockLifecycleRegressionTests.cs` (`1.135/1.135` BE + `1.195/1.195` FE PASS, `GET /api/public/bookings/RES-FZETVH` xác nhận `"smartLockPin": null`). |
+| **Commit Git đối chiếu** | [Commit 365033e](https://github.com/GinNgo/hotel-saas-v2/commit/365033e708c0ef43e3f7b3b36e4a8ce97dc7ecf1) & [Commit 5947e42](https://github.com/GinNgo/hotel-saas-v2/commit/5947e423e9a5add041e503d5a23d64e915248f19) ([PR #68](https://github.com/GinNgo/hotel-saas-v2/pull/68) & [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69)) - `fix(smartlock,security): enforce PMS check-in-only PIN issuance, hardware verification, masked access logs, and zero B2C PIN disclosure` |
+
+---
+
 ## 3. NGUYÊN TẮC KIỂM SOÁT CHẤT LƯỢNG MÃ NGUỒN CÓ SỬ DỤNG AI
 
 1. **Không tích hợp mã chưa qua phản biện:** Mọi đoạn mã, truy vấn SQL, cấu hình Docker/Nginx hoặc kịch bản kiểm thử do AI gợi ý đều được thành viên phụ trách đối chiếu trực tiếp với quy tắc kiến trúc trong `AGENTS.md` (phân tách 4 tầng Clean Architecture, lọc dữ liệu `TenantId`/`PropertyId` fail-closed, không lưu bí mật dạng rõ trong Git).
-2. **Kiểm chứng bằng bộ kiểm thử tự động trên cơ sở dữ liệu thật:** Tính đến mốc `origin/main @ d88ed2b`, toàn bộ thay đổi phải vượt qua `1.119` bài kiểm thử Backend xUnit trên PostgreSQL 17 thật, `1.186` bài kiểm thử Frontend Vitest (`91` tệp kiểm thử: `85` `.spec.ts` + `6` `.test.ts`), `17` kịch bản Playwright E2E và cổng quét bảo mật `gitleaks` trên GitHub Actions trước khi hợp nhất.
+2. **Kiểm chứng bằng bộ kiểm thử tự động trên cơ sở dữ liệu thật:** Tính đến mốc `origin/main @ 433d1ba` (`origin/develop @ 8544de46`), toàn bộ thay đổi phải vượt qua **`1.135`** bài kiểm thử Backend xUnit trên PostgreSQL 17 thật (`952` Application + `1` Domain + `182` WebApi; Coverlet `M18` đạt `81,18%` Line), **`1.195`** bài kiểm thử Frontend Vitest (`91` tệp kiểm thử, `0` lỗ hổng npm/NuGet), **`17`** kịch bản Playwright E2E trên cả Local & Staging (`Run 49879749018`, `Run 49910468251`) và cổng quét bảo mật `gitleaks` trên GitHub Actions trước khi hợp nhất.
 3. **Minh bạch trách nhiệm cá nhân:** Từng thành viên commit bằng đúng tài khoản GitHub cá nhân, hợp nhất nhánh qua Pull Request với chế độ `Merge commit (--no-ff)` và ghi nhận `Co-authored-by` khi phối hợp sửa lỗi chéo.

@@ -1,6 +1,6 @@
 # Sơ đồ Tuần tự Hệ thống (Sequence Diagrams)
 
-> **Tài liệu:** `SDD-04` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ `origin/main @ d88ed2b`)  
+> **Tài liệu:** `SDD-04` | **Phiên bản:** `2.1` | **Cập nhật:** `17/12/2026` (Đồng bộ `origin/main @ 433d1ba`, `origin/develop @ 8544de46`)  
 > **Ánh xạ Rubric:** `TC2.1` Mức 5 (8 sơ đồ tuần tự phản ánh chính xác API endpoints, `NotificationHub`, giữ chỗ 15 phút và đối soát VietQR/SePay thực tế)
 
 ---
@@ -103,7 +103,7 @@ sequenceDiagram
 
 ---
 
-## `SEQ-04`: Đặt phòng B2C (Báo giá 5 Phút -> OTP / Thẻ Đã Đăng nhập -> Giữ chỗ 15 Phút -> VietQR & SePay)
+## `SEQ-04`: Đặt phòng B2C (Báo giá 5m -> Giữ chỗ 15m -> Chọn Cọc 30% / 100% -> VietQR & SePay)
 
 ```mermaid
 sequenceDiagram
@@ -126,19 +126,21 @@ sequenceDiagram
         SPA->>SPA: Tự động điền Thẻ giữ phòng (hoặc bật chế độ Đặt hộ người khác)
     end
 
-    SPA->>API: POST /api/public/bookings/hold { quoteToken, guestInfo, firebaseIdToken? }
+    G->>SPA: Chọn mức thanh toán: Cọc 30% (mặc định) hoặc Thanh toán 100% (PreferFullPayment)
+    SPA->>API: POST /api/public/bookings/hold { quoteToken, guestInfo, preferFullPayment, firebaseIdToken? }
     API->>DB: pg_advisory_xact_lock -> phân bổ phòng -> INSERT Reservation (PendingPayment, TTL 15 phút)
     API-->>SPA: 201 Created { confirmationCode: "RES-xxxxxx", lookupToken, expiresInSec: 900 }
 
-    SPA->>API: Lấy thông tin mã VietQR từ PrintTemplateConfig chi nhánh
-    API-->>SPA: Dữ liệu VietQR (Ngân hàng chi nhánh, cọc 30%, nội dung mã đơn)
+    SPA->>API: POST /api/payments/vietqr/generate (kèm nội dung DATCOC hoặc THANHTOAN)
+    API-->>SPA: VietQrResult { qrImageUrl, amount, targetAmount, isDemoOverride, description }
     G->>SePay: Quét VietQR chuyển khoản qua ứng dụng ngân hàng
 
-    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Apikey)
+    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Apikey / HMAC-SHA256)
     API->>API: So khớp SepayApiKey hằng thời gian & kiểm tra chống ghi trùng
-    API->>DB: INSERT Payment (Completed) + UPDATE Reservation -> Confirmed
-    API->>Hub: Đẩy sự kiện NewPayment & ReservationUpdated tới chi nhánh/khách
+    API->>DB: INSERT Payment (Completed; Production ghi 1:1, Staging OverrideAmountVnd=2000 ghi kèm [DEMO_OVERRIDE:...]) + UPDATE Reservation -> Confirmed
+    API->>Hub: Đẩy sự kiện ReceiveBookingPaymentConfirmed tới chi nhánh/khách
     API-->>SePay: 200 OK
+    Note over SPA,API: B2C Zero-PIN (PR #68-#69): GET /api/public/bookings/{lookupToken} luôn trả smartLockPin = null
 
     Note over Sweep,DB: Quét định kỳ tự động trên tiến trình nền
     Sweep->>DB: Tìm đơn PendingPayment quá hạn giữ chỗ 15 phút chưa thanh toán
@@ -147,19 +149,19 @@ sequenceDiagram
 
 ---
 
-## `SEQ-05`: Nhận phòng (`Check-in`), Kiểm tra Đệm 30 Phút & Cấp PIN `SmartLock` Mô phỏng
+## `SEQ-05`: Nhận phòng (`Check-in`), Đệm 30 Phút & Cấp PIN `SmartLock` Chỉ Khi `CheckedIn`
 
 ```mermaid
 sequenceDiagram
     actor R as Lễ tân (Receptionist)
     participant SPA as Angular 22 SPA
-    participant API as ReservationsController / SmartLocksController
+    participant API as ReservationsController / ISmartLockLifecycleService
     participant DB as PostgreSQL 17
     participant Hub as NotificationHub (/hubs/notifications)
 
     R->>SPA: Tra cứu mã đơn RES-xxxxxx & đối chiếu hồ sơ GuestProfile (VIP / Blacklist)
     SPA->>API: GET /api/reservations?search=RES-xxxxxx (X-Property-Id)
-    API-->>SPA: Chi tiết đơn + trạng thái phòng hiện tại
+    API-->>SPA: ReservationDto { status, hasSmartLock, smartLockDeviceCode, smartLockPin: null }
 
     R->>SPA: Bấm "Nhận phòng (Check-in)"
     SPA->>API: POST /api/reservations/{id}/check-in
@@ -168,9 +170,9 @@ sequenceDiagram
         API-->>SPA: 400 / 409 (Chặn nhận phòng theo quy tắc BR-TURN01)
     else Đủ điều kiện
         API->>DB: UPDATE Reservation -> CheckedIn, Room -> Occupied
-        API->>DB: Cấp mã PIN mô phỏng trên Reservation & ghi SmartLockAccessLog (MaskedPin = "******")
-        API->>Hub: Phát sự kiện RoomStatusChanged tới group property:{propertyId}
-        Hub-->>SPA: Cập nhật tức thì màu thẻ phòng trên /rooms
+        API->>DB: ISmartLockLifecycleService.IssuePinOnCheckInAsync (chỉ cấp PIN 6 số nếu HasSmartLock == true) + SmartLockAccessLog (MaskedPin = "******")
+        API->>Hub: Phát sự kiện ReceiveReservationStatusUpdated tới group property:{propertyId}
+        Hub-->>SPA: Cập nhật tức thì /rooms & hiển thị tạm mã PIN trong 15 giây tại /reservations để lễ tân bàn giao
         API-->>SPA: 200 OK
     end
 ```
@@ -198,7 +200,7 @@ sequenceDiagram
 
     R->>SPA: Bấm "Hoàn tất Trả phòng (Check-out)"
     SPA->>API: POST /api/reservations/{id}/check-out
-    API->>DB: UPDATE Reservation -> CheckedOut, Room -> Dirty, thu hồi PIN SmartLock
+    API->>DB: UPDATE Reservation -> CheckedOut, Room -> Dirty, RevokeOrExpirePinAsync thu hồi PIN SmartLock
     API->>DB: INSERT HousekeepingTask (Pending) & INSERT Invoice (kèm MST từ PrintTemplateConfig)
     API->>Hub: Phát sự kiện RoomStatusChanged & HousekeepingTaskCreated
     API-->>SPA: 200 OK { invoiceId, housekeepingTaskId }
@@ -275,8 +277,8 @@ sequenceDiagram
 | `SEQ-01` | Đăng ký & Xác thực SĐT Firebase SMS OTP | SPA -> `AuthController` -> `FirebaseAuthService` (Admin SDK / JWKS) -> PostgreSQL 17 |
 | `SEQ-02` | Đăng nhập Gói A (`identifier`, `rememberMe`) & Khóa tạm | SPA (`TokenStorageService`) -> `AuthController` -> PostgreSQL 17 |
 | `SEQ-03` | Kiểm tra Ngữ cảnh Chi nhánh, Bitmask RBAC & Zero-Trust `D24` | `TenantPropertyContextMiddleware` -> `PermissionAuthorizationHandler` -> Global Query Filters |
-| `SEQ-04` | Đặt phòng B2C: Báo giá 5m -> Giữ chỗ **15m** -> VietQR / SePay | `QuotesController` -> `PublicController` -> `WebhooksController` -> `NotificationHub` & `ExpiredHoldSweep` |
-| `SEQ-05` | Nhận phòng (`Check-in`), Đệm 30 phút & PIN `SmartLock` | `ReservationsController` -> PostgreSQL 17 (`SmartLockAccessLog` `MaskedPin`) -> `NotificationHub` |
+| `SEQ-04` | Đặt phòng B2C: Báo giá 5m -> Giữ chỗ **15m** -> Cọc 30% / 100% -> VietQR / SePay | `QuotesController` -> `PublicController` (`PreferFullPayment`) -> `WebhooksController` -> `NotificationHub` (Zero-PIN B2C) |
+| `SEQ-05` | Nhận phòng (`Check-in`), Đệm 30 phút & PIN `SmartLock` CheckedIn-Only | `ReservationsController` -> `ISmartLockLifecycleService` (`HasSmartLock`, `SmartLockAccessLog` `MaskedPin`) -> `NotificationHub` |
 | `SEQ-06` | Trả phòng (`Check-out`), Hóa đơn PDF/QR & Gmail SMTP | `InvoicesController` -> `ReportExportService` (`QRCoder`) -> `GmailSmtpEmailService` |
 | `SEQ-07` | Điều phối Buồng phòng Thời gian thực (`375x812`) | `HousekeepingController` -> PostgreSQL 17 -> `NotificationHub` (2 chiều Lễ tân & Buồng phòng) |
 | `SEQ-08` | AI Smart Search & Dự phòng (`gemini-3.5-flash-lite`) | `AiController` -> `GeminiAiClient` (+ `rule-fallback`) -> PostgreSQL 17 (`AiUsageLog`) |

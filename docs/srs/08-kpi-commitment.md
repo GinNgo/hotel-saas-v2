@@ -1,8 +1,8 @@
 # Chỉ số KPI Nghiệp vụ, Bộ 19 Metric Nghiệm thu & Bản Cam kết Sản phẩm
 
-> **Tài liệu:** `SRS-08` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ chính thức Đề tài 578 theo mốc `origin/main @ d88ed2b`)  
+> **Tài liệu:** `SRS-08` | **Phiên bản:** `2.1` | **Cập nhật:** `17/12/2026` (Đồng bộ chính thức Đề tài 578 theo mốc `origin/main @ 433d1ba`, `origin/develop @ 8544de46`)  
 > **Ánh xạ Rubric:** `TC1` Mức 5 (`>= 5` KPI định lượng), `TC2.5` - `TC2.7` và Hồ sơ Cam kết Sản phẩm của Nhóm 3 Thành viên  
-> **Tài liệu tham chiếu liên quan:** [`../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md`](../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md) · [`../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md`](../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md)
+> **Tài liệu tham chiếu liên quan:** [`../reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md`](../reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md) · [`../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md`](../reports/MUC-TIEU-DE-TAI-578-HCMUTE.md) · [`../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md`](../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md)
 
 ---
 
@@ -29,36 +29,36 @@ Nhóm chuẩn hóa toàn bộ các chỉ tiêu nghiệp vụ (`K1..K8`) và ch�
 | :---: | :---: | :--- | :--- | :--- |
 | **`M09`** | `KPI-04` (`K4`) | Hiệu năng tải chuẩn `50 VUs` (`k6 load` ~6 phút) | Province `P95 <= 300 ms`; Search `P95 <= 300 ms`; `0%` `5xx` | `public-search.k6.js` trên Staging (đạt `112,98 ms` & `106,47 ms`; tách bạch rõ phản hồi `HTTP 429`) |
 | **`M10`** | `NFR-01` | Độ ổn định tải cao `100 VUs` (`k6 stress` ~5 phút) | Province `P95 < 200 ms`, **`P99 < 400 ms`**; Search `P95 < 800 ms`; `0%` `5xx` | Sau tối ưu cache byte UTF-8 (`d2bec82`), Staging đạt `P95 = 54,09 ms`, **`P99 = 213,66 ms`** |
-| **`M11`** | `NFR-01` | Hiệu năng SignalR `NotificationHub` & Webhook IPN | Negotiate `P95 < 100 ms`; Join `P95 < 200 ms`; IPN `P95 < 300 ms` | Bộ kịch bản `signalr-hub.k6.js` và `vnpay-checkout-ipn.k6.js` |
-| **`M12`** | `NFR-04` | Triển khai tự động & Quay lui khôi phục VPS | `/health`, `/health/ready`, `/grafana/api/health` trả `HTTP 200` | Pipeline `cd-vps.yml` lên `luxustay.duckdns.org`, diễn tập `deploy.sh --rollback` & `pg_dump`/`pg_restore` |
-| **`M13`** | `NFR-03` | Cách ly dữ liệu Đa doanh nghiệp & Đa chi nhánh | `100%` truy cập trái phép bị từ chối (`401`/`403`/`404`) | `CrossBranchSecurityE2ETests` (`7/7`), RBAC Matrix (`114/114`), CD `isolation-gate` (`35/35`), SignalR guard |
-| **`M14`** | `NFR-09` | Chống đặt trùng phòng & Thu/Chi hoàn tiền kép | `0` ca đặt trùng; `0` giao dịch ghi thu hoặc hoàn tiền lặp | Khóa `pg_advisory_xact_lock`, kiểm thử đồng thời hoàn tiền `D23` (`15/15`) và idempotency thanh toán (`75/75`) |
-| **`M15`** | `NFR-03` | Vệ sinh bảo mật, che PIN/CCCD & đóng cổng nội bộ | `0` secret Git; `0` lỗi npm `Critical`; `/metrics` & `/swagger` trả `403`; `0` lộ PIN rõ | Cổng `gitleaks`, `npm audit`, vá `NU1903` (`1c9364e`), `Caddyfile` chặn cổng nội bộ, `MaskedPin` |
+| **`M11`** | `NFR-01` | Hiệu năng SignalR `NotificationHub` & Webhook IPN | Negotiate `P95 < 100 ms`; Join `P95 < 200 ms`; IPN `P95 < 300 ms` | Staging `50/100 VUs`: **`25.544` phiên WS**, **`100%` chặn chéo chi nhánh** (đang tối ưu ngưỡng WAN P95) & `vnpay-checkout-ipn.k6.js` |
+| **`M12`** | `NFR-04` | Triển khai tự động & Quay lui khôi phục VPS | `/health`, `/health/ready`, `/grafana/api/health` trả `HTTP 200` | Pipeline `cd-vps.yml` (`49908891432`) lên `luxustay.duckdns.org`, diễn tập `deploy.sh --rollback` & `pg_dump`/`pg_restore` |
+| **`M13`** | `NFR-03` | Cách ly dữ liệu Đa doanh nghiệp & Đa chi nhánh | `100%` truy cập trái phép bị từ chối (`401`/`403`/`404`) | `CrossBranchSecurityE2ETests` (`7/7`), RBAC Matrix (`114/114`), CD `isolation-gate` (`35/35`), SignalR guard (`25.533/25.533` chặn chéo) |
+| **`M14`** | `NFR-09` | Chống đặt trùng phòng & Thu/Chi hoàn tiền kép | `0` ca đặt trùng; `0` giao dịch ghi thu hoặc hoàn tiền lặp | Khóa `pg_advisory_xact_lock`, D23 (`15/15`), idempotency (`75/75`), SePay thật `2.000 đ` HTTP `200` (`RES-FZETVH`, `SH-20261216-01` lệch `0 đ`) |
+| **`M15`** | `NFR-03` | Vệ sinh bảo mật, che PIN/CCCD & đóng cổng nội bộ | `0` secret Git; **`0` lỗ hổng npm/NuGet**; `/metrics` & `/swagger` trả `403`; `0` lộ PIN rõ | `gitleaks`, `0` npm (`vite@8.3.8`) & `0` NuGet vulns, `Caddyfile` chặn `403`, B2C Zero-PIN & `MaskedPin` (`PR #68-#69`) |
 | **`M16`** | `BR-AI01` | Độ tin cậy AI Smart Search & Cơ chế dự phòng | `100%` gợi ý khớp dữ liệu DB thật; `100%` ca lỗi AI trả `rule-fallback` | Tích hợp `gemini-3.5-flash-lite` bám dữ liệu PostgreSQL + kiểm thử nhánh fallback xác định |
-| **`M17`** | `D3` | Cổng kiểm thử hồi quy tự động trên CI | Build sạch `0` lỗi; `100%` bài kiểm thử hồi quy PASS | GitHub Actions `ci.yml`: **`1.119 / 1.119`** Backend xUnit + **`1.186 / 1.186`** Frontend Vitest (`91` files) |
-| **`M18`** | `D1` (`NFR-08`) | Độ bao phủ mã nguồn các phân hệ cốt lõi | **`>= 70%`** Line Coverage trên 4 nhóm phân hệ lõi | Trích xuất báo cáo **Coverlet** (Backend) và **Vitest V8** (Frontend) cho `Booking, Pricing, Payments, RBAC` |
-| **`M19`** | `TC2.5` | Kiểm thử đầu cuối trình duyệt Playwright E2E | Thực thi trọn bộ **`3` tệp spec (`17` kịch bản)** | `core-flows.spec.ts`, `housekeeping-crm.spec.ts`, `week9-operations.spec.ts` (`17/17` PASS Local + workflow CI) |
+| **`M17`** | `D3` | Cổng kiểm thử hồi quy tự động trên CI | Build sạch `0` lỗi; `100%` bài kiểm thử hồi quy PASS | GitHub Actions `ci.yml` (`49908891430` / `49905308765`): **`1.135 / 1.135`** BE (`952` App + `1` Dom + `182` WebApi) + **`1.195 / 1.195`** FE (`91` files) |
+| **`M18`** | `D1` (`NFR-08`) | Độ bao phủ mã nguồn các phân hệ cốt lõi | **`>= 70%`** Line Coverage trên 4 nhóm phân hệ lõi | **Backend Coverlet đạt `81,18%` Line (`4/4` phân hệ `>= 70%`)**, Branch `60,19%`; Frontend **Vitest V8** triển khai Tuần 11 |
+| **`M19`** | `TC2.5` | Kiểm thử đầu cuối trình duyệt Playwright E2E | Thực thi trọn bộ **`3` tệp spec (`17` kịch bản)** | Staging **`17/17` PASS** (`111,98s`); GitHub Actions `playwright-e2e.yml` Run `49879749018` & Run `49910468251` (`success`) |
 
 ---
 
 ## 2. Phạm vi 15 Nhóm Chức năng Bàn giao Chính thức
 
-Toàn bộ các nhóm chức năng dưới đây đã được hiện thực trong mã nguồn (`origin/main @ d88ed2b`) và đưa vào phạm vi kiểm thử nghiệm thu của đồ án:
+Toàn bộ các nhóm chức năng dưới đây đã được hiện thực trong mã nguồn (`origin/main @ 433d1ba`) và đưa vào phạm vi kiểm thử nghiệm thu của đồ án:
 
-| Mã nhóm | Nhóm chức năng sản phẩm | Trạng thái mã nguồn (`main @ d88ed2b`) |
+| Mã nhóm | Nhóm chức năng sản phẩm | Trạng thái mã nguồn (`main @ 433d1ba`) |
 | :---: | :--- | :---: |
 | **`FG-01`** | Quản trị đa doanh nghiệp (`Tenant`), đa chi nhánh (`Property`) và cách ly dữ liệu Fail-Closed | Đã hoàn thành (`[Implemented]`) |
 | **`FG-02`** | Xác thực Gói A (đăng nhập hợp nhất Email/Username/SĐT, `rememberMe`, Google GIS, khôi phục mật khẩu Email + Firebase SMS OTP, Dual-Verification) | Đã hoàn thành (`[Implemented]`) |
 | **`FG-03`** | Phân quyền Bitmask RBAC 3 tầng (`19` chức năng x `7` hành động) và ủy quyền hỗ trợ kỹ thuật Zero-Trust (`D24` `SupportAccessGrant`) | Đã hoàn thành (`[Implemented]`) |
 | **`FG-04`** | Quản lý danh mục hạng phòng, phòng vật lý, bảng giá thuê giờ / qua đêm có lịch sử kiểm toán và chính sách phụ thu | Đã hoàn thành (`[Implemented]`) |
 | **`FG-05`** | Cổng khám phá B2C theo danh mục 34 tỉnh/thành & 10.060 xã/phường 2 cấp, bản đồ Leaflet/OpenStreetMap và bộ lọc thời gian thực | Đã hoàn thành (`[Implemented]`) |
-| **`FG-06`** | Báo giá 5 phút, giữ phòng trực tuyến **15 phút** (xác thực OTP hoặc thẻ khách đã đăng nhập / đặt hộ) và quét thu hồi giữ chỗ quá hạn | Đã hoàn thành (`[Implemented]`) |
+| **`FG-06`** | Báo giá 5 phút, giữ phòng trực tuyến **15 phút** (xác thực OTP `RES-Q366VG` `***9786` hoặc thẻ khách đã đăng nhập / đặt hộ) và quét thu hồi giữ chỗ quá hạn | Đã hoàn thành (`[Implemented]`) |
 | **`FG-07`** | Nghiệp vụ quầy Lễ tân: đặt phòng nội bộ / Walk-in, Check-in, Check-out, kiểm soát đệm dọn phòng tối thiểu **30 phút** | Đã hoàn thành (`[Implemented]`) |
 | **`FG-08`** | Điều phối Buồng phòng thời gian thực (`Dirty -> Cleaning -> Clean`, tự nhận việc trên di động `375x812`) qua SignalR `NotificationHub` | Đã hoàn thành (`[Implemented]`) |
-| **`FG-09`** | Thanh toán cọc `30%` bằng **VietQR + đối soát tự động SePay Webhook** theo từng chi nhánh; cổng **VNPay** trong phạm vi Sandbox kỹ thuật | Đã hoàn thành (`[Implemented]`) |
-| **`FG-10`** | Quản lý Ca thu ngân (`CashierShift`), xuất hóa đơn PDF A4 gắn mã QR tra cứu (`LookupToken` / Walk-in fallback), gửi Gmail SMTP và duyệt hoàn tiền `D23` | Đã hoàn thành (`[Implemented]`) |
+| **`FG-09`** | Thanh toán B2C chọn **cọc `30%` (`DATCOC`)** hoặc **toàn bộ `100%` (`THANHTOAN`, `PreferFullPayment`)** qua **VietQR + đối soát tự động SePay Webhook** (`OverrideAmountVnd=2000` trên Staging); **VNPay** giới hạn Sandbox kỹ thuật | Đã hoàn thành (`[Implemented]`) |
+| **`FG-10`** | Quản lý Ca thu ngân (`CashierShift`), xuất hóa đơn PDF A4 gắn mã QR `360x360` (`INV-20261216-RES-X3YB5P`, MST `0318928374`, VAT 8%), gửi Gmail SMTP (`sent: true`) và duyệt hoàn tiền `D23` | Đã hoàn thành (`[Implemented]`) |
 | **`FG-11`** | Hồ sơ khách hàng CRM tập trung cấp chuỗi (`GuestProfile`: lịch sử lưu trú, chi tiêu, gắn nhãn `VIP` và cảnh báo `Blacklist`) | Đã hoàn thành (`[Implemented]`) |
-| **`FG-12`** | Khóa phòng thông minh **mô phỏng phần mềm** (`SmartLockDevice` `MockVirtual`, cấp/đổi/thu hồi mã PIN và nhật ký `SmartLockAccessLog` `MaskedPin`) | Đã hoàn thành (`[Implemented - Simulated]`) |
+| **`FG-12`** | Khóa phòng thông minh **mô phỏng phần mềm** (`SmartLockDevice` `MockVirtual`, `ISmartLockLifecycleService`, `HasSmartLock`, **B2C Zero-PIN** & chỉ cấp PIN khi `CheckedIn` tại quầy PMS, `SmartLockAccessLog` `MaskedPin`) | Đã hoàn thành (`[Implemented - Simulated]`) |
 | **`FG-13`** | Quản lý gói thuê bao SaaS (`Subscription`, hạn ngạch phòng/chi nhánh/nhân sự), khuyến mãi, tích điểm thành viên và đánh giá lưu trú (`GuestReview`) | Đã hoàn thành (`[Implemented]`) |
 | **`FG-14`** | Ứng dụng AI với `gemini-3.5-flash-lite`: AI Smart Search tiếng Việt, AI Concierge và gợi ý giá động có bước xác nhận quản lý + `rule-fallback` | Đã hoàn thành (`[Implemented]`) |
 | **`FG-15`** | Đa ngôn ngữ `VI/EN`, giao diện LuxeStay v3 Dark/Light đạt chuẩn tương phản WCAG 2.1 AA, CI/CD tự động lên VPS và cụm giám sát PLG | Đã hoàn thành (`[Implemented]`) |

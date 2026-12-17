@@ -18,6 +18,7 @@ https://luxustay.duckdns.org
 
 Tài liệu tham chiếu:
 - docs/team/KE-HOACH-CHI-TIET-TUAN-11.md
+- docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md
 - docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md
 - docs/reports/COVERAGE-M18-BACKEND-WEEK10.md
 - docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md
@@ -25,10 +26,10 @@ Tài liệu tham chiếu:
 - docs/reports/MUC-TIEU-DE-TAI-578-HCMUTE.md
 
 Mục tiêu trọng tâm Tuần 11 (17/12/2026 - 25/12/2026):
-- Tổ chức phiên trải nghiệm với người tham gia thật để hoàn tất biên bản UAT 29 ca 3 vai trò, đo đồng hồ bấm giờ KPI-01 (<= 3 phút), KPI-02 (<= 2 phút) và thu đủ >= 10 phiếu khảo sát SUS hợp lệ.
-- Xây dựng và triển khai bảng điều khiển giám sát vận hành tiếng Việt 4 tầng /platform-monitoring dành cho SuperAdmin.
-- Hoàn tất quét bảo mật động OWASP ZAP Baseline trên Staging (M15) và diễn tập khôi phục thảm họa pg_dump/pg_restore kết hợp deploy/vps-rolling-update.sh --rollback đo RTO/RPO thực tế (M12).
-- Chạy tái kiểm định WCAG 2.1 AA sau bản vá 4752e4b và hồi quy Playwright E2E 17/17 sau khi tích hợp /platform-monitoring.
+- Tổ chức phiên trải nghiệm với người tham gia thật để hoàn tất biên bản UAT 29 ca 3 vai trò, đo đồng hồ bấm giờ KPI-01 >= 10 lượt (<= 3 phút), KPI-02 (<= 2 phút), đối chiếu SQL tồn phòng & đệm 30 phút (M03 >= 99%) và thu đủ >= 10 phiếu khảo sát SUS hợp lệ.
+- Xây dựng và triển khai bảng điều khiển truy vết 4 tầng tiếng Việt theo CorrelationId (/platform-monitoring) dành cho SuperAdmin (BE đọc Loki/Prometheus & khử PII bởi An, FE Angular Signals OnPush & Vitest Coverage M18 bởi Nguyên, ClientErrorTelemetryHandler & E2E M19 bởi Tân).
+- Hoàn tất quét bảo mật động OWASP ZAP Baseline trên Staging (M15), diễn tập khôi phục thảm họa pg_dump/pg_restore (8 bảng cốt lõi) kết hợp deploy/deploy.sh --rollback đo RTO/RPO thực tế (M12), và tách dữ liệu Demo 34 tỉnh khỏi tenant tải k6.
+- Chạy tái kiểm định WCAG 2.1 AA (M08) sau bản vá 4752e4b trên 6 tuyến cũ + /platform-monitoring và hồi quy Playwright E2E 17/17 + kịch bản mới (M19).
 - Hoàn thiện Báo cáo Hội đồng 9 chương theo Mẫu 5 Khoa CNTT và nộp kiểm tra đạo văn đạt tỷ lệ trùng lặp <= 20% trong khung 17/12 - 25/12/2026.
 
 
@@ -38,11 +39,11 @@ PHẦN A. QUY ĐỊNH CHUNG CHO CẢ BA THÀNH VIÊN
 
 1. MỐC MÃ NGUỒN VÀ KẾT QUẢ BÀN GIAO TỪ TUẦN 10
 
-- Ứng dụng trên VPS Staging: main @ 776a480 (PR #69, image sha-776a48088e28, CD Run 49806602780).
-- Mốc tích hợp kiểm thử & benchmark trên develop: 26a9307 (PR #70, PR #71, CI Run 49899001523 4/4 PASS; đóng sổ báo cáo Tuần 10 qua PR #72 -> develop và PR #73 -> main).
+- Ứng dụng trên VPS Staging: main @ 433d1ba (PR #73, image sha-433d1ba7c5fb, CI Run 49908891430, CD Run 49908891432).
+- Mốc tích hợp kiểm thử & báo cáo trên develop: 8544de46 (PR #72, CI Run 49905308765 4/4 PASS; tiếp nối PR #70, PR #71).
 - Backend (.NET 10 + PostgreSQL 17): 0 lỗi, 0 cảnh báo, 0 lỗ hổng NuGet; 1.135/1.135 bài kiểm thử PASS (952 Application + 1 Domain + 182 WebApi); độ bao phủ M18 đạt 81,18% Line Coverage (4/4 phân hệ >= 70%) và 60,19% Branch Coverage.
 - Frontend (Angular 22): 0 lỗi, 0 cảnh báo, 0 lỗ hổng npm (vite@8.3.8 tại 7940c80); 1.195/1.195 bài Vitest PASS trên 91 file.
-- Playwright E2E (17 kịch bản): Local 17/17 PASS và Staging 17/17 (100%) PASS trong 111,98s + GitHub Actions Run 49879749018 (success).
+- Playwright E2E (17 kịch bản / 3 file spec): Local 17/17 PASS và Staging 17/17 (100%) PASS trong 111,98s + GitHub Actions Run 49879749018 & Run 49910468251 (success).
 - Kiểm chứng kỹ thuật 3 vai trò vận hành: 29/29 tiêu chí hệ thống PASS trên Staging.
 - Hiệu năng k6: provinces p99 giảm từ 488,31 ms xuống 213,66 ms tại d2bec82 (-56,24%; lượt Windows WAN ngày 17/12 đạt p95 = 185,44 ms PASS, p99 = 446,82 ms); SignalR xử lý 25.544 phiên WebSocket ở 50/100 VUs với 0,00% lỗi HTTP và 100,00% chặn chéo chi nhánh cùng Tenant.
 - Tài chính & AC1.2 Staging: 3 hóa đơn Issued (INV-20261216-RES-X3YB5P có MST 0318928374, VAT 8%, PDF 41.350 bytes nhúng QR 360x360), Gmail SMTP sent: true, giao dịch ACB VietQR/SePay thật 2.000 đồng HTTP 200 (RES-FZETVH), đóng ca SH-20261216-01 lệch 0 đồng, giữ phòng AC1.2 RES-Q366VG (đuôi ***9786) PASS đúng 15 phút 00 giây.
@@ -55,17 +56,17 @@ Trước khi bắt đầu làm việc, bắt buộc chạy git fetch origin và 
 Thành viên 1:
 - Ngô Võ Tuấn An (MSSV: 24TX810001, GitHub: GinNgo).
 - Nhánh: feature/an-week11-monitoring-zap-dr-thesis.
-- Nhiệm vụ: Trang giám sát 4 tầng /platform-monitoring, OWASP ZAP Baseline (M15), diễn tập --rollback + pg_dump/pg_restore (M12), tổng hợp Báo cáo Hội đồng 9 chương và kiểm tra đạo văn <= 20%.
+- Nhiệm vụ: Backend PlatformMonitoringController (Loki/Prometheus/Health + khử PII + test RBAC), OWASP ZAP Baseline (M15), diễn tập pg_dump/pg_restore (8 bảng cốt lõi) + deploy/deploy.sh --rollback (M12), tách dữ liệu Demo 34 tỉnh khỏi tenant tải k6, tổng hợp Báo cáo Hội đồng 9 chương và kiểm tra đạo văn <= 20%.
 
 Thành viên 2:
 - Nguyễn Khôi Nguyên (MSSV: 24TX810011, GitHub: khoinguyen1310).
 - Nhánh: feature/nguyen-week11-sus-a11y-retest-thesis.
-- Nhiệm vụ: Thu >= 5 phiếu SUS người thật (B2C & Quản lý), phối hợp đo KPI-01, tái kiểm tra WCAG 2.1 AA sau bản vá 4752e4b và biên soạn chương Hiệu năng / AI / A11y (trùng lặp <= 20%).
+- Nhiệm vụ: Giao diện Frontend /platform-monitoring (Signals + OnPush + WCAG AA), xuất Vitest Coverage Frontend (M18, @vitest/coverage-v8), tái kiểm tra axe-core WCAG 2.1 AA (M08) trên 6 tuyến cũ + /platform-monitoring, thu >= 5 phiếu SUS người thật (B2C & Quản lý), phối hợp đo KPI-01 và biên soạn chương Hiệu năng / AI / A11y / SUS (trùng lặp <= 20%).
 
 Thành viên 3:
 - Trần Trọng Tân (MSSV: 24TX810025, GitHub: trantrongtan096).
 - Nhánh: feature/tan-week11-human-uat-kpi-sus-thesis.
-- Nhiệm vụ: Tổ chức UAT người thật 29 ca 3 vai trò, bấm giờ KPI-01 & KPI-02, thu >= 5 phiếu SUS nhóm Vận hành (tổng hợp >= 10 phiếu toàn nhóm), hồi quy Playwright 17/17 sau khi lên /platform-monitoring và biên soạn chương Kiểm thử / Vận hành (trùng lặp <= 20%).
+- Nhiệm vụ: Tầng 1 ClientErrorTelemetryHandler (X-Correlation-Id) + test RBAC 403 & Playwright E2E cho /platform-monitoring (M19), đối chiếu SQL tồn phòng & đệm 30 phút (M03 >= 99%) trên DB Staging, tổ chức UAT người thật 29 ca 3 vai trò, bấm giờ KPI-01 >= 10 lượt & KPI-02, thu >= 5 phiếu SUS nhóm Vận hành (tổng hợp >= 10 phiếu toàn nhóm) và biên soạn chương Kiểm thử / Vận hành (trùng lặp <= 20%).
 
 
 3. QUY TẮC GIT, PHẠM VI FILE, BẢO MẬT VÀ TRUNG THỰC HỌC THUẬT
@@ -99,13 +100,8 @@ ALLOWED FILES:
 - backend/src/HotelSaas.Application/Platform/**
 - backend/src/HotelSaas.Infrastructure/Services/*Monitoring*
 - backend/src/HotelSaas.WebApi/Controllers/Platform*Controller.cs
-- backend/tests/HotelSaas.Application.Tests/** (file test mới cho monitoring)
-- backend/tests/HotelSaas.WebApi.Tests/** (file test mới cho monitoring)
-- frontend/src/app/features/platform-monitoring/**
-- frontend/src/app/core/services/platform-monitoring*
-- frontend/src/app/app.routes.ts
-- frontend/src/app/layouts/admin-layout/**
-- frontend/src/app/core/i18n/core.{vi,en}.ts
+- backend/tests/HotelSaas.Application.Tests/** (file test mới cho monitoring & RBAC)
+- backend/tests/HotelSaas.WebApi.Tests/** (file test mới cho monitoring & RBAC)
 - deploy/**
 - .github/workflows/**
 - docs/reports/security/OWASP-ZAP-WEEK11.md
@@ -114,6 +110,7 @@ ALLOWED FILES:
 - docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md
 
 FORBIDDEN FILES:
+- frontend/** (giao diện /platform-monitoring do Nguyên phụ trách; Tầng 1 ClientErrorTelemetryHandler & E2E do Tân phụ trách)
 - docs/reports/uat/**
 - docs/reports/a11y/**
 - docs/reports/load-tests/**
@@ -133,23 +130,22 @@ feature/an-week11-monitoring-zap-dr-thesis
 - docs/team/KE-HOACH-CHI-TIET-TUAN-11.md
 - docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md
 - docs/reports/COVERAGE-M18-BACKEND-WEEK10.md
-- frontend/src/app/features/ops-readiness/ops-readiness.page.ts
-- deploy/vps-rolling-update.sh
+- deploy/deploy.sh
 
 Tuân thủ toàn bộ quy định tại PHẦN A và phạm vi file tại PHẦN B. Kiểm tra git status, git fetch origin và tạo nhánh từ origin/develop mới nhất.
 
-NHIỆM VỤ 1 - GAP-W11-01 (P0): BẢNG GIÁM SÁT VẬN HÀNH TIẾNG VIỆT 4 TẦNG /platform-monitoring
-1. Thiết kế API chỉ đọc dành riêng cho GlobalRole == SuperAdmin (từ chối Fail-Closed HTTP 401/403 với mọi vai trò khác, tuyệt đối không trả về mật khẩu, API key hay chuỗi kết nối DB) và giao diện Angular 22 Standalone Signals (ChangeDetectionStrategy.OnPush) tại /platform-monitoring gồm 4 tầng tiếng Việt dễ hiểu (hỗ trợ song ngữ VI/EN qua TranslatePipe và chế độ Sáng/Tối):
-   - Tầng 1 (Sức khỏe Hạ tầng & Dịch vụ tích hợp): trạng thái Backend, PostgreSQL 17 (độ trễ truy vấn), bộ nhớ/uptime/COMMIT_SHA, trạng thái cấu hình Firebase Admin, Gmail SMTP và Gemini AI.
-   - Tầng 2 (Lưu lượng HTTP, Độ trễ p50/p95/p99 & Rate Limit): tốc độ yêu cầu, phân vị độ trễ theo nhóm API chính, tách riêng phản hồi giới hạn tần suất HTTP 429 với lỗi máy chủ HTTP 5xx.
-   - Tầng 3 (Nhịp đập Nghiệp vụ SaaS thời gian thực): tổng số doanh nghiệp/chi nhánh hoạt động, số đơn giữ chỗ PendingPayment đang hiệu lực, thống kê SePay Webhook 24 giờ, số ca thu ngân đang mở và tác vụ buồng phòng chờ xử lý.
-   - Tầng 4 (Cảnh báo Bảo mật, Kiểm toán & Hạn mức AI): nhật ký sự kiện bảo mật/kiểm toán gần nhất đã che PII (chặn chéo chi nhánh ERR_PROPERTY_FORBIDDEN, lỗi xác thực webhook, lượt gọi AiUsageLogs & tỷ lệ fallback).
-2. Tái sử dụng các thành phần dùng chung (<app-page-header>, <app-stat-card>, <app-status-badge>, <app-empty-state>, businessDate pipe) và bổ sung đầy đủ bài kiểm thử xUnit + Vitest.
+NHIỆM VỤ 1 - GAP-W11-01 (P0): BACKEND GIÁM SÁT & TRUY VẾT 4 TẦNG THEO CORRELATIONID (/api/platform/monitoring/*)
+1. Thiết kế Backend API cho trang /platform-monitoring khớp Hình 7.2 Báo cáo Hội đồng (chỉ cho phép GlobalRole == SuperAdmin, từ chối Fail-Closed HTTP 401/403 với mọi vai trò khác, tuyệt đối không trả về mật khẩu, API key, chuỗi kết nối DB hay PII):
+   - Truy vết lỗi 4 tầng Clean Architecture theo CorrelationId bằng tiếng Việt tự nhiên kèm gợi ý xử lý: Tầng 1 Client (Angular Global ErrorHandler + X-Correlation-Id) -> Tầng 2 Controller/Middleware -> Tầng 3 Service/CQRS (Firebase/SePay/SMTP) -> Tầng 4 Data (EF Core PostgreSQL 17 & Cache), đọc trực tiếp từ Loki/Prometheus nội bộ.
+   - 5 Thẻ Sức khỏe Hạ tầng Realtime: PostgreSQL 17, Cache, Firebase Admin, Gmail SMTP, SePay Webhook.
+   - Nhật ký SePay Webhook, Email SMTP & hạn mức AI (AiUsageLogs) đã khử sạch PII kèm thống kê p50/p95/p99 và tách biệt HTTP 429 vs HTTP 5xx.
+   - Hỗ trợ luồng duyệt nhanh SubscriptionPayments 1 chạm (POST /api/platform/subscriptions/payments/{id}/confirm) và tách dữ liệu Demo 34 tỉnh khỏi tenant dùng cho benchmark tải k6.
+2. Viết đầy đủ bài kiểm thử đơn vị và tích hợp xUnit (SuperAdmin nhận HTTP 200, Owner/Manager/Receptionist/ẩn danh bị chặn HTTP 401/403, kiểm tra khử PII).
 
 NHIỆM VỤ 2 - GAP-W11-02 (P0): QUÉT OWASP ZAP BASELINE (M15) & DIỄN TẬP DR / ROLLBACK (M12)
 Thực hiện trong khung giờ thấp điểm (22:00 - 02:00 UTC+7) để không ảnh hưởng phiên UAT người dùng:
 1. Chạy OWASP ZAP Baseline Scan (ghcr.io/zaproxy/zaproxy:stable) trên https://luxustay.duckdns.org, phân loại toàn bộ quy tắc PASS / WARN / FAIL, rà soát security headers tại deploy/Caddyfile và frontend/nginx.conf, lập biên bản trung thực tại docs/reports/security/OWASP-ZAP-WEEK11.md.
-2. Thực hiện diễn tập sao lưu pg_dump (-Fc, giữ tệp dump ngoài Git) và khôi phục bằng pg_restore vào cơ sở dữ liệu kiểm thử độc lập hotel_saas_dr_verify (không ghi đè DB Staging đang chạy), đối chiếu số lượng bản ghi trên tối thiểu 8 bảng cốt lõi (Tenants, Properties, Rooms, Reservations, Payments, Invoices, GuestProfiles, CashierShifts); kết hợp diễn tập deploy/vps-rolling-update.sh --rollback để đo thực tế RTO (mục tiêu <= 15 phút) và RPO, lưu biên bản tại docs/reports/ops/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md.
+2. Thực hiện diễn tập sao lưu pg_dump (-Fc, giữ tệp dump ngoài Git) và khôi phục bằng pg_restore vào cơ sở dữ liệu kiểm thử độc lập hotel_saas_dr_verify (không ghi đè DB Staging đang chạy), đối chiếu khớp 100% số lượng bản ghi trên 8 bảng cốt lõi (Tenants, Properties, Users, Rooms, Reservations, Payments, Invoices, AuditLogs); kết hợp diễn tập deploy/deploy.sh --rollback để đo thực tế RTO (mục tiêu <= 15 phút) và RPO, lưu biên bản tại docs/reports/ops/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md.
 
 NHIỆM VỤ 3 - GAP-W11-05 (P0): TỔNG HỢP BÁO CÁO HỘI ĐỒNG 9 CHƯƠNG & KIỂM TRA ĐẠO VĂN (<= 20%)
 1. Cập nhật docs/reports/BAO-CAO-TONG-KET-DE-TAI-578-HCMUTE.md đồng bộ 100% số liệu thực nghiệm Tuần 10 - 11 của cả ba thành viên.
@@ -179,7 +175,16 @@ GitHub: khoinguyen1310.
 Nhánh làm việc: feature/nguyen-week11-sus-a11y-retest-thesis
 
 ALLOWED FILES:
+- frontend/src/app/features/platform-monitoring/**
+- frontend/src/app/core/services/platform-monitoring*
+- frontend/src/app/app.routes.ts
+- frontend/src/app/layouts/admin-layout/**
+- frontend/src/app/core/i18n/core.{vi,en}.ts
+- frontend/package.json
+- frontend/package-lock.json
+- frontend/vitest.config.*
 - docs/reports/a11y/WCAG-21-AA-RETEST-WEEK11.md
+- docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md
 - docs/reports/load-tests/**
 - docs/reports/evidence/week11/a11y-*.png
 - docs/reports/evidence/week11/sus-nguyen-*.png
@@ -187,12 +192,15 @@ ALLOWED FILES:
 
 FORBIDDEN FILES:
 - backend/**
-- frontend/src/**
+- frontend/src/app/core/handlers/**
+- frontend/src/app/core/interceptors/**
+- frontend/src/app/app.config.ts
 - frontend/e2e/**
 - deploy/**
 - .github/workflows/**
 - docs/reports/security/**
 - docs/reports/ops/**
+- docs/reports/uat/**
 - Báo cáo cá nhân của An và Tân.
 
 --------------------------------------------------------------------------------
@@ -214,19 +222,26 @@ feature/nguyen-week11-sus-a11y-retest-thesis
 
 Tuân thủ toàn bộ quy định tại PHẦN A và phạm vi file tại PHẦN C. Kiểm tra git status, git fetch origin và tạo nhánh từ origin/develop mới nhất.
 
-NHIỆM VỤ 1 - GAP-W11-03 (P0): THU THẬP >= 5 PHIẾU SUS NGƯỜI THẬT (B2C & QUẢN LÝ) VÀ PHỐI HỢP ĐO KPI-01
+NHIỆM VỤ 1 - GAP-W11-01 & M18: GIAO DIỆN FRONTEND /platform-monitoring & VITEST COVERAGE FRONTEND
+1. Xây dựng giao diện Angular 22 Standalone Signals (ChangeDetectionStrategy.OnPush) tại frontend/src/app/features/platform-monitoring/** kết nối API giám sát của An, tái sử dụng <app-page-header>, <app-stat-card>, <app-status-badge>, <app-empty-state>, businessDate pipe, hỗ trợ song ngữ VI/EN qua TranslatePipe và WCAG 2.1 AA:
+   - 5 Thẻ Sức khỏe Hạ tầng Realtime (PostgreSQL 17, Cache, Firebase Admin, Gmail SMTP, SePay Webhook).
+   - Bảng điều khiển truy vết 4 tầng tiếng Việt theo CorrelationId (Client -> Controller -> Service -> Data).
+   - Nhật ký SePay Webhook, SMTP & AI Quota đã che PII và nút duyệt nhanh SubscriptionPayments 1 chạm (POST /api/platform/subscriptions/payments/{id}/confirm).
+2. Cài đặt @vitest/coverage-v8 (frontend/package.json / frontend/package-lock.json), chạy Vitest coverage và xuất báo cáo Line/Branch % cho các phân hệ Frontend cốt lõi (M18) vào docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md.
+
+NHIỆM VỤ 2 - GAP-W11-03 (P0): THU THẬP >= 5 PHIẾU SUS NGƯỜI THẬT (B2C & QUẢN LÝ) VÀ PHỐI HỢP ĐO KPI-01 (>= 10 LƯỢT TOÀN NHÓM)
 1. Sử dụng đúng biểu mẫu 10 câu hỏi SUS tiếng Việt thống nhất của nhóm để ghi nhận kết quả khảo sát từ tối thiểu 5 người tham gia thật (không trùng thành viên nhóm và không trùng danh sách 5 người nhóm vận hành của Tân) sau khi họ trực tiếp trải nghiệm trên https://luxustay.duckdns.org:
    - Luồng Khách đặt phòng trực tuyến (tìm kiếm 34 tỉnh/thành hoặc AI Smart Search, xem chi tiết cơ sở, tính báo giá và giữ phòng tạm 15 phút - dừng trước bước chuyển tiền thật).
    - Luồng Quản lý khách sạn / doanh thu (xem biểu đồ doanh thu Dashboard/Reports, quản lý bảng giá và hộp thoại xác nhận giá AI đề xuất).
-2. Phối hợp cùng Trần Trọng Tân bấm giờ thực tế cho KPI-01 (Tìm kiếm và giữ phòng trực tuyến <= 180 giây) trên các lượt người tham gia B2C.
+2. Phối hợp cùng Trần Trọng Tân bấm giờ thực tế cho KPI-01 (Tìm kiếm và giữ phòng trực tuyến <= 180 giây, tổng mẫu >= 10 lượt toàn nhóm) trên các lượt người tham gia B2C.
 3. Mã hóa ẩn danh toàn bộ người tham gia (P-B2C-01.., P-MGR-01..; tuyệt đối không lưu họ tên thật, SĐT, email vào Git), tính điểm SUS từng phiếu theo công thức Brooke (1996) và bàn giao bảng điểm đã kiểm tra sang Tân để hợp nhất đủ >= 10 phiếu toàn nhóm. Tuyệt đối không tự tạo phiếu hoặc chỉnh điểm.
 
-NHIỆM VỤ 2 - GAP-W11-04 (P1): TÁI KIỂM ĐỊNH WCAG 2.1 AA SAU BẢN VÁ 4752e4b
-1. Chạy lại kịch bản quét tự động headless Chrome + axe-core ở khung nhìn 1365x900 trên 6 màn hình (Dashboard, Reports, Rates, Room Types, Promotions, B2C Booking) trên bản Staging hiện hành, kết hợp kiểm tra thủ công điều hướng bàn phím đầy đủ (Tab, Shift+Tab, Enter, Escape, quản lý focus trên hộp thoại xác nhận giá AI và thông báo lỗi biểu mẫu).
+NHIỆM VỤ 3 - GAP-W11-04 (P1): TÁI KIỂM ĐỊNH WCAG 2.1 AA (M08) SAU BẢN VÁ 4752e4b
+1. Chạy lại kịch bản quét tự động headless Chrome + axe-core ở khung nhìn 1365x900 trên 6 màn hình cũ (Dashboard, Reports, Rates, Room Types, Promotions, B2C Booking) cộng tuyến mới /platform-monitoring trên bản Staging, kết hợp kiểm tra thủ công điều hướng bàn phím đầy đủ (Tab, Shift+Tab, Enter, Escape, quản lý focus trên hộp thoại xác nhận giá AI và thông báo lỗi biểu mẫu).
 2. Lập biên bản đối chiếu Trước (12/12/2026) và Sau bản vá 4752e4b tại docs/reports/a11y/WCAG-21-AA-RETEST-WEEK11.md: xác minh cụ thể các lỗi tương phản màu (3,76:1 và 4,42:1), tiêu đề trang quản trị (WCAG 2.4.2) và nhãn điều khiển (WCAG 2.5.3), đồng thời ghi nhận trung thực mọi giới hạn hoặc cảnh báo còn lại.
 
-NHIỆM VỤ 3 - GAP-W11-05 (P0): BIÊN SOẠN NỘI DUNG BÁO CÁO HỘI ĐỒNG & KIỂM SOÁT TRÙNG LẶP <= 20%
-1. Tổng hợp mạch lạc, tự nhiên số liệu thực nghiệm các phần phụ trách (tối ưu cache danh mục tỉnh -56,24%, k6 Public Search & AI Smart Search, SignalR 25.544 phiên WebSocket cô lập chéo chi nhánh 100%, Biểu đồ doanh thu & AI Dynamic Pricing, kết quả kiểm toán trước/sau WCAG 2.1 AA và phần khảo sát SUS nhóm B2C/Quản lý) để đóng góp vào Báo cáo Hội đồng.
+NHIỆM VỤ 4 - GAP-W11-05 (P0): BIÊN SOẠN NỘI DUNG BÁO CÁO HỘI ĐỒNG & KIỂM SOÁT TRÙNG LẶP <= 20%
+1. Tổng hợp mạch lạc, tự nhiên số liệu thực nghiệm các phần phụ trách (tối ưu cache danh mục tỉnh -56,24%, k6 Public Search & AI Smart Search, SignalR 25.544 phiên WebSocket cô lập chéo chi nhánh 100%, Biểu đồ doanh thu & AI Dynamic Pricing, Vitest Coverage Frontend M18, kết quả kiểm toán trước/sau WCAG 2.1 AA và phần khảo sát SUS nhóm B2C/Quản lý) để đóng góp vào Báo cáo Hội đồng.
 2. Diễn đạt học thuật rõ ràng, trích dẫn đúng nguồn (Brooke 1996, W3C WCAG 2.1), tránh văn mẫu sáo rỗng nhằm đảm bảo tỷ lệ trùng lặp kiểm tra đạo văn <= 20% trong đợt 17/12 - 25/12/2026.
 3. Hoàn thiện báo cáo cá nhân tại docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md, kiểm tra 100% liên kết file/commit hợp lệ và 0 PII trước khi bàn giao.
 
@@ -245,8 +260,12 @@ GitHub: trantrongtan096.
 Nhánh làm việc: feature/tan-week11-human-uat-kpi-sus-thesis
 
 ALLOWED FILES:
+- frontend/src/app/core/handlers/**
+- frontend/src/app/core/interceptors/**
+- frontend/src/app/app.config.ts
 - frontend/e2e/**
 - docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md
+- docs/reports/uat/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md
 - docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md
 - docs/reports/uat/SUS-OPERATIONS-WEEK10.md
 - docs/reports/evidence/week11/uat-*.png
@@ -255,7 +274,11 @@ ALLOWED FILES:
 
 FORBIDDEN FILES:
 - backend/**
-- frontend/src/**
+- frontend/src/app/features/platform-monitoring/**
+- frontend/src/app/core/services/platform-monitoring*
+- frontend/src/app/app.routes.ts
+- frontend/src/app/layouts/admin-layout/**
+- frontend/src/app/core/i18n/**
 - deploy/**
 - .github/workflows/**
 - docs/reports/security/**
@@ -283,23 +306,25 @@ feature/tan-week11-human-uat-kpi-sus-thesis
 
 Tuân thủ toàn bộ quy định tại PHẦN A và phạm vi file tại PHẦN D. Kiểm tra git status, git fetch origin và tạo nhánh từ origin/develop mới nhất.
 
-NHIỆM VỤ 1 - GAP-W11-03 (P0): NGHIỆM THU UAT NGƯỜI THẬT 29 CA, BẤM GIỜ KPI-01/KPI-02 & TỔNG HỢP >= 10 PHIẾU SUS
+NHIỆM VỤ 1 - GAP-W11-01 & GAP-W11-04 (P0/P1): TẦNG 1 ClientErrorTelemetryHandler, RBAC 403 & HỒI QUY PLAYWRIGHT E2E (M19)
+1. Triển khai Tầng 1 ClientErrorTelemetryHandler (Angular Global ErrorHandler) và interceptor gắn X-Correlation-Id tại frontend/src/app/core/handlers/**, frontend/src/app/core/interceptors/**, frontend/src/app/app.config.ts để truyền mã truy vết CorrelationId qua cả 4 tầng tới Backend /platform-monitoring.
+2. Sau khi tích hợp /platform-monitoring lên Staging, chạy lại trọn bộ 17 kịch bản Playwright E2E và bổ sung kiểm thử RBAC 403 + hiển thị /platform-monitoring (SuperAdmin truy cập được bảng 4 tầng, Receptionist và các vai trò khác bị chặn về /forbidden).
+3. Đảm bảo tắt E2E_ALLOW_MUTATIONS=false và khôi phục trạng thái phòng thử nghiệm về Clean ngay sau khi chạy xong.
+
+NHIỆM VỤ 2 - GAP-W11-03 (P0): NGHIỆM THU UAT NGƯỜI THẬT 29 CA, ĐO KPI-01 (>= 10 LƯỢT) / KPI-02, ĐỐI CHIẾU SQL M03 (>= 99%) & TỔNG HỢP >= 10 PHIẾU SUS
 1. Tổ chức và ghi nhận kết quả phiên trải nghiệm của người tham gia thật trên môi trường Staging https://luxustay.duckdns.org (sử dụng dữ liệu doanh nghiệp thử nghiệm cô lập Khach San Sai Gon Central Luxury) đối với toàn bộ 29 ca UAT 3 vai trò vận hành:
    - Lễ tân (UAT-REC-01..09, 9 ca): đặt phòng tại quầy, hồ sơ khách CRM & cảnh báo Blacklist/VIP, nhận phòng, bàn giao mã PIN khóa phòng mô phỏng sau khi CheckedIn, trả phòng và biên phân quyền chi nhánh.
    - Thu ngân (UAT-CS-01..11, 11 ca): mở ca thu ngân, thu tiền mặt, đối chiếu doanh thu chuyển khoản VietQR tách riêng, duyệt/chi hoàn tiền D23, đối soát chênh lệch cuối ca, đóng ca và xem/gửi hóa đơn PDF A4.
    - Nhân viên buồng phòng trên khung nhìn di động 375x812 (UAT-HK-01..09, 9 ca): thông báo SignalR thời gian thực, tự nhận việc, cập nhật Dirty -> Cleaning -> Clean, quy tắc BR-HK01 và thao tác trên điện thoại.
 2. Ghi nhận bảng bấm giờ đồng hồ thực tế của người tham gia cho:
-   - KPI-01 (Tìm kiếm và giữ phòng trực tuyến <= 180 giây, phối hợp cùng các lượt B2C của Nguyên).
+   - KPI-01 (Tìm kiếm và giữ phòng trực tuyến <= 180 giây, tổng hợp tối thiểu 10 lượt toàn nhóm phối hợp cùng các lượt B2C của Nguyên).
    - KPI-02 (Nhận phòng tại quầy <= 120 giây và Trả phòng tại quầy <= 120 giây, đo tách riêng từng nghiệp vụ).
    Tính thời gian trung bình, trung vị (median), giá trị nhỏ nhất/lớn nhất và tỷ lệ lượt đạt mục tiêu. Tuyệt đối không dùng thời gian chạy Playwright tự động thay cho số đo người thật.
-3. Thu thập tối thiểu 5 phiếu khảo sát SUS hợp lệ từ người tham gia đóng 3 vai trò vận hành, sau đó hợp nhất cùng >= 5 phiếu nhóm B2C/Quản lý của Nguyễn Khôi Nguyên thành bảng tổng hợp >= 10 phiếu SUS toàn nhóm tại docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md (mã hóa ẩn danh P-01..P-10, không lưu thông tin cá nhân thật, không tự tạo phiếu hay chỉnh sửa điểm số).
-
-NHIỆM VỤ 2 - GAP-W11-04 (P1): CHẠY HỒI QUY PLAYWRIGHT E2E SAU KHI TÍCH HỢP /platform-monitoring
-1. Sau khi nhóm trưởng triển khai trang /platform-monitoring lên Staging, chạy lại bộ 17 kịch bản Playwright E2E để xác nhận 17/17 kịch bản tiếp tục PASS ổn định (và bổ sung kiểm tra quyền truy cập /platform-monitoring cho SuperAdmin vs Receptionist nếu phù hợp).
-2. Đảm bảo tắt E2E_ALLOW_MUTATIONS=false và khôi phục trạng thái phòng thử nghiệm về Clean ngay sau khi chạy xong.
+3. Thực hiện truy vấn SQL trực tiếp trên Staging DB để đối chiếu tồn phòng và khoảng đệm dọn phòng 30 phút (M03 >= 99%, 0 ca vi phạm đệm 30 phút), lưu biên bản tại docs/reports/uat/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md.
+4. Thu thập tối thiểu 5 phiếu khảo sát SUS hợp lệ từ người tham gia đóng 3 vai trò vận hành, sau đó hợp nhất cùng >= 5 phiếu nhóm B2C/Quản lý của Nguyễn Khôi Nguyên thành bảng tổng hợp >= 10 phiếu SUS toàn nhóm tại docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md (mã hóa ẩn danh P-01..P-10, không lưu thông tin cá nhân thật, không tự tạo phiếu hay chỉnh sửa điểm số).
 
 NHIỆM VỤ 3 - GAP-W11-05 (P0): BIÊN SOẠN NỘI DUNG BÁO CÁO HỘI ĐỒNG & KIỂM SOÁT TRÙNG LẶP <= 20%
-1. Biên soạn mạch lạc, tự nhiên các mục Báo cáo Hội đồng thuộc phần Phân hệ Vận hành PMS (CashierShift, GuestProfile, vòng đời SmartLock chỉ cấp khi Check-in), Kiểm thử đầu cuối Playwright E2E 17/17 và Đánh giá thực nghiệm người dùng (UAT 29 ca, KPI-01, KPI-02, SUS >= 10 phiếu).
+1. Biên soạn mạch lạc, tự nhiên các mục Báo cáo Hội đồng thuộc phần Phân hệ Vận hành PMS (CashierShift, GuestProfile, vòng đời SmartLock chỉ cấp khi Check-in), Kiểm thử đầu cuối Playwright E2E 17/17 + /platform-monitoring, đối chiếu M03 >= 99% và Đánh giá thực nghiệm người dùng (UAT 29 ca, KPI-01 >= 10 lượt, KPI-02, SUS >= 10 phiếu).
 2. Kiểm tra kỹ 100% đường dẫn ảnh minh chứng (đã che PII/token/PIN), liên kết tệp nội bộ và mã commit tồn tại thật trong Git, giữ văn phong học thuật tự nhiên đạt ngưỡng kiểm tra đạo văn <= 20% trong khung 17/12 - 25/12/2026.
 3. Hoàn thiện báo cáo cá nhân tại docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md trước khi bàn giao.
 
