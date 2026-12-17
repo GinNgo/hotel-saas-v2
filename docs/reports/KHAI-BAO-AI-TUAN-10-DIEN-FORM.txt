@@ -1,321 +1,345 @@
 TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH
-KHOA CÔNG NGHỆ THÔNG TIN - BỘ MÔN CÔNG NGHỆ PHẦN MỀM
+KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM
 
 KHAI BÁO SỬ DỤNG AI VÀ PROMPT THỰC HIỆN TUẦN 10
 
-Đề tài 578: Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2 - LuxeStay Cloud).
-GVHD: ThS. Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn).
-Thời gian báo cáo: 10/12/2026 - 16/12/2026 (khóa sổ đối chứng rạng sáng 17/12/2026 UTC+7).
+Đề tài 578: Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)
+GVHD: Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)
+Thời gian báo cáo: 10/12/2026 – 16/12/2026
 Kho mã nguồn: https://github.com/GinNgo/hotel-saas-v2
 Môi trường thử nghiệm: https://luxustay.duckdns.org
-Mốc triển khai trên VPS Staging: main @ 776a480 (PR #69, CI Run 49804816124, CD Run 49806602780, image sha-776a48088e28).
-Mốc tích hợp kiểm thử & benchmark trên develop: 26a9307 (PR #70, PR #71, CI Run 49899001523; đóng sổ báo cáo qua PR #72 -> develop và PR #73 -> main).
-Báo cáo tiến độ: BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md.
+Mốc tích hợp kiểm thử: develop tại 26a9307.
+Mốc triển khai: main tại 776a480.
+Báo cáo tiến độ: https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md
+Khai báo AI chi tiết: https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md
 
-Trong Tuần 10, nhóm sử dụng AI để hỗ trợ chẩn đoán lỗi hạ tầng Staging, tối ưu bộ nhớ đệm API danh mục tỉnh, khắc phục lỗi hóa đơn PDF/QR và khả năng tiếp cận giao diện WCAG 2.1 AA, tái cấu trúc bảo mật luồng thanh toán cọc và khóa phòng thông minh, hoàn thiện bộ 17 kịch bản Playwright E2E trên cả Local và Staging, chạy kiểm thử tải SignalR 50/100 VUs, vá sạch lỗ hổng phụ thuộc và kiểm toán độ bao phủ M18. Toàn bộ khóa bí mật và dữ liệu cá nhân được giữ ngoài nội dung prompt. Các thành viên trực tiếp kiểm tra, phát hiện các sai sót nghiệp vụ hoặc kỹ thuật trong mã do AI đề xuất và chỉnh sửa trước khi hợp nhất qua Pull Request (--no-ff).
+Trong Tuần 10, nhóm sử dụng AI để hỗ trợ tìm nguyên nhân các lỗi còn lại từ Tuần 09, điều chỉnh mã nguồn và chuẩn bị các bài kiểm thử. Nhóm bổ sung kết quả chạy lại Playwright và k6 ngày 17/12/2026 vào phần công việc của từng thành viên.
+
+Các prompt dưới đây được nhóm tóm tắt theo từng nhiệm vụ đã thực hiện. Tên công cụ và phiên bản được ghi theo khai báo của từng thành viên.
 
 ================================================================
-THÀNH VIÊN 1: NGÔ VÕ TUẤN AN
+THÀNH VIÊN 1 – NGÔ VÕ TUẤN AN
 MSSV: 24TX810001
 GitHub: GinNgo
 ================================================================
 
-Vai trò: Nhóm trưởng, phụ trách hạ tầng Staging/VPS, xác thực Firebase/Google/JWT, hóa đơn PDF/QR & đối soát SePay VietQR, bảo mật vòng đời SmartLock, giao diện Storefront/Auth, bảo mật thư viện, CI/CD và tích hợp mã nguồn của nhóm.
+Vai trò: Nhóm trưởng, phụ trách triển khai hệ thống trên VPS, xác thực người dùng, đặt phòng, thanh toán, hóa đơn và tích hợp mã nguồn của các thành viên.
 
-----------------------------------------------------------------
-[Ô 1: Công cụ AI]
-----------------------------------------------------------------
+[Ô 1. Công cụ AI]
 
 Google Antigravity.
 
-----------------------------------------------------------------
-[Ô 2: Phiên bản/model]
-----------------------------------------------------------------
+[Ô 2. Phiên bản/model]
 
 Gemini 4 Neon và Gemini 4 Carbon.
 
-----------------------------------------------------------------
-[Ô 3: Prompt đã dùng]
-----------------------------------------------------------------
+[Ô 3. Prompt đã dùng]
 
-Prompt 1 - Chẩn đoán và sửa lỗi khởi tạo Firebase Admin trên Staging (Ca AC1.2)
+Prompt 1 – Khắc phục lỗi giữ phòng sau khi xác thực OTP
 
-- Đối chiếu cấu hình mount thư mục bí mật giữa deploy/docker-compose.staging.yml, deploy/docker-compose.staging.override.yml, backend/Dockerfile và workflow .github/workflows/cd-vps.yml.
-- Phân tích nhánh khởi tạo FirebaseApp trong FirebaseAuthService.cs để xác định nguyên nhân trả về thông báo chưa khởi tạo dịch vụ xác thực trên máy chủ khi chạy ca giữ phòng AC1.2 ngày 13/12/2026.
-- Thiết kế cơ chế xác minh chữ ký Firebase ID Token dự phòng không trạng thái bằng bộ khóa công khai RS256 (Google JWKS) và tách rõ mã lỗi hạ tầng HTTP 503 với lỗi token không hợp lệ HTTP 401.
-- Bổ sung bộ bài kiểm thử đơn vị bao phủ các nhánh thiếu chứng chỉ, token hết hạn, sai projectId và thiếu cờ xác thực số điện thoại.
+- Kiểm tra trường hợp khách nhập đúng OTP nhưng hệ thống báo chưa khởi tạo Firebase Admin khi gửi yêu cầu giữ phòng.
+- Đối chiếu đường dẫn đến tệp cấu hình Firebase trong Docker Compose với đường dẫn ứng dụng sử dụng trên VPS.
+- Bổ sung cách xác minh chữ ký bằng khóa công khai của Google và các bài kiểm thử cho trường hợp thiếu cấu hình, token hết hạn hoặc không hợp lệ.
 
-Prompt 2 - Khắc phục hóa đơn PDF thiếu mã QR/MST, vá lỗ hổng NU1903 và mở cổng duyệt gói thuê bao
+Prompt 2 – Hoàn thiện chức năng xuất hóa đơn tại quầy
 
-- Phân tích nguyên nhân hóa đơn PDF của đơn khách vãng lai tại quầy (INV-20261211-RES-65KMN7) thiếu ảnh mã QR tra cứu và hiển thị Mã số thuế "Chưa cập nhật".
-- Cập nhật ReportExportService.cs, CheckOutReservationCommandHandler.cs và IssueOfficialInvoiceCommandHandler.cs để sinh mã QR cho cả đơn trực tuyến (?token=...) và đơn tại quầy (?code=RES-...), đồng thời kế thừa Mã số thuế từ PrintTemplateConfigs.TaxNumber.
-- Kiểm tra cảnh báo lỗ hổng bắc cầu NU1903 trên cây thư viện .NET 10, sửa lỗi khởi tạo dữ liệu khi cơ sở dữ liệu trống (BUG-W10-01) và bổ sung endpoint dành riêng cho SuperAdmin xác nhận nâng cấp gói thuê bao mà không vi phạm quy tắc cô lập dữ liệu D24 (BUG-W10-04).
+- Kiểm tra nguyên nhân hóa đơn PDF của khách đặt tại quầy thiếu mã QR và mã số thuế.
+- Bổ sung đường dẫn tra cứu theo mã đặt phòng và lấy mã số thuế từ cấu hình mẫu in khi cần.
+- Rà soát cảnh báo NU1903 và kiểm tra quyền xác nhận thanh toán gói dịch vụ của SuperAdmin.
 
-Prompt 3 - Khắc phục lỗi giao diện vận hành và tiêu chuẩn tiếp cận WCAG 2.1 AA
+Prompt 3 – Khắc phục lỗi hiển thị trên giao diện quản lý
 
-- Dựa trên biên bản quét axe-core 4.14.1 của Nguyên và danh sách lỗi E2E của Tân, điều chỉnh độ tương phản màu của huy hiệu trạng thái (3,76:1) và chữ phụ trang bảng giá (4,42:1) đạt ngưỡng tối thiểu 4,5:1 của WCAG 1.4.3.
-- Khắc phục lỗi tràn hai nút thao tác 44x44px trên thẻ phòng /rooms làm chặn sự kiện chuột ở kịch bản W9-03 (BUG-W10-05) và lỗi chồng lấn thanh tiêu đề ở khung nhìn di động 375x812 (BUG-W10-03).
-- Gắn tiêu đề trình duyệt tiếng Việt riêng biệt cho các tuyến quản trị theo WCAG 2.4.2 và đồng bộ nhãn aria-label khớp văn bản hiển thị theo WCAG 2.5.3.
+- Dựa trên kết quả kiểm tra của Nguyên, điều chỉnh độ tương phản của nhãn trạng thái và phần chữ phụ trên trang bảng giá.
+- Kiểm tra lỗi hai nút thao tác bị tràn trên thẻ phòng mà Tân ghi nhận khi chạy Playwright.
+- Điều chỉnh thanh tiêu đề trên màn hình điện thoại và bổ sung tiêu đề riêng cho từng trang quản trị.
 
-Prompt 4 - Tái cấu trúc luồng Đăng nhập hợp nhất, Giữ phòng khi đã đăng nhập và Biểu trưng v3
+Prompt 4 – Điều chỉnh chức năng đăng nhập và giữ phòng
 
-- Phân tích và khắc phục lỗi trùng khóa duy nhất PostgreSQL 23505 (HTTP 500) khi đăng nhập Google OAuth trên tài khoản đã tồn tại.
-- Hợp nhất ô nhập định danh đăng nhập (Email, Tên đăng nhập, Số điện thoại), bổ sung ghi nhớ phiên đăng nhập và khôi phục mật khẩu qua hai kênh Email hoặc SMS OTP.
-- Tự động điền thẻ thông tin khách đã đăng nhập (có số điện thoại đã xác thực) trên trang /booking/hold để không phải nhập lại 4 trường liên hệ và mã OTP, đồng thời tách riêng chế độ "Đặt phòng hộ cho người khác" và bảo toàn tham số truy vấn của returnUrl.
-- Thiết kế lại biểu trưng LuxeStay v3 và cấu hình Nginx tách riêng chính sách lưu đệm cho tệp favicon trên thẻ trình duyệt.
+- Kiểm tra lỗi trùng dữ liệu khi khách đăng nhập lại bằng tài khoản Google.
+- Cho phép đăng nhập bằng email, tên đăng nhập hoặc số điện thoại và đặt lại mật khẩu qua email hoặc SMS OTP.
+- Giữ lại thông tin phòng đã chọn khi khách đăng nhập và điền thông tin của khách đã xác thực vào trang giữ phòng.
+- Kiểm tra trường hợp trình duyệt vẫn hiển thị biểu tượng cũ sau khi cập nhật giao diện.
 
-Prompt 5 - Lựa chọn Đặt cọc 30% / Thanh toán 100%, tái cấu trúc bảo mật SmartLock, vá vite@8.3.8, mirror.gcr.io và tổng hợp độ bao phủ M18
+Prompt 5 – Kiểm tra thanh toán, cấp mã mở cửa và triển khai hệ thống
 
-- Bổ sung bộ chọn phạm vi thanh toán trên trang giữ phòng B2C gồm Đặt cọc giữ chỗ 30% (DATCOC RES...) và Thanh toán toàn bộ 100% (THANHTOAN RES...), kèm cơ chế quy đổi giao dịch thử nghiệm 2.000 đồng có chú thích rõ quy tắc hạch toán 1:1 khi vận hành thực tế.
-- Đánh giá nguyên nhân trang tra cứu công khai /booking/status/:token hiển thị mã PIN mở khóa cửa 6 chữ số ngay sau khi chuyển khoản đặt cọc; gỡ bỏ hoàn toàn việc sinh và trả mã SmartLockPin trên mọi API/giao diện công khai B2C và trong webhook thanh toán, chuyển toàn bộ vòng đời cấp, che mặt nạ, mở xem bàn giao 15 giây và thu hồi mã PIN về bước Check-in / Check-out tại cổng nội bộ PMS trên những phòng có gắn thiết bị SmartLockDevice.
-- Nâng cấp vite trong frontend/package-lock.json khắc phục lỗ hổng GHSA-p4f5-76q4-ffq7, chuyển ảnh cơ sở Docker sang mirror.gcr.io tránh lỗi giới hạn 429 trên CI, đồng bộ 26 tệp SRS/SDD và hợp nhất dữ liệu Cobertura XML tính độ bao phủ M18 trên 4 phân hệ cốt lõi.
+- Bổ sung lựa chọn đặt cọc 30% hoặc thanh toán toàn bộ tiền phòng qua VietQR.
+- Kiểm tra nguyên nhân khách xem được mã mở cửa ngay sau khi đặt cọc. Chỉ cấp mã khi lễ tân thực hiện thủ tục nhận phòng cho khách.
+- Rà soát các thư viện Frontend, kiểm tra lỗi tải ảnh Docker khi chạy CI và tổng hợp độ bao phủ kiểm thử Backend từ kết quả Cobertura.
 
-----------------------------------------------------------------
-[Ô 4: Nội dung AI tạo ra]
-----------------------------------------------------------------
+[Ô 4. Nội dung AI tạo ra]
 
-- Mã nguồn cập nhật FirebaseAuthService.cs hỗ trợ xác minh dự phòng qua Google JWKS RS256, đồng bộ deploy/docker-compose.staging.override.yml và bộ bài kiểm thử đơn vị xác thực token.
+- Phần xử lý xác thực trong FirebaseAuthService.cs và các bài kiểm thử liên quan đến Firebase.
+- Phần tạo mã QR trên hóa đơn, lấy mã số thuế từ mẫu in và xử lý xác nhận thanh toán gói dịch vụ.
+- Mã giao diện đăng nhập, giữ phòng, thẻ phòng và phần điều chỉnh màu chữ trên các trang quản lý.
+- Phần xử lý lựa chọn số tiền thanh toán, tiếp nhận thông báo từ SePay và cấp, thu hồi mã mở cửa trong SmartLockLifecycleService.
+- Cấu hình phục vụ quá trình build, bảng tổng hợp độ bao phủ kiểm thử và bản dự thảo cập nhật tài liệu thiết kế.
 
-- Mã nguồn nhúng mã QR và kế thừa Mã số thuế dự phòng trong ReportExportService.cs, route POST /api/platform/subscriptions/payments/{paymentId}/confirm trên PlatformTenantsController.cs, cấu hình ghim gói vá NU1903 và bộ kiểm thử hồi quy trong Week10BackendP0RegressionTests.cs.
+[Ô 5. Phần bạn đã sửa / hoàn thiện]
 
-- Các bản sửa CSS/HTML khắc phục tràn khung thẻ phòng /rooms, thanh tiêu đề di động 375x812, bảng màu tương phản đạt chuẩn WCAG 2.1 AA và tiêu đề riêng cho các tuyến quản trị.
+Kiểm tra lỗi xác thực trên Staging
 
-- Mã nguồn xử lý Upsert cho SocialIdentity khi đăng nhập Google, giao diện đăng nhập hợp nhất một ô định danh, khôi phục mật khẩu qua SMS OTP, thẻ nhận diện khách đã đăng nhập trên /booking/hold, bộ biểu trưng SVG/favicon LuxeStay v3 và cấu hình cache trong frontend/nginx.conf.
+Khi đối chiếu cấu hình trên máy với cấu hình trên VPS, em phát hiện ứng dụng trên Staging chưa đọc được tệp cấu hình Firebase. Sau khi bổ sung tệp trên máy chủ và chỉnh lại Docker Compose, ứng dụng đã đọc được tệp theo đúng đường dẫn trong container.
 
-- Mã nguồn lựa chọn Đặt cọc 30% hoặc Thanh toán 100% trong GenerateVietQrQuery và ProcessSepayWebhookCommandHandler; dịch vụ miền SmartLockLifecycleService kèm bộ kiểm thử SmartLockLifecycleRegressionTests.cs; bản nâng cấp vite@8.3.8, cấu hình mirror.gcr.io, đồng bộ 26 tệp SRS/SDD và báo cáo độ bao phủ COVERAGE-M18-BACKEND-WEEK10.md.
+Phần xử lý lỗi cũng được điều chỉnh để trả về HTTP 503 khi dịch vụ chưa được cấu hình và HTTP 401 khi thông tin xác thực không hợp lệ. Trong hai lần kiểm tra lại ngày 15/12 và 16/12, hệ thống đều giữ phòng trong 15 phút cho các đơn RES-R6NF7V và RES-Q366VG.
 
-----------------------------------------------------------------
-[Ô 5: Phần bạn đã sửa/hoàn thiện]
-----------------------------------------------------------------
+Điều chỉnh phần đăng nhập và giao diện
 
-1. Xử lý hạ tầng khóa dịch vụ ngoài Git và nghiệm thu lại ca AC1.2
+Sau khi đổi tên ô nhập email, Playwright không còn tìm được ô đăng nhập theo bộ chọn cũ. Em chỉnh lại tên ô nhập để các kịch bản trước đó vẫn chạy được.
 
-- Trực tiếp cấp tệp firebase-adminsdk.json lên /opt/hotel-saas/secrets/firebase-adminsdk.json trên VPS với quyền chỉ đọc 0400 cho UID container 1654:1654 (giữ tuyệt đối ngoài Git, Docker image và nhật ký CI/CD), chạy kiểm tra chỉ đọc trong container hotelsaas-backend-api đạt exit 0.
-- Thực hiện hai lượt nghiệm thu giữ phòng thực tế tại Anantara Hoi An Resort -> Garden View Balcony Room (Phòng 203, 1.850.000 đồng, cọc 555.000 đồng):
-  + Lượt 1 (15/12/2026 00:52:43 UTC+7, số điện thoại đuôi ***5751): sinh đơn RES-R6NF7V, trạng thái PendingPayment, smartLockPin: null, giữ chỗ đúng 899,98 giây (15 phút 00 giây).
-  + Lượt 2 (16/12/2026 15:01:51 UTC+7, dùng đúng số điện thoại kiểm thử Firebase đuôi ***9786): sinh đơn RES-Q366VG (Id = 65a33aea-8d42-4392-acc8-7468a171d0c3), hết hạn lúc 15:16:51 UTC+7 (đúng 899,98 giây), dừng đúng trước bước thanh toán.
+Một lỗi khác xảy ra khi khách đăng nhập rồi quay lại trang đặt phòng. Đường dẫn bị mất tham số của phòng đã chọn, còn dữ liệu lưu từ lần trước lại ghi đè lên thông tin của khách. Để xử lý hai trường hợp này, em sửa cách chuyển trang và kiểm tra dữ liệu trước khi điền vào biểu mẫu.
 
-2. Phát hiện và sửa các lỗi trong mã do AI đề xuất trước khi phát hành
+- Tách riêng cấu hình lưu đệm biểu tượng trang web trên Nginx để trình duyệt cập nhật được biểu tượng mới.
+- Điều chỉnh thẻ phòng và thanh tiêu đề theo các lỗi Tân và Nguyên đã ghi nhận.
 
-- Phát hiện việc đổi tên formControlName trên màn hình đăng nhập làm gãy bộ chọn formControlName="email" của kịch bản Playwright E2E; đã điều chỉnh lại tại commit 312d484 để tương thích ngược 100%.
-- Phát hiện hàm router.navigate([returnUrl]) làm mã hóa hỏng chuỗi tham số truy vấn (?slug=...) và bản nháp sessionStorage cũ ghi đè thông tin tài khoản đã đăng nhập; đã chuyển sang navigateByUrl có bộ lọc chống Open-Redirect tại commit 419e822.
-- Phát hiện quy tắc Nginx gộp chung tệp ico|png|svg vào nhóm cache immutable 1 năm khiến trình duyệt giữ biểu tượng cũ; đã tách khối cấu hình max-age=300, must-revalidate tại commit a1e24cf.
-- Phát hiện lỗi nghiệp vụ nghiêm trọng khi quét chuyển khoản thật 2.000 đồng cho đơn RES-FZETVH ngày 16/12/2026: trang công khai /booking/status/:token tự sinh và hiển thị rõ mã PIN mở cửa 6 chữ số trước khi khách xuất trình giấy tờ tại quầy lễ tân. Đã bác bỏ luồng cũ, chỉ đạo tái cấu trúc qua SmartLockLifecycleService tại commit 365033e và 5947e42 (PR #68, PR #69), đồng thời thay hằng chuỗi kiểm thử bị gitleaks cảnh báo bằng Guid.NewGuid().ToString(). Kiểm tra lại GET /api/public/bookings/RES-FZETVH trên Staging xác nhận smartLockPin trả về null.
+Kiểm tra thanh toán và hóa đơn
 
-3. Nghiệm thu giao dịch thật VietQR 2.000 đồng, hóa đơn VAT 8% PDF/QR, Gmail SMTP và chốt ca thu ngân trên Staging
+Ngày 16/12, em chuyển khoản 2.000 đồng qua VietQR cho đơn RES-FZETVH. Sau khi SePay gửi thông báo, đơn chuyển sang trạng thái Confirmed.
 
-- Quét VietQR chuyển khoản thật 2.000 đồng vào tài khoản ACB ***647 cho đơn RES-FZETVH: SePay gọi POST /api/webhooks/sepay trả HTTP 200 trong 290,01 ms (CorrelationId = req-eab6ffeb419b43b8b0463169b5bd1037), ghi bản ghi Payments mã SEPAY-107989009 (Completed) và phát SignalR chuyển đơn sang Confirmed.
-- Hoàn tất chu trình nhận phòng, thu tiền mặt, trả phòng cho đơn RES-X3YB5P và phát hành hóa đơn chính thức INV-20261216-RES-X3YB5P trong bảng Invoices có đủ PropertyTaxCode = 0318928374, Subtotal = 740.741 đồng, VAT 8% = 59.259 đồng, GrandTotal = 800.000 đồng; xuất tệp PDF (41.350 bytes) xác nhận nhúng đối tượng ảnh mã QR 360x360 px trỏ tới ?code=RES-X3YB5P (không lộ lookupToken); gọi POST /api/invoices/send-email gửi thành công PDF đính kèm tới ng***@gmail.com qua smtp.gmail.com:587 (HTTP 200, sent: true, hasPdfAttachment: true, CorrelationId = req-6ad1378f8147404994a959e480cb54d3).
-- Đối soát và đóng ca thu ngân SH-20261216-01 khớp 100% (quỹ đầu ca 1.500.000 đồng, tiền mặt 1.598.000 đồng, chuyển khoản SePay 2.000 đồng tách riêng, kiểm đếm 3.098.000 đồng, VarianceVnd = 0 đồng).
-- Xác nhận nâng cấp doanh nghiệp kiểm thử lên gói Pro, tạo chi nhánh thứ 2 E2E-W10-B và tài khoản e2e.housekeeper@hotelsaas.local / e2e.guest@hotelsaas.local để cùng Tân chốt 17/17 Playwright Staging (PR #70) và cùng Nguyên chốt 25.544 phiên WebSocket SignalR (PR #71).
+Lúc kiểm tra lại đơn, trang tra cứu đã hiển thị mã mở cửa dù khách chưa nhận phòng. Em bỏ phần hiển thị mã trên trang này và chuyển bước cấp mã sang lúc lễ tân làm thủ tục nhận phòng tại quầy. Chức năng này chỉ áp dụng cho phòng có đăng ký thiết bị khóa.
 
-4. Kết quả kiểm thử tự động và chất lượng mã nguồn
+Hóa đơn PDF của đơn RES-X3YB5P sau khi sửa đã có mã QR, mã số thuế và thuế GTGT 8%. Sau khi gửi hóa đơn qua email, em đối chiếu số tiền cuối ca SH-20261216-01. Số tiền kiểm đếm và số tiền trên hệ thống đều là 3.098.000 đồng.
 
-- Backend Build & Tests (.NET 10 + PostgreSQL 17): 0 lỗi, 0 cảnh báo, 0 lỗ hổng NuGet; 1.135/1.135 bài kiểm thử PASS (952 Application + 1 Domain + 182 WebApi); độ bao phủ M18 đạt 81,18% Line Coverage (4/4 phân hệ >= 70%) và 60,19% Branch Coverage.
-- Frontend Build & Vitest (Angular 22): 0 lỗi, 0 cảnh báo, 0 lỗ hổng npm ở mọi mức độ (vite@8.3.8 tại commit 7940c80); 1.195/1.195 bài kiểm thử PASS trên 91 file.
-- Sửa sạch 29/29 liên kết nội bộ bị gãy trong thư mục docs/ (0/260 link gãy) tại commit 9f34488 và chuyển Docker base images sang mirror.gcr.io tại commit bd506b5.
+Kiểm tra phân quyền và tích hợp mã nguồn
 
-Minh chứng GitHub (21 commit non-merge của GinNgo trong tổng 47 commit non-merge toàn nhóm và 23 PR --no-ff PR #51..#73):
+Khi dùng tài khoản SuperAdmin để duyệt gói dịch vụ qua đường dẫn dành cho doanh nghiệp, hệ thống trả về HTTP 403. Với đường dẫn dành cho quản trị nền tảng, giao dịch nâng cấp gói Pro được xác nhận thành công.
 
-- Giao diện Storefront & OTP E.164: 3d4c8ed.
-- Firebase JWKS RS256, Hóa đơn QR/MST, NU1903 & WCAG/UI: a458469, 1c9364e, 4752e4b (PR #53, PR #54, PR #51).
-- Đăng nhập hợp nhất, SMS OTP Reset & Giữ phòng tự điền: c9bc203, 312d484, 7663f97, 419e822 (PR #55, PR #56, PR #57, PR #58, PR #59).
-- Biểu trưng & Favicon LuxeStay v3: 6ef4fa0, a1e24cf (PR #60, PR #61, PR #62, PR #63).
-- Đồng bộ hồ sơ SRS/SDD/Rubric & sửa link: 2681060, 9f34488 (PR #64, PR #65).
-- Cọc 30% / Thanh toán 100% & Demo Override 2.000 đồng: af4bb07, 4b53549 (PR #66, PR #67).
-- Tái cấu trúc bảo mật SmartLock không lộ PIN B2C: 365033e, 5947e42 (PR #68, PR #69).
-- Tái kiểm định Playwright Staging 17/17, SignalR 50/100 VUs, vá vite@8.3.8, mirror.gcr.io & chốt báo cáo Tuần 10 / kế hoạch Tuần 11: b1b302a, e37d2df, 7940c80, bd506b5 (PR #70, PR #71, PR #72, PR #73).
+- Rà soát các thư viện NuGet và npm, cập nhật Vite lên phiên bản 8.3.8 và điều chỉnh nguồn tải ảnh Docker.
+- Đối chiếu kết quả CI sau khi tích hợp mã nguồn với báo cáo kiểm thử và cập nhật tài liệu liên quan.
 
-Liên kết minh chứng:
+Minh chứng GitHub
 
-- PR #69 (phát hành main @ 776a480 lên VPS Staging):
+Tổng cộng 21 commit, gồm 17 commit cập nhật mã nguồn, kiểm thử và hạ tầng cùng 4 commit cập nhật tài liệu và báo cáo.
+
+- a458469
+  https://github.com/GinNgo/hotel-saas-v2/commit/a45846900dfcfbfb323dc3478ec7b858d5e3ddb0
+- 1c9364e
+  https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e7a691cc862ce5db140cb9357911259f5b
+- 4752e4b
+  https://github.com/GinNgo/hotel-saas-v2/commit/4752e4bf7e8778a1e60ba26b29970d3621590501
+- 419e822
+  https://github.com/GinNgo/hotel-saas-v2/commit/419e8224db3c284cd755b96f5aa215fe4bc3ef6b
+- 365033e
+  https://github.com/GinNgo/hotel-saas-v2/commit/365033e708c0ef43e3f7b3b36e4a8ce97dc7ecf1
+- 5947e42
+  https://github.com/GinNgo/hotel-saas-v2/commit/5947e423e9a5add041e503d5a23d64e915248f19
+- PR #69
   https://github.com/GinNgo/hotel-saas-v2/pull/69
-- PR #70 (Playwright Staging 17/17, vite@8.3.8 & mirror.gcr.io):
+- PR #70
   https://github.com/GinNgo/hotel-saas-v2/pull/70
-- PR #71 (SignalR 50/100 VUs & final-SHA k6 benchmark):
+- PR #71
   https://github.com/GinNgo/hotel-saas-v2/pull/71
-- CI Run 49899001523 (4/4 jobs PASS trên develop @ 26a9307):
+- CI Run 49899001523
   https://github.com/GinNgo/hotel-saas-v2/actions/runs/49899001523
-- CD Run 49806602780 (3/3 jobs PASS trên VPS Staging sha-776a48088e28):
+- c5e498f
+  https://github.com/GinNgo/hotel-saas-v2/commit/c5e498f
+- CD Run 49806602780
   https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602780
-
+- 776a480
+  https://github.com/GinNgo/hotel-saas-v2/commit/776a48088e28cdd31687cdd55a3233ce903654a9
 
 ================================================================
-THÀNH VIÊN 2: NGUYỄN KHÔI NGUYÊN
+THÀNH VIÊN 2 – NGUYỄN KHÔI NGUYÊN
 MSSV: 24TX810011
 GitHub: khoinguyen1310
 ================================================================
 
-Vai trò: Phụ trách tối ưu bộ nhớ đệm API danh mục tỉnh, chạy kiểm thử tải k6 (Public Search load/stress, AI Smart Search smoke, SignalR smoke/load/stress), kiểm tra xuất hóa đơn PDF/SMTP, kiểm toán WCAG 2.1 AA và chuẩn bị khảo sát SUS.
+Vai trò: Phụ trách kiểm thử tải chức năng tìm kiếm phòng, thông báo SignalR, kiểm tra hóa đơn và khả năng tiếp cận giao diện.
 
-----------------------------------------------------------------
-[Ô 1: Công cụ AI]
-----------------------------------------------------------------
+[Ô 1. Công cụ AI]
 
 ChatGPT / Codex và Kiro.
 
-----------------------------------------------------------------
-[Ô 2: Phiên bản/model]
-----------------------------------------------------------------
+[Ô 2. Phiên bản/model]
 
-GPT-6 (Codex) và Claude Opus 5.5.
+- ChatGPT / Codex – GPT-6 Codex.
+- Kiro – Claude Opus 5.5.
 
-----------------------------------------------------------------
-[Ô 3: Prompt đã dùng]
-----------------------------------------------------------------
+[Ô 3. Prompt đã dùng]
 
-Prompt 1 - Phân tích điểm nghẽn và triển khai cache cho API danh mục tỉnh (p99 < 400 ms)
+Prompt 1 – Cải thiện thời gian phản hồi của API danh mục tỉnh
 
-- Phân tích nguyên nhân GET /api/locations/provinces có độ trễ p99 = 488,31 ms dưới tải stress 100 VUs ở cuối Tuần 09 dù danh sách 34 tỉnh/thành đã được nạp trong bộ nhớ.
-- Thiết kế cơ chế lưu đệm chuỗi phản hồi JSON đã tuần tự hóa sẵn trong LocationsController.cs để loại bỏ chi phí cấp phát bộ nhớ và tuần tự hóa lặp lại trên mỗi yêu cầu HTTP.
-- Bổ sung kiểm thử đơn vị xác nhận định dạng phản hồi, mã trạng thái HTTP 200 và tính nhất quán dữ liệu sau khi bật bộ nhớ đệm.
+- Rà soát phần xử lý trong LocationsController và kết quả kiểm thử k6 ở Tuần 09.
+- Kiểm tra những bước hệ thống phải thực hiện lại mỗi lần lấy danh mục 34 tỉnh, thành phố.
+- Lưu kết quả đã chuyển sang JSON vào bộ nhớ đệm và bổ sung bài kiểm thử để đối chiếu dữ liệu trả về trước và sau khi thay đổi.
 
-Prompt 2 - Chạy đối chứng k6 Load/Stress, AI Smart Search và SignalR 50/100 VUs trên Staging
+Prompt 2 – Kiểm thử tải chức năng tìm kiếm phòng và SignalR
 
-- Thực hiện phép đo k6 stress 100 VUs trước và ngay sau khi bản sửa cache d2bec82 được triển khai lên Staging để đối chiếu trực tiếp với mốc 488,31 ms của Tuần 09, kèm kịch bản load 50 VUs và AI Smart Search smoke (AI_SMART_SEARCH=true).
-- Chạy kiểm thử kết nối thời gian thực scripts/load-tests/signalr-hub.k6.js từ cấp độ Smoke (5 VUs) đến hai mức Load (50 VUs, 6 phút) và Stress (100 VUs, 5 phút) trên bản chốt sha-776a48088e28 với hai chi nhánh cùng một doanh nghiệp để kiểm chứng cô lập chéo chi nhánh, đồng thời chạy đối chứng lại public-search.k6.js 100 VUs và làm sạch toàn bộ trường token trong tệp JSON xuất ra.
-- Phân tách rõ tỷ lệ phản hồi HTTP 429 do chính sách giới hạn tần suất 120 yêu cầu/phút/IP với lỗi máy chủ 5xx và phân tích ảnh hưởng của độ trễ mạng WAN dân dụng.
+- So sánh thời gian phản hồi trước và sau khi bổ sung bộ nhớ đệm với cùng kịch bản kiểm thử.
+- Phân biệt các yêu cầu bị giới hạn tần suất với các yêu cầu gặp lỗi máy chủ.
+- Kiểm tra chức năng tìm kiếm có hỗ trợ AI và kết nối SignalR ở các mức tải khác nhau.
+- Kiểm tra trường hợp lễ tân của một chi nhánh yêu cầu nhận thông báo của chi nhánh khác trong cùng doanh nghiệp.
 
-Prompt 3 - Kiểm tra xuất hóa đơn PDF, gửi email SMTP và quét WCAG 2.1 AA bằng axe-core
+Prompt 3 – Rà soát hóa đơn và giao diện
 
-- Kiểm tra thực tế luồng xuất tệp PDF và gọi POST /api/invoices/send-email trên hóa đơn Staging INV-20261211-RES-65KMN7, đối chiếu tệp đính kèm nhận được trong hộp thư Gmail kiểm thử.
-- Xây dựng kịch bản quét tự động bằng headless Chrome kết hợp axe-core 4.14.1 ở khung nhìn 1365x900 trên 6 màn hình chính (Dashboard, Reports, Rates, Room Types, Promotions, B2C Booking) kèm kiểm tra điều hướng 8 điểm Tab đầu tiên.
-- Soạn dự thảo phiếu khảo sát SUS tiếng Việt gồm 10 câu hỏi theo thang đo Brooke (1996) và hướng dẫn quy đổi điểm.
+- Kiểm tra nội dung hóa đơn trong tệp PDF đính kèm email của khách đặt phòng tại quầy.
+- Sử dụng axe-core để kiểm tra độ tương phản, tên các thành phần trên giao diện và thứ tự di chuyển khi sử dụng phím Tab.
+- Chuẩn bị phiếu khảo sát SUS bằng tiếng Việt để sử dụng khi tổ chức cho khách hàng và người quản lý trải nghiệm hệ thống.
 
-----------------------------------------------------------------
-[Ô 4: Nội dung AI tạo ra]
-----------------------------------------------------------------
+[Ô 4. Nội dung AI tạo ra]
 
-- Mã nguồn lưu đệm phản hồi JSON đã tuần tự hóa cho API danh mục tỉnh trong LocationsController.cs.
+- Phần lưu kết quả trả về của API danh mục tỉnh và các bài kiểm thử liên quan.
+- Bảng đối chiếu thời gian phản hồi của chức năng tìm phòng và kết quả kết nối SignalR theo từng mức tải.
+- Kịch bản kiểm tra giao diện bằng axe-core và danh sách các vị trí cần kiểm tra lại.
+- Bản dự thảo phiếu khảo sát SUS gồm 10 câu hỏi và hướng dẫn tính điểm.
 
-- Khung báo cáo đối chiếu trước/sau cho các đợt chạy k6 Public Search (stress 100 VUs, load 50 VUs, AI Smart Search smoke) và SignalR NotificationHub (Smoke 5 VUs, Load 50 VUs, Stress 100 VUs) kèm 3 tệp JSON summary đã ẩn danh token.
+[Ô 5. Phần bạn đã sửa / hoàn thiện]
 
-- Kịch bản quét tự động axe-core 4.14.1 và bảng tổng hợp lỗi độ tương phản màu, cảnh báo label-content-name-mismatch cùng vấn đề dùng chung tiêu đề trang trên 6 màn hình Staging.
+Đối chiếu kết quả kiểm thử tải
 
-- Bản dự thảo biểu mẫu 10 câu hỏi khảo sát SUS tiếng Việt và công thức chấm điểm.
+Ở Tuần 09, p99 của API danh mục tỉnh là 488,31 ms khi chạy với 100 người dùng ảo. Ngày 12/12, em dùng lại cùng kịch bản để so sánh hai lần đo. Trước khi bổ sung bộ nhớ đệm, p99 là 510,54 ms. Sau khi bổ sung, p99 giảm còn 213,66 ms.
 
-----------------------------------------------------------------
-[Ô 5: Phần bạn đã sửa/hoàn thiện]
-----------------------------------------------------------------
+Với 50 người dùng ảo, p95 của chức năng tìm phòng là 106,47 ms. Trong lần kiểm tra thêm chức năng tìm kiếm có hỗ trợ AI, cả 5 yêu cầu đều trả về HTTP 200.
 
-1. Kiểm chứng thực tế hiệu năng cache và benchmark SignalR 50/100 VUs trên Staging
+Ngày 17/12, khi kiểm tra lại cùng An trên phiên bản 776a480, p99 của API danh mục tỉnh tăng lên 446,82 ms, vượt ngưỡng 400 ms. Do điều kiện chạy khác nhau, em ghi riêng kết quả của từng ngày để tiếp tục đối chiếu.
 
-- Triển khai commit d2bec82 qua PR #52 lên Staging (CD Run 48937792111) và đo trực tiếp ngày 12/12/2026:
-  + Stress 100 VUs (d2bec82): p95 của API danh mục tỉnh giảm từ 265,52 ms xuống 54,09 ms; p99 giảm từ 488,31 ms (Tuần 09, exit 99) / 510,54 ms (trước deploy ngày 12/12) xuống còn 213,66 ms (exit 0, giảm 56,24%, đạt ngưỡng < 400 ms); tìm kiếm phòng p95 = 292,29 ms, 15.863 yêu cầu, 100% checks đạt, 0% lỗi 5xx.
-  + Load 50 VUs: API tỉnh p95 = 112,98 ms, tìm kiếm phòng thành công p95 = 106,47 ms (đạt KPI-04 <= 300 ms), 9.153 yêu cầu, 0% lỗi 5xx.
-  + AI Smart Search smoke (5 VUs, 30 giây): 5/5 yêu cầu AI trả HTTP 200, p95 = 1,40 s.
-- Đối chứng cuối kỳ trên bản sha-776a48088e28 ngày 17/12/2026 (từ máy Windows qua mạng WAN dân dụng, commit e37d2df, PR #71):
-  + SignalR Smoke (5 VUs): 303/303 kết nối WS thành công, negotiate p95 = 41,46 ms, JoinProperty p95 = 95,89 ms (exit 0).
-  + SignalR Load (50 VUs, 6 phút) và Stress (100 VUs, 5 phút): tổng cộng 25.544 phiên WebSocket (11.588 + 13.956), 0,00% lỗi HTTP, 99,98% kết nối WS thành công và chặn 100,00% (25.533 / 25.533 lượt) truy cập chéo chi nhánh trong cùng một doanh nghiệp; ghi nhận trung thực mã thoát exit 99 do negotiate p95 (623,31 ms / 524,42 ms) và JoinProperty p95 (430,00 ms / 795,00 ms) vượt ngưỡng loopback dưới tải đóng/mở TLS liên tục qua mạng WAN.
-  + Public Search Stress 100 VUs trên sha-776a48088e28: 5/6 ngưỡng đạt (checks 100%, lỗi 0,00%, tìm kiếm p95 = 361,91 ms / p99 = 670,58 ms, tỉnh p95 = 185,44 ms < 200 ms), riêng provinces p99 = 446,82 ms (exit 99, vượt +46,82 ms do jitter mạng WAN dân dụng so với 213,66 ms trên Linux).
+Kiểm tra thông báo giữa hai chi nhánh
 
-2. Phát hiện lỗi thiếu mã QR trên PDF đơn tại quầy và lập biên bản WCAG 2.1 AA trung thực
+Khi tổng hợp kết quả SignalR, em tách số phiên kết nối khỏi số lượt yêu cầu tham gia nhóm thông báo của chi nhánh khác. Trong hai lần chạy với 50 và 100 người dùng ảo, hệ thống từ chối đủ 25.533/25.533 yêu cầu sai chi nhánh.
 
-- Trực tiếp mở tệp PDF đính kèm trong hộp thư Gmail kiểm thử của hóa đơn INV-20261211-RES-65KMN7, phát hiện bản in của đơn đặt tại quầy thiếu mã QR tra cứu và thiếu Mã số thuế; chụp ảnh minh chứng finance-invoice-qr-missing.png chuyển cho nhóm trưởng khắc phục tại commit 1c9364e.
-- Rà soát kết quả axe-core 4.14.1, chỉ ra cụ thể huy hiệu chữ trắng nền xanh chỉ đạt tương phản 3,76:1, chữ phụ 11 px trên trang Rates đạt 4,42:1 và 5 trang quản trị dùng chung title của trang B2C để nhóm trưởng vá tại commit 4752e4b.
-- Giữ nguyên trạng thái phiếu khảo sát SUS là chờ thu phản hồi người thật trong Tuần 11, tuyệt đối không tự điền số liệu giả lập.
+Tuy nhiên, thời gian thiết lập kết nối và tham gia nhóm thông báo đều vượt ngưỡng quy định. Cả hai lần chạy k6 đều trả về mã thoát 99.
 
-Minh chứng GitHub:
+Kiểm tra hóa đơn và giao diện
 
-- d2bec82: Tối ưu bộ nhớ đệm phản hồi JSON cho API danh mục tỉnh.
-- 04f3c76: Tổng hợp báo cáo kiểm thử tải k6, kiểm tra hóa đơn/email, biên bản WCAG 2.1 AA và báo cáo cá nhân Tuần 10.
-- 6694aaf (PR #52): Tích hợp nhánh cá nhân vào develop.
-- e37d2df (PR #71, Co-authored-by): Benchmark SignalR 50/100 VUs và đối chứng public-search trên sha-776a48088e28.
+Khi mở tệp PDF đính kèm email của đơn đặt tại quầy, em phát hiện hóa đơn thiếu mã QR và mã số thuế nên đã chụp lại và chuyển cho An kiểm tra.
 
-Liên kết minh chứng:
+Qua kiểm tra sáu màn hình bằng axe-core và thử di chuyển bằng phím Tab, em ghi nhận các nội dung cần điều chỉnh sau.
 
-- Commit d2bec82:
+- Độ tương phản của chữ trên nhãn trạng thái chỉ đạt 3,76:1, phần chữ phụ trên trang bảng giá đạt 4,42:1.
+- Năm trang quản trị sử dụng chung tiêu đề với trang đặt phòng.
+
+Phiếu khảo sát SUS đã được chuẩn bị để lấy ý kiến của khách hàng và người quản lý trong Tuần 11.
+
+Minh chứng GitHub
+
+Hai commit cá nhân gồm d2bec82 và 04f3c76. Commit e37d2df ghi nhận phần tổng hợp kết quả kiểm thử tải cùng An.
+
+- d2bec82
   https://github.com/GinNgo/hotel-saas-v2/commit/d2bec821d5eaedef2a4f9833951ddde2e0ccc93c
-- Commit 04f3c76:
+- 04f3c76
   https://github.com/GinNgo/hotel-saas-v2/commit/04f3c762c483b9f56d06aec20f176f837d8884e0
-- Commit e37d2df:
-  https://github.com/GinNgo/hotel-saas-v2/commit/e37d2dff7c4ee2a592a743581a1183efb987693a
-- PR #52:
+- PR #52
   https://github.com/GinNgo/hotel-saas-v2/pull/52
-- PR #71:
+- e37d2df
+  https://github.com/GinNgo/hotel-saas-v2/commit/e37d2dff7c4ee2a592a743581a1183efb987693a
+- PR #71
   https://github.com/GinNgo/hotel-saas-v2/pull/71
-- CD Run 48937792111:
+- CD Run 48937792111
   https://github.com/GinNgo/hotel-saas-v2/actions/runs/48937792111
-
+- Kết quả chạy k6 ngày 12/12
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md
+- kết quả kiểm tra lại ngày 17/12
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md
 
 ================================================================
-THÀNH VIÊN 3: TRẦN TRỌNG TÂN
+THÀNH VIÊN 3 – TRẦN TRỌNG TÂN
 MSSV: 24TX810025
 GitHub: trantrongtan096
 ================================================================
 
-Vai trò: Phụ trách hoàn thiện bộ 17 kịch bản Playwright E2E đạt 100% PASS trên cả Local & Staging, chẩn đoán lỗi vận hành đa vai trò/di động 375x812, kiểm chứng kỹ thuật 29/29 ca nghiệp vụ 3 vai trò, chuẩn hóa quy trình đo KPI-01/KPI-02, phiếu SUS và tài liệu báo cáo/mục tiêu của nhóm.
+Vai trò: Phụ trách kiểm thử Playwright E2E, kiểm tra các nghiệp vụ vận hành, chuẩn bị nội dung nghiệm thu và khảo sát người dùng.
 
-----------------------------------------------------------------
-[Ô 1: Công cụ AI]
-----------------------------------------------------------------
+[Ô 1. Công cụ AI]
 
 Google Antigravity.
 
-----------------------------------------------------------------
-[Ô 2: Phiên bản/model]
-----------------------------------------------------------------
+[Ô 2. Phiên bản/model]
 
 Gemini 4 Neon.
 
-----------------------------------------------------------------
-[Ô 3: Prompt đã dùng]
-----------------------------------------------------------------
+[Ô 3. Prompt đã dùng]
 
-Prompt 1 - Khắc phục lỗi phụ thuộc khung giờ trong Flow 06 và tham số hóa W9-04 cho Playwright E2E
+Prompt 1 – Khắc phục lỗi nhận phòng tại quầy và kiểm tra gửi hóa đơn
 
-- Phân tích nguyên nhân kịch bản Flow 06 (nhận phòng tại quầy trong frontend/e2e/core-flows.spec.ts) bị lỗi khi chạy ngoài khung giờ cố định 14:00 do chênh lệch múi giờ máy chạy kiểm thử.
-- Điều chỉnh logic tính ngày/giờ nhận phòng động theo múi giờ Asia/Ho_Chi_Minh và nâng cấp kịch bản W9-04 (frontend/e2e/week9-operations.spec.ts) hỗ trợ biến môi trường E2E_INVOICE_EMAIL, E2E_EXPECT_SMTP_DELIVERY để kiểm chứng cả môi trường Local lẫn Gmail SMTP thực tế trên Staging.
+- Xem lại trường hợp Flow 06 bị lỗi khi chạy sau giờ nhận phòng cố định 14 giờ ở Tuần 09.
+- Điều chỉnh ngày và giờ nhận phòng theo thời điểm chạy kiểm thử với múi giờ Việt Nam.
+- Cập nhật kịch bản W9-04 để kiểm tra việc gửi hóa đơn trên Local và trên Staging có cấu hình Gmail SMTP.
 
-Prompt 2 - Thực thi 17 kịch bản Playwright trên Staging (Đợt 1 & Đợt 2 sau bản vá), kiểm tra 375x812 và GitHub Actions
+Prompt 2 – Kiểm tra lại các kịch bản Playwright trên Staging
 
-- Chạy đối chiếu toàn bộ 17 kịch bản Playwright (12 ca W8-01..12 và 5 ca W9-01..05) trực tiếp vào môi trường Staging https://luxustay.duckdns.org; lập hồ sơ phân loại nguyên nhân gốc cho 7 kịch bản bị chặn/lỗi ở Đợt 1 (BUG-W10-01..05).
-- Sau khi nhóm hoàn tất chuỗi bản vá PR #53..#69 trên Staging sha-776a48088e28, đồng bộ bộ chọn thẻ giữ phòng đã xác thực ở W8-03 và bộ lọc phòng sạch ở W8-06 để chạy lại trọn bộ 17/17 kịch bản trong một lượt duy nhất kèm kích hoạt workflow playwright-e2e.yml trên GitHub Actions.
+- Đối chiếu kết quả của 12 kịch bản Tuần 08 và 5 kịch bản Tuần 09 trên hai môi trường.
+- Rà soát từng trường hợp chưa thực hiện được trên Staging, xác định tài khoản, dữ liệu và cấu hình còn thiếu.
+- Điều chỉnh cách chọn thẻ thông tin của khách đã đăng nhập và cách lọc phòng đã dọn.
+- Chạy lại các kịch bản sau khi nhóm cập nhật giao diện và bổ sung dữ liệu kiểm thử.
 
-Prompt 3 - Thiết kế bộ 29 kịch bản UAT 3 vai trò, kiểm chứng kỹ thuật hệ thống và biểu mẫu KPI / SUS
+Prompt 3 – Chuẩn bị nội dung kiểm thử nghiệp vụ và khảo sát người dùng
 
-- Xây dựng bộ kịch bản kiểm thử chấp nhận người dùng (UAT) cho 3 vai trò vận hành gồm Lễ tân (9 ca UAT-REC-01..09), Thu ngân (11 ca UAT-CS-01..11) và Nhân viên buồng phòng trên màn hình 375x812 (9 ca UAT-HK-01..09); đối chiếu kiểm chứng kỹ thuật 29/29 ca trên Staging tách biệt rõ với phiên trải nghiệm người thật.
-- Chuẩn hóa quy trình đo thời gian hoàn thành tác vụ KPI-01 (tìm và giữ phòng <= 3 phút), KPI-02 (nhận/trả phòng <= 2 phút), phiếu khảo sát SUS tiếng Việt và bộ tài liệu mục tiêu, kế hoạch của Đề tài 578.
+- Xây dựng các trường hợp kiểm thử theo công việc của lễ tân, thu ngân và nhân viên buồng phòng.
+- Bổ sung bước thực hiện và kết quả mong đợi cho từng trường hợp. Kiểm tra thêm giao diện buồng phòng trên điện thoại.
+- Chuẩn bị bảng ghi thời gian tìm và giữ phòng, nhận phòng, trả phòng kèm xuất hóa đơn và phiếu khảo sát SUS bằng tiếng Việt.
 
-----------------------------------------------------------------
-[Ô 4: Nội dung AI tạo ra]
-----------------------------------------------------------------
+[Ô 4. Nội dung AI tạo ra]
 
-- Mã nguồn cập nhật frontend/e2e/support.ts, frontend/e2e/core-flows.spec.ts, frontend/e2e/housekeeping-crm.spec.ts và frontend/e2e/week9-operations.spec.ts xử lý múi giờ Asia/Ho_Chi_Minh, SMTP hai chế độ, thẻ giữ phòng đã đăng nhập và bộ lọc phòng sạch.
+- Phần tính ngày, giờ nhận phòng và cấu hình gửi email trong các tệp support.ts, core-flows.spec.ts và week9-operations.spec.ts.
+- Phần điều chỉnh cách chọn thông tin khách và phòng đã dọn trong các kịch bản Playwright, trong đó có housekeeping-crm.spec.ts.
+- Bảng tổng hợp các vấn đề gặp trong lần chạy đầu trên Staging, từ BUG-W10-01 đến BUG-W10-05.
+- Bản dự thảo 29 trường hợp kiểm thử nghiệp vụ, bảng ghi thời gian thao tác và phiếu khảo sát SUS.
 
-- Hồ sơ phân tích 5 vấn đề kỹ thuật phát hiện ở Đợt 1 (docs/reports/uat/WEEK10-OPERATIONS-ISSUES.md) và biên bản tái kiểm định Đợt 2 đạt 17/17 PASS trên Staging (docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md).
+[Ô 5. Phần bạn đã sửa / hoàn thiện]
 
-- Tài liệu đặc tả 29 ca UAT 3 vai trò kèm bảng kiểm chứng kỹ thuật 29/29 PASS (docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md), biểu mẫu thu thập phiếu khảo sát SUS tiếng Việt (docs/reports/uat/SUS-OPERATIONS-WEEK10.md) và các bản chuẩn hóa tài liệu kế hoạch, mục tiêu Đề tài 578.
+Khắc phục lỗi còn lại từ Tuần 09
 
-----------------------------------------------------------------
-[Ô 5: Phần bạn đã sửa/hoàn thiện]
-----------------------------------------------------------------
+Ở Tuần 09, Flow 06 gặp lỗi khi chạy sau giờ nhận phòng. Qua kiểm tra, em thấy kịch bản luôn chọn 14 giờ làm giờ nhận phòng, kể cả khi thời điểm chạy thử đã qua 14 giờ.
 
-1. Chốt 17/17 kịch bản Playwright PASS trên cả Local Stack lẫn Live Staging (sha-776a48088e28)
+- Điều chỉnh hàm buildWalkInSchedule() để tính ngày và giờ nhận phòng theo thời điểm chạy kiểm thử với múi giờ Asia/Ho_Chi_Minh.
+- Bổ sung địa chỉ nhận hóa đơn cho kịch bản W9-04 và kiểm tra việc gửi email theo cấu hình SMTP của từng môi trường.
 
-- Chạy kiểm chứng toàn bộ bộ kiểm thử đầu cuối trên Local Stack ngày 11/12/2026: đạt 17/17 kịch bản PASS (0 lỗi, 0 bỏ qua).
-- Chạy Đợt 1 trên Staging ngày 11/12/2026 và phân tích chính xác từng nguyên nhân không đạt thay vì bỏ qua bài test: ghi nhận 10/17 Full PASS, 1 Partial PASS (W8-04), 1 FAIL tại W9-03 (phát hiện hai nút 44x44px tràn khung thẻ phòng /rooms - BUG-W10-05) và 5 kịch bản BLOCKED do giới hạn gói Starter 1 cơ sở / 3 nhân sự (BUG-W10-04).
-- Chạy tái kiểm định Đợt 2 trên Staging sha-776a48088e28 rạng sáng 17/12/2026 sau khi gỡ đủ 5 điểm nghẽn: đạt trọn vẹn 17/17 kịch bản Full PASS (100%) trong một lượt chạy tuần tự duy nhất (111,98 giây, 0 Failed, 0 Skipped, gồm cả W9-04 gửi hóa đơn PDF thật qua Gmail SMTP trả sent: true), đồng thời kích hoạt thành công GitHub Actions Playwright E2E Run 49879749018 (conclusion: success).
+Ngày 11/12, cả 17 kịch bản đều chạy thành công trên Local.
 
-2. Kiểm chứng kỹ thuật 29/29 ca vận hành 3 vai trò và giữ ranh giới trung thực học thuật
+Kiểm tra các trường hợp chưa đạt trên Staging
 
-- Xác minh toàn bộ 29/29 tiêu chí kỹ thuật hệ thống trên Staging (9/9 Lễ tân gồm vòng đời SmartLock chỉ cấp khi Check-in và chặn chéo chi nhánh HTTP 403, 11/11 Thu ngân gồm chặn mở 2 ca trùng HTTP 409 và hoàn tiền D23, 9/9 Buồng phòng trên màn hình 375x812 gồm SignalR realtime và 0 px tràn ngang).
-- Rà soát và che toàn bộ thông tin nhạy cảm trên 26 ảnh chụp minh chứng trong docs/reports/evidence/week10/; giữ nguyên trạng thái chờ người tham gia thật trong Tuần 11 cho biên bản trải nghiệm UAT người dùng, đồng hồ bấm giờ KPI-01/KPI-02 và phiếu khảo sát SUS (0 số liệu giả lập).
+Cùng ngày, chỉ 10/17 kịch bản chạy thành công đầy đủ trên Staging. Khi kiểm tra 7 kịch bản còn lại, em ghi nhận các vấn đề sau.
 
-Minh chứng GitHub (24 commit non-merge của Tân trong kỳ Tuần 10):
+- W8-04 chỉ thực hiện được một phần các bước kiểm tra thanh toán.
+- W9-03 gặp lỗi do hai nút thao tác trên thẻ phòng bị tràn ra ngoài.
+- W8-03 thiếu tài khoản khách đã xác thực số điện thoại.
+- W8-07 và W8-10 chưa thực hiện được do giới hạn số nhân sự và chi nhánh của gói Starter.
+- W8-08 thiếu đơn đặt phòng dùng để kiểm tra hoàn tiền D23.
+- W9-04 chưa có cấu hình gửi email trên Staging.
 
-- Sửa Playwright E2E 17/17, hồ sơ BUG-W10-01..05, bộ khung UAT/KPI/SUS và 26 ảnh minh chứng (bảo toàn qua --no-ff tại PR #70):
-  042304f (34 tệp thay đổi), đồng tác giả tái kiểm định Staging 17/17 tại b1b302a (PR #70).
-- Hồ sơ báo cáo, khai báo AI, kế hoạch Tuần 10 và mục tiêu Đề tài 578 (23 commit):
-  efec497, bcdd893, 0592627, 6eb449f, dc5b2e7, dd52ed7, 5393f4d, d8ab483, 8469632, 73fbfb1, 7e00a36, 4b51cd6, e864bd0, c57a07d, 0eb46ca, 1ca704a, 6d43967, ffdb271, 973be44, b895916, baabd77, 66c2610, ac73798.
+Sau khi trao đổi với An và có đủ tài khoản, dữ liệu kiểm thử, em chỉnh lại cách chọn thông tin khách đã đăng nhập ở W8-03 và bộ lọc phòng đã dọn ở W8-06.
 
-Liên kết minh chứng:
+Ngày 17/12, cả 17 kịch bản đều thành công trong 111,98 giây khi chạy trực tiếp trên Staging. Lần chạy riêng trên GitHub Actions chỉ gồm 3 kịch bản có nhãn @public và cả 3 đều thành công.
 
-- Commit 042304f (Playwright 17/17 & bộ hồ sơ UAT/KPI/SUS Tuần 10):
+Chuẩn bị nội dung nghiệm thu và minh chứng
+
+Em đã kiểm tra đủ 29 trường hợp trên Staging, gồm 9 trường hợp của lễ tân, 11 trường hợp của thu ngân và 9 trường hợp của nhân viên buồng phòng. Riêng giao diện buồng phòng còn được kiểm tra ở kích thước màn hình 375 × 812 px.
+
+Do nhóm chưa tổ chức cho người dùng thực hiện, phần ghi thời gian thao tác và kết quả khảo sát SUS vẫn để trống, chờ bổ sung trong Tuần 11.
+
+Trước khi đưa 26 ảnh minh chứng lên GitHub, em rà soát và che thông tin cá nhân, đồng thời cập nhật báo cáo, kế hoạch và tài liệu mục tiêu của đề tài.
+
+Minh chứng GitHub
+
+Trong 24 commit, có 23 commit cập nhật tài liệu và 1 commit cập nhật mã kiểm thử kèm hồ sơ UAT, KPI và SUS. Commit b1b302a ghi nhận phần kiểm thử lại trên Staging cùng An.
+
+- 042304f
   https://github.com/GinNgo/hotel-saas-v2/commit/042304f4285e37f41bc349bf2682902ff3b28adb
-- Commit b1b302a (Tái kiểm định Staging 17/17 & kiểm chứng kỹ thuật 29/29 ca, PR #70):
+- b1b302a
   https://github.com/GinNgo/hotel-saas-v2/commit/b1b302afbb05c433f37f52fb246bd12c4b013ebc
-- GitHub Actions Playwright E2E Run 49879749018 (success):
-  https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018
-- Commit ac73798 (Cập nhật tài liệu mục tiêu Đề tài 578):
+- PR #70
+  https://github.com/GinNgo/hotel-saas-v2/pull/70
+- ac73798
   https://github.com/GinNgo/hotel-saas-v2/commit/ac737989b79e5d3386734377fd3dd95abe5e4f03
+- Các vấn đề gặp ở lần chạy đầu
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/WEEK10-OPERATIONS-ISSUES.md
+- Biên bản chạy trực tiếp 17/17 kịch bản trên Staging
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md
+- GitHub Actions Run 49879749018
+  https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018
+- Biên bản UAT và bảng đo KPI
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md
+- phiếu khảo sát SUS
+  https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/SUS-OPERATIONS-WEEK10.md
+
+Các commit cập nhật tài liệu của Tân
+
+efec497, bcdd893, 0592627, 6eb449f, dc5b2e7, dd52ed7, 5393f4d, d8ab483, 8469632, 73fbfb1, 7e00a36, 4b51cd6, e864bd0, c57a07d, 0eb46ca, 1ca704a, 6d43967, ffdb271, 973be44, b895916, baabd77, 66c2610, ac73798.
+
+Minh chứng chung của nhóm
+
+- Kiểm tra nhánh develop tại d273de2 trước khi hợp nhất PR #69
+  https://github.com/GinNgo/hotel-saas-v2/actions/runs/49804816124
+- Kiểm tra nhánh main tại 776a480
+  https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602599
+- Tổng hợp tài liệu Tuần 10 và kế hoạch Tuần 11
+  https://github.com/GinNgo/hotel-saas-v2/commit/9342c767f5751a51839bc6ca921ace9c3c63e64c
