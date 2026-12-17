@@ -151,8 +151,7 @@ ChatGPT / Codex và Kiro.
 
 [Ô 2. Phiên bản/model]
 
-- ChatGPT / Codex – GPT-6 Codex.
-- Kiro – Claude Opus 5.5.
+- ChatGPT và OpenAI Codex – GPT-6.3 Astra.
 
 [Ô 3. Prompt đã dùng]
 
