@@ -1,181 +1,277 @@
 **TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**  
-**KHOA CÔNG NGHỆ THÔNG TIN - BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
 # BÁO CÁO TIẾN ĐỘ TUẦN 10 VÀ KHAI BÁO SỬ DỤNG AI
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2 - LuxeStay Cloud)  
-**GVHD:** ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
-**Thời gian báo cáo:** `10/12/2026 - 16/12/2026` *(khóa sổ đối chứng rạng sáng `17/12/2026 UTC+7`)*  
+**GVHD:** Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
+**Thời gian báo cáo:** 10/12/2026 – 16/12/2026  
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)  
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)  
-**Mốc chốt mã nguồn & triển khai trực tuyến Tuần 10:**
-- **Phiên bản ứng dụng đang vận hành trên VPS Staging:** `main` tại [`776a480`](https://github.com/GinNgo/hotel-saas-v2/commit/776a48088e28cdd31687cdd55a3233ce903654a9) - [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69), [CI Run 49804816124](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49804816124) (`4/4` jobs PASS), [CD Run 49806602780](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602780) (`3/3` jobs PASS, image bất biến `sha-776a48088e28` khớp với `develop` tại [`d273de2`](https://github.com/GinNgo/hotel-saas-v2/commit/d273de242e1e7e8e0622ed8883b49d0b1c038100) qua [PR #68](https://github.com/GinNgo/hotel-saas-v2/pull/68)).
-- **Mốc tích hợp kiểm thử E2E, benchmark SignalR và gia cố CI trên `develop`:** [`26a9307`](https://github.com/GinNgo/hotel-saas-v2/commit/26a9307f7051fde269c0e86d241d6e1ea720e9ae) - gồm [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70) ([`e129c96`](https://github.com/GinNgo/hotel-saas-v2/commit/e129c96552ca37a8cb0149ad2f1b2e49399e6ad8), [CI Run 49897402076](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49897402076) `4/4` PASS) và [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71) ([CI Run 49899001523](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49899001523) `4/4` PASS). Bộ báo cáo chính thức, minh chứng và kế hoạch Tuần 11 này được hợp nhất đóng kỳ qua `PR #72 -> develop` và `PR #73 -> main`.
+**Mốc triển khai Staging:** `main` tại [`776a480`](https://github.com/GinNgo/hotel-saas-v2/commit/776a480), [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69), [CD Run 49806602780](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602780)  
+**Mốc tích hợp kiểm thử:** `develop` tại [`26a9307`](https://github.com/GinNgo/hotel-saas-v2/commit/26a9307) sau [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70) và [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71)  
+**Mốc tổng hợp tài liệu:** `develop` tại [`8544de4`](https://github.com/GinNgo/hotel-saas-v2/commit/8544de4) qua [PR #72](https://github.com/GinNgo/hotel-saas-v2/pull/72) và `main` tại [`433d1ba`](https://github.com/GinNgo/hotel-saas-v2/commit/433d1ba) qua [PR #73](https://github.com/GinNgo/hotel-saas-v2/pull/73)
+
+Nhóm thực hiện các công việc Tuần 10 từ ngày 10 đến ngày 16/12/2026. Rạng sáng 17/12, nhóm chạy lại Playwright và k6 trên phiên bản `sha-776a48088e28` để đối chiếu kết quả trước khi hoàn tất báo cáo. Các mốc thời gian trong báo cáo sử dụng giờ Việt Nam (UTC+7).
 
 | STT | Họ và tên | MSSV | GitHub | Báo cáo cá nhân Tuần 10 |
 | :---: | :--- | :---: | :--- | :--- |
-| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | `24TX810001` | [GinNgo](https://github.com/GinNgo) | [BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md](BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md) |
-| 2 | Nguyễn Khôi Nguyên | `24TX810011` | [khoinguyen1310](https://github.com/khoinguyen1310) | [BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md](BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
-| 3 | Trần Trọng Tân | `24TX810025` | [trantrongtan096](https://github.com/trantrongtan096) | [BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md](BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md) |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | `24TX810001` | [GinNgo](https://github.com/GinNgo) | [Báo cáo cá nhân](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/BAO-CAO-TUAN-10-NGO-VO-TUAN-AN-24TX810001.md) |
+| 2 | Nguyễn Khôi Nguyên | `24TX810011` | [khoinguyen1310](https://github.com/khoinguyen1310) | [Báo cáo cá nhân](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/BAO-CAO-TUAN-10-NGUYEN-KHOI-NGUYEN-24TX810011.md) |
+| 3 | Trần Trọng Tân | `24TX810025` | [trantrongtan096](https://github.com/trantrongtan096) | [Báo cáo cá nhân](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/BAO-CAO-TUAN-10-TRAN-TRONG-TAN-24TX810025.md) |
 
 ---
 
-## 1. Kết quả thực hiện bốn nhiệm vụ giảng viên hướng dẫn giao cho Tuần 10
+## 1. Kết quả thực hiện các yêu cầu của giảng viên hướng dẫn từ Tuần 09
 
-### 1.1. Tối ưu bộ nhớ đệm API danh mục tỉnh (`p99 < 400 ms`), chạy lại k6 Load/Stress và kiểm thử tải SignalR `50/100 VUs` (Phụ trách: Nguyễn Khôi Nguyên, phối hợp benchmark cuối kỳ trên `sha-776a48088e28`)
+### 1.1. Cải thiện hiệu năng tìm kiếm phòng và kiểm thử tải SignalR
 
-Tại mốc Tuần 09, kịch bản `public-search.k6.js` ở mức stress `100 VUs` ghi nhận độ trễ `p99` của `GET /api/locations/provinces` là **`488,31 ms`**, vượt ngưỡng `400 ms` và dừng với mã thoát `exit 99`.
+Ở Tuần 09, khi mô phỏng 100 người dùng đồng thời, thời gian phản hồi p99 của API danh mục tỉnh là 488,31 ms, vượt ngưỡng 400 ms. Sau khi bổ sung bộ nhớ đệm, nhóm đo được 213,66 ms ngày 12/12. Trong lần kiểm tra lại ngày 17/12, p99 tăng lên 446,82 ms. Vì vậy, nhóm chưa thể kết luận API này đạt ngưỡng ổn định ở mức tải 100 người dùng.
 
-Ngày `12/12/2026`, Nguyễn Khôi Nguyên triển khai cơ chế lưu đệm phản hồi JSON UTF-8 đã tuần tự hóa cho `GET /api/locations/provinces` trong `LocationsController.cs` tại commit [`d2bec82`](https://github.com/GinNgo/hotel-saas-v2/commit/d2bec821d5eaedef2a4f9833951ddde2e0ccc93c) (hợp nhất qua [PR #52](https://github.com/GinNgo/hotel-saas-v2/pull/52) tại [`6694aaf`](https://github.com/GinNgo/hotel-saas-v2/commit/6694aafaaaecb9424708119bed08872ed3eb476c), triển khai lên Staging qua [CD Run 48937792111](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48937792111)). Đến rạng sáng `17/12/2026`, sau khi hoàn tất lượt chạy Playwright E2E, nhóm chạy đối chứng lại toàn bộ `signalr-hub.k6.js` (`50 VUs` & `100 VUs`) và `public-search.k6.js` (`100 VUs`) trên bản chốt Staging `sha-776a48088e28` từ máy trạm Windows qua đường truyền mạng dân dụng ([`e37d2df`](https://github.com/GinNgo/hotel-saas-v2/commit/e37d2dff7c4ee2a592a743581a1183efb987693a), [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71)).
+Đối với SignalR, hệ thống từ chối cả 25.533 lượt yêu cầu tham gia sai chi nhánh trong hai lần chạy ở mức 50 và 100 người dùng. Tuy nhiên, độ trễ khi thiết lập kết nối và tham gia nhóm chi nhánh vẫn vượt ngưỡng của kịch bản.
 
-#### a. Đối chiếu hiệu năng k6 Public Search trên Staging (`https://luxustay.duckdns.org`)
+### 1.2. Kiểm tra hóa đơn, gửi email và đối soát thanh toán trên Staging
 
-| Chỉ số đo lường | Tuần 09 (`05/12`, trước cache) | Trước deploy `d2bec82` (`12/12`) | Sau cache `d2bec82` (`12/12`, Linux - [CD 48937792111](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48937792111)) | Đối chứng cuối kỳ `sha-776a48088e28` (`17/12`, Windows WAN) | Ngưỡng kịch bản | Đánh giá trung thực |
-| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Stress 100 VUs - API tỉnh `p95`** | `108,91 ms` | `265,52 ms` | **`54,09 ms`** | **`185,44 ms`** *(med `36,76 ms`)* | `< 200 ms` | **Đạt ở cả hai lượt sau cache** |
-| **Stress 100 VUs - API tỉnh `p99`** | **`488,31 ms`** *(exit 99)* | `510,54 ms` | **`213,66 ms`** *(exit 0)* | **`446,82 ms`** *(exit 99, TTFB `401,52 ms`)* | **`< 400 ms`** | **Đạt tại `d2bec82` (`-56,24%`)**; lượt Windows WAN ngày `17/12` vượt `+46,82 ms` do biến động RTT mạng dân dụng |
-| **Stress 100 VUs - Tìm kiếm `p95` / `p99`** | `642,83 ms` / `841,47 ms` | `257,47 ms` / `462,05 ms` | **`292,29 ms` / `376,89 ms`** | **`361,91 ms` / `670,58 ms`** | `< 800 ms` / `< 1.500 ms` | **Đạt** *(nhanh hơn `43,70%` ở `p95` so với Tuần 09)* |
-| **Stress 100 VUs - Tổng req / Checks / 5xx** | `15.743` / `100%` / `0%` | `15.655` / `100%` / `0%` | **`15.863` / `100%` / `0%`** | **`15.463` / `100%` / `0,00%`** | Checks `> 99%`, lỗi `< 1%` | **Đạt** *(`600` req HTTP `200`, `92,24%` nhận HTTP `429` đúng giới hạn `120 req/phút/IP`)* |
-| **Load 50 VUs - API tỉnh `p95` / `p99`** | `79,86 ms` / Đạt | - | **`112,98 ms` / `299,43 ms`** | - | `< 200 ms` / `< 400 ms` | **Đạt** |
-| **Load 50 VUs - Tìm kiếm `p95` / `p99`** | `114,79 ms` / Đạt | - | **`106,47 ms` / `401,60 ms`** | - | `p95 <= 300 ms` (`KPI-04`) | **Đạt** *(`9.153` req, `84,26%` nhận HTTP `429`)* |
+Nhóm đã khắc phục lỗi thiếu mã QR và mã số thuế trên hóa đơn tại quầy, kiểm tra tệp PDF sau khi sửa và gửi hóa đơn qua Gmail SMTP. Nhóm cũng thực hiện một giao dịch chuyển khoản 2.000 đồng qua VietQR để kiểm tra việc tiếp nhận thông báo từ SePay, cập nhật trạng thái đơn và đối soát cuối ca.
 
-- **AI Smart Search Smoke (`5 VUs`, `30 giây`, `AI_SMART_SEARCH=true`, tại `d2bec82`):** `5/5` yêu cầu AI trả HTTP `200`, độ trễ trung bình `1,24 s`, `p95 = 1,40 s`, `315/315` checks đạt, `0%` lỗi HTTP.
+### 1.3. Hoàn thiện kiểm thử đặt phòng và các nghiệp vụ vận hành
 
-#### b. Kiểm thử tải SignalR `NotificationHub` (`Smoke 5 VUs`, `Load 50 VUs`, `Stress 100 VUs`) và cô lập chéo chi nhánh cùng Tenant
+Nhóm đã xử lý lỗi giữ phòng sau khi xác thực OTP ở ca AC1.2. Cả 17 kịch bản Playwright đều đạt trên Local và trong lần chạy trực tiếp trên Staging ngày 17/12. Nhóm cũng kiểm tra đủ 29 ca nghiệp vụ của lễ tân, thu ngân và buồng phòng. Phần đánh giá với người dùng được chuyển sang Tuần 11.
 
-Sau khi nâng doanh nghiệp kiểm thử `Khach San Sai Gon Central Luxury` (`4bd1cbd1-f21d-4769-afb4-87488233e8f3`) lên gói `Pro` có 2 chi nhánh hoạt động cùng `TenantId` (`MAIN` và `E2E-W10-B`), kịch bản `scripts/load-tests/signalr-hub.k6.js` kiểm tra đồng thời kết nối `WSS` và yêu cầu chặn tuyệt đối lễ tân thuộc chi nhánh `MAIN` gọi `JoinProperty` sang chi nhánh `E2E-W10-B` (`ERR_PROPERTY_FORBIDDEN`):
+### 1.4. Ghi nhận đóng góp của từng thành viên trên GitHub
 
-| Cấp độ tải SignalR | Tổng phiên WS (`ws_sessions`) | Tỷ lệ kết nối WS thành công (`> 99%`) | Chặn chéo chi nhánh (`== 100%`) | Lỗi HTTP (`< 1%`) | `negotiate` (`med` / `p95`) | `JoinProperty` (`med` / `p95`) | Mã thoát & Ghi chú kỹ thuật |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
-| **Smoke (`5 VUs`, `30s`)** | `303` | **`100,00%`** (`303/303`) | **`100,00%`** (`303/303`) | **`0,00%`** | - / **`41,46 ms`** | - / **`95,89 ms`** | `exit 0` - **Đạt toàn bộ ngưỡng** (`1.515/1.515` checks) |
-| **Load (`50 VUs`, `6m`)** | **`11.588`** (`32,14/s`) | **`99,98%`** (`11.585/11.587`) | **`100,00%`** (`11.585/11.585`) | **`0,00%`** (`0/11.588`) | `55,27 ms` / `623,31 ms` | `122,00 ms` / `430,00 ms` | `exit 99` - Độ tin cậy & cô lập **Đạt**; `p95` vượt ngưỡng loopback `< 200/150 ms` |
-| **Stress (`100 VUs`, `5m`)** | **`13.956`** (`45,81/s`) | **`99,98%`** (`13.948/13.951`) | **`100,00%`** (`13.948/13.948`) | **`0,00%`** (`0/13.957`) | `102,12 ms` / `524,42 ms` | `352,00 ms` / `795,00 ms` | `exit 99` - Độ tin cậy & cô lập **Đạt**; `p95` vượt ngưỡng dưới tải đóng/mở TLS liên tục |
+Nhóm thống kê theo [khoảng so sánh từ 94e6fc9 đến 433d1ba](https://github.com/GinNgo/hotel-saas-v2/compare/94e6fc9...433d1ba). Khoảng này có 77 commit, gồm 30 commit hợp nhất và 47 commit còn lại. Do có cả các cập nhật tài liệu ngày 09/12 và các lần kiểm tra bổ sung ngày 17/12, số liệu dưới đây được tính theo hai mốc Git.
 
-- Tổng cộng qua hai lượt Load và Stress trên `sha-776a48088e28`, hệ thống xử lý **`25.544` phiên WebSocket** với **`0,00%` lỗi HTTP**, **`99,98%` kết nối thành công** và **`100,00%` (`25.533 / 25.533` lượt) chặn truy cập chéo chi nhánh trong cùng một doanh nghiệp** (`0` rò rỉ sự kiện). Lý do `p95` vượt ngưỡng `< 200 ms` / `< 150 ms` được phân tích rõ trong báo cáo: khác với vận hành thật (mỗi ca lễ tân giữ 1 kết nối WebSocket xuyên suốt nhiều giờ), kịch bản k6 đóng và bắt tay lại TLS/WSS kèm 2 truy vấn kiểm tra quyền 4 bảng trên PostgreSQL mỗi `1,2 - 1,7 giây` (`64 - 92` truy vấn RBAC/giây) qua mạng WAN dân dụng. Toàn bộ tệp JSON xuất từ `--summary-export` đã xóa sạch trường token (`"<redacted>"`).
-- **Minh chứng:** [`d2bec82`](https://github.com/GinNgo/hotel-saas-v2/commit/d2bec821d5eaedef2a4f9833951ddde2e0ccc93c), [`04f3c76`](https://github.com/GinNgo/hotel-saas-v2/commit/04f3c762c483b9f56d06aec20f176f837d8884e0), [`e37d2df`](https://github.com/GinNgo/hotel-saas-v2/commit/e37d2dff7c4ee2a592a743581a1183efb987693a), [PR #52](https://github.com/GinNgo/hotel-saas-v2/pull/52), [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71), [PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md](load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md), [SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md](load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
+| Thành viên | Số commit không tính merge | Nội dung chính |
+| :--- | ---: | :--- |
+| Ngô Võ Tuấn An | 21 | 17 commit về mã nguồn, kiểm thử và hạ tầng, 4 commit về tài liệu và báo cáo |
+| Nguyễn Khôi Nguyên | 2 | 1 commit tối ưu API danh mục tỉnh và 1 commit bổ sung kết quả kiểm thử |
+| Trần Trọng Tân | 24 | 1 commit cập nhật Playwright và hồ sơ kiểm thử, 23 commit cập nhật tài liệu, báo cáo và kế hoạch |
+| **Tổng cộng** | **47** | |
+
+Commit [`042304f`](https://github.com/GinNgo/hotel-saas-v2/commit/042304f) hiển thị tên tác giả `Tan` và liên kết với tài khoản `trantrongtan096`. Nhóm đã tính commit này vào 24 commit của Trần Trọng Tân.
+
+Các công việc phối hợp được ghi nhận bằng `Co-authored-by`. Nguyên và Tân cùng tham gia cập nhật tài liệu tại [`2681060`](https://github.com/GinNgo/hotel-saas-v2/commit/2681060) và [`9342c76`](https://github.com/GinNgo/hotel-saas-v2/commit/9342c76). Tân phối hợp kiểm thử Staging tại [`b1b302a`](https://github.com/GinNgo/hotel-saas-v2/commit/b1b302a), Nguyên phối hợp tổng hợp kết quả k6 tại [`e37d2df`](https://github.com/GinNgo/hotel-saas-v2/commit/e37d2df). Các lượt đồng tác giả không được cộng thêm vào bảng trên.
 
 ---
 
-### 1.2. Hoàn thiện hóa đơn PDF/QR, gửi email SMTP và đối soát giao dịch VietQR `2.000 đồng` trên Staging (Phụ trách: Ngô Võ Tuấn An, phối hợp Trần Trọng Tân và Nguyễn Khôi Nguyên)
+## 2. Kết quả công việc của từng thành viên
 
-1. **Phát hiện lỗi thực tế và chuỗi bản sửa trên Staging:**
-   - Ngày `11-12/12/2026`, nhóm phát hành hai hóa đơn đầu tiên trên Staging (`INV-20261211-RES-65KMN7` và `INV-20261211-RES-FXK2XA`, mỗi đơn `1.040.000 ₫`). Hộp thư kiểm thử nhận được email đính kèm PDF từ `GmailSmtpEmailService`, nhưng Nguyễn Khôi Nguyên phát hiện bản PDF của đơn tại quầy thiếu mã QR tra cứu và thiếu Mã số thuế ([finance-invoice-qr-missing.png](evidence/week10/finance-invoice-qr-missing.png)); đồng thời một lượt gọi thử SePay ngày `11/12` bị từ chối `HTTP 401` do lệch `SEPAY_API_KEY`.
-   - Ngô Võ Tuấn An khắc phục tại [`1c9364e`](https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e7a691cc862ce5db140cb9357911259f5b) ([PR #53](https://github.com/GinNgo/hotel-saas-v2/pull/53)): nhúng mã QR cho cả đơn trực tuyến (`?token=...`) và đơn tại quầy (`?code=RES-...`), kế thừa Mã số thuế dự phòng từ `PrintTemplateConfigs.TaxNumber` (`0318928374`), đồng bộ `SEPAY_API_KEY` cùng tài khoản ngân hàng `ACB ***647` và thuế suất `VAT 8%`.
-   - Tiếp đó, nhóm bổ sung bộ chọn **Đặt cọc giữ chỗ 30%** (`DATCOC RES...`) hoặc **Thanh toán toàn bộ 100%** (`THANHTOAN RES...`) kèm hạch toán quy đổi demo `2.000 ₫` minh bạch trên Staging tại [`af4bb07`](https://github.com/GinNgo/hotel-saas-v2/commit/af4bb07d9cc096593c96527501756db7887f9b49) và [`4b53549`](https://github.com/GinNgo/hotel-saas-v2/commit/4b5354946229083ae691424a8726379c7c76a24d) ([PR #66](https://github.com/GinNgo/hotel-saas-v2/pull/66) -> [PR #67](https://github.com/GinNgo/hotel-saas-v2/pull/67)).
-2. **Kết quả nghiệm thu thực tế trên PostgreSQL 17 (`hotel_saas_staging`) và Loki (`sha-776a48088e28`):**
-   - **Giao dịch chuyển khoản thật `2.000 đồng` qua ACB VietQR & đối soát SePay Webhook:**
-     - Đơn đặt phòng **`RES-FZETVH`** (`Id = 1adc2cd2-e55f-4446-b48e-68377ee50e07`, cơ sở `Khach San Sai Gon Central Luxury`, hạng phòng `[E2E-W10] Deluxe Test`, Phòng `101`, giá `800.000 ₫`).
-     - Bản ghi bảng `Payments`: `Id = 595dcc92-4a40-49ff-ab09-eeb2bcea2a13`, `Amount = 2.000 ₫`, `Method = BankTransfer (3)`, `Status = Completed (2)`, mã tham chiếu `SEPAY-107989009` (tài khoản `ACB ***647`, SĐT `***5751`), ghi nhận lúc `15:03:52 UTC+7` ngày `16/12/2026`.
-     - Nhật ký Loki: `HTTP "POST" "/api/webhooks/sepay" responded 200 in 290.0132 ms` (`CorrelationId = req-eab6ffeb419b43b8b0463169b5bd1037`), phát sự kiện SignalR `ReceiveBookingPaymentConfirmed` và chuyển đơn sang `Confirmed`.
-   - **Hóa đơn chính thức có VAT 8%, Mã số thuế `0318928374` và ảnh mã QR `360x360` trong PDF:**
-     - Bảng `Invoices` trên Staging hiện có **`3` hóa đơn hợp lệ (`Status = Issued`)**, trong đó hóa đơn hoàn chỉnh sau bản vá là **`INV-20261216-RES-X3YB5P`** (`Id = c0e76abd-b141-4b63-b9c5-c08176825cf1`, đơn `RES-X3YB5P` tại Phòng `101`): `PropertyTaxCode = "0318928374"`, `Subtotal = 740.741 ₫`, `TaxRate = 8%`, `TaxAmount = 59.259 ₫`, `GrandTotal = 800.000 ₫`, `PaidAmount = 800.000 ₫`, `Balance = 0 ₫`.
-     - Tệp PDF xuất từ `GET /api/reports/reservations/b1ce963d-5066-4bb4-be6f-423b3b4d1675/invoice.pdf` trả `HTTP 200` (`CorrelationId = req-70d57920faf841cabc1c08a3336ccdef`), dung lượng **`41.350 bytes`** (`%PDF-1.7`), nhúng đối tượng ảnh QR **`360x360 px`** trỏ tới `?code=RES-X3YB5P` (không chứa `lookupToken`).
-   - **Gửi email hóa đơn đính kèm PDF qua Gmail SMTP:**
-     - `POST /api/invoices/send-email` cho `INV-20261216-RES-X3YB5P` trả **`HTTP 200`** trong `4.450,69 ms` (`CorrelationId = req-6ad1378f8147404994a959e480cb54d3`) với `{"sent": true, "hasPdfAttachment": true, "invoiceNumber": "INV-20261216-RES-X3YB5P"}`, khớp log Loki gửi tới `"ng***@gmail.com"` qua `smtp.gmail.com:587`.
-   - **Đối soát và đóng ca thu ngân `SH-20261216-01` (`Variance = 0 ₫`):**
-     - Bản ghi `CashierShifts` mã **`SH-20261216-01`** (`Status = Closed`): quỹ đầu ca `1.500.000 ₫`, doanh thu tiền mặt `1.598.000 ₫`, doanh thu chuyển khoản SePay `2.000 ₫` (tách riêng khỏi tiền mặt kỳ vọng), tiền mặt kỳ vọng `3.098.000 ₫`, kiểm đếm thực tế `3.098.000 ₫`, chênh lệch **`VarianceVnd = 0,00 ₫`** (`CorrelationId = req-75cc84e9bb444ebd978aeecaaff8b004`).
+### 2.1. Ngô Võ Tuấn An (`24TX810001`)
 
-![Chứng từ hóa đơn PDF nhúng mã QR 360x360 và MST 0318928374 đã che PII](evidence/week10/finance-invoice-pdf-qr-INV-20261216-RES-X3YB5P.png)
+#### a. Khắc phục lỗi xác thực khi giữ phòng
 
----
+Ngày 13/12, khách nhập OTP thành công nhưng máy chủ chưa khởi tạo được Firebase Admin nên yêu cầu giữ phòng thất bại. An kiểm tra cấu hình triển khai, bổ sung tệp thông tin xác thực trên VPS và điều chỉnh Docker Compose để ứng dụng đọc được tệp này. Nhóm lưu tệp bên ngoài kho mã nguồn.
 
-### 1.3. Kiểm thử `17/17` ca Playwright E2E trên cả Local & Staging, xử lý ca `AC1.2` và kiểm chứng kỹ thuật `29/29` ca vận hành (Phụ trách: Trần Trọng Tân, phối hợp Ngô Võ Tuấn An)
+Bản sửa [`a458469`](https://github.com/GinNgo/hotel-saas-v2/commit/a458469) được tích hợp qua [PR #53](https://github.com/GinNgo/hotel-saas-v2/pull/53) và triển khai tại [`b4967f4`](https://github.com/GinNgo/hotel-saas-v2/commit/b4967f4) theo [CD Run 49368635458](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49368635458). Kết quả kiểm tra lại được trình bày ở mục 2.3.
 
-#### a. Khắc phục lỗi Firebase Admin trên Staging và chạy lại ca `AC1.2` (Bảo toàn lịch sử lỗi `13/12/2026`)
+#### b. Hoàn thiện hóa đơn và đối soát giao dịch
 
-| Giai đoạn kiểm thử AC1.2 | Thời điểm & Mốc mã nguồn | Thao tác & Phản hồi thực tế của hệ thống | Minh chứng đối chiếu |
-| :--- | :--- | :--- | :--- |
-| **Lần chạy trước sửa (FAILED - giữ lịch sử)** | `13/12/2026` *(trước PR #53)* | Chọn `Anantara Hoi An Resort -> Garden View Balcony Room` (2 khách, đêm `13-14/12/2026`, báo giá `1.850.000 ₫`, cọc `555.000 ₫`). Trình duyệt xác thực OTP số thử đuôi `***9786` thành công, nhưng khi gửi `POST /api/public/bookings/hold` (lúc báo giá còn `04:25`), backend trả lỗi: *"Dịch vụ xác thực Firebase chưa được khởi tạo trên máy chủ."* Chưa sinh mã đơn hay hạn giữ chỗ. | Biên bản lịch sử lỗi UAT ngày `13/12/2026` (bảo toàn nguyên trạng để đối chiếu) |
-| **Nguyên nhân gốc & Bản sửa đã triển khai** | `14/12/2026` · [`a458469`](https://github.com/GinNgo/hotel-saas-v2/commit/a45846900dfcfbfb323dc3478ec7b858d5e3ddb0) -> [PR #53](https://github.com/GinNgo/hotel-saas-v2/pull/53) -> `main` [`b4967f4`](https://github.com/GinNgo/hotel-saas-v2/commit/b4967f4f8da122efbf7f3279c4b7bedebaeccf1b) | **Nguyên nhân:** Thiếu tệp `/opt/hotel-saas/secrets/firebase-adminsdk.json` trên VPS và `deploy/docker-compose.staging.override.yml` chưa đồng bộ mount `/app/secrets:ro` + `FIREBASE_CONFIG_PATH`.<br>**Khắc phục:** Cấp tệp khóa dịch vụ lên VPS (`0400`, UID `1654:1654`, giữ ngoài Git/image/log CI), đồng bộ Compose override, bổ sung xác thực dự phòng JWKS RS256 và ánh xạ `HTTP 503`. Kiểm tra `docker exec hotelsaas-backend-api` đạt `exit 0`. | [`a458469`](https://github.com/GinNgo/hotel-saas-v2/commit/a45846900dfcfbfb323dc3478ec7b858d5e3ddb0), [PR #53](https://github.com/GinNgo/hotel-saas-v2/pull/53), [CD Run 49368635458](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49368635458) |
-| **Lượt chạy lại 1 sau sửa (PASSED - SĐT `***5751`)** | `15/12/2026 00:52:43 UTC+7` · Staging `sha-b4967f4f8da1` | `Anantara Hoi An Resort -> Garden View Balcony Room` (Phòng `203`, 2 khách, đêm `15-16/12/2026`, `1.850.000 ₫`, cọc `555.000 ₫`). `POST /api/public/bookings/hold` trả **`HTTP 201 Created`**, sinh đơn **`RES-R6NF7V`** (`459f03a5-e170-44f6-b06d-214c68539e28`), trạng thái `PendingPayment`, `smartLockPin: null`, giữ chỗ từ `00:52:43` đến `01:07:43 UTC+7` (**`899,98 giây` = `15 phút 00 giây`**). | [01-quote-before-otp.png](evidence/ac1-2026-12-14/01-quote-before-otp.png), [02-hold-pending-payment-RES-R6NF7V.png](evidence/ac1-2026-12-14/02-hold-pending-payment-RES-R6NF7V.png) |
-| **Lượt chạy lại 2 sau sửa (PASSED - SĐT thử `***9786`)** | `16/12/2026 15:01:51 UTC+7` · Staging `sha-fa2638d850fb` | Cùng cơ sở & hạng phòng (Phòng `203`, đêm `17-18/12/2026`, `1.850.000 ₫`, cọc `555.000 ₫`). Xác thực đúng số thử Firebase Việt Nam đuôi **`***9786`**, sinh đơn **`RES-Q366VG`** (`65a33aea-8d42-4392-acc8-7468a171d0c3`), trạng thái **`PendingPayment`**, `smartLockPin: null`, hết hạn lúc `15:16:51 UTC+7` (**`899,98 giây` = `15 phút 00 giây`**), dừng đúng trước thanh toán. | Bảng `Reservations` (`RES-Q366VG`, đuôi `***9786`) |
+Sau khi Nguyên phát hiện [hóa đơn tại quầy thiếu mã QR và mã số thuế](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/evidence/week10/finance-invoice-qr-missing.png), An bổ sung cách tra cứu theo mã đơn tại quầy và lấy mã số thuế từ cấu hình mẫu in khi cần. An cũng đồng bộ cấu hình SePay và bổ sung lựa chọn đặt cọc 30% hoặc thanh toán toàn bộ tại [`1c9364e`](https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e), [`af4bb07`](https://github.com/GinNgo/hotel-saas-v2/commit/af4bb07) và [`4b53549`](https://github.com/GinNgo/hotel-saas-v2/commit/4b53549).
 
-![Báo giá trước khi nhập OTP tại Anantara Hoi An Resort](evidence/ac1-2026-12-14/01-quote-before-otp.png)
+Ngày 16/12, nhóm đối chiếu dữ liệu trên Staging với nhật ký xử lý của máy chủ. Giao dịch chuyển khoản và hóa đơn được kiểm tra trên hai đơn riêng biệt.
 
-![Giữ phòng thành công RES-R6NF7V ở trạng thái PendingPayment không lộ PII hay mã PIN](evidence/ac1-2026-12-14/02-hold-pending-payment-RES-R6NF7V.png)
-
-#### b. Kết quả `17/17` kịch bản Playwright E2E đạt `100%` trên cả Local và Staging (`sha-776a48088e28`)
-- Trần Trọng Tân khắc phục lỗi giờ nhận phòng cố định `14:00` ở Flow 06 (`frontend/e2e/core-flows.spec.ts`) bằng bộ tính lịch động theo múi giờ `Asia/Ho_Chi_Minh` và bổ sung cấu hình 2 chế độ SMTP cho `W9-04` (`frontend/e2e/week9-operations.spec.ts`) tại commit [`042304f`](https://github.com/GinNgo/hotel-saas-v2/commit/042304f4285e37f41bc349bf2682902ff3b28adb).
-- **Môi trường Local Stack (`11/12/2026`):** Đạt **`17 / 17` kịch bản PASS (`100%`)** (`12` kịch bản `W8-01..12` + `5` kịch bản `W9-01..05`, `0` lỗi, `0` bỏ qua).
-- **Môi trường Staging (`https://luxustay.duckdns.org`):**
-  - **Đợt 1 (`11/12/2026`, baseline `973be44`):** Đạt `10 / 17` Full PASS, `1` Partial PASS (`W8-04`), `1` FAIL (`W9-03` do tràn nút SmartLock `BUG-W10-05`) và `5` BLOCKED (`W8-03`, `W8-07`, `W8-08`, `W8-10`, `W9-04`), lập hồ sơ tại [WEEK10-OPERATIONS-ISSUES.md](uat/WEEK10-OPERATIONS-ISSUES.md).
-  - **Đợt 2 (`17/12/2026`, Staging `sha-776a48088e28` sau chuỗi vá `PR #53..#69`):** Sau khi nâng doanh nghiệp kiểm thử lên gói `Pro`, tạo chi nhánh thứ 2 `E2E-W10-B`, bổ sung tài khoản `e2e.housekeeper@hotelsaas.local` / `e2e.guest@hotelsaas.local` và bật Gmail SMTP trực tiếp, toàn bộ bộ kiểm thử chạy tuần tự trong một lượt duy nhất đạt **`17 / 17` (`100%`) Full PASS trong `111,98 giây`** (`0 Failed`, `0 Skipped`, `0 Flaky`), đồng thời kích hoạt thành công workflow GitHub Actions `Playwright E2E` tại [Run 49879749018](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018) (`conclusion: success`). Toàn bộ mã nguồn và biên bản được hợp nhất qua [`b1b302a`](https://github.com/GinNgo/hotel-saas-v2/commit/b1b302afbb05c433f37f52fb246bd12c4b013ebc) ([PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70), chi tiết tại [PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md](uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md)).
-
-#### c. Kiểm chứng kỹ thuật `29/29` ca vận hành 3 vai trò và ranh giới trung thực học thuật đối với UAT / KPI / SUS người thật
-- Trên Staging `sha-776a48088e28`, nhóm đã hoàn tất **kiểm chứng kỹ thuật chức năng hệ thống đạt `29 / 29` ca nghiệp vụ (`100%`)** cho 3 vai trò vận hành: **Lễ tân `9/9` PASS** (`UAT-REC-01..09`, gồm chặn chéo chi nhánh `403 ERR_PROPERTY_FORBIDDEN` và vòng đời SmartLock chỉ cấp khi `CheckedIn` ở chế độ mô phỏng), **Thu ngân `11/11` PASS** (`UAT-CS-01..11`, gồm chặn mở 2 ca trùng `409`, hoàn tiền `D23`, đóng ca `Variance = 0 ₫` và gửi hóa đơn PDF qua Gmail SMTP `sent: true`), và **Buồng phòng trên khung nhìn di động `375x812` `9/9` PASS** (`UAT-HK-01..09`, gồm cập nhật tức thời qua SignalR, chặn nhận phòng bẩn `BR-HK01` và `0 px` tràn ngang).
-- **Ranh giới trung thực học thuật:** Kết quả `29/29` trên được ghi nhận đúng bản chất là kiểm chứng kỹ thuật hệ thống. Các phép đo yêu cầu người tham gia thật gồm **biên bản trải nghiệm UAT người dùng thật, bấm giờ đồng hồ `KPI-01` (`<= 3 phút`) / `KPI-02` (`<= 2 phút`) và khảo sát `SUS` (`>= 10` phiếu người thật)** tại [UAT-OPERATIONS-KPI-WEEK10.md](uat/UAT-OPERATIONS-KPI-WEEK10.md) và [SUS-OPERATIONS-WEEK10.md](uat/SUS-OPERATIONS-WEEK10.md) được giữ nguyên trạng thái chờ thu thập thực tế trong Tuần 11 (`0` số liệu người dùng tự điền hoặc giả lập).
-
----
-
-### 1.4. Quy trình đóng góp Git, `Co-authored-by`, merge `--no-ff` và thống kê theo tài khoản (Phụ trách: Cả nhóm)
-
-Trong Tuần 10, cả ba thành viên sử dụng tài khoản GitHub cá nhân, kiểm định qua cổng CI 4 chặng và hợp nhất nhánh bằng `--no-ff` xuyên suốt **`23` Pull Request trong kỳ** ([PR #51](https://github.com/GinNgo/hotel-saas-v2/pull/51) đến [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71), cùng hai PR đóng sổ báo cáo `PR #72 -> develop` và `PR #73 -> main`).
-
-**Thống kê commit phát sinh trong Tuần 10 từ sau mốc Tuần 09 ([`94e6fc9`](https://github.com/GinNgo/hotel-saas-v2/commit/94e6fc956583b2c54647f8f13d4d4f8743c6a293)) đến hết commit báo cáo đóng kỳ (`git shortlog -sne --no-merges 94e6fc9..HEAD`):**
-
-| Thành viên | MSSV | GitHub | Non-merge Tuần 10 (`94e6fc9..HEAD`) | Lũy kế toàn kho sau `PR #72` & `PR #73` *(Non-merge / Merge / Tổng)* | Phân loại nội dung đóng góp trong Tuần 10 |
-| :--- | :---: | :--- | :---: | :---: | :--- |
-| **Ngô Võ Tuấn An** | `24TX810001` | [`GinNgo`](https://github.com/GinNgo) | **`21`** | `233` / `103` / **`336`** | `17` commit mã nguồn, kiểm thử & hạ tầng CI (`3d4c8ed`, `a458469`, `4752e4b`, `1c9364e`, `c9bc203`, `312d484`, `7663f97`, `419e822`, `6ef4fa0`, `a1e24cf`, `af4bb07`, `4b53549`, `365033e`, `5947e42`, `b1b302a`, `7940c80`, `bd506b5`) + `4` commit hồ sơ SRS/SDD, benchmark & báo cáo tổng kết (`2681060`, `9f34488`, `e37d2df` và commit chốt báo cáo Tuần 10 / kế hoạch Tuần 11). Điều phối `23` PR merge `--no-ff` (`PR #51..#73`). |
-| **Nguyễn Khôi Nguyên** | `24TX810011` | [`khoinguyen1310`](https://github.com/khoinguyen1310) | **`2`** | `18` / `0` / **`18`** | `1` commit tối ưu bộ nhớ đệm phản hồi JSON cho API danh mục tỉnh ([`d2bec82`](https://github.com/GinNgo/hotel-saas-v2/commit/d2bec821d5eaedef2a4f9833951ddde2e0ccc93c)) và `1` commit báo cáo k6, hóa đơn PDF/SMTP & kiểm toán WCAG 2.1 AA ([`04f3c76`](https://github.com/GinNgo/hotel-saas-v2/commit/04f3c762c483b9f56d06aec20f176f837d8884e0)); đồng tác giả tại `2681060`, `e37d2df` và commit chốt báo cáo Tuần 10. |
-| **Trần Trọng Tân** | `24TX810025` | [`trantrongtan096`](https://github.com/trantrongtan096) | **`24`** *(`23` `Trần Trọng Tân` + `1` `Tan`)* | `85` / `0` / **`85`** | `1` commit mã nguồn sửa Playwright `17/17`, hồ sơ `BUG-W10-01..05` và bộ khung UAT/KPI/SUS ([`042304f`](https://github.com/GinNgo/hotel-saas-v2/commit/042304f4285e37f41bc349bf2682902ff3b28adb), bảo toàn qua `--no-ff` ở [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70)) + `23` commit chuẩn hóa báo cáo, khai báo AI, kế hoạch Tuần 10 và mục tiêu Đề tài 578 (`efec497`..`ac73798`); đồng tác giả tại `2681060`, `b1b302a` và commit chốt báo cáo Tuần 10. |
-| **Tổng cộng** | - | - | **`47`** | **`336` / `103` / `439`** | Khớp chính xác `git shortlog -sne --no-merges 94e6fc9..HEAD` (`24` Tân + `21` An + `2` Nguyên = `47`). |
-
-*(Ghi chú: Trong `24` commit của Trần Trọng Tân có `1` commit [`042304f`](https://github.com/GinNgo/hotel-saas-v2/commit/042304f4285e37f41bc349bf2682902ff3b28adb) thực hiện từ máy cục bộ hiển thị tên `Tan` cùng địa chỉ email GitHub đã liên kết với tài khoản `trantrongtan096`, và `23` commit hiển thị `Trần Trọng Tân`).*
-
-**Ghi nhận `Co-authored-by` trên các commit phối hợp trong kỳ:**
-1. [`2681060`](https://github.com/GinNgo/hotel-saas-v2/commit/2681060e0a7c0f728f01fb27ead9f9e3f0ce5f6d): Rà soát chuẩn hóa báo cáo và khai báo AI đầu kỳ (đồng tác giả: Nguyễn Khôi Nguyên, Trần Trọng Tân).
-2. [`b1b302a`](https://github.com/GinNgo/hotel-saas-v2/commit/b1b302afbb05c433f37f52fb246bd12c4b013ebc): Hoàn tất tái kiểm định Playwright Staging `17/17` và kiểm chứng kỹ thuật `29/29` ca vận hành (đồng tác giả: Trần Trọng Tân).
-3. [`e37d2df`](https://github.com/GinNgo/hotel-saas-v2/commit/e37d2dff7c4ee2a592a743581a1183efb987693a): Báo cáo benchmark SignalR `50/100 VUs` và đối chứng `public-search` trên `sha-776a48088e28` (đồng tác giả: Nguyễn Khôi Nguyên).
-4. Commit đóng sổ bộ báo cáo Tuần 10, khai báo AI, minh chứng và kế hoạch Tuần 11 trên nhánh `docs/week10-final-reports-and-evidence` (đồng tác giả: Nguyễn Khôi Nguyên, Trần Trọng Tân).
-
----
-
-## 2. Các hạng mục kỹ thuật bổ sung đã hoàn thành trong Tuần 10
-
-1. **Tái cấu trúc bảo mật vòng đời Khóa cửa thông minh (`SmartLock`) - Không tiết lộ mã PIN trên cổng B2C ([PR #68](https://github.com/GinNgo/hotel-saas-v2/pull/68) -> [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69)):**
-   - Trong phiên chuyển khoản thật `2.000 ₫` ngày `16/12/2026` cho đơn `RES-FZETVH`, Ngô Võ Tuấn An phát hiện luồng cũ tự sinh và hiển thị mã PIN mở cửa 6 chữ số trên trang `/booking/status/:token` ngay sau khi khách đặt cọc trực tuyến (trước khi đối chiếu giấy tờ tùy thân tại quầy và kể cả trên phòng chưa đăng ký thiết bị khóa).
-   - Nhóm xây dựng `SmartLockLifecycleService` ([`365033e`](https://github.com/GinNgo/hotel-saas-v2/commit/365033e708c0ef43e3f7b3b36e4a8ce97dc7ecf1), [`5947e42`](https://github.com/GinNgo/hotel-saas-v2/commit/5947e423e9a5add041e503d5a23d64e915248f19)): gỡ bỏ hoàn toàn trường `smartLockPin` khỏi mọi API/giao diện B2C công khai (đã kiểm chứng trực tiếp `GET /api/public/bookings/RES-FZETVH` trả `"smartLockPin": null`); chỉ cấp PIN khi nhân viên lễ tân bấm **Check-in** trên phòng có thiết bị trong `SmartLockDevices`, che mặc định dạng `••••••` (mở xem tạm 15 giây khi bàn giao), lưu `MaskedPin` vào `SmartLockAccessLogs` và tự động thu hồi khi **Check-out** hoặc **Cancel/NoShow**.
-2. **Vá sạch lỗ hổng phụ thuộc (`0` NuGet & `0` npm vulnerabilities) và chống giới hạn kéo ảnh Docker Hub trên CI ([PR #53](https://github.com/GinNgo/hotel-saas-v2/pull/53), [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70)):**
-   - Xử lý dứt điểm cảnh báo bắc cầu `NU1903` trên toàn bộ giải pháp .NET 10 ([`1c9364e`](https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e7a691cc862ce5db140cb9357911259f5b)) và nâng `vite` lên `8.3.8` khắc phục advisory `GHSA-p4f5-76q4-ffq7` (`npm --prefix frontend audit` trả `0` lỗ hổng ở mọi mức độ tại [`7940c80`](https://github.com/GinNgo/hotel-saas-v2/commit/7940c80ea7046a609ec438563ceb132446e1531b)).
-   - Chuyển nguồn kéo ảnh cơ sở Docker sang `mirror.gcr.io` tại [`bd506b5`](https://github.com/GinNgo/hotel-saas-v2/commit/bd506b5e979e3a0fb41bc53fcae33b8f19c46167) để ngăn lỗi `429 Too Many Requests` trên runner GitHub Actions.
-3. **Kiểm toán độ bao phủ Backend `M18` từ Cobertura XML và đồng bộ `26` tệp tài liệu kỹ thuật `SRS/SDD`:**
-   - Trích xuất báo cáo [COVERAGE-M18-BACKEND-WEEK10.md](COVERAGE-M18-BACKEND-WEEK10.md) từ artifact chính thức của [CI Run 49804816124](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49804816124) và [CI Run 49806602599](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602599): **Line Coverage đạt `81,18%` (`11.218 / 13.819` dòng), cả `4/4` phân hệ cốt lõi đều đạt `>= 70%`** (`Booking 84,17%`, `Pricing 76,12%`, `Payments & Refunds 81,71%`, `Isolation & RBAC 72,78%`); đồng thời ghi nhận trung thực Branch Coverage ở mức `60,19%` (`3.965 / 6.588` nhánh).
-   - Đồng bộ `26` tệp `SRS`, `SDD`, `Test Plan` và sửa toàn bộ `29` liên kết nội bộ bị gãy trong `docs/` (`0 / 260` link gãy) tại [`9f34488`](https://github.com/GinNgo/hotel-saas-v2/commit/9f34488a41ede64167862754030e2e1c63a382d0) ([PR #64](https://github.com/GinNgo/hotel-saas-v2/pull/64) -> [PR #65](https://github.com/GinNgo/hotel-saas-v2/pull/65)).
-
----
-
-## 3. Đối chiếu kết quả kiểm thử tự động CI/CD và trạng thái Staging (Tuần 09 vs Tuần 10)
-
-| Hạng mục kiểm định | Tuần 09 (`develop @ 283ec09` / `main @ 82fd642`) | Tuần 10 (`main @ 776a480` & `develop @ 26a9307` - [CI 49899001523](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49899001523)) | Thay đổi thực tế |
-| :--- | :---: | :---: | :--- |
-| **Backend Build & NuGet Audit (.NET 10)** | `0` lỗi, `0` cảnh báo | `0` lỗi, `0` cảnh báo, **`0` lỗ hổng NuGet kể cả bắc cầu** | Đã vá `NU1903` |
-| **Backend Tests (xUnit + PostgreSQL 17)** | `1.074 / 1.074` PASS (`896` App + `1` Dom + `177` WebApi) | **`1.135 / 1.135` PASS** (`952` App + `1` Dom + `182` WebApi) | **`+61` bài kiểm thử** |
-| **Độ bao phủ Backend `M18` (Cobertura)** | Chưa tách bảng 4 phân hệ cốt lõi | **Line `81,18%` (`4/4` phân hệ `>= 70%`)** · Branch `60,19%` | Đạt ngưỡng Line `>= 70%` |
-| **Frontend Build & npm Audit (Angular 22)** | `0` Critical (còn cảnh báo High) | `0` lỗi, `0` cảnh báo, **`0` lỗ hổng npm ở mọi mức độ (`vite@8.3.8`)** | Vá sạch `GHSA-p4f5-76q4-ffq7` |
-| **Frontend Vitest Unit Tests** | `955 / 955` PASS trên `81` file | **`1.195 / 1.195` PASS trên `91` file** | **`+240` bài, `+10` file** |
-| **Playwright E2E (`17` kịch bản)** | `13 / 14` PASS (Local), chưa chạy đủ Staging | **Local `17 / 17` PASS** · **Staging `17 / 17` (`100%`) PASS (`111,98s`)** + Actions [Run 49879749018](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018) | **Khép kín `17/17` trên cả Local & Staging** |
-| **k6 Public Search & SignalR Staging** | `provinces p99 = 488,31 ms` (exit 99); chưa chạy SignalR | `d2bec82`: **`p99 = 213,66 ms`** (exit 0, `-56,24%`), Windows WAN `17/12`: `p95 = 185,44 ms` PASS, `p99 = 446,82 ms`; SignalR **`25.544` phiên WS, `100%` chặn chéo chi nhánh** | Đạt cache & cô lập thời gian thực |
-| **Nghiệp vụ Tài chính & `AC1.2` Staging** | `0` `Invoices`, chưa có log SePay/SMTP mới, lỗi Firebase OTP | **`3` `Invoices` (`INV-20261216-RES-X3YB5P` MST `0318928374`, VAT 8%, QR `360x360`), SePay `2.000 ₫` HTTP `200`, SMTP `sent: true`, ca `SH-20261216-01` lệch `0 ₫`, `AC1.2` `RES-Q366VG` (`***9786`) PASS** | Nghiệm thu dữ liệu thật trên Staging |
-
----
-
-## 4. Tóm tắt Khai báo sử dụng AI Tuần 10
-
-| Thành viên | Công cụ & Model AI hỗ trợ phát triển | Phạm vi hỗ trợ và kiểm soát thực tế của sinh viên |
+| Nội dung | Mã đối chiếu | Kết quả |
 | :--- | :--- | :--- |
-| **Ngô Võ Tuấn An** (`24TX810001`) | Google Antigravity (`Gemini 4 Neon`, `Gemini 4 Carbon`) | Hỗ trợ chẩn đoán mount Docker/Firebase trên VPS, viết xác minh dự phòng JWKS RS256, nhúng QR/MST hóa đơn, xử lý WCAG 2.1 AA, luồng cọc 30%/100%, tái cấu trúc `SmartLockLifecycleService`, vá `vite@8.3.8`, cấu hình `mirror.gcr.io` và tổng hợp Cobertura `M18`; sinh viên trực tiếp phát hiện lỗi lộ PIN trên B2C, cấp khóa bí mật ngoài Git và nghiệm thu giao dịch thật trên Staging. |
-| **Nguyễn Khôi Nguyên** (`24TX810011`) | ChatGPT / Codex (`GPT-6 Codex`) & Kiro (`Claude Opus 5.5`) | Hỗ trợ phân tích điểm nghẽn tuần tự hóa JSON ở `LocationsController`, chuẩn bị kịch bản k6 Public Search / SignalR và quét `axe-core 4.14.1` WCAG 2.1 AA; sinh viên trực tiếp đo k6 trên Staging, phát hiện lỗi thiếu QR/MST trên PDF đơn tại quầy ngày `12/12` và phân tích độ trễ đuôi mạng WAN. |
-| **Trần Trọng Tân** (`24TX810025`) | Google Antigravity (`Gemini 4 Neon`) | Hỗ trợ xử lý lịch nhận phòng động theo `Asia/Ho_Chi_Minh` cho Flow 06, cấu hình 2 chế độ SMTP ở `W9-04`, chẩn đoán `BUG-W10-01..05` và chuẩn hóa bộ khung `29` ca UAT / KPI / SUS; sinh viên trực tiếp chạy Playwright `17/17` trên Local & Staging, kiểm chứng kỹ thuật `29/29` ca và giữ ranh giới không giả lập phiếu người dùng thật. |
+| Chuyển khoản VietQR | `RES-FZETVH` | SePay ghi nhận 2.000 đồng với mã `SEPAY-107989009`. Webhook trả HTTP 200, giao dịch chuyển sang `Completed` và đơn chuyển sang `Confirmed`. |
+| Xuất hóa đơn | `INV-20261216-RES-X3YB5P` | Tiền trước thuế 740.741 đồng, VAT 8% tương ứng 59.259 đồng, tổng cộng 800.000 đồng. PDF có mã số thuế và mã QR tra cứu đơn. |
+| Gửi hóa đơn | `RES-X3YB5P` | API trả HTTP 200 với `sent: true` và `hasPdfAttachment: true`. |
+| Đóng ca | `SH-20261216-01` | Quỹ đầu ca 1.500.000 đồng cộng 1.598.000 đồng thu bằng tiền mặt, khớp số kiểm đếm 3.098.000 đồng. Khoản chuyển khoản 2.000 đồng được ghi riêng. Chênh lệch bằng 0 đồng. |
 
-*(Ghi chú: `gemini-3.5-flash-lite` là mô hình chạy bên trong tính năng nghiệp vụ của sản phẩm LuxeStay Cloud trên Staging, tách biệt với công cụ AI hỗ trợ lập trình của sinh viên. Bản khai báo chi tiết từng phiên và bản điền biểu mẫu 5 ô được trình bày tại [KHAI-BAO-AI-TUAN-10-DE-TAI-578.md](KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) và [KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt](KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt)).*
+![Hóa đơn tại quầy sau khi bổ sung mã số thuế và mã QR](https://raw.githubusercontent.com/GinNgo/hotel-saas-v2/main/docs/reports/evidence/week10/finance-invoice-pdf-qr-INV-20261216-RES-X3YB5P.png)
+
+#### c. Điều chỉnh thời điểm cấp mã mở cửa
+
+Khi kiểm tra đơn `RES-FZETVH`, An phát hiện trang tra cứu của khách hiển thị mã PIN ngay sau khi đặt cọc. An điều chỉnh việc cấp và thu hồi mã tại [`365033e`](https://github.com/GinNgo/hotel-saas-v2/commit/365033e) và [`5947e42`](https://github.com/GinNgo/hotel-saas-v2/commit/5947e42), tích hợp qua [PR #68](https://github.com/GinNgo/hotel-saas-v2/pull/68) và [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69).
+
+Sau khi sửa, cổng khách không hiển thị mã PIN. Hệ thống chỉ cấp mã khi lễ tân làm thủ tục nhận phòng có đăng ký thiết bị khóa. Mã được che mặc định, có thể hiển thị trong 15 giây để bàn giao và được thu hồi khi khách trả phòng, hủy đơn hoặc không đến nhận phòng.
+
+#### d. Cập nhật quy trình kiểm thử và tài liệu kỹ thuật
+
+An xử lý cảnh báo phụ thuộc NuGet, cập nhật Vite lên phiên bản 8.3.8 tại [`7940c80`](https://github.com/GinNgo/hotel-saas-v2/commit/7940c80) và chuyển nguồn tải ảnh Docker sang `mirror.gcr.io` tại [`bd506b5`](https://github.com/GinNgo/hotel-saas-v2/commit/bd506b5) để hạn chế lỗi HTTP 429 trên GitHub Actions. An cũng cập nhật 26 tệp đặc tả, thiết kế và kế hoạch kiểm thử, sửa 29 liên kết hỏng tại [`9f34488`](https://github.com/GinNgo/hotel-saas-v2/commit/9f34488). Sau khi sửa, cả 260 liên kết được kiểm tra đều hợp lệ.
+
+### 2.2. Nguyễn Khôi Nguyên (`24TX810011`)
+
+#### a. Tối ưu API danh mục tỉnh
+
+Nguyên điều chỉnh `LocationsController` để lưu sẵn phản hồi JSON dạng UTF-8 của `GET /api/locations/provinces`. Khi dữ liệu còn trong bộ nhớ đệm, máy chủ có thể trả lại kết quả mà không cần chuyển đổi danh mục tỉnh sang JSON cho từng yêu cầu.
+
+Thay đổi tại [`d2bec82`](https://github.com/GinNgo/hotel-saas-v2/commit/d2bec82) được tích hợp qua [PR #52](https://github.com/GinNgo/hotel-saas-v2/pull/52) và triển khai theo [CD Run 48937792111](https://github.com/GinNgo/hotel-saas-v2/actions/runs/48937792111). Nguyên chạy k6 trước và sau khi triển khai, sau đó phối hợp kiểm tra lại trên phiên bản dùng để tổng hợp báo cáo.
+
+#### b. Kiểm thử SignalR và phạm vi truy cập theo chi nhánh
+
+Nguyên phối hợp kiểm tra kết nối WebSocket trên hai chi nhánh `MAIN` và `E2E-W10-B` thuộc cùng một doanh nghiệp. Kịch bản dùng tài khoản lễ tân của `MAIN` để yêu cầu tham gia nhóm của chi nhánh còn lại. Hệ thống phải từ chối yêu cầu với mã `ERR_PROPERTY_FORBIDDEN`. Kết quả theo từng mức tải được trình bày ở mục 3.3.
+
+#### c. Kiểm tra hóa đơn và khả năng tiếp cận giao diện
+
+Nguyên kiểm tra email đính kèm PDF, đối chiếu thông tin trên hóa đơn và chuyển lỗi thiếu mã QR, mã số thuế cho An xử lý. Nguyên dùng `axe-core` để rà soát giao diện theo WCAG 2.1 AA, trong đó có độ tương phản của nhãn trạng thái. Kết quả được tổng hợp tại [`04f3c76`](https://github.com/GinNgo/hotel-saas-v2/commit/04f3c76). Nhóm dự kiến kiểm tra lại sau bản sửa [`4752e4b`](https://github.com/GinNgo/hotel-saas-v2/commit/4752e4b) trong Tuần 11.
+
+### 2.3. Trần Trọng Tân (`24TX810025`)
+
+#### a. Hoàn thiện các kịch bản Playwright
+
+Tại [`042304f`](https://github.com/GinNgo/hotel-saas-v2/commit/042304f), Tân thay giờ nhận phòng cố định 14 giờ trong Flow 06 bằng cách tính lịch theo múi giờ `Asia/Ho_Chi_Minh`. Với ca W9-04, Tân bổ sung hai chế độ kiểm thử tương ứng với cấu hình SMTP của từng môi trường.
+
+Ngày 11/12, Tân chạy đủ 17 kịch bản trên Local, gồm 12 kịch bản Tuần 08 và 5 kịch bản Tuần 09. Khi chuyển sang Staging, Tân ghi nhận các trường hợp chưa đạt và điều kiện còn thiếu trong [danh sách vấn đề vận hành](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/WEEK10-OPERATIONS-ISSUES.md). Sau khi nhóm sửa giao diện, bổ sung chi nhánh thứ hai, tài khoản thử nghiệm và cấu hình SMTP, Tân phối hợp với An chạy lại toàn bộ kịch bản qua [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70).
+
+#### b. Kiểm tra lại ca giữ phòng AC1.2
+
+Nhóm kiểm tra luồng tìm phòng, xem báo giá, xác thực OTP và giữ phòng tại Anantara Hoi An Resort. Giá phòng là 1.850.000 đồng, số tiền đặt cọc dự kiến là 555.000 đồng.
+
+| Ngày | Kết quả thực tế |
+| :--- | :--- |
+| 13/12 | Trình duyệt xác thực OTP thành công nhưng máy chủ báo lỗi Firebase Admin. Hệ thống chưa tạo mã đơn. |
+| 15/12 | API giữ phòng trả HTTP 201. Đơn `RES-R6NF7V` được giữ từ 00:52:43 đến 01:07:43. |
+| 16/12 | Nhóm thử lại bằng số điện thoại thử nghiệm của lần đầu. Đơn `RES-Q366VG` được giữ từ 15:01:51 đến 15:16:51. |
+
+Cả hai lần chạy lại đều tạo được đơn ở trạng thái `PendingPayment` với thời hạn giữ phòng 15 phút. Ca AC1.2 kết thúc tại bước này. Việc xác nhận đơn sau thanh toán được kiểm tra riêng ở mục 2.1.b.
+
+[Ảnh báo giá trước khi nhập OTP](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/evidence/ac1-2026-12-14/01-quote-before-otp.png) · [Ảnh kết quả giữ phòng](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/evidence/ac1-2026-12-14/02-hold-pending-payment-RES-R6NF7V.png)
+
+![Báo giá trước khi xác thực OTP](https://raw.githubusercontent.com/GinNgo/hotel-saas-v2/main/docs/reports/evidence/ac1-2026-12-14/01-quote-before-otp.png)
+
+![Đơn RES-R6NF7V đang chờ thanh toán sau khi giữ phòng](https://raw.githubusercontent.com/GinNgo/hotel-saas-v2/main/docs/reports/evidence/ac1-2026-12-14/02-hold-pending-payment-RES-R6NF7V.png)
+
+#### c. Kiểm tra nghiệp vụ của ba vai trò vận hành
+
+Tân chuẩn bị bộ kịch bản, biểu mẫu ghi nhận thời gian thao tác và phiếu khảo sát. Nhóm kiểm tra các chức năng trên Staging và ghi nhận kết quả theo từng vai trò.
+
+| Vai trò | Số ca đạt | Nội dung tiêu biểu |
+| :--- | ---: | :--- |
+| Lễ tân | 9/9 | Kiểm tra quyền theo chi nhánh và thời điểm cấp mã mở cửa khi nhận phòng ở chế độ mô phỏng. |
+| Thu ngân | 11/11 | Chặn mở ca trùng, xử lý hoàn tiền D23, gửi hóa đơn đính kèm PDF và đối soát cuối ca. |
+| Buồng phòng | 9/9 | Cập nhật trạng thái qua SignalR, chặn nhận phòng chưa dọn và kiểm tra giao diện ở kích thước 375 × 812 px. |
+| **Tổng cộng** | **29/29** | **Hoàn thành kiểm tra kỹ thuật trên Staging.** |
+
+Đến thời điểm chốt báo cáo, nhóm chưa tổ chức phiên nghiệm thu với người dùng. [Biên bản UAT và bảng đo KPI](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/UAT-OPERATIONS-KPI-WEEK10.md) cùng [phiếu khảo sát SUS](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/SUS-OPERATIONS-WEEK10.md) sẽ được sử dụng trong Tuần 11.
 
 ---
 
-## 5. Kế hoạch trọng tâm Tuần 11 và chuẩn bị Kiểm tra Đạo văn (`17/12 - 25/12/2026`)
+## 3. Kết quả kiểm thử và triển khai Tuần 10
 
-Chi tiết phân công, danh mục file được phép chỉnh sửa và bộ prompt phối hợp của ba thành viên được lập tại [KE-HOACH-CHI-TIET-TUAN-11.md](../team/KE-HOACH-CHI-TIET-TUAN-11.md) và [GIAO-VIEC-VA-PROMPT-TUAN-11.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-11.txt), tập trung vào bốn mục tiêu đóng đề tài:
+### 3.1. Đối chiếu kết quả kiểm thử tự động
 
-1. **Tổ chức phiên trải nghiệm với người tham gia thật trên Staging `sha-776a48088e28`:** Thu thập biên bản nghiệm thu người dùng `29` ca UAT 3 vai trò, bảng bấm giờ thực tế `KPI-01` (`<= 3 phút`), `KPI-02` (`<= 2 phút`) và tối thiểu `10` phiếu khảo sát `SUS` hợp lệ (`>= 5` phiếu B2C/Quản lý do Nguyên phụ trách + `>= 5` phiếu Lễ tân/Thu ngân/Buồng phòng do Tân phụ trách).
-2. **Xây dựng bảng điều khiển giám sát vận hành tiếng Việt 4 tầng `/platform-monitoring`:** Hiển thị trực quan tình trạng sức khỏe hạ tầng, độ trễ & lưu lượng API, nhật ký cảnh báo/đối soát SePay và hạn mức sử dụng AI theo thời gian thực dành cho `SuperAdmin`.
-3. **Hoàn tất hai biên bản bảo mật động và diễn tập khôi phục thảm họa:** Chạy quét `OWASP ZAP Baseline` trên `https://luxustay.duckdns.org` (`M15`) và diễn tập `pg_dump` / `pg_restore` trên cơ sở dữ liệu độc lập kết hợp `deploy/vps-rolling-update.sh --rollback` để ghi nhận `RTO/RPO` thực tế (`M12`).
-4. **Hoàn thiện Báo cáo Hội đồng và kiểm tra đạo văn (`<= 20%`) trong khung `17/12 - 25/12/2026`:** Đồng bộ toàn bộ số liệu thực nghiệm Tuần 10 - 11 vào quyển Báo cáo tổng kết 9 chương theo Mẫu 5 Khoa CNTT, tự rà soát văn phong học thuật và nộp kiểm tra độ trùng lặp đạt ngưỡng `<= 20%`.
+| Hạng mục | Tuần 09 | Tuần 10 | Thay đổi |
+| :--- | ---: | ---: | :--- |
+| Backend – Application | 896/896 | 952/952 | Tăng 56 bài |
+| Backend – Domain | 1/1 | 1/1 | Giữ nguyên |
+| Backend – WebApi | 177/177 | 182/182 | Tăng 5 bài |
+| **Tổng Backend** | **1.074/1.074** | **1.135/1.135** | **Tăng 61 bài** |
+| **Frontend – Vitest** | **955/955** | **1.195/1.195** | **Tăng 240 bài, từ 81 lên 91 tệp** |
+
+Trong lần kiểm tra Tuần 10, quá trình biên dịch Backend và Frontend hoàn tất mà không ghi nhận lỗi hoặc cảnh báo. Các lần rà soát NuGet và npm tại mốc kiểm tra không ghi nhận lỗ hổng trong các gói phụ thuộc.
+
+Theo [báo cáo độ bao phủ Backend M18](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/COVERAGE-M18-BACKEND-WEEK10.md), các bài kiểm thử đã thực thi 11.218/13.819 dòng mã (81,18%) và 3.965/6.588 nhánh (60,19%). Cả bốn nhóm chức năng đều đạt ngưỡng 70% về độ bao phủ dòng mã, gồm đặt phòng (84,17%), tính giá (76,12%), thanh toán và hoàn tiền (81,71%), cô lập dữ liệu và phân quyền (72,78%).
+
+### 3.2. Kết quả Playwright trên Local và Staging
+
+| Môi trường | Thời điểm | Kết quả |
+| :--- | :--- | :--- |
+| Local | 11/12 | Đạt 17/17, không có ca bị bỏ qua. |
+| Staging tại [`973be44`](https://github.com/GinNgo/hotel-saas-v2/commit/973be44) | 11/12 | 10 ca đạt đầy đủ, 1 ca đạt một phần (W8-04), 1 ca lỗi giao diện SmartLock (W9-03) và 5 ca chưa đủ điều kiện chạy (W8-03, W8-07, W8-08, W8-10, W9-04). |
+| Staging tại [`776a480`](https://github.com/GinNgo/hotel-saas-v2/commit/776a480) | 17/12 | Chạy trực tiếp 17/17 ca trong 111,98 giây. Tất cả đều đạt ngay trong một lượt chạy. |
+| GitHub Actions | `776a480` | [Run 49879749018](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49879749018) chạy 3/3 ca thuộc nhóm `@public`, cả 3 đều đạt. |
+
+Minh chứng cho kết quả 17/17 trên Staging được lưu trong [biên bản chạy lại ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/uat/PLAYWRIGHT-STAGING-17OF17-RETEST-2026-12-17.md).
+
+### 3.3. Kết quả kiểm thử tải bằng k6
+
+#### a. Tìm kiếm phòng và tra cứu danh mục tỉnh
+
+Bảng dưới đây trình bày thời gian phản hồi tính bằng mili giây. VUs là số người dùng ảo đồng thời. Chỉ số p99 cho biết mức thời gian mà 99% yêu cầu hoàn tất trong khoảng đó hoặc nhanh hơn.
+
+| Lần đo | VUs | API tỉnh p95 | API tỉnh p99 | Tìm phòng p95 | Tìm phòng p99 |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| Tuần 09, ngày 05/12 | 100 | 108,91 | 488,31 | 642,83 | 841,47 |
+| 12/12, trước khi tối ưu | 100 | 265,52 | 510,54 | 257,47 | 462,05 |
+| 12/12, sau khi tối ưu | 100 | 54,09 | 213,66 | 292,29 | 376,89 |
+| 12/12, sau khi tối ưu | 50 | 112,98 | 299,43 | 106,47 | 401,60 |
+| 17/12, kiểm tra lại | 100 | 185,44 | **446,82** | 361,91 | 670,58 |
+
+Ở mức 50 VUs, p95 tìm phòng là 106,47 ms, đạt mục tiêu KPI-04 tối đa 300 ms. Trong lần chạy 100 VUs ngày 17/12, API tìm phòng đạt cả hai ngưỡng p95 dưới 800 ms và p99 dưới 1.500 ms. Riêng API tỉnh vượt ngưỡng p99 thêm 46,82 ms nên k6 trả mã `99`.
+
+Lần chạy ngày 17/12 ghi nhận 15.463 yêu cầu và không có lỗi HTTP 5xx. Kịch bản chấp nhận phản hồi HTTP 429 khi hệ thống áp dụng giới hạn tần suất. Vì vậy, tỷ lệ kiểm tra đạt 100% vẫn bao gồm những yêu cầu bị giới hạn. Hai lần chạy sau khi tối ưu sử dụng máy và điều kiện mạng khác nhau. Nhóm cần đo lại trong cùng điều kiện để xác định nguyên nhân chênh lệch.
+
+Với tìm kiếm có hỗ trợ AI, cả 5 yêu cầu trong lần chạy thử ngày 12/12 đều trả HTTP 200. Thời gian phản hồi trung bình là 1,24 giây và p95 là 1,40 giây.
+
+Minh chứng được lưu trong [kết quả k6 trước và sau khi tối ưu](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md).
+
+#### b. Kết nối SignalR và kiểm tra quyền theo chi nhánh
+
+| Mức tải | Số phiên WebSocket | Kết nối thành công | Yêu cầu sai chi nhánh bị chặn | p95 của `negotiate` | p95 của `JoinProperty` | Mã thoát |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 5 VUs | 303 | 100% | 303/303 | 41,46 ms | 95,89 ms | 0 |
+| 50 VUs | 11.588 | 99,98% | 11.585/11.585 | 623,31 ms | 430 ms | 99 |
+| 100 VUs | 13.956 | 99,98% | 13.948/13.948 | 524,42 ms | 795 ms | 99 |
+
+Cả ba mức tải đều đạt yêu cầu về tỷ lệ kết nối và từ chối truy cập sai chi nhánh. Chỉ lần chạy 5 VUs đạt đồng thời hai ngưỡng p95 dưới 200 ms cho `negotiate` và dưới 150 ms cho `JoinProperty`. Hai chỉ số này đo thời gian thiết lập kết nối và tham gia nhóm. Độ trễ từ lúc phát đến lúc nhận thông báo cần được đo riêng.
+
+Chi tiết được lưu trong [biên bản kiểm thử SignalR và tìm kiếm ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
+
+### 3.4. Các mốc tích hợp và triển khai
+
+| Mốc kiểm tra | Lần chạy | Phạm vi |
+| :--- | :--- | :--- |
+| [`d273de2`](https://github.com/GinNgo/hotel-saas-v2/commit/d273de2) | [CI Run 49804816124](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49804816124) | Kiểm tra mã nguồn trên `develop` sau [PR #68](https://github.com/GinNgo/hotel-saas-v2/pull/68). |
+| [`776a480`](https://github.com/GinNgo/hotel-saas-v2/commit/776a480) | [CI Run 49806602599](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602599) và [CD Run 49806602780](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49806602780) | Kiểm tra và triển khai phiên bản Staging qua [PR #69](https://github.com/GinNgo/hotel-saas-v2/pull/69). |
+| [`bd506b5`](https://github.com/GinNgo/hotel-saas-v2/commit/bd506b5) | [CI Run 49897402076](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49897402076) | Kiểm tra nhánh của [PR #70](https://github.com/GinNgo/hotel-saas-v2/pull/70) trước khi hợp nhất tại [`e129c96`](https://github.com/GinNgo/hotel-saas-v2/commit/e129c96). |
+| [`c5e498f`](https://github.com/GinNgo/hotel-saas-v2/commit/c5e498f) | [CI Run 49899001523](https://github.com/GinNgo/hotel-saas-v2/actions/runs/49899001523) | Kiểm tra nhánh của [PR #71](https://github.com/GinNgo/hotel-saas-v2/pull/71) trước khi hợp nhất tại [`26a9307`](https://github.com/GinNgo/hotel-saas-v2/commit/26a9307). |
+
+---
+
+## 4. Khai báo sử dụng AI
+
+Trong Tuần 10, các thành viên sử dụng AI để hỗ trợ phân tích lỗi, viết mã, chuẩn bị kịch bản kiểm thử và tổng hợp tài liệu. Mỗi thành viên rà soát phần mã được đề xuất và đối chiếu kết quả với dữ liệu thực tế của phần việc mình phụ trách.
+
+| Thành viên | Công cụ và mô hình | Nội dung hỗ trợ |
+| :--- | :--- | :--- |
+| Ngô Võ Tuấn An | Google Antigravity (Gemini 4 Neon, Gemini 4 Carbon) | Phân tích cấu hình Firebase, xử lý hóa đơn và SmartLock, cập nhật CI và tổng hợp độ bao phủ kiểm thử. |
+| Nguyễn Khôi Nguyên | ChatGPT / Codex (GPT-6 Codex), Kiro (Claude Opus 5.5) | Phân tích API danh mục tỉnh, chuẩn bị kịch bản k6 và rà soát khả năng tiếp cận giao diện. |
+| Trần Trọng Tân | Google Antigravity (Gemini 4 Neon) | Điều chỉnh lịch nhận phòng và cấu hình SMTP trong Playwright, phân tích lỗi, chuẩn bị biểu mẫu UAT, KPI và SUS. |
+
+Mô hình `gemini-3.5-flash-lite` được tích hợp trong tính năng tìm kiếm của sản phẩm trên Staging. Nhóm trình bày riêng các công cụ hỗ trợ phát triển trong [bản khai báo AI Tuần 10](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) và [nội dung điền biểu mẫu](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt).
+
+---
+
+## 5. Các công việc còn lại và kế hoạch thực hiện Tuần 11
+
+### 5.1. Các nội dung cần tiếp tục thực hiện
+
+Nhóm cần kiểm tra lại p99 của API danh mục tỉnh và độ trễ SignalR ở mức 50 và 100 VUs. Đối với phần đánh giá người dùng, nhóm sẽ tổ chức các phiên thử trên Staging, ghi nhận từng lượt thao tác và tổng hợp phiếu khảo sát hợp lệ.
+
+| Nội dung | Kế hoạch đo |
+| :--- | :--- |
+| UAT | Ghi nhận kết quả của người tham gia theo 29 ca nghiệp vụ thuộc ba vai trò vận hành. |
+| KPI-01 | Đo ít nhất 5 lượt từ lúc nhập điều kiện tìm kiếm đến khi nhận mã giữ phòng ở trạng thái `PendingPayment`. Mục tiêu tối đa 3 phút. |
+| KPI-02 | Đo ít nhất 5 lượt nhận phòng và 5 lượt trả phòng kèm xuất hóa đơn. Mục tiêu tối đa 2 phút cho từng nghiệp vụ. |
+| SUS | Thu tối thiểu 10 phiếu hợp lệ, gồm ít nhất 5 phiếu của nhóm khách hàng và quản lý, 5 phiếu của nhóm vận hành. |
+
+### 5.2. Phân công công việc từ ngày 17/12 đến ngày 25/12/2026
+
+#### a. Ngô Võ Tuấn An (`24TX810001`)
+
+- Xây dựng trang `/platform-monitoring` để theo dõi hạ tầng, hiệu năng API, cảnh báo giao dịch và mức sử dụng AI.
+- Thực hiện kiểm tra bảo mật bằng OWASP ZAP Baseline (M15), diễn tập sao lưu, phục hồi cơ sở dữ liệu và quay lại phiên bản trước (M12). Ghi nhận thời gian phục hồi và mức mất dữ liệu thực tế.
+- Hỗ trợ môi trường thử nghiệm, tổng hợp báo cáo theo Mẫu 5 của Khoa và phối hợp kiểm tra độ trùng lặp với mục tiêu không quá 20%.
+
+#### b. Nguyễn Khôi Nguyên (`24TX810011`)
+
+- Chuẩn bị phiên thử trên cổng khách, phối hợp với Tân đo KPI-01 và thu phiếu SUS của nhóm khách hàng, quản lý.
+- Kiểm tra lại khả năng tiếp cận giao diện sau khi sửa và hoàn thiện nội dung báo cáo về hiệu năng, AI và khả năng tiếp cận.
+
+#### c. Trần Trọng Tân (`24TX810025`)
+
+- Tổ chức các phiên UAT cho lễ tân, thu ngân và buồng phòng. Ghi nhận KPI-02, phối hợp đo KPI-01 và tổng hợp thời gian thao tác.
+- Thu phiếu SUS của nhóm vận hành, tổng hợp kết quả khảo sát của cả nhóm và lưu minh chứng.
+- Chạy lại 17 kịch bản Playwright sau khi tích hợp trang giám sát và hoàn thiện nội dung báo cáo về kiểm thử, vận hành.
+
+Nhóm theo dõi tiến độ trong [kế hoạch chi tiết Tuần 11](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/team/KE-HOACH-CHI-TIET-TUAN-11.md) và [bảng giao việc của từng thành viên](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/team/GIAO-VIEC-VA-PROMPT-TUAN-11.txt).
+
+---
+
+## 6. Tổng kết
+
+Trong Tuần 10, nhóm đã khắc phục lỗi giữ phòng sau xác thực OTP, điều chỉnh thời điểm cấp mã mở cửa và kiểm tra được quy trình từ ghi nhận chuyển khoản đến đối soát cuối ca. Sau khi bổ sung dữ liệu thử nghiệm và sửa các lỗi ở lần chạy đầu, cả 17 kịch bản Playwright đều đạt trên Local và Staging.
+
+Qua kiểm thử tải, nhóm xác nhận hệ thống từ chối các yêu cầu tham gia sai chi nhánh trong phạm vi đã thử. Hai vấn đề cần tiếp tục theo dõi là thời gian phản hồi của API danh mục tỉnh và độ trễ khi thiết lập kết nối SignalR. Trong Tuần 11, nhóm sẽ tập trung tổ chức các phiên nghiệm thu với người dùng để bổ sung kết quả đo thời gian thao tác và đánh giá mức độ dễ sử dụng của hệ thống.
+
