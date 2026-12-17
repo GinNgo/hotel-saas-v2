@@ -210,7 +210,7 @@ public sealed class GeminiAiClient : IGeminiAiClient
     /// <returns>The diagnostic metadata available to the application fallback path.</returns>
     private GeminiCallResult Failure(string errorCode, Stopwatch timer, UsageMetadata? usage = null)
     {
-        _logger?.LogDebug("Gemini generation failed with code {ErrorCode}.", errorCode);
+        _logger?.LogWarning("Gemini generation failed with code {ErrorCode} on model {ModelUsed} in {DurationMs}ms.", errorCode, _options.Model, timer.ElapsedMilliseconds);
         return new GeminiCallResult
         {
             ModelUsed = _options.Model,

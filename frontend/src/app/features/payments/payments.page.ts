@@ -27,9 +27,11 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { PaymentService, GetPaymentsFilter } from '../../core/services/payment.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
-import { ReservationDto } from '../../core/models/reservation.model';
+import { ReservationDto, ReservationStatus } from '../../core/models/reservation.model';
+import { AlertService } from '../../core/services/alert.service';
 import { environment } from '../../../environments/environment';
 import {
+  AddFolioItemRequest,
   PaymentDto,
   PaymentSummaryDto,
   PaymentMethod,
@@ -68,6 +70,47 @@ type ShiftReportViewDto = ShiftReportDto & {
   totalRefunded?: number;
   netCollected?: number;
 };
+
+export type FolioItemCategory = 'Minibar' | 'FoodBeverage' | 'Laundry' | 'Surcharge' | 'Service';
+
+interface FolioItemPreset {
+  label: string;
+  itemCode: string;
+  description: string;
+  category: FolioItemCategory;
+  unitPrice: number;
+}
+
+const FOLIO_ITEM_PRESETS: readonly FolioItemPreset[] = [
+  {
+    label: 'Nước suối 15k',
+    itemCode: 'MINI-AQUA',
+    description: 'Nước suối',
+    category: 'Minibar',
+    unitPrice: 15000
+  },
+  {
+    label: 'Bò Húc 25k',
+    itemCode: 'MINI-REDBULL',
+    description: 'Bò Húc',
+    category: 'Minibar',
+    unitPrice: 25000
+  },
+  {
+    label: 'Buffet sáng 120k',
+    itemCode: 'FB-BUFFET',
+    description: 'Buffet sáng',
+    category: 'FoodBeverage',
+    unitPrice: 120000
+  },
+  {
+    label: 'Phụ thu trả muộn 200k',
+    itemCode: 'SURCHARGE-LATE',
+    description: 'Phụ thu trả muộn',
+    category: 'Surcharge',
+    unitPrice: 200000
+  }
+];
 
 /**
  * Helper: Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (UTC+7).
@@ -726,7 +769,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
               <!-- Left Column: Folio Financial Breakdown (7 cols) -->
               <div class="lg:col-span-7 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-200/70">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-200/70">
                   <div class="flex items-center gap-2">
                     <span class="font-mono font-bold text-sm text-slate-800">Mã: {{ f.confirmationCode || f.reservationId.substring(0, 8) }}</span>
                     @if (f.isFullyPaid) {
@@ -739,10 +782,23 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       </span>
                     }
                   </div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs text-slate-500 font-medium">
                       Phòng: <strong class="text-slate-800">{{ f.roomNumber || 'Chưa gán' }}</strong> ({{ f.roomTypeName || 'Tiêu chuẩn' }})
                     </span>
+                    @if (canAddFolioItem(f)) {
+                      <button
+                        type="button"
+                        data-testid="toggle-add-folio-item-btn"
+                        (click)="toggleAddFolioItemForm()"
+                        [attr.aria-expanded]="showAddFolioItemForm()"
+                        aria-label="Thêm phụ thu hoặc minibar vào hóa đơn Folio"
+                        class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <i class="pi text-xs" [class]="showAddFolioItemForm() ? 'pi-times' : 'pi-plus'"></i>
+                        <span>+ Phụ thu / Minibar</span>
+                      </button>
+                    }
                     <button
                       type="button"
                       (click)="openPrintInvoice(f.reservationId)"
@@ -755,6 +811,141 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                     </button>
                   </div>
                 </div>
+
+                <!-- Inline Add Folio Item Form (Minibar / Services / Surcharges) -->
+                @if (showAddFolioItemForm() && canAddFolioItem(f)) {
+                  <form
+                    data-testid="add-folio-item-form"
+                    (ngSubmit)="submitAddFolioItem(f.reservationId)"
+                    class="rounded-xl border border-emerald-200 bg-white p-3.5 space-y-3 text-xs shadow-2xs"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-bold text-emerald-900 flex items-center gap-1.5">
+                        <i class="pi pi-plus-circle text-emerald-600 text-xs"></i>
+                        <span>Thêm phụ thu / dịch vụ nhanh</span>
+                      </span>
+                      <button
+                        type="button"
+                        (click)="toggleAddFolioItemForm()"
+                        aria-label="Đóng biểu mẫu thêm phụ thu hoặc minibar"
+                        class="min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                      >
+                        <i class="pi pi-times text-xs"></i>
+                      </button>
+                    </div>
+
+                    <!-- Quick Preset Chips -->
+                    <div class="flex flex-wrap gap-1.5">
+                      @for (preset of folioItemPresets; track preset.itemCode) {
+                        <button
+                          type="button"
+                          [attr.data-testid]="'folio-preset-' + preset.itemCode"
+                          [attr.aria-label]="'Chọn nhanh ' + preset.label"
+                          (click)="applyFolioItemPreset(preset)"
+                          [disabled]="isAddingFolioItem()"
+                          class="min-h-11 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
+                        >
+                          {{ preset.label }}
+                        </button>
+                      }
+                    </div>
+
+                    @if (folioItemError()) {
+                      <div role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+                        {{ folioItemError() }}
+                      </div>
+                    }
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <div>
+                        <label for="folioItemDescriptionInput" class="block text-[11px] font-medium text-slate-600 mb-1">Mô tả</label>
+                        <input
+                          id="folioItemDescriptionInput"
+                          name="folioItemDescription"
+                          type="text"
+                          [(ngModel)]="folioItemDescription"
+                          (ngModelChange)="onFolioItemFieldEdited()"
+                          placeholder="VD: Nước suối, Giặt ủi..."
+                          maxlength="255"
+                          aria-label="Mô tả khoản phụ thu hoặc dịch vụ"
+                          class="w-full min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label for="folioItemCategorySelect" class="block text-[11px] font-medium text-slate-600 mb-1">Danh mục</label>
+                        <select
+                          id="folioItemCategorySelect"
+                          name="folioItemCategory"
+                          [ngModel]="folioItemCategory()"
+                          (ngModelChange)="onFolioItemCategoryChange($event)"
+                          aria-label="Danh mục khoản phụ thu hoặc dịch vụ"
+                          class="w-full min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        >
+                          <option value="Minibar">Minibar</option>
+                          <option value="FoodBeverage">Ăn uống (FoodBeverage)</option>
+                          <option value="Laundry">Giặt ủi (Laundry)</option>
+                          <option value="Surcharge">Phụ thu (Surcharge)</option>
+                          <option value="Service">Dịch vụ (Service)</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label for="folioItemQuantityInput" class="block text-[11px] font-medium text-slate-600 mb-1">Số lượng</label>
+                        <input
+                          id="folioItemQuantityInput"
+                          name="folioItemQuantity"
+                          type="number"
+                          min="1"
+                          [(ngModel)]="folioItemQuantity"
+                          aria-label="Số lượng"
+                          class="w-full min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 tabular-nums focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        />
+                      </div>
+
+                      <div>
+                        <label for="folioItemUnitPriceInput" class="block text-[11px] font-medium text-slate-600 mb-1">Đơn giá (VND)</label>
+                        <input
+                          id="folioItemUnitPriceInput"
+                          name="folioItemUnitPrice"
+                          type="number"
+                          min="0"
+                          step="1000"
+                          [(ngModel)]="folioItemUnitPrice"
+                          aria-label="Đơn giá tính bằng VND"
+                          class="w-full min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 tabular-nums focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                        />
+                      </div>
+                    </div>
+
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        (click)="toggleAddFolioItemForm()"
+                        [disabled]="isAddingFolioItem()"
+                        aria-label="Hủy thêm khoản phí"
+                        class="min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium transition-colors cursor-pointer disabled:opacity-50"
+                      >
+                        Hủy
+                      </button>
+                      <button
+                        type="submit"
+                        data-testid="submit-add-folio-item-btn"
+                        [disabled]="isAddingFolioItem()"
+                        aria-label="Xác nhận thêm khoản phụ thu hoặc dịch vụ vào Folio"
+                        class="min-h-11 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      >
+                        @if (isAddingFolioItem()) {
+                          <i class="pi pi-spin pi-spinner text-xs"></i>
+                          <span>Đang lưu...</span>
+                        } @else {
+                          <i class="pi pi-check text-xs"></i>
+                          <span>Thêm vào Folio</span>
+                        }
+                      </button>
+                    </div>
+                  </form>
+                }
 
                 <!-- Guest & Stay details -->
                 <div class="grid grid-cols-2 gap-3 text-xs">
@@ -1573,6 +1764,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   readonly PaymentMethod = PaymentMethod;
   readonly PaymentStatus = PaymentStatus;
+  readonly ReservationStatus = ReservationStatus;
+  readonly folioItemPresets = FOLIO_ITEM_PRESETS;
 
   // Active Tab Signal: Cashier vs Refunds (D23)
   readonly activeTab = signal<'cashier' | 'refunds'>('cashier');
@@ -1688,8 +1881,17 @@ export class PaymentsPage implements OnInit, OnDestroy {
     createdAtUtc: string;
   } | null>(null);
   readonly recentReservations = signal<ReservationDto[]>([]);
+  readonly showAddFolioItemForm = signal<boolean>(false);
+  readonly isAddingFolioItem = signal<boolean>(false);
+  readonly folioItemError = signal<string | null>(null);
+  readonly folioItemCategory = signal<FolioItemCategory>('Minibar');
+  folioItemDescription = '';
+  folioItemQuantity = 1;
+  folioItemUnitPrice = 0;
+  private selectedPresetItemCode: string | null = null;
   private folioSub?: Subscription;
   private submitPaymentSub?: Subscription;
+  private addFolioItemSub?: Subscription;
   private recentReservationsSub?: Subscription;
   private reservationLookupSub?: Subscription;
   private cashierVietQrSub?: Subscription;
@@ -1800,6 +2002,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
     }
   }
 
+  private resolveAlertService(): AlertService | null {
+    try {
+      return this.injector.get(AlertService, null);
+    } catch {
+      return null;
+    }
+  }
+
   private cancelSummarySubscription(): void {
     if (this.summarySub && !this.summarySub.closed) {
       this.summarySub.unsubscribe();
@@ -1828,6 +2038,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
     if (this.submitPaymentSub && !this.submitPaymentSub.closed) {
       this.submitPaymentSub.unsubscribe();
       this.submitPaymentSub = undefined;
+    }
+    if (this.addFolioItemSub && !this.addFolioItemSub.closed) {
+      this.addFolioItemSub.unsubscribe();
+      this.addFolioItemSub = undefined;
     }
     if (this.recentReservationsSub && !this.recentReservationsSub.closed) {
       this.recentReservationsSub.unsubscribe();
@@ -1886,6 +2100,9 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
     this.folio.set(null);
     this.folioError.set(null);
+    this.showAddFolioItemForm.set(false);
+    this.isAddingFolioItem.set(false);
+    this.resetAddFolioItemForm();
     this.receiptVoucher.set(null);
     this.resetCashierVietQrState();
     this.cashierShiftRequestId++;
@@ -1953,6 +2170,9 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.currentPage.set(1);
     this.folio.set(null);
     this.folioError.set(null);
+    this.showAddFolioItemForm.set(false);
+    this.isAddingFolioItem.set(false);
+    this.resetAddFolioItemForm();
     this.searchReservationId = '';
     this.recentReservations.set([]);
     this.receiptVoucher.set(null);
@@ -2534,6 +2754,16 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   private fetchFolioById(resId: string, propId: string): void {
+    if (this.folio()?.reservationId !== resId) {
+      if (this.addFolioItemSub && !this.addFolioItemSub.closed) {
+        this.addFolioItemSub.unsubscribe();
+        this.addFolioItemSub = undefined;
+      }
+      this.isAddingFolioItem.set(false);
+      this.showAddFolioItemForm.set(false);
+      this.resetAddFolioItemForm();
+    }
+
     if (this.folioSub && !this.folioSub.closed) {
       this.folioSub.unsubscribe();
     }
@@ -2911,5 +3141,151 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   closeReceiptModal(): void {
     this.receiptVoucher.set(null);
+  }
+
+  canAddFolioItem(folio: FolioDto | null): boolean {
+    if (!folio) return false;
+    const raw = folio.status as ReservationStatus | string | number;
+    if (typeof raw === 'string') {
+      const normalized = raw.trim().toLowerCase();
+      return (
+        normalized !== 'cancelled' &&
+        normalized !== 'checkedout' &&
+        normalized !== String(ReservationStatus.Cancelled) &&
+        normalized !== String(ReservationStatus.CheckedOut)
+      );
+    }
+    return raw !== ReservationStatus.Cancelled && raw !== ReservationStatus.CheckedOut;
+  }
+
+  toggleAddFolioItemForm(): void {
+    const nextOpen = !this.showAddFolioItemForm();
+    this.showAddFolioItemForm.set(nextOpen);
+    this.folioItemError.set(null);
+    if (!nextOpen) {
+      this.resetAddFolioItemForm();
+    }
+  }
+
+  applyFolioItemPreset(preset: FolioItemPreset): void {
+    this.selectedPresetItemCode = preset.itemCode;
+    this.folioItemDescription = preset.description;
+    this.folioItemCategory.set(preset.category);
+    this.folioItemQuantity = 1;
+    this.folioItemUnitPrice = preset.unitPrice;
+    this.folioItemError.set(null);
+  }
+
+  onFolioItemFieldEdited(): void {
+    this.selectedPresetItemCode = null;
+  }
+
+  onFolioItemCategoryChange(category: FolioItemCategory): void {
+    this.folioItemCategory.set(category);
+    this.selectedPresetItemCode = null;
+  }
+
+  private resetAddFolioItemForm(): void {
+    this.selectedPresetItemCode = null;
+    this.folioItemDescription = '';
+    this.folioItemCategory.set('Minibar');
+    this.folioItemQuantity = 1;
+    this.folioItemUnitPrice = 0;
+    this.folioItemError.set(null);
+  }
+
+  submitAddFolioItem(reservationId: string): void {
+    if (this.isAccessDenied() || this.isAddingFolioItem()) return;
+    const propId = this.activePropertyId();
+    if (!propId) return;
+
+    const activeFolio = this.folio();
+    if (activeFolio && !this.canAddFolioItem(activeFolio)) {
+      this.folioItemError.set('Không thể thêm phụ thu hoặc dịch vụ cho đơn đã hủy hoặc đã trả phòng.');
+      return;
+    }
+
+    const description = this.folioItemDescription.trim();
+    if (!description) {
+      this.folioItemError.set('Vui lòng nhập mô tả khoản phụ thu hoặc dịch vụ.');
+      return;
+    }
+
+    const quantity = Number(this.folioItemQuantity);
+    if (!Number.isFinite(quantity) || quantity < 1) {
+      this.folioItemError.set('Số lượng phải lớn hơn hoặc bằng 1.');
+      return;
+    }
+
+    const unitPrice = Number(this.folioItemUnitPrice);
+    if (!Number.isFinite(unitPrice) || unitPrice < 0) {
+      this.folioItemError.set('Đơn giá phải lớn hơn hoặc bằng 0.');
+      return;
+    }
+
+    const reservationSvc = this.resolveReservationService();
+    if (!reservationSvc || typeof reservationSvc.addFolioItem !== 'function') {
+      this.folioItemError.set('Dịch vụ cập nhật Folio chưa sẵn sàng.');
+      return;
+    }
+
+    const category = this.folioItemCategory();
+    const generatedCode = `CASHIER-${category.toUpperCase()}`.slice(0, 50);
+    const itemCode = (this.selectedPresetItemCode ?? generatedCode).slice(0, 50);
+
+    const req: AddFolioItemRequest = {
+      propertyId: propId,
+      itemCode,
+      description,
+      quantity: Math.floor(quantity),
+      unitPrice,
+      category
+    };
+
+    this.isAddingFolioItem.set(true);
+    this.folioItemError.set(null);
+
+    if (this.addFolioItemSub && !this.addFolioItemSub.closed) {
+      this.addFolioItemSub.unsubscribe();
+    }
+
+    this.addFolioItemSub = reservationSvc
+      .addFolioItem(reservationId, req)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (updatedFolio) => {
+          if (this.activePropertyId() !== propId || this.isAccessDenied()) {
+            this.isAddingFolioItem.set(false);
+            return;
+          }
+          this.isAddingFolioItem.set(false);
+          if (this.folio()?.reservationId === reservationId) {
+            this.folio.set(updatedFolio);
+            this.paymentAmount = updatedFolio.remainingBalance > 0 ? updatedFolio.remainingBalance : 0;
+            if (this.paymentMethod() === PaymentMethod.BankTransfer) {
+              this.loadCashierVietQr();
+            }
+          }
+          this.showAddFolioItemForm.set(false);
+          this.resetAddFolioItemForm();
+
+          const alertSvc = this.resolveAlertService();
+          try {
+            alertSvc?.toastSuccess(`Đã thêm "${description}" vào Folio.`);
+          } catch {
+            // Ignore toast errors in headless test environments
+          }
+          this.cdr?.markForCheck();
+        },
+        error: (err: HttpErrorResponse) => {
+          if (this.activePropertyId() !== propId || this.isAccessDenied()) {
+            this.isAddingFolioItem.set(false);
+            return;
+          }
+          this.isAddingFolioItem.set(false);
+          this.folioItemError.set(err?.error?.message || 'Không thể thêm khoản phụ thu hoặc dịch vụ vào Folio.');
+          this.cdr?.markForCheck();
+        }
+      });
   }
 }

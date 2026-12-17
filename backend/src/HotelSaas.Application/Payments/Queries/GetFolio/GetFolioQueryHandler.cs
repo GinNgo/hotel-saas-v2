@@ -22,6 +22,25 @@ namespace HotelSaas.Application.Payments.Queries.GetFolio;
 /// </summary>
 public sealed class GetFolioQueryHandler : IRequestHandler<GetFolioQuery, FolioDto>
 {
+    private static readonly HashSet<string> BaseRoomCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Room",
+        "RoomCharge"
+    };
+
+    private static readonly HashSet<string> ServiceCategories = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Service",
+        "Minibar",
+        "FoodBeverage",
+        "Laundry",
+        "Restaurant",
+        "ServiceCharge",
+        "ExtraBed",
+        "Incidental",
+        "Other"
+    };
+
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _tenantService;
     private readonly ICurrentUserContext _userContext;
@@ -243,15 +262,18 @@ public sealed class GetFolioQueryHandler : IRequestHandler<GetFolioQuery, FolioD
         if (breakdown.Count > 0 && breakdown.Any(b => !string.IsNullOrWhiteSpace(b.Category)))
         {
             baseRoomAmount = breakdown
-                .Where(b => string.Equals(b.Category, "Room", StringComparison.OrdinalIgnoreCase))
+                .Where(b => !string.IsNullOrWhiteSpace(b.Category) &&
+                            BaseRoomCategories.Contains(b.Category.Trim()))
                 .Sum(b => b.Amount);
 
             surchargesAmount = breakdown
-                .Where(b => string.Equals(b.Category, "Surcharge", StringComparison.OrdinalIgnoreCase))
+                .Where(b => !string.IsNullOrWhiteSpace(b.Category) &&
+                            string.Equals(b.Category.Trim(), "Surcharge", StringComparison.OrdinalIgnoreCase))
                 .Sum(b => b.Amount);
 
             servicesAmount = breakdown
-                .Where(b => string.Equals(b.Category, "Service", StringComparison.OrdinalIgnoreCase))
+                .Where(b => !string.IsNullOrWhiteSpace(b.Category) &&
+                            ServiceCategories.Contains(b.Category.Trim()))
                 .Sum(b => b.Amount);
         }
         // Nếu không có breakdown có cấu trúc, không suy đoán TotalAmount thành tiền phòng mà để null
