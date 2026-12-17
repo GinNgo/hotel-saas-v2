@@ -298,8 +298,6 @@ Trong Tuần 10, các thành viên sử dụng AI để hỗ trợ phân tích l
 
 Riêng `gemini-3.5-flash-lite` là model được tích hợp trong chức năng tìm kiếm phòng của hệ thống trên Staging.
 
-Nội dung các prompt, phần AI hỗ trợ và những nội dung từng thành viên đã chỉnh sửa được trình bày trong [bản khai báo sử dụng AI Tuần 10](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) và [bản điền biểu mẫu](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/KHAI-BAO-AI-TUAN-10-DIEN-FORM.txt).
-
 ---
 
 ## 5. Các công việc còn lại và kế hoạch thực hiện Tuần 11
