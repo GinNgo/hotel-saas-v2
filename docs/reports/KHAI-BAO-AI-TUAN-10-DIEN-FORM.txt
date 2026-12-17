@@ -151,7 +151,7 @@ Vai trò: Phụ trách kiểm thử tải chức năng tìm kiếm phòng, thôn
 
 [Ô 2. Phiên bản/model]
 
-- GPT-6.3 Astra.
+- GPT-6.2 Astra.
 
 [Ô 3. Prompt đã dùng]
 
