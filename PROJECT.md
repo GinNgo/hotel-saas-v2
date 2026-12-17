@@ -2,7 +2,7 @@
 
 > **Đề tài:** `578` - Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (HCMUTE)  
 > **Giảng viên hướng dẫn:** ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
-> **Mốc đồng bộ mã nguồn:** `origin/main @ d88ed2b` (`origin/develop @ 64213c3`, Tuần 10/15)  
+> **Mốc đồng bộ mã nguồn:** `origin/main @ 433d1ba` (`origin/develop @ 8544de46`, Tuần 10/15 · CI `49908891430` / CD `49908891432`)  
 > **Môi trường thử nghiệm:** `https://luxustay.duckdns.org`
 
 ---
@@ -43,14 +43,14 @@ frontend/src/app/layouts/  -> AdminLayout, AuthLayout, GuestLayout (Warm Obsidia
 
 ## 2. Kiểm kê Phân hệ Nghiệp vụ Cốt lõi (Đồng bộ Tuần 10)
 
-| Nhóm | Phân hệ | Hiện thực kỹ thuật trên `origin/main @ d88ed2b` | Trạng thái |
+| Nhóm | Phân hệ | Hiện thực kỹ thuật trên `origin/main @ 433d1ba` | Trạng thái |
 | :--- | :--- | :--- | :---: |
-| **B2C & Địa lý** | Tìm kiếm 34 Tỉnh/Thành & Giữ phòng 15 phút | Dữ liệu hành chính 2 cấp (`34` tỉnh/thành, `10.060` xã/phường) có cache byte UTF-8 trên `LocationsController` (`p99 = 213,66 ms` ở 100 VUs), bản đồ Leaflet/OpenStreetMap, báo giá 5 phút (`QuotesController`), giữ chỗ **15 phút** (`PendingPayment`, `ExpiredHoldSweepBackgroundService`). | `[Implemented]` |
-| **Thanh toán B2C** | VietQR + Đối soát tự động SePay Webhook | Luồng chuyển khoản B2C chính: đặt cọc `30%`, sinh mã VietQR theo cấu hình ngân hàng từng chi nhánh (`PrintTemplateConfig`), tiếp nhận và đối soát tự động qua `WebhooksController` (`POST /api/webhooks/sepay` và `/api/webhooks/sepay/{propertyId}`) với kiểm tra khóa hằng thời gian (`SepayApiKey`) và chống ghi trùng. | `[Implemented]` |
+| **B2C & Địa lý** | Tìm kiếm 34 Tỉnh/Thành & Giữ phòng 15 phút | Dữ liệu hành chính 2 cấp (`34` tỉnh/thành, `10.060` xã/phường) có cache byte UTF-8 trên `LocationsController` (`p99 = 213,66 ms` ở 100 VUs ngày 12/12; `p95 = 185,44 ms` ngày 17/12), bản đồ Leaflet/OpenStreetMap, báo giá 5 phút (`QuotesController`), giữ chỗ **15 phút** (`PendingPayment`, `ExpiredHoldSweepBackgroundService`, `RES-Q366VG` `***9786`). | `[Implemented]` |
+| **Thanh toán B2C** | VietQR (`30%` / `100%`) + SePay Webhook | Luồng chuyển khoản B2C chính hỗ trợ chọn **đặt cọc `30%` (`DATCOC`)** hoặc **thanh toán toàn bộ `100%` (`THANHTOAN`, `PreferFullPayment`)** (`PR #66-#67`), sinh mã VietQR theo cấu hình từng chi nhánh (`PrintTemplateConfig`), đối soát tự động qua `WebhooksController` (`POST /api/webhooks/sepay` và `/api/webhooks/sepay/{propertyId}`) với khóa hằng thời gian (`SepayApiKey`), chống ghi trùng và chế độ Staging demo `OverrideAmountVnd=2000` (`2.000 ₫` HTTP `200`, hậu tố `[DEMO_OVERRIDE:...]` trong `TransactionRef`). | `[Implemented]` |
 | **Cổng Sandbox** | VNPay Sandbox & Kiểm thử Kỹ thuật | `PaymentsController` tạo URL thanh toán HMAC-SHA512 và xử lý IPN idempotent (`GET /api/payments/vnpay/ipn`); giới hạn rõ trong phạm vi **Sandbox và kiểm thử tích hợp kỹ thuật**, không bật làm cổng thu thương mại trực tiếp trên B2C. | `[Implemented - Sandbox]` |
-| **Hóa đơn & Thu ngân** | Hóa đơn PDF QuestPDF gắn QR, SMTP & Ca thu ngân | Phát hành hóa đơn tự động/thủ công (`InvoicesController`), kết xuất PDF A4 qua `ReportExportService` có nhúng mã QR (`QRCoder` từ `LookupToken` cho đơn B2C và fallback `?code=RES-...` cùng `TaxNumber` cho đơn Walk-in), gửi email đính kèm PDF qua `GmailSmtpEmailService` (`POST /api/invoices/send-email`), mở/đóng và đối soát tiền mặt ca thu ngân (`CashierShift`, `CashierShiftsController`). | `[Implemented]` |
-| **Vận hành PMS** | Đặt phòng, Lễ tân, Buồng phòng & CRM | Thuê theo giờ và qua đêm trên cùng lịch phòng, khóa giao dịch PostgreSQL (`pg_advisory_xact_lock`), đệm dọn phòng tối thiểu **30 phút**, luồng buồng phòng `Dirty -> Cleaning -> Clean` phát sự kiện qua `NotificationHub` (`/hubs/notifications`), hồ sơ khách hàng CRM/VIP/Blacklist (`GuestProfile`, `GuestsController`). | `[Implemented]` |
-| **IoT Mô phỏng** | Khóa phòng thông minh (`SmartLock`) | Thực thể `SmartLockDevice` (`Provider = MockVirtual`) và nhật ký `SmartLockAccessLog` (chỉ lưu `MaskedPin`, không bao giờ lưu hay hiển thị PIN dạng rõ trên log/danh sách), cấp/đổi/thu hồi mã PIN trên `Reservation.SmartLockPin` qua `SmartLocksController` (`/api/smart-locks`) và ngăn thao tác `SmartLockDrawerComponent` ngay trên sơ đồ phòng `/rooms`. | `[Implemented - Simulated]` |
+| **Hóa đơn & Thu ngân** | Hóa đơn PDF QuestPDF gắn QR, SMTP & Ca thu ngân | Phát hành hóa đơn tự động/thủ công (`InvoicesController`), kết xuất PDF A4 qua `ReportExportService` có nhúng mã QR `360x360` (`QRCoder` từ `LookupToken` cho đơn B2C và fallback `?code=RES-...` cùng `TaxNumber` cho đơn Walk-in; chứng thực `INV-20261216-RES-X3YB5P`, MST `0318928374`, VAT 8%), gửi email đính kèm PDF qua `GmailSmtpEmailService` (`sent: true`), mở/đóng và đối soát tiền mặt ca thu ngân (`CashierShift`). | `[Implemented]` |
+| **Vận hành PMS** | Đặt phòng, Lễ tân, Buồng phòng & CRM | Thuê theo giờ và qua đêm trên cùng lịch phòng, khóa giao dịch PostgreSQL (`pg_advisory_xact_lock`), đệm dọn phòng tối thiểu **30 phút**, luồng buồng phòng `Dirty -> Cleaning -> Clean` phát sự kiện qua `NotificationHub` (`/hubs/notifications`, `25.544` phiên WS ở `50/100 VUs` với `100%` chặn chéo chi nhánh), hồ sơ khách hàng CRM/VIP/Blacklist (`GuestProfile`, `GuestsController`). | `[Implemented]` |
+| **IoT Mô phỏng** | Khóa phòng thông minh (`SmartLock` CheckedIn-Only) | Thực thể `SmartLockDevice` (`Provider = MockVirtual`), `ISmartLockLifecycleService` (`HasSmartLock`) và nhật ký `SmartLockAccessLog` (chỉ lưu `MaskedPin`); **B2C Zero-PIN** (`SmartLockPin = null` trên `/booking/status` và `GetGuestBookingByToken`), chỉ cấp PIN 6 chữ số tại quầy PMS khi `CheckedIn` (`PR #68-#69`) và tự động thu hồi khi `CheckedOut` / `Cancelled` / `NoShow`. | `[Implemented - Simulated]` |
 | **Trí tuệ Nhân tạo** | AI Smart Search, Concierge & Gợi ý Giá | Gọi mô hình **`gemini-3.5-flash-lite`** qua `GeminiAiClient.cs` (`AiController`), đối chiếu dữ liệu phòng trống và giá thật từ PostgreSQL, bắt buộc quản lý xác nhận trước khi áp dụng giá đề xuất và tự động chuyển sang bộ xử lý quy tắc dự phòng (`rule-fallback`) khi dịch vụ ngoài gián đoạn; ghi vết vào `AiUsageLog`. | `[Implemented]` |
 | **Đa ngôn ngữ & UI** | Song ngữ VI/EN, WCAG 2.1 AA & Hạ tầng PLG | `I18nService` bằng Angular Signals + `TranslatePipe`, nhận diện thương hiệu LuxeStay v3 (tương phản huy hiệu đạt `5,48:1` chuẩn WCAG 2.1 AA), triển khai Docker Compose trên VPS sau Caddy 2 Reverse Proxy kèm cụm giám sát `Prometheus + Loki + Promtail + Grafana`. | `[Implemented]` |
 
@@ -87,11 +87,11 @@ npx --prefix frontend playwright test
 k6 run scripts/load-tests/public-search.k6.js
 ```
 
-### Thống kê kiểm thử xác thực tại `origin/main @ d88ed2b`
-- **Backend Automated Tests (`xUnit` + `WebApplicationFactory` trên PostgreSQL 17 thật):** **`1.119 / 1.119` PASS** (`0` build errors, `0` build warnings, `0` cảnh báo bảo mật NuGet).
-- **Frontend Unit Tests (`Vitest`):** **`1.186 / 1.186` PASS** trên **`91` tệp kiểm thử** (`85` `.spec.ts` + `6` `.test.ts`, `0` build errors).
-- **End-to-End Browser Tests (`Playwright`):** **`17` kịch bản** trên **`3` tệp spec** (`17 / 17` PASS trên Local Stack).
-- **Performance & Realtime Benchmarks (`k6`):** **`3` kịch bản** (`public-search.k6.js`, `signalr-hub.k6.js`, `vnpay-checkout-ipn.k6.js`); API danh mục tỉnh đạt `p99 = 213,66 ms < 400 ms` dưới tải cao 100 VUs trên Staging.
+### Thống kê kiểm thử xác thực tại `origin/main @ 433d1ba`
+- **Backend Automated Tests (`xUnit` + `WebApplicationFactory` trên PostgreSQL 17 thật):** **`1.135 / 1.135` PASS** (`952` Application + `1` Domain + `182` WebApi; `0` build errors, `0` build warnings, **`0` lỗ hổng NuGet**; độ bao phủ Coverlet `M18` đạt **`81,18%` Line Coverage** với `4/4` phân hệ lõi `>= 70%`, CI `49908891430` / CD `49908891432`).
+- **Frontend Unit Tests (`Vitest`):** **`1.195 / 1.195` PASS** trên **`91` tệp kiểm thử** (`0` build errors, **`0` lỗ hổng npm** sau bản vá `vite@8.3.8`).
+- **End-to-End Browser Tests (`Playwright`):** **`17` kịch bản** trên **`3` tệp spec** (**`17 / 17` PASS** trên Local Stack và **`17 / 17` PASS** trên Staging `luxustay.duckdns.org` trong `111,98s`; GitHub Actions `playwright-e2e.yml` Run `49879749018` & Run `49910468251` `success`).
+- **Performance & Realtime Benchmarks (`k6`):** **`3` kịch bản** (`public-search.k6.js`, `signalr-hub.k6.js`, `vnpay-checkout-ipn.k6.js`); API danh mục tỉnh đạt `p99 = 213,66 ms < 400 ms` dưới tải cao 100 VUs trên Staging (`12/12`), SignalR `50/100 VUs` xử lý **`25.544` phiên WS** với **`100%` chặn chéo chi nhánh**.
 - **API Regression Collection (`Bruno`):** Bộ kịch bản kiểm thử hợp đồng REST & cách ly đa chi nhánh.
 
 ---

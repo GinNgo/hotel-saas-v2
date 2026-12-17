@@ -1,6 +1,6 @@
 # Thiết kế Kiến trúc Thanh toán Đa Kênh, Hóa đơn PDF/QR & Thuê bao SaaS
 
-> **Tài liệu:** `SDD-10` | **Phiên bản:** `2.0` | **Cập nhật:** `16/12/2026` (Đồng bộ **VietQR + SePay Webhook** đa chi nhánh, phạm vi **VNPay Sandbox**, hóa đơn PDF gắn **Mã QR / Gmail SMTP** và API `/api/subscriptions/*` tại `origin/main @ d88ed2b`)  
+> **Tài liệu:** `SDD-10` | **Phiên bản:** `2.1` | **Cập nhật:** `17/12/2026` (Đồng bộ **VietQR Cọc 30% / Toàn bộ 100% + SePay Webhook** đa chi nhánh, `OverrideAmountVnd=2000` Staging, phạm vi **VNPay Sandbox**, hóa đơn PDF gắn **Mã QR / Gmail SMTP** và API `/api/subscriptions/*` tại `origin/main @ 433d1ba`, `origin/develop @ 8544de46`)  
 > **Ánh xạ Rubric:** `TC2.1` (Thiết kế giải pháp tài chính, đối soát tự động idempotent và quản lý gói thuê bao SaaS)
 
 ---
@@ -10,7 +10,7 @@
 ```mermaid
 flowchart LR
     subgraph Flow1["Luồng 1: Khách đặt phòng -> Chi nhánh Khách sạn"]
-        Guest["Khách đặt phòng (B2C / Tại quầy)"] -->|"Cọc 30% VietQR (SePay Webhook)<br/>Tiền mặt / CK quầy (CashierShift)<br/>VNPay (chỉ Sandbox kỹ thuật)"| Branch["Chi nhánh (Property)<br/>Tài khoản ngân hàng riêng"]
+        Guest["Khách đặt phòng (B2C / Tại quầy)"] -->|"Cọc 30% (DATCOC) / 100% (THANHTOAN) VietQR<br/>Tiền mặt / CK quầy (CashierShift)<br/>VNPay (chỉ Sandbox kỹ thuật)"| Branch["Chi nhánh (Property)<br/>Tài khoản ngân hàng riêng"]
     end
 
     subgraph Flow2["Luồng 2: Doanh nghiệp Khách sạn -> Nền tảng SaaS"]
@@ -27,9 +27,9 @@ flowchart LR
 
 ## A1. Phân vai Phương thức Thanh toán & Kiến trúc Đối soát
 
-| # | Phương thức | Vai trò trong Hệ thống (`origin/main @ d88ed2b`) | Quy trình xử lý kỹ thuật |
+| # | Phương thức | Vai trò trong Hệ thống (`origin/main @ 433d1ba`) | Quy trình xử lý kỹ thuật |
 | :---: | :--- | :--- | :--- |
-| 1 | **VietQR + SePay Webhook** | **Luồng thanh toán chuyển khoản trực tuyến B2C chính** (`30%` tiền cọc trong **15 phút** giữ chỗ) và chuyển khoản tại quầy | Sinh mã QR theo tài khoản ngân hàng chi nhánh (`PrintTemplateConfig`) -> Khách quét ứng dụng ngân hàng -> SePay gọi `POST /api/webhooks/sepay/{propertyId}` xác nhận tự động trong vài giây. |
+| 1 | **VietQR + SePay Webhook** | **Luồng thanh toán chuyển khoản trực tuyến B2C chính**: cho phép chọn **Đặt cọc `30%` (`DATCOC`)** hoặc **Thanh toán toàn bộ `100%` (`THANHTOAN`, `PreferFullPayment`)** trong **15 phút** giữ chỗ (`PR #66-#67`) | Sinh `VietQrResult` (`Amount`, `TargetAmount`, `IsDemoOverride`, `Description`) theo tài khoản ngân hàng chi nhánh (`PrintTemplateConfig`) -> Khách quét ứng dụng ngân hàng -> SePay gọi `POST /api/webhooks/sepay/{propertyId}` xác nhận tự động trong vài giây. |
 | 2 | **Tiền mặt (`Cash`) & Thu tại quầy** | Đặt phòng nội bộ, khách Walk-in, thu tất toán phụ phí khi `Check-out` | Lễ tân / Thu ngân ghi nhận qua `POST /api/payments`, tự động cộng dồn vào ca thu ngân đang mở (`CashierShift`). |
 | 3 | **VNPay (`Sandbox`)** | **Giới hạn rõ trong phạm vi Sandbox và kiểm thử kỹ thuật** (không mở làm cổng thu thương mại trực tiếp trên B2C) | Tạo URL ký số `HMAC-SHA512` (`POST /api/payments/vnpay/create-url`) và kiểm chứng callback idempotent tại `GET /api/payments/vnpay-ipn`. |
 
@@ -46,12 +46,13 @@ sequenceDiagram
     participant SePay as SePay Cloud
     participant Hub as NotificationHub (/hubs/notifications)
 
-    SPA->>API: POST /api/payments/vietqr/generate { lookupToken }
+    G->>SPA: Chọn mức thanh toán: Đặt cọc 30% (DATCOC) hoặc Thanh toán 100% (THANHTOAN / PreferFullPayment)
+    SPA->>API: POST /api/payments/vietqr/generate { lookupToken, amount, description }
     API->>DB: Nạp Reservation (PendingPayment, TTL 15 phút) & PrintTemplateConfig của Property
-    API-->>SPA: 200 OK { qrImageUrl, bankName, accountNo, amount (cọc 30%), transferContent: "DATPHONG RESxxxxxx" }
+    API-->>SPA: 200 OK VietQrResult { qrImageUrl, bankName, accountNo, amount, targetAmount, isDemoOverride, description }
 
     G->>SePay: Mở ứng dụng ngân hàng quét mã VietQR chuyển khoản
-    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Authorization: Apikey <key>)
+    SePay->>API: POST /api/webhooks/sepay/{propertyId} (Header Authorization: Apikey <key> / HMAC-SHA256)
     API->>API: Đối chiếu khóa SepayApiKey hằng thời gian (CryptographicOperations.FixedTimeEquals)
     alt Thiếu hoặc sai khóa xác thực
         API-->>SePay: 401 Unauthorized (Ghi cảnh báo chẩn đoán an toàn, không lộ khóa)
@@ -59,17 +60,17 @@ sequenceDiagram
         API->>DB: Kiểm tra chống ghi trùng theo mã tham chiếu giao dịch SePay / Idempotency
         alt Giao dịch đã được xử lý trước đó
             API-->>SePay: 200 OK (Idempotent — không cộng tiền lần 2)
-        else Giao dịch mới & khớp số tiền yêu cầu
-            API->>DB: INSERT Payment (Method = BankTransfer, Status = Completed, PaidAtUtc = UtcNow)
-            API->>DB: UPDATE Reservation.Status -> Confirmed
+        else Giao dịch mới & đạt ngưỡng yêu cầu
+            API->>DB: INSERT Payment (Production: Amount = TransferAmount 1:1; Staging OverrideAmountVnd=2000: quy đổi đúng phạm vi 30%/100% kèm hậu tố [DEMO_OVERRIDE:{actual}->{credited}] trong TransactionRef)
+            API->>DB: UPDATE Reservation.Status -> Confirmed (nếu chuyển thiếu dưới ngưỡng giữ PendingPayment / "partial")
             API->>Hub: Phát ReceiveBookingPaymentConfirmed tới màn hình Khách & Thu ngân chi nhánh
             API-->>SePay: 200 OK
-            Hub-->>SPA: Tự động đổi giao diện sang "Đã xác nhận (Confirmed)" không cần tải lại trang
+            Hub-->>SPA: Tự động đổi giao diện sang "Đã xác nhận (Confirmed)" (Zero-PIN B2C, không trả SmartLockPin)
         end
     end
 ```
 
-*(Ghi chú môi trường thử nghiệm: Trên Staging, biến `SEPAY_OVERRIDE_AMOUNT_VND=2000` cho phép kiểm định giao dịch chuyển khoản thật qua ngân hàng `ACB` với mệnh giá nhỏ `2.000 ₫`; endpoint giả lập `POST /api/webhooks/sepay/simulate` chỉ mở ở Local Dev và khóa cứng trả `404 Not Found` trên Staging/Production).*
+*(Ghi chú chế độ Staging Demo `Payment:Sepay:OverrideAmountVnd=2000` vs Production: Trong `ProcessSepayWebhookCommandHandler`, khi `OverrideRequiredAmountVnd > 0` ở Staging, giao dịch chuyển khoản thật `2.000 ₫` qua ngân hàng `ACB` (như đơn `RES-FZETVH` ngày `16/12/2026`) sẽ đối soát tròn phạm vi khách chọn (`DATCOC` / `DATPHONG` -> cọc 30%, hoặc `THANHTOAN` / `PreferFullPayment` -> 100%) và gắn hậu tố kiểm toán `[DEMO_OVERRIDE:{actual}->{credited}]` trên `Payment.TransactionRef`; các khoản chuyển thiếu dưới ngưỡng vẫn bị giữ ở trạng thái `"partial"`. Trên Production khi `OverrideAmountVnd` không đặt hoặc `<= 0`, nhánh quy đổi tự động tắt 100% để hạch toán `1:1` theo số tiền ngân hàng thực nhận. Endpoint giả lập `POST /api/webhooks/sepay/simulate` khóa cứng trả `404 Not Found` trên Staging/Production).*
 
 ### A1.2. Kiến trúc Cổng VNPay trong Phạm vi Sandbox Kỹ thuật
 
@@ -177,4 +178,4 @@ flowchart TD
 
 ---
 
-*Tài liệu này thuộc bộ Thiết kế Kiến trúc Hệ thống (SDD), đồng bộ 100% với `SDD-01`, `SDD-06` và mã nguồn `origin/main @ d88ed2b`.*
+*Tài liệu này thuộc bộ Thiết kế Kiến trúc Hệ thống (SDD), đồng bộ 100% với `SDD-01`, `SDD-06` và mã nguồn `origin/main @ 433d1ba` (`origin/develop @ 8544de46`).*
