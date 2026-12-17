@@ -296,8 +296,6 @@ Trong Tuần 10, các thành viên sử dụng AI để hỗ trợ phân tích l
 | Nguyễn Khôi Nguyên | ChatGPT và OpenAI Codex | GPT-6.3 Astra |
 | Trần Trọng Tân | Google Antigravity | Gemini 4 Neon |
 
-Riêng `gemini-3.5-flash-lite` là model được tích hợp trong chức năng tìm kiếm phòng của hệ thống trên Staging.
-
 ---
 
 ## 5. Các công việc còn lại và kế hoạch thực hiện Tuần 11
