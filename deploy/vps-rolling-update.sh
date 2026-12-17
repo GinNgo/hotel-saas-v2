@@ -301,8 +301,42 @@ export METRICS_API_KEY="${EFFECTIVE_METRICS_KEY}"
 echo "[1/6] Authenticating Docker with GHCR on VPS..."
 printf '%s' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USERNAME}" --password-stdin
 
+ROLLBACK_FILE="/opt/hotel-saas/.rollback_state"
+PREV_BACKEND_IMG="$(docker inspect --format='{{.Image}}' hotelsaas-backend-api 2>/dev/null || true)"
+PREV_FRONTEND_IMG="$(docker inspect --format='{{.Image}}' hotelsaas-frontend-spa 2>/dev/null || docker inspect --format='{{.Image}}' hotelsaas-frontend-app 2>/dev/null || true)"
+PREV_BACKEND_REF="$(docker inspect --format='{{.Config.Image}}' hotelsaas-backend-api 2>/dev/null || true)"
+if { [ -z "${PREV_BACKEND_REF}" ] || [ "${PREV_BACKEND_REF}" = "<no value>" ]; } && [ -n "${PREV_BACKEND_IMG}" ]; then
+  PREV_BACKEND_REF="$(docker inspect --format='{{index .RepoTags 0}}' "${PREV_BACKEND_IMG}" 2>/dev/null || true)"
+fi
+PREV_IMAGE_TAG="${PREV_BACKEND_REF##*:}"
+if [ -z "${PREV_IMAGE_TAG}" ] || [ "${PREV_IMAGE_TAG}" = "${PREV_BACKEND_REF}" ] || [ "${PREV_IMAGE_TAG}" = "<no value>" ]; then
+  PREV_IMAGE_TAG="latest"
+fi
+
+if { [ -n "${PREV_BACKEND_IMG}" ] || [ -n "${PREV_FRONTEND_IMG}" ]; } && { [ ! -f "${ROLLBACK_FILE}" ] || [ "${PREV_IMAGE_TAG}" != "${IMAGE_TAG}" ]; }; then
+  TMP_ROLLBACK="$(mktemp)"
+  {
+    echo "PREV_BACKEND_IMG=${PREV_BACKEND_IMG}"
+    echo "PREV_FRONTEND_IMG=${PREV_FRONTEND_IMG}"
+    echo "PREV_IMAGE_TAG=${PREV_IMAGE_TAG}"
+  } > "${TMP_ROLLBACK}"
+  if can_write_dir "/opt/hotel-saas" && { [ ! -e "${ROLLBACK_FILE}" ] || [ -w "${ROLLBACK_FILE}" ]; }; then
+    mv "${TMP_ROLLBACK}" "${ROLLBACK_FILE}"
+    chmod 600 "${ROLLBACK_FILE}"
+  else
+    run_privileged mv "${TMP_ROLLBACK}" "${ROLLBACK_FILE}"
+    run_privileged chmod 600 "${ROLLBACK_FILE}"
+    run_privileged chown "$(id -un):$(id -gn)" "${ROLLBACK_FILE}" || true
+  fi
+  echo "✔ Saved rollback snapshot to ${ROLLBACK_FILE} (tag=${PREV_IMAGE_TAG})"
+fi
+
 echo "[2/6] Pulling immutable images (${IMAGE_TAG}) from GHCR..."
-IMAGE_TAG="${IMAGE_TAG}" docker compose --env-file .env -f docker-compose.staging.yml pull
+if [ -f deploy/docker-compose.staging.override.yml ]; then
+  IMAGE_TAG="${IMAGE_TAG}" docker compose --env-file .env -f docker-compose.staging.yml -f deploy/docker-compose.staging.override.yml pull
+else
+  IMAGE_TAG="${IMAGE_TAG}" docker compose --env-file .env -f docker-compose.staging.yml pull
+fi
 
 echo "[3/6] Gracefully rolling update backend & frontend containers (${IMAGE_TAG})..."
 if [ -f deploy/docker-compose.staging.override.yml ]; then
