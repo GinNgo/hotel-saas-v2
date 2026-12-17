@@ -293,10 +293,8 @@ Trong Tuần 10, các thành viên sử dụng AI để hỗ trợ phân tích l
 | Thành viên | Công cụ AI | Phiên bản / Model |
 | :--- | :--- | :--- |
 | Ngô Võ Tuấn An | Google Antigravity | Gemini 4 Neon, Gemini 4 Carbon |
-| Nguyễn Khôi Nguyên | ChatGPT / Codex và Kiro | GPT-6 Codex và Claude Opus 5.5 |
+| Nguyễn Khôi Nguyên | ChatGPT và OpenAI Codex | GPT-6.2 Astra |
 | Trần Trọng Tân | Google Antigravity | Gemini 4 Neon |
-
-Riêng `gemini-3.5-flash-lite` là model được tích hợp trong chức năng tìm kiếm phòng của hệ thống trên Staging.
 
 ---
 

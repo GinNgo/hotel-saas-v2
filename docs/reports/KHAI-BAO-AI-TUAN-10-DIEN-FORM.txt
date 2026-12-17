@@ -147,12 +147,11 @@ Vai trò: Phụ trách kiểm thử tải chức năng tìm kiếm phòng, thôn
 
 [Ô 1. Công cụ AI]
 
-ChatGPT / Codex và Kiro.
+- ChatGPT và OpenAI Codex	
 
 [Ô 2. Phiên bản/model]
 
-- ChatGPT / Codex – GPT-6 Codex.
-- Kiro – Claude Opus 5.5.
+- GPT-6.2 Astra.
 
 [Ô 3. Prompt đã dùng]
 

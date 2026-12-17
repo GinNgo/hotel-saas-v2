@@ -140,7 +140,7 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
-          source: "docker/docker-compose.observability.yml,docker/observability/,deploy/Caddyfile,deploy/docker-compose.staging.override.yml,deploy/vps-rolling-update.sh"
+          source: "docker/docker-compose.observability.yml,docker/observability/,deploy/Caddyfile,deploy/docker-compose.staging.override.yml,deploy/deploy.sh,deploy/vps-rolling-update.sh"
           target: "/opt/hotel-saas"
 
       - name: Execute Rolling Update on VPS
@@ -168,5 +168,6 @@ jobs:
           script: |
             set -euo pipefail
             cd /opt/hotel-saas
-            sed -i 's/\r$//' deploy/vps-rolling-update.sh
+            sed -i 's/\r$//' deploy/vps-rolling-update.sh deploy/deploy.sh
+            chmod +x deploy/deploy.sh deploy/vps-rolling-update.sh
             bash deploy/vps-rolling-update.sh

@@ -129,6 +129,7 @@ export const CORE_EN = {
   'nav.adminBanners': 'Platform Banners',
   'nav.platformAuditLogs': 'Platform Audit Logs',
   'nav.opsReadiness': 'Ops Readiness & Monitoring',
+  'nav.platformMonitoring': '4-Tier Monitoring',
   'nav.grafanaShortcut': 'Grafana Monitoring & Logs',
   'nav.grafanaTooltip': 'Open Grafana system monitoring & log explorer',
   'nav.groupPublicPortal': 'Public Booking Portal',

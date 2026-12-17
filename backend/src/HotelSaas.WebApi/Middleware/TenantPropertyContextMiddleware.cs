@@ -114,6 +114,17 @@ public sealed class TenantPropertyContextMiddleware
         Enum.TryParse<GlobalUserRole>(globalRoleClaim, ignoreCase: true, out var globalRole);
         userContext.SetUser(userId, string.Empty, globalRole);
 
+        // ── 1c. Authenticated Tier-1 Client Telemetry Sink (Any Authenticated User) ──
+        if (HttpMethods.IsPost(context.Request.Method) &&
+            string.Equals(path.TrimEnd('/'), "/api/platform/monitoring/client-errors", StringComparison.OrdinalIgnoreCase))
+        {
+            using (LogContext.PushProperty("UserId", userId.ToString()))
+            {
+                await _next(context);
+            }
+            return;
+        }
+
         // ── 2. Pipeline Classification: Group 2 - Platform Endpoints ──────────
         if (path.StartsWith("/api/platform/", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase))

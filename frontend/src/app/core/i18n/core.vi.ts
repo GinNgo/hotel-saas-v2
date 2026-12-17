@@ -131,6 +131,7 @@ export const CORE_VI = {
   'nav.adminBanners': 'Banner Nền tảng',
   'nav.platformAuditLogs': 'Nhật ký Nền tảng',
   'nav.opsReadiness': 'Kiểm định & Giám sát',
+  'nav.platformMonitoring': 'Giám sát 4 tầng',
   'nav.grafanaShortcut': 'Grafana Giám sát & Log',
   'nav.grafanaTooltip': 'Mở Grafana Giám sát & Tra cứu Log hệ thống',
   'nav.groupPublicPortal': 'Cổng Đặt phòng Công khai',

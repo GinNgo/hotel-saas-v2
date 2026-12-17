@@ -221,6 +221,7 @@ export const routes: Routes = [
       { path: 'subscriptions', redirectTo: '/subscriptions', pathMatch: 'full' },
       { path: 'audit-logs', redirectTo: '/audit-logs', pathMatch: 'full' },
       { path: 'ops-readiness', redirectTo: '/ops-readiness', pathMatch: 'full' },
+      { path: 'platform-monitoring', redirectTo: '/platform-monitoring', pathMatch: 'full' },
       { path: 'staff', redirectTo: '/staff', pathMatch: 'full' },
       { path: 'roles', redirectTo: '/roles', pathMatch: 'full' },
       { path: 'guests', redirectTo: '/guests', pathMatch: 'full' },
@@ -335,6 +336,12 @@ export const routes: Routes = [
         title: 'Kiểm định & Giám sát vận hành — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/ops-readiness/ops-readiness.page').then(m => m.OpsReadinessPage)
+      },
+      {
+        path: 'platform-monitoring',
+        title: 'Trung tâm Giám sát 4 Tầng — LuxeStay',
+        canActivate: [platformAdminGuard],
+        loadComponent: () => import('./features/platform-monitoring/platform-monitoring.page').then(m => m.PlatformMonitoringPage)
       },
       {
         path: 'staff',
