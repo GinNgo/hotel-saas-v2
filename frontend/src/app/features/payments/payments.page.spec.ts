@@ -27,6 +27,9 @@ import {
 import { PaymentService } from '../../core/services/payment.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { ReservationService } from '../../core/services/reservation.service';
+import { AlertService } from '../../core/services/alert.service';
+import { ReservationStatus } from '../../core/models/reservation.model';
 import { NotificationItem } from '../../shared/components/notification-bell/notification-bell.model';
 import {
   PaymentMethod,
@@ -50,6 +53,14 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
   let component: PaymentsPage;
   let mockPaymentService: any;
   let mockAuthService: any;
+  let mockReservationService: {
+    getReservations: ReturnType<typeof vi.fn>;
+    addFolioItem: ReturnType<typeof vi.fn>;
+  };
+  let mockAlertService: {
+    toastSuccess: ReturnType<typeof vi.fn>;
+    toastError: ReturnType<typeof vi.fn>;
+  };
   let mockNotificationService: { notifications: WritableSignal<readonly NotificationItem[]> };
   let notificationsSignal: WritableSignal<readonly NotificationItem[]>;
   let activePropertyIdSignal: WritableSignal<string | null>;
@@ -214,13 +225,30 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       notifications: notificationsSignal
     };
 
+    mockReservationService = {
+      getReservations: vi.fn().mockReturnValue(of({
+        items: [],
+        totalCount: 0,
+        page: 1,
+        pageSize: 50
+      })),
+      addFolioItem: vi.fn()
+    };
+
+    mockAlertService = {
+      toastSuccess: vi.fn(),
+      toastError: vi.fn()
+    };
+
     TestBed.resetTestingModule();
     await TestBed.configureTestingModule({
       imports: [PaymentsPage],
       providers: [
         { provide: AuthService, useValue: mockAuthService },
         { provide: PaymentService, useValue: mockPaymentService },
-        { provide: NotificationService, useValue: mockNotificationService }
+        { provide: NotificationService, useValue: mockNotificationService },
+        { provide: ReservationService, useValue: mockReservationService },
+        { provide: AlertService, useValue: mockAlertService }
       ]
     }).compileComponents();
   });
@@ -1581,6 +1609,206 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         expect(mobileCells.length).toBe(2);
         expect(mobileCells[1].textContent?.trim()).toBe('-300.000 ₫');
         expect(mobileCells[1].className).toContain('text-rose-600');
+      });
+    });
+
+    describe('Cashier Quick-Charge Inline Folio Item Form', () => {
+      it('should toggle + Phụ thu / Minibar form, submit preset Minibar and custom Surcharge items, update folio() signal, and guard double-submit', () => {
+        const updatedMinibarFolio: FolioDto = {
+          ...sampleFolio,
+          totalAmount: 2030000,
+          remainingBalance: 1530000,
+          servicesAmount: 30000,
+          breakdown: [
+            ...(sampleFolio.breakdown ?? []),
+            { description: 'Nước suối (x2)', unitPrice: 15000, quantity: 2, amount: 30000, category: 'Minibar' }
+          ]
+        };
+        const updatedSurchargeFolio: FolioDto = {
+          ...updatedMinibarFolio,
+          totalAmount: 2230000,
+          remainingBalance: 1730000,
+          surchargesAmount: 200000,
+          breakdown: [
+            ...(updatedMinibarFolio.breakdown ?? []),
+            { description: 'Phụ thu trả muộn (x1)', unitPrice: 200000, quantity: 1, amount: 200000, category: 'Surcharge' }
+          ]
+        };
+        mockReservationService.addFolioItem
+          .mockReturnValueOnce(of(updatedMinibarFolio))
+          .mockReturnValueOnce(of(updatedSurchargeFolio));
+
+        fixture = TestBed.createComponent(PaymentsPage);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+
+        const el = fixture.nativeElement as HTMLElement;
+        const toggleBtn = el.querySelector('[data-testid="toggle-add-folio-item-btn"]') as HTMLButtonElement | null;
+        expect(toggleBtn).not.toBeNull();
+        expect(toggleBtn?.textContent).toContain('+ Phụ thu / Minibar');
+        expect(el.querySelector('[data-testid="add-folio-item-form"]')).toBeNull();
+
+        // Open inline form
+        toggleBtn!.click();
+        fixture.detectChanges();
+        expect(component.showAddFolioItemForm()).toBe(true);
+        expect(el.querySelector('[data-testid="add-folio-item-form"]')).not.toBeNull();
+
+        // Click quick preset chip "Nước suối 15k" and adjust quantity to 2
+        const aquaBtn = el.querySelector('[data-testid="folio-preset-MINI-AQUA"]') as HTMLButtonElement | null;
+        expect(aquaBtn).not.toBeNull();
+        aquaBtn!.click();
+        component.folioItemQuantity = 2;
+        fixture.detectChanges();
+
+        component.submitAddFolioItem('res-001-bbbb');
+        fixture.detectChanges();
+
+        expect(mockReservationService.addFolioItem).toHaveBeenNthCalledWith(1, 'res-001-bbbb', {
+          propertyId: 'prop-1111',
+          itemCode: 'MINI-AQUA',
+          description: 'Nước suối',
+          quantity: 2,
+          unitPrice: 15000,
+          category: 'Minibar'
+        });
+        expect(component.folio()?.totalAmount).toBe(2030000);
+        expect(component.folio()?.servicesAmount).toBe(30000);
+        expect(component.showAddFolioItemForm()).toBe(false);
+        expect(mockAlertService.toastSuccess).toHaveBeenCalled();
+
+        // Re-open form and submit custom Surcharge item (auto-generated CASHIER-SURCHARGE itemCode)
+        component.toggleAddFolioItemForm();
+        component.folioItemDescription = 'Phụ thu thêm giờ';
+        component.onFolioItemFieldEdited();
+        component.onFolioItemCategoryChange('Surcharge');
+        component.folioItemQuantity = 1;
+        component.folioItemUnitPrice = 200000;
+        fixture.detectChanges();
+
+        component.submitAddFolioItem('res-001-bbbb');
+        fixture.detectChanges();
+
+        expect(mockReservationService.addFolioItem).toHaveBeenNthCalledWith(2, 'res-001-bbbb', {
+          propertyId: 'prop-1111',
+          itemCode: 'CASHIER-SURCHARGE',
+          description: 'Phụ thu thêm giờ',
+          quantity: 1,
+          unitPrice: 200000,
+          category: 'Surcharge'
+        });
+        expect(component.folio()?.surchargesAmount).toBe(200000);
+
+        // Verify double-submit guard while request is in flight
+        const pendingSubject = new Subject<FolioDto>();
+        mockReservationService.addFolioItem.mockReturnValueOnce(pendingSubject.asObservable());
+        component.toggleAddFolioItemForm();
+        component.folioItemDescription = 'Giặt ủi nhanh';
+        component.onFolioItemCategoryChange('Laundry');
+        component.folioItemQuantity = 1;
+        component.folioItemUnitPrice = 50000;
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(component.isAddingFolioItem()).toBe(true);
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(mockReservationService.addFolioItem).toHaveBeenCalledTimes(3);
+      });
+
+      it('should hide + Phụ thu / Minibar button when folio status is CheckedOut or Cancelled', () => {
+        const checkedOutFolio: FolioDto = {
+          ...sampleFolio,
+          status: ReservationStatus.CheckedOut,
+          statusName: 'Đã trả phòng'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(checkedOutFolio));
+
+        fixture = TestBed.createComponent(PaymentsPage);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+
+        let el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+
+        const cancelledFolio: FolioDto = {
+          ...sampleFolio,
+          status: ReservationStatus.Cancelled,
+          statusName: 'Đã hủy'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(cancelledFolio));
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+
+        el = fixture.nativeElement as HTMLElement;
+        expect(el.querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+      });
+
+      it('should hide + Phụ thu / Minibar button for string-serialized "CheckedOut" / "Cancelled" status and show it for "CheckedIn", while resetting inline form on reservation switch', () => {
+        const stringCheckedOutFolio: FolioDto = {
+          ...sampleFolio,
+          status: 'CheckedOut' as unknown as number,
+          statusName: 'Đã trả phòng'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCheckedOutFolio));
+
+        fixture = TestBed.createComponent(PaymentsPage);
+        component = fixture.componentInstance;
+        fixture.detectChanges();
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+
+        const stringCancelledFolio: FolioDto = {
+          ...sampleFolio,
+          status: 'Cancelled' as unknown as number,
+          statusName: 'Đã hủy'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCancelledFolio));
+
+        component.loadFolio('res-001-bbbb');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(false);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).toBeNull();
+
+        const stringCheckedInFolio: FolioDto = {
+          ...sampleFolio,
+          reservationId: 'res-002-dddd',
+          confirmationCode: 'CONF-22222',
+          status: 'CheckedIn' as unknown as number,
+          statusName: 'Đang lưu trú'
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(stringCheckedInFolio));
+
+        component.loadFolio('res-002-dddd');
+        fixture.detectChanges();
+        expect(component.canAddFolioItem(component.folio())).toBe(true);
+        expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="toggle-add-folio-item-btn"]')).not.toBeNull();
+
+        // Open form & populate draft on res-002-dddd, then switch to res-003-eeee
+        component.toggleAddFolioItemForm();
+        component.folioItemDescription = 'Draft item';
+        expect(component.showAddFolioItemForm()).toBe(true);
+
+        const nextFolio: FolioDto = {
+          ...sampleFolio,
+          reservationId: 'res-003-eeee',
+          confirmationCode: 'CONF-33333',
+          status: 'Confirmed' as unknown as number
+        };
+        mockPaymentService.getFolio.mockReturnValueOnce(of(nextFolio));
+
+        component.loadFolio('res-003-eeee');
+        fixture.detectChanges();
+
+        expect(component.showAddFolioItemForm()).toBe(false);
+        expect(component.folioItemDescription).toBe('');
       });
     });
   });
