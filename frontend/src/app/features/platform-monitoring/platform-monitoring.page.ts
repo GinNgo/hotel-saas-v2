@@ -99,12 +99,12 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
       <!-- Tiêu đề trang (Single H1 qua app-page-header) -->
       <app-page-header
         title="Trung tâm Giám sát & Truy vết 4 Tầng"
-        subtitle="Theo dõi sức khỏe hạ tầng thời gian thực, truy vết lỗi 4 tầng Clean Architecture theo CorrelationId, đối soát SePay và duyệt nhanh gói SaaS."
+        subtitle="Kiểm tra dịch vụ, tìm lỗi theo mã truy vết và đối soát thanh toán."
       >
         <button
           type="button"
           (click)="refreshAll()"
-          [disabled]="loadingAll()"
+          [disabled]="busy()"
           data-testid="mon-refresh-all-btn"
           class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] transition-colors cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
         >
@@ -147,6 +147,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
           <button
             type="button"
             (click)="refreshAll()"
+            [disabled]="busy()"
             class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
           >
             Thử lại
@@ -183,13 +184,16 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 id="heading-infra-health" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              1. Sức khỏe Hạ tầng Realtime &amp; PLG Stack
+              1. Tình trạng dịch vụ
             </h2>
             <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Kiểm tra kết nối trực tiếp tới 5 dịch vụ nền tảng và cụm thu thập log Prometheus · Loki · Grafana.
+              Kết quả lần kiểm tra gần nhất. Chọn “Làm mới toàn bộ” để kiểm tra lại.
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2.5">
+            @if (loadingAll() && health()) {
+              <span role="status" class="text-xs text-[var(--text-muted)]">Đang cập nhật…</span>
+            }
             @if (health(); as h) {
               <app-status-badge
                 [status]="h.overallStatus"
@@ -200,18 +204,20 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                 Cập nhật: {{ h.checkedAtUtc | businessDateTime }}
               </span>
             } @else {
-              <span class="text-xs font-medium text-[var(--text-muted)]">Đang kiểm tra kết nối...</span>
+              <span role="status" class="text-xs font-medium text-[var(--text-muted)]">
+                {{ loadingAll() ? 'Đang kiểm tra kết nối…' : 'Không có dữ liệu sức khỏe dịch vụ.' }}
+              </span>
             }
           </div>
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3" data-testid="mon-infra-cards-grid">
-          @for (svc of serviceCards(); track svc.key) {
+          @for (svc of health()?.services ?? []; track svc.key) {
             <article
               [attr.data-testid]="'mon-health-card-' + svc.key"
               class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 flex flex-col justify-between gap-3 min-w-0"
             >
-              <div class="flex items-start justify-between gap-2">
+              <div class="flex flex-wrap items-start justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                   <span class="w-9 h-9 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-indigo-700 dark:text-indigo-300 flex items-center justify-center shrink-0">
                     <i [class]="serviceIcon(svc.key)" aria-hidden="true"></i>
@@ -271,7 +277,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                         <span class="font-mono font-normal text-[var(--text-muted)]">v{{ obs.version }}</span>
                       }
                     </div>
-                    <div class="text-xs text-[var(--text-muted)] truncate">{{ obs.details }}</div>
+                    <div class="text-xs text-[var(--text-muted)] [overflow-wrap:anywhere]">{{ obs.details }}</div>
                   </div>
                   <app-status-badge
                     [status]="obs.status"
@@ -289,23 +295,24 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
       <section
         aria-labelledby="heading-four-tier-trace"
         data-testid="mon-traces-section"
+        [attr.aria-busy]="loadingTraces() || loadingAll()"
         class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 shadow-2xs space-y-5"
       >
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div class="space-y-3">
           <div>
             <h2 id="heading-four-tier-trace" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              2. Truy vết Lỗi 4 Tầng Clean Architecture theo CorrelationId
+              2. Truy vết lỗi qua 4 tầng
             </h2>
             <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Chọn một mã truy vết để khoanh vùng chính xác tầng phát sinh lỗi từ trình duyệt tới PostgreSQL kèm chẩn đoán tiếng Việt.
+              Chọn một yêu cầu để xem chẩn đoán, hướng xử lý và sự kiện từ trình duyệt đến cơ sở dữ liệu.
             </p>
           </div>
 
           <form
             (ngSubmit)="searchTraces()"
-            class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-end gap-2.5 w-full lg:w-auto"
+            class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-end gap-3 w-full"
           >
-            <div class="flex flex-col gap-1 min-w-0 sm:col-span-2 lg:w-64">
+            <div class="flex flex-col gap-1 min-w-0 sm:col-span-2 lg:flex-1 lg:min-w-48">
               <label for="trace-correlation-input" class="text-xs font-semibold text-[var(--text-secondary)]">
                 Mã CorrelationId
               </label>
@@ -334,8 +341,8 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                 class="min-h-11 px-3 py-2 rounded-xl text-sm font-medium border border-[var(--border-strong)] bg-[var(--surface-canvas)] text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
                 <option value="ALL">Tất cả</option>
-                <option value="Error">Error</option>
-                <option value="Warning">Warning</option>
+                <option value="Error">Lỗi</option>
+                <option value="Warning">Cảnh báo</option>
               </select>
             </div>
 
@@ -361,7 +368,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
             <div class="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-1">
               <button
                 type="submit"
-                [disabled]="loadingTraces()"
+                [disabled]="busy()"
                 data-testid="mon-trace-search-btn"
                 class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-sm font-bold bg-indigo-700 hover:bg-indigo-800 text-white cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
@@ -372,6 +379,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
               <button
                 type="button"
                 (click)="resetTraceFilters()"
+                [disabled]="busy()"
                 data-testid="mon-trace-reset-btn"
                 class="min-h-11 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl text-sm font-semibold bg-[var(--surface-subtle)] hover:opacity-90 text-[var(--text-primary)] border border-[var(--border-subtle)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
               >
@@ -381,7 +389,14 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
           </form>
         </div>
 
-        @if (traceResult(); as tr) {
+        @if (loadingTraces() || loadingAll()) {
+          <p class="text-sm text-[var(--text-secondary)]" role="status">Đang tải nhật ký…</p>
+        } @else if (!traceResult()) {
+          <p role="alert" data-testid="mon-trace-error" class="text-sm text-[var(--status-danger-fg)]">
+            Không tải được nhật ký. Chọn “Truy vết” để thử lại với bộ lọc hiện tại.
+          </p>
+        }
+        @if (!loadingTraces() && !loadingAll() && traceResult(); as tr) {
           @if (!tr.lokiAvailable) {
             <div
               role="status"
@@ -390,7 +405,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
             >
               <i class="pi pi-info-circle text-amber-700 dark:text-amber-300 mt-0.5 shrink-0" aria-hidden="true"></i>
               <span>
-                Loki tạm thời chưa khả dụng ({{ tr.lokiError || 'đang dùng bộ đệm telemetry nội bộ' }}). Hệ thống vẫn hiển thị các sự kiện truy vết ghi nhận trực tiếp trên WebAPI.
+                Mất kết nối với Loki. Chỉ hiển thị sự kiện do WebAPI ghi nhận. Nhật ký có thể thiếu dữ liệu.
               </span>
             </div>
           }
@@ -399,7 +414,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
             <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
               <app-empty-state
                 iconClass="pi pi-sitemap"
-                title="Chưa ghi nhận chuỗi truy vết phù hợp"
+                [title]="tr.lokiAvailable ? 'Chưa ghi nhận chuỗi truy vết phù hợp' : 'Không có kết quả trong bộ đệm WebAPI'"
                 description="Thử mở rộng khung thời gian (ví dụ 24h) hoặc bỏ lọc CorrelationId để xem toàn bộ sự kiện gần đây."
                 actionLabel="Xem 24h gần đây"
                 actionIcon="pi pi-clock"
@@ -409,8 +424,8 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
           } @else {
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
               <!-- Danh sách Trace bên trái -->
-              <div class="lg:col-span-5 space-y-2 max-h-[540px] overflow-y-auto pr-0.5" data-testid="mon-trace-list">
-                <div class="text-xs font-semibold text-[var(--text-muted)] px-1">
+              <div class="lg:col-span-5 min-w-0 space-y-2 max-h-[40vh] lg:max-h-[540px] overflow-y-auto p-1" data-testid="mon-trace-list">
+                <div role="status" class="text-xs font-semibold text-[var(--text-muted)] px-1">
                   Hiển thị {{ tr.traces.length }} / {{ tr.totalTraces }} chuỗi truy vết ({{ tr.windowMinutes }} phút)
                 </div>
 
@@ -418,6 +433,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                   <button
                     type="button"
                     (click)="selectTrace(trace.correlationId)"
+                    aria-controls="mon-trace-detail"
                     [attr.aria-pressed]="selectedTrace()?.correlationId === trace.correlationId"
                     [attr.data-testid]="'mon-trace-item-' + trace.correlationId"
                     class="w-full min-h-11 text-left rounded-xl border p-3.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
@@ -466,21 +482,40 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
               <!-- Chuỗi trực quan 4 Tầng Clean Architecture bên phải -->
               @if (selectedTrace(); as active) {
                 <div
+                  id="mon-trace-detail"
+                  role="region"
+                  aria-labelledby="mon-trace-heading"
                   data-testid="mon-trace-detail-panel"
-                  class="lg:col-span-7 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 space-y-4 min-w-0"
+                  class="lg:col-span-7 [overflow-wrap:anywhere] rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)] p-4 space-y-4 min-w-0"
                 >
                   <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
                     <div class="min-w-0">
                       <div class="text-xs font-semibold text-[var(--text-muted)]">Chi tiết chuỗi xử lý 4 tầng</div>
-                      <div class="font-mono text-sm font-bold text-[var(--text-primary)] break-all">
+                      <h3 id="mon-trace-heading" aria-live="polite" class="font-mono text-sm font-bold text-[var(--text-primary)] break-all">
                         {{ active.correlationId }}
-                      </div>
+                      </h3>
                     </div>
                     <app-status-badge
                       [status]="active.highestLevel"
                       [customLabel]="active.failedTierLabel || traceLevelLabel(active.highestLevel)"
                       [color]="active.failedTier ? 'rose' : traceLevelColor(active.highestLevel)"
                     />
+                  </div>
+
+                  <!-- Chẩn đoán & Gợi ý xử lý tiếng Việt -->
+                  <div
+                    data-testid="mon-trace-diagnosis-box"
+                    class="rounded-xl border border-indigo-200 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 p-4 space-y-2"
+                  >
+                    <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
+                      Chẩn đoán và hướng xử lý
+                    </div>
+                    <p class="text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
+                      {{ active.vietnameseDiagnosis }}
+                    </p>
+                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+                      <strong>Khuyến nghị:</strong> {{ active.suggestedAction }}
+                    </p>
                   </div>
 
                   <!-- Pipeline 4 tầng: Tầng 1 Client -> Tầng 2 Controller -> Tầng 3 Service -> Tầng 4 Data -->
@@ -491,7 +526,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                         class="rounded-xl border p-3.5 space-y-2.5 min-w-0 transition-colors"
                         [ngClass]="tierCardClasses(tier, active.failedTier)"
                       >
-                        <div class="flex items-start justify-between gap-2">
+                        <div class="flex flex-wrap items-start justify-between gap-2">
                           <div class="flex items-center gap-2 min-w-0">
                             <span
                               class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 border"
@@ -547,27 +582,11 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                           </div>
                         } @else {
                           <p class="text-xs text-[var(--text-muted)] italic">
-                            Không có cảnh báo hoặc lỗi phát sinh tại tầng này.
+                            Chưa có chi tiết sự kiện ở tầng này.
                           </p>
                         }
                       </div>
                     }
-                  </div>
-
-                  <!-- Chẩn đoán & Gợi ý xử lý tiếng Việt -->
-                  <div
-                    data-testid="mon-trace-diagnosis-box"
-                    class="rounded-xl border border-indigo-200 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/40 p-4 space-y-2"
-                  >
-                    <div class="text-xs font-extrabold uppercase tracking-wider text-indigo-800 dark:text-indigo-200">
-                      Chẩn đoán tiếng Việt &amp; Gợi ý xử lý
-                    </div>
-                    <p class="text-sm font-semibold text-[var(--text-primary)] leading-relaxed">
-                      {{ active.vietnameseDiagnosis }}
-                    </p>
-                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-                      <strong>Khuyến nghị:</strong> {{ active.suggestedAction }}
-                    </p>
                   </div>
                 </div>
               }
@@ -654,7 +673,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                   description="Các giao dịch chuyển khoản VietQR khớp webhook tự động sẽ hiển thị tại đây."
                 />
               } @else {
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" aria-label="Giao dịch SePay gần đây">
                   <table class="w-full text-left border-collapse text-xs sm:text-sm">
                     <thead>
                       <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
@@ -730,7 +749,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                   Chưa có lượt gọi Gemini AI nào được ghi nhận trong 24 giờ qua.
                 </p>
               } @else {
-                <div class="overflow-x-auto">
+                <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" aria-label="Lượt gọi Gemini gần đây">
                   <table class="w-full text-left border-collapse text-xs">
                     <thead>
                       <tr class="border-b border-[var(--border-subtle)] font-bold text-[var(--text-secondary)]">
@@ -772,7 +791,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
               </h3>
               <div class="flex flex-wrap gap-2">
                 @for (audit of ov.recentSecurityAuditLogs; track audit.id) {
-                  <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                  <span class="inline-flex flex-wrap min-w-0 [overflow-wrap:anywhere] items-center gap-2 px-3 py-1.5 rounded-xl text-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
                     <strong class="font-mono">{{ audit.action }}</strong>
                     <span class="text-[var(--text-secondary)]">{{ audit.entityName }}</span>
                     <span class="text-[var(--text-muted)] tabular-nums">{{ audit.createdAtUtc | businessDateTime }}</span>
@@ -793,18 +812,22 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 id="heading-pending-subscriptions" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
-              4. Duyệt Nhanh Gói SaaS Đang Chờ (1 Chạm)
+              4. Gói SaaS chờ duyệt
             </h2>
             <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-0.5">
-              Xác nhận kích hoạt ngay các đơn nâng cấp gói đang ở trạng thái Pending qua <code class="font-mono">POST /api/platform/subscriptions/payments/{{ '{id}' }}/confirm</code>.
+              Đối chiếu số tiền và mã tham chiếu trước khi duyệt kích hoạt gói.
             </p>
           </div>
           <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-900 dark:text-amber-200 border border-amber-300 dark:border-amber-700 self-start sm:self-auto">
-            {{ pendingPayments().length }} giao dịch chờ duyệt
+            {{ overview() ? pendingPayments().length + ' giao dịch chờ duyệt' : loadingAll() ? 'Đang tải…' : 'Chưa có dữ liệu' }}
           </span>
         </div>
 
-        @if (pendingPayments().length === 0) {
+        @if (!overview()) {
+          <p class="text-sm text-[var(--text-secondary)]" data-testid="mon-pending-unavailable">
+            {{ loadingAll() ? 'Đang tải danh sách…' : 'Không thể kiểm tra giao dịch chờ duyệt.' }}
+          </p>
+        } @else if (pendingPayments().length === 0) {
           <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-canvas)]">
             <app-empty-state
               iconClass="pi pi-check-circle"
@@ -813,7 +836,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
             />
           </div>
         } @else {
-          <div class="overflow-x-auto">
+          <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" aria-label="Thanh toán nâng cấp gói đang chờ">
             <table class="w-full text-left border-collapse text-xs sm:text-sm" data-testid="mon-pending-payments-table">
               <thead>
                 <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
@@ -853,7 +876,7 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
                       <button
                         type="button"
                         (click)="confirmPendingPayment(item)"
-                        [disabled]="confirmingPaymentId() === item.paymentId"
+                        [disabled]="busy()"
                         [attr.data-testid]="'mon-confirm-payment-btn-' + item.paymentId"
                         class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-2xs transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
                       >
@@ -884,7 +907,6 @@ export class PlatformMonitoringPage implements OnInit {
 
   readonly loadingAll = signal<boolean>(false);
   readonly loadingTraces = signal<boolean>(false);
-  readonly loadError = signal<string | null>(null);
   readonly confirmingPaymentId = signal<string | null>(null);
   readonly actionNotice = signal<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -897,18 +919,17 @@ export class PlatformMonitoringPage implements OnInit {
   readonly traceWindowMinutes = signal<number>(120);
   readonly selectedCorrelationId = signal<string | null>(null);
 
-  readonly serviceCards = computed<PlatformServiceHealthItemDto[]>(() => {
-    const items = this.health()?.services;
-    if (items && items.length > 0) {
-      return items;
+  readonly busy = computed(() => this.loadingAll() || this.loadingTraces() || !!this.confirmingPaymentId());
+
+  readonly loadError = computed(() => {
+    if (this.loadingAll()) return null;
+    if (!this.health() && !this.traceResult() && !this.overview() && !this.loadingTraces()) {
+      return 'Không thể tải dữ liệu từ Trung tâm Giám sát 4 Tầng. Vui lòng kiểm tra kết nối và quyền SuperAdmin.';
     }
-    return Object.entries(SERVICE_VI_FALLBACKS).map(([key, meta]) => ({
-      key,
-      name: meta.name,
-      status: 'unconfigured',
-      latencyMs: 0,
-      details: 'Đang chờ phản hồi kiểm tra từ máy chủ...'
-    }));
+    const unavailable: string[] = [];
+    if (!this.health()) unavailable.push('tình trạng dịch vụ');
+    if (!this.overview()) unavailable.push('số liệu tổng hợp và giao dịch chờ duyệt');
+    return unavailable.length ? 'Không tải được ' + unavailable.join(', ') + '.' : null;
   });
 
   readonly selectedTrace = computed<PlatformTraceSummaryDto | null>(() => {
@@ -933,69 +954,49 @@ export class PlatformMonitoringPage implements OnInit {
   }
 
   refreshAll(): void {
+    if (this.busy()) return;
     this.loadingAll.set(true);
-    this.loadError.set(null);
 
     const overviewWindow = Math.min(1440, Math.max(15, this.traceWindowMinutes()));
 
     forkJoin({
       health: this.monitoringService.getHealth().pipe(catchError(() => of(null))),
-      traces: this.monitoringService
-        .getTraces({
-          correlationId: this.traceCorrelationFilter(),
-          level: this.traceLevelFilter(),
-          minutes: this.traceWindowMinutes(),
-          limit: 50
-        })
-        .pipe(catchError(() => of(null))),
+      traces: this.queryTraces(),
       overview: this.monitoringService.getOverview(overviewWindow).pipe(catchError(() => of(null)))
     })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(result => {
         this.loadingAll.set(false);
-        if (result.health) {
-          this.health.set(result.health);
-        }
-        if (result.traces) {
-          this.traceResult.set(result.traces);
-          this.syncSelectedTrace(result.traces.traces);
-        }
-        if (result.overview) {
-          this.overview.set(result.overview);
-        }
-        if (!result.health && !result.traces && !result.overview) {
-          this.loadError.set(
-            'Không thể tải dữ liệu từ Trung tâm Giám sát 4 Tầng. Vui lòng kiểm tra kết nối và quyền SuperAdmin.'
-          );
-        }
+        this.health.set(result.health);
+        this.traceResult.set(result.traces);
+        this.syncSelectedTrace(result.traces?.traces ?? []);
+        this.overview.set(result.overview);
       });
   }
 
+  private queryTraces() {
+    return this.monitoringService.getTraces({
+      correlationId: this.traceCorrelationFilter(),
+      level: this.traceLevelFilter(),
+      minutes: this.traceWindowMinutes(),
+      limit: 50
+    }).pipe(catchError(() => of(null)));
+  }
+
   searchTraces(): void {
+    if (this.busy()) return;
     this.loadingTraces.set(true);
-    this.monitoringService
-      .getTraces({
-        correlationId: this.traceCorrelationFilter(),
-        level: this.traceLevelFilter(),
-        minutes: this.traceWindowMinutes(),
-        limit: 50
-      })
-      .pipe(
-        catchError(() => {
-          this.loadError.set('Không thể truy vấn dữ liệu truy vết theo CorrelationId.');
-          return of(null);
-        }),
-        takeUntilDestroyed(this.destroyRef)
-      )
+    this.queryTraces()
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe(res => {
         this.loadingTraces.set(false);
-        if (!res) return;
         this.traceResult.set(res);
-        this.syncSelectedTrace(res.traces);
+        this.syncSelectedTrace(res?.traces ?? []);
       });
   }
 
   resetTraceFilters(): void {
+    if (this.busy()) return;
     this.traceCorrelationFilter.set('');
     this.traceLevelFilter.set('ALL');
     this.traceWindowMinutes.set(120);
@@ -1004,6 +1005,7 @@ export class PlatformMonitoringPage implements OnInit {
   }
 
   expandTraceWindow24h(): void {
+    if (this.busy()) return;
     this.traceCorrelationFilter.set('');
     this.traceLevelFilter.set('ALL');
     this.traceWindowMinutes.set(1440);
@@ -1015,7 +1017,7 @@ export class PlatformMonitoringPage implements OnInit {
   }
 
   confirmPendingPayment(item: { paymentId: string; tenantName: string; targetTierName: string; referenceCode: string }): void {
-    if (this.confirmingPaymentId()) {
+    if (this.busy()) {
       return;
     }
     this.confirmingPaymentId.set(item.paymentId);
@@ -1153,7 +1155,7 @@ export class PlatformMonitoringPage implements OnInit {
     if (tier.status === 'ok' || tier.eventCount > 0) {
       return 'Thông suốt';
     }
-    return 'Không lỗi';
+    return 'Chưa có dữ liệu';
   }
 
   tierStatusColor(tier: CleanArchTierTraceDto, failedTier?: number | null): StatusBadgeColor {

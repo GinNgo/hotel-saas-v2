@@ -336,7 +336,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   </div>
                   <p class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
                     @if (paymentScope() === 'full') {
-                      Cần thanh toán {{ (detail.remainingBalance || detail.totalAmount) | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
+                      Cần thanh toán {{ (detail.remainingBalance ?? detail.totalAmount) | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
                     } @else {
                       Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
                     }
@@ -431,7 +431,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   {{ paymentScope() === 'full' ? 'Mức thanh toán đã chọn (100%)' : 'Đặt cọc yêu cầu theo quy định' }}
                 </div>
                 <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">
-                  {{ (paymentScope() === 'full' ? (detail.remainingBalance || detail.totalAmount) : detail.depositRequired) | vndCurrency }}
+                  {{ (paymentScope() === 'full' ? (detail.remainingBalance ?? detail.totalAmount) : detail.depositRequired) | vndCurrency }}
                 </div>
               </div>
             </div>
@@ -1178,10 +1178,10 @@ type QuoteWithPromo = PublicQuoteDto;
                     <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
                       <span class="inline-flex items-center gap-1.5">
                         <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                        <span>Chính sách hủy &amp; giữ phòng ({{ effectiveDepositRatePercent() }}% cọc):</span>
+                        <span>{{ paymentScope() === 'full' ? 'Thanh toán trước toàn bộ (100%)' : 'Chính sách hủy & giữ phòng (' + effectiveDepositRatePercent() + '% cọc)' }}</span>
                       </span>
                       <span class="font-sans font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
-                        {{ effectiveDepositRequired() | vndCurrency }}
+                        {{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}
                       </span>
                     </div>
                     <ul class="space-y-0.5 leading-relaxed text-pretty">
@@ -1200,7 +1200,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                           <i class="pi pi-qrcode text-[var(--brand-primary)] text-sm" aria-hidden="true"></i>
-                          <span>Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)</span>
+                          <span>{{ paymentScope() === 'full' ? 'Thanh toán toàn bộ' : 'Thanh toán cọc' }} tự động qua Chuyển khoản VietQR 24/7 (SePay)</span>
                         </span>
                         <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
                           <i class="pi pi-bolt text-xs" aria-hidden="true"></i>

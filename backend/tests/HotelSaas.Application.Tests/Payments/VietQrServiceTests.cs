@@ -165,6 +165,30 @@ public sealed class VietQrServiceTests
     }
 
     [Theory]
+    [InlineData("Production")]
+    [InlineData("Unknown")]
+    [InlineData(null)]
+    public void GenerateDynamicQr_OutsideTestHosts_IgnoresStagingAmount(string? environmentName)
+    {
+        var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Payment:Sepay:OverrideAmountVnd"] = "2000"
+        }).Build();
+        var service = environmentName == null
+            ? new VietQrService(config)
+            : new VietQrService(config, new SepayWebhookTests.StubHostEnvironment(environmentName));
+
+        var result = service.GenerateDynamicQr(new VietQrPayload(
+            "970422", "33958647", "TEST HOTEL", 300_000m, "DATCOC RES-DEMO01", "RES-DEMO01"));
+
+        Assert.False(result.IsDemoOverride);
+        Assert.Equal(300_000L, result.Amount);
+        Assert.Equal(300_000m, result.TargetAmount);
+        Assert.Contains("amount=300000&", result.QrImageUrl);
+        Assert.Contains("amount=300000&", result.QuickPayDeepLink);
+    }
+
+    [Theory]
     [InlineData("2000", 240000, 2000L, 240000, true)]
     [InlineData("2000", 800000, 2000L, 800000, true)]
     [InlineData("2000", 500000, 2000L, 500000, true)]
@@ -186,7 +210,7 @@ public sealed class VietQrServiceTests
                 ["Payment:Sepay:OverrideAmountVnd"] = overrideConfigValue
             })
             .Build();
-        var service = new VietQrService(config);
+        var service = new VietQrService(config, new SepayWebhookTests.StubHostEnvironment("Staging"));
         var payload = new VietQrPayload(
             BankBin: "970422",
             AccountNumber: "0987654321",

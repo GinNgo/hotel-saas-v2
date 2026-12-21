@@ -33,6 +33,26 @@ describe('Destination picker dismissal', () => {
     return fixture;
   }
 
+  it('uses the province or landmark as destination without labeling its center as device GPS', () => {
+    const component = setup().componentInstance;
+    const searches: PublicBookingSearchFilter[] = [];
+    component.filterChange.subscribe(filter => searches.push(filter));
+    component.userCoords.set({ lat: 10, lng: 106 });
+    component.selectSuggestion({
+      id: '48', type: 'Province', name: 'Thành phố Đà Nẵng', slug: 'da-nang',
+      provinceCode: '48', provinceName: 'Thành phố Đà Nẵng', latitude: 16.05, longitude: 108.2,
+    });
+    expect(searches[0]).toMatchObject({
+      provinceCode: '48', landmarkSlug: null, userLatitude: null, userLongitude: null, sortBy: 'recommended',
+    });
+    component.selectQuickLandmark({
+      name: 'Chợ Bến Thành', slug: 'cho-ben-thanh', provinceCode: '79', latitude: 10.77, longitude: 106.69,
+    });
+    expect(searches[1]).toMatchObject({
+      provinceCode: '79', landmarkSlug: 'cho-ben-thanh', userLatitude: null, userLongitude: null,
+    });
+  });
+
   it('closes on outside pointer down without submitting a search', () => {
     const fixture = setup();
     const searches: unknown[] = [];

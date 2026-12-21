@@ -183,6 +183,32 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.Equal(landmark.TouristZoneSlug, response.ExtractedFilters.TouristZoneSlug);
     }
 
+    /// <summary>Checks landmark punctuation, price/radius separation and exclusion of expanded matches.</summary>
+    [Theory]
+    [InlineData("Tìm phòng gần Hồ Gươm, Hà Nội trong bán kính 1 km cho 2 khách, dưới 5 triệu đồng một đêm", 1000)]
+    [InlineData("Ho Guom, Ha Noi duoi 500m cho 2 khach, ngan sach 5 trieu", 500)]
+    [InlineData("Gần Hồ Gươm trong 1,5 km cho 2 người, tối đa 5 triệu", 1500)]
+    public async Task SmartSearchRespectsExplicitLandmarkRadiusAndBudget(string prompt, double radius)
+    {
+        var within = new PublicPropertyDto { Name = "At limit", DistanceMeters = radius, StartingPrice = 3_200_000m };
+        var sender = new SmartSearchSender(within,
+            new PublicPropertyDto { Name = "Outside", DistanceMeters = radius + 1, StartingPrice = 2_000_000m, IsExpandedNearbySuggestion = true },
+            new PublicPropertyDto { Name = "Unknown distance", StartingPrice = 1_500_000m });
+        var handler = new ProcessAiSmartSearchQueryHandler(sender, new LocationLookupService());
+
+        var result = await handler.Handle(new ProcessAiSmartSearchQuery(prompt), CancellationToken.None);
+
+        var query = Assert.Single(sender.Queries);
+        Assert.Equal("ho-hoan-kiem", query.LandmarkSlug);
+        Assert.Equal("01", query.ProvinceCode);
+        Assert.Equal(2, query.Guests);
+        Assert.Equal(radius, query.MaxDistanceMeters);
+        Assert.Equal(5_000_000m, query.MaxPrice);
+        Assert.Same(within, Assert.Single(result.Properties));
+        Assert.Contains($"bán kính {radius} m", result.SummaryMessage);
+        Assert.Contains("5.000.000đ", result.SummaryMessage);
+    }
+
     /// <summary>Checks that non-location criteria never become a destination and that unsupported prices cannot survive the ceiling.</summary>
     [Fact]
     public async Task SmartSearchReturnsEmptyWhenAllPricesAreMissingOrAboveCeiling()

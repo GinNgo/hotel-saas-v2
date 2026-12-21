@@ -2099,7 +2099,7 @@ export class ExploreSearchPageComponent implements OnInit {
     const kw = filter.destinationKeyword;
     if (kw) return `Kết quả tìm kiếm cho "${kw}"`;
     if (filter.userLatitude != null && filter.userLongitude != null) {
-      const label = this.activeGeoLabel();
+      const label = this.activeGeoLabel()?.trim().replace(/^gần\s+/iu, '');
       return label ? `Chỗ nghỉ gần ${label}` : 'Chỗ nghỉ gần vị trí của bạn';
     }
     return 'Khám phá Chỗ Nghỉ & Khách Sạn';

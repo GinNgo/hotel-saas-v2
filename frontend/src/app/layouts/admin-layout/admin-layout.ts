@@ -469,12 +469,10 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
                 (click)="onNavItemClick()"
                 data-testid="sidebar-platform-monitoring-link"
-                [attr.aria-label]="'nav.platformMonitoring' | t"
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-sitemap text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
                 <span>{{ 'nav.platformMonitoring' | t }}</span>
-                <span aria-hidden="true" class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">4-Tier</span>
               </a>
 
               <a
@@ -617,7 +615,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               <!-- User Info Pill (hidden on < sm mobile topbar to keep 375px controls uncrowded) -->
               <div class="hidden sm:flex items-center gap-1.5 sm:gap-2 pl-1 sm:pl-2 py-1">
                 <div class="flex items-center justify-center w-8 h-8 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300 font-bold text-xs border border-emerald-300 dark:border-emerald-500/30 shrink-0">
-                  {{ user.fullName.charAt(0).toUpperCase() }}
+                  {{ (user.fullName || user.email || '?').charAt(0).toUpperCase() }}
                 </div>
                 <div class="hidden md:block text-right">
                   <div class="text-xs font-semibold text-[var(--text-primary)] leading-tight">{{ user.fullName }}</div>

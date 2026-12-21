@@ -2290,7 +2290,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isVietQrLoading()).toBe(false);
       expect(component.vietQrError()).toBe('Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.');
       expect(compiled.querySelector('img[alt="Mã thanh toán VietQR"]')).toBeNull();
-      expect(compiled.textContent).toContain('Chưa cấu hình ngân hàng');
+      expect(compiled.textContent).toContain('Chưa có mã VietQR');
       expect(compiled.querySelector('[role="alert"]')?.textContent).toContain(
         'Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.'
       );
@@ -3012,6 +3012,38 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       qpFixture.destroy();
     });
 
+    it('does not bill the original total again when the balance reaches zero before the booking status updates', () => {
+      const settled = { ...sampleBookingA, remainingBalance: 0, paidAmount: sampleBookingA.totalAmount };
+      component.booking.set(settled);
+      mockBookingService.generateVietQr.mockClear();
+      component.loadVietQr(settled);
+      expect(component.getSelectedTargetAmount(settled)).toBe(0);
+      expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      expect(component.vietQr()).toBeNull();
+      expect(component.isVietQrLoading()).toBe(false);
+      expect(component.vietQrError()).toContain('số dư');
+    });
+
+    it('does not suggest transferring the full booking price while the QR amount is pending or unavailable', () => {
+      const pendingQr = new Subject<never>();
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, preferFullPayment: true }));
+      mockBookingService.generateVietQr.mockReturnValue(pendingQr);
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+
+      pendingQr.error({ status: 503 });
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="vietqr-retry-btn"]')).not.toBeNull();
+      expect(compiled.textContent).not.toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+    });
+
     it('renders Staging Demo Override amount and info pill only when isDemoOverride is true, and zero demo text in Production', () => {
       // Case 1: Demo Override ON (deposit scope)
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
@@ -3036,7 +3068,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(demoPill).not.toBeNull();
       expect(compiled.textContent).toMatch(/Số tiền quét thử \(Demo\):\s*2[.,]000 ₫/);
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 450[.,]000 ₫ \(tiền cọc\)/
+        /Ghi nhận mô phỏng: 450[.,]000 ₫ \(tiền cọc\)\. Còn lại sau khi xác nhận: 1[.,]050[.,]000 ₫/
       );
 
       // Toggle to full scope under Demo Override -> updates pill to (100% đơn) & 1.500.000 ₫
@@ -3058,7 +3090,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
 
       demoPill = compiled.querySelector('[data-testid="vietqr-demo-override-pill"]');
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 1[.,]500[.,]000 ₫ \(100% đơn\)/
+        /Ghi nhận mô phỏng: 1[.,]500[.,]000 ₫ \(100% đơn\)\. Còn lại sau khi xác nhận: 0 ₫/
       );
 
       // Case 2: Production mode (isDemoOverride: false) -> normal amount & ZERO demo text
@@ -3082,7 +3114,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.querySelector('[data-testid="vietqr-demo-override-pill"]')).toBeNull();
       expect(compiled.querySelector('[data-testid="vietqr-demo-amount"]')).toBeNull();
       expect(compiled.textContent).not.toContain('Số tiền quét thử (Demo)');
-      expect(compiled.textContent).not.toContain('Chế độ Demo Đồ án');
+      expect(compiled.textContent).not.toContain('Ghi nhận mô phỏng');
       expect(compiled.textContent).toMatch(/Số tiền:\s*450[.,]000 ₫/);
     });
   });

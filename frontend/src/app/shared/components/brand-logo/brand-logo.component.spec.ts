@@ -53,7 +53,7 @@ describe('BrandLogoComponent', () => {
     expect(wordmarkSpan?.textContent).toBe('LuxeStay');
     expect(el.textContent).toContain('Đặt phòng & Nghỉ dưỡng');
     expect(el.textContent).not.toContain('Cloud');
-    expect(el.innerHTML).toContain('text-[#9A6508]');
+    expect(el.innerHTML).toContain('text-amber-800');
     expect(el.innerHTML).toContain('dark:text-[#F3CF7A]');
     expect(el.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-/);
     expect(el.innerHTML).not.toMatch(/text-\[(9|10|11)px\]/);

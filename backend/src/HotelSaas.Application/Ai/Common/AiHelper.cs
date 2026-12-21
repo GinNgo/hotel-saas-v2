@@ -340,9 +340,12 @@ internal static class AiHelper
             criteria.MinGuests = 4;
         }
 
-        criteria.MaxPrice = ParsePrice(normQuery,
+        // A distance bound ("dưới 1 km") must not become a budget of one đồng.
+        var priceQuery = Regex.Replace(normQuery,
+            @"\b\d+(?:[.,]\d+)?\s*(?:km|m|met|kilomet)\b", " ");
+        criteria.MaxPrice = ParsePrice(priceQuery,
             @"\b(?:duoi|toi da|khong qua|ngan sach|gia tam|tam|under|max(?:imum)?|budget(?: of)?)");
-        criteria.MinPrice = ParsePrice(normQuery, @"\b(?:gia tu|it nhat|toi thieu|at least|min(?:imum)?)");
+        criteria.MinPrice = ParsePrice(priceQuery, @"\b(?:gia tu|it nhat|toi thieu|at least|min(?:imum)?)");
         if (criteria.MaxPrice is null && Regex.IsMatch(normQuery, @"\b(?:gia re|tiet kiem|binh dan)\b"))
         {
             criteria.MaxPrice = criteria.RentalType == RentalType.Hourly ? 150000m : 450000m;
@@ -395,7 +398,9 @@ internal static class AiHelper
             criteria.District = district.Groups["district"].Value;
         }
 
-        var landmark = locationService?.FindLandmark(rawQuery);
+        // Catalog aliases use whitespace boundaries, including before city names in "Hồ Gươm, Hà Nội".
+        var landmark = locationService?.FindLandmark(rawQuery)
+            ?? locationService?.FindLandmark(Regex.Replace(normQuery, @"[\s,;:!?.()]+", " ").Trim());
         if (landmark is not null)
         {
             criteria.LandmarkSlug = landmark.Slug;
@@ -403,7 +408,17 @@ internal static class AiHelper
             criteria.TouristZoneSlug = landmark.TouristZoneSlug;
             criteria.DestinationName = landmark.Name;
             criteria.ProvinceCode = landmark.ProvinceCode;
+            var distance = Regex.Match(normQuery, @"\b(\d+(?:[.,]\d+)?)\s*(km|m|met|kilomet)\b");
             criteria.MaxDistanceMeters = 3000.0;
+            if (distance.Success && double.TryParse(distance.Groups[1].Value.Replace(',', '.'),
+                    NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value))
+            {
+                var meters = distance.Groups[2].Value is "km" or "kilomet" ? value * 1000 : value;
+                if (meters > 0 && double.IsFinite(meters))
+                {
+                    criteria.MaxDistanceMeters = meters;
+                }
+            }
             return;
         }
 

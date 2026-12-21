@@ -1046,12 +1046,10 @@ export class BookingFilterBarComponent {
   }
 
   selectSuggestion(item: DestinationSuggestionDto): void {
+    // Destination coordinates describe the map, not the guest's device.
+    this.userCoords.set(null);
     this.gpsAccuracyMeters.set(null);
-    if (item.latitude != null && item.longitude != null) {
-      this.userCoords.set({ lat: item.latitude, lng: item.longitude });
-    } else {
-      this.userCoords.set(null);
-    }
+    this.gpsDisplayLabel.set('');
     this.destinationKeyword.set(item.name);
     this.selectedProvinceCode.set(item.provinceCode);
     this.selectedTouristZoneSlug.set(
@@ -1070,12 +1068,10 @@ export class BookingFilterBarComponent {
     latitude?: number;
     longitude?: number;
   }): void {
+    // Destination coordinates describe the map, not the guest's device.
+    this.userCoords.set(null);
     this.gpsAccuracyMeters.set(null);
-    if (spot.latitude != null && spot.longitude != null) {
-      this.userCoords.set({ lat: spot.latitude, lng: spot.longitude });
-    } else {
-      this.userCoords.set(null);
-    }
+    this.gpsDisplayLabel.set('');
     this.destinationKeyword.set(spot.name);
     this.selectedProvinceCode.set(spot.provinceCode);
     this.selectedLandmarkSlug.set(spot.slug);

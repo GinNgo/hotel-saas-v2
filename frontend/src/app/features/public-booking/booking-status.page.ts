@@ -604,7 +604,7 @@ export interface StatusErrorState {
               <!-- B1. CỔNG THANH TOÁN SEPAY VIETQR ƯU TIÊN ĐẦU TRANG (KHI PENDING PAYMENT) -->
               <section
                 data-testid="pending-payment-hub"
-                aria-label="Thanh toán đặt cọc SePay VietQR"
+                [attr.aria-label]="paymentScope() === 'full' ? 'Thanh toán toàn bộ SePay VietQR' : 'Thanh toán đặt cọc SePay VietQR'"
                 class="mx-6 sm:mx-8 mb-6 print:hidden"
               >
                 <div class="p-5 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-5 text-[var(--text-primary)]">
@@ -759,7 +759,7 @@ export interface StatusErrorState {
                         }
                         <div class="text-xs space-y-1.5 min-w-0 flex-1 w-full">
                           <div class="font-bold text-sm text-[var(--text-primary)] truncate">
-                            {{ vietQr()?.bankName || (vietQrError() ? 'Chưa cấu hình ngân hàng' : 'Đang tạo thông tin thanh toán…') }}
+                            {{ vietQr()?.bankName || (vietQrError() ? 'Chưa có mã VietQR' : 'Đang tạo thông tin thanh toán…') }}
                           </div>
                           <div class="text-[var(--text-secondary)] text-xs">
                             CTK: <strong class="text-[var(--text-primary)]">{{ vietQr()?.accountName || '—' }}</strong>
@@ -774,22 +774,25 @@ export interface StatusErrorState {
                                 class="inline-flex items-start sm:items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--status-info-fg)] text-xs font-semibold font-sans tabular-nums leading-snug"
                               >
                                 <i class="pi pi-info-circle text-xs shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
-                                <span>Chế độ Demo Đồ án: quét {{ qrAmountInfo.amount | vndCurrency }} tự động đối soát tròn {{ qrAmountInfo.targetAmount | vndCurrency }} ({{ paymentScope() === 'full' ? '100% đơn' : 'tiền cọc' }})</span>
+                                <span>
+                                  Ghi nhận mô phỏng: {{ qrAmountInfo.targetAmount | vndCurrency }} ({{ paymentScope() === 'full' ? '100% đơn' : 'tiền cọc' }}).
+                                  Còn lại sau khi xác nhận: {{ (detail.remainingBalance - qrAmountInfo.targetAmount) | vndCurrency }}.
+                                </span>
                               </div>
                             } @else {
                               <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
                                 Số tiền: {{ qrAmountInfo.amount | vndCurrency }}
                               </div>
                             }
-                          } @else {
-                            <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
-                              Số tiền: {{ getSelectedTargetAmount(detail) | vndCurrency }}
-                            </div>
+                          } @else if (isVietQrLoading()) {
+                            <p role="status" class="text-[var(--text-secondary)]">
+                              Vui lòng chờ mã QR để biết số tiền cần chuyển.
+                            </p>
                           }
-                          <div class="text-[var(--text-primary)] font-mono font-bold text-xs bg-[var(--surface-subtle)] px-2.5 py-1.5 rounded-lg break-all">
-                            CK: {{ vietQr()?.description || getExpectedTransferDescription(detail) }}
-                          </div>
                           @if (vietQr(); as qr) {
+                            <div class="text-[var(--text-primary)] font-mono font-bold text-xs bg-[var(--surface-subtle)] px-2.5 py-1.5 rounded-lg break-all">
+                              CK: {{ qr.description || getExpectedTransferDescription(detail) }}
+                            </div>
                             <div class="flex items-center flex-wrap gap-2 pt-1.5">
                               <button
                                 type="button"
@@ -3343,11 +3346,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   getSelectedTargetAmount(detail?: GuestBookingDetailDto | null): number {
     if (!detail) return 0;
     const deposit = this.getRemainingDeposit(detail);
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
+    const fullAmount = Math.max(0, detail.remainingBalance);
     if (this.paymentScope() === 'full' || deposit <= 0) {
       return fullAmount;
     }
-    return deposit;
+    return Math.min(deposit, fullAmount);
   }
 
   getExpectedTransferDescription(detail: GuestBookingDetailDto): string {
@@ -3397,17 +3400,20 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const generation = ++this.vietQrGeneration;
     this.vietQr.set(null);
     this.vietQrError.set('');
+    this.isVietQrLoading.set(false);
     if (detail.status !== 'PendingPayment') return;
     if (typeof this.publicBookingService.generateVietQr !== 'function') return;
     const deposit = this.getRemainingDeposit(detail);
     if (deposit <= 0 && this.paymentScope() !== 'full') {
       this.paymentScope.set('full');
     }
-    const isFull = this.paymentScope() === 'full' || deposit <= 0;
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
-    const amount = isFull ? fullAmount : (deposit > 0 ? deposit : fullAmount);
+    const amount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      this.vietQrError.set('Không có số dư hợp lệ để tạo mã QR. Vui lòng kiểm tra lại trạng thái đơn.');
+      return;
+    }
     const code = detail.confirmationCode || detail.lookupToken;
-    const description = isFull ? `THANHTOAN ${code}` : `DATCOC ${code}`;
+    const description = this.getExpectedTransferDescription(detail);
     this.isVietQrLoading.set(true);
     this.publicBookingService.generateVietQr({
       amount,
@@ -3498,6 +3504,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (typeof this.publicBookingService.simulateSepayWebhook !== 'function') return;
 
     const amount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(amount) || amount <= 0) return;
     this.isSimulatingSepay.set(true);
 
     this.publicBookingService
@@ -3534,9 +3541,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const detail = this.booking();
     if (!detail || this.isVnpayRedirecting()) return;
 
+    const targetAmount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) return;
     this.isVnpayRedirecting.set(true);
     const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/booking/status/${detail.lookupToken}` : undefined;
-    const targetAmount = this.getSelectedTargetAmount(detail);
 
     this.publicBookingService.createVnpayPaymentUrl(
       detail.reservationId,

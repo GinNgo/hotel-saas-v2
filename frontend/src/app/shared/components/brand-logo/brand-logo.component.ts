@@ -198,7 +198,7 @@ export class BrandLogoComponent {
   get stayAccentClass(): string {
     return this.variant === 'light'
       ? 'text-[#F5D487]'
-      : 'text-[#9A6508] dark:text-[#F3CF7A]';
+      : 'text-amber-800 dark:text-[#F3CF7A]';
   }
 
   get textColorClass(): string {

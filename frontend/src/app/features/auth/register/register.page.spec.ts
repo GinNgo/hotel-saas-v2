@@ -339,6 +339,40 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
     }
   });
 
+  it.each(['0912 345 678', '+84 912 345 678', '84912345678', '912345678'])(
+    'passes the Vietnamese number %s to the registration dialog with exactly one calling code',
+    (phone) => {
+      const page = TestBed.createComponent(RegisterPage).componentInstance;
+      page.rawPhoneNumber = phone;
+      page.onRegPhoneBlur();
+      page.startPhoneRegistration();
+      expect(page.phoneError()).toBeNull();
+      expect(page.formattedPhoneForModal).toBe('+84912345678');
+      expect(page.showPhoneOtpModal()).toBe(true);
+    }
+  );
+
+  it.each(['0912x345678', '09+12345678', '123456789012345'])(
+    'does not auto-send registration SMS after a malformed or oversized number %s loses focus',
+    (phone) => {
+      const page = TestBed.createComponent(RegisterPage).componentInstance;
+      page.rawPhoneNumber = phone;
+      page.onRegPhoneBlur();
+      page.startPhoneRegistration();
+      expect(page.phoneError()).toBeTruthy();
+      expect(page.showPhoneOtpModal()).toBe(false);
+      expect(mockSendPhoneOtp).not.toHaveBeenCalled();
+    }
+  );
+
+  it('returns to the original booking and its query after phone registration', () => {
+    const page = TestBed.createComponent(RegisterPage).componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    page.returnUrl.set('/booking/hold?guests=2&rooms=1');
+    page.onPhoneRegistered({ success: true, phoneNumber: '+84912345678' });
+    expect(navigate).toHaveBeenCalledWith('/booking/hold?guests=2&rooms=1');
+  });
+
   it('hands off mode="register", unified country codes (including MY +60), autoSendOnOpen=true, grouped local phone, and prefilled fullName into PhoneOtpModal (F3, F10, F11, F21)', async () => {
     const fixture = TestBed.createComponent(RegisterPage);
     const cmp = fixture.componentInstance;

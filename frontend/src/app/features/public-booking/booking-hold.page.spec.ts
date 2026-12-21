@@ -1940,6 +1940,11 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       fixture.detectChanges();
       expect(component.paymentScope()).toBe('full');
 
+      const summary = el.querySelector('[data-testid="pre-hold-deposit-policy-box"]');
+      expect(summary?.textContent).toContain('Thanh toán trước toàn bộ (100%)');
+      expect(summary?.textContent).toMatch(/1[.,]500[.,]000/);
+      expect(summary?.textContent).not.toContain('30% cọc');
+      expect(el.querySelector('[data-testid="sepay-vietqr-method-card"]')?.textContent).toContain('Thanh toán toàn bộ');
       component.confirmBooking();
       expect(mockBookingService.createHold).toHaveBeenCalledTimes(1);
       expect(mockBookingService.createHold).toHaveBeenCalledWith(

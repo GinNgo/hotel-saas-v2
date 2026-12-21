@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PlatformMonitoringPage } from './platform-monitoring.page';
 import {
   PlatformMonitoringHealthDto,
@@ -389,5 +389,71 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(el.querySelector('[data-testid="mon-load-error-alert"]')?.textContent).toContain(
       'Không thể tải dữ liệu từ Trung tâm Giám sát 4 Tầng'
     );
+  });
+
+  it('removes stale payment actions and service status on a partial refresh failure', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    mockService.getHealth.mockReturnValueOnce(throwError(() => new Error('down')));
+    mockService.getOverview.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.refreshAll();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="mon-load-error-alert"]')?.textContent).toContain('tình trạng dịch vụ');
+    expect(el.querySelector('[data-testid="mon-health-card-postgres"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-payments-table"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-unavailable"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('0 giao dịch chờ duyệt');
+
+    component.refreshAll();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-load-error-alert"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-payments-table"]')).not.toBeNull();
+      for (const table of el.querySelectorAll('div.overflow-x-auto > table')) {
+        expect(table.parentElement?.tabIndex).toBe(0);
+        expect(table.parentElement?.getAttribute('aria-label')).toBeTruthy();
+      }
+  });
+
+  it('distinguishes failed searches, WebAPI-only traces and a genuine empty result', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    mockService.getTraces.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(component.selectedTrace()).toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).toBeNull();
+
+    const empty = { ...tracesDto, traces: [], totalTraces: 0 };
+    mockService.getTraces.mockReturnValueOnce(of({ ...empty, lokiAvailable: false, lokiError: 'private URL' }));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-trace-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-loki-fallback-notice"]')).not.toBeNull();
+    expect(el.textContent).toContain('Không có kết quả trong bộ đệm WebAPI');
+    expect(el.textContent).not.toContain('private URL');
+
+    mockService.getTraces.mockReturnValueOnce(of(empty));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-loki-fallback-notice"]')).toBeNull();
+    expect(el.textContent).toContain('Chưa ghi nhận chuỗi truy vết phù hợp');
+  });
+
+  it('prevents overlapping refreshes and removes stale detail while searching', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const response = new Subject<PlatformMonitoringTraceResultDto>();
+    mockService.getTraces.mockReturnValueOnce(response);
+    component.searchTraces();
+    component.refreshAll();
+    fixture.detectChanges();
+    expect(mockService.getHealth).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).toBeNull();
+    response.next(tracesDto);
+    response.complete();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Chưa có dữ liệu');
+    expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('false');
   });
 });

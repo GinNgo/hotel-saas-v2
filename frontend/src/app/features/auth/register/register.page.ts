@@ -538,7 +538,7 @@ export class RegisterPage implements OnInit {
 
   onRegPhoneBlur(): void {
     const trimmed = this.rawPhoneNumber.trim();
-    if (!trimmed || trimmed.startsWith('+')) return;
+    if (!trimmed || !/^[\d\s.()-]+$/.test(trimmed)) return;
     this.rawPhoneNumber = formatLocalPhoneForDisplay(trimmed, this.selectedDialCode);
   }
 
@@ -736,25 +736,26 @@ export class RegisterPage implements OnInit {
       return;
     }
 
-    const digits = raw.replace(/\D/g, '');
-    if (digits.length < 8 || digits.length > 15) {
+    const compact = raw.replace(/[\s.()-]/g, '');
+    const digits = compact.replace(/^\+/, '');
+    const includesCountryCode = compact.startsWith('+') ||
+      (this.selectedDialCode === '+84' && /^84\d{9}$/.test(compact));
+    const e164 = includesCountryCode ? `+${digits}` : `${this.selectedDialCode}${digits.replace(/^0/, '')}`;
+    if (!/^\+?\d{8,15}$/.test(compact) || !/^\+[1-9]\d{7,14}$/.test(e164)) {
       this.phoneError.set('Số điện thoại không hợp lệ (từ 8 đến 15 chữ số).');
       this.element.nativeElement.querySelector<HTMLInputElement>('#regPhoneNumber')?.focus();
       return;
     }
 
-    if (raw.startsWith('+')) {
-      const e164 = `+${digits}`;
+    if (includesCountryCode) {
       const matched = SORTED_PHONE_DIAL_CODES_BY_LENGTH.find((c) => e164.startsWith(c.dialCode));
       if (matched) {
         this.selectedDialCode = matched.dialCode;
       }
-      this.formattedPhoneForModal = e164;
     } else {
-      const stripped = digits.startsWith('0') ? digits.substring(1) : digits;
       this.rawPhoneNumber = formatLocalPhoneForDisplay(raw, this.selectedDialCode);
-      this.formattedPhoneForModal = `${this.selectedDialCode}${stripped}`;
     }
+    this.formattedPhoneForModal = e164;
 
     this.errorMessage.set(null);
     this.phoneError.set(null);

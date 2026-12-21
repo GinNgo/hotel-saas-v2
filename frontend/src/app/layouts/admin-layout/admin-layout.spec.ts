@@ -351,6 +351,11 @@ describe('Admin sidebar permission boundaries', () => {
       permissions: '["STAFF:1","ROOMS:1","HOUSEKEEPING:1","SUBSCRIPTIONS:1"]',
     }, []);
     const layout: HTMLElement = fixture.nativeElement;
+    const monitoring = layout.querySelector<HTMLAnchorElement>('[data-testid="sidebar-platform-monitoring-link"]');
+    expect(monitoring?.getAttribute('href')).toBe('/platform-monitoring');
+    expect(monitoring?.hasAttribute('aria-label')).toBe(false);
+    expect(monitoring?.textContent?.trim()).toBeTruthy();
+    expect(monitoring?.textContent).not.toContain('4-Tier');
 
     expect(layout.querySelector('[data-shell="governance"]')).not.toBeNull();
     expectMenuLinks(fixture, ['/plans', '/platform-users', '/audit-logs'], [

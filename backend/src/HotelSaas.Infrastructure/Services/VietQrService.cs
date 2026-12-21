@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Interfaces;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 
 namespace HotelSaas.Infrastructure.Services;
 
@@ -66,9 +67,15 @@ public sealed class VietQrService : IVietQrService
     private readonly bool _useSepayQrImage;
     private readonly decimal _overrideAmountVnd;
 
-    public VietQrService(IConfiguration? configuration = null)
+    public VietQrService(IConfiguration? configuration = null) : this(configuration, null) { }
+
+    public VietQrService(IConfiguration? configuration, IHostEnvironment? environment)
     {
         _useSepayQrImage = bool.TryParse(configuration?["Payment:Sepay:UseSepayQrImage"], out var useSepay) && useSepay;
+        // A copied staging setting must never lower a live QR or enable demo accounting.
+        if (environment == null || (!environment.IsStaging() && !environment.IsDevelopment()))
+            return;
+
         _overrideAmountVnd = decimal.TryParse(
             configuration?["Payment:Sepay:OverrideAmountVnd"],
             NumberStyles.Number,

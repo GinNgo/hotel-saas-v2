@@ -273,7 +273,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
     expect(comp.selectedPriceRangeKey()).toBe('custom');
     expect(mockLocationService.reverseGeocode).toHaveBeenCalledWith(10.7725, 106.698);
     expect(comp.activeGeoLabel()).toBe('Gần Chợ Bến Thành, TP. Hồ Chí Minh (250m)');
-    expect(comp.pageTitle()).toContain('Chỗ nghỉ gần Gần Chợ Bến Thành');
+    expect(comp.pageTitle()).toContain('Chỗ nghỉ gần Chợ Bến Thành');
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="active-gps-banner"]')).not.toBeNull();
