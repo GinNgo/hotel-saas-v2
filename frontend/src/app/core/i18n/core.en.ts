@@ -115,11 +115,11 @@ export const CORE_EN = {
   'nav.reviews': 'Guest Reviews',
   'nav.reports': 'Reports & Analytics',
   'nav.groupAdminSecurity': 'Administration & Security',
-  'nav.staff': 'Staff & Permissions',
+  'nav.staff': 'Staff & permissions',
   'nav.roles': 'Roles & Permissions',
   'nav.subscriptions': 'SaaS Subscription',
   'nav.supportGrants': 'Support Access Grants',
-  'nav.auditLogs': 'Audit Logs',
+  'nav.auditLogs': 'Activity log',
   'nav.groupPlatformAdmin': 'Platform Administration',
   'nav.platformDashboard': 'Platform Overview',
   'nav.platformTenants': 'Partners & Branches',
@@ -127,7 +127,7 @@ export const CORE_EN = {
   'nav.adminPlans': 'Tenant Plan Configuration',
   'nav.adminContracts': 'Partner Contracts',
   'nav.adminBanners': 'Platform Banners',
-  'nav.platformAuditLogs': 'Platform Audit Logs',
+  'nav.platformAuditLogs': 'Platform activity log',
   'nav.opsReadiness': 'Ops Readiness & Monitoring',
   'nav.platformMonitoring': '4-Tier Monitoring',
   'nav.grafanaShortcut': 'Grafana Monitoring & Logs',
@@ -335,7 +335,7 @@ export const CORE_EN = {
   'platformTenants.onlyPendingPublish': 'Only show tenants with branches pending publication',
 
   // Audit logs
-  'auditLogs.title': 'Audit Logs',
+  'auditLogs.title': 'Activity log',
   'auditLogs.subtitle': 'Track sensitive operations, data mutations, and security events',
   'auditLogs.searchPlaceholder': 'Search by actor, record ID, or action...',
   'auditLogs.filterAction': 'Action',
@@ -354,8 +354,8 @@ export const CORE_EN = {
   'auditLogs.exportCsv': 'Export CSV',
   'auditLogs.exportingCsv': 'Exporting CSV...',
   'auditLogs.openGrafanaLogs': 'Open Grafana Logs',
-  'auditLogs.emptyTitle': 'No matching audit log entries recorded',
-  'auditLogs.retentionNotice': 'Audit logs are stored immutably for security compliance.',
+  'auditLogs.emptyTitle': 'No matching activity found',
+  'auditLogs.retentionNotice': 'Activity records are preserved unchanged for security reviews.',
 
   // Ops readiness & observability
   'opsReadiness.title': 'Ops Readiness & Monitoring',

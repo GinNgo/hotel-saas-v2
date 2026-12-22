@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { SystemBannerDto, SystemBannerService } from '../../../core/services/system-banner.service';
 
 @Component({
@@ -10,7 +11,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (displayedBanners().length > 0) {
-      <section aria-label="Thông báo hệ thống" class="space-y-2 mb-4">
+      <section [attr.aria-label]="i18n.pick('Thông báo hệ thống', 'System announcements')" class="space-y-2 mb-4">
         @for (banner of displayedBanners(); track banner.id) {
           @if (audience === 'guest') {
             <div
@@ -40,7 +41,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--brand-primary-50)] text-[var(--brand-primary)]">
-                      Thông báo LuxeStay
+                      {{ i18n.pick('Thông báo LuxeStay', 'LuxeStay announcement') }}
                     </span>
                   </div>
                   <p class="text-sm font-bold text-[var(--text-primary)] mt-0.5 truncate">{{ banner.title }}</p>
@@ -54,7 +55,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                       [routerLink]="banner.targetUrl"
                       class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors"
                     >
-                      <span>Xem chi tiết</span>
+                      <span>{{ i18n.pick('Xem chi tiết', 'View details') }}</span>
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M5 12h14"/>
                         <path d="m12 5 7 7-7 7"/>
@@ -67,7 +68,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                       rel="noopener noreferrer"
                       class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors"
                     >
-                      <span>Mở liên kết</span>
+                      <span>{{ i18n.pick('Mở liên kết', 'Open link') }}</span>
                       <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M15 3h6v6"/>
                         <path d="M10 14 21 3"/>
@@ -80,7 +81,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                 <button
                   type="button"
                   (click)="dismiss(banner)"
-                  [attr.aria-label]="'Đóng thông báo ' + banner.title"
+                  [attr.aria-label]="i18n.pick('Đóng thông báo ', 'Dismiss announcement ') + banner.title"
                   class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                 >
                   <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -115,11 +116,11 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
                     <span class="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-amber-400 text-slate-950">
-                      Thông báo nền tảng
+                      {{ i18n.pick('Thông báo nền tảng', 'Platform announcement') }}
                     </span>
                     @if (banner.targetPlanCode) {
                       <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-white/15 text-slate-100 border border-white/20">
-                        Gói {{ banner.targetPlanCode }}
+                        {{ i18n.pick('Gói', 'Plan') }} {{ banner.targetPlanCode }}
                       </span>
                     }
                   </div>
@@ -134,7 +135,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                       [routerLink]="banner.targetUrl"
                       class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors"
                     >
-                      <span>Xem chi tiết</span>
+                      <span>{{ i18n.pick('Xem chi tiết', 'View details') }}</span>
                       <i class="pi pi-arrow-right text-xs"></i>
                     </a>
                   } @else if (isSafeExternalUrl(banner.targetUrl)) {
@@ -144,7 +145,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                       rel="noopener noreferrer"
                       class="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors"
                     >
-                      <span>Mở liên kết</span>
+                      <span>{{ i18n.pick('Mở liên kết', 'Open link') }}</span>
                       <i class="pi pi-external-link text-xs"></i>
                     </a>
                   }
@@ -153,7 +154,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
                 <button
                   type="button"
                   (click)="dismiss(banner)"
-                  [attr.aria-label]="'Đóng thông báo ' + banner.title"
+                  [attr.aria-label]="i18n.pick('Đóng thông báo ', 'Dismiss announcement ') + banner.title"
                   class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
                 >
                   <i class="pi pi-times text-xs"></i>
@@ -167,6 +168,7 @@ import { SystemBannerDto, SystemBannerService } from '../../../core/services/sys
   `
 })
 export class SystemBannerBarComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   readonly bannerService = inject(SystemBannerService);
   private readonly audienceSignal = signal<'guest' | 'admin'>('admin');
 

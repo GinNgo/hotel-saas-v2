@@ -5,6 +5,7 @@ import { ActivatedRoute, convertToParamMap, ParamMap, Params, Router } from '@an
 import { SafeResourceUrl, Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, of } from 'rxjs';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { PublicPropertyDto, PublicQuoteDto, PublicRoomTypeAvailabilityDto, RentalType, PropertyReviewsSummaryDto, GuestReviewDto } from '../../core/models/public-booking.model';
@@ -31,6 +32,74 @@ import {
   translateLandmarkCategory,
 } from './public-booking-display.util';
 
+const PROPERTY_ERRORS_EN: Readonly<Record<string, string>> = {
+  'Không có cơ sở được chọn.': 'No property selected.',
+  'Không tải được cơ sở. Vui lòng kiểm tra đường dẫn hoặc thử lại.': 'Unable to load the property. Check the link or try again.',
+  'Cơ sở không hỗ trợ hình thức thuê đã chọn. Vui lòng chọn hình thức khác.': 'This property does not offer the selected stay type. Choose another option.',
+  'Không kiểm tra được tình trạng phòng. Vui lòng thử lại.': 'Unable to check availability. Please try again.',
+  'Cơ sở không hỗ trợ hình thức thuê đã chọn.': 'This property does not offer the selected stay type.',
+  'Không lấy được báo giá. Vui lòng chọn lại phòng để thử lại.': 'Unable to get a quote. Please select the room again.',
+  'Lựa chọn phòng không còn hợp lệ. Vui lòng kiểm tra phòng trống lại.': 'Your room selection is no longer valid. Please check availability again.',
+  'Báo giá đã hết hiệu lực. Vui lòng chọn lại phòng.': 'The quote has expired. Please select the room again.',
+  'Hiện mỗi lượt đặt hỗ trợ một phòng.': 'You can book one room at a time.',
+  'Hình thức thuê không hợp lệ.': 'Invalid stay type.',
+  'Ngày lưu trú không hợp lệ.': 'Invalid stay dates.',
+  'Giờ nhận phòng không hợp lệ.': 'Invalid check-in time.',
+  'Số khách phải từ 1 đến 20.': 'Choose between 1 and 20 guests.',
+  'Số giờ thuê không hợp lệ.': 'Invalid stay duration.',
+  'Ngày trả phòng phải sau ngày nhận phòng.': 'Check-out must be after check-in.',
+  'Ngày nhận phòng không được ở quá khứ.': 'Check-in cannot be in the past.',
+  'Cơ sở không hỗ trợ hình thức thuê này.': 'This property does not offer this stay type.',
+  'Cơ sở chưa công bố giờ nhận/trả phòng.': 'Check-in and check-out times are not yet available.',
+  'Khoảng thời gian lưu trú không hợp lệ hoặc đã qua.': 'The stay period is invalid or has already passed.',
+};
+
+const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
+  'Khách sạn & Lưu trú': 'Accommodation',
+  'Khách sạn': 'Hotel',
+  'Biệt thự': 'Villa',
+  'Resort nghỉ dưỡng': 'Resort',
+  'Căn hộ dịch vụ': 'Serviced apartment',
+  'Khách sạn Boutique': 'Boutique hotel',
+  'Nhà khách (B&B)': 'Guesthouse (B&B)',
+  'Nhà nghỉ': 'Motel',
+  'Điểm tham quan': 'Attraction',
+  'Chợ đêm & Ẩm thực': 'Night markets and dining',
+  'Bãi biển & Đảo': 'Beaches and islands',
+  'Di sản & Phố cổ': 'Heritage and old towns',
+  'Trung tâm thành phố': 'City center',
+  'Sân bay & Nhà ga': 'Airports and stations',
+  'Công viên giải trí': 'Theme parks',
+  'Núi & Cao nguyên': 'Mountains and highlands',
+  'Sinh thái & Thiên nhiên': 'Nature and ecotourism',
+  'Tâm linh & Chùa tháp': 'Temples and religious sites',
+  'Mua sắm': 'Shopping',
+  'Bảo tàng': 'Museums',
+  'Hồ & Cảnh quan': 'Lakes and scenic spots',
+  'Sông nước': 'Rivers and waterways',
+  'Điều hòa': 'Air conditioning',
+  'Máy lạnh': 'Air conditioning',
+  'Wi-Fi miễn phí': 'Free Wi-Fi',
+  'Wifi miễn phí': 'Free Wi-Fi',
+  'Hồ bơi': 'Pool',
+  'Bữa sáng': 'Breakfast',
+  'Bao gồm bữa sáng': 'Breakfast included',
+  'Bồn tắm': 'Bathtub',
+  'Giường đôi': 'Double bed',
+  'Giường đơn': 'Single bed',
+  '1 giường đôi': '1 double bed',
+  '2 giường đơn': '2 single beds',
+  'Ban công': 'Balcony',
+  'Tủ lạnh': 'Refrigerator',
+  'Máy sấy tóc': 'Hair dryer',
+  'Bàn làm việc': 'Desk',
+  'Phòng tắm riêng': 'Private bathroom',
+  'Két an toàn': 'Safe',
+  'Hướng biển': 'Sea view',
+  'Hướng thành phố': 'City view',
+  'Bãi đỗ xe': 'Parking',
+};
+
 @Component({
   selector: 'app-property-detail',
   standalone: true,
@@ -49,10 +118,10 @@ import {
         <div role="alert" class="bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] p-4 rounded-2xl flex items-center justify-between gap-3">
           <div class="flex items-center gap-2.5">
             <i class="pi pi-exclamation-triangle text-[var(--status-danger-fg)]" aria-hidden="true"></i>
-            <span class="text-xs sm:text-sm font-medium">{{ error() }}</span>
+            <span class="text-xs sm:text-sm font-medium">{{ displayError() }}</span>
           </div>
           <button type="button" (click)="refresh()" class="min-h-11 px-4 py-1.5 rounded-xl bg-[var(--status-danger-fg)] text-[var(--surface-card)] text-xs font-bold hover:opacity-90 transition-opacity cursor-pointer shrink-0">
-            Thử lại
+            {{ i18n.pick('Thử lại', 'Try again') }}
           </button>
         </div>
       }
@@ -61,10 +130,10 @@ import {
         <div
           role="status"
           data-testid="property-detail-skeleton"
-          aria-label="Đang tải hồ sơ chỗ nghỉ"
+          [attr.aria-label]="i18n.pick('Đang tải hồ sơ chỗ nghỉ', 'Loading property details')"
           class="space-y-6 sm:space-y-8 animate-pulse"
         >
-          <span class="sr-only">Đang tải hồ sơ chỗ nghỉ &amp; biểu giá…</span>
+          <span class="sr-only">{{ i18n.pick('Đang tải hồ sơ chỗ nghỉ & biểu giá…', 'Loading property details and rates…') }}</span>
           <div class="space-y-3">
             <div class="flex items-center gap-2">
               <div class="h-5 w-24 rounded-full bg-[var(--surface-subtle)]"></div>
@@ -143,7 +212,7 @@ import {
             @if (hotel.starRating && hotel.starRating >= 3) {
               <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
                 <i class="pi pi-star-fill text-xs text-amber-500" aria-hidden="true"></i>
-                <span>{{ hotel.starRating }} sao</span>
+                <span>{{ hotel.starRating }} {{ i18n.pick('sao', hotel.starRating === 1 ? 'star' : 'stars') }}</span>
               </span>
             }
           </div>
@@ -167,7 +236,7 @@ import {
               target="_blank"
               rel="noopener noreferrer"
               class="min-h-11 flex items-center gap-1.5 text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors group cursor-pointer"
-              title="Xem vị trí & chỉ đường trên Google Maps"
+              [title]="i18n.pick('Xem vị trí & chỉ đường trên Google Maps', 'View location and directions on Google Maps')"
             >
               <i class="pi pi-map-marker text-[var(--brand-primary)]" aria-hidden="true"></i>
               <span
@@ -183,17 +252,17 @@ import {
               <p class="flex items-center gap-1 text-[var(--text-primary)] font-semibold tabular-nums">
                 <i class="pi pi-star-fill text-amber-500 text-xs" aria-hidden="true"></i>
                 <span>{{ hotel.ratingAverage | number:'1.1-1' }}</span>
-                <span class="text-[var(--text-muted)] font-normal">({{ hotel.reviewCount }} đánh giá xác thực)</span>
+                <span class="text-[var(--text-muted)] font-normal">({{ hotel.reviewCount }} {{ i18n.pick('đánh giá xác thực', hotel.reviewCount === 1 ? 'verified review' : 'verified reviews') }})</span>
               </p>
             } @else {
               <span class="text-[var(--border-strong)] hidden sm:inline">&bull;</span>
-              <p class="text-xs text-[var(--text-muted)]">Chưa có đánh giá</p>
+              <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}</p>
             }
           </div>
         </header>
 
         <!-- 3. HONEST EDITORIAL GALLERY MOSAIC (NO STOCK PLACEHOLDERS) -->
-        <section aria-label="Bộ sưu tập ảnh chỗ nghỉ" class="rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+        <section [attr.aria-label]="i18n.pick('Bộ sưu tập ảnh chỗ nghỉ', 'Property photos')" class="rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
           @if (propertyGalleryUrls(hotel); as galleryUrls) {
             @if (galleryUrls.length > 0) {
               <div
@@ -211,7 +280,7 @@ import {
                     type="button"
                     data-testid="hero-photo-container"
                     (click)="openGallery(0)"
-                    aria-label="Phóng to ảnh cơ sở"
+                    [attr.aria-label]="i18n.pick('Phóng to ảnh cơ sở', 'Enlarge property photo')"
                     class="relative md:col-span-8 h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
                   >
                     <img
@@ -240,7 +309,7 @@ import {
                     [class]="galleryUrls.length === 2
                       ? 'relative h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'
                       : 'relative md:col-span-2 md:row-span-2 h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'"
-                    aria-label="Xem ảnh chính cơ sở"
+                    [attr.aria-label]="i18n.pick('Xem ảnh chính cơ sở', 'View main property photo')"
                   >
                     <img
                       [src]="galleryUrls[0]"
@@ -259,7 +328,7 @@ import {
                       data-testid="mobile-gallery-count-pill"
                       class="sm:hidden absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-xs font-semibold border border-white/20 tabular-nums"
                     >
-                      1 / {{ galleryUrls.length }} ảnh
+                      1 / {{ galleryUrls.length }} {{ i18n.pick('ảnh', galleryUrls.length === 1 ? 'photo' : 'photos') }}
                     </span>
                     <div class="absolute bottom-3 left-3 right-3 flex items-center justify-end gap-2 text-white">
                       <span
@@ -267,7 +336,7 @@ import {
                         class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-black/60 px-3 py-1.5 rounded-lg tabular-nums"
                       >
                         <i class="pi pi-images text-xs" aria-hidden="true"></i>
-                        <span>Xem tất cả {{ galleryUrls.length }} ảnh</span>
+                        <span>{{ i18n.pick('Xem tất cả', 'View all') }} {{ galleryUrls.length }} {{ i18n.pick('ảnh', galleryUrls.length === 1 ? 'photo' : 'photos') }}</span>
                       </span>
                     </div>
                   </button>
@@ -280,12 +349,12 @@ import {
                   >
                     <div class="space-y-2 min-w-0">
                       <div class="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-                        Điểm nổi bật tại cơ sở
+                        {{ i18n.pick('Điểm nổi bật tại cơ sở', 'Property highlights') }}
                       </div>
                       <ul class="space-y-1.5 text-xs text-[var(--text-secondary)]">
                         <li class="flex items-start gap-2">
                           <i class="pi pi-clock text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
-                          <span class="tabular-nums text-pretty">Nhận phòng từ {{ formatTimeHm(hotel.checkInTime, '14:00') }} &middot; Trả phòng trước {{ formatTimeHm(hotel.checkOutTime, '12:00') }}</span>
+                          <span class="tabular-nums text-pretty">{{ i18n.pick('Nhận phòng từ', 'Check-in from') }} {{ formatTimeHm(hotel.checkInTime, '14:00') }} &middot; {{ i18n.pick('Trả phòng trước', 'Check-out by') }} {{ formatTimeHm(hotel.checkOutTime, '12:00') }}</span>
                         </li>
                         <li class="flex items-start gap-2">
                           <i class="pi pi-calendar text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
@@ -309,7 +378,7 @@ import {
                       (click)="scrollToRoomsSection()"
                       class="min-h-11 w-full px-4 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                     >
-                      <span>Xem hạng phòng &amp; biểu giá</span>
+                      <span>{{ i18n.pick('Xem hạng phòng & biểu giá', 'View room types and rates') }}</span>
                       <i class="pi pi-arrow-down text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                     </button>
                   </div>
@@ -324,11 +393,11 @@ import {
                       : (galleryUrls.length === 4 && auxIdx === 0
                         ? 'relative hidden md:block md:col-span-2 h-[126px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'
                         : 'relative hidden md:block h-[126px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]')"
-                    [attr.aria-label]="'Xem ảnh ' + (auxIdx + 2)"
+                    [attr.aria-label]="i18n.pick('Xem ảnh ', 'View photo ') + (auxIdx + 2)"
                   >
                     <img
                       [src]="auxUrl"
-                      [alt]="hotel.name + ' - Ảnh ' + (auxIdx + 2)"
+                      [alt]="hotel.name + i18n.pick(' - Ảnh ', ' - Photo ') + (auxIdx + 2)"
                       (error)="onImageError(auxUrl)"
                       width="400"
                       height="126"
@@ -338,7 +407,7 @@ import {
                     @if (auxIdx === galleryUrls.slice(1, 5).length - 1 && galleryUrls.length > 2) {
                       <div class="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-2 text-center group-hover:bg-black/80 transition-colors">
                         <i class="pi pi-images text-xl mb-1 text-amber-300" aria-hidden="true"></i>
-                        <span class="text-xs font-bold uppercase tracking-wider">Xem tất cả {{ galleryUrls.length }} ảnh</span>
+                        <span class="text-xs font-bold uppercase tracking-wider">{{ i18n.pick('Xem tất cả', 'View all') }} {{ galleryUrls.length }} {{ i18n.pick('ảnh', galleryUrls.length === 1 ? 'photo' : 'photos') }}</span>
                       </div>
                     }
                   </button>
@@ -357,8 +426,8 @@ import {
                   {{ getHotelMonogram(hotel) }}
                 </span>
                 <div class="space-y-0.5">
-                  <p class="text-sm font-semibold text-[var(--text-primary)]">Cơ sở chưa tải lên hình ảnh thực tế</p>
-                  <p class="text-xs text-[var(--text-muted)]">Thông tin hạng phòng, lịch trống và báo giá bên dưới được đồng bộ trực tiếp từ hệ thống.</p>
+                  <p class="text-sm font-semibold text-[var(--text-primary)]">{{ i18n.pick('Cơ sở chưa tải lên hình ảnh thực tế', 'This property has not uploaded photos yet') }}</p>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Thông tin hạng phòng, lịch trống và báo giá bên dưới được đồng bộ trực tiếp từ hệ thống.', 'Room types, availability and rates below are updated in real time.') }}</p>
                 </div>
               </div>
             }
@@ -373,7 +442,7 @@ import {
             @if (!isStayEditorOpen()) {
               <section
                 data-testid="stay-summary-bar"
-                aria-label="Tóm tắt lịch lưu trú"
+                [attr.aria-label]="i18n.pick('Tóm tắt lịch lưu trú', 'Stay summary')"
                 class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] px-3.5 py-2.5 sm:px-4 sm:py-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5"
               >
                 <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs sm:text-sm text-[var(--text-primary)] min-w-0">
@@ -395,7 +464,7 @@ import {
                   class="min-h-11 px-4 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                 >
                   <i class="pi pi-sliders-h text-xs" aria-hidden="true"></i>
-                  <span>Đổi lịch &amp; khách</span>
+                  <span>{{ i18n.pick('Đổi lịch & khách', 'Change dates and guests') }}</span>
                 </button>
               </section>
             } @else {
@@ -410,14 +479,14 @@ import {
                       <i class="pi pi-calendar-clock" aria-hidden="true"></i>
                     </div>
                     <div class="min-w-0">
-                      <h2 id="stay-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] text-balance">Chọn Lịch &amp; Kiểm Tra Phòng Trống</h2>
-                      <p class="text-xs text-[var(--text-muted)] text-pretty">Kiểm tra phòng trống và báo giá trực tiếp từ cơ&nbsp;sở</p>
+                      <h2 id="stay-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] text-balance">{{ i18n.pick('Chọn Lịch & Kiểm Tra Phòng Trống', 'Choose dates and check availability') }}</h2>
+                      <p class="text-xs text-[var(--text-muted)] text-pretty">{{ i18n.pick('Kiểm tra phòng trống và báo giá trực tiếp từ cơ sở', 'Check live availability and rates from the property') }}</p>
                     </div>
                   </div>
 
                   <div class="hidden sm:flex items-center gap-1.5 text-xs text-[var(--text-secondary)] shrink-0">
                     <i class="pi pi-check-circle text-[var(--brand-primary)]" aria-hidden="true"></i>
-                    <span>Khóa phòng tự động</span>
+                    <span>{{ i18n.pick('Khóa phòng tự động', 'Automatic room hold') }}</span>
                   </div>
                 </div>
 
@@ -425,12 +494,12 @@ import {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <span class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                      Hình thức thuê
+                      {{ i18n.pick('Hình thức thuê', 'Stay type') }}
                     </span>
                     <div
                       data-testid="stay-mode-tabs"
                       role="group"
-                      aria-label="Hình thức thuê"
+                      [attr.aria-label]="i18n.pick('Hình thức thuê', 'Stay type')"
                       class="flex flex-wrap gap-2"
                     >
                       @for (mode of supportedModes(); track mode) {
@@ -447,12 +516,12 @@ import {
                           [class.border-[var(--border-strong)]]="stay().rentalType !== mode"
                         >
                           <span class="block">
-                            {{ mode === 'Daily' ? 'Theo ngày' : mode === 'Hourly' ? 'Theo giờ' : 'Qua đêm' }}
+                            {{ modeLabel(mode) }}
                           </span>
                           <span
                             class="block text-xs font-medium opacity-90 tabular-nums"
                           >
-                            {{ mode === 'Daily' ? 'Nhận ' + formatTimeHm(hotel.checkInTime, '14:00') + ' - Trả ' + formatTimeHm(hotel.checkOutTime, '12:00') : mode === 'Hourly' ? 'Linh hoạt theo giờ' : formatTimeHm(hotel.overnightCheckInTime, '21:00') + ' - ' + formatTimeHm(hotel.overnightCheckOutTime, '10:00') }}
+                            {{ mode === 'Daily' ? i18n.pick('Nhận ', 'Check-in ') + formatTimeHm(hotel.checkInTime, '14:00') + i18n.pick(' - Trả ', ' - Check-out ') + formatTimeHm(hotel.checkOutTime, '12:00') : mode === 'Hourly' ? i18n.pick('Linh hoạt theo giờ', 'Flexible hourly stay') : formatTimeHm(hotel.overnightCheckInTime, '21:00') + ' - ' + formatTimeHm(hotel.overnightCheckOutTime, '10:00') }}
                           </span>
                         </button>
                       }
@@ -461,38 +530,38 @@ import {
 
                   <div>
                     <label for="stay-guests" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5">
-                      Số khách (một phòng)
+                      {{ i18n.pick('Số khách (một phòng)', 'Guests (one room)') }}
                     </label>
                     <div
                       class="flex items-center border border-[var(--border-strong)] rounded-xl px-0.5 min-h-11 bg-[var(--surface-canvas)] hover:border-[var(--brand-primary)] transition-colors"
                       role="group"
-                      aria-label="Số khách (một phòng)"
+                      [attr.aria-label]="i18n.pick('Số khách (một phòng)', 'Guests (one room)')"
                     >
                       <button
                         type="button"
                         data-testid="stay-guests-decrease"
                         (click)="adjustGuests(-1)"
                         [disabled]="stay().guests <= 1"
-                        aria-label="Giảm số khách"
+                        [attr.aria-label]="i18n.pick('Giảm số khách', 'Decrease guest count')"
                         class="min-w-11 min-h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         -
                       </button>
                       <output
                         id="stay-guests"
-                        aria-label="Số khách (một phòng)"
+                        [attr.aria-label]="i18n.pick('Số khách (một phòng)', 'Guests (one room)')"
                         aria-live="polite"
                         aria-atomic="true"
                         class="flex-1 text-center text-xs sm:text-sm font-semibold text-[var(--text-primary)] whitespace-nowrap px-2 tabular-nums"
                       >
-                        {{ stay().guests }} khách
+                        {{ stayGuestsSummary() }}
                       </output>
                       <button
                         type="button"
                         data-testid="stay-guests-increase"
                         (click)="adjustGuests(1)"
                         [disabled]="stay().guests >= 20"
-                        aria-label="Tăng số khách"
+                        [attr.aria-label]="i18n.pick('Tăng số khách', 'Increase guest count')"
                         class="min-w-11 min-h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         +
@@ -523,7 +592,7 @@ import {
                 <!-- Note -->
                 <div class="p-3 rounded-xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] flex items-center gap-2">
                   <i class="pi pi-clock text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span class="tabular-nums">Giờ Việt Nam &bull; nhận {{ formatTimeHm(hotel.checkInTime, '14:00') }} / trả {{ formatTimeHm(hotel.checkOutTime, '12:00') }} theo cấu hình cơ sở. Tồn phòng được kiểm tra trực tiếp.</span>
+                  <span class="tabular-nums">{{ i18n.pick('Giờ Việt Nam', 'Vietnam time') }} &bull; {{ i18n.pick('nhận', 'check-in') }} {{ formatTimeHm(hotel.checkInTime, '14:00') }} / {{ i18n.pick('trả', 'check-out') }} {{ formatTimeHm(hotel.checkOutTime, '12:00') }} {{ i18n.pick('theo cấu hình cơ sở. Tồn phòng được kiểm tra trực tiếp.', 'as set by the property. Availability is checked live.') }}</span>
                 </div>
 
                 <!-- Editor actions -->
@@ -536,10 +605,10 @@ import {
                   >
                     @if (availabilityLoading()) {
                       <i class="pi pi-spin pi-spinner text-sm" aria-hidden="true"></i>
-                      <span>Đang cập nhật giá…</span>
+                      <span>{{ i18n.pick('Đang cập nhật giá…', 'Updating rates…') }}</span>
                     } @else {
                       <i class="pi pi-search text-sm" aria-hidden="true"></i>
-                      <span>Cập nhật giá</span>
+                      <span>{{ i18n.pick('Cập nhật giá', 'Update rates') }}</span>
                     }
                   </button>
 
@@ -551,7 +620,7 @@ import {
                     class="w-full sm:w-auto min-h-11 px-4 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
-                    <span>Thu gọn</span>
+                    <span>{{ i18n.pick('Thu gọn', 'Collapse') }}</span>
                   </button>
                 </div>
               </section>
@@ -561,11 +630,11 @@ import {
             <section aria-labelledby="rooms-title" class="space-y-3">
               <div class="flex items-center justify-between gap-2 flex-wrap">
                 <h2 id="rooms-title" class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-                  Hạng Phòng Sẵn Sàng Đón Khách
+                  {{ i18n.pick('Hạng Phòng Sẵn Sàng Đón Khách', 'Available rooms') }}
                 </h2>
                 @if (rooms().length > 0) {
                   <span class="text-xs font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border-subtle)] tabular-nums">
-                    {{ rooms().length }} hạng phòng trống
+                    {{ rooms().length }} {{ i18n.pick('hạng phòng trống', rooms().length === 1 ? 'room type available' : 'room types available') }}
                   </span>
                 }
               </div>
@@ -579,15 +648,15 @@ import {
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--status-success-bg)] text-[var(--status-success-fg)] font-semibold">
                       <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                      <span>Giữ phòng tạm thời 15 phút</span>
+                      <span>{{ i18n.pick('Giữ phòng tạm thời 15 phút', '15-minute room hold') }}</span>
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--surface-card)] text-[var(--text-primary)] font-semibold">
                       <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                      <span>Miễn phí hủy trước {{ freeCancellationHours() }} giờ</span>
+                      <span>{{ i18n.pick('Miễn phí hủy trước', 'Free cancellation up to') }} {{ freeCancellationHours() }} {{ i18n.pick('giờ', freeCancellationHours() === 1 ? 'hour before check-in' : 'hours before check-in') }}</span>
                     </span>
                   </div>
                   <p class="text-xs text-[var(--text-secondary)]">
-                    Phí hủy muộn {{ lateCancellationFeePercent() }}% &bull; Hủy lượt giữ phòng chưa thanh toán 0đ &bull; Xem trước phí hủy theo chính sách cơ sở
+                    {{ i18n.pick('Phí hủy muộn', 'Late cancellation fee') }} {{ lateCancellationFeePercent() }}% &bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán 0đ', 'Free cancellation of unpaid holds') }} &bull; {{ i18n.pick('Xem trước phí hủy theo chính sách cơ sở', 'Preview cancellation fees under the property’s policy') }}
                   </p>
                 </div>
               }
@@ -599,12 +668,12 @@ import {
                   class="bg-[var(--surface-subtle)] rounded-2xl px-4 py-3 border border-[var(--border-subtle)] flex items-center gap-2.5 text-xs font-medium text-[var(--text-secondary)]"
                 >
                   <i class="pi pi-spin pi-spinner text-sm text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Đang cập nhật phòng trống và báo giá theo lịch mới…</span>
+                  <span>{{ i18n.pick('Đang cập nhật phòng trống và báo giá theo lịch mới…', 'Updating availability and rates for your new dates…') }}</span>
                 </div>
               } @else if (availabilityLoading()) {
                 <div role="status" class="bg-[var(--surface-card)] rounded-3xl p-10 border border-[var(--border-subtle)] text-center flex flex-col items-center gap-2 shadow-sm">
                   <i class="pi pi-spin pi-spinner text-2xl text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <p class="text-xs font-medium text-[var(--text-muted)]">Đang đối soát tình trạng phòng từ cơ sở…</p>
+                  <p class="text-xs font-medium text-[var(--text-muted)]">{{ i18n.pick('Đang đối soát tình trạng phòng từ cơ sở…', 'Checking availability with the property…') }}</p>
                 </div>
               } @else if (stayDirtySinceCheck() && !isRecheckScheduled() && !availabilityLoading()) {
                 <div
@@ -612,9 +681,9 @@ import {
                   class="bg-[var(--status-warning-bg)] p-6 sm:p-8 rounded-3xl border border-[var(--status-warning-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xs"
                 >
                   <div class="space-y-1">
-                    <p class="text-sm font-bold text-[var(--status-warning-fg)]">Lịch lưu trú hoặc số khách đã thay đổi</p>
+                    <p class="text-sm font-bold text-[var(--status-warning-fg)]">{{ i18n.pick('Lịch lưu trú hoặc số khách đã thay đổi', 'Your dates or guest count have changed') }}</p>
                     <p class="text-xs text-[var(--status-warning-fg)]">
-                      Bấm kiểm tra lại để cập nhật danh sách phòng trống và tính lại báo giá cho lịch mới.
+                      {{ i18n.pick('Bấm kiểm tra lại để cập nhật danh sách phòng trống và tính lại báo giá cho lịch mới.', 'Check availability again to see available rooms and rates for your new dates.') }}
                     </p>
                   </div>
                   <button
@@ -623,15 +692,15 @@ import {
                     class="min-h-11 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-2 shrink-0 cursor-pointer shadow-xs"
                   >
                     <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
-                    <span>Kiểm tra lại phòng trống</span>
+                    <span>{{ i18n.pick('Kiểm tra lại phòng trống', 'Check availability again') }}</span>
                   </button>
                 </div>
               } @else if (availabilityChecked() && rooms().length === 0) {
                 <div class="bg-[var(--surface-card)] p-10 rounded-3xl border border-[var(--border-subtle)] text-center space-y-2 shadow-sm">
                   <i class="pi pi-calendar-times text-4xl text-[var(--text-muted)]" aria-hidden="true"></i>
-                  <p class="text-sm font-bold text-[var(--text-primary)]">Không có phòng phù hợp lịch và số khách đã chọn.</p>
+                  <p class="text-sm font-bold text-[var(--text-primary)]">{{ i18n.pick('Không có phòng phù hợp lịch và số khách đã chọn.', 'No rooms match your dates and guest count.') }}</p>
                   <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto">
-                    Hãy thử đổi khoảng thời gian nhận/trả phòng hoặc giảm bớt số lượng khách để tìm kiếm các lựa chọn phòng trống khác.
+                    {{ i18n.pick('Hãy thử đổi khoảng thời gian nhận/trả phòng hoặc giảm bớt số lượng khách để tìm kiếm các lựa chọn phòng trống khác.', 'Try different check-in and check-out times or fewer guests to see more options.') }}
                   </p>
                 </div>
               }
@@ -679,7 +748,7 @@ import {
                           >
                             {{ getRoomMonogram(room) }}
                           </span>
-                          <span class="text-xs font-medium text-[var(--text-secondary)]">Chưa có ảnh phòng</span>
+                          <span class="text-xs font-medium text-[var(--text-secondary)]">{{ i18n.pick('Chưa có ảnh phòng', 'No room photos yet') }}</span>
                         </div>
                       }
                     </div>
@@ -690,14 +759,14 @@ import {
                           {{ room.name || room.roomTypeName }}
                         </h3>
                         <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] tabular-nums">
-                          Còn {{ room.availableRoomsCount }} phòng trống
+                          {{ i18n.pick('Còn ', '') }}{{ room.availableRoomsCount }} {{ i18n.pick('phòng trống', room.availableRoomsCount === 1 ? 'room left' : 'rooms left') }}
                         </span>
                       </div>
                       <p class="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-1.5">
                         @if (room.maxGuests || room.maxOccupancy) {
                           <span class="inline-flex items-center gap-1">
                             <i class="pi pi-users text-[var(--text-muted)]" aria-hidden="true"></i>
-                            <span>{{ room.maxGuests || room.maxOccupancy }} khách</span>
+                            <span>{{ room.maxGuests || room.maxOccupancy }} {{ i18n.pick('khách', (room.maxGuests || room.maxOccupancy) === 1 ? 'guest' : 'guests') }}</span>
                           </span>
                         }
                         @if (room.areaSqm || room.squareMeters) {
@@ -706,14 +775,14 @@ import {
                         }
                         @if (room.bedConfiguration || room.bedType) {
                           <span>&bull;</span>
-                          <span>{{ room.bedConfiguration || room.bedType }}</span>
+                          <span>{{ displayLabel(room.bedConfiguration || room.bedType) }}</span>
                         }
                       </p>
                     </div>
 
                     @if (startingPrice(room) !== null) {
                       <div class="sm:text-right">
-                        <span class="text-xs text-[var(--text-muted)] uppercase font-semibold tracking-wider block">Giá cơ bản:</span>
+                        <span class="text-xs text-[var(--text-muted)] uppercase font-semibold tracking-wider block">{{ i18n.pick('Giá cơ bản:', 'Base rate') }}</span>
                         <div class="flex items-baseline sm:justify-end gap-1">
                           <span class="text-lg sm:text-xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                             {{ startingPrice(room) | vndCurrency }}
@@ -722,7 +791,7 @@ import {
                         </div>
                       </div>
                     } @else {
-                      <div class="sm:text-right text-xs text-[var(--text-muted)] font-medium">Báo giá theo lịch</div>
+                      <div class="sm:text-right text-xs text-[var(--text-muted)] font-medium">{{ i18n.pick('Báo giá theo lịch', 'Rate for your dates') }}</div>
                     }
                   </div>
                   </div>
@@ -732,7 +801,7 @@ import {
                     <div class="flex flex-wrap items-center gap-1.5 pt-1">
                       @for (amenity of room.amenities; track amenity) {
                         <span class="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-medium">
-                          {{ amenity }}
+                          {{ displayLabel(amenity) }}
                         </span>
                       }
                     </div>
@@ -740,7 +809,7 @@ import {
 
                   <!-- Chọn phòng button -->
                   <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span class="text-xs text-[var(--text-muted)]">Giá cuối cùng được tính theo lịch lưu trú bạn chọn</span>
+                    <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Giá cuối cùng được tính theo lịch lưu trú bạn chọn', 'The final rate depends on your selected dates') }}</span>
                     <button
                       type="button"
                       (click)="onUserSelectRoom(room)"
@@ -756,9 +825,9 @@ import {
                     >
                       @if (selectedRoom()?.roomTypeId === room.roomTypeId) {
                         <i class="pi pi-check-circle text-xs text-[var(--brand-primary-fg)]" aria-hidden="true"></i>
-                        <span>Đang chọn hạng phòng này</span>
+                        <span>{{ i18n.pick('Đang chọn hạng phòng này', 'Selected room type') }}</span>
                       } @else {
-                        <span>Chọn phòng &amp; xem báo giá</span>
+                        <span>{{ i18n.pick('Chọn phòng & xem báo giá', 'Select room and view quote') }}</span>
                         <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                       }
                     </button>
@@ -779,7 +848,7 @@ import {
                   </div>
                   <div class="min-w-0">
                     <h2 id="location-map-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
-                      Vị trí &amp; bản đồ
+                      {{ i18n.pick('Vị trí & bản đồ', 'Location and map') }}
                     </h2>
                     <p class="text-xs text-[var(--text-muted)]" data-testid="property-location-address">
                       {{ formatPropertyAddress(hotel) }}
@@ -794,13 +863,13 @@ import {
                       data-testid="copy-coordinates-btn"
                       (click)="copyCoordinates(hotel.latitude, hotel.longitude)"
                       class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)] text-xs font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                      [attr.aria-label]="'Sao chép tọa độ GPS ' + formatCoordinate(hotel.latitude) + ', ' + formatCoordinate(hotel.longitude)"
-                      title="Sao chép tọa độ GPS"
+                      [attr.aria-label]="i18n.pick('Sao chép tọa độ GPS ', 'Copy GPS coordinates ') + formatCoordinate(hotel.latitude) + ', ' + formatCoordinate(hotel.longitude)"
+                      [title]="i18n.pick('Sao chép tọa độ GPS', 'Copy GPS coordinates')"
                     >
                       <i class="pi pi-compass text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
                       <span class="font-mono tabular-nums text-[var(--text-primary)]">{{ formatCoordinate(hotel.latitude) }}, {{ formatCoordinate(hotel.longitude) }}</span>
                       <span class="text-[var(--border-strong)]" aria-hidden="true">|</span>
-                      <span class="font-sans font-semibold text-[var(--brand-primary)]">{{ copiedCoordinates() ? 'Đã sao chép!' : 'Sao chép' }}</span>
+                      <span class="font-sans font-semibold text-[var(--brand-primary)]">{{ copiedCoordinates() ? i18n.pick('Đã sao chép!', 'Copied!') : i18n.pick('Sao chép', 'Copy') }}</span>
                     </button>
                   }
                   <a
@@ -808,10 +877,10 @@ import {
                     target="_blank"
                     rel="noopener noreferrer"
                     class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-semibold inline-flex items-center gap-1.5 shadow-2xs transition-colors"
-                    title="Mở chỉ đường trên Google Maps"
+                    [title]="i18n.pick('Mở chỉ đường trên Google Maps', 'Get directions on Google Maps')"
                   >
                     <i class="pi pi-directions text-[var(--brand-primary-fg)] text-xs" aria-hidden="true"></i>
-                    <span>Chỉ đường</span>
+                    <span>{{ i18n.pick('Chỉ đường', 'Directions') }}</span>
                   </a>
                   @if (hasGpsCoordinates()) {
                     <a
@@ -819,10 +888,10 @@ import {
                       target="_blank"
                       rel="noopener noreferrer"
                       class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--status-warning-bg)] hover:opacity-90 text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors"
-                      title="Xem ảnh đường phố quanh cơ sở"
+                      [title]="i18n.pick('Xem ảnh đường phố quanh cơ sở', 'View streets around the property')"
                     >
                       <i class="pi pi-eye text-xs" aria-hidden="true"></i>
-                      <span>Xem phố</span>
+                      <span>{{ i18n.pick('Xem phố', 'Street View') }}</span>
                     </a>
                   }
                 </div>
@@ -836,12 +905,12 @@ import {
                     [selectedId]="locationMarkers()[0].id"
                     [singleZoom]="hasGpsCoordinates() ? 16 : 13"
                     [showDirectionsFallback]="false"
-                    ariaLabel="Bản đồ vị trí cơ sở lưu trú"
+                    [ariaLabel]="i18n.pick('Bản đồ vị trí cơ sở lưu trú', 'Property location map')"
                   />
                 } @else {
                   <div class="w-full h-full flex flex-col items-center justify-center p-6 text-center space-y-2 text-[var(--text-secondary)]">
                     <i class="pi pi-map-marker text-2xl text-[var(--text-muted)]" aria-hidden="true"></i>
-                    <p class="text-xs font-semibold">Vị trí chi tiết đang được cập nhật — bấm Chỉ đường để mở bản đồ ngoài.</p>
+                    <p class="text-xs font-semibold">{{ i18n.pick('Vị trí chi tiết đang được cập nhật — bấm Chỉ đường để mở bản đồ ngoài.', 'The exact location is being updated. Select Directions to open the map.') }}</p>
                   </div>
                 }
                 @if (!hasGpsCoordinates() && locationMarkers().length > 0) {
@@ -849,7 +918,7 @@ import {
                     data-testid="property-approximate-location-pill"
                     class="absolute top-3 left-3 z-30 bg-[var(--surface-card)] backdrop-blur-md px-3 py-1 rounded-xl border border-[var(--border-subtle)] shadow-sm text-xs font-medium text-[var(--text-primary)]"
                   >
-                    Vị trí khu vực ước tính theo địa chỉ
+                    {{ i18n.pick('Vị trí khu vực ước tính theo địa chỉ', 'Approximate location based on the address') }}
                   </div>
                 }
               </div>
@@ -860,16 +929,16 @@ import {
                   <div class="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-primary)] font-semibold">
                     <span class="flex items-center gap-1.5">
                       <i class="pi pi-map-marker text-[var(--brand-primary)]" aria-hidden="true"></i>
-                      <span>Địa danh &amp; điểm tham quan xung quanh</span>
+                      <span>{{ i18n.pick('Địa danh & điểm tham quan xung quanh', 'Nearby landmarks and attractions') }}</span>
                     </span>
-                    <span class="text-xs text-[var(--text-muted)] font-normal">Khoảng cách đường chim bay</span>
+                    <span class="text-xs text-[var(--text-muted)] font-normal">{{ i18n.pick('Khoảng cách đường chim bay', 'Straight-line distance') }}</span>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
                     @for (landmark of hotel.nearbyLandmarks; track (landmark.landmarkId || landmark.name || $index)) {
                       <div class="p-3 rounded-xl bg-[var(--surface-subtle)] flex items-center justify-between gap-2">
                         <div class="truncate">
                           <p class="text-xs font-bold text-[var(--text-primary)] truncate">{{ landmark.landmarkName || landmark.name }}</p>
-                          <p class="text-xs text-[var(--text-muted)]">{{ translateLandmarkCategory(landmark.category) }}</p>
+                          <p class="text-xs text-[var(--text-muted)]">{{ displayLabel(translateLandmarkCategory(landmark.category)) }}</p>
                         </div>
                         @if (landmark.distanceMeters) {
                           <span class="shrink-0 text-xs font-sans font-bold px-2 py-1 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] tabular-nums">
@@ -886,11 +955,11 @@ import {
               <div class="p-4 rounded-xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] leading-relaxed">
                 <div class="font-bold text-[var(--text-primary)] mb-1 flex items-center gap-1.5">
                   <i class="pi pi-shield text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Chính sách nhận phòng &amp; lưu trú:</span>
+                  <span>{{ i18n.pick('Chính sách nhận phòng & lưu trú:', 'Check-in and stay policies') }}</span>
                 </div>
                 <span>
-                  Nhận phòng từ <strong>{{ formatTimeHm(hotel.checkInTime, '14:00') }}</strong> &bull; Trả phòng trước <strong>{{ formatTimeHm(hotel.checkOutTime, '12:00') }}</strong> theo giờ chuẩn Việt Nam.
-                  Vui lòng xuất trình giấy tờ tùy thân (CCCD / Hộ chiếu) hợp lệ khi làm thủ tục tại quầy tiếp tân.
+                  {{ i18n.pick('Nhận phòng từ', 'Check-in from') }} <strong>{{ formatTimeHm(hotel.checkInTime, '14:00') }}</strong> &bull; {{ i18n.pick('Trả phòng trước', 'Check-out by') }} <strong>{{ formatTimeHm(hotel.checkOutTime, '12:00') }}</strong> {{ i18n.pick('theo giờ chuẩn Việt Nam.', '(Vietnam time).') }}
+                  {{ i18n.pick('Vui lòng xuất trình giấy tờ tùy thân (CCCD / Hộ chiếu) hợp lệ khi làm thủ tục tại quầy tiếp tân.', 'Please show a valid national ID card or passport at reception when you check in.') }}
                 </span>
               </div>
             </section>
@@ -904,12 +973,12 @@ import {
                   </div>
                   <div>
                     <h2 id="reviews-section-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
-                      <span>Đánh Giá Từ Khách Hàng Lưu Trú Thực Tế</span>
+                      <span>{{ i18n.pick('Đánh Giá Từ Khách Hàng Lưu Trú Thực Tế', 'Verified guest reviews') }}</span>
                       <span class="text-xs px-2 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] whitespace-nowrap">
-                        Đã xác thực
+                        {{ i18n.pick('Đã xác thực', 'Verified') }}
                       </span>
                     </h2>
-                    <p class="text-xs text-[var(--text-muted)]">Đánh giá xác thực từ các khách hàng đã đặt và trải nghiệm lưu trú</p>
+                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Đánh giá xác thực từ các khách hàng đã đặt và trải nghiệm lưu trú', 'Reviews from guests who booked and stayed here') }}</p>
                   </div>
                 </div>
 
@@ -924,12 +993,12 @@ import {
                           <i class="pi" [class.pi-star-fill]="star <= Math.round(reviewsSummary()?.averageRating ?? hotel.ratingAverage ?? 0)" [class.pi-star]="star > Math.round(reviewsSummary()?.averageRating ?? hotel.ratingAverage ?? 0)" aria-hidden="true"></i>
                         }
                       </div>
-                      <span class="text-[var(--text-muted)] font-medium tabular-nums">({{ reviewsSummary()?.totalReviews ?? hotel.reviewCount }} đánh giá)</span>
+                      <span class="text-[var(--text-muted)] font-medium tabular-nums">({{ reviewsSummary()?.totalReviews ?? hotel.reviewCount }} {{ i18n.pick('đánh giá', (reviewsSummary()?.totalReviews ?? hotel.reviewCount) === 1 ? 'review' : 'reviews') }})</span>
                     </div>
                   } @else {
                     <div class="text-right">
                       <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs font-semibold border border-[var(--border-subtle)]">
-                        Chưa có đánh giá
+                        {{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}
                       </span>
                     </div>
                   }
@@ -941,7 +1010,7 @@ import {
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   @if ((reviewsSummary()?.cleanlinessAverage ?? 0) > 0) {
                     <div class="p-3.5 rounded-xl bg-[var(--surface-subtle)] space-y-1">
-                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Vệ sinh phòng</span>
+                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">{{ i18n.pick('Vệ sinh phòng', 'Cleanliness') }}</span>
                       <div class="flex items-baseline justify-between">
                         <span class="text-base font-sans font-bold text-[var(--brand-primary)] tabular-nums">
                           {{ reviewsSummary()!.cleanlinessAverage | number:'1.1-1' }}/5
@@ -956,7 +1025,7 @@ import {
 
                   @if ((reviewsSummary()?.locationAverage ?? 0) > 0) {
                     <div class="p-3.5 rounded-xl bg-[var(--surface-subtle)] space-y-1">
-                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Vị trí thuận tiện</span>
+                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">{{ i18n.pick('Vị trí thuận tiện', 'Location') }}</span>
                       <div class="flex items-baseline justify-between">
                         <span class="text-base font-sans font-bold text-[var(--brand-primary)] tabular-nums">
                           {{ reviewsSummary()!.locationAverage | number:'1.1-1' }}/5
@@ -971,7 +1040,7 @@ import {
 
                   @if ((reviewsSummary()?.serviceAverage ?? 0) > 0) {
                     <div class="p-3.5 rounded-xl bg-[var(--surface-subtle)] space-y-1">
-                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Dịch vụ lễ tân</span>
+                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">{{ i18n.pick('Dịch vụ lễ tân', 'Front desk service') }}</span>
                       <div class="flex items-baseline justify-between">
                         <span class="text-base font-sans font-bold text-[var(--brand-primary)] tabular-nums">
                           {{ reviewsSummary()!.serviceAverage | number:'1.1-1' }}/5
@@ -990,7 +1059,7 @@ import {
 
                   @if ((reviewsSummary()?.valueAverage ?? 0) > 0) {
                     <div class="p-3.5 rounded-xl bg-[var(--surface-subtle)] space-y-1">
-                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Đáng giá tiền</span>
+                      <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">{{ i18n.pick('Đáng giá tiền', 'Value for money') }}</span>
                       <div class="flex items-baseline justify-between">
                         <span class="text-base font-sans font-bold text-[var(--brand-primary)] tabular-nums">
                           {{ reviewsSummary()!.valueAverage | number:'1.1-1' }}/5
@@ -1017,7 +1086,7 @@ import {
                   data-testid="reviews-loading-skeleton"
                   class="pt-4 border-t border-[var(--border-subtle)] space-y-4 animate-pulse"
                 >
-                  <p class="text-xs font-medium text-[var(--text-muted)]">Đang tải nhận xét từ khách lưu trú...</p>
+                  <p class="text-xs font-medium text-[var(--text-muted)]">{{ i18n.pick('Đang tải nhận xét từ khách lưu trú...', 'Loading guest reviews…') }}</p>
                   <div class="space-y-4 divide-y divide-[var(--border-subtle)]">
                     @for (skeletonRow of [1, 2]; track skeletonRow) {
                       <div class="pt-4 first:pt-0 space-y-2.5">
@@ -1053,13 +1122,13 @@ import {
                               <span class="text-xs font-bold text-[var(--text-primary)]">{{ rev.guestName }}</span>
                               <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                                 <i class="pi pi-check text-xs" aria-hidden="true"></i>
-                                <span>Đã lưu trú</span>
+                                <span>{{ i18n.pick('Đã lưu trú', 'Verified stay') }}</span>
                               </span>
                             </div>
                             <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)] mt-0.5">
                               <span>{{ rev.createdAt | date:'dd/MM/yyyy' }}</span>
                               <span aria-hidden="true">&bull;</span>
-                              <span>{{ rev.roomTypeName || 'Tiêu chuẩn' }}</span>
+                              <span>{{ rev.roomTypeName || i18n.pick('Tiêu chuẩn', 'Standard') }}</span>
                             </div>
                           </div>
                         </div>
@@ -1082,7 +1151,7 @@ import {
                         <div class="ml-13 p-3.5 rounded-xl bg-[var(--surface-subtle)] text-xs space-y-1">
                           <div class="flex items-center gap-1.5 font-bold text-[var(--brand-primary)]">
                             <i class="pi pi-reply text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                            <span>Phản hồi từ Ban quản lý:</span>
+                            <span>{{ i18n.pick('Phản hồi từ Ban quản lý:', 'Management response') }}</span>
                           </div>
                           <p class="text-[var(--text-secondary)] leading-relaxed">{{ rev.ownerReply }}</p>
                         </div>
@@ -1095,14 +1164,14 @@ import {
                 <div data-testid="reviews-empty-state" class="py-6 px-4 text-center space-y-2 border-t border-[var(--border-subtle)]">
                   <i class="pi pi-comments text-3xl text-[var(--text-muted)]" aria-hidden="true"></i>
                   @if ((hotel.reviewCount || reviewsSummary()?.totalReviews || 0) > 0) {
-                    <p class="text-xs font-bold text-[var(--text-primary)]">Khách hàng chỉ chấm điểm sao (chưa để lại nhận xét văn bản)</p>
+                    <p class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Khách hàng chỉ chấm điểm sao (chưa để lại nhận xét văn bản)', 'Guests have left star ratings only') }}</p>
                     <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                      Các lượt chấm điểm sao đã được tổng hợp vào điểm đánh giá trung bình ở trên.
+                      {{ i18n.pick('Các lượt chấm điểm sao đã được tổng hợp vào điểm đánh giá trung bình ở trên.', 'The average above includes all star ratings.') }}
                     </p>
                   } @else {
-                    <p class="text-xs font-bold text-[var(--text-primary)]">Chưa có bình luận nào cho cơ sở này</p>
+                    <p class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Chưa có bình luận nào cho cơ sở này', 'No comments yet for this property') }}</p>
                     <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                      Hãy hoàn tất kỳ nghỉ và chia sẻ cảm nhận của bạn để giúp các du khách khác chọn được phòng ưng ý nhất!
+                      {{ i18n.pick('Hãy hoàn tất kỳ nghỉ và chia sẻ cảm nhận của bạn để giúp các du khách khác chọn được phòng ưng ý nhất!', 'Share your experience after your stay to help other travelers choose a room.') }}
                     </p>
                   }
                 </div>
@@ -1111,14 +1180,14 @@ import {
           </div>
 
           <!-- CỘT PHẢI: STICKY LIVE QUOTE SUMMARY (ASIDE) (1 CỘT) -->
-          <aside id="propertyQuoteAside" class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-3xl p-6 space-y-5 shadow-xs lg:sticky lg:top-24" aria-label="Báo giá">
+          <aside id="propertyQuoteAside" class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-3xl p-6 space-y-5 shadow-xs lg:sticky lg:top-24" [attr.aria-label]="i18n.pick('Báo giá', 'Quote')">
             <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
               <div class="w-9 h-9 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] flex items-center justify-center font-bold text-sm">
                 <i class="pi pi-receipt" aria-hidden="true"></i>
               </div>
               <div>
-                <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">Báo Giá Từ Cơ Sở</h2>
-                <p class="text-xs text-[var(--text-muted)]">Tính toán minh bạch, không phí ẩn</p>
+                <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">{{ i18n.pick('Báo Giá Từ Cơ Sở', 'Your quote') }}</h2>
+                <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Tính toán minh bạch, không phí ẩn', 'Transparent pricing, no hidden fees') }}</p>
               </div>
             </div>
 
@@ -1129,9 +1198,9 @@ import {
               >
                 <span class="inline-flex items-center gap-1.5 font-semibold">
                   <i class="pi pi-ticket text-xs" aria-hidden="true"></i>
-                  <span>Mã ưu đãi: <strong class="font-mono uppercase">{{ activePromo }}</strong></span>
+                  <span>{{ i18n.pick('Mã ưu đãi:', 'Promo code') }} <strong class="font-mono uppercase">{{ activePromo }}</strong></span>
                 </span>
-                <span class="text-xs font-medium">Áp dụng tự động</span>
+                <span class="text-xs font-medium">{{ i18n.pick('Áp dụng tự động', 'Applied automatically') }}</span>
               </div>
             }
 
@@ -1149,7 +1218,7 @@ import {
             <ng-template #quoteSummaryContent let-price let-stale="stale">
               <div class="space-y-4">
                 <div class="pb-3 border-b border-[var(--border-subtle)]">
-                  <div class="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider">Hạng phòng đã chọn</div>
+                  <div class="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider">{{ i18n.pick('Hạng phòng đã chọn', 'Selected room type') }}</div>
                   <div class="text-sm font-bold text-[var(--text-primary)] mt-0.5 font-display">{{ price.roomTypeName }}</div>
                 </div>
 
@@ -1163,20 +1232,20 @@ import {
                 </div>
 
                 <div class="pt-3 border-t border-[var(--border-strong)] space-y-2">
-                  <span class="text-xs uppercase font-semibold text-[var(--text-secondary)] tracking-wider block">Tổng thanh toán dự kiến</span>
+                  <span class="text-xs uppercase font-semibold text-[var(--text-secondary)] tracking-wider block">{{ i18n.pick('Tổng thanh toán dự kiến', 'Estimated total') }}</span>
                   <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                     {{ price.totalAmount | vndCurrency }}
                   </div>
                   <div data-testid="sticky-quote-deposit-row" class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
-                    <span class="font-semibold text-[var(--text-secondary)]">Đặt cọc giữ chỗ ({{ price.depositRatePercent ?? 30 }}%):</span>
+                    <span class="font-semibold text-[var(--text-secondary)]">{{ i18n.pick('Đặt cọc giữ chỗ', 'Booking deposit') }} ({{ price.depositRatePercent ?? 30 }}%):</span>
                     <span class="font-sans font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ computeQuoteDeposit(price) | vndCurrency }}</span>
                   </div>
                   @if ((hotel.taxRatePercent ?? 0) > 0 || (hotel.serviceFeeRatePercent ?? 0) > 0) {
                     <p class="text-xs text-[var(--text-muted)] tabular-nums">
-                      Giá niêm yết đã bao gồm thuế VAT {{ hotel.taxRatePercent ?? 0 }}% và phí dịch vụ {{ hotel.serviceFeeRatePercent ?? 0 }}% (không phát sinh phụ thu ẩn).
+                      {{ i18n.pick('Giá niêm yết đã bao gồm thuế VAT', 'The listed rate includes VAT of') }} {{ hotel.taxRatePercent ?? 0 }}% {{ i18n.pick('và phí dịch vụ', 'and a service fee of') }} {{ hotel.serviceFeeRatePercent ?? 0 }}% {{ i18n.pick('(không phát sinh phụ thu ẩn).', '(no hidden fees).') }}
                     </p>
                   } @else {
-                    <p class="text-xs text-[var(--text-muted)]">Giá niêm yết đã bao gồm thuế phí theo chính sách cơ sở.</p>
+                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Giá niêm yết đã bao gồm thuế phí theo chính sách cơ sở.', 'The listed rate includes taxes and fees under the property’s policy.') }}</p>
                   }
                 </div>
 
@@ -1184,12 +1253,12 @@ import {
                 <div data-testid="sticky-quote-cancellation-policy" class="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] space-y-1">
                   <div class="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                     <i class="pi pi-shield text-[var(--brand-primary)]" aria-hidden="true"></i>
-                    <span>Chính sách hủy &amp; giữ phòng</span>
+                    <span>{{ i18n.pick('Chính sách hủy & giữ phòng', 'Cancellation and hold policy') }}</span>
                   </div>
                   <ul class="space-y-0.5 text-xs text-[var(--text-secondary)] leading-relaxed">
-                    <li>&bull; Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ price.freeCancellationHoursBeforeCheckIn ?? (stay().rentalType === 'Hourly' ? 2 : 24) }} giờ</strong> trước giờ nhận phòng</li>
-                    <li>&bull; Phí hủy muộn sau thời hạn: <strong class="text-[var(--text-primary)]">{{ price.lateCancellationFeePercent ?? 30 }}%</strong></li>
-                    <li>&bull; Hủy lượt giữ phòng chưa thanh toán: <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
+                    <li>&bull; {{ i18n.pick('Miễn phí hủy trước', 'Free cancellation up to') }} <strong class="text-[var(--text-primary)]">{{ price.freeCancellationHoursBeforeCheckIn ?? (stay().rentalType === 'Hourly' ? 2 : 24) }} {{ i18n.pick('giờ', price.freeCancellationHoursBeforeCheckIn === 1 ? 'hour' : 'hours') }}</strong> {{ i18n.pick('trước giờ nhận phòng', 'before check-in') }}</li>
+                    <li>&bull; {{ i18n.pick('Phí hủy muộn sau thời hạn:', 'Late cancellation fee') }} <strong class="text-[var(--text-primary)]">{{ price.lateCancellationFeePercent ?? 30 }}%</strong></li>
+                    <li>&bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán:', 'Cancellation of unpaid holds') }} <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
                   </ul>
                 </div>
 
@@ -1197,10 +1266,10 @@ import {
                 <div class="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] space-y-1">
                   <div class="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
                     <i class="pi pi-bolt text-[var(--brand-primary)]" aria-hidden="true"></i>
-                    <span>{{ showVnpay ? 'Xác nhận tức thì qua VietQR / VNPay' : 'Xác nhận tức thì qua VietQR (SePay)' }}</span>
+                    <span>{{ showVnpay ? i18n.pick('Xác nhận tức thì qua VietQR / VNPay', 'Instant confirmation via VietQR / VNPay') : i18n.pick('Xác nhận tức thì qua VietQR (SePay)', 'Instant confirmation via VietQR (SePay)') }}</span>
                   </div>
                   <p class="text-xs text-[var(--text-muted)] leading-relaxed">
-                    Thông báo trực tiếp đến quầy lễ tân ngay khi thanh toán thành công.
+                    {{ i18n.pick('Thông báo trực tiếp đến quầy lễ tân ngay khi thanh toán thành công.', 'Reception is notified as soon as your payment goes through.') }}
                   </p>
                 </div>
 
@@ -1209,12 +1278,12 @@ import {
                     @if (quoteRemainingSeconds() > 0) {
                       <span class="inline-flex items-center gap-1.5">
                         <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                        <span>Hiệu lực báo giá: Còn <strong class="font-semibold text-[var(--text-primary)]">{{ formatQuoteCountdown(quoteRemainingSeconds()) }}</strong> (đến {{ price.expiresAtUtc | date:'HH:mm':'+0700' }})</span>
+                        <span>{{ i18n.pick('Hiệu lực báo giá: Còn', 'Time left on this quote') }} <strong class="font-semibold text-[var(--text-primary)]">{{ formatQuoteCountdown(quoteRemainingSeconds()) }}</strong> ({{ i18n.pick('đến', 'until') }} {{ price.expiresAtUtc | date:'HH:mm':'+0700' }})</span>
                       </span>
                     } @else {
                       <span class="inline-flex items-center gap-1.5 text-[var(--status-danger-fg)] font-semibold">
                         <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
-                        <span>Báo giá đã hết hạn (lúc {{ price.expiresAtUtc | date:'HH:mm':'+0700' }})</span>
+                        <span>{{ i18n.pick('Báo giá đã hết hạn (lúc', 'Quote expired (at') }} {{ price.expiresAtUtc | date:'HH:mm':'+0700' }})</span>
                       </span>
                       <button
                         type="button"
@@ -1224,7 +1293,7 @@ import {
                         class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer shrink-0 disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:cursor-not-allowed"
                       >
                         <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
-                        <span>Làm mới báo giá</span>
+                        <span>{{ i18n.pick('Làm mới báo giá', 'Refresh quote') }}</span>
                       </button>
                     }
                   </div>
@@ -1242,7 +1311,7 @@ import {
                   class="flex items-center gap-2 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-secondary)]"
                 >
                   <i class="pi pi-spin pi-spinner text-sm text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
-                  <span>Đang cập nhật báo giá…</span>
+                  <span>{{ i18n.pick('Đang cập nhật báo giá…', 'Updating quote…') }}</span>
                 </div>
                 <div
                   data-testid="sticky-quote-stale-preview"
@@ -1255,19 +1324,19 @@ import {
             } @else if (quoteLoading() || availabilityLoading()) {
               <div role="status" class="p-6 text-center text-xs text-[var(--text-muted)] flex flex-col items-center gap-2">
                 <i class="pi pi-spin pi-spinner text-xl text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>{{ availabilityLoading() ? 'Đang cập nhật phòng trống & báo giá…' : 'Đang tính giá phòng…' }}</span>
+                <span>{{ availabilityLoading() ? i18n.pick('Đang cập nhật phòng trống & báo giá…', 'Updating availability and quote…') : i18n.pick('Đang tính giá phòng…', 'Calculating room rate…') }}</span>
               </div>
             } @else {
               <div class="p-6 rounded-xl bg-[var(--surface-subtle)] text-center space-y-2.5">
                 <i class="pi pi-info-circle text-xl text-[var(--text-muted)]" aria-hidden="true"></i>
                 <p class="text-xs font-bold text-[var(--text-primary)]">
-                  {{ stayDirtySinceCheck() ? 'Lịch lưu trú vừa thay đổi' : 'Chưa chọn hạng phòng' }}
+                  {{ stayDirtySinceCheck() ? i18n.pick('Lịch lưu trú vừa thay đổi', 'Your dates have changed') : i18n.pick('Chưa chọn hạng phòng', 'No room type selected') }}
                 </p>
                 <p class="text-xs text-[var(--text-muted)] leading-relaxed">
                   {{
                     stayDirtySinceCheck()
-                      ? 'Bấm kiểm tra phòng trống để cập nhật danh sách phòng và tính lại báo giá.'
-                      : 'Kiểm tra lịch và chọn một hạng phòng trong danh sách để xem bảng báo giá chi tiết.'
+                      ? i18n.pick('Bấm kiểm tra phòng trống để cập nhật danh sách phòng và tính lại báo giá.', 'Check availability to update the room list and get a new quote.')
+                      : i18n.pick('Kiểm tra lịch và chọn một hạng phòng trong danh sách để xem bảng báo giá chi tiết.', 'Check your dates and choose a room type from the list to see the full quote.')
                   }}
                 </p>
                 @if (!stayDirtySinceCheck() && rooms().length > 0) {
@@ -1277,7 +1346,7 @@ import {
                     (click)="scrollToRoomsSection()"
                     class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <span>Chọn hạng phòng bên dưới</span>
+                    <span>{{ i18n.pick('Chọn hạng phòng bên dưới', 'Choose a room type below') }}</span>
                     <i class="pi pi-arrow-down text-xs" aria-hidden="true"></i>
                   </button>
                 }
@@ -1290,7 +1359,7 @@ import {
               [disabled]="!quote() || quoteLoading() || availabilityLoading()"
               class="hidden lg:flex w-full min-h-12 px-4 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm shadow-sm hover:shadow transition-all items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
             >
-              <span>Tiếp tục giữ phòng &amp; đặt ngay</span>
+              <span>{{ i18n.pick('Tiếp tục giữ phòng & đặt ngay', 'Hold room and continue booking') }}</span>
               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
             </button>
           </aside>
@@ -1318,10 +1387,10 @@ import {
                   <div role="status" data-testid="mobile-sticky-quote-loading" class="space-y-0.5">
                     <p class="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 truncate">
                       <i class="pi pi-spin pi-spinner text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
-                      <span>Đang tính giá trực tiếp...</span>
+                      <span>{{ i18n.pick('Đang tính giá trực tiếp...', 'Calculating live rate…') }}</span>
                     </p>
                     <p class="text-xs text-[var(--text-muted)] truncate">
-                      {{ selectedRoom()?.roomTypeName || 'Đang đồng bộ phòng trống & biểu giá' }}
+                      {{ selectedRoom()?.roomTypeName || i18n.pick('Đang đồng bộ phòng trống & biểu giá', 'Updating availability and rates') }}
                     </p>
                   </div>
                 } @else if (quote(); as price) {
@@ -1335,17 +1404,17 @@ import {
                     </span>
                   </div>
                 } @else if (stayDirtySinceCheck()) {
-                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">Lịch lưu trú vừa thay đổi</p>
-                  <p class="text-xs text-[var(--text-muted)] truncate">Kiểm tra lại để tính báo giá</p>
+                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">{{ i18n.pick('Lịch lưu trú vừa thay đổi', 'Your dates have changed') }}</p>
+                  <p class="text-xs text-[var(--text-muted)] truncate">{{ i18n.pick('Kiểm tra lại để tính báo giá', 'Check again for an updated quote') }}</p>
                 } @else if (lowestAvailableRoomPrice(); as minRoomPrice) {
-                  <p class="text-xs text-[var(--text-muted)]">Giá phòng từ</p>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Giá phòng từ', 'Rates from') }}</p>
                   <p class="text-base font-sans font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                     {{ minRoomPrice | vndCurrency }}
                     <span data-testid="mobile-sticky-base-price-unit" class="text-xs font-medium text-[var(--text-muted)]">{{ stayUnitLabel() }}</span>
                   </p>
                 } @else {
-                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">Chọn hạng phòng</p>
-                  <p class="text-xs text-[var(--text-muted)] truncate">Xem báo giá theo lịch của bạn</p>
+                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">{{ i18n.pick('Chọn hạng phòng', 'Choose a room type') }}</p>
+                  <p class="text-xs text-[var(--text-muted)] truncate">{{ i18n.pick('Xem báo giá theo lịch của bạn', 'See rates for your dates') }}</p>
                 }
               </div>
             </div>
@@ -1357,7 +1426,7 @@ import {
                 (click)="scrollToQuoteAside($event)"
                 class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
               >
-                <span>Xem chi tiết giá</span>
+                <span>{{ i18n.pick('Xem chi tiết giá', 'Price details') }}</span>
               </a>
 
               @if (quoteLoading() || availabilityLoading()) {
@@ -1368,7 +1437,7 @@ import {
                   class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-muted)] text-xs font-bold justify-center cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap"
                 >
                   <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                  <span>Đang cập nhật...</span>
+                  <span>{{ i18n.pick('Đang cập nhật...', 'Updating…') }}</span>
                 </button>
               } @else if (quote()) {
                 <button
@@ -1377,7 +1446,7 @@ import {
                   [disabled]="!quote() || quoteLoading() || availabilityLoading()"
                   class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:cursor-not-allowed"
                 >
-                  Giữ phòng ngay
+                  {{ i18n.pick('Giữ phòng ngay', 'Hold room now') }}
                 </button>
               } @else if (stayDirtySinceCheck()) {
                 <button
@@ -1385,7 +1454,7 @@ import {
                   (click)="checkAvailability()"
                   class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
                 >
-                  Kiểm tra lại
+                  {{ i18n.pick('Kiểm tra lại', 'Check again') }}
                 </button>
               } @else {
                 <button
@@ -1393,7 +1462,7 @@ import {
                   (click)="scrollToRoomsSection()"
                   class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
                 >
-                  Chọn phòng
+                  {{ i18n.pick('Chọn phòng', 'Select room') }}
                 </button>
               }
             </div>
@@ -1414,6 +1483,15 @@ import {
   `,
 })
 export class PropertyDetailPageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
+
+  protected displayLabel(value?: string | null): string {
+    if (!value) return '';
+    return this.i18n.isEnglish() && Object.hasOwn(PROPERTY_LABELS_EN, value)
+      ? PROPERTY_LABELS_EN[value]
+      : value;
+  }
+
   protected readonly Math = Math;
   protected readonly translateLandmarkCategory = translateLandmarkCategory;
   readonly showVnpay = environment.enableVnpay;
@@ -1435,7 +1513,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   getRoomMonogram(room: PublicRoomTypeAvailabilityDto): string {
-    return getPropertyMonogram(room.name || room.roomTypeName || 'Phòng');
+    return getPropertyMonogram(room.name || room.roomTypeName || this.i18n.pick('Phòng', 'Room'));
   }
 
   private resolveRawRoomPhoto(
@@ -1527,13 +1605,26 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly galleryOpen = signal(false);
   readonly galleryActiveIndex = signal(0);
   readonly error = signal('');
+  protected readonly displayError = computed(() => {
+    const message = this.error();
+    return this.i18n.isEnglish() ? (PROPERTY_ERRORS_EN[message] ?? message) : message;
+  });
   readonly copiedCoordinates = signal(false);
   readonly reviewsSummary = signal<PropertyReviewsSummaryDto | null>(null);
   readonly reviews = computed<GuestReviewDto[]>(() => this.reviewsSummary()?.reviews ?? []);
   readonly reviewsLoading = signal(false);
   readonly stayDirtySinceCheck = signal(false);
   readonly isRecheckScheduled = signal(false);
-  readonly autoSwitchedRoomNotice = signal<string | null>(null);
+  private readonly roomSwitch = signal<{ guests: number; roomName?: string | null } | null>(null);
+  readonly autoSwitchedRoomNotice = computed(() => {
+    const change = this.roomSwitch();
+    if (!change) return null;
+    const { guests, roomName } = change;
+    return this.i18n.pick(
+      `Hạng phòng trước đó không đáp ứng đủ ${guests} khách hoặc lịch mới — hệ thống đã tự động chọn "${roomName || 'hạng phòng phù hợp'}".`,
+      `Your previous room is unavailable for ${guests} ${guests === 1 ? 'guest' : 'guests'} or your new dates. We automatically selected “${roomName || 'a suitable room'}”.`,
+    );
+  });
   readonly isStayEditorOpen = signal(false);
   private latestQueryParamMap: ParamMap | null = null;
   readonly rawQueryParams = signal<Params>({});
@@ -1541,47 +1632,49 @@ export class PropertyDetailPageComponent implements OnInit {
     const p = this.property();
     const qp = this.returnQueryParams();
     return [
-      { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
-      { label: 'Tìm phòng', url: '/booking/explore', icon: 'pi pi-search', isLast: false, queryParams: qp },
-      { label: p?.name || 'Chi tiết cơ sở', url: p?.slug ? `/booking/properties/${p.slug}` : '/booking/properties', isLast: true },
+      { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+      { label: this.i18n.pick('Tìm phòng', 'Find a room'), url: '/booking/explore', icon: 'pi pi-search', isLast: false, queryParams: qp },
+      { label: p?.name || this.i18n.pick('Chi tiết cơ sở', 'Property details'), url: p?.slug ? `/booking/properties/${p.slug}` : '/booking/properties', isLast: true },
     ];
   });
   readonly isMobileViewport = signal<boolean>(this.detectMobileViewport());
   readonly quoteRemainingSeconds = signal<number>(0);
-  readonly stayModeLabel = computed<string>(() => {
-    switch (this.stay().rentalType) {
+  readonly stayModeLabel = computed(() => this.modeLabel(this.stay().rentalType));
+
+  modeLabel(mode: RentalType): string {
+    switch (mode) {
       case 'Hourly':
-        return 'Theo giờ';
+        return this.i18n.pick('Theo giờ', 'Hourly');
       case 'Overnight':
-        return 'Qua đêm';
+        return this.i18n.pick('Qua đêm', 'Overnight');
       default:
-        return 'Theo ngày';
+        return this.i18n.pick('Theo ngày', 'Daily');
     }
-  });
+  }
   readonly stayGuestsSummary = computed<string>(() => {
     const guests = Number(this.stay().guests);
     const count = Number.isFinite(guests) && guests >= 1 ? guests : 1;
-    return `${count} khách`;
+    return this.i18n.pick(`${count} khách`, `${count} ${count === 1 ? 'guest' : 'guests'}`);
   });
   readonly stayWindowSummary = computed<string>(() => {
     const s = this.stay();
     const inDm = this.formatShortDayMonth(s.checkInDate);
     if (s.rentalType === 'Hourly') {
       const hours = Number(s.durationHours);
-      const durationLabel = Number.isFinite(hours) && hours >= 1 ? `${hours} giờ` : 'theo giờ';
+      const durationLabel = Number.isFinite(hours) && hours >= 1 ? this.i18n.pick(`${hours} giờ`, `${hours} ${hours === 1 ? 'hour' : 'hours'}`) : this.i18n.pick('theo giờ', 'hourly');
       const timeLabel = s.checkInTime || '14:00';
       return `${inDm} · ${timeLabel} (${durationLabel})`;
     }
     const outDm = this.formatShortDayMonth(s.checkOutDate);
     if (s.rentalType === 'Overnight') {
-      return `${inDm} – ${outDm} · 1 đêm`;
+      return this.i18n.pick(`${inDm} – ${outDm} · 1 đêm`, `${inDm} – ${outDm} · 1 night`);
     }
     const inMs = Date.parse(`${s.checkInDate}T00:00:00Z`);
     const outMs = Date.parse(`${s.checkOutDate}T00:00:00Z`);
     const nights = Number.isFinite(inMs) && Number.isFinite(outMs) && outMs > inMs
       ? Math.max(1, Math.round((outMs - inMs) / 86400000))
       : 1;
-    return `${inDm} – ${outDm} · ${nights} đêm`;
+    return this.i18n.pick(`${inDm} – ${outDm} · ${nights} đêm`, `${inDm} – ${outDm} · ${nights} ${nights === 1 ? 'night' : 'nights'}`);
   });
   toggleStayEditor(): void {
     this.isStayEditorOpen.update(open => !open);
@@ -1597,12 +1690,12 @@ export class PropertyDetailPageComponent implements OnInit {
     switch (s.rentalType) {
       case 'Hourly': {
         const hours = Number(s.durationHours);
-        return Number.isFinite(hours) && hours >= 1 ? `/ ${hours} giờ` : '/ giờ';
+        return Number.isFinite(hours) && hours >= 1 ? this.i18n.pick(`/ ${hours} giờ`, `/ ${hours} ${hours === 1 ? 'hour' : 'hours'}`) : this.i18n.pick('/ giờ', '/ hour');
       }
       case 'Overnight':
-        return '/ đêm qua đêm';
+        return this.i18n.pick('/ đêm qua đêm', '/ overnight stay');
       default:
-        return '/ đêm';
+        return this.i18n.pick('/ đêm', '/ night');
     }
   });
   readonly stayTotalClarityLabel = computed<string>(() => {
@@ -1610,17 +1703,17 @@ export class PropertyDetailPageComponent implements OnInit {
     switch (s.rentalType) {
       case 'Hourly': {
         const hours = Number(s.durationHours);
-        return Number.isFinite(hours) && hours >= 1 ? `Tổng • ${hours} giờ` : 'Tổng • theo giờ';
+        return Number.isFinite(hours) && hours >= 1 ? this.i18n.pick(`Tổng • ${hours} giờ`, `Total • ${hours} ${hours === 1 ? 'hour' : 'hours'}`) : this.i18n.pick('Tổng • theo giờ', 'Total • hourly');
       }
       case 'Overnight':
-        return 'Tổng • đêm qua đêm';
+        return this.i18n.pick('Tổng • đêm qua đêm', 'Total • overnight');
       default: {
         const inMs = Date.parse(`${s.checkInDate}T00:00:00Z`);
         const outMs = Date.parse(`${s.checkOutDate}T00:00:00Z`);
         const nights = Number.isFinite(inMs) && Number.isFinite(outMs) && outMs > inMs
           ? Math.max(1, Math.round((outMs - inMs) / 86400000))
           : 1;
-        return `Tổng • ${nights} đêm`;
+        return this.i18n.pick(`Tổng • ${nights} đêm`, `Total • ${nights} ${nights === 1 ? 'night' : 'nights'}`);
       }
     }
   });
@@ -1729,7 +1822,7 @@ export class PropertyDetailPageComponent implements OnInit {
       lat: resolved.lat,
       lng: resolved.lng,
       label: p.name,
-      title: resolved.approximate ? `${p.name} (vị trí khu vực ước tính)` : p.name,
+      title: resolved.approximate ? this.i18n.pick(`${p.name} (vị trí khu vực ước tính)`, `${p.name} (approximate location)`) : p.name,
     }];
   });
 
@@ -1738,7 +1831,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   formatPropertyTypeLabel(p: PublicPropertyDto): string {
-    return formatCanonicalPropertyTypeLabel(p.propertyType || p.propertyTypeName);
+    return this.displayLabel(formatCanonicalPropertyTypeLabel(p.propertyType || p.propertyTypeName));
   }
 
   formatPropertyAddress(p: PublicPropertyDto): string {
@@ -1787,7 +1880,14 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   formatBreakdownDescription(description?: string | null): string {
-    return formatBreakdownDescription(description);
+    const line = formatBreakdownDescription(description);
+    if (!this.i18n.isEnglish()) return line;
+    return line
+      .replace(/^Gói (\d+) giờ đầu tiên$/, 'First $1 h')
+      .replace(/^Giờ phát sinh \((\d+) giờ thêm\)$/, 'Additional time ($1 h)')
+      .replace(/^Tiền phòng đêm /, 'Nightly rate · ')
+      .replace(/^Phụ thu nhận phòng sớm /, 'Early check-in surcharge ')
+      .replace(/^Phụ thu trả phòng muộn /, 'Late check-out surcharge ');
   }
 
   private generation = 0;
@@ -1836,7 +1936,7 @@ export class PropertyDetailPageComponent implements OnInit {
   formatQuoteCountdown(seconds: number): string {
     if (!Number.isFinite(seconds) || seconds <= 0) return '00:00';
     if (seconds >= 86400) {
-      return '>24 giờ';
+      return this.i18n.pick('>24 giờ', '>24 hours');
     }
     if (seconds >= 3600) {
       const hrs = Math.floor(seconds / 3600);
@@ -1864,10 +1964,8 @@ export class PropertyDetailPageComponent implements OnInit {
     const modes = this.supportedModes();
     const ordered = (['Hourly', 'Overnight', 'Daily'] as RentalType[]).filter(m => modes.includes(m));
     const active = ordered.length > 0 ? ordered : (['Daily'] as RentalType[]);
-    const labels = active.map(mode =>
-      mode === 'Hourly' ? 'Theo giờ' : mode === 'Overnight' ? 'Qua đêm' : 'Theo ngày'
-    );
-    return `Hỗ trợ thuê ${labels.join(' · ')}`;
+    const labels = active.map(mode => this.modeLabel(mode));
+    return `${this.i18n.pick('Hỗ trợ thuê', 'Stay options')} ${labels.join(' · ')}`;
   }
 
   nearestLandmarkSummary(hotel: PublicPropertyDto): string {
@@ -1887,18 +1985,18 @@ export class PropertyDetailPageComponent implements OnInit {
     const nearest = sorted[0];
     const name = (nearest.landmarkName || nearest.name || '').trim();
     if (typeof nearest.distanceMeters === 'number' && Number.isFinite(nearest.distanceMeters) && nearest.distanceMeters > 0) {
-      return `Gần ${name} (${this.formatDistance(nearest.distanceMeters)})`;
+      return this.i18n.pick(`Gần ${name} (${this.formatDistance(nearest.distanceMeters)})`, `Near ${name} (${this.formatDistance(nearest.distanceMeters)})`);
     }
-    return `Gần ${name}`;
+    return this.i18n.pick(`Gần ${name}`, `Near ${name}`);
   }
 
   verifiedRatingHighlight(hotel: PublicPropertyDto): string {
     const count = this.reviewsSummary()?.totalReviews ?? hotel.reviewCount ?? 0;
     const avg = this.reviewsSummary()?.averageRating ?? hotel.ratingAverage ?? 0;
     if (count > 0 && avg > 0) {
-      return `Đánh giá xác thực ${avg.toFixed(1)}/5 từ ${count} lượt lưu trú`;
+      return this.i18n.pick(`Đánh giá xác thực ${avg.toFixed(1)}/5 từ ${count} lượt lưu trú`, `${avg.toFixed(1)}/5 from ${count} verified ${count === 1 ? 'stay' : 'stays'}`);
     }
-    return 'Đối soát phòng trống & biểu giá trực tiếp từ cơ sở';
+    return this.i18n.pick('Đối soát phòng trống & biểu giá trực tiếp từ cơ sở', 'Live availability and rates from the property');
   }
 
   startingPrice(room: PublicRoomTypeAvailabilityDto): number | null {
@@ -2023,7 +2121,7 @@ export class PropertyDetailPageComponent implements OnInit {
         this.promoCode.set(params.get('promoCode')?.trim() ?? '');
         this.requestedRoomTypeId = params.get('roomTypeId');
         this.preferredRoomTypeId = this.requestedRoomTypeId;
-        this.autoSwitchedRoomNotice.set(null);
+        this.roomSwitch.set(null);
         this.refresh();
       });
   }
@@ -2111,7 +2209,7 @@ export class PropertyDetailPageComponent implements OnInit {
     const prevRoomId = this.selectedRoom()?.roomTypeId ?? this.preferredRoomTypeId ?? this.requestedRoomTypeId;
     this.preferredRoomTypeId = prevRoomId;
     this.requestedRoomTypeId = null;
-    this.autoSwitchedRoomNotice.set(null);
+    this.roomSwitch.set(null);
     this.stay.update(stay => ({ ...stay, [key]: value }));
     ++this.generation;
     ++this.quoteGeneration;
@@ -2213,29 +2311,29 @@ export class PropertyDetailPageComponent implements OnInit {
           // Deep-linked roomTypeId must match an available room (never silently substitute another room).
           // When interactively editing stay criteria, auto-select the first compatible room with an inline notice if the prior choice no longer fits.
           if (this.requestedRoomTypeId) {
-            this.autoSwitchedRoomNotice.set(null);
+            this.roomSwitch.set(null);
             resolvedTarget = availableRooms.find(room => room.roomTypeId === this.requestedRoomTypeId);
           } else {
             const preferredMatch = originalPreferredRoomTypeId
               ? availableRooms.find(room => room.roomTypeId === originalPreferredRoomTypeId)
               : undefined;
             if (preferredMatch) {
-              this.autoSwitchedRoomNotice.set(null);
+              this.roomSwitch.set(null);
               resolvedTarget = preferredMatch;
             } else if (availableRooms.length > 0) {
               const fallbackRoom = availableRooms[0];
               if (originalPreferredRoomTypeId) {
-                const roomLabel = fallbackRoom.roomTypeName || fallbackRoom.name || 'hạng phòng phù hợp';
-                this.autoSwitchedRoomNotice.set(
-                  `Hạng phòng trước đó không đáp ứng đủ ${stay.guests} khách hoặc lịch mới — hệ thống đã tự động chọn "${roomLabel}".`
-                );
+                this.roomSwitch.set({
+                  guests: stay.guests,
+                  roomName: fallbackRoom.roomTypeName || fallbackRoom.name,
+                });
               } else {
-                this.autoSwitchedRoomNotice.set(null);
+                this.roomSwitch.set(null);
               }
               this.preferredRoomTypeId = fallbackRoom.roomTypeId;
               resolvedTarget = fallbackRoom;
             } else {
-              this.autoSwitchedRoomNotice.set(null);
+              this.roomSwitch.set(null);
             }
           }
 
@@ -2285,7 +2383,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   onUserSelectRoom(room: PublicRoomTypeAvailabilityDto): void {
-    this.autoSwitchedRoomNotice.set(null);
+    this.roomSwitch.set(null);
     this.selectRoom(room);
   }
 

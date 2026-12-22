@@ -15,6 +15,7 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import {
@@ -79,6 +80,91 @@ import {
   GalleryPhotoItem,
 } from '../../shared';
 
+const GPS_SEARCH_LABEL = 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn';
+
+// Localize known display values only. Keep search terms and API filter values untouched.
+const EXPLORE_EN = new Map<string, string>([
+  ['Tất cả hạng sao', 'All star ratings'],
+  ['5 sao', '5 stars'],
+  ['Từ 4 sao', '4 stars & up'],
+  ['Từ 3 sao', '3 stars & up'],
+  ['Tất cả', 'All'],
+  ['Tất cả mức giá', 'All prices'],
+  ['Dưới 800k', 'Under VND 800k'],
+  ['800k – 2 triệu', 'VND 800k – 2M'],
+  ['Trên 2 triệu', 'Over VND 2M'],
+  ['Theo giờ linh hoạt', 'Flexible hourly stays'],
+  ['Nghỉ qua đêm', 'Overnight stays'],
+  ['Gần tôi', 'Near me'],
+  ['Thương hiệu độc lập', 'Independent property'],
+  ['Chuỗi đã chọn', 'Selected chain'],
+  ['Thương hiệu đang chọn', 'Selected brand'],
+  ['Khách sạn & Lưu trú', 'Hotel & lodging'],
+  ['Khách sạn', 'Hotel'],
+  ['Resort nghỉ dưỡng', 'Resort'],
+  ['Biệt thự', 'Villa'],
+  ['Căn hộ dịch vụ', 'Serviced apartment'],
+  ['Khách sạn Boutique', 'Boutique hotel'],
+  ['Nhà khách (B&B)', 'Bed & breakfast'],
+  ['Nhà nghỉ', 'Motel'],
+  ['Căn hộ', 'Apartment'],
+  ['Hiện mỗi lượt đặt hỗ trợ một phòng.', 'Only one room per booking is supported.'],
+  ['Hình thức thuê không hợp lệ.', 'Invalid stay type.'],
+  ['Ngày lưu trú không hợp lệ.', 'Invalid stay dates.'],
+  ['Giờ nhận phòng không hợp lệ.', 'Invalid check-in time.'],
+  ['Số khách phải từ 1 đến 20.', 'Select between 1 and 20 guests.'],
+  ['Số giờ thuê không hợp lệ.', 'Invalid number of hours.'],
+  ['Ngày trả phòng phải sau ngày nhận phòng.', 'Check-out must be after check-in.'],
+  ['Ngày nhận phòng không được ở quá khứ.', 'Check-in cannot be in the past.'],
+  ['Trình duyệt không hỗ trợ định vị GPS.', 'Your browser does not support geolocation.'],
+  ['Bạn đã từ chối quyền định vị GPS.', 'Location access was denied.'],
+  ['Không thể lấy vị trí GPS hiện tại. Vui lòng thử lại.', 'We could not find your location. Please try again.'],
+  ['Đặt theo giờ', 'Hourly booking'],
+  ['Đặt qua đêm', 'Overnight booking'],
+  ['Lưu trú theo đêm', 'Nightly stay'],
+  ['Đánh giá nổi bật', 'Highly rated'],
+  ['Cơ sở đã xác minh', 'Verified property'],
+  ['Hồ bơi', 'Pool'],
+  ['Bể bơi', 'Pool'],
+  ['Hồ bơi ngoài trời', 'Outdoor pool'],
+  ['Điều hòa', 'Air conditioning'],
+  ['Điều hoà', 'Air conditioning'],
+  ['Máy lạnh', 'Air conditioning'],
+  ['Bãi đỗ xe', 'Parking'],
+  ['Chỗ đậu xe', 'Parking'],
+  ['Bãi đậu xe miễn phí', 'Free parking'],
+  ['Wifi miễn phí', 'Free Wi-Fi'],
+  ['WiFi miễn phí', 'Free Wi-Fi'],
+  ['Wi-Fi miễn phí', 'Free Wi-Fi'],
+  ['Bữa sáng', 'Breakfast'],
+  ['Bao gồm bữa sáng', 'Breakfast included'],
+  ['Bữa sáng miễn phí', 'Free breakfast'],
+  ['Ban công', 'Balcony'],
+  ['Hướng biển', 'Sea view'],
+  ['Tầm nhìn ra biển', 'Sea view'],
+  ['Phòng tắm riêng', 'Private bathroom'],
+  ['Bồn tắm', 'Bathtub'],
+  ['Máy sấy tóc', 'Hair dryer'],
+  ['Tủ lạnh', 'Fridge'],
+  ['Phòng gym', 'Gym'],
+  ['Trung tâm thể dục', 'Fitness centre'],
+  ['Nhà hàng', 'Restaurant'],
+  ['Phòng không hút thuốc', 'Non-smoking room'],
+  ['Dịch vụ phòng', 'Room service'],
+  ['Đưa đón sân bay', 'Airport shuttle'],
+  ['Bàn làm việc', 'Desk'],
+  ['Két an toàn', 'Safe'],
+  ['Lễ tân 24/7', '24-hour reception'],
+  ['Dọn phòng hàng ngày', 'Daily housekeeping'],
+  ['Thang máy', 'Lift'],
+  ['Ấm đun nước', 'Kettle'],
+  ['Nước uống miễn phí', 'Free drinking water'],
+  ['Tivi', 'TV'],
+  ['Truyền hình cáp', 'Cable TV'],
+  ['Tủ quần áo', 'Wardrobe'],
+  ['Phòng gia đình', 'Family room'],
+]);
+
 interface TenantBrandFacet {
   tenantId: string;
   tenantBrandName: string;
@@ -127,7 +213,7 @@ export type ExploreSmartChip =
       <div class="bg-[var(--surface-card)] text-[var(--text-primary)] py-1.5 sm:py-2.5 px-4 sm:px-6 lg:px-8 border-b border-[var(--border-subtle)]">
         <div class="max-w-7xl mx-auto space-y-1 sm:space-y-1.5">
           <app-breadcrumb
-            [customItems]="exploreBreadcrumbItems"
+            [customItems]="exploreBreadcrumbItems()"
             [showBackButton]="false"
           />
 
@@ -138,9 +224,9 @@ export type ExploreSmartChip =
               </h1>
               <p class="hidden sm:block text-xs text-[var(--text-secondary)] shrink-0">
                 @if (isLoading()) {
-                  <span data-testid="header-loading-count">Đang tìm chỗ nghỉ phù hợp…</span>
+                  <span data-testid="header-loading-count">{{ i18n.pick('Đang tìm chỗ nghỉ phù hợp…', 'Searching for places to stay…') }}</span>
                 } @else {
-                  <span class="tabular-nums font-semibold text-[var(--text-primary)]">{{ totalResultCount() }}</span> cơ sở lưu trú phù hợp
+                  <span class="tabular-nums font-semibold text-[var(--text-primary)]">{{ totalResultCount() }}</span> {{ i18n.pick('cơ sở lưu trú phù hợp', totalResultCount() === 1 ? 'matching stay' : 'matching stays') }}
                 }
               </p>
             </div>
@@ -161,7 +247,7 @@ export type ExploreSmartChip =
               [class.hover:text-[var(--brand-primary)]]="!aiSearchOpen() && !aiFilterError()"
             >
               <i class="pi pi-sparkles text-xs" aria-hidden="true"></i>
-              <span>Tìm bằng AI</span>
+              <span>{{ i18n.pick('Tìm bằng AI', 'Search with AI') }}</span>
             </button>
           </div>
 
@@ -180,9 +266,9 @@ export type ExploreSmartChip =
               </span>
               <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-50)] font-bold text-[var(--brand-primary)] whitespace-nowrap">
                 @if (mobileSearchExpanded()) {
-                  Thu gọn
+                  {{ i18n.pick('Thu gọn', 'Collapse') }}
                 } @else {
-                  Tìm / Đổi lịch
+                  {{ i18n.pick('Tìm / Đổi lịch', 'Search / Edit dates') }}
                 }
               </span>
             </span>
@@ -225,7 +311,7 @@ export type ExploreSmartChip =
                   [class.text-[var(--brand-primary)]]="!aiSearchOpen() && !aiFilterError()"
                   aria-hidden="true"
                 ></i>
-                <span>Tìm bằng AI</span>
+                <span>{{ i18n.pick('Tìm bằng AI', 'Search with AI') }}</span>
               </button>
             </div>
           </div>
@@ -240,7 +326,7 @@ export type ExploreSmartChip =
             </div>
           }
           @if (aiFilterError(); as message) {
-            <p role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ message }}</p>
+            <p role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ displayLabel(message) }}</p>
           }
         </div>
       </div>
@@ -274,7 +360,7 @@ export type ExploreSmartChip =
             <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 gap-2">
               <h2 id="explore-filters-heading" class="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
                 <i class="pi pi-sliders-h text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>Bộ lọc chuyên sâu</span>
+                <span>{{ i18n.pick('Bộ lọc chuyên sâu', 'More filters') }}</span>
               </h2>
               <div class="flex items-center gap-1">
                 <button
@@ -282,12 +368,12 @@ export type ExploreSmartChip =
                   (click)="resetSidebarFilters()"
                   class="min-h-11 px-2 inline-flex items-center text-xs text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
                 >
-                  Đặt lại
+                  {{ i18n.pick('Đặt lại', 'Reset') }}
                 </button>
                 <button
                   type="button"
                   (click)="closeMobileFilters()"
-                  aria-label="Đóng bộ lọc"
+                  [attr.aria-label]="i18n.pick('Đóng bộ lọc', 'Close filters')"
                   class="lg:hidden min-h-11 min-w-11 inline-flex items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                 >
                   <i class="pi pi-times text-xs" aria-hidden="true"></i>
@@ -298,7 +384,7 @@ export type ExploreSmartChip =
             @if (smartFilterChips().length > 0) {
               <div class="sm:hidden" data-testid="mobile-drawer-quick-presets">
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                  Gợi ý nhanh
+                  {{ i18n.pick('Gợi ý nhanh', 'Quick picks') }}
                 </h3>
                 <div class="flex flex-wrap gap-1.5">
                   @for (chip of smartFilterChips(); track chip.id) {
@@ -313,7 +399,7 @@ export type ExploreSmartChip =
                       [class.text-[var(--text-secondary)]]="!isChipActive(chip)"
                       [class.border-[var(--border-subtle)]]="!isChipActive(chip)"
                     >
-                      <span>{{ chip.label }}</span>
+                      <span>{{ chipLabel(chip) }}</span>
                     </button>
                   }
                 </div>
@@ -324,7 +410,7 @@ export type ExploreSmartChip =
             @if (visiblePropertyTypes().length > 0) {
               <div>
                 <h3 class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                  Loại hình lưu trú
+                  {{ i18n.pick('Loại hình lưu trú', 'Property type') }}
                 </h3>
                 <div class="space-y-1">
                   @for (type of displayedPropertyTypes(); track type.value) {
@@ -348,7 +434,7 @@ export type ExploreSmartChip =
                           (change)="togglePropertyType(type.value)"
                           class="w-[18px] h-[18px] rounded accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                         />
-                        <span>{{ type.label }}</span>
+                        <span>{{ getPropertyTypeLabel(type.value) }}</span>
                       </span>
                       @if (type.count > 0 && !hasPartialFacetCounts()) {
                         <span class="text-[var(--text-muted)] font-semibold tabular-nums shrink-0">{{ type.count }}</span>
@@ -364,7 +450,7 @@ export type ExploreSmartChip =
                     class="mt-1 min-h-11 px-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
                   >
                     <span>
-                      {{ showAllPropertyTypes() ? 'Thu gọn loại hình' : 'Xem thêm loại hình' }}
+                      {{ showAllPropertyTypes() ? i18n.pick('Thu gọn loại hình', 'Show fewer types') : i18n.pick('Xem thêm loại hình', 'Show more types') }}
                     </span>
                     <i class="pi text-xs" [ngClass]="showAllPropertyTypes() ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
                   </button>
@@ -375,7 +461,7 @@ export type ExploreSmartChip =
             <!-- 2. Khoảng giá dự kiến (core) -->
             <div data-testid="sidebar-budget-group">
               <h3 id="sidebar-budget-heading" class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] mb-2">
-                Ngân sách dự kiến
+                {{ i18n.pick('Ngân sách dự kiến', 'Budget') }}
               </h3>
               <div role="radiogroup" aria-labelledby="sidebar-budget-heading" class="space-y-1">
                 @for (range of budgetPresets; track range.key) {
@@ -400,7 +486,7 @@ export type ExploreSmartChip =
                         (change)="applyPriceRange(range.key, range.min, range.max)"
                         class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                       />
-                      <span>{{ range.label }}</span>
+                      <span>{{ displayLabel(range.label) }}</span>
                     </span>
                     @if (isBudgetPresetActive(range)) {
                       <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
@@ -417,15 +503,15 @@ export type ExploreSmartChip =
               class="group border-t border-[var(--border-subtle)] pt-3"
             >
               <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
-                <span>Hạng sao</span>
+                <span>{{ i18n.pick('Hạng sao', 'Star rating') }}</span>
                 <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
                   @if (selectedMinStar() !== null) {
-                    <span>{{ selectedMinStar() === 5 ? '5 sao' : 'Từ ' + selectedMinStar() + ' sao' }}</span>
+                    <span>{{ starLabel(selectedMinStar()!) }}</span>
                   }
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
                 </span>
               </summary>
-              <div role="radiogroup" aria-label="Hạng sao" class="mt-2 space-y-1">
+              <div role="radiogroup" [attr.aria-label]="i18n.pick('Hạng sao', 'Star rating')" class="mt-2 space-y-1">
                 @for (opt of starRatingOptions; track opt.label) {
                   <label
                     [for]="'star-rating-' + (opt.value ?? 'all')"
@@ -448,7 +534,7 @@ export type ExploreSmartChip =
                         (change)="selectMinStarRating(opt.value)"
                         class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                       />
-                      <span>{{ opt.label }}</span>
+                      <span>{{ displayLabel(opt.label) }}</span>
                     </span>
                     @if (minStarRating() === opt.value) {
                       <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
@@ -466,10 +552,10 @@ export type ExploreSmartChip =
                 class="group border-t border-[var(--border-subtle)] pt-3"
               >
                 <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
-                  <span>Chuỗi thương hiệu</span>
+                  <span>{{ i18n.pick('Chuỗi thương hiệu', 'Hotel chains') }}</span>
                   <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
                     @if (isAnyTenantBrandSelected()) {
-                      <span>Đang lọc</span>
+                      <span>{{ i18n.pick('Đang lọc', 'Active') }}</span>
                     }
                     <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
                   </span>
@@ -494,7 +580,7 @@ export type ExploreSmartChip =
                         (change)="selectTenantBrand(null)"
                         class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                       />
-                      <span>Tất cả chuỗi</span>
+                      <span>{{ i18n.pick('Tất cả chuỗi', 'All chains') }}</span>
                     </span>
                     <span class="flex items-center gap-1.5 shrink-0">
                       @if (!hasPartialFacetCounts()) {
@@ -525,7 +611,7 @@ export type ExploreSmartChip =
                           (change)="selectTenantBrand(tenant.tenantId || null, tenant.tenantSlug ?? null)"
                           class="w-[18px] h-[18px] accent-[var(--brand-primary)] focus:ring-[var(--focus-ring)] shrink-0 cursor-pointer"
                         />
-                        <span class="truncate">{{ tenant.tenantBrandName }}</span>
+                        <span class="truncate">{{ displayLabel(tenant.tenantBrandName) }}</span>
                       </span>
                       <span class="flex items-center gap-1.5 shrink-0">
                         @if (!hasPartialFacetCounts() && (serverFacets() !== null || tenant.branchCount > 0)) {
@@ -546,7 +632,7 @@ export type ExploreSmartChip =
                     class="mt-1 min-h-11 px-2 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
                   >
                     <span>
-                      {{ showAllBrands() ? 'Thu gọn danh sách chuỗi' : 'Xem thêm ' + (tenantBrandFacets().length - 3) + ' chuỗi' }}
+                      {{ showAllBrands() ? i18n.pick('Thu gọn danh sách chuỗi', 'Show fewer chains') : i18n.pick('Xem thêm ' + (tenantBrandFacets().length - 3) + ' chuỗi', 'Show more chains (' + (tenantBrandFacets().length - 3) + ')') }}
                     </span>
                     <i class="pi text-xs" [ngClass]="showAllBrands() ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
                   </button>
@@ -561,12 +647,12 @@ export type ExploreSmartChip =
               class="group border-t border-[var(--border-subtle)] pt-3"
             >
               <summary class="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] hover:text-[var(--brand-primary)]">
-                <span>Khoảng cách</span>
+                <span>{{ i18n.pick('Khoảng cách', 'Distance') }}</span>
                 <span class="inline-flex items-center gap-1.5 normal-case font-semibold text-[var(--brand-primary)]">
                   @if (maxDistanceMeters() !== null) {
                     <span>{{ formatRadiusLabel(maxDistanceMeters()!) }}</span>
                   } @else if (hasActiveGps()) {
-                    <span>GPS bật</span>
+                    <span>{{ i18n.pick('GPS bật', 'GPS on') }}</span>
                   }
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
                 </span>
@@ -585,7 +671,7 @@ export type ExploreSmartChip =
                     [class.font-medium]="maxDistanceMeters() !== opt.value"
                     [class.hover:bg-[var(--surface-subtle)]]="maxDistanceMeters() !== opt.value"
                   >
-                    <span>{{ opt.label }}</span>
+                    <span>{{ displayLabel(opt.label) }}</span>
                     @if (maxDistanceMeters() === opt.value) {
                       <i class="pi pi-check text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
                     }
@@ -604,15 +690,15 @@ export type ExploreSmartChip =
                   class="mt-2.5 w-full min-h-11 px-3 py-2 rounded-xl bg-[var(--brand-primary-50)] hover:bg-[var(--brand-primary-100)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'" aria-hidden="true"></i>
-                  <span>{{ isMapLocating() ? 'Đang định vị...' : 'Định vị GPS gần tôi' }}</span>
+                  <span>{{ isMapLocating() ? i18n.pick('Đang định vị...', 'Locating...') : i18n.pick('Định vị GPS gần tôi', 'Use my location') }}</span>
                 </button>
                 <p class="mt-1 text-xs text-[var(--text-muted)]">
-                  Bật GPS để đo khoảng cách thực tế từ vị trí của bạn
+                  {{ i18n.pick('Bật GPS để đo khoảng cách thực tế từ vị trí của bạn', 'Enable GPS to measure distance from your location') }}
                 </p>
               }
               @if (mapGeoError()) {
                 <p role="alert" data-testid="sidebar-geo-error" class="mt-2 text-xs text-[var(--status-danger-fg)] font-medium">
-                  {{ mapGeoError() }}
+                  {{ displayLabel(mapGeoError()) }}
                 </p>
               }
             </details>
@@ -624,14 +710,14 @@ export type ExploreSmartChip =
                 (click)="closeMobileFilters()"
                 class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer transition-colors"
               >
-                Xem {{ totalResultCount() }} kết quả
+                {{ i18n.pick('Xem ' + totalResultCount() + ' kết quả', 'Show results (' + totalResultCount() + ')') }}
               </button>
             </div>
           </aside>
 
           <!-- CỘT PHẢI: KẾT QUẢ TÌM KIẾM & DANH SÁCH KHÁCH SẠN (9 CỘT) -->
           <main class="lg:col-span-9 min-w-0 space-y-1.5 sm:space-y-2.5">
-            <h2 class="sr-only">Danh sách chỗ nghỉ phù hợp</h2>
+            <h2 class="sr-only">{{ i18n.pick('Danh sách chỗ nghỉ phù hợp', 'Matching properties') }}</h2>
             @if (promoCode(); as activePromo) {
               <div
                 data-testid="active-promo-banner"
@@ -643,21 +729,21 @@ export type ExploreSmartChip =
                   </span>
                   <div class="min-w-0">
                     <p class="text-xs font-bold text-[var(--status-success-fg)] truncate">
-                      Đang áp dụng mã khuyến mãi: <span class="font-mono uppercase">{{ activePromo }}</span>
+                      {{ i18n.pick('Đang áp dụng mã khuyến mãi:', 'Applied promo code:') }} <span class="font-mono uppercase">{{ activePromo }}</span>
                     </p>
                     <p class="text-xs text-[var(--status-success-fg)] opacity-90">
-                      Mã ưu đãi sẽ được tự động mang sang trang chi tiết và giữ phòng.
+                      {{ i18n.pick('Mã ưu đãi sẽ được tự động mang sang trang chi tiết và giữ phòng.', 'Your promo code will carry over to the property and reservation pages.') }}
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   (click)="clearPromoCode()"
-                  aria-label="Xóa mã khuyến mãi"
+                  [attr.aria-label]="i18n.pick('Xóa mã khuyến mãi', 'Remove promo code')"
                   class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <i class="pi pi-times text-xs" aria-hidden="true"></i>
-                  <span>Bỏ mã</span>
+                  <span>{{ i18n.pick('Bỏ mã', 'Remove code') }}</span>
                 </button>
               </div>
             }
@@ -674,7 +760,7 @@ export type ExploreSmartChip =
                   <div class="min-w-0 space-y-0.5">
                     <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
                       <p class="text-xs font-bold text-[var(--text-primary)] truncate">
-                        {{ activeGeoLabel() || 'Đang tìm chỗ nghỉ gần vị trí GPS của bạn' }}
+                        {{ geoLabel() }}
                       </p>
                       <button
                         type="button"
@@ -684,26 +770,27 @@ export type ExploreSmartChip =
                         class="min-h-11 px-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer disabled:opacity-50"
                       >
                         <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-spin pi-compass' : 'pi-refresh'" aria-hidden="true"></i>
-                        <span>{{ isMapLocating() ? 'Đang định vị...' : 'Định vị lại' }}</span>
+                        <span>{{ isMapLocating() ? i18n.pick('Đang định vị...', 'Locating...') : i18n.pick('Định vị lại', 'Refresh location') }}</span>
                       </button>
                     </div>
                     <div class="flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)]">
-                      <span>Khoảng cách đo theo đường chim bay · ưu tiên gần nhất</span>
+                      <span>{{ i18n.pick('Khoảng cách đo theo đường chim bay · ưu tiên gần nhất', 'Straight-line distance · nearest first') }}</span>
                       @if (gpsAccuracyMeters() !== null) {
                         @if (gpsAccuracyMeters()! > 500) {
                           <span
                             data-testid="gps-accuracy-warning"
                             class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] font-semibold"
                           >
-                            Định vị qua Wi-Fi/IP (sai số ~±{{ (gpsAccuracyMeters()! / 1000).toFixed(1) }}km) — nên chọn trực tiếp quận/tỉnh nếu vị trí bị lệch
+                            {{ i18n.pick('Định vị qua Wi-Fi/IP (sai số ~±' + (gpsAccuracyMeters()! / 1000).toFixed(1) + 'km) — nên chọn trực tiếp quận/tỉnh nếu vị trí bị lệch',
+                    'Wi-Fi/IP location (accuracy ±' + (gpsAccuracyMeters()! / 1000).toFixed(1) + ' km). Select your district or province if the location is inaccurate.') }}
                           </span>
                         } @else if (gpsAccuracyMeters()! <= 150) {
                           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] font-semibold tabular-nums">
-                            GPS chính xác ~±{{ gpsAccuracyMeters() }}m
+                            {{ i18n.pick('GPS chính xác', 'GPS accuracy') }} ~±{{ gpsAccuracyMeters() }}m
                           </span>
                         } @else {
                           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] font-semibold tabular-nums">
-                            Độ chính xác ~±{{ gpsAccuracyMeters() }}m
+                            {{ i18n.pick('Độ chính xác', 'Accuracy') }} ~±{{ gpsAccuracyMeters() }}m
                           </span>
                         }
                       }
@@ -735,7 +822,7 @@ export type ExploreSmartChip =
                     (click)="clearGpsLocation()"
                     class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-bold bg-[var(--status-danger-bg)] hover:opacity-90 text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] transition-colors cursor-pointer"
                   >
-                    Tắt GPS
+                    {{ i18n.pick('Tắt GPS', 'Turn off GPS') }}
                   </button>
                 </div>
               </div>
@@ -753,35 +840,35 @@ export type ExploreSmartChip =
                 <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
                   @if (isLoading()) {
                     <span class="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap" data-testid="toolbar-loading-count">
-                      Đang tìm chỗ nghỉ phù hợp…
+                      {{ i18n.pick('Đang tìm chỗ nghỉ phù hợp…', 'Searching for places to stay…') }}
                     </span>
                   } @else if (hasStrictRadiusFilter()) {
                     <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums" data-testid="strict-radius-count">
-                      {{ directFilteredProperties().length }} cơ sở lưu trú trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
+                      {{ directFilteredProperties().length }} {{ i18n.pick('cơ sở lưu trú trong bán kính', directFilteredProperties().length === 1 ? 'property within' : 'properties within') }} {{ formatRadiusLabel(maxDistanceMeters()!) }}
                     </span>
                     @if (!hasActiveGps() && !searchFilter().landmarkSlug) {
                       <span
                         data-testid="radius-landmark-fallback-badge"
                         class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-0.5 rounded-md bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)]"
                       >
-                        <span>Tính từ địa danh gần nhất</span>
+                        <span>{{ i18n.pick('Tính từ địa danh gần nhất', 'From the nearest landmark') }}</span>
                         <button
                           type="button"
                           (click)="locateNearbyOnMap()"
                           class="min-h-11 inline-flex items-center px-2 font-bold underline hover:opacity-80 cursor-pointer"
                         >
-                          Bật GPS của tôi
+                          {{ i18n.pick('Bật GPS của tôi', 'Enable GPS') }}
                         </button>
                       </span>
                     }
                     @if (expandedNearbyProperties().length > 0) {
                       <span class="text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] tabular-nums">
-                        +{{ expandedNearbyProperties().length }} gợi ý ngoài bán kính
+                        +{{ expandedNearbyProperties().length }} {{ i18n.pick('gợi ý ngoài bán kính', 'more nearby options outside this radius') }}
                       </span>
                     }
                   } @else {
                     <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                      Tìm thấy {{ totalResultCount() }} chỗ nghỉ
+                      {{ i18n.pick('Tìm thấy ' + totalResultCount() + ' chỗ nghỉ', totalResultCount() + (totalResultCount() === 1 ? ' stay found' : ' stays found')) }}
                     </span>
                   }
                   <span class="hidden sm:inline text-xs text-[var(--text-muted)]" aria-hidden="true">·</span>
@@ -802,7 +889,7 @@ export type ExploreSmartChip =
                     class="lg:hidden min-h-11 px-2 sm:px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   >
                     <i class="pi pi-sliders-h text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                    <span>Bộ lọc</span>
+                    <span>{{ i18n.pick('Bộ lọc', 'Filters') }}</span>
                     @if (activeSidebarFilterCount() > 0) {
                       <span
                         data-testid="mobile-filters-count-badge"
@@ -813,7 +900,7 @@ export type ExploreSmartChip =
                     }
                   </button>
 
-                  <div class="inline-flex p-0.5 sm:p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0" role="group" aria-label="Chế độ hiển thị">
+                  <div class="inline-flex p-0.5 sm:p-1 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] shrink-0" role="group" [attr.aria-label]="i18n.pick('Chế độ hiển thị', 'View mode')">
                     <button
                       type="button"
                       data-testid="view-mode-list-btn"
@@ -827,7 +914,7 @@ export type ExploreSmartChip =
                       [class.hover:text-[var(--text-primary)]]="viewMode() !== 'list'"
                     >
                       <i class="pi pi-list text-xs hidden sm:inline" aria-hidden="true"></i>
-                      <span>Danh sách</span>
+                      <span>{{ i18n.pick('Danh sách', 'List') }}</span>
                     </button>
                     <button
                       type="button"
@@ -842,7 +929,7 @@ export type ExploreSmartChip =
                       [class.hover:text-[var(--text-primary)]]="viewMode() !== 'map'"
                     >
                       <i class="pi pi-map text-xs hidden sm:inline" aria-hidden="true"></i>
-                      <span>Bản đồ</span>
+                      <span>{{ i18n.pick('Bản đồ', 'Map') }}</span>
                     </button>
                   </div>
                 </div>
@@ -851,24 +938,24 @@ export type ExploreSmartChip =
                 <div class="flex items-center justify-between gap-2 w-full sm:w-auto min-w-0 shrink-0">
                   <div class="flex items-center gap-1.5 flex-1 sm:flex-none min-w-0">
                     <label for="sortBySelect" class="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap shrink-0">
-                      Sắp xếp:
+                      {{ i18n.pick('Sắp xếp:', 'Sort by:') }}
                     </label>
                     <select
                       id="sortBySelect"
                       name="sortBy"
                       [ngModel]="sortBy()"
                       (ngModelChange)="onSortChange($event)"
-                      aria-label="Sắp xếp kết quả"
+                      [attr.aria-label]="i18n.pick('Sắp xếp kết quả', 'Sort results')"
                       class="min-h-11 flex-1 sm:flex-none w-full sm:w-auto min-w-0 text-xs font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-xl px-2.5 sm:px-3 py-2 focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] cursor-pointer shadow-2xs truncate"
                     >
                       @if (hasActiveGps() || sortBy() === 'distance_asc') {
-                        <option value="distance_asc">Gần tôi nhất</option>
+                        <option value="distance_asc">{{ i18n.pick('Gần tôi nhất', 'Nearest to me') }}</option>
                       } @else {
-                        <option value="recommended">Phù hợp nhất</option>
+                        <option value="recommended">{{ i18n.pick('Phù hợp nhất', 'Recommended') }}</option>
                       }
-                      <option value="price_asc">Giá thấp đến cao</option>
-                      <option value="price_desc">Giá cao đến thấp</option>
-                      <option value="rating_desc">Đánh giá cao nhất</option>
+                      <option value="price_asc">{{ i18n.pick('Giá thấp đến cao', 'Price: low to high') }}</option>
+                      <option value="price_desc">{{ i18n.pick('Giá cao đến thấp', 'Price: high to low') }}</option>
+                      <option value="rating_desc">{{ i18n.pick('Đánh giá cao nhất', 'Top rated') }}</option>
                     </select>
                   </div>
                   @if (activeSidebarFilterCount() > 0) {
@@ -878,7 +965,7 @@ export type ExploreSmartChip =
                       (click)="resetSidebarFilters()"
                       class="sm:hidden min-h-11 px-2.5 py-1.5 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                     >
-                      <span>Xóa lọc ({{ activeSidebarFilterCount() }})</span>
+                      <span>{{ i18n.pick('Xóa lọc', 'Clear filters') }} ({{ activeSidebarFilterCount() }})</span>
                       <span aria-hidden="true" class="font-bold leading-none">×</span>
                     </button>
                   }
@@ -889,11 +976,11 @@ export type ExploreSmartChip =
                 <div
                   data-testid="smart-filter-chips-bar"
                   class="hidden sm:flex items-center gap-2 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)] overflow-x-auto"
-                  aria-label="Gợi ý bộ lọc thông minh AI"
+                  [attr.aria-label]="i18n.pick('Gợi ý bộ lọc thông minh AI', 'AI filter suggestions')"
                 >
                   <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-muted)] shrink-0">
                     <i class="pi pi-sparkles text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                    <span>Gợi ý nhanh:</span>
+                    <span>{{ i18n.pick('Gợi ý nhanh:', 'Quick picks:') }}</span>
                   </span>
                   <div class="flex items-center gap-1.5 flex-nowrap">
                     @for (chip of smartFilterChips().slice(0, 4); track chip.id) {
@@ -909,7 +996,7 @@ export type ExploreSmartChip =
                         [class.border-[var(--border-subtle)]]="!isChipActive(chip)"
                         [class.hover:bg-[var(--border-subtle)]]="!isChipActive(chip)"
                       >
-                        <span>{{ chip.label }}</span>
+                        <span>{{ chipLabel(chip) }}</span>
                         @if (chip.count && !hasPartialFacetCounts()) {
                           <span
                             class="text-xs px-1.5 py-0.5 rounded-full tabular-nums"
@@ -932,14 +1019,14 @@ export type ExploreSmartChip =
               <div
                 data-testid="mobile-active-filter-pills"
                 class="sm:hidden flex flex-wrap gap-1.5"
-                aria-label="Bộ lọc đang áp dụng"
+                [attr.aria-label]="i18n.pick('Bộ lọc đang áp dụng', 'Active filters')"
               >
                 @for (pill of activeFilterPills(); track pill.id) {
                   <button
                     type="button"
                     [attr.data-testid]="'dismiss-filter-' + pill.id"
                     (click)="clearActiveFilterPill(pill)"
-                    [attr.aria-label]="'Bỏ lọc ' + pill.label"
+                    [attr.aria-label]="i18n.pick('Bỏ lọc ', 'Remove filter: ') + pill.label"
                     class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] hover:bg-[var(--brand-primary-100)] transition-colors cursor-pointer"
                   >
                     <span>{{ pill.label }}</span>
@@ -953,11 +1040,11 @@ export type ExploreSmartChip =
             @if (isLoading()) {
               <div
                 role="status"
-                aria-label="Đang tải danh sách chỗ nghỉ"
+                [attr.aria-label]="i18n.pick('Đang tải danh sách chỗ nghỉ', 'Loading properties')"
                 data-testid="explore-loading-skeleton"
                 class="space-y-3"
               >
-                <span class="sr-only">Đang tải danh sách chỗ nghỉ...</span>
+                <span class="sr-only">{{ i18n.pick('Đang tải danh sách chỗ nghỉ...', 'Loading properties...') }}</span>
                 @for (item of [1, 2, 3]; track item) {
                   <div
                     class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden flex flex-col md:flex-row animate-pulse"
@@ -993,16 +1080,16 @@ export type ExploreSmartChip =
             } @else if (loadError()) {
               <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--status-danger-border)] p-12 text-center space-y-3">
                 <i class="pi pi-exclamation-circle text-[var(--status-danger-fg)] text-3xl" aria-hidden="true"></i>
-                <h3 class="text-base font-bold text-[var(--text-primary)]">Không thể tải dữ liệu tìm kiếm</h3>
+                <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Không thể tải dữ liệu tìm kiếm', 'Unable to load search results') }}</h3>
                 <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto text-pretty">
-                  Đã có lỗi xảy ra trong quá trình truy vấn hệ thống. Vui lòng thử lại sau giây&nbsp;lát.
+                  {{ i18n.pick('Đã có lỗi xảy ra trong quá trình truy vấn hệ thống. Vui lòng thử lại sau giây&nbsp;lát.', 'Something went wrong during the search. Please try again shortly.') }}
                 </p>
                 <button
                   type="button"
                   (click)="loadPublicProperties()"
                   class="min-h-11 px-4 py-2 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] cursor-pointer"
                 >
-                  Tải lại
+                  {{ i18n.pick('Tải lại', 'Retry') }}
                 </button>
               </div>
             } @else if (filteredProperties().length === 0) {
@@ -1010,16 +1097,16 @@ export type ExploreSmartChip =
                 <div class="w-16 h-16 rounded-full bg-[var(--surface-subtle)] text-[var(--brand-primary)] flex items-center justify-center mx-auto text-2xl">
                   <i class="pi pi-building text-2xl" aria-hidden="true"></i>
                 </div>
-                <h3 class="text-base font-bold text-[var(--text-primary)]">Chưa tìm thấy cơ sở phù hợp</h3>
+                <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Chưa tìm thấy cơ sở phù hợp', 'No matching properties') }}</h3>
                 <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-                  Không có phòng nào đáp ứng trọn vẹn bộ lọc của bạn trong khoảng thời gian hoặc khu vực đã chọn. Quý khách vui lòng thử nới rộng bán kính, chọn ngày khác hoặc xóa bớt bộ lọc.
+                  {{ i18n.pick('Không có phòng nào đáp ứng trọn vẹn bộ lọc của bạn trong khoảng thời gian hoặc khu vực đã chọn. Quý khách vui lòng thử nới rộng bán kính, chọn ngày khác hoặc xóa bớt bộ lọc.', 'No rooms match your filters for these dates or location. Try a wider radius, different dates or fewer filters.') }}
                 </p>
                 <button
                   type="button"
                   (click)="resetSidebarFilters()"
                   class="min-h-11 px-4 py-2.5 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] transition-colors cursor-pointer"
                 >
-                  Xóa bộ lọc &amp; Xem tất cả
+                  {{ i18n.pick('Xóa bộ lọc &amp; Xem tất cả', 'Clear filters & show all') }}
                 </button>
               </div>
             } @else {
@@ -1031,10 +1118,10 @@ export type ExploreSmartChip =
                   >
                     <div class="space-y-0.5">
                       <p class="text-xs font-bold text-[var(--status-warning-fg)]">
-                        Không có cơ sở lưu trú nào trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
+                        {{ i18n.pick('Không có cơ sở lưu trú nào trong bán kính', 'No properties within') }} {{ formatRadiusLabel(maxDistanceMeters()!) }}
                       </p>
                       <p class="text-xs text-[var(--status-warning-fg)] opacity-90">
-                        Bạn có thể nới rộng bán kính tìm kiếm hoặc xem các gợi ý lân cận gần nhất bên dưới.
+                        {{ i18n.pick('Bạn có thể nới rộng bán kính tìm kiếm hoặc xem các gợi ý lân cận gần nhất bên dưới.', 'Try a wider search radius or browse nearby options below.') }}
                       </p>
                     </div>
                     <div class="flex flex-wrap items-center gap-2">
@@ -1044,7 +1131,7 @@ export type ExploreSmartChip =
                           (click)="setMaxDistance(10000)"
                           class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white cursor-pointer transition-colors"
                         >
-                          Mở rộng &lt; 10km
+                          {{ i18n.pick('Mở rộng &lt; 10km', 'Expand to &lt; 10 km') }}
                         </button>
                       }
                       <button
@@ -1052,7 +1139,7 @@ export type ExploreSmartChip =
                         (click)="setMaxDistance(null)"
                         class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] cursor-pointer transition-colors"
                       >
-                        Xem tất cả quanh đây
+                        {{ i18n.pick('Xem tất cả quanh đây', 'Show all nearby') }}
                       </button>
                     </div>
                   </div>
@@ -1090,7 +1177,7 @@ export type ExploreSmartChip =
                             </span>
                             <div class="space-y-0.5 max-w-[208px]">
                               <span class="block text-xs font-semibold text-[var(--text-secondary)] leading-snug">
-                                Chưa có ảnh thực tế từ cơ sở
+                                {{ i18n.pick('Chưa có ảnh thực tế từ cơ sở', 'No property photos yet') }}
                               </span>
                               @if (getPropertyCompactLocation(property); as placeholderLoc) {
                                 <span class="block text-xs text-[var(--text-muted)] truncate">
@@ -1116,10 +1203,10 @@ export type ExploreSmartChip =
                               data-testid="property-view-gallery-btn"
                               (click)="openGalleryModal(property)"
                               class="min-h-11 absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                              title="Xem toàn bộ ảnh"
+                              [title]="i18n.pick('Xem toàn bộ ảnh', 'View all photos')"
                             >
                               <i class="pi pi-images text-xs" aria-hidden="true"></i>
-                              <span>Xem ảnh</span>
+                              <span>{{ i18n.pick('Xem ảnh', 'Photos') }}</span>
                             </button>
                           }
                         }
@@ -1148,7 +1235,7 @@ export type ExploreSmartChip =
                                   <span class="text-xs text-[var(--text-muted)]">({{ property.reviewCount }})</span>
                                 </span>
                               } @else {
-                                <span class="text-xs text-[var(--text-muted)] font-medium">Chưa có đánh giá</span>
+                                <span class="text-xs text-[var(--text-muted)] font-medium">{{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}</span>
                               }
                             </div>
                           </div>
@@ -1179,7 +1266,7 @@ export type ExploreSmartChip =
                                   data-testid="expanded-nearby-badge"
                                   class="shrink-0 inline-flex items-center text-xs font-semibold px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]"
                                 >
-                                  Gợi ý mở rộng lân cận
+                                  {{ i18n.pick('Gợi ý mở rộng lân cận', 'Nearby suggestion') }}
                                 </span>
                               }
                             </div>
@@ -1189,7 +1276,7 @@ export type ExploreSmartChip =
                             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                               @for (amenity of amenityPreview; track amenity) {
                                 <span class="px-2 py-0.5 rounded-md text-xs font-medium bg-[var(--surface-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
-                                  {{ amenity }}
+                                  {{ displayLabel(amenity) }}
                                 </span>
                               }
                             </div>
@@ -1201,9 +1288,9 @@ export type ExploreSmartChip =
                           <div class="min-w-0">
                             <span class="text-xs text-[var(--text-muted)] block">
                               @if (searchFilter().rentalType === 'Daily') {
-                                Giá khởi điểm
+                                {{ i18n.pick('Giá khởi điểm', 'From') }}
                               } @else {
-                                Giá khởi điểm ({{ getRentalModeLabel(searchFilter().rentalType) }})
+                                {{ i18n.pick('Giá khởi điểm', 'From') }} ({{ getRentalModeLabel(searchFilter().rentalType) }})
                               }
                             </span>
                             <div class="flex items-baseline gap-1">
@@ -1213,7 +1300,7 @@ export type ExploreSmartChip =
                                 </span>
                                 <span class="text-xs text-[var(--text-muted)] whitespace-nowrap">/ {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
                               } @else {
-                                <span class="text-sm font-semibold text-[var(--text-secondary)]">Liên hệ báo giá</span>
+                                <span class="text-sm font-semibold text-[var(--text-secondary)]">{{ i18n.pick('Liên hệ báo giá', 'Contact for pricing') }}</span>
                               }
                             </div>
                           </div>
@@ -1223,10 +1310,10 @@ export type ExploreSmartChip =
                               type="button"
                               (click)="selectPropertyForMap(property); switchViewMode('map')"
                               class="hidden sm:inline-flex min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors items-center gap-1 cursor-pointer"
-                              title="Xem vị trí trên bản đồ"
+                              [title]="i18n.pick('Xem vị trí trên bản đồ', 'View location on the map')"
                             >
                               <i class="pi pi-map text-[var(--text-muted)] text-xs" aria-hidden="true"></i>
-                              <span>Bản đồ</span>
+                              <span>{{ i18n.pick('Bản đồ', 'Map') }}</span>
                             </button>
                             <a
                               [routerLink]="['/booking/properties', property.slug]"
@@ -1234,7 +1321,7 @@ export type ExploreSmartChip =
                               data-testid="property-card-cta-link"
                               class="min-h-11 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-all cursor-pointer shadow-2xs hover:shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                             >
-                              <span>Xem phòng<span class="hidden sm:inline"> &amp; Đặt ngay</span></span>
+                              <span>{{ i18n.pick('Xem phòng', 'View rooms') }}<span class="hidden sm:inline"> {{ i18n.pick('&amp; Đặt ngay', '&amp; book now') }}</span></span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                             </a>
                           </div>
@@ -1260,9 +1347,9 @@ export type ExploreSmartChip =
                       <span class="px-2.5 py-1 rounded-lg bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] inline-flex items-center gap-1.5">
                         <i class="pi pi-compass text-[var(--status-warning-fg)]" aria-hidden="true"></i>
                         @if (hasStrictRadiusFilter()) {
-                          <span>Gợi ý gần nhất ngoài bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }} cơ sở)</span>
+                          <span>{{ i18n.pick('Gợi ý gần nhất ngoài bán kính', 'Nearest stays outside the radius of') }} {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }} {{ i18n.pick('cơ sở', expandedNearbyProperties().length === 1 ? 'property' : 'properties') }})</span>
                         } @else {
-                          <span>Gợi ý lân cận gần nhất ({{ expandedNearbyProperties().length }} cơ sở)</span>
+                          <span>{{ i18n.pick('Gợi ý lân cận gần nhất', 'Closest nearby stays') }} ({{ expandedNearbyProperties().length }} {{ i18n.pick('cơ sở', expandedNearbyProperties().length === 1 ? 'property' : 'properties') }})</span>
                         }
                       </span>
                       <div class="flex-1 h-px bg-[var(--status-warning-border)]"></div>
@@ -1277,7 +1364,7 @@ export type ExploreSmartChip =
                 <!-- PHÂN TRANG (PAGINATION) -->
                 @if (totalResultCount() > 0) {
                   <nav
-                    aria-label="Phân trang di động"
+                    [attr.aria-label]="i18n.pick('Phân trang di động', 'Mobile pagination')"
                     data-testid="mobile-pagination-bar"
                     class="sm:hidden mt-4 px-3 py-2 rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xs flex flex-nowrap items-center justify-between gap-2"
                   >
@@ -1289,13 +1376,13 @@ export type ExploreSmartChip =
                       class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                     >
                       <i class="pi pi-angle-left text-xs" aria-hidden="true"></i>
-                      <span>Trước</span>
+                      <span>{{ i18n.pick('Trước', 'Previous') }}</span>
                     </button>
                     <span
                       data-testid="mobile-pagination-badge"
                       class="px-3 py-1.5 rounded-full bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] tabular-nums whitespace-nowrap"
                     >
-                      Trang {{ currentPage() }} / {{ totalPages() > 0 ? totalPages() : 1 }}
+                      {{ i18n.pick('Trang', 'Page') }} {{ currentPage() }} / {{ totalPages() > 0 ? totalPages() : 1 }}
                     </span>
                     <button
                       type="button"
@@ -1304,7 +1391,7 @@ export type ExploreSmartChip =
                       [disabled]="currentPage() >= (totalPages() > 0 ? totalPages() : 1)"
                       class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-1 whitespace-nowrap shrink-0 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer transition-colors"
                     >
-                      <span>Sau</span>
+                      <span>{{ i18n.pick('Sau', 'Next') }}</span>
                       <i class="pi pi-angle-right text-xs" aria-hidden="true"></i>
                     </button>
                   </nav>
@@ -1314,8 +1401,8 @@ export type ExploreSmartChip =
                       [page]="currentPage()"
                       [pageSize]="pageSize()"
                       [totalCount]="totalResultCount()"
-                      unitLabel="cơ sở lưu trú"
-                      pageSizeLabel="Hiển thị:"
+                      [unitLabel]="i18n.pick('cơ sở lưu trú', 'properties')"
+                      [pageSizeLabel]="i18n.pick('Hiển thị:', 'Show:')"
                       (pageChange)="onPageChange($event)"
                       (pageSizeChange)="onPageSizeChange($event)"
                     />
@@ -1365,7 +1452,7 @@ export type ExploreSmartChip =
                                 data-testid="map-card-brand-label"
                                 class="text-xs font-extrabold text-[var(--brand-primary)] uppercase tracking-wider leading-snug break-words"
                               >
-                                {{ property.tenantBrandName }}
+                                {{ displayLabel(property.tenantBrandName) }}
                               </span>
                               @if (property.reviewCount > 0 && property.ratingAverage > 0) {
                                 <span class="text-xs font-bold text-[var(--status-success-fg)] shrink-0 inline-flex items-center gap-0.5 tabular-nums">
@@ -1373,7 +1460,7 @@ export type ExploreSmartChip =
                                   <span>{{ property.ratingAverage | number:'1.1-1' }} ({{ property.reviewCount }})</span>
                                 </span>
                               } @else {
-                                <span class="text-xs text-[var(--text-muted)] shrink-0">Chưa có đánh giá</span>
+                                <span class="text-xs text-[var(--text-muted)] shrink-0">{{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}</span>
                               }
                             </div>
                             <h3 class="font-display text-sm font-bold text-[var(--text-primary)] truncate mt-0.5">
@@ -1391,12 +1478,12 @@ export type ExploreSmartChip =
                                     class="inline-flex items-center gap-0.5 text-xs font-bold px-1.5 py-0.5 rounded bg-[var(--brand-primary-50)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] tabular-nums"
                                   >
                                     <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
-                                    <span>{{ property.distanceFormatted || ('Cách ' + formatDistance(property.distanceMeters)) }}</span>
+                                    <span>{{ propertyDistance(property) }}</span>
                                   </span>
                                 }
                                 @if (property.isExpandedNearbySuggestion) {
                                   <span class="inline-flex items-center text-xs font-semibold px-1.5 py-0.5 rounded bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                                    Gợi ý mở rộng lân cận
+                                    {{ i18n.pick('Gợi ý mở rộng lân cận', 'Nearby suggestion') }}
                                   </span>
                                 }
                               </div>
@@ -1409,7 +1496,7 @@ export type ExploreSmartChip =
                               {{ property.startingPriceForSelectedMode | vndCurrency }}
                               <span data-testid="map-card-price-unit" class="text-[var(--text-muted)] font-normal"> / {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
                             } @else {
-                              Báo giá
+                              {{ i18n.pick('Báo giá', 'Get a quote') }}
                             }
                           </span>
                           <div class="flex flex-wrap items-center gap-2 ml-auto">
@@ -1424,7 +1511,7 @@ export type ExploreSmartChip =
                                 : 'bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border-[var(--border-strong)]'"
                             >
                               <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
-                              <span>{{ isMapPropertySelected(property) ? 'Đang hiển thị' : 'Định vị' }}</span>
+                              <span>{{ isMapPropertySelected(property) ? i18n.pick('Đang hiển thị', 'Selected') : i18n.pick('Định vị', 'Locate') }}</span>
                             </button>
                             <a
                               [routerLink]="['/booking/properties', property.slug]"
@@ -1432,7 +1519,7 @@ export type ExploreSmartChip =
                               data-testid="map-card-view-rooms-link"
                               class="min-h-11 px-3 py-1.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors inline-flex items-center gap-1 whitespace-nowrap shrink-0"
                             >
-                              <span>Xem phòng</span>
+                              <span>{{ i18n.pick('Xem phòng', 'View rooms') }}</span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                             </a>
                           </div>
@@ -1454,9 +1541,9 @@ export type ExploreSmartChip =
                         <span class="px-2 py-0.5 rounded-md bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] inline-flex items-center gap-1">
                           <i class="pi pi-compass text-[var(--status-warning-fg)] text-xs" aria-hidden="true"></i>
                           @if (hasStrictRadiusFilter()) {
-                            <span>Gợi ý ngoài bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }})</span>
+                            <span>{{ i18n.pick('Gợi ý ngoài bán kính', 'Suggestions beyond') }} {{ formatRadiusLabel(maxDistanceMeters()!) }} ({{ expandedNearbyProperties().length }})</span>
                           } @else {
-                            <span>Gợi ý lân cận ({{ expandedNearbyProperties().length }})</span>
+                            <span>{{ i18n.pick('Gợi ý lân cận', 'Nearby suggestions') }} ({{ expandedNearbyProperties().length }})</span>
                           }
                         </span>
                         <div class="flex-1 h-px bg-[var(--status-warning-border)]"></div>
@@ -1475,7 +1562,7 @@ export type ExploreSmartChip =
                         class="lg:hidden w-full min-h-11 px-4 py-2.5 rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--brand-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-2xs"
                       >
                         <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
-                        <span>Xem thêm {{ remainingMobileMapCount() }} chỗ nghỉ trên bản đồ</span>
+                        <span>{{ i18n.pick('Xem thêm ' + remainingMobileMapCount() + ' chỗ nghỉ trên bản đồ', 'Show more stays on map (' + remainingMobileMapCount() + ')') }}</span>
                       </button>
                     }
 
@@ -1496,10 +1583,10 @@ export type ExploreSmartChip =
                         <div class="flex flex-wrap items-center gap-2">
                           <span class="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                             <i class="pi pi-map text-[var(--brand-primary)]" aria-hidden="true"></i>
-                            <span>Bản đồ khu vực</span>
+                            <span>{{ i18n.pick('Bản đồ khu vực', 'Area map') }}</span>
                           </span>
                           <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] tabular-nums" data-testid="map-pin-count">
-                            {{ mapMarkers().length }} vị trí
+                            {{ mapMarkers().length }} {{ i18n.pick('vị trí', mapMarkers().length === 1 ? 'location' : 'locations') }}
                           </span>
                         </div>
                         <button
@@ -1509,12 +1596,12 @@ export type ExploreSmartChip =
                           class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] hover:bg-[var(--brand-primary-100)] text-[var(--brand-primary)] border border-[var(--brand-primary-200)] text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <i class="pi text-xs" [ngClass]="isMapLocating() ? 'pi-compass pi-spin' : 'pi-map-marker'" aria-hidden="true"></i>
-                          <span>{{ isMapLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
+                          <span>{{ isMapLocating() ? i18n.pick('Đang định vị...', 'Locating...') : i18n.pick('Gần tôi', 'Near me') }}</span>
                         </button>
                       </div>
                       @if (mapGeoError()) {
                         <p role="alert" class="px-3.5 py-2 bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-medium border-b border-[var(--status-danger-border)]">
-                          {{ mapGeoError() }}
+                          {{ displayLabel(mapGeoError()) }}
                         </p>
                       }
 
@@ -1523,14 +1610,14 @@ export type ExploreSmartChip =
                         @if (mapMarkers().length === 0) {
                           <div class="h-full flex flex-col items-center justify-center p-6 text-center space-y-2">
                             <i class="pi pi-map-marker text-3xl text-[var(--text-muted)]" aria-hidden="true"></i>
-                            <p class="text-xs font-bold text-[var(--text-secondary)]">Các cơ sở trong kết quả chưa có tọa độ để hiển thị trên bản đồ</p>
+                            <p class="text-xs font-bold text-[var(--text-secondary)]">{{ i18n.pick('Các cơ sở trong kết quả chưa có tọa độ để hiển thị trên bản đồ', 'No location data is available for these properties.') }}</p>
                           </div>
                         } @else {
                           <app-osm-tile-map
                             [markers]="mapMarkers()"
                             [selectedId]="activeMapProperty()?.propertyId ?? null"
                             [showDirectionsFallback]="false"
-                            ariaLabel="Bản đồ vị trí các cơ sở lưu trú"
+                            [ariaLabel]="i18n.pick('Bản đồ vị trí các cơ sở lưu trú', 'Map of property locations')"
                             (markerSelect)="selectPropertyById($event)"
                           />
                         }
@@ -1542,7 +1629,7 @@ export type ExploreSmartChip =
                           class="px-4 py-2 bg-[var(--surface-subtle)] border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] flex items-center gap-1.5 tabular-nums"
                         >
                           <i class="pi pi-info-circle text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true"></i>
-                          <span>{{ propertiesWithoutCoordsCount() }} cơ sở hiển thị vị trí khu vực ước tính</span>
+                          <span>{{ propertiesWithoutCoordsCount() }} {{ i18n.pick('cơ sở hiển thị vị trí khu vực ước tính', propertiesWithoutCoordsCount() === 1 ? 'property with an approximate location' : 'properties with approximate locations') }}</span>
                         </div>
                       }
 
@@ -1554,7 +1641,7 @@ export type ExploreSmartChip =
                         >
                           <div class="min-w-[12rem] flex-1">
                             @if (selected.tenantBrandName) {
-                              <div class="text-xs uppercase font-bold text-[var(--brand-primary)] tracking-wider leading-snug break-words">{{ selected.tenantBrandName }}</div>
+                              <div class="text-xs uppercase font-bold text-[var(--brand-primary)] tracking-wider leading-snug break-words">{{ displayLabel(selected.tenantBrandName) }}</div>
                             }
                             <h3 data-testid="map-preview-dock-title" class="font-display text-base font-bold text-[var(--text-primary)] line-clamp-2 leading-snug">{{ selected.name }}</h3>
                             <p class="text-xs text-[var(--text-secondary)] truncate mt-0.5">{{ getPropertyAddress(selected) }}</p>
@@ -1566,10 +1653,10 @@ export type ExploreSmartChip =
                               rel="noopener noreferrer"
                               data-testid="map-preview-directions-link"
                               class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                              title="Mở chỉ đường trên Google Maps"
+                              [title]="i18n.pick('Mở chỉ đường trên Google Maps', 'Get directions in Google Maps')"
                             >
                               <i class="pi pi-directions text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                              <span>Chỉ đường</span>
+                              <span>{{ i18n.pick('Chỉ đường', 'Directions') }}</span>
                             </a>
                             @if (selected.latitude && selected.longitude) {
                               <a
@@ -1578,10 +1665,10 @@ export type ExploreSmartChip =
                                 rel="noopener noreferrer"
                                 data-testid="map-preview-street-link"
                                 class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary-50)] text-[var(--text-primary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
-                                title="Xem ảnh đường phố quanh cơ sở"
+                                [title]="i18n.pick('Xem ảnh đường phố quanh cơ sở', 'View streets near the property')"
                               >
                                 <i class="pi pi-eye text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                                <span>Xem phố</span>
+                                <span>{{ i18n.pick('Xem phố', 'Street View') }}</span>
                               </a>
                             }
                             <a
@@ -1589,14 +1676,14 @@ export type ExploreSmartChip =
                               [queryParams]="propertyLinkQueryParams()"
                               class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center gap-1.5 transition-all shadow-sm whitespace-nowrap"
                             >
-                              <span>Xem phòng &amp; Đặt</span>
+                              <span>{{ i18n.pick('Xem phòng &amp; Đặt', 'View rooms & book') }}</span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                             </a>
                           </div>
                         </div>
                       } @else {
                         <div class="p-3 bg-[var(--surface-subtle)] border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
-                          Chọn một cơ sở trong danh sách hoặc bấm vào ghim trên bản đồ để xem chi tiết.
+                          {{ i18n.pick('Chọn một cơ sở trong danh sách hoặc bấm vào ghim trên bản đồ để xem chi tiết.', 'Choose a property from the list or select a map pin to see details.') }}
                         </div>
                       }
                     </div>
@@ -1619,6 +1706,7 @@ export type ExploreSmartChip =
   `
 })
 export class ExploreSearchPageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly locationService = inject(LocationService, { optional: true });
   private readonly route = inject(ActivatedRoute);
@@ -1661,10 +1749,10 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly mobileSearchExpanded = signal<boolean>(false);
   readonly showAllBrands = signal<boolean>(false);
   readonly showAllPropertyTypes = signal<boolean>(false);
-  readonly exploreBreadcrumbItems: BreadcrumbItem[] = [
-    { label: 'Trang chủ', url: '/booking', isLast: false },
-    { label: 'Tìm phòng', url: '/booking/explore', isLast: true },
-  ];
+  readonly exploreBreadcrumbItems = computed<BreadcrumbItem[]>(() => [
+    { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', isLast: false },
+    { label: this.i18n.pick('Tìm phòng', 'Find a room'), url: '/booking/explore', isLast: true },
+  ]);
   readonly distanceOptions: readonly { label: string; value: number | null }[] = [
     { label: 'Tất cả', value: null },
     { label: '< 2 km', value: 2000 },
@@ -1788,19 +1876,19 @@ export class ExploreSearchPageComponent implements OnInit {
     if (minP !== null || maxP !== null) {
       const matched = this.priceRangeOptions.find((r) => r.key === this.selectedPriceRangeKey());
       const label =
-        matched?.label ??
+        (matched ? this.displayLabel(matched.label) : undefined) ??
         (minP !== null && maxP !== null
-          ? `${(minP / 1000).toLocaleString('vi-VN')}k – ${(maxP / 1000).toLocaleString('vi-VN')}k`
+          ? `${(minP / 1000).toLocaleString(this.i18n.pick('vi-VN', 'en-US'))}k – ${(maxP / 1000).toLocaleString(this.i18n.pick('vi-VN', 'en-US'))}k`
           : minP !== null
-            ? `Từ ${(minP / 1000).toLocaleString('vi-VN')}k`
-            : `Dưới ${(maxP! / 1000).toLocaleString('vi-VN')}k`);
+            ? `${this.i18n.pick('Từ', 'From')} ${(minP / 1000).toLocaleString(this.i18n.pick('vi-VN', 'en-US'))}k`
+            : `${this.i18n.pick('Dưới', 'Under')} ${(maxP! / 1000).toLocaleString(this.i18n.pick('vi-VN', 'en-US'))}k`);
       pills.push({ id: 'price', label, kind: 'price' });
     }
     const stars = this.minStarRating();
     if (stars !== null) {
       pills.push({
         id: 'stars',
-        label: stars === 5 ? '5 sao' : `Từ ${stars} sao`,
+        label: this.starLabel(stars),
         kind: 'starRating',
       });
     }
@@ -1808,7 +1896,7 @@ export class ExploreSearchPageComponent implements OnInit {
       const matchedBrand = this.tenantBrandFacets().find((b) => this.isTenantBrandSelected(b));
       pills.push({
         id: 'brand',
-        label: matchedBrand?.tenantBrandName ?? this.searchFilter().tenantSlug ?? 'Chuỗi đã chọn',
+        label: this.displayLabel(matchedBrand?.tenantBrandName ?? this.searchFilter().tenantSlug ?? 'Chuỗi đã chọn'),
         kind: 'brand',
       });
     }
@@ -1884,8 +1972,8 @@ export class ExploreSearchPageComponent implements OnInit {
         id: p.propertyId,
         lat,
         lng,
-        label: formatMapPriceLabel(p.startingPriceForSelectedMode, p.name),
-        title: resolved.approximate ? `${p.name} (vị trí khu vực ước tính)` : p.name,
+        label: this.mapPrice(p),
+        title: resolved.approximate ? `${p.name} (${this.i18n.pick('vị trí khu vực ước tính', 'approximate location')})` : p.name,
       });
     }
 
@@ -2052,9 +2140,9 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly radiusBasisHint = computed<string>(() => {
     const filter = this.searchFilter();
     if (filter.userLatitude != null && filter.userLongitude != null) {
-      return 'Tính theo khoảng cách đường chim bay từ vị trí GPS của bạn.';
+      return this.i18n.pick('Tính theo khoảng cách đường chim bay từ vị trí GPS của bạn.', 'Straight-line distance from your GPS location.');
     }
-    return 'Tính theo khoảng cách tới địa danh gần nhất của từng cơ sở.';
+    return this.i18n.pick('Tính theo khoảng cách tới địa danh gần nhất của từng cơ sở.', 'Distance from each property to its nearest landmark.');
   });
 
   readonly budgetPresets = [
@@ -2097,21 +2185,24 @@ export class ExploreSearchPageComponent implements OnInit {
   readonly pageTitle = computed<string>(() => {
     const filter = this.searchFilter();
     const kw = filter.destinationKeyword;
-    if (kw) return `Kết quả tìm kiếm cho "${kw}"`;
+    if (kw) return this.i18n.pick(`Kết quả tìm kiếm cho "${kw}"`, `Search results for "${kw}"`);
     if (filter.userLatitude != null && filter.userLongitude != null) {
       const label = this.activeGeoLabel()?.trim().replace(/^gần\s+/iu, '');
+      if (this.i18n.isEnglish()) {
+        return label && label !== GPS_SEARCH_LABEL ? `Stays near ${label}` : 'Stays near you';
+      }
       return label ? `Chỗ nghỉ gần ${label}` : 'Chỗ nghỉ gần vị trí của bạn';
     }
-    return 'Khám phá Chỗ Nghỉ & Khách Sạn';
+    return this.i18n.pick('Khám phá Chỗ Nghỉ & Khách Sạn', 'Explore hotels and stays');
   });
 
   readonly mobileSummaryDestination = computed<string>(() => {
     const kw = this.searchFilter().destinationKeyword?.trim();
     if (kw) return kw;
     if (this.hasActiveGps()) {
-      return this.activeGeoLabel()?.trim() || 'Gần vị trí của bạn';
+      return this.activeGeoLabel()?.trim() ? this.geoLabel() : this.i18n.pick('Gần vị trí của bạn', 'Near you');
     }
-    return 'Tất cả điểm đến';
+    return this.i18n.pick('Tất cả điểm đến', 'All destinations');
   });
 
   readonly mobileSummaryDates = computed<string>(() => {
@@ -2124,7 +2215,7 @@ export class ExploreSearchPageComponent implements OnInit {
     if (filter.rentalType === 'Hourly') {
       const datePart = formatShort(filter.checkInDate);
       const timePart = filter.checkInTime?.trim() || '14:00';
-      const hoursPart = `${filter.durationHours || 2} giờ`;
+      const hoursPart = `${filter.durationHours || 2} ${this.i18n.pick('giờ', filter.durationHours === 1 ? 'hour' : 'hours')}`;
       return [datePart, timePart, hoursPart].filter(Boolean).join(' · ');
     }
     if (filter.rentalType === 'Overnight') {
@@ -2139,7 +2230,7 @@ export class ExploreSearchPageComponent implements OnInit {
     const filter = this.searchFilter();
     const modeLabel = this.getRentalModeLabel(filter.rentalType);
     const datesLabel = this.mobileSummaryDates();
-    const guestsLabel = filter.guests > 0 ? `${filter.guests} khách` : '';
+    const guestsLabel = filter.guests > 0 ? `${filter.guests} ${this.i18n.pick('khách', filter.guests === 1 ? 'guest' : 'guests')}` : '';
     return [modeLabel, datesLabel, guestsLabel].filter(Boolean).join(' · ');
   });
 
@@ -2697,7 +2788,7 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   private resolveActiveGeoLabel(lat: number, lng: number): void {
-    this.activeGeoLabel.set('Đang tìm chỗ nghỉ gần vị trí GPS của bạn');
+    this.activeGeoLabel.set(GPS_SEARCH_LABEL);
     this.activeGeoSub?.unsubscribe();
     this.activeGeoSub = this.locationService
       ?.reverseGeocode(lat, lng)
@@ -2945,8 +3036,47 @@ export class ExploreSearchPageComponent implements OnInit {
     this.onFilterBarChange(this.searchFilter());
   }
 
+  protected displayLabel(value?: string | null): string {
+    if (!value) return '';
+    return this.i18n.isEnglish() ? EXPLORE_EN.get(value) ?? value : value;
+  }
+
+  protected chipLabel(chip: ExploreSmartChip): string {
+    if (chip.filterKey === 'destinationKeyword') return chip.label;
+    if (this.i18n.isEnglish() && chip.id === 'chip-near-1km') {
+      return `Near ${this.searchFilter().destinationKeyword?.trim() || 'you'} (< 1 km)`;
+    }
+    return this.displayLabel(chip.label);
+  }
+
+  protected starLabel(stars: number): string {
+    return stars === 5
+      ? this.i18n.pick('5 sao', '5 stars')
+      : this.i18n.pick(`Từ ${stars} sao`, `${stars} stars & up`);
+  }
+
+  protected geoLabel(): string {
+    const label = this.activeGeoLabel()?.trim() || GPS_SEARCH_LABEL;
+    if (this.i18n.isVietnamese()) return label;
+    return label === GPS_SEARCH_LABEL ? 'Searching for stays near you' : label.replace(/^gần\s+/iu, 'Near ');
+  }
+
+  protected propertyDistance(property: PublicPropertyDto): string {
+    const distance = property.distanceFormatted || this.formatDistance(property.distanceMeters);
+    return this.i18n.pick(
+      property.distanceFormatted || `Cách ${distance}`,
+      `${distance.replace(/^cách\s+/iu, '')} away`,
+    );
+  }
+
+  private mapPrice(property: PublicPropertyDto): string {
+    const price = property.startingPriceForSelectedMode;
+    const label = formatMapPriceLabel(price, property.name);
+    return this.i18n.isEnglish() && price != null && price >= 1_000_000 ? label.replace(/tr$/, 'M') : label;
+  }
+
   getPropertyTypeLabel(type?: PropertyType | string | null): string {
-    return formatCanonicalPropertyTypeLabel(type);
+    return this.displayLabel(formatCanonicalPropertyTypeLabel(type));
   }
 
   applyPriceRange(key: string, min: number | null, max: number | null): void {
@@ -3312,8 +3442,8 @@ export class ExploreSearchPageComponent implements OnInit {
 
     const photos: GalleryPhotoItem[] = urls.map((url, idx) => ({
       url,
-      title: `${property.name} - Ảnh ${idx + 1}`,
-      category: 'Ảnh cơ sở',
+      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${idx + 1}`,
+      category: this.i18n.pick('Ảnh cơ sở', 'Property photos'),
     }));
     this.selectedGalleryModal.set({
       title: property.name,
@@ -3327,17 +3457,17 @@ export class ExploreSearchPageComponent implements OnInit {
 
   getRentalModeLabel(mode: RentalType): string {
     switch (mode) {
-      case 'Hourly': return 'Theo giờ';
-      case 'Overnight': return 'Qua đêm';
-      default: return 'Theo ngày';
+      case 'Hourly': return this.i18n.pick('Theo giờ', 'Hourly');
+      case 'Overnight': return this.i18n.pick('Qua đêm', 'Overnight');
+      default: return this.i18n.pick('Theo ngày', 'Daily');
     }
   }
 
   getPriceUnitShort(mode: RentalType): string {
     switch (mode) {
-      case 'Hourly': return 'giờ';
-      case 'Overnight': return 'đêm qua đêm';
-      default: return 'đêm';
+      case 'Hourly': return this.i18n.pick('giờ', 'hour');
+      case 'Overnight': return this.i18n.pick('đêm qua đêm', 'night');
+      default: return this.i18n.pick('đêm', 'night');
     }
   }
 
@@ -3349,7 +3479,7 @@ export class ExploreSearchPageComponent implements OnInit {
   getPropertyAddress(property: PublicPropertyDto): string {
     const mainAddr = property.addressLine || property.address || '';
     const address = formatDedupedAddress([mainAddr, property.wardName, property.city || property.provinceName]);
-    return this.sanitizeVn(address || 'Chưa công bố địa chỉ');
+    return this.sanitizeVn(address || this.i18n.pick('Chưa công bố địa chỉ', 'Address unavailable'));
   }
 
   getPropertyShortAddress(property: PublicPropertyDto): string {
@@ -3357,26 +3487,27 @@ export class ExploreSearchPageComponent implements OnInit {
   }
 
   getCombinedTypeAndStarLabel(property: PublicPropertyDto): string {
-    const typeLabel = formatCanonicalPropertyTypeLabel(property.propertyTypeName || property.propertyType);
+    const typeLabel = this.getPropertyTypeLabel(property.propertyTypeName || property.propertyType);
     const stars = property.starRating ?? 0;
     return stars > 0 ? `${typeLabel} · ${stars}★` : typeLabel;
   }
 
   getPropertyPrimaryDistanceLabel(property: PublicPropertyDto): string {
     if (this.hasActiveGps() && (property.distanceFormatted || property.distanceMeters != null)) {
-      return this.sanitizeVn(property.distanceFormatted || `Cách ${this.formatDistance(property.distanceMeters)}`).trim();
+      return this.sanitizeVn(this.propertyDistance(property)).trim();
     }
     const primaryLandmark = property.nearbyLandmarks?.[0];
     if (primaryLandmark) {
       const lmName = this.sanitizeVn(primaryLandmark.landmarkName || primaryLandmark.name).trim();
       const lmDist = primaryLandmark.distanceFormatted?.trim() || this.formatDistance(primaryLandmark.distanceMeters);
       if (lmName && lmDist) {
+        if (this.i18n.isEnglish()) return `${lmDist.replace(/^cách\s+/iu, '')} from ${lmName}`;
         return lmDist.toLowerCase().startsWith('cách') ? `${lmDist} ${lmName}` : `Cách ${lmName} ${lmDist}`;
       }
-      if (lmName) return `Gần ${lmName}`;
+      if (lmName) return `${this.i18n.pick('Gần', 'Near')} ${lmName}`;
     }
     if (property.distanceFormatted || property.distanceMeters != null) {
-      return this.sanitizeVn(property.distanceFormatted || `Cách ${this.formatDistance(property.distanceMeters)}`).trim();
+      return this.sanitizeVn(this.propertyDistance(property)).trim();
     }
     return '';
   }
@@ -3437,7 +3568,7 @@ export class ExploreSearchPageComponent implements OnInit {
       0,
       ...(property.availableRoomTypes ?? []).map((r) => r.maxGuests ?? r.maxOccupancy ?? 0)
     );
-    if (maxCapacity > 0 && pushHighlight(`Tối đa ${maxCapacity} khách`)) {
+    if (maxCapacity > 0 && pushHighlight(this.i18n.pick(`Tối đa ${maxCapacity} khách`, `Up to ${maxCapacity} ${maxCapacity === 1 ? 'guest' : 'guests'}`))) {
       return Array.from(set);
     }
 
@@ -3456,7 +3587,7 @@ export class ExploreSearchPageComponent implements OnInit {
       brand &&
       brand.toLowerCase() !== 'thương hiệu độc lập' &&
       brand.toLowerCase() !== this.sanitizeVn(property.name).trim().toLowerCase() &&
-      pushHighlight(`Chuỗi ${brand}`)
+      pushHighlight(this.i18n.pick(`Chuỗi ${brand}`, `${brand} chain`))
     ) {
       return Array.from(set);
     }

@@ -5,6 +5,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { Title } from '@angular/platform-browser';
 import { Password } from 'primeng/password';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -38,7 +39,6 @@ export function isValidPhoneIdentifier(value: string): boolean {
 
 const GOOGLE_GIS_BUTTON_OPTIONS = {
   text: 'continue_with' as const,
-  locale: 'vi',
   shape: 'rectangular' as const,
   size: 'large' as const
 };
@@ -105,8 +105,8 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       <!-- 2. HEADER TIÊU ĐỀ THEO TỪNG CỔNG -->
       <div class="text-center mb-4">
         @if (!isAdminPortal()) {
-          <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance mb-1">Đăng nhập Khách hàng</h1>
-          <p class="text-xs text-[var(--text-secondary)] text-balance">Tra cứu đơn đặt phòng, quản lý thẻ thành viên chuỗi &amp; ví điểm thưởng</p>
+          <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance mb-1">{{ i18n.pick('Đăng nhập Khách hàng', 'Guest sign-in') }}</h1>
+          <p class="text-xs text-[var(--text-secondary)] text-balance">{{ i18n.pick('Tra cứu đơn đặt phòng, quản lý thẻ thành viên chuỗi & ví điểm thưởng', 'Find bookings, manage your membership and check your reward points.') }}</p>
         } @else {
           <h1 class="text-2xl font-bold text-[var(--text-primary)] text-balance mb-1">Quản trị Khách sạn &amp; Nền tảng</h1>
           <p class="text-xs text-[var(--text-secondary)] text-balance">Bảng điều khiển quản lý phòng, lễ tân, buồng phòng &amp; cấu hình SaaS</p>
@@ -131,7 +131,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 : 'pi-info-circle text-[var(--auth-alert-warn-fg)]'"
               aria-hidden="true"
             ></i>
-            <span class="text-pretty leading-relaxed">{{ errorMessage() }}</span>
+            <span class="text-pretty leading-relaxed">{{ loginErrorText() }}</span>
           </div>
 
           @if (errorKind() === 'oauth' || errorKind() === 'system') {
@@ -143,7 +143,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 [disabled]="loading()"
                 class="min-h-11 px-3 py-1.5 rounded-lg border border-[var(--auth-alert-warn-border)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
               >
-                Thử lại
+                {{ isAdminPortal() ? 'Thử lại' : i18n.pick('Thử lại', 'Try again') }}
               </button>
               @if (!isAdminPortal()) {
                 <button
@@ -153,7 +153,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                   [disabled]="loading()"
                   class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  Dùng SMS OTP
+                  {{ i18n.pick('Dùng SMS OTP', 'Use an SMS code') }}
                 </button>
               }
             </div>
@@ -185,13 +185,13 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
         </app-form-field>
 
         <!-- Password Field (clean label row, utility row directly below) -->
-        <app-form-field #passwordField controlId="password" label="Mật khẩu" [required]="true" [error]="passwordError">
+        <app-form-field #passwordField controlId="password" [label]="isAdminPortal() ? 'Mật khẩu' : i18n.pick('Mật khẩu', 'Password')" [required]="true" [error]="passwordError">
           <p-password
             inputId="password"
             formControlName="password"
             [feedback]="false"
             [toggleMask]="true"
-            placeholder="Nhập mật khẩu của bạn"
+            [placeholder]="isAdminPortal() ? 'Nhập mật khẩu của bạn' : i18n.pick('Nhập mật khẩu của bạn', 'Enter your password')"
             styleClass="w-full"
             inputStyleClass="app-form-control bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             autocomplete="current-password"
@@ -210,7 +210,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               data-testid="login-remember-me"
               formControlName="rememberMe"
             />
-            <span>Ghi nhớ đăng nhập</span>
+            <span>{{ isAdminPortal() ? 'Ghi nhớ đăng nhập' : i18n.pick('Ghi nhớ đăng nhập', 'Remember me') }}</span>
           </label>
 
           <button
@@ -219,7 +219,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             (click)="navigateToForgotPassword()"
             class="inline-flex items-center min-h-11 px-1 text-xs font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline transition-colors cursor-pointer"
           >
-            Quên mật khẩu?
+            {{ isAdminPortal() ? 'Quên mật khẩu?' : i18n.pick('Quên mật khẩu?', 'Forgot password?') }}
           </button>
         </div>
 
@@ -232,10 +232,10 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           >
             @if (loading()) {
               <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
-              <span>Đang xử lý đăng nhập...</span>
+              <span>{{ isAdminPortal() ? 'Đang xử lý đăng nhập...' : i18n.pick('Đang xử lý đăng nhập...', 'Signing in...') }}</span>
             } @else {
               <i [class]="portal() === 'guest' ? 'pi pi-user text-base' : 'pi pi-sign-in text-base'" aria-hidden="true"></i>
-              <span>{{ portal() === 'guest' ? 'Đăng nhập Khách hàng' : 'Đăng nhập Ban quản lý (PMS)' }}</span>
+              <span>{{ portal() === 'guest' ? i18n.pick('Đăng nhập Khách hàng', 'Guest sign-in') : 'Đăng nhập Ban quản lý (PMS)' }}</span>
             }
           </button>
         </div>
@@ -249,7 +249,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               <div class="w-full border-t border-[var(--border-subtle)]"></div>
             </div>
             <span class="relative z-10 bg-[var(--surface-card)] px-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
-              Hoặc tiếp tục với
+              {{ i18n.pick('Hoặc tiếp tục với', 'Or continue with') }}
             </span>
           </div>
 
@@ -278,7 +278,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                   <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                   <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
                 </svg>
-                <span>Tiếp tục với Google</span>
+                <span>{{ i18n.pick('Tiếp tục với Google', 'Continue with Google') }}</span>
               </button>
             }
           </div>
@@ -292,7 +292,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-bold shadow-2xs transition-colors cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-subtle)] disabled:cursor-not-allowed"
           >
             <i class="pi pi-phone text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-            <span>Đăng nhập bằng Số điện thoại (SMS OTP)</span>
+            <span>{{ i18n.pick('Đăng nhập bằng Số điện thoại (SMS OTP)', 'Sign in with a text message (SMS OTP)') }}</span>
           </button>
         </div>
       }
@@ -303,9 +303,9 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <div class="flex items-center justify-between mb-2.5 gap-2">
             <span class="text-xs font-bold text-[var(--text-secondary)] uppercase tracking-wider flex items-center gap-1.5">
               <i class="pi pi-key text-xs text-[var(--status-warning-fg)]" aria-hidden="true"></i>
-              <span>Điền nhanh Email kiểm thử (Dev Mode)</span>
+              <span>{{ i18n.pick('Điền nhanh Email kiểm thử (Dev Mode)', 'Fill in a test email (Dev Mode)') }}</span>
             </span>
-            <span class="text-xs text-[var(--text-muted)]">Không lưu mật khẩu</span>
+            <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Không lưu mật khẩu', 'Passwords are not stored') }}</span>
           </div>
 
           @if (portal() === 'guest') {
@@ -315,7 +315,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                   <i class="pi pi-star text-xs" aria-hidden="true"></i>
                 </div>
                 <div class="min-w-0">
-                  <div class="text-xs font-bold text-[var(--text-primary)] truncate">Khách hàng VIP (Guest)</div>
+                  <div class="text-xs font-bold text-[var(--text-primary)] truncate">{{ i18n.pick('Khách hàng VIP (Guest)', 'VIP guest') }}</div>
                   <div class="text-xs text-[var(--brand-primary)] truncate">guest.vip&#64;hotelsaas.local</div>
                 </div>
               </div>
@@ -325,7 +325,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 [disabled]="loading()"
                 class="min-h-11 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-2xs transition-colors shrink-0 cursor-pointer disabled:opacity-50"
               >
-                Điền email
+                {{ i18n.pick('Điền email', 'Fill in email') }}
               </button>
             </div>
           } @else {
@@ -428,22 +428,22 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       <div class="mt-3.5 pt-2.5 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-secondary)] space-y-0.5">
         @if (portal() === 'guest') {
           <div>
-            <span>Chưa có tài khoản khách lưu trú? </span>
+            <span>{{ i18n.pick('Chưa có tài khoản khách lưu trú? ', 'New to LuxeStay? ') }}</span>
             <a
               routerLink="/register"
               [queryParams]="registerQueryParams()"
               class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
             >
-              Đăng ký tài khoản
+              {{ i18n.pick('Đăng ký tài khoản', 'Create an account') }}
             </a>
           </div>
           <div>
-            <span>Cần tra cứu nhanh đơn đặt phòng? </span>
+            <span>{{ i18n.pick('Cần tra cứu nhanh đơn đặt phòng? ', 'Looking for a booking? ') }}</span>
             <a
               routerLink="/booking/lookup"
               class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--text-primary)] hover:text-[var(--brand-primary)] hover:underline"
             >
-              Tra cứu bằng mã đặt phòng
+              {{ i18n.pick('Tra cứu bằng mã đặt phòng', 'Find it with your booking code') }}
             </a>
           </div>
           @if (!returnUrl()) {
@@ -454,7 +454,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 (click)="setPortal('admin')"
                 class="inline-flex items-center min-h-11 px-2 text-xs font-medium text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:underline transition-colors cursor-pointer"
               >
-                Đăng nhập đối tác khách sạn
+                {{ i18n.pick('Đăng nhập đối tác khách sạn', 'Hotel partner sign-in') }}
               </button>
             </div>
           }
@@ -504,6 +504,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
   `
 })
 export class LoginPage implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly socialAuth = inject(SocialAuthService);
@@ -526,10 +527,10 @@ export class LoginPage implements OnInit {
   portal = signal<PortalType>('guest');
   readonly isAdminPortal = computed(() => this.portal() === 'admin');
   readonly identifierLabel = computed(() =>
-    this.isAdminPortal() ? 'Email hoặc Tên đăng nhập' : 'Email hoặc Số điện thoại'
+    this.isAdminPortal() ? 'Email hoặc Tên đăng nhập' : this.i18n.pick('Email hoặc Số điện thoại', 'Email or phone number')
   );
   readonly identifierPlaceholder = computed(() =>
-    this.isAdminPortal() ? 'ten@khachsan.vn hoặc admin' : 'ten@vidu.vn hoặc 0912 345 678'
+    this.isAdminPortal() ? 'ten@khachsan.vn hoặc admin' : this.i18n.pick('ten@vidu.vn hoặc 0912 345 678', 'name@example.com or 0912 345 678')
   );
   readonly portalQueryParam = signal<string | null>(null);
   readonly returnUrl = signal<string | null>(null);
@@ -546,6 +547,15 @@ export class LoginPage implements OnInit {
   loading = signal(false);
   errorMessage = signal<string | null>(null);
   errorKind = signal<LoginErrorKind | null>(null);
+  readonly loginErrorText = computed(() => {
+    const message = this.errorMessage();
+    if (!message || this.isAdminPortal() || this.i18n.isVietnamese()) return message;
+    switch (this.errorKind()) {
+      case 'oauth': return 'Unable to sign in with Google. Try again or use your email or phone number.';
+      case 'system': return 'Sign-in is temporarily unavailable. Please try again in a moment.';
+      default: return 'Unable to sign in. Check your email or phone number and password.';
+    }
+  });
   lastFailedAction = signal<'password' | 'google' | null>(null);
   showBranchSelector = signal(false);
   showPhoneOtpModal = signal(false);
@@ -582,20 +592,20 @@ export class LoginPage implements OnInit {
     if (control.hasError('required')) {
       return this.isAdminPortal()
         ? 'Vui lòng nhập email hoặc tên đăng nhập'
-        : 'Vui lòng nhập email hoặc số điện thoại';
+        : this.i18n.pick('Vui lòng nhập email hoặc số điện thoại', 'Enter your email or phone number');
     }
     if (control.hasError('invalidAdminIdentifier')) {
       return 'Email hoặc tên đăng nhập không hợp lệ (tối thiểu 3 ký tự, không chứa khoảng trắng)';
     }
     if (control.hasError('invalidGuestIdentifier')) {
-      return 'Vui lòng nhập email hoặc số điện thoại hợp lệ';
+      return this.i18n.pick('Vui lòng nhập email hoặc số điện thoại hợp lệ', 'Enter a valid email or phone number');
     }
     return '';
   }
 
   get passwordError(): string {
     const control = this.loginForm.controls.password;
-    return control.touched && control.hasError('required') ? 'Mật khẩu không được để trống' : '';
+    return control.touched && control.hasError('required') ? (this.isAdminPortal() ? 'Mật khẩu không được để trống' : this.i18n.pick('Mật khẩu không được để trống', 'Enter your password')) : '';
   }
 
   constructor() {
@@ -603,7 +613,7 @@ export class LoginPage implements OnInit {
       this.titleService.setTitle(
         this.portal() === 'admin'
           ? 'Đăng nhập Quản trị — LuxeStay Cloud'
-          : 'Đăng nhập — LuxeStay'
+          : this.i18n.pick('Đăng nhập — LuxeStay', 'Sign in — LuxeStay')
       );
     });
 
@@ -630,6 +640,7 @@ export class LoginPage implements OnInit {
           },
           {
             ...GOOGLE_GIS_BUTTON_OPTIONS,
+            locale: this.i18n.locale(),
             width,
             theme: isDark ? 'filled_black' : 'outline'
           }
@@ -804,9 +815,9 @@ export class LoginPage implements OnInit {
     // PHÂN HỆ 1: Khách hàng Lưu trú (Customer / Guest)
     if (globalRole === 'Customer' || globalRole === 'Guest') {
       if (method === 'google') {
-        this.notification.success(`Đăng nhập Google thành công! Chào mừng ${response.user.fullName}`);
+        this.notification.success(this.i18n.pick(`Đăng nhập Google thành công! Chào mừng ${response.user.fullName}`, `Signed in with Google. Welcome, ${response.user.fullName}!`));
       } else if (method === 'password') {
-        this.notification.success(`Chào mừng quý khách ${response.user.fullName}!`);
+        this.notification.success(this.i18n.pick(`Chào mừng quý khách ${response.user.fullName}!`, `Welcome, ${response.user.fullName}!`));
       }
       this.navigateToReturnUrl(returnUrl, '/booking/profile');
       return;

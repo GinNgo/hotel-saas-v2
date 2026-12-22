@@ -7,7 +7,7 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { CommonModule, DOCUMENT } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -308,6 +308,34 @@ const SERVICE_VI_FALLBACKS: Record<string, { name: string; icon: string }> = {
             </p>
           </div>
 
+          @if (isStaging) {
+            <details class="rounded-xl border border-[var(--border-subtle)] px-4 py-3 text-sm">
+              <summary class="cursor-pointer font-semibold text-[var(--text-primary)]">
+                Hướng dẫn và ví dụ trên Staging
+              </summary>
+              <div class="mt-3 space-y-3 text-[var(--text-secondary)]">
+                <p>Gửi một cảnh báo mẫu ở tầng trình duyệt cho trang tra cứu đặt phòng.
+                  Hệ thống sẽ tìm mã mới trong 15 phút gần nhất ở tất cả mức độ.
+                  Thao tác này chỉ ghi một sự kiện thử và không tạo đơn hay thu tiền.</p>
+                <button type="button" data-testid="mon-demo-send" (click)="createDemoTrace()"
+                  [disabled]="busy()"
+                  class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] text-[var(--text-primary)] font-semibold cursor-pointer disabled:opacity-50">
+                  {{ sendingDemo() ? 'Đang gửi…' : 'Gửi cảnh báo mẫu' }}
+                </button>
+                @if (demoNotice()) {
+                  <p role="status" data-testid="mon-demo-notice" class="break-all">{{ demoNotice() }}</p>
+                }
+                <p class="font-semibold">Cách đọc bốn tầng (minh họa)</p>
+                <ol class="list-decimal pl-5 space-y-1">
+                  <li>Trình duyệt — tìm mã DEMO_BOOKING_LOOKUP của cảnh báo vừa gửi.</li>
+                  <li>API — HTTP 403 có thể do tài khoản thiếu quyền truy cập.</li>
+                  <li>Nghiệp vụ — ERR_OUTSTANDING_BALANCE khi trả phòng còn dư nợ.</li>
+                  <li>Dữ liệu — PostgreSQL 23505 khi vi phạm ràng buộc duy nhất.</li>
+                </ol>
+                <p>Ba ví dụ cuối chỉ để đối chiếu. Tầng có 0 sự kiện chưa có bằng chứng để kết luận.</p>
+              </div>
+            </details>
+          }
           <form
             (ngSubmit)="searchTraces()"
             class="grid grid-cols-1 sm:grid-cols-2 lg:flex lg:flex-wrap items-end gap-3 w-full"
@@ -919,7 +947,10 @@ export class PlatformMonitoringPage implements OnInit {
   readonly traceWindowMinutes = signal<number>(120);
   readonly selectedCorrelationId = signal<string | null>(null);
 
-  readonly busy = computed(() => this.loadingAll() || this.loadingTraces() || !!this.confirmingPaymentId());
+  readonly isStaging = inject(DOCUMENT).location?.hostname === 'luxustay.duckdns.org';
+  readonly sendingDemo = signal(false);
+  readonly demoNotice = signal('');
+  readonly busy = computed(() => this.sendingDemo() || this.loadingAll() || this.loadingTraces() || !!this.confirmingPaymentId());
 
   readonly loadError = computed(() => {
     if (this.loadingAll()) return null;
@@ -971,6 +1002,34 @@ export class PlatformMonitoringPage implements OnInit {
         this.traceResult.set(result.traces);
         this.syncSelectedTrace(result.traces?.traces ?? []);
         this.overview.set(result.overview);
+      });
+  }
+
+  createDemoTrace(): void {
+    if (!this.isStaging || this.busy()) return;
+    this.sendingDemo.set(true);
+    this.demoNotice.set('');
+    this.monitoringService.sendDemoEvent()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: result => {
+          this.sendingDemo.set(false);
+          if (!result?.accepted || !result.correlationId?.trim()) {
+            this.demoNotice.set('Chưa nhận được mã truy vết. Vui lòng thử lại.');
+            return;
+          }
+          const id = result.correlationId.trim();
+          this.traceWindowMinutes.set(15);
+          this.traceLevelFilter.set('ALL');
+          this.traceCorrelationFilter.set(id);
+          this.selectedCorrelationId.set(id);
+          this.demoNotice.set('Đã tiếp nhận ' + id + '. Nếu chưa có kết quả, chờ vài giây rồi chọn “Truy vết”.');
+          this.searchTraces();
+        },
+        error: () => {
+          this.sendingDemo.set(false);
+          this.demoNotice.set('Không gửi được sự kiện. Kiểm tra phiên đăng nhập hoặc chờ rồi thử lại.');
+        }
       });
   }
 

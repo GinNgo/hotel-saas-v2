@@ -406,7 +406,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 <div class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ snap.activeStaffCount }}</div>
               </div>
               <div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800">
-                <div class="text-xs text-indigo-700 dark:text-indigo-300">Audit entries</div>
+                <div class="text-xs text-indigo-700 dark:text-indigo-300">Số bản ghi hoạt động</div>
                 <div class="text-xl font-bold text-indigo-900 dark:text-indigo-200">{{ snap.auditEntriesCount }}</div>
               </div>
             </div>

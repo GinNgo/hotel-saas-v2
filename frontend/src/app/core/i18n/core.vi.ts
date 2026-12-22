@@ -117,11 +117,11 @@ export const CORE_VI = {
   'nav.reviews': 'Đánh giá khách hàng',
   'nav.reports': 'Báo cáo & Thống kê',
   'nav.groupAdminSecurity': 'Quản trị & Bảo mật',
-  'nav.staff': 'Nhân sự & Phân quyền',
+  'nav.staff': 'Nhân sự và phân quyền',
   'nav.roles': 'Phân quyền',
   'nav.subscriptions': 'Gói cước SaaS',
   'nav.supportGrants': 'Ủy quyền hỗ trợ',
-  'nav.auditLogs': 'Nhật ký kiểm toán',
+  'nav.auditLogs': 'Nhật ký hoạt động',
   'nav.groupPlatformAdmin': 'Quản trị Nền tảng',
   'nav.platformDashboard': 'Tổng quan Nền tảng',
   'nav.platformTenants': 'Đối tác & Chi nhánh',
@@ -129,7 +129,7 @@ export const CORE_VI = {
   'nav.adminPlans': 'Cấu hình gói Tenant',
   'nav.adminContracts': 'Hợp đồng Đối tác',
   'nav.adminBanners': 'Banner Nền tảng',
-  'nav.platformAuditLogs': 'Nhật ký Nền tảng',
+  'nav.platformAuditLogs': 'Nhật ký hoạt động nền tảng',
   'nav.opsReadiness': 'Kiểm định & Giám sát',
   'nav.platformMonitoring': 'Giám sát 4 tầng',
   'nav.grafanaShortcut': 'Grafana Giám sát & Log',
@@ -337,7 +337,7 @@ export const CORE_VI = {
   'platformTenants.onlyPendingPublish': 'Chỉ hiện Tenant có chi nhánh chờ duyệt xuất bản',
 
   // Audit logs
-  'auditLogs.title': 'Nhật ký kiểm toán (Audit Logs)',
+  'auditLogs.title': 'Nhật ký hoạt động',
   'auditLogs.subtitle': 'Truy vết lịch sử thao tác nhạy cảm, thay đổi dữ liệu và sự kiện bảo mật',
   'auditLogs.searchPlaceholder': 'Tìm theo người thực hiện, mã bản ghi hoặc hành động...',
   'auditLogs.filterAction': 'Hành động',
@@ -356,8 +356,8 @@ export const CORE_VI = {
   'auditLogs.exportCsv': 'Xuất CSV',
   'auditLogs.exportingCsv': 'Đang xuất CSV...',
   'auditLogs.openGrafanaLogs': 'Mở Grafana Log',
-  'auditLogs.emptyTitle': 'Chưa ghi nhận nhật ký kiểm toán phù hợp',
-  'auditLogs.retentionNotice': 'Dữ liệu nhật ký được lưu bất biến phục vụ kiểm toán bảo mật.',
+  'auditLogs.emptyTitle': 'Không có hoạt động nào khớp với bộ lọc',
+  'auditLogs.retentionNotice': 'Các bản ghi hoạt động được lưu nguyên vẹn để phục vụ kiểm tra bảo mật.',
 
   // Ops readiness & observability
   'opsReadiness.title': 'Kiểm định & Giám sát vận hành',

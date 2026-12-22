@@ -2451,7 +2451,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         />
                       </div>
                       <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lý do điều chỉnh (Audit Log)</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lý do điều chỉnh</label>
                         <input
                           type="text"
                           [value]="checkOutOverrideReason()"

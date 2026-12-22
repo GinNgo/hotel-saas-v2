@@ -316,7 +316,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   >
                     <i class="pi pi-users text-base text-indigo-700 dark:text-indigo-400" aria-hidden="true"></i>
                     <span>{{ 'nav.staff' | t }}</span>
-                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">RBAC</span>
                   </a>
                 } @else if (hasRolesPermission()) {
                   <a
@@ -361,7 +360,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   >
                     <i class="pi pi-history text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>{{ 'nav.auditLogs' | t }}</span>
-                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-amber-100 text-amber-800">Audit</span>
                   </a>
                 }
               </div>
@@ -451,7 +449,6 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               >
                 <i class="pi pi-history text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
                 <span>{{ 'nav.platformAuditLogs' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800 dark:bg-indigo-500/20 dark:text-indigo-300">Audit</span>
               </a>
               <a
                 routerLink="/ops-readiness"

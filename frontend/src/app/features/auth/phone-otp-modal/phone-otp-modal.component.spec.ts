@@ -79,6 +79,36 @@ describe('PhoneOtpModalComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('switches the active booking verification dialog without losing input or resending an SMS', () => {
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const component = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    component.visible = true;
+    component.mode = 'verify-for-booking';
+    component.step.set('otp');
+    component.countdown.set(37);
+    component.otpCode = '12';
+    component.errorMessage.set('Mã OTP phải bao gồm 6 chữ số.');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Xác thực SĐT Giữ Phòng');
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Verify your phone to hold a room');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Enter the 6-digit verification code.');
+      expect(el.querySelector('button[aria-label="Close verification dialog"]')).not.toBeNull();
+      expect(el.textContent).toContain('Resend code in 37s');
+    } finally {
+      component.i18n.setLocale('vi');
+    }
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Mã OTP phải bao gồm 6 chữ số.');
+    expect(component.otpCode).toBe('12');
+    expect(component.step()).toBe('otp');
+    expect(mockSendPhoneOtp).not.toHaveBeenCalled();
+    expect(mockVerifyPhoneOtp).not.toHaveBeenCalled();
+  });
+
   it('renders dialog semantics, explicit label/input pairs, 44px targets, semantic tokens, and zero developer jargon (F3)', () => {
     const fixture = TestBed.createComponent(PhoneOtpModalComponent);
     fixture.componentInstance.visible = true;

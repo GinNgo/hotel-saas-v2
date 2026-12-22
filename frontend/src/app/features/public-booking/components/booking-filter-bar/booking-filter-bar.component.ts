@@ -28,6 +28,7 @@ import {
   PublicBookingSearchFilter,
   RentalType,
 } from '../../../../core/models/public-booking.model';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { LocationService } from '../../../../core/services/location.service';
 import { BookingDatePickerComponent } from '../../../../shared';
 
@@ -72,6 +73,21 @@ export interface RecentSearchItem {
   timestamp: number;
 }
 
+const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
+  'Hiện mỗi lượt đặt hỗ trợ một phòng.': 'Book one room at a time.',
+  'Hình thức thuê không hợp lệ.': 'Select a valid stay type.',
+  'Ngày lưu trú không hợp lệ.': 'Please check your stay dates.',
+  'Giờ nhận phòng không hợp lệ.': 'Choose a valid check-in time.',
+  'Số khách phải từ 1 đến 20.': 'Select between 1 and 20 guests.',
+  'Số giờ thuê không hợp lệ.': 'Choose a stay of 1 to 24 hours.',
+  'Ngày trả phòng phải sau ngày nhận phòng.': 'Check-out must be after check-in.',
+  'Ngày nhận phòng không được ở quá khứ.': 'Check-in cannot be in the past.',
+  'Trình duyệt của bạn không hỗ trợ hoặc chưa bật định vị GPS.': 'Your browser does not support location services or they are turned off.',
+  'Bạn đã từ chối quyền định vị. Vui lòng cho phép truy cập vị trí trên trình duyệt hoặc nhập điểm đến thủ công.': 'Location access was denied. Allow location access in your browser or enter a destination.',
+  'Hết thời gian định vị GPS. Vui lòng thử lại hoặc nhập tên thành phố, địa danh.': 'Location request timed out. Try again or enter a city or landmark.',
+  'Không thể xác định vị trí hiện tại. Vui lòng kiểm tra GPS/mạng hoặc nhập điểm đến.': 'Could not find your location. Check your GPS and network connection or enter a destination.',
+};
+
 @Component({
   selector: 'app-booking-filter-bar',
   standalone: true,
@@ -81,7 +97,7 @@ export interface RecentSearchItem {
     <section
       [class.compact-filter-bar]="!showSecondaryChips"
       class="bg-[var(--surface-card)] rounded-2xl shadow-xl border border-[var(--border-subtle)] p-2.5 sm:p-3 md:px-4 md:py-2 transition-all"
-      aria-label="Bộ lọc tìm kiếm đặt phòng"
+      [attr.aria-label]="i18n.pick('Bộ lọc tìm kiếm đặt phòng', 'Booking search filters')"
     >
       <!-- 1. TABS CHỌN HÌNH THỨC LƯU TRÚ (THEO NGÀY / THEO GIỜ / QUA ĐÊM) -->
       <div
@@ -91,9 +107,9 @@ export interface RecentSearchItem {
           <div
             class="grid grid-cols-3 sm:inline-flex gap-1 p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] rounded-xl w-full sm:w-auto"
             role="group"
-            aria-label="Chọn hình thức lưu trú"
+            [attr.aria-label]="i18n.pick('Chọn hình thức lưu trú', 'Choose a stay type')"
           >
-            @for (tab of rentalModeTabs; track tab.type) {
+            @for (tab of rentalModeTabs(); track tab.type) {
               <button
                 type="button"
                 [attr.aria-pressed]="rentalType() === tab.type"
@@ -150,7 +166,7 @@ export interface RecentSearchItem {
         >
           <div class="flex items-center justify-between mb-1 min-h-6">
             <label for="booking-destination" class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap">
-              Điểm đến
+              {{ i18n.pick('Điểm đến', 'Destination') }}
             </label>
           </div>
           <div class="flex items-center gap-1.5">
@@ -163,17 +179,17 @@ export interface RecentSearchItem {
                 id="booking-destination"
                 name="destinationKeyword"
                 type="text"
-                [ngModel]="destinationKeyword()"
+                [ngModel]="displayedDestination()"
                 (ngModelChange)="onDestinationInput($event)"
                 (focus)="showSuggestionsDropdown.set(true)"
                 (keydown)="onDestinationKeydown($event)"
                 role="combobox"
-                aria-label="Điểm đến, địa danh hoặc cơ sở"
+                [attr.aria-label]="i18n.pick('Điểm đến, địa danh hoặc cơ sở', 'Destination, landmark or property')"
                 aria-autocomplete="list"
                 [attr.aria-expanded]="showSuggestionsDropdown() && filteredSuggestions().length > 0"
                 [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
                 [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
-                placeholder="Tìm điểm đến, khách sạn..."
+                [placeholder]="i18n.pick('Tìm điểm đến, khách sạn...', 'Search destinations, hotels...')"
                 [class.pr-11]="!!destinationKeyword()"
                 [class.pr-3]="!destinationKeyword()"
                 class="w-full h-11 pl-9 sm:pl-10 rounded-xl border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-card)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 hover:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
@@ -182,9 +198,9 @@ export interface RecentSearchItem {
                 <button
                   type="button"
                   (click)="clearDestination()"
-                  aria-label="Xóa địa điểm đã nhập"
+                  [attr.aria-label]="i18n.pick('Xóa địa điểm đã nhập', 'Clear destination input')"
                   class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
-                  title="Xóa địa điểm"
+                  [title]="i18n.pick('Xóa địa điểm', 'Clear destination')"
                 >
                   <i class="pi pi-times-circle" aria-hidden="true"></i>
                 </button>
@@ -194,12 +210,12 @@ export interface RecentSearchItem {
               type="button"
               data-testid="locate-near-me-btn"
               (click)="useCurrentLocation()"
-              [attr.aria-label]="isLocating() ? 'Đang định vị... vị trí của bạn' : 'Gần tôi — Tìm cơ sở lưu trú gần vị trí của bạn'"
+              [attr.aria-label]="isLocating() ? i18n.pick('Đang định vị... vị trí của bạn', 'Finding your location...') : i18n.pick('Gần tôi — Tìm cơ sở lưu trú gần vị trí của bạn', 'Near me — Find places to stay nearby')"
               class="min-w-11 min-h-11 h-11 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs text-[var(--brand-primary)] hover:underline font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
-              title="Tìm cơ sở lưu trú gần vị trí của tôi"
+              [title]="i18n.pick('Tìm cơ sở lưu trú gần vị trí của tôi', 'Find places to stay near me')"
             >
               <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-map-marker'" aria-hidden="true"></i>
-              <span class="sr-only sm:not-sr-only">{{ isLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
+              <span class="sr-only sm:not-sr-only">{{ isLocating() ? i18n.pick('Đang định vị...', 'Locating...') : i18n.pick('Gần tôi', 'Near me') }}</span>
             </button>
           </div>
 
@@ -213,14 +229,14 @@ export interface RecentSearchItem {
                 <div class="px-3.5 py-1.5 bg-[var(--surface-subtle)] flex items-center justify-between text-xs">
                   <span class="font-bold flex items-center gap-1.5 text-[var(--text-primary)]">
                     <i class="pi pi-history text-[var(--brand-primary)]" aria-hidden="true"></i>
-                    <span>Lịch sử tìm kiếm gần đây</span>
+                    <span>{{ i18n.pick('Lịch sử tìm kiếm gần đây', 'Recent searches') }}</span>
                   </span>
                   <button
                     type="button"
                     (click)="clearAllRecentSearches($event)"
                     class="min-h-11 px-2 text-xs text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] rounded-lg hover:underline font-medium cursor-pointer transition-colors"
                   >
-                    Xóa tất cả
+                    {{ i18n.pick('Xóa tất cả', 'Clear all') }}
                   </button>
                 </div>
                 <div class="divide-y divide-[var(--border-subtle)] max-h-44 overflow-y-auto">
@@ -246,9 +262,9 @@ export interface RecentSearchItem {
                       <button
                         type="button"
                         (click)="removeRecentSearch(recent, $event)"
-                        aria-label="Xóa tìm kiếm gần đây"
+                        [attr.aria-label]="i18n.pick('Xóa tìm kiếm gần đây', 'Remove recent search')"
                         class="min-w-11 min-h-11 flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] rounded-lg transition-colors cursor-pointer shrink-0"
-                        title="Xóa mục này"
+                        [title]="i18n.pick('Xóa mục này', 'Remove this item')"
                       >
                         <i class="pi pi-times text-xs" aria-hidden="true"></i>
                       </button>
@@ -262,17 +278,17 @@ export interface RecentSearchItem {
                 <div
                   class="px-3.5 py-1 bg-[var(--surface-subtle)] flex items-center justify-between text-xs text-[var(--text-secondary)]"
                 >
-                  <span>{{ destinationKeyword().trim() ? 'Gợi ý tìm kiếm' : 'Điểm đến thịnh hành (34 tỉnh thành)' }}</span>
+                  <span>{{ destinationKeyword().trim() ? i18n.pick('Gợi ý tìm kiếm', 'Search suggestions') : i18n.pick('Điểm đến thịnh hành (34 tỉnh thành)', 'Trending destinations across Vietnam') }}</span>
                   <button
                     type="button"
                     (click)="showSuggestionsDropdown.set(false)"
                     class="min-h-11 px-3 inline-flex items-center text-[var(--brand-primary)] font-semibold hover:underline cursor-pointer"
                   >
-                    Đóng
+                    {{ i18n.pick('Đóng', 'Close') }}
                   </button>
                 </div>
 
-                <div id="destination-options" role="listbox" aria-label="Gợi ý điểm đến">
+                <div id="destination-options" role="listbox" [attr.aria-label]="i18n.pick('Gợi ý điểm đến', 'Suggested destinations')">
                 @for (item of filteredSuggestions(); track item.id; let index = $index) {
                   <button
                     [id]="'destination-option-' + index"
@@ -319,7 +335,7 @@ export interface RecentSearchItem {
             </div>
           }
           @if (showSecondaryChips) {
-            <p class="hidden sm:block text-xs text-[var(--text-secondary)] mt-1 truncate h-4">Thành phố, địa danh hoặc tên cơ sở</p>
+            <p class="hidden sm:block text-xs text-[var(--text-secondary)] mt-1 truncate h-4">{{ i18n.pick('Thành phố, địa danh hoặc tên cơ sở', 'City, landmark or property name') }}</p>
           }
         </div>
 
@@ -354,28 +370,28 @@ export interface RecentSearchItem {
               for="booking-guests-value"
               class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
             >
-              Số khách
+              {{ i18n.pick('Số khách', 'Guests') }}
             </label>
-            <span class="text-xs text-[var(--text-secondary)] shrink-0">1 phòng</span>
+            <span class="text-xs text-[var(--text-secondary)] shrink-0">{{ i18n.pick('1 phòng', '1 room') }}</span>
           </div>
-          <div class="flex items-center border border-[var(--border-strong)] rounded-xl px-0.5 h-11 bg-[var(--surface-card)] hover:border-[var(--brand-primary)] transition-colors" role="group" aria-label="Số khách, một phòng">
+          <div class="flex items-center border border-[var(--border-strong)] rounded-xl px-0.5 h-11 bg-[var(--surface-card)] hover:border-[var(--brand-primary)] transition-colors" role="group" [attr.aria-label]="i18n.pick('Số khách, một phòng', 'Guests in one room')">
             <button
               type="button"
               (click)="adjustGuests(-1)"
               [disabled]="guests() <= 1"
-              aria-label="Giảm số khách"
+              [attr.aria-label]="i18n.pick('Giảm số khách', 'Remove a guest')"
               class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               -
             </button>
             <output id="booking-guests-value" class="flex-1 text-center text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap px-1 tabular-nums" aria-live="polite" aria-atomic="true">
-              {{ guests() }} khách
+              {{ guests() }} {{ i18n.pick('khách', guests() === 1 ? 'guest' : 'guests') }}
             </output>
             <button
               type="button"
               (click)="adjustGuests(1)"
               [disabled]="guests() >= 20"
-              aria-label="Tăng số khách"
+              [attr.aria-label]="i18n.pick('Tăng số khách', 'Add a guest')"
               class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               +
@@ -389,7 +405,7 @@ export interface RecentSearchItem {
         <!-- Cột 4: Nút Tìm kiếm (2 cột trên lg) -->
         <div class="sm:col-span-1 lg:col-span-2 flex flex-col">
           <div class="hidden sm:flex items-center mb-1 min-h-6 invisible" aria-hidden="true">
-            <span class="block text-xs font-semibold uppercase leading-normal py-0.5">Tìm kiếm</span>
+            <span class="block text-xs font-semibold uppercase leading-normal py-0.5">{{ i18n.pick('Tìm kiếm', 'Search') }}</span>
           </div>
           <button
             type="button"
@@ -397,7 +413,7 @@ export interface RecentSearchItem {
             class="w-full h-11 px-4 bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <i class="pi pi-search" aria-hidden="true"></i>
-            <span>Tìm phòng</span>
+            <span>{{ i18n.pick('Tìm phòng', 'Find a room') }}</span>
           </button>
           @if (showSecondaryChips) {
             <p class="hidden sm:block mt-1 h-4" aria-hidden="true"></p>
@@ -408,14 +424,14 @@ export interface RecentSearchItem {
       @if (searchError()) { <p role="alert" class="mt-2.5 px-3 py-2 rounded-xl text-sm font-medium bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)]">{{ searchError() }}</p> }
 
       @if (showSecondaryChips) {
-        <p class="mt-3 text-xs text-[var(--text-secondary)]">Kết quả khám phá cơ sở; phòng trống và báo giá theo lịch được kiểm tra tại trang chi tiết. Mỗi lượt đặt một phòng.</p>
+        <p class="mt-3 text-xs text-[var(--text-secondary)]">{{ i18n.pick('Kết quả khám phá cơ sở; phòng trống và báo giá theo lịch được kiểm tra tại trang chi tiết. Mỗi lượt đặt một phòng.', 'Select a property to check room availability and prices for your dates. Book one room at a time.') }}</p>
         <div
           data-testid="booking-filter-secondary-chips"
           class="mt-3 pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2"
         >
           <div class="flex flex-wrap items-center gap-2">
             <span class="text-xs font-semibold text-[var(--text-secondary)] mr-1">
-              Loại hình cơ sở:
+              {{ i18n.pick('Loại hình cơ sở:', 'Property type') }}
             </span>
 
             <button
@@ -429,7 +445,7 @@ export interface RecentSearchItem {
               [class.text-[var(--text-secondary)]]="selectedPropertyTypes().length > 0"
               [class.border-[var(--border-strong)]]="selectedPropertyTypes().length > 0"
             >
-              Tất cả loại hình
+              {{ i18n.pick('Tất cả loại hình', 'All types') }}
             </button>
 
             @for (chip of propertyTypeChips; track chip.type) {
@@ -453,14 +469,14 @@ export interface RecentSearchItem {
 
           <!-- Gợi ý Địa danh Hot có thể bấm 1 chạm -->
           <div class="flex flex-wrap items-center gap-1.5 text-xs">
-            <span class="text-[var(--text-secondary)]">Địa danh phổ biến:</span>
+            <span class="text-[var(--text-secondary)]">{{ i18n.pick('Địa danh phổ biến:', 'Popular landmarks') }}</span>
             @for (quickSpot of quickLandmarkPicks; track quickSpot.slug) {
               <button
                 type="button"
                 (click)="selectQuickLandmark(quickSpot)"
                 class="min-h-11 inline-flex items-center text-[var(--brand-primary)] hover:underline font-medium px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] cursor-pointer"
               >
-                #{{ quickSpot.name }}
+                #{{ i18n.pick(quickSpot.name, quickSpot.nameEn) }}
               </button>
             }
           </div>
@@ -470,11 +486,17 @@ export interface RecentSearchItem {
   `,
 })
 export class BookingFilterBarComponent {
+  readonly i18n = inject(I18nService);
   private readonly locationService = inject(LocationService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   readonly activeSuggestion = signal(-1);
-  readonly searchError = signal('');
+  private readonly searchErrorMessage = signal('');
+  readonly searchError = computed(() => {
+    const message = this.searchErrorMessage();
+    if (!message || this.i18n.isVietnamese()) return message;
+    return SEARCH_ERRORS_EN[message] ?? 'Please check your search details.';
+  });
   readonly recentSearches = signal<RecentSearchItem[]>([]);
   readonly gpsDisplayLabel = signal<string>('');
 
@@ -536,33 +558,37 @@ export class BookingFilterBarComponent {
   readonly draftFilterChange = output<PublicBookingSearchFilter>();
 
   // --- CẤU HÌNH CÁC TAB & CHIPS ---
-  readonly rentalModeTabs: RentalModeTab[] = [
+  readonly rentalModeTabs = computed<RentalModeTab[]>(() => [
     {
       type: 'Daily',
-      label: 'Theo ngày',
-      subLabel: 'Khách sạn, Resort, Homestay',
+      label: this.i18n.pick('Theo ngày', 'Daily'),
+      subLabel: this.i18n.pick('Khách sạn, Resort, Homestay', 'Hotels, resorts & homestays'),
       icon: 'pi pi-calendar',
     },
     {
       type: 'Hourly',
-      label: 'Theo giờ',
-      subLabel: 'Linh hoạt theo giờ (theo khung giờ từng cơ sở)',
+      label: this.i18n.pick('Theo giờ', 'Hourly'),
+      subLabel: this.i18n.pick('Linh hoạt theo giờ (theo khung giờ từng cơ sở)', 'Flexible hours set by each property'),
       icon: 'pi pi-clock',
     },
     {
       type: 'Overnight',
-      label: 'Qua đêm',
-      subLabel: 'Giờ nhận/trả theo từng cơ sở',
+      label: this.i18n.pick('Qua đêm', 'Overnight'),
+      subLabel: this.i18n.pick('Giờ nhận/trả theo từng cơ sở', 'Check-in and check-out times vary'),
       icon: 'pi pi-moon',
     },
-  ];
+  ]);
 
-  readonly propertyTypeChips: PropertyTypeChip[] = [
-    { type: 'Hotel', label: 'Khách sạn (Hotel)', icon: 'pi pi-building' },
-    { type: 'Motel', label: 'Nhà nghỉ / Motel', icon: 'pi pi-home' },
+  private readonly localizedPropertyTypeChips = computed<PropertyTypeChip[]>(() => [
+    { type: 'Hotel', label: this.i18n.pick('Khách sạn (Hotel)', 'Hotel'), icon: 'pi pi-building' },
+    { type: 'Motel', label: this.i18n.pick('Nhà nghỉ / Motel', 'Motel'), icon: 'pi pi-home' },
     { type: 'Homestay', label: 'Homestay', icon: 'pi pi-heart' },
     { type: 'Resort', label: 'Resort / Villa', icon: 'pi pi-sun' },
-  ];
+  ]);
+
+  get propertyTypeChips(): PropertyTypeChip[] {
+    return this.localizedPropertyTypeChips();
+  }
 
   readonly hourlyTimeSlots: string[] = [
     '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
@@ -573,21 +599,29 @@ export class BookingFilterBarComponent {
   readonly hourlyDurationOptions: number[] = [1, 2, 3, 4, 5, 6, 8, 12];
 
   readonly quickLandmarkPicks: Array<{
+    nameEn: string;
     name: string;
     slug: string;
     provinceCode: string;
     latitude?: number;
     longitude?: number;
   }> = [
-    { name: 'Chợ Bến Thành', slug: 'cho-ben-thanh', provinceCode: '79', latitude: 10.7725, longitude: 106.6980 },
-    { name: 'Sân bay Tân Sơn Nhất', slug: 'san-bay-tan-son-nhat', provinceCode: '79', latitude: 10.8185, longitude: 106.6588 },
-    { name: 'Bãi Sau Vũng Tàu', slug: 'bai-sau-vung-tau', provinceCode: '79', latitude: 10.3392, longitude: 107.0877 },
-    { name: 'Chợ đêm Đà Lạt', slug: 'cho-dem-da-lat', provinceCode: '68', latitude: 11.9424, longitude: 108.4373 },
+    { name: 'Chợ Bến Thành', nameEn: 'Bến Thành Market', slug: 'cho-ben-thanh', provinceCode: '79', latitude: 10.7725, longitude: 106.6980 },
+    { name: 'Sân bay Tân Sơn Nhất', nameEn: 'Tân Sơn Nhất Airport', slug: 'san-bay-tan-son-nhat', provinceCode: '79', latitude: 10.8185, longitude: 106.6588 },
+    { name: 'Bãi Sau Vũng Tàu', nameEn: 'Back Beach, Vũng Tàu', slug: 'bai-sau-vung-tau', provinceCode: '79', latitude: 10.3392, longitude: 107.0877 },
+    { name: 'Chợ đêm Đà Lạt', nameEn: 'Đà Lạt Night Market', slug: 'cho-dem-da-lat', provinceCode: '68', latitude: 11.9424, longitude: 108.4373 },
   ];
 
   // --- SIGNALS QUẢN LÝ TRẠNG THÁI FORM ---
   readonly rentalType = signal<RentalType>('Daily');
   readonly destinationKeyword = signal<string>('');
+  // Keep the query and search history independent of translated GPS hints.
+  readonly displayedDestination = computed(() => {
+    const value = this.destinationKeyword();
+    return this.userCoords() && value === 'Gần vị trí của tôi'
+      ? this.i18n.pick(value, 'Near my location')
+      : value;
+  });
   readonly selectedProvinceCode = signal<string | null>(null);
   readonly selectedTouristZoneSlug = signal<string | null>(null);
   readonly selectedLandmarkSlug = signal<string | null>(null);
@@ -616,12 +650,12 @@ export class BookingFilterBarComponent {
   readonly mobileModeWindowHint = computed<string>(() => {
     const mode = this.rentalType();
     if (mode === 'Hourly') {
-      return 'Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ';
+      return this.i18n.pick('Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ', 'Flexible check-in · Short stays by the hour');
     }
     if (mode === 'Overnight') {
-      return 'Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau';
+      return this.i18n.pick('Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau', 'Check in from 21:00 · Check out before 10:00 the next day');
     }
-    return 'Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau';
+    return this.i18n.pick('Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau', 'Check in from 14:00 · Check out before noon the next day');
   });
 
   readonly computedStaySummary = computed<string>(() => {
@@ -629,14 +663,18 @@ export class BookingFilterBarComponent {
     if (mode === 'Hourly') {
       const [h, m] = this.checkInTime().split(':').map(Number);
       const endHour = (h + this.durationHours()) % 24;
-      const nextDaySuffix = h + this.durationHours() >= 24 ? ' (hôm sau)' : '';
+      const nextDaySuffix = h + this.durationHours() >= 24 ? this.i18n.pick(' (hôm sau)', ' (next day)') : '';
       const formattedEnd = `${String(endHour).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+      if (this.i18n.isEnglish()) {
+        const unit = this.durationHours() === 1 ? 'hour' : 'hours';
+        return `Check in ${this.formatVnDate(this.checkInDate())} at ${this.checkInTime()} → Check out ${formattedEnd}${nextDaySuffix} (${this.durationHours()} ${unit})`;
+      }
       return `Nhận ${this.formatVnDate(this.checkInDate())} lúc ${this.checkInTime()} → Trả ${formattedEnd}${nextDaySuffix} (${this.durationHours()} giờ)`;
     }
     if (mode === 'Overnight') {
-      return `${this.formatVnDate(this.checkInDate())} → ${this.formatVnDate(this.checkOutDate())} • Qua đêm`;
+      return `${this.formatVnDate(this.checkInDate())} → ${this.formatVnDate(this.checkOutDate())} • ${this.i18n.pick('Qua đêm', 'Overnight')}`;
     }
-    return `${this.formatVnDate(this.checkInDate())} → ${this.formatVnDate(this.checkOutDate())} • ${this.nightCount()} đêm`;
+    return `${this.formatVnDate(this.checkInDate())} → ${this.formatVnDate(this.checkOutDate())} • ${this.nightCount()} ${this.i18n.pick('đêm', this.nightCount() === 1 ? 'night' : 'nights')}`;
   });
 
   readonly filteredSuggestions = computed<DestinationSuggestionDto[]>(() => {
@@ -667,10 +705,8 @@ export class BookingFilterBarComponent {
             item.longitude
           )
         );
-        label =
-          dist < 1000
-            ? `Cách ${dist}m`
-            : `Cách ${(dist / 1000).toFixed(1)}km`;
+        const distance = dist < 1000 ? `${dist}m` : `${(dist / 1000).toFixed(1)}km`;
+        label = this.i18n.pick(`Cách ${distance}`, `${distance} away`);
       }
 
       return {
@@ -1134,9 +1170,9 @@ export class BookingFilterBarComponent {
   }
 
   useCurrentLocation(): void {
-    this.searchError.set('');
+    this.searchErrorMessage.set('');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.searchError.set('Trình duyệt của bạn không hỗ trợ hoặc chưa bật định vị GPS.');
+      this.searchErrorMessage.set('Trình duyệt của bạn không hỗ trợ hoặc chưa bật định vị GPS.');
       return;
     }
 
@@ -1177,15 +1213,15 @@ export class BookingFilterBarComponent {
       this.isLocating.set(false);
       console.warn('Geolocation error:', err);
       if (err.code === 1) {
-        this.searchError.set(
+        this.searchErrorMessage.set(
           'Bạn đã từ chối quyền định vị. Vui lòng cho phép truy cập vị trí trên trình duyệt hoặc nhập điểm đến thủ công.'
         );
       } else if (err.code === 3) {
-        this.searchError.set(
+        this.searchErrorMessage.set(
           'Hết thời gian định vị GPS. Vui lòng thử lại hoặc nhập tên thành phố, địa danh.'
         );
       } else {
-        this.searchError.set(
+        this.searchErrorMessage.set(
           'Không thể xác định vị trí hiện tại. Vui lòng kiểm tra GPS/mạng hoặc nhập điểm đến.'
         );
       }
@@ -1266,9 +1302,9 @@ export class BookingFilterBarComponent {
         guests: this.guests(),
         roomsCount: this.roomsCount(),
       });
-      this.searchError.set('');
+      this.searchErrorMessage.set('');
     } catch (error) {
-      this.searchError.set(error instanceof Error ? error.message : 'Thông tin tìm kiếm không hợp lệ.');
+      this.searchErrorMessage.set(error instanceof Error ? error.message : 'Thông tin tìm kiếm không hợp lệ.');
       return;
     }
     this.showSuggestionsDropdown.set(false);
@@ -1305,12 +1341,12 @@ export class BookingFilterBarComponent {
     if (parts.length === 0) {
       parts.push(
         item.type === 'Province'
-          ? 'Việt Nam'
+          ? this.i18n.pick('Việt Nam', 'Vietnam')
           : item.type === 'TouristZone'
-            ? 'Điểm đến du lịch'
+            ? this.i18n.pick('Điểm đến du lịch', 'Tourist destination')
             : item.type === 'Landmark'
-              ? 'Địa danh nổi bật'
-              : 'Cơ sở lưu trú'
+              ? this.i18n.pick('Địa danh nổi bật', 'Popular landmark')
+              : this.i18n.pick('Cơ sở lưu trú', 'Property')
       );
     }
     return parts.join(' • ');
@@ -1371,13 +1407,13 @@ export class BookingFilterBarComponent {
   getSuggestionTypeLabel(type: DestinationSuggestionDto['type']): string {
     switch (type) {
       case 'Province':
-        return 'Tỉnh / Thành phố';
+        return this.i18n.pick('Tỉnh / Thành phố', 'Province / City');
       case 'TouristZone':
-        return 'Khu du lịch';
+        return this.i18n.pick('Khu du lịch', 'Tourist area');
       case 'Landmark':
-        return 'Địa danh';
+        return this.i18n.pick('Địa danh', 'Landmark');
       case 'Property':
-        return 'Cơ sở lưu trú';
+        return this.i18n.pick('Cơ sở lưu trú', 'Property');
     }
   }
 

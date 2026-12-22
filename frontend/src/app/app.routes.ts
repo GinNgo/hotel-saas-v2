@@ -326,7 +326,7 @@ export const routes: Routes = [
       },
       {
         path: 'audit-logs',
-        title: 'Nhật ký kiểm toán — LuxeStay',
+        title: 'Nhật ký hoạt động — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'AUDIT_LOGS', action: 1 },
         loadComponent: () => import('./features/audit-logs/audit-logs.page').then(m => m.AuditLogsPage)
@@ -345,7 +345,7 @@ export const routes: Routes = [
       },
       {
         path: 'staff',
-        title: 'Nhân sự & Phân quyền — LuxeStay',
+        title: 'Nhân sự và phân quyền — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'STAFF', action: 1 },
         loadComponent: () => import('./features/staff/staff.page').then(m => m.StaffPage)

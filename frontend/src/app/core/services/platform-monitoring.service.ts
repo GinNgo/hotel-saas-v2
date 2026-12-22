@@ -180,6 +180,18 @@ export class PlatformMonitoringService {
       .pipe(map(res => unwrapPayload(res)));
   }
 
+  /** Request a new server-generated ID. Never send user input or an actual exception. */
+  sendDemoEvent(): Observable<{ accepted: boolean; correlationId: string }> {
+    return this.http.post<{ accepted: boolean; correlationId: string }>(
+      this.monitoringUrl + '/client-errors',
+      {
+        route: '/booking/lookup',
+        errorCode: 'DEMO_BOOKING_LOOKUP',
+        message: '[DEMO] Minh họa lỗi hiển thị kết quả tra cứu đặt phòng. Không có giao dịch thật.'
+      }
+    );
+  }
+
   getTraces(query: TraceQueryParams = {}): Observable<PlatformMonitoringTraceResultDto> {
     let params = new HttpParams();
     params = params.set('correlationId', (query.correlationId ?? '').trim());

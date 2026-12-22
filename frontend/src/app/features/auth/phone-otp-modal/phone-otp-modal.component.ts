@@ -15,6 +15,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { FirebaseAuthService } from '../../../core/services/firebase-auth.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
@@ -84,7 +85,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
             <button
               type="button"
               (click)="closeModal()"
-              aria-label="Đóng hộp thoại xác thực OTP"
+              [attr.aria-label]="i18n.pick('Đóng hộp thoại xác thực OTP', 'Close verification dialog')"
               class="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors shrink-0"
             >
               <i class="pi pi-times text-xs" aria-hidden="true"></i>
@@ -95,7 +96,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
           @if (isBookingVerifyMode) {
             <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
               <i class="pi pi-shield text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-              <span class="text-pretty">Cần xác thực số điện thoại qua tin nhắn SMS OTP để cấp quyền giữ chỗ và mã PIN khóa&nbsp;phòng.</span>
+              <span class="text-pretty">{{ i18n.pick('Cần xác thực số điện thoại qua tin nhắn SMS OTP để cấp quyền giữ chỗ và mã PIN khóa\u00a0phòng.', 'Verify your phone by SMS to place a room on hold.') }}</span>
             </div>
           }
 
@@ -103,7 +104,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
           @if (mode === 'reset-password') {
             <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
               <i class="pi pi-lock text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-              <span class="text-pretty">Xác thực số điện thoại đã đăng ký để tạo mật khẩu mới mà không làm lộ phiên đăng&nbsp;nhập.</span>
+              <span class="text-pretty">{{ i18n.pick('Xác thực số điện thoại đã đăng ký để tạo mật khẩu mới mà không làm lộ phiên đăng\u00a0nhập.', 'Verify your registered phone number to reset your password securely.') }}</span>
             </div>
           }
 
@@ -115,7 +116,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
               class="px-3.5 py-3 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-xs leading-relaxed flex items-start gap-2.5"
             >
               <i class="pi pi-exclamation-circle text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-              <span class="text-pretty">{{ errorMessage() }}</span>
+              <span class="text-pretty">{{ verificationError(errorMessage()) }}</span>
             </div>
           }
 
@@ -125,7 +126,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
               class="px-3.5 py-3 rounded-xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] text-xs leading-relaxed flex items-start gap-2.5"
             >
               <i class="pi pi-check-circle text-[var(--status-success-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-              <span class="text-pretty">{{ statusMessage() }}</span>
+              <span class="text-pretty">{{ i18n.pick(statusMessage() || '', step() === 'complete-profile' ? 'Phone verified! Add your display name or skip this step to continue.' : 'A 6-digit verification code has been sent by SMS.') }}</span>
             </div>
           }
 
@@ -134,7 +135,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
             <form (ngSubmit)="sendOtp()" novalidate class="space-y-3.5">
               <div>
                 <label for="phone-otp-number" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
-                  Số điện thoại <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  {{ i18n.pick('Số điện thoại', 'Phone number') }} <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
                 </label>
                 <div class="flex items-center gap-2">
                   <div class="relative shrink-0">
@@ -142,12 +143,12 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                       id="phone-otp-dial-code"
                       name="phoneOtpDialCode"
                       [(ngModel)]="selectedDialCode"
-                      aria-label="Chọn mã vùng quốc gia"
-                      title="Chọn mã vùng quốc gia"
+                      [attr.aria-label]="i18n.pick('Chọn mã vùng quốc gia', 'Select country calling code')"
+                      [title]="i18n.pick('Chọn mã vùng quốc gia', 'Select country calling code')"
                       class="app-form-control !w-auto min-h-11 h-11 pl-3 pr-7 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer appearance-none"
                     >
                       @for (opt of dialCodeOptions; track opt.dialCode) {
-                        <option [value]="opt.dialCode" [title]="opt.fullNameLabel" [attr.aria-label]="opt.fullNameLabel">{{ opt.compactLabel }}</option>
+                        <option [value]="opt.dialCode" [title]="countryLabel(opt)" [attr.aria-label]="countryLabel(opt)">{{ opt.compactLabel }}</option>
                       }
                     </select>
                     <i class="pi pi-chevron-down absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-[var(--text-muted)] pointer-events-none" aria-hidden="true"></i>
@@ -169,14 +170,14 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                   </div>
                 </div>
                 <p id="phone-otp-number-hint" class="text-xs text-[var(--text-muted)] mt-1.5">
-                  {{ selectedDialCode === '+84' ? 'Định dạng VN: 912 345 678 hoặc 0912 345 678' : 'Nhập số điện thoại theo mã vùng đã chọn' }}
+                  {{ selectedDialCode === '+84' ? i18n.pick('Định dạng VN: 912 345 678 hoặc 0912 345 678', 'Vietnam: 912 345 678 or 0912 345 678') : i18n.pick('Nhập số điện thoại theo mã vùng đã chọn', 'Enter a phone number for the selected country code') }}
                 </p>
               </div>
 
               @if (mode === 'register') {
                 <div>
                   <label for="phone-otp-fullname" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
-                    Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
+                    {{ i18n.pick('Họ và tên hiển thị', 'Display name') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span>
                   </label>
                   <input
                     id="phone-otp-fullname"
@@ -188,7 +189,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     aria-describedby="phone-otp-fullname-hint"
                     class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                   />
-                  <p id="phone-otp-fullname-hint" class="text-xs text-[var(--text-muted)] mt-1.5">Dành cho khách hàng mới đăng ký lần đầu</p>
+                  <p id="phone-otp-fullname-hint" class="text-xs text-[var(--text-muted)] mt-1.5">{{ i18n.pick('Dành cho khách hàng mới đăng ký lần đầu', 'For customers creating an account for the first time.') }}</p>
                 </div>
               }
 
@@ -201,7 +202,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 >
                   @if (loading()) {
                     <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                    <span>Đang gửi mã qua SMS...</span>
+                    <span>{{ i18n.pick('Đang gửi mã qua SMS...', 'Sending code by SMS…') }}</span>
                   } @else {
                     <i class="pi pi-send text-xs" aria-hidden="true"></i>
                     <span>{{ sendOtpActionLabel }}</span>
@@ -215,7 +216,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     (click)="onSwitchToPassword()"
                     class="w-full min-h-11 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer"
                   >
-                    Đăng nhập bằng mật khẩu thay thế
+                    {{ i18n.pick('Đăng nhập bằng mật khẩu thay thế', 'Sign in with a password instead') }}
                   </button>
                 }
 
@@ -226,7 +227,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     (click)="quickFillDemoPhone()"
                     class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-secondary)] font-semibold text-xs transition-colors cursor-pointer"
                   >
-                    Dùng số kiểm thử (+84 123 456 789 / Mã: 123456)
+                    {{ i18n.pick('Dùng số kiểm thử (+84 123 456 789 / Mã: 123456)', 'Use test phone number') }}
                   </button>
                 }
 
@@ -234,7 +235,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                   <div class="px-3.5 py-3 rounded-xl bg-[var(--auth-alert-warn-bg)] border border-[var(--auth-alert-warn-border)] text-[var(--auth-alert-warn-fg)] text-xs space-y-2.5">
                     <div class="flex items-start gap-2">
                       <i class="pi pi-shield text-[var(--auth-alert-warn-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-                      <span class="text-pretty">Nếu khung xác minh bảo mật hiện ra, vui lòng hoàn thành để nhận mã&nbsp;SMS.</span>
+                      <span class="text-pretty">{{ i18n.pick('Nếu khung xác minh bảo mật hiện ra, vui lòng hoàn thành để nhận mã\u00a0SMS.', 'If a security check appears, complete it to receive your SMS code.') }}</span>
                     </div>
                     @if (showRecaptchaCancel()) {
                       <button
@@ -242,7 +243,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                         (click)="cancelPendingSend()"
                         class="w-full min-h-11 py-2.5 px-3 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer"
                       >
-                        Hủy &amp; Thử lại
+                        {{ i18n.pick('Hủy & Thử lại', 'Cancel and try again') }}
                       </button>
                     }
                   </div>
@@ -255,13 +256,13 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
           @if (step() === 'otp') {
             <form (ngSubmit)="verifyOtp()" novalidate class="space-y-4">
               <div class="text-center py-1">
-                <span class="text-xs text-[var(--text-muted)]">Mã xác thực đã được gửi tới:</span>
+                <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Mã xác thực đã được gửi tới:', 'Verification code sent to:') }}</span>
                 <div class="text-sm font-mono font-bold text-[var(--brand-primary)] mt-0.5">{{ normalizedPhone() }}</div>
               </div>
 
               <div>
                 <label for="phone-otp-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5 text-center">
-                  Nhập mã OTP gồm 6 chữ số <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  {{ i18n.pick('Nhập mã OTP gồm 6 chữ số', 'Enter the 6-digit verification code') }} <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
                 </label>
                 <div class="flex justify-center">
                   <input
@@ -283,7 +284,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
               <!-- Countdown timer & Resend button -->
               <div class="text-center text-xs text-[var(--text-muted)]">
                 @if (countdown() > 0) {
-                  <span>Gửi lại mã sau <strong class="text-[var(--brand-primary)] font-mono tabular-nums">{{ countdown() }}s</strong></span>
+                  <span>{{ i18n.pick('Gửi lại mã sau', 'Resend code in') }} <strong class="text-[var(--brand-primary)] font-mono tabular-nums">{{ countdown() }}s</strong></span>
                 } @else {
                   <button
                     type="button"
@@ -291,7 +292,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     [disabled]="loading()"
                     class="min-h-11 px-3 text-xs text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] font-bold hover:underline cursor-pointer"
                   >
-                    Gửi lại mã OTP mới
+                    {{ i18n.pick('Gửi lại mã OTP mới', 'Resend code') }}
                   </button>
                 }
               </div>
@@ -304,7 +305,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 >
                   @if (loading()) {
                     <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                    <span>Đang kiểm tra mã xác thực...</span>
+                    <span>{{ i18n.pick('Đang kiểm tra mã xác thực...', 'Verifying code…') }}</span>
                   } @else {
                     <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
                     <span>{{ verifyActionLabel }}</span>
@@ -318,7 +319,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     class="min-h-11 px-2.5 inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] font-semibold cursor-pointer"
                   >
                     <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-                    <span>Đổi số điện thoại</span>
+                    <span>{{ i18n.pick('Đổi số điện thoại', 'Change phone number') }}</span>
                   </button>
 
                   @if (enableDevQuickFill) {
@@ -328,7 +329,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                       (click)="quickFillOtp('123456')"
                       class="min-h-11 px-2.5 inline-flex items-center text-xs text-[var(--auth-alert-warn-fg)] hover:underline font-bold cursor-pointer"
                     >
-                      Nhập mã mẫu 123456
+                      {{ i18n.pick('Nhập mã mẫu 123456', 'Use test code') }}
                     </button>
                   }
                 </div>
@@ -341,7 +342,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
             <form (ngSubmit)="completeProfile()" novalidate class="space-y-4">
               <div>
                 <label for="phone-otp-complete-fullname" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
-                  Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
+                  {{ i18n.pick('Họ và tên hiển thị', 'Display name') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span>
                 </label>
                 <input
                   id="phone-otp-complete-fullname"
@@ -350,12 +351,12 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                   autocomplete="name"
                   [(ngModel)]="fullName"
                   maxlength="100"
-                  placeholder="Ví dụ: Nguyễn Văn A"
+                  [placeholder]="i18n.pick('Ví dụ: Nguyễn Văn A', 'Example: Nguyễn Văn A')"
                   aria-describedby="phone-otp-complete-fullname-hint"
                   class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                 />
                 <p id="phone-otp-complete-fullname-hint" class="text-xs text-[var(--text-muted)] mt-1.5">
-                  Giúp khách sạn xưng hô và in phiếu xác nhận đặt phòng chính xác hơn. Bạn có thể cập nhật sau trong hồ sơ.
+                  {{ i18n.pick('Giúp khách sạn xưng hô và in phiếu xác nhận đặt phòng chính xác hơn. Bạn có thể cập nhật sau trong hồ sơ.', 'This helps the hotel address you and print your booking confirmation correctly. You can update your name later in your profile.') }}
                 </p>
               </div>
 
@@ -367,7 +368,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                   (click)="skipCompleteProfile()"
                   class="flex-1 min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  Bỏ qua
+                  {{ i18n.pick('Bỏ qua', 'Skip') }}
                 </button>
                 <button
                   type="submit"
@@ -377,10 +378,10 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                 >
                   @if (loading()) {
                     <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                    <span>Đang lưu...</span>
+                    <span>{{ i18n.pick('Đang lưu...', 'Saving…') }}</span>
                   } @else {
                     <i class="pi pi-check text-xs" aria-hidden="true"></i>
-                    <span>Hoàn tất</span>
+                    <span>{{ i18n.pick('Hoàn tất', 'Finish') }}</span>
                   }
                 </button>
               </div>
@@ -395,6 +396,32 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
   `
 })
 export class PhoneOtpModalComponent implements OnChanges {
+  readonly i18n = inject(I18nService);
+  private readonly regions = typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames('en', { type: 'region' })
+    : null;
+
+  protected countryLabel(option: PhoneDialCodeOption): string {
+    return this.i18n.isEnglish()
+      ? `${this.regions?.of(option.code) ?? option.code} (${option.dialCode})`
+      : option.fullNameLabel;
+  }
+
+  // Resolve provider errors at render time so switching language never resends a code.
+  protected verificationError(message: string | null): string {
+    if (!message || !this.i18n.isEnglish()) return message ?? '';
+    if (/Vui lòng nhập số điện thoại|Số điện thoại chưa đúng/.test(message)) return 'Check the phone number and country calling code.';
+    if (message.startsWith('Mã OTP phải')) return 'Enter the 6-digit verification code.';
+    if (message.startsWith('Bạn đã yêu cầu gửi mã OTP')) return 'Too many requests. Wait a few minutes before requesting another code.';
+    if (message.includes('xác minh bảo mật') || message.startsWith('Xác minh bảo mật')) return 'The security check was not completed. Reload the page and try again.';
+    if (message.startsWith('Mã OTP đã hết') || message.startsWith('Phiên xác thực OTP')) return 'Your verification session has expired. Request a new code.';
+    if (message.startsWith('Mã OTP')) return 'The code is invalid or expired. Check it or request a new code.';
+    if (message.startsWith('Họ và tên hiển thị')) return 'Enter at least two characters or select Skip to continue.';
+    if (this.step() === 'complete-profile') return 'We could not update your name. Select Skip to continue.';
+    if (this.step() === 'phone') return 'SMS verification is unavailable. Try again later or call 1900 6868 for help.';
+    return 'We could not verify this phone number. Check your code and try again.';
+  }
+
   private readonly firebaseAuth = inject(FirebaseAuthService);
   private readonly authService = inject(AuthService);
   private readonly notification = inject(NotificationService);
@@ -422,8 +449,8 @@ export class PhoneOtpModalComponent implements OnChanges {
 
   get sendOtpActionLabel(): string {
     return this.selectedDialCode === '+84'
-      ? 'Gửi mã xác thực OTP (0đ SMS)'
-      : 'Gửi mã xác thực OTP (Miễn phí SMS)';
+      ? this.i18n.pick('Gửi mã xác thực OTP (0đ SMS)', 'Send code by SMS (free)')
+      : this.i18n.pick('Gửi mã xác thực OTP (Miễn phí SMS)', 'Send code by SMS (free)');
   }
 
   get isBookingVerifyMode(): boolean {
@@ -435,25 +462,25 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   get modalTitle(): string {
-    if (this.step() === 'complete-profile') return 'Chào mừng thành viên mới';
-    if (this.mode === 'register') return 'Xác thực SĐT đăng ký tài khoản';
-    if (this.mode === 'link') return 'Liên kết Số Điện Thoại';
-    if (this.mode === 'reset-password') return 'Xác thực SĐT đặt lại mật khẩu';
-    if (this.isBookingVerifyMode) return 'Xác thực SĐT Giữ Phòng';
-    return 'Đăng nhập qua SMS OTP';
+    if (this.step() === 'complete-profile') return this.i18n.pick('Chào mừng thành viên mới', 'Welcome to LuxeStay');
+    if (this.mode === 'register') return this.i18n.pick('Xác thực SĐT đăng ký tài khoản', 'Verify your phone to register');
+    if (this.mode === 'link') return this.i18n.pick('Liên kết Số Điện Thoại', 'Link your phone number');
+    if (this.mode === 'reset-password') return this.i18n.pick('Xác thực SĐT đặt lại mật khẩu', 'Verify your phone to reset your password');
+    if (this.isBookingVerifyMode) return this.i18n.pick('Xác thực SĐT Giữ Phòng', 'Verify your phone to hold a room');
+    return this.i18n.pick('Đăng nhập qua SMS OTP', 'Sign in by SMS');
   }
 
   get modalSubtitle(): string {
-    if (this.step() === 'complete-profile') return 'Bổ sung tên hiển thị cho tài khoản của bạn';
-    return 'Xác thực bảo mật qua tin nhắn SMS';
+    if (this.step() === 'complete-profile') return this.i18n.pick('Bổ sung tên hiển thị cho tài khoản của bạn', 'Add a display name to your account');
+    return this.i18n.pick('Xác thực bảo mật qua tin nhắn SMS', 'Secure verification by SMS');
   }
 
   get verifyActionLabel(): string {
-    if (this.mode === 'reset-password') return 'Xác nhận mã & Đặt lại mật khẩu';
-    if (this.isBookingVerifyMode) return 'Xác thực & Tiến hành Giữ phòng';
-    if (this.mode === 'register') return 'Xác nhận & Hoàn tất đăng ký';
-    if (this.mode === 'link') return 'Xác nhận & Liên kết SĐT';
-    return 'Xác nhận & Đăng nhập';
+    if (this.mode === 'reset-password') return this.i18n.pick('Xác nhận mã & Đặt lại mật khẩu', 'Verify and reset password');
+    if (this.isBookingVerifyMode) return this.i18n.pick('Xác thực & Tiến hành Giữ phòng', 'Verify and hold room');
+    if (this.mode === 'register') return this.i18n.pick('Xác nhận & Hoàn tất đăng ký', 'Verify and finish registration');
+    if (this.mode === 'link') return this.i18n.pick('Xác nhận & Liên kết SĐT', 'Verify and link phone');
+    return this.i18n.pick('Xác nhận & Đăng nhập', 'Verify and sign in');
   }
 
   get enableDevQuickFill(): boolean {
@@ -724,7 +751,7 @@ export class PhoneOtpModalComponent implements OnChanges {
       // Kịch bản Verify-only (verify / verify-for-booking / reset-password): không gọi authService.verifyPhoneFirebase
       if (this.isVerifyOnlyMode) {
         this.loading.set(false);
-        this.notification.success(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`);
+        this.notification.success(this.i18n.pick(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`, 'Phone verified successfully!'));
         this.verified.emit({
           success: true,
           phoneNumber: verifyRes.phoneNumber,
@@ -760,7 +787,7 @@ export class PhoneOtpModalComponent implements OnChanges {
             return;
           }
 
-          this.notification.success(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`);
+          this.notification.success(this.i18n.pick(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`, 'Phone verified successfully!'));
           this.verified.emit(resultEvent);
           this.closeModal();
         },
@@ -808,7 +835,7 @@ export class PhoneOtpModalComponent implements OnChanges {
             }
           };
         }
-        this.notification.success(`Chào mừng ${trimmedName}!`);
+        this.notification.success(this.i18n.pick(`Chào mừng ${trimmedName}!`, `Welcome, ${trimmedName}!`));
         if (pending) {
           this.verified.emit(pending);
         }
@@ -826,7 +853,7 @@ export class PhoneOtpModalComponent implements OnChanges {
     const pending = this.pendingLoginResult;
     this.pendingLoginResult = null;
     if (pending) {
-      this.notification.success(`Xác thực SĐT ${pending.phoneNumber} thành công!`);
+      this.notification.success(this.i18n.pick(`Xác thực SĐT ${pending.phoneNumber} thành công!`, 'Phone verified successfully!'));
       this.verified.emit(pending);
     }
     this.closeModal();

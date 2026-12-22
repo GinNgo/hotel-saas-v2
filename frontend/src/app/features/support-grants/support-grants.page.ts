@@ -75,7 +75,7 @@ import { AlertService } from '../../core/services/alert.service';
         <app-stat-card title="Đã thu hồi / Hết hạn" [value]="inactiveCount()" variant="slate">
           <i icon class="pi pi-history text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Sự kiện Nhật ký Kiểm toán" [value]="auditLogs().length" variant="indigo">
+        <app-stat-card title="Số hoạt động đã ghi nhận" [value]="auditLogs().length" variant="indigo">
           <i icon class="pi pi-list-check text-lg" aria-hidden="true"></i>
         </app-stat-card>
       </div>
@@ -193,7 +193,7 @@ import { AlertService } from '../../core/services/alert.service';
       <!-- Support Audit Log Trail -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
         <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Nhật ký Kiểm toán Hỗ trợ (Support Audit Logs)</h2>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Nhật ký hoạt động hỗ trợ</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bản ghi bất biến mọi hành động cấp phép, truy cập chẩn đoán và thu hồi.</p>
         </div>
 
@@ -444,7 +444,7 @@ export class SupportGrantsPage implements OnInit {
         next: () => {
           this.isSaving.set(false);
           this.showCreateModal.set(false);
-          this.alertService.success('Đã cấp quyền hỗ trợ tạm thời và ghi nhật ký kiểm toán.');
+          this.alertService.success('Đã cấp quyền hỗ trợ tạm thời và ghi vào nhật ký hoạt động.');
           this.loadAll();
         },
         error: err => {

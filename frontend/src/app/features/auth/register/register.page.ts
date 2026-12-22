@@ -25,6 +25,7 @@ import {
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Title } from '@angular/platform-browser';
 import { Password } from 'primeng/password';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { ThemeService } from '../../../core/services/theme.service';
@@ -87,7 +88,6 @@ export type RegisterTab = 'email' | 'phone';
 
 const GOOGLE_GIS_BUTTON_OPTIONS = {
   text: 'continue_with' as const,
-  locale: 'vi',
   shape: 'rectangular' as const,
   size: 'large' as const
 };
@@ -120,16 +120,16 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
   template: `
     <div class="w-full">
       <div class="text-center mb-5">
-        <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance">Tạo tài khoản hội viên</h1>
+        <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance">{{ i18n.pick('Tạo tài khoản hội viên', 'Create a member account') }}</h1>
         <p class="text-xs text-[var(--text-secondary)] mt-1.5 max-w-xs mx-auto leading-relaxed text-pretty">
-          Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận&nbsp;nhanh
+          {{ i18n.pick('Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận nhanh', 'Earn points on every stay, manage bookings and get your confirmations quickly.') }}
         </p>
       </div>
 
       <!-- 1. BỘ CHUYỂN TAB ĐĂNG KÝ (EMAIL vs SỐ ĐIỆN THOẠI) -->
       <div
         role="tablist"
-        aria-label="Phương thức đăng ký"
+        [attr.aria-label]="i18n.pick('Phương thức đăng ký', 'Sign-up method')"
         class="auth-tabs mb-5"
       >
         <button
@@ -152,7 +152,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             [ngClass]="activeTab() === 'email' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
             aria-hidden="true"
           ></i>
-          <span class="text-balance">Đăng ký bằng&nbsp;Email</span>
+          <span class="text-balance">{{ i18n.pick('Đăng ký bằng Email', 'Sign up by email') }}</span>
         </button>
 
         <button
@@ -175,7 +175,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             [ngClass]="activeTab() === 'phone' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
             aria-hidden="true"
           ></i>
-          <span class="text-balance">Đăng ký bằng Số&nbsp;điện&nbsp;thoại</span>
+          <span class="text-balance">{{ i18n.pick('Đăng ký bằng Số điện thoại', 'Sign up by phone') }}</span>
         </button>
       </div>
 
@@ -185,7 +185,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           class="mb-5 p-3.5 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
         >
           <i class="pi pi-exclamation-triangle text-base text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
+          <span>{{ registrationErrorText() }}</span>
         </div>
       }
 
@@ -206,14 +206,14 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Full Name Field -->
           <div class="app-form-field">
             <label for="fullName" id="fullName-label" class="app-field-label">
-              Họ và tên <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              {{ i18n.pick('Họ và tên', 'Full name') }} <span aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
             </label>
             <input
               id="fullName"
               formControlName="fullName"
               type="text"
               autocomplete="name"
-              placeholder="Ví dụ: Nguyễn Văn A"
+              [placeholder]="i18n.pick('Ví dụ: Nguyễn Văn A', 'Example: Nguyễn Văn A')"
               class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [attr.aria-invalid]="fullNameError ? 'true' : null"
               [attr.aria-describedby]="fullNameError ? 'fullName-error' : null"
@@ -226,14 +226,14 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Email Field -->
           <div class="app-form-field">
             <label for="email" id="email-label" class="app-field-label">
-              Email nhận thông báo &amp; vé phòng <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              {{ i18n.pick('Email nhận thông báo & vé phòng', 'Email for notifications and booking confirmations') }} <span aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
             </label>
             <input
               id="email"
               formControlName="email"
               type="email"
               autocomplete="email"
-              placeholder="ten@vidu.vn"
+              [placeholder]="i18n.pick('ten@vidu.vn', 'name@example.com')"
               class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [attr.aria-invalid]="emailError ? 'true' : null"
               [attr.aria-describedby]="emailError ? 'email-error' : null"
@@ -246,18 +246,18 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Password Field -->
           <div class="app-form-field">
             <label for="password" id="password-label" class="app-field-label">
-              Mật khẩu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              {{ i18n.pick('Mật khẩu', 'Password') }} <span aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
             </label>
             <p-password
               inputId="password"
               formControlName="password"
               [feedback]="true"
               [toggleMask]="true"
-              placeholder="Nhập mật khẩu của bạn"
-              promptLabel="Nhập mật khẩu an toàn"
-              weakLabel="Yếu"
-              mediumLabel="Trung bình"
-              strongLabel="Mạnh"
+              [placeholder]="i18n.pick('Nhập mật khẩu của bạn', 'Enter your password')"
+              [promptLabel]="i18n.pick('Nhập mật khẩu an toàn', 'Enter a secure password')"
+              [weakLabel]="i18n.pick('Yếu', 'Weak')"
+              [mediumLabel]="i18n.pick('Trung bình', 'Medium')"
+              [strongLabel]="i18n.pick('Mạnh', 'Strong')"
               autocomplete="new-password"
               styleClass="w-full"
               inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
@@ -265,7 +265,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               [pt]="{ pcInputText: { root: { 'aria-describedby': passwordDescribedBy, 'aria-invalid': passwordError ? 'true' : undefined } } }"
             />
             <p id="password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
-              Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
+              {{ i18n.pick('Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt', 'Use at least 8 characters with uppercase and lowercase letters, a number and a special character.') }}
             </p>
             @if (passwordError) {
               <p id="password-error" role="alert" class="app-field-error">{{ passwordError }}</p>
@@ -275,14 +275,14 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Confirm Password Field -->
           <div class="app-form-field">
             <label for="confirmPassword" id="confirmPassword-label" class="app-field-label">
-              Xác nhận mật khẩu <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              {{ i18n.pick('Xác nhận mật khẩu', 'Confirm password') }} <span aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
             </label>
             <p-password
               inputId="confirmPassword"
               formControlName="confirmPassword"
               [feedback]="false"
               [toggleMask]="true"
-              placeholder="Nhập lại mật khẩu"
+              [placeholder]="i18n.pick('Nhập lại mật khẩu', 'Re-enter your password')"
               autocomplete="new-password"
               styleClass="w-full"
               inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
@@ -297,7 +297,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
           <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
             <i class="pi pi-info-circle text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-            <span class="text-pretty">Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS&nbsp;OTP&nbsp;nhanh&nbsp;gọn.</span>
+            <span class="text-pretty">{{ i18n.pick('Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS OTP nhanh gọn.', 'You can add your phone number later. We’ll verify it by SMS when you reserve a room.') }}</span>
           </p>
 
           <!-- Submit Button -->
@@ -309,10 +309,10 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             >
               @if (loading()) {
                 <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
-                <span>Đang xử lý đăng ký...</span>
+                <span>{{ i18n.pick('Đang xử lý đăng ký...', 'Creating your account...') }}</span>
               } @else {
                 <i class="pi pi-user-plus text-base" aria-hidden="true"></i>
-                <span>Đăng ký bằng Email</span>
+                <span>{{ i18n.pick('Đăng ký bằng Email', 'Sign up by email') }}</span>
               }
             </button>
           </div>
@@ -329,7 +329,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Full Name Field (Optional) -->
           <div class="app-form-field">
             <label for="phoneFullName" class="app-field-label">
-              Họ và tên hiển thị <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span>
+              {{ i18n.pick('Họ và tên hiển thị', 'Display name') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span>
             </label>
             <input
               id="phoneFullName"
@@ -337,7 +337,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               [(ngModel)]="phoneFullName"
               type="text"
               autocomplete="name"
-              placeholder="Ví dụ: Nguyễn Văn A"
+              [placeholder]="i18n.pick('Ví dụ: Nguyễn Văn A', 'Example: Nguyễn Văn A')"
               class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
             />
           </div>
@@ -345,7 +345,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Phone Number with Country Code -->
           <div class="app-form-field">
             <label for="regPhoneNumber" class="app-field-label">
-              Số điện thoại nhận mã OTP <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              {{ i18n.pick('Số điện thoại nhận mã OTP', 'Phone number for verification') }} <span aria-hidden="true">*</span><span class="sr-only"> {{ i18n.pick('(bắt buộc)', '(required)') }}</span>
             </label>
             <div class="flex gap-2 items-center">
               <div class="relative shrink-0">
@@ -353,11 +353,11 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                   name="selectedDialCode"
                   [(ngModel)]="selectedDialCode"
                   class="app-form-control !w-auto min-h-11 h-11 pl-3 pr-8 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer appearance-none"
-                  aria-label="Chọn mã vùng quốc gia"
-                  title="Chọn mã vùng quốc gia"
+                  [attr.aria-label]="i18n.pick('Chọn mã vùng quốc gia', 'Choose a country calling code')"
+                  [title]="i18n.pick('Chọn mã vùng quốc gia', 'Choose a country calling code')"
                 >
                   @for (c of countryCodes; track c.code) {
-                    <option [value]="c.dialCode" [title]="c.fullNameLabel" [attr.aria-label]="c.fullNameLabel">
+                    <option [value]="c.dialCode" [title]="countryLabel(c)" [attr.aria-label]="countryLabel(c)">
                       {{ c.compactLabel }}
                     </option>
                   }
@@ -382,17 +382,17 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               </div>
             </div>
             <p id="regPhoneNumber-hint" class="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed text-pretty">
-              Hệ thống sẽ gửi mã SMS OTP 6 chữ số để xác&nbsp;thực&nbsp;tức&nbsp;thì.
+              {{ i18n.pick('Hệ thống sẽ gửi mã SMS OTP 6 chữ số để xác thực tức thì.', 'We’ll text you a six-digit verification code.') }}
             </p>
             @if (phoneError()) {
-              <p id="regPhoneNumber-error" role="alert" class="app-field-error">{{ phoneError() }}</p>
+              <p id="regPhoneNumber-error" role="alert" class="app-field-error">{{ i18n.pick(phoneError() || '', phoneError() === 'Vui lòng nhập số điện thoại.' ? 'Enter your phone number.' : 'Enter a valid phone number with 8 to 15 digits.') }}</p>
             }
           </div>
 
           <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
           <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
             <i class="pi pi-bolt text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-            <span class="text-pretty">Đăng ký 1-chạm không cần mật khẩu! Sau khi đăng nhập, hệ thống sẽ gợi ý thêm Email để nhận vé phòng và Hóa đơn lưu trú&nbsp;PDF.</span>
+            <span class="text-pretty">{{ i18n.pick('Đăng ký 1-chạm không cần mật khẩu! Sau khi đăng nhập, hệ thống sẽ gợi ý thêm Email để nhận vé phòng và Hóa đơn lưu trú PDF.', 'Sign up without a password. After signing in, add an email to receive booking confirmations and PDF invoices.') }}</span>
           </p>
 
           <!-- Action Button: Open SMS OTP Modal -->
@@ -403,7 +403,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
             >
               <i class="pi pi-send text-sm" aria-hidden="true"></i>
-              <span>Gửi mã SMS OTP xác thực</span>
+              <span>{{ i18n.pick('Gửi mã SMS OTP xác thực', 'Send verification code by SMS') }}</span>
             </button>
           </div>
         </form>
@@ -417,7 +417,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             <div class="w-full border-t border-[var(--border-subtle)]"></div>
           </div>
           <span class="relative z-10 bg-[var(--surface-card)] px-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
-            Hoặc tiếp tục với
+            {{ i18n.pick('Hoặc tiếp tục với', 'Or continue with') }}
           </span>
         </div>
 
@@ -444,7 +444,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
               </svg>
-              <span>Tiếp tục với Google</span>
+              <span>{{ i18n.pick('Tiếp tục với Google', 'Continue with Google') }}</span>
             </button>
           }
         </div>
@@ -453,13 +453,13 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       <!-- 4. FOOTER LINKS -->
       <div class="mt-5 pt-4 border-t border-[var(--border-subtle)] text-center text-xs text-[var(--text-secondary)] space-y-0.5">
         <div>
-          <span>Đã có tài khoản? </span>
+          <span>{{ i18n.pick('Đã có tài khoản? ', 'Already have an account? ') }}</span>
           <a
             routerLink="/auth/login"
             [queryParams]="loginQueryParams()"
             class="inline-flex items-center min-h-11 px-1 font-semibold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] hover:underline"
           >
-            Đăng nhập ngay
+            {{ i18n.pick('Đăng nhập ngay', 'Sign in') }}
           </a>
         </div>
         <div>
@@ -468,7 +468,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             class="inline-flex items-center min-h-11 px-2 gap-1.5 text-xs text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] font-semibold hover:underline"
           >
             <i class="pi pi-building text-xs shrink-0" aria-hidden="true"></i>
-            <span class="text-pretty">Bạn là chủ khách sạn? Đăng ký mở khách sạn tại&nbsp;đây</span>
+            <span class="text-pretty">{{ i18n.pick('Bạn là chủ khách sạn? Đăng ký mở khách sạn tại đây', 'Own a hotel? Register your property here') }}</span>
           </a>
         </div>
       </div>
@@ -488,6 +488,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
   `
 })
 export class RegisterPage implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
   private readonly socialAuth = inject(SocialAuthService);
@@ -510,6 +511,13 @@ export class RegisterPage implements OnInit {
   activeTab = signal<RegisterTab>('email');
   loading = signal(false);
   errorMessage = signal<string | null>(null);
+  readonly registrationErrorText = computed(() => {
+    const message = this.errorMessage();
+    if (!message || this.i18n.isVietnamese()) return message;
+    if (/google/i.test(message)) return 'Unable to sign up with Google. Please try again.';
+    if (/email.*(đã|tồn tại|in use|already)/i.test(message)) return 'This email may already be registered. Try signing in.';
+    return 'Unable to create your account. Check your details and try again.';
+  });
   phoneError = signal<string | null>(null);
   showPhoneOtpModal = signal(false);
 
@@ -530,10 +538,18 @@ export class RegisterPage implements OnInit {
   formattedPhoneForModal: string = '';
 
   readonly countryCodes = SUPPORTED_PHONE_DIAL_CODES;
+  private readonly regionNames = typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames(['en'], { type: 'region' })
+    : null;
+  countryLabel(country: (typeof SUPPORTED_PHONE_DIAL_CODES)[number]): string {
+    if (this.i18n.isVietnamese()) return country.fullNameLabel;
+    const name = country.code === 'US' ? 'United States / Canada' : this.regionNames?.of(country.code) ?? country.code;
+    return `${name} (${country.dialCode})`;
+  }
 
   get regPhonePlaceholder(): string {
     const opt = findPhoneDialCodeOption(this.selectedDialCode);
-    return opt ? `Ví dụ: ${opt.placeholder}` : 'Ví dụ: 912 345 678';
+    return `${this.i18n.pick('Ví dụ', 'Example')}: ${opt?.placeholder ?? '912 345 678'}`;
   }
 
   onRegPhoneBlur(): void {
@@ -552,28 +568,28 @@ export class RegisterPage implements OnInit {
   get fullNameError(): string {
     const control = this.emailRegisterForm.controls.fullName;
     if (!control.touched) return '';
-    if (control.hasError('required')) return 'Họ tên không được để trống';
-    if (control.hasError('maxlength')) return 'Họ tên tối đa 100 ký tự';
+    if (control.hasError('required')) return this.i18n.pick('Họ tên không được để trống', 'Enter your full name');
+    if (control.hasError('maxlength')) return this.i18n.pick('Họ tên tối đa 100 ký tự', 'Use up to 100 characters for your name');
     return '';
   }
 
   get emailError(): string {
     const control = this.emailRegisterForm.controls.email;
     if (!control.touched) return '';
-    if (control.hasError('required')) return 'Email không được để trống';
-    if (control.hasError('email')) return 'Email không đúng định dạng';
+    if (control.hasError('required')) return this.i18n.pick('Email không được để trống', 'Enter your email address');
+    if (control.hasError('email')) return this.i18n.pick('Email không đúng định dạng', 'Enter a valid email address');
     return '';
   }
 
   get passwordError(): string {
     const control = this.emailRegisterForm.controls.password;
     if (!control.touched) return '';
-    if (control.hasError('required')) return 'Mật khẩu không được để trống';
-    if (control.hasError('minlength')) return 'Mật khẩu cần ít nhất 8 ký tự';
-    if (control.hasError('requiresUppercase')) return 'Mật khẩu cần ít nhất 1 chữ hoa (A-Z)';
-    if (control.hasError('requiresLowercase')) return 'Mật khẩu cần ít nhất 1 chữ thường (a-z)';
-    if (control.hasError('requiresDigit')) return 'Mật khẩu cần ít nhất 1 chữ số (0-9)';
-    if (control.hasError('requiresSpecialChar')) return 'Mật khẩu cần ít nhất 1 ký tự đặc biệt';
+    if (control.hasError('required')) return this.i18n.pick('Mật khẩu không được để trống', 'Enter your password');
+    if (control.hasError('minlength')) return this.i18n.pick('Mật khẩu cần ít nhất 8 ký tự', 'Use at least 8 characters');
+    if (control.hasError('requiresUppercase')) return this.i18n.pick('Mật khẩu cần ít nhất 1 chữ hoa (A-Z)', 'Include at least one uppercase letter (A–Z)');
+    if (control.hasError('requiresLowercase')) return this.i18n.pick('Mật khẩu cần ít nhất 1 chữ thường (a-z)', 'Include at least one lowercase letter (a–z)');
+    if (control.hasError('requiresDigit')) return this.i18n.pick('Mật khẩu cần ít nhất 1 chữ số (0-9)', 'Include at least one number (0–9)');
+    if (control.hasError('requiresSpecialChar')) return this.i18n.pick('Mật khẩu cần ít nhất 1 ký tự đặc biệt', 'Include at least one special character');
     return '';
   }
 
@@ -584,15 +600,15 @@ export class RegisterPage implements OnInit {
   get confirmPasswordError(): string {
     const control = this.emailRegisterForm.controls.confirmPassword;
     if (!control.touched) return '';
-    if (control.hasError('required')) return 'Xác nhận mật khẩu không được để trống';
-    if (control.hasError('passwordMismatch')) return 'Mật khẩu xác nhận không khớp';
+    if (control.hasError('required')) return this.i18n.pick('Xác nhận mật khẩu không được để trống', 'Confirm your password');
+    if (control.hasError('passwordMismatch')) return this.i18n.pick('Mật khẩu xác nhận không khớp', 'The passwords do not match');
     return '';
   }
 
   constructor() {
     effect(() => {
       this.portalParam();
-      this.titleService.setTitle('Đăng ký tài khoản — LuxeStay');
+      this.titleService.setTitle(this.i18n.pick('Đăng ký tài khoản — LuxeStay', 'Create an account — LuxeStay'));
     });
 
     effect(() => {
@@ -618,6 +634,7 @@ export class RegisterPage implements OnInit {
           },
           {
             ...GOOGLE_GIS_BUTTON_OPTIONS,
+            locale: this.i18n.locale(),
             width,
             theme: isDark ? 'filled_black' : 'outline'
           }
@@ -707,7 +724,7 @@ export class RegisterPage implements OnInit {
         const bare = response as unknown as Partial<RegisterResponse> | null;
         if (response?.success || response?.data?.userId || response?.data || bare?.userId) {
           this.notification.success(
-            'Đăng ký tài khoản thành công! Thư xác thực tài khoản đã được gửi đến email của bạn. Vui lòng mở hộp thư để bấm liên kết kích hoạt.'
+            this.i18n.pick('Đăng ký tài khoản thành công! Thư xác thực tài khoản đã được gửi đến email của bạn. Vui lòng mở hộp thư để bấm liên kết kích hoạt.', 'Account created. Open the verification email and follow the link to activate your account.')
           );
           const qp = this.loginQueryParams();
           if (Object.keys(qp).length > 0) {
@@ -776,7 +793,7 @@ export class RegisterPage implements OnInit {
 
   onPhoneRegistered(event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
     if (event.success) {
-      this.notification.success(`Chào mừng quý khách! Đăng ký thành công số điện thoại ${event.phoneNumber}`);
+      this.notification.success(this.i18n.pick(`Chào mừng quý khách! Đăng ký thành công số điện thoại ${event.phoneNumber}`, `Welcome! You registered with ${event.phoneNumber}.`));
       this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
     }
   }
@@ -792,7 +809,7 @@ export class RegisterPage implements OnInit {
     this.authService.googleLogin(idToken).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.loading.set(false);
-        this.notification.success(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`);
+        this.notification.success(this.i18n.pick(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`, `Signed up with Google. Welcome, ${response.user.fullName}!`));
         this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
       },
       error: (err: HttpErrorResponse) => {

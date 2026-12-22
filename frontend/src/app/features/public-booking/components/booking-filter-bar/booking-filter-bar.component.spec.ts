@@ -33,6 +33,37 @@ describe('Destination picker dismissal', () => {
     return fixture;
   }
 
+  it('updates labels and existing errors in place without changing the booking search', () => {
+    const fixture = setup();
+    const component = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    const searches: PublicBookingSearchFilter[] = [];
+    component.filterChange.subscribe(filter => searches.push(filter));
+    component.destinationKeyword.set('Đà Lạt');
+    component.guests.set(3);
+    component.checkInDate.set('2099-10-22');
+    component.checkOutDate.set('2099-10-20');
+    component.emitSearch();
+    const locale = component.i18n.locale();
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(root.querySelector('[role="combobox"]')?.getAttribute('aria-label')).toBe('Destination, landmark or property');
+      expect(root.textContent).toContain('3 guests');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Check-out must be after check-in.');
+      component.i18n.setLocale('vi');
+      fixture.detectChanges();
+      expect(root.textContent).toContain('3 khách');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Ngày trả phòng');
+      expect(component.destinationKeyword()).toBe('Đà Lạt');
+      expect(component.checkInDate()).toBe('2099-10-22');
+      expect(component.checkOutDate()).toBe('2099-10-20');
+      expect(searches).toEqual([]);
+    } finally {
+      component.i18n.setLocale(locale);
+    }
+  });
+
   it('uses the province or landmark as destination without labeling its center as device GPS', () => {
     const component = setup().componentInstance;
     const searches: PublicBookingSearchFilter[] = [];

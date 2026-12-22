@@ -205,6 +205,9 @@ describe('Admin sidebar permission boundaries', () => {
     const layout: HTMLElement = fixture.nativeElement;
     const links = layout.querySelectorAll<HTMLAnchorElement>('#admin-sidebar-nav nav a[href]');
     const paths = Array.from(links, link => link.getAttribute('href'));
+    for (const link of links) {
+      expect(link.textContent).not.toMatch(/\b(?:RBAC|Audit)\b/i);
+    }
     for (const path of visible) {
       expect(paths).toContain(path);
     }

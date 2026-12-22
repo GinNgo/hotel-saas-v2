@@ -19,6 +19,7 @@ import { filter, map, startWith } from 'rxjs';
 import { AiChatLocation, AiChatMessage, AiChatResponse, SuggestedRoomCardDto } from '../../../core/models/ai.model';
 import { AiSmartExtractedFiltersDto, RentalType } from '../../../core/models/public-booking.model';
 import { readPublicStay } from '../../../core/models/public-stay-context';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { AiService } from '../../../core/services/ai.service';
 import { getStartOfNextDayUtc, resolveRoomThumbnail } from '../../../core/utils';
 import { VndCurrencyPipe } from '../../pipes/vnd-currency.pipe';
@@ -33,6 +34,7 @@ interface ChatThreadMessage extends AiChatMessage {
   id: number;
   timestamp: Date;
   markdown?: string;
+  localEnglishText?: string;
   response?: AiChatResponse;
   retry?: ChatSubmission;
 }
@@ -75,8 +77,8 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             data-testid="ai-fab"
             [ngClass]="isExploreRoute() ? 'hidden lg:flex' : 'flex'"
             class="pointer-events-auto group relative w-12 h-12 xl:w-auto xl:h-auto min-h-11 min-w-11 items-center justify-center xl:justify-start gap-2 p-0 xl:px-3.5 xl:py-2.5 max-w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] rounded-full shadow-lg border border-[var(--brand-primary-hover)] hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
-            aria-label="Mở Trợ lý AI LuxeStay"
-            title="Trợ lý AI LuxeStay"
+            [attr.aria-label]="i18n.pick('Mở Trợ lý AI LuxeStay', 'Open LuxeStay AI assistant')"
+            [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
             aria-haspopup="dialog"
           >
             <div class="relative flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-primary-hover)] shrink-0">
@@ -89,7 +91,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               </svg>
             </div>
             <span class="hidden xl:inline text-xs font-bold tracking-wide whitespace-nowrap pr-0.5" data-testid="ai-fab-label">
-              Trợ lý AI
+              {{ i18n.pick('Trợ lý AI', 'AI assistant') }}
             </span>
           </button>
         }
@@ -102,7 +104,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
           [ngClass]="messages().length > 1 || loading() ? 'h-[480px] sm:h-[520px]' : 'h-auto'"
           role="dialog"
           aria-modal="true"
-          aria-label="Khung trò chuyện với Trợ lý AI LuxeStay"
+          [attr.aria-label]="i18n.pick('Khung trò chuyện với Trợ lý AI LuxeStay', 'Chat with the LuxeStay AI assistant')"
           (keydown.escape)="closeOnEscape($event)"
         >
           <!-- Chat Header -->
@@ -119,11 +121,11 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               </div>
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 font-bold text-sm leading-tight">
-                  <span class="truncate">Trợ lý AI LuxeStay</span>
+                  <span class="truncate">{{ i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant') }}</span>
                 </div>
                 <div class="text-xs leading-tight text-[var(--brand-primary-fg)] opacity-90 flex items-center gap-1 truncate tabular-nums">
                   <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary-fg)] shrink-0"></span>
-                  <span class="truncate">Tư vấn phòng &amp; điểm lân cận</span>
+                  <span class="truncate">{{ i18n.pick('Tư vấn phòng & điểm lân cận', 'Rooms & nearby attractions') }}</span>
                 </div>
               </div>
             </div>
@@ -134,8 +136,8 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 (click)="clearHistory()"
                 [disabled]="loading()"
                 class="min-h-11 min-w-11 flex items-center justify-center text-[var(--brand-primary-fg)] hover:opacity-80 rounded-lg hover:bg-black/10 transition-colors cursor-pointer"
-                title="Làm mới cuộc trò chuyện"
-                aria-label="Làm mới cuộc trò chuyện"
+                [title]="i18n.pick('Làm mới cuộc trò chuyện', 'Start a new chat')"
+                [attr.aria-label]="i18n.pick('Làm mới cuộc trò chuyện', 'Start a new chat')"
               >
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
@@ -147,8 +149,8 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 type="button"
                 (click)="close()"
                 class="min-h-11 min-w-11 flex items-center justify-center text-[var(--brand-primary-fg)] hover:opacity-80 rounded-lg hover:bg-black/10 transition-colors cursor-pointer"
-                title="Đóng khung chat"
-                aria-label="Đóng khung chat"
+                [title]="i18n.pick('Đóng khung chat', 'Close chat')"
+                [attr.aria-label]="i18n.pick('Đóng khung chat', 'Close chat')"
               >
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M18 6 6 18"/>
@@ -179,22 +181,22 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                       <svg class="w-3.5 h-3.5 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
                       </svg>
-                      <span>Đang định vị...</span>
+                      <span>{{ i18n.pick('Đang định vị...', 'Finding location...') }}</span>
                     } @else if (userLocation()) {
                       <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
                         <circle cx="12" cy="10" r="3"/>
                       </svg>
-                      <span>Đã bật vị trí</span>
+                      <span>{{ i18n.pick('Đã bật vị trí', 'Location on') }}</span>
                     } @else {
                       <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
                         <circle cx="12" cy="10" r="3"/>
                       </svg>
-                      <span>Định vị gần tôi</span>
+                      <span>{{ i18n.pick('Định vị gần tôi', 'Near me') }}</span>
                     }
                   </button>
-                  @for (prompt of quickPrompts.slice(0, 3); track prompt) {
+                  @for (prompt of quickPrompts(); track prompt) {
                     <button
                       type="button"
                       (click)="sendQuickPrompt(prompt)"
@@ -206,14 +208,14 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                   }
                 </div>
               }
-              @if (locationStatus()) {
+              @if (locationStatus(); as status) {
                 <div class="text-xs text-[var(--text-secondary)] px-1 flex items-center justify-between gap-2">
-                  <span>{{ locationStatus() }}</span>
+                  <span>{{ i18n.pick(status[0], status[1]) }}</span>
                   <button
                     type="button"
                     (click)="locationStatus.set(null)"
                     class="min-h-11 min-w-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded-lg"
-                    aria-label="Đóng trạng thái định vị"
+                    [attr.aria-label]="i18n.pick('Đóng trạng thái định vị', 'Dismiss location message')"
                   >
                     <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M18 6 6 18"/>
@@ -234,7 +236,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               : 'px-3 py-1.5 space-y-1.5 max-h-[120px]'"
             role="log"
             aria-live="polite"
-            aria-label="Tin nhắn với Trợ lý AI"
+            [attr.aria-label]="i18n.pick('Tin nhắn với Trợ lý AI', 'AI assistant messages')"
           >
             @for (msg of messages(); track msg.id) {
               <div
@@ -259,7 +261,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                     @if (msg.markdown) {
                       <div class="[&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-5 [&_ol]:pl-5" [innerHTML]="msg.markdown"></div>
                     } @else {
-                      {{ msg.content }}
+                      {{ msg.localEnglishText ? i18n.pick(msg.content, msg.localEnglishText) : msg.content }}
                     }
 
                     @if (msg.retry; as submission) {
@@ -268,7 +270,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                         class="mt-2 min-h-11 px-3 rounded-lg border border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold hover:bg-[var(--surface-subtle)] disabled:opacity-50"
                         [disabled]="loading()"
                         (click)="requestReply(submission, msg.id)"
-                      >Thử lại</button>
+                      >{{ i18n.pick('Thử lại', 'Try again') }}</button>
                     }
 
                     @if (msg.response?.groundingChunks?.length) {
@@ -278,7 +280,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                             <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
                             <circle cx="12" cy="10" r="3"/>
                           </svg>
-                          <span>Địa điểm trên Google Maps:</span>
+                          <span>{{ i18n.pick('Địa điểm trên Google Maps:', 'Places on Google Maps:') }}</span>
                         </div>
                         <div class="flex flex-col gap-1">
                           @for (chunk of msg.response?.groundingChunks; track $index) {
@@ -294,7 +296,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                                   <path d="M10 14 21 3"/>
                                   <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
                                 </svg>
-                                <span class="break-words">{{ chunk.maps?.title || 'Xem trên Google Maps' }}</span>
+                                <span class="break-words">{{ chunk.maps?.title || i18n.pick('Xem trên Google Maps', 'View on Google Maps') }}</span>
                               </a>
                             }
                           }
@@ -324,38 +326,38 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                           <h3 class="text-sm font-bold break-words text-[var(--text-primary)]">{{ room.roomTypeName }}</h3>
                           <p class="text-[var(--text-secondary)] break-words">{{ room.propertyName }}</p>
                           @if (stay.rentalType !== 'Hourly' && nightlyPrice > 0) {
-                            <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ nightlyPrice | vndCurrency }} / đêm</p>
+                            <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ nightlyPrice | vndCurrency }} / {{ i18n.pick('đêm', 'night') }}</p>
                           } @else {
-                            <p class="mt-1 text-[var(--text-muted)]">Xem giá khi giữ phòng</p>
+                            <p class="mt-1 text-[var(--text-muted)]">{{ i18n.pick('Xem giá khi giữ phòng', 'Check prices when holding a room') }}</p>
                           }
                         </div>
                       </div>
                       <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-secondary)]">
                         @if (room.availableRooms != null) {
-                          <span class="rounded-md bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-1 font-semibold text-[var(--status-success-fg)] tabular-nums">Còn {{ room.availableRooms }} phòng</span>
+                          <span class="rounded-md bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-1 font-semibold text-[var(--status-success-fg)] tabular-nums">{{ i18n.pick('Còn ' + room.availableRooms + ' phòng', room.availableRooms + (room.availableRooms === 1 ? ' room left' : ' rooms left')) }}</span>
                         }
                         @if (room.bedType) { <span>{{ room.bedType }}</span> }
                         @if (room.squareMeters != null) { <span class="tabular-nums">{{ room.squareMeters }} m²</span> }
                       </div>
                       @if (room.estimatedPrice != null && room.availableRooms != null) {
-                        <p class="mt-2 text-[var(--text-secondary)] tabular-nums">Tổng ước tính <strong class="text-[var(--text-primary)]">{{ room.estimatedPrice | vndCurrency }}</strong></p>
+                        <p class="mt-2 text-[var(--text-secondary)] tabular-nums">{{ i18n.pick('Tổng ước tính', 'Estimated total') }} <strong class="text-[var(--text-primary)]">{{ room.estimatedPrice | vndCurrency }}</strong></p>
                       }
                       @if (room.matchReason) { <p class="mt-2 break-words text-[var(--text-secondary)]">{{ room.matchReason }}</p> }
                       <div class="mt-2 flex flex-wrap gap-2">
                         <a
                           [routerLink]="['/booking/properties', room.propertySlug]"
                           [queryParams]="stay"
-                          [attr.aria-label]="'Xem chi tiết ' + room.roomTypeName + ' tại ' + room.propertyName"
+                          [attr.aria-label]="i18n.pick('Xem chi tiết ', 'View details for ') + room.roomTypeName + i18n.pick(' tại ', ' at ') + room.propertyName"
                           (click)="close()"
                           class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--brand-primary)] px-3 text-center font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)]"
-                        >Xem chi tiết</a>
+                        >{{ i18n.pick('Xem chi tiết', 'View details') }}</a>
                         <a
                           routerLink="/booking/hold"
                           [queryParams]="{ ...stay, propertySlug: room.propertySlug }"
-                          [attr.aria-label]="'Giữ phòng ngay: ' + room.roomTypeName + ' tại ' + room.propertyName"
+                          [attr.aria-label]="i18n.pick('Giữ phòng ngay: ', 'Hold room now: ') + room.roomTypeName + i18n.pick(' tại ', ' at ') + room.propertyName"
                           (click)="close()"
                           class="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-3 text-center font-semibold text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)]"
-                        >Giữ phòng ngay</a>
+                        >{{ i18n.pick('Giữ phòng ngay', 'Hold room now') }}</a>
                       </div>
                     </article>
                   }
@@ -382,7 +384,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                   <svg class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
                   </svg>
-                  <span>Trợ lý AI đang tra cứu và soạn câu trả lời…</span>
+                  <span>{{ i18n.pick('Trợ lý AI đang tra cứu và soạn câu trả lời…', 'The AI assistant is looking up your request…') }}</span>
                 </div>
               </div>
             }
@@ -396,8 +398,8 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 [value]="userInput()"
                 (input)="userInput.set(draft.value.slice(0, 500))"
                 (keydown)="onInputKeydown($event)"
-                placeholder="Nhập yêu cầu tìm phòng..."
-                aria-label="Nhập câu hỏi cho Trợ lý AI"
+                [placeholder]="i18n.pick('Nhập yêu cầu tìm phòng...', 'Describe the room you need...')"
+                [attr.aria-label]="i18n.pick('Nhập câu hỏi cho Trợ lý AI', 'Ask the AI assistant')"
                 aria-describedby="ai-chat-character-count"
                 maxlength="500"
                 rows="1"
@@ -410,7 +412,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 [class.sr-only]="!userInput().length"
                 [class.mt-1]="userInput().length > 0"
                 class="text-right text-xs tabular-nums text-[var(--text-muted)]"
-              >{{ userInput().length }}/500 ký tự</div>
+              >{{ userInput().length }}/500 {{ i18n.pick('ký tự', 'characters') }}</div>
             </div>
 
             <button
@@ -418,7 +420,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               (click)="sendUserMessage()"
               [disabled]="loading() || !userInput().trim()"
               class="min-w-11 min-h-11 w-11 h-11 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-              aria-label="Gửi tin nhắn"
+              [attr.aria-label]="i18n.pick('Gửi tin nhắn', 'Send message')"
             >
               <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/>
@@ -455,6 +457,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
   `
 })
 export class AiConciergeChatComponent {
+  readonly i18n = inject(I18nService);
   private readonly aiService = inject(AiService);
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
@@ -485,21 +488,22 @@ export class AiConciergeChatComponent {
   protected readonly loading = signal(false);
   protected readonly userLocation = signal<AiChatLocation | null>(null);
   protected readonly locatingGps = signal(false);
-  protected readonly locationStatus = signal<string | null>(null);
+  protected readonly locationStatus = signal<readonly [string, string] | null>(null);
   protected readonly userInput = signal('');
   protected readonly resolveRoomThumbnail = resolveRoomThumbnail;
 
-  protected readonly quickPrompts = [
-    'Đà Lạt dưới 1 triệu',
-    'Đà Nẵng gần biển',
-    'Phòng theo giờ TP.HCM'
-  ];
+  protected readonly quickPrompts = computed(() => [
+    this.i18n.pick('Đà Lạt dưới 1 triệu', 'Da Lat under VND 1 million'),
+    this.i18n.pick('Đà Nẵng gần biển', 'Near the beach in Da Nang'),
+    this.i18n.pick('Phòng theo giờ TP.HCM', 'Hourly rooms in Ho Chi Minh City')
+  ]);
 
   protected readonly messages = signal<ChatThreadMessage[]>([
     {
       id: 0,
       role: 'assistant',
       content: 'Chào bạn! Tôi hỗ trợ tìm phòng trống, chính sách lưu trú và điểm lân cận.',
+      localEnglishText: 'Hi! I can help you find available rooms, check stay policies and explore nearby places.',
       timestamp: new Date()
     }
   ]);
@@ -549,6 +553,7 @@ export class AiConciergeChatComponent {
         id: 0,
         role: 'assistant',
         content: 'Đã làm mới cuộc trò chuyện. Bạn muốn tìm phòng hay hỏi thông tin về khách sạn?',
+        localEnglishText: 'Chat cleared. Would you like to find a room or ask about a hotel?',
         timestamp: new Date()
       }
     ]);
@@ -557,32 +562,35 @@ export class AiConciergeChatComponent {
   protected toggleUserLocation(): void {
     if (this.userLocation()) {
       this.userLocation.set(null);
-      this.locationStatus.set('Đã tắt định vị GPS.');
+      this.locationStatus.set(['Đã tắt định vị GPS.', 'GPS location turned off.']);
       return;
     }
 
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      this.locationStatus.set('Trình duyệt không hỗ trợ định vị GPS.');
+      this.locationStatus.set(['Trình duyệt không hỗ trợ định vị GPS.', 'Your browser does not support GPS.']);
       return;
     }
 
     this.locatingGps.set(true);
-    this.locationStatus.set('Đang lấy tọa độ hiện tại...');
+    this.locationStatus.set(['Đang lấy tọa độ hiện tại...', 'Getting your current location...']);
 
     const onSuccess = (pos: GeolocationPosition): void => {
       this.locatingGps.set(false);
       const latitude = Number(pos.coords.latitude.toFixed(6));
       const longitude = Number(pos.coords.longitude.toFixed(6));
       this.userLocation.set({ latitude, longitude });
-      this.locationStatus.set(`Đã gắn GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) cho AI.`);
+      this.locationStatus.set([
+        `Đã gắn GPS (${latitude.toFixed(4)}, ${longitude.toFixed(4)}) cho AI.`,
+        `GPS location added for AI (${latitude.toFixed(4)}, ${longitude.toFixed(4)}).`,
+      ]);
     };
 
     const onError = (err: GeolocationPositionError): void => {
       this.locatingGps.set(false);
       this.locationStatus.set(
         err.code === 1
-          ? 'Bạn đã từ chối quyền định vị GPS.'
-          : 'Không thể lấy vị trí hiện tại. Bạn vẫn có thể hỏi theo tên khu vực.'
+          ? ['Bạn đã từ chối quyền định vị GPS.', 'You denied access to your location.']
+          : ['Không thể lấy vị trí hiện tại. Bạn vẫn có thể hỏi theo tên khu vực.', 'Location unavailable. You can still ask about an area by name.']
       );
     };
 
@@ -655,6 +663,7 @@ export class AiConciergeChatComponent {
           id: replyId,
           role: 'assistant',
           content: 'Chưa thể nhận phản hồi từ Trợ lý AI. Bạn có thể gửi lại câu hỏi.',
+          localEnglishText: 'The AI assistant could not respond. Please try sending your question again.',
           timestamp: new Date(),
           retry: submission,
         }),

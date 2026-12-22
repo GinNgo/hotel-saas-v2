@@ -38,6 +38,7 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
   let fixture: ComponentFixture<PlatformMonitoringPage>;
   let component: PlatformMonitoringPage;
   let mockService: {
+    sendDemoEvent: ReturnType<typeof vi.fn>;
     getHealth: ReturnType<typeof vi.fn>;
     getTraces: ReturnType<typeof vi.fn>;
     getOverview: ReturnType<typeof vi.fn>;
@@ -242,6 +243,7 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
   beforeEach(async () => {
     TestBed.resetTestingModule();
     mockService = {
+      sendDemoEvent: vi.fn().mockReturnValue(of({ accepted: true, correlationId: 'cli-test' })),
       getHealth: vi.fn().mockReturnValue(of(healthDto)),
       getTraces: vi.fn().mockReturnValue(of(tracesDto)),
       getOverview: vi.fn().mockReturnValue(of(overviewDto)),
@@ -283,6 +285,31 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('keeps the demo off other hosts and searches only an accepted server ID on staging', () => {
+    expect(component.isStaging).toBe(false);
+    component.createDemoTrace();
+    expect(mockService.sendDemoEvent).not.toHaveBeenCalled();
+    Object.defineProperty(component, 'isStaging', { value: true });
+    fixture.detectChanges();
+    const send = fixture.nativeElement.querySelector('[data-testid="mon-demo-send"]') as HTMLButtonElement;
+    component.traceLevelFilter.set('Error');
+    send.click();
+    expect(mockService.sendDemoEvent).toHaveBeenCalledOnce();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith({
+      correlationId: 'cli-test', level: 'ALL', minutes: 15, limit: 50
+    });
+    const pending = new Subject<{ accepted: boolean; correlationId: string }>();
+    mockService.sendDemoEvent.mockReturnValue(pending);
+    component.createDemoTrace();
+    component.createDemoTrace();
+    expect(mockService.sendDemoEvent).toHaveBeenCalledTimes(2);
+    pending.error(new Error('rate limited'));
+    expect(component.busy()).toBe(false);
+    expect(component.demoNotice()).toContain('Không gửi');
+    expect(component.traceCorrelationFilter()).toBe('cli-test');
+    expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
   });
 
   it('renders single H1, 5 infrastructure health cards, PLG stack, and WCAG AA touch targets', () => {

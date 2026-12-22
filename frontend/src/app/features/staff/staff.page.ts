@@ -69,9 +69,9 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        [title]="'Quản lý Nhân sự & Phân quyền (Staff & RBAC)'"
-        subtitle="Quản trị tài khoản nhân viên các chi nhánh, tạo chức vụ tùy biến và cấu hình cấp quyền xem, thêm, sửa, xóa (CRUD) theo từng phân hệ."
-        badgeLabel="Phân quyền ma trận CRUD"
+        [title]="'Nhân sự và phân quyền'"
+        subtitle="Quản lý tài khoản nhân viên và cấp quyền xem, thêm, sửa, xóa theo từng phân hệ."
+        badgeLabel="Phân quyền theo vai trò"
         badgeColor="indigo"
       >
         <div class="flex items-center gap-2.5">
@@ -140,7 +140,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           [ngClass]="activeTab() === 'roles' ? 'border-indigo-600 text-indigo-800 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
         >
           <i class="pi pi-shield text-sm" aria-hidden="true"></i>
-          <span>Chức vụ &amp; Cấp quyền CRUD ({{ rolesWithPermissions().length }})</span>
+          <span>Chức vụ và phân quyền ({{ rolesWithPermissions().length }})</span>
         </button>
       </div>
 
@@ -151,21 +151,21 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
             <i class="pi pi-shield" aria-hidden="true"></i>
           </div>
           <div>
-            <span class="font-bold text-emerald-950 dark:text-emerald-200">Phân quyền Tài khoản con &amp; Ủy quyền Chi nhánh:</span>
+            <span class="font-bold text-emerald-950 dark:text-emerald-200">Phạm vi phân quyền</span>
             <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-              Chủ cơ sở (Owner) và Quản lý (Manager) có toàn quyền tạo tài khoản con cho nhân viên trực thuộc từng chi nhánh hoặc toàn chuỗi,
-              gán vai trò và cấu hình cấp quyền CRUD (<span class="font-bold text-emerald-700 dark:text-emerald-400">Xem - Thêm - Sửa - Xóa</span>) tương ứng với từng phân hệ.
+              Chủ cơ sở và người quản lý có thể tạo tài khoản cho nhân viên tại một chi nhánh hoặc trên toàn chuỗi,
+              gán vai trò và cấp các quyền <span class="font-bold text-emerald-700 dark:text-emerald-400">xem, thêm, sửa, xóa</span> theo từng phân hệ.
             </p>
           </div>
         </div>
         <div class="flex items-center gap-2 shrink-0 flex-wrap">
           <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/80 dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
             <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-            <span>Multi-tenant Isolation</span>
+            <span>Tách biệt dữ liệu từng đối tác</span>
           </span>
           <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/80 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold text-indigo-800 dark:text-indigo-300">
             <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-            <span>Ma trận CRUD RBAC</span>
+            <span>Bảng phân quyền</span>
           </span>
         </div>
       </div>
@@ -502,7 +502,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h2 id="staff-role-modal-title" class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <i class="pi pi-shield text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ isEditingRole() ? 'Chỉnh sửa Quyền Chức vụ & Ma trận CRUD' : 'Tạo Chức vụ Mới & Cấp quyền CRUD' }}</span>
+                <span>{{ isEditingRole() ? 'Chỉnh sửa quyền theo chức vụ' : 'Tạo chức vụ và cấp quyền' }}</span>
               </h2>
               <button
                 type="button"
@@ -1328,7 +1328,7 @@ export class StaffPage implements OnInit {
         next: () => {
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền CRUD thành công.');
+          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền thành công.');
           this.loadRolesAndFunctions();
         },
         error: err => {
@@ -1348,7 +1348,7 @@ export class StaffPage implements OnInit {
         next: () => {
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền CRUD thành công.');
+          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền thành công.');
           this.loadRolesAndFunctions();
         },
         error: err => {
