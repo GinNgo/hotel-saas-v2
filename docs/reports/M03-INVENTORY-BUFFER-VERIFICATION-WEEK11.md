@@ -93,3 +93,29 @@ Danh sách đọc-chỉ `5` doanh nghiệp `K6 * Chain` ghi nhận tại mốc `
 
 - **Mức kiểm toán SQL & dữ liệu hệ thống:** Đạt **`100%` độ chính xác tồn phòng không trùng lịch (`0` double-booking)** và **`47 / 47` (`100%`) cơ sở áp dụng `BufferMinutes = 30`**, đáp ứng ngưỡng định lượng **`M03 >= 99%`**.
 - **Ranh giới nghiệm thu người thật:** Kết quả này xác minh tính toàn vẹn của dữ liệu và quy tắc đệm trong PostgreSQL Staging; việc đánh giá cảm nhận và đối chiếu trong kịch bản thao tác người tham gia thật vẫn thuộc phạm vi `GAP-W11-03` (`WAITING FOR HUMAN PARTICIPANTS`).
+
+---
+
+## 6. Mốc Tái Kiểm Toán Độc Lập Theo `ReservationTimeHelper` (`22/12/2026 18:16 +07:00`)
+
+Nhằm tái xác minh độc lập toàn vẹn tồn phòng, thời hạn giữ chỗ (`HoldExpiresAtUtc`) và khoảng đệm 30 phút khớp đúng logic `ReservationTimeHelper.cs` (`GetEffectiveStayUtcInterval`, `HasOverlap`, `IsBlockingReservation` — đọc JSON snapshot từ `Reservation.Notes`), sinh viên **Trần Trọng Tân (`24TX810025`, `trantrongtan096`)** thực thi bộ truy vấn chỉ đọc (`BEGIN TRANSACTION READ ONLY ... ROLLBACK;`, `0` thao tác ghi/xóa, `0` cột PII) trên `hotel_saas_staging` qua TLS (`sslmode=require`):
+
+| Hạng mục đối chiếu (`hotel_saas_staging`) | Mốc `17/12/2026` (PR `#83`, `GinNgo`) | Mốc `22/12/2026` (Tân tái kiểm toán, `READ ONLY`) | Ghi chú kỹ thuật |
+|---|---:|---:|---|
+| **Doanh nghiệp (`Tenants`, Active)** | `12 / 12` | **`13 / 13`** | Toàn vẹn |
+| **Cơ sở (`Properties` / Published)** | `47` / `43` | **`48` / `44`** | Toàn vẹn |
+| **Cơ sở cấu hình `BufferMinutes = 30`** | `47 / 47` (`100%`) | **`48 / 48` (`100%`, `0` sai lệch)** | Cấu hình tĩnh khớp chính sách |
+| **Hạng phòng / Phòng hoạt động** | `79` / `171` | **`80` / `174` (`174/174` active)** | Toàn vẹn |
+| **JSON Snapshot trong `Reservation.Notes`** | — | **`39 / 39` hợp lệ**, `0` khoảng `[StartAtUtc, EndAtUtc)` sai | Khớp `ReservationSnapshot` |
+| **Giữ chỗ `PendingPayment` (`HoldExpiresAtUtc` trong JSON)** | `14 / 14` quá hạn | **`15 / 15` có `HoldExpiresAtUtc`**, `0` NULL, `0` còn hạn, **`15 / 15` quá hạn (`<= NOW()`)** | Không khóa tồn phòng theo D03, nhưng cần cleanup worker |
+| **Xung đột đệm 30 phút trên đơn đang khóa (`Status IN (2,3)` + hold còn hạn)** | `0` cặp | **`0` cặp trên `3` đơn đang khóa** *(và `0` cặp trên `8` đơn nếu tính cả `5` `NoShow` theo nghĩa đen `IsBlockingReservation`)* | Không có double-booking hiện hữu |
+| **Cặp tái sử dụng cùng phòng trong `24h` (`Status IN (2,3,4)`)** | `1` cặp (`88` phút) | **`1` cặp** (`RES-X3YB5P` -> `RES-BDU79U`, cách nhau **`88,1` phút** `>= 30` phút) | Không trùng đồng thời |
+| **Doanh nghiệp tải `K6 * Chain` công bố (`IsPublished = true`)** | `5` tenant (`8` cơ sở) | **`5` tenant (`8` cơ sở)** | Giữ kiến nghị ẩn trước UAT/bảo vệ |
+
+### Lưu ý khoa học về cỡ mẫu `M03` (Không suy diễn quá phạm vi dữ liệu):
+- Trên `hotel_saas_staging` tại thời điểm `22/12/2026`, số lượng đơn đang chặn phòng thực tế chỉ là **`3` đơn** (và chỉ có **`1` cặp** tái sử dụng cùng phòng nối tiếp trong lịch sử `13` đơn `Confirmed`/`CheckedOut`). Vì cỡ mẫu giao dịch sát giờ trên Staging còn nhỏ, **không kết luận chỉ riêng truy vấn DB Staging đã đủ chứng minh thống kê `100%` hiệu lực thực thi đệm 30 phút ở mọi biên thời gian**.
+- Do đó, bằng chứng cho `M03` được kết hợp minh bạch từ hai nguồn:
+  1. **Kiểm toán DB Staging (`22/12/2026`):** `0` xung đột trên toàn bộ `39` đơn (`3` đơn đang khóa), `48 / 48` cơ sở cấu hình `BufferMinutes = 30`, `1 / 1` cặp nối tiếp cách nhau `88,1` phút.
+  2. **Kiểm thử tích hợp tự động trên PostgreSQL 17 cục bộ (`22/12/2026`):** Bài test `P3_RealDatabaseBookingAndConcurrencyTests.TurnoverBufferAndConflict_RejectsOverlappingStay_AllowsNonOverlappingStay` đạt **PASS** trong đợt `1,148 / 1,148` Backend xUnit, xác minh trực tiếp cơ chế chặn xung đột trong khoảng đệm 30 phút.
+- **Tình trạng Tenant kiểm thử (đọc chỉ số lượng, `0` PII):** `Khach San Sai Gon Central Luxury` (`SubscriptionTier = 2` Pro, `2` chi nhánh, `10` phòng hoạt động, `4` nhân sự hoạt động) đang sẵn sàng phục vụ phiên UAT người thật và chạy lại `16` kịch bản Playwright Staging khi có thông tin đăng nhập hiện hành từ An.
+- **Log truy vấn chỉ đọc ngoài Git (không chứa mật khẩu/PII):** `D:\hotel-saas-v2-week11-artifacts\m03-staging-sql-20261222.log`.
