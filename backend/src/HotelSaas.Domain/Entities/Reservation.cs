@@ -34,6 +34,12 @@ public class Reservation : BaseEntity, IPropertyScopedEntity
     public Guid RoomId { get; set; }
 
     /// <summary>
+    /// A held or consumed promotion use. Cleared exactly once on release.
+    /// Pricing history remains in the reservation snapshot.
+    /// </summary>
+    public Guid? PromotionId { get; set; }
+
+    /// <summary>
     /// Navigation property to the reserved room.
     /// </summary>
     public Room? Room { get; set; }

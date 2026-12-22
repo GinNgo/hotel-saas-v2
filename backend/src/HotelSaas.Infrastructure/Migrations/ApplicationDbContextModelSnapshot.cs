@@ -1007,6 +1007,9 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Property<int?>("MaxUsage")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("MaxUsagePerUser")
+                        .HasColumnType("integer");
+
                     b.Property<int>("MinNights")
                         .HasColumnType("integer");
 
@@ -1016,6 +1019,12 @@ namespace HotelSaas.Infrastructure.Migrations
 
                     b.Property<DateTime>("StartsAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly?>("StayEndsOn")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("StayStartsOn")
+                        .HasColumnType("date");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
@@ -1353,6 +1362,10 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Property<int>("PointsRefunded")
                         .HasColumnType("integer");
 
+                    b.Property<Guid?>("PromotionId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<Guid>("PropertyId")
                         .IsConcurrencyToken()
                         .HasColumnType("uuid");
@@ -1397,6 +1410,9 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.HasIndex("PropertyId", "RoomId");
 
                     b.HasIndex("TenantId", "PropertyId");
+
+                    b.HasIndex("TenantId", "PromotionId", "GuestUserId")
+                        .HasFilter("\"PromotionId\" IS NOT NULL");
 
                     b.ToTable("Reservations", (string)null);
                 });
@@ -2875,6 +2891,12 @@ namespace HotelSaas.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("FK_Reservations_Rooms_Property_Room");
+
+                    b.HasOne("HotelSaas.Domain.Entities.Promotion", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PromotionId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("HotelSaas.Domain.Entities.Property", null)
                         .WithMany()

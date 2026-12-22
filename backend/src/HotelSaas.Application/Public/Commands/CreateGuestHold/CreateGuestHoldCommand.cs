@@ -8,6 +8,7 @@ using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Utils;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Quotes.Services;
 using HotelSaas.Application.Reservations.DTOs;
@@ -291,6 +292,8 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                     // Full normalized payload compare (Finding 3: schedule, dates, guest details, expected total)
                     bool isMatch =
                         ex.RoomId != Guid.Empty &&
+                        ex.GuestUserId == request.GuestUserId &&
+                        ex.PointsRedeemed == request.PointsToRedeem.GetValueOrDefault() &&
                         snap.RoomTypeId == request.RoomTypeId &&
                         snap.RentalType == request.RentalType &&
                         snap.StartAtUtc == effectiveStartUtc &&
@@ -303,7 +306,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                         ex.NumberOfGuests == request.NumberOfGuests &&
                         string.Equals(snap.PromoCode ?? string.Empty, request.PromoCode?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(snap.CustomerNotes ?? string.Empty, trimmedSpecialRequests ?? string.Empty, StringComparison.Ordinal) &&
-                        (!request.ExpectedTotalAmount.HasValue || ex.TotalAmount == request.ExpectedTotalAmount.Value);
+                        (!request.ExpectedTotalAmount.HasValue || ex.TotalAmount + ex.PointsDiscountAmount == request.ExpectedTotalAmount.Value);
 
                     if (isMatch)
                     {
@@ -476,45 +479,10 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                 $"Tổng tiền dự kiến ({request.ExpectedTotalAmount.Value:N0} đ) không khớp với báo giá chính sách hiện hành ({quote.TotalAmount:N0} đ).");
         }
 
-        if (!string.IsNullOrWhiteSpace(quote.PromoCode))
-        {
-            var normalizedPromo = quote.PromoCode.Trim().ToUpperInvariant();
-            Promotion? appliedPromo = null;
-            try
-            {
-                appliedPromo = await _context.Promotions
-                    .IgnoreQueryFilters()
-                    .FirstOrDefaultAsync(p => p.TenantId == property.TenantId && p.Code == normalizedPromo, cancellationToken);
-            }
-            catch (NotImplementedException)
-            {
-                appliedPromo = null;
-            }
-
-            if (appliedPromo == null)
-            {
-                await tx.RollbackAsync(cancellationToken);
-                throw new BadRequestException("ERR_INVALID_PROMO_CODE",
-                    $"Mã khuyến mãi '{normalizedPromo}' không tồn tại hoặc không thuộc chi nhánh này.");
-            }
-
-            var nightsCount = request.RentalType == RentalType.Hourly
-                ? 0
-                : (checkOutDate.DayNumber - checkInDate.DayNumber);
-
-            try
-            {
-                PricingCalculator.ValidatePromotionEligibility(appliedPromo, request.RentalType, nightsCount, DateTime.UtcNow);
-            }
-            catch
-            {
-                await tx.RollbackAsync(cancellationToken);
-                throw;
-            }
-
-            appliedPromo.CurrentUsage += 1;
-            appliedPromo.UpdatedAtUtc = DateTime.UtcNow;
-        }
+        var promoTerms = string.IsNullOrWhiteSpace(quote.PromoCode)
+            ? null
+            : await PromotionUsageService.ClaimAsync(_context, property.TenantId, request.GuestUserId,
+                quote, request.RentalType, checkInDate, checkOutDate, cancellationToken);
 
         // 6. Setup 15-minute hold parameters (Decision D03, D15, D02, D21)
         var pointsToRedeem = request.PointsToRedeem.GetValueOrDefault(0);
@@ -580,6 +548,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
             IsTokenRevoked = false,
             IsPhoneVerified = isPhoneVerified,
             PhoneVerifiedAtUtc = phoneVerifiedAtUtc,
+            PromoTerms = promoTerms,
             PromoCode = quote.PromoCode,
             PromoDiscountAmount = quote.PromoDiscountAmount
         };
@@ -590,6 +559,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
             TenantId = property.TenantId,
             PropertyId = property.Id,
             RoomId = assignedRoom.Id,
+            PromotionId = promoTerms?.Id,
             GuestUserId = request.GuestUserId,
             GuestName = request.GuestName.Trim(),
             GuestEmail = request.GuestEmail.Trim(),

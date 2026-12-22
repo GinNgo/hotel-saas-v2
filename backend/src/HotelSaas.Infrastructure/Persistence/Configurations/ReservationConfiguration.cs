@@ -21,6 +21,16 @@ public class ReservationConfiguration : IEntityTypeConfiguration<Reservation>
         builder.Property(res => res.PaymentMethodPreference)
             .HasDefaultValue(HotelSaas.Domain.Enums.PaymentMethodPreference.VNPay);
 
+        // Tenant-wide usage spans properties. A cleared use cannot be returned twice.
+        builder.Property(res => res.PromotionId).IsConcurrencyToken();
+        builder.HasIndex(res => new { res.TenantId, res.PromotionId, res.GuestUserId })
+            .HasFilter("\"PromotionId\" IS NOT NULL");
+        builder.HasOne<Promotion>()
+            .WithMany()
+            .HasPrincipalKey(p => new { p.TenantId, p.Id })
+            .HasForeignKey(res => new { res.TenantId, res.PromotionId })
+            .OnDelete(DeleteBehavior.Restrict);
+
         // Direct foreign key to Property: ON DELETE RESTRICT
         builder.HasOne(res => res.Property)
             .WithMany(p => p.Reservations)

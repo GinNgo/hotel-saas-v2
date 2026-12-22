@@ -175,6 +175,29 @@ describe('PrintInvoicePage — Electronic Invoice & VietQR Print Layout Tests', 
     expect(component.backRoute).toBe('/reservations');
   });
 
+  it('shows the voucher, points and other discounts once without subtracting them again', () => {
+    mockPrintService.getInvoice.mockReturnValue(of({
+      ...sampleInvoice,
+      promoCode: 'STAY100',
+      promoDiscountAmount: 100000,
+      pointsUsed: 50,
+      pointsDiscountAmount: 50000,
+      otherDiscountAmount: 30000,
+      discountAmount: 180000,
+      totalAmount: 2636000,
+      paidAmount: 2636000
+    }));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const voucher = el.querySelector('[data-testid="invoice-promo-row"]');
+    expect(voucher?.textContent).toContain('STAY100');
+    expect(voucher?.textContent).toContain('-100.000 ₫');
+    expect(el.querySelector('[data-testid="invoice-points-row"]')?.textContent).toContain('50 điểm thưởng');
+    expect(el.querySelector('[data-testid="invoice-other-discount-row"]')?.textContent).toContain('-30.000 ₫');
+    expect(el.querySelector('[data-testid="invoice-discount-row"]')).toBeNull();
+    expect(el.textContent).toContain('2.636.000 ₫');
+  });
+
   it('should display service fee and discount rows with vndCurrency when > 0 and hide when 0/omitted', () => {
     const tokenStorage = TestBed.inject(TokenStorageService);
     vi.spyOn(tokenStorage, 'isTokenExpired').mockReturnValue(true);

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using HotelSaas.Application.Loyalty.DTOs;
+using HotelSaas.Application.Invoices;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -20,20 +21,25 @@ internal static class GuestInvoiceRecordMapper
         var rentalType = snap?.RentalType.ToString()
             ?? (res.CheckInDate == res.CheckOutDate ? "Hourly" : "Daily");
 
-        var paidAmount = res.Payments
+        var discounts = InvoiceDiscounts.From(res, snap, inv);
+        var grandTotal = inv != null && (inv.GrandTotal > 0m || inv.Subtotal > 0m)
+            ? inv.GrandTotal
+            : res.TotalAmount;
+        var receipts = res.Payments
             .Where(p => p.Status == PaymentStatus.Completed &&
                         (p.TransactionRef == null ||
                          !p.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
-            .Sum(p => p.Amount);
+            .ToList();
+        var paidAmount = receipts.Count == 0 ? inv?.PaidAmount ?? 0m : receipts.Sum(p => p.Amount);
 
         string status = "Paid";
         if (res.Status == ReservationStatus.Cancelled)
         {
             status = res.PointsRefunded > 0 ? "Refunded" : "Cancelled";
         }
-        else if (paidAmount < res.TotalAmount)
+        else if (paidAmount < grandTotal)
         {
-            status = paidAmount > 0 ? "PartiallyPaid" : "Paid";
+            status = paidAmount > 0 ? "PartiallyPaid" : "Unpaid";
         }
 
         var invoiceNumber = inv?.InvoiceNumber
@@ -42,7 +48,7 @@ internal static class GuestInvoiceRecordMapper
         var lineItems = new List<GuestFolioLineItemDto>();
         if (inv?.InvoiceItems != null && inv.InvoiceItems.Count > 0)
         {
-            lineItems = inv.InvoiceItems.Select(item => new GuestFolioLineItemDto
+            lineItems = discounts.Charges(inv).Select(item => new GuestFolioLineItemDto
             {
                 Id = item.Id,
                 ItemType = item.ItemCode,
@@ -54,7 +60,7 @@ internal static class GuestInvoiceRecordMapper
         }
         else
         {
-            var grossRoomCharge = res.TotalAmount + res.PointsDiscountAmount;
+            var grossRoomCharge = grandTotal + discounts.Total;
             lineItems.Add(new GuestFolioLineItemDto
             {
                 Id = Guid.NewGuid(),
@@ -64,26 +70,9 @@ internal static class GuestInvoiceRecordMapper
                 UnitPrice = grossRoomCharge,
                 Amount = grossRoomCharge
             });
-
-            if (res.PointsRedeemed > 0)
-            {
-                lineItems.Add(new GuestFolioLineItemDto
-                {
-                    Id = Guid.NewGuid(),
-                    ItemType = "PointsRedemption",
-                    Description = $"Thanh toán bằng {res.PointsRedeemed} điểm thưởng thành viên",
-                    Quantity = res.PointsRedeemed,
-                    UnitPrice = -1000m,
-                    Amount = -res.PointsDiscountAmount
-                });
-            }
         }
 
-        var paymentMethod = res.Payments
-            .FirstOrDefault(p => p.Status == PaymentStatus.Completed &&
-                                 (p.TransactionRef == null ||
-                                  !p.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
-            ?.Method.ToString() ?? defaultPaymentMethodLabel;
+        var paymentMethod = receipts.FirstOrDefault()?.Method.ToString() ?? defaultPaymentMethodLabel;
 
         var taxRatePercent = res.Property?.TaxRatePercent ?? res.Tenant?.TaxRatePercent ?? 0m;
         var taxAmount = inv?.TaxAmount ?? Math.Round(res.TotalAmount * (taxRatePercent / 100m), 0);
@@ -106,18 +95,21 @@ internal static class GuestInvoiceRecordMapper
             RoomName = res.Room?.RoomType?.Name ?? "Phòng tiêu chuẩn",
             RoomNumber = res.Room?.RoomNumber ?? "P.---",
             Status = status,
-            SubTotal = res.TotalAmount + res.PointsDiscountAmount,
-            SurchargeTotal = 0m,
-            DiscountTotal = 0m,
-            PointsUsed = res.PointsRedeemed,
-            PointsDiscountAmount = res.PointsDiscountAmount,
+            SubTotal = Math.Max(0m, grandTotal + discounts.Total - taxAmount - (inv?.ServiceFeeAmount ?? 0m)),
+            SurchargeTotal = inv?.ServiceFeeAmount ?? 0m,
+            DiscountTotal = discounts.Total,
+            PromoCode = discounts.PromoCode,
+            PromoDiscountAmount = discounts.PromoAmount,
+            OtherDiscountAmount = discounts.OtherAmount,
+            PointsUsed = discounts.PointsUsed,
+            PointsDiscountAmount = discounts.PointsAmount,
             PointsEarned = res.PointsEarned,
             PointsRefunded = res.PointsRefunded,
             TaxAmount = taxAmount,
-            GrandTotal = res.TotalAmount,
-            PaidAmount = paidAmount > 0 ? paidAmount : res.TotalAmount,
+            GrandTotal = grandTotal,
+            PaidAmount = paidAmount,
             PaymentMethod = paymentMethod,
-            IssuedAt = res.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm"),
+            IssuedAt = (inv?.IssuedAtUtc ?? res.CreatedAtUtc).ToString("dd/MM/yyyy HH:mm"),
             LineItems = lineItems
         };
     }

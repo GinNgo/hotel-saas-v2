@@ -363,6 +363,12 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
             cancellationToken);
 
     /// <inheritdoc />
+    public Task LockPromotionRowAsync(Guid promotionId, Guid tenantId, CancellationToken cancellationToken = default)
+        => Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT \"Id\" FROM \"Promotions\" WHERE \"Id\" = {promotionId} AND \"TenantId\" = {tenantId} FOR UPDATE;",
+            cancellationToken);
+
+    /// <inheritdoc />
     public Task LockIdempotencyKeyAsync(Guid propertyId, string idempotencyKey, CancellationToken cancellationToken = default)
     {
         var lockKey = $"idemp_{propertyId:N}_{idempotencyKey.Trim()}";

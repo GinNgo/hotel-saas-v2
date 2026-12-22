@@ -47,7 +47,9 @@ public sealed class GetGuestInvoicePrintViewQueryHandler : IRequestHandler<GetGu
                     .ThenInclude(rm => rm!.RoomType)
             .Include(i => i.Reservation)
                 .ThenInclude(r => r!.Payments)
-            .FirstOrDefaultAsync(i => i.Id == request.InvoiceOrReservationId, cancellationToken);
+            .FirstOrDefaultAsync(i => i.Id == request.InvoiceOrReservationId &&
+                i.Reservation != null && i.TenantId == i.Reservation.TenantId &&
+                i.Status != Domain.Enums.InvoiceStatus.Voided, cancellationToken);
 
         Reservation? res = invoice?.Reservation;
 
@@ -75,6 +77,15 @@ public sealed class GetGuestInvoicePrintViewQueryHandler : IRequestHandler<GetGu
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Bạn không có quyền truy cập hóa đơn của đặt phòng này.");
         }
+
+        invoice ??= await _context.Invoices
+            .IgnoreQueryFilters()
+            .AsNoTracking()
+            .Include(i => i.InvoiceItems)
+            .Where(i => i.ReservationId == res.Id && i.TenantId == res.TenantId &&
+                        i.Status != Domain.Enums.InvoiceStatus.Voided)
+            .OrderByDescending(i => i.IssuedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
 
         var printConfigs = await _context.PrintTemplateConfigs
             .IgnoreQueryFilters()

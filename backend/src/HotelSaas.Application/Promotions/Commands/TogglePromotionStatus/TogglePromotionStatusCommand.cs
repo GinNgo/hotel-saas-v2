@@ -5,6 +5,7 @@ using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Promotions.DTOs;
+using HotelSaas.Application.Promotions.Queries;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -45,6 +46,10 @@ public sealed class TogglePromotionStatusCommandHandler : IRequestHandler<Toggle
             throw new UnauthorizedAccessException("Yêu cầu ngữ cảnh doanh nghiệp hợp lệ.");
         }
 
+        // Serialize edits with voucher allocations so quota checks use the locked count.
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await _context.LockPromotionRowAsync(request.Id, tenantId.Value, cancellationToken);
+
         var entity = await _context.Promotions
             .FirstOrDefaultAsync(p => p.Id == request.Id && p.TenantId == tenantId.Value, cancellationToken);
 
@@ -58,6 +63,8 @@ public sealed class TogglePromotionStatusCommandHandler : IRequestHandler<Toggle
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return PromotionMapper.ToDto(entity);
+        var heldUsage = await _context.CountHeldAsync(entity, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return PromotionMapper.ToDto(entity, heldUsage);
     }
 }

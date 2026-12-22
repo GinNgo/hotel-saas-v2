@@ -130,7 +130,8 @@ public sealed class CalculateQuoteQueryHandler : IRequestHandler<CalculateQuoteQ
         var breakdown = new List<QuoteBreakdownItemDto>();
         decimal totalAmount = 0m;
         int nights = 0;
-        decimal? firstNightPrice = null;
+        var startLocal = TimeZoneInfo.ConvertTimeFromUtc(request.StartAtUtc, tz);
+        var startDateLocal = DateOnly.FromDateTime(startLocal);
 
         if (request.RentalType == RentalType.Hourly)
         {
@@ -150,10 +151,6 @@ public sealed class CalculateQuoteQueryHandler : IRequestHandler<CalculateQuoteQ
                 throw new UnprocessableEntityException("ERR_HOURLY_LIMIT_EXCEEDED",
                     $"Thời gian thuê theo giờ ({hoursRequested} giờ) vượt quá giới hạn tối đa cho phép của chi nhánh ({property.MaxHourlyHours} giờ). Vui lòng chọn hình thức thuê theo đêm (Overnight).");
             }
-
-            // Query active rate for start date in branch local timezone
-            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(request.StartAtUtc, tz);
-            var startDateLocal = DateOnly.FromDateTime(startLocal);
 
             var rate = await _context.RoomTypeRates
                 .AsNoTracking()
@@ -216,8 +213,6 @@ public sealed class CalculateQuoteQueryHandler : IRequestHandler<CalculateQuoteQ
         else if (request.RentalType == RentalType.Overnight || request.RentalType == RentalType.Daily)
         {
             // Finding 3: CheckInDate and CheckOutDate must match StartAtUtc and EndAtUtc in branch local timezone
-            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(request.StartAtUtc, tz);
-            var startDateLocal = DateOnly.FromDateTime(startLocal);
             var endLocal = TimeZoneInfo.ConvertTimeFromUtc(request.EndAtUtc, tz);
             var endDateLocal = DateOnly.FromDateTime(endLocal);
 
@@ -266,10 +261,7 @@ public sealed class CalculateQuoteQueryHandler : IRequestHandler<CalculateQuoteQ
                 }
 
                 if (d == checkInDate)
-                {
                     firstNightRate = rate;
-                    firstNightPrice = Math.Round(rate.NightlyPrice, 0, MidpointRounding.AwayFromZero);
-                }
                 if (d == checkOutDate.AddDays(-1)) lastNightRate = rate;
 
                 var nightlyPrice = Math.Round(rate.NightlyPrice, 0, MidpointRounding.AwayFromZero);
@@ -389,8 +381,7 @@ public sealed class CalculateQuoteQueryHandler : IRequestHandler<CalculateQuoteQ
             request.PromoCode,
             request.RentalType,
             nights,
-            totalAmount,
-            firstNightPrice,
+            startDateLocal,
             breakdown,
             cancellationToken);
 

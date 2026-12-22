@@ -50,7 +50,18 @@ public class Promotion : BaseEntity, ITenantScopedEntity
     public int? MaxUsage { get; set; }
 
     /// <summary>
-    /// Current number of times this promotion has been applied.
+    /// Maximum held and consumed uses per booking account across the tenant's properties.
+    /// </summary>
+    public int? MaxUsagePerUser { get; set; }
+
+    /// <summary>First eligible night in the property's local calendar. Both dates are optional together.</summary>
+    public DateOnly? StayStartsOn { get; set; }
+
+    /// <summary>Last eligible night, inclusive. Check-out itself does not count as a night.</summary>
+    public DateOnly? StayEndsOn { get; set; }
+
+    /// <summary>
+    /// Total allocated uses, including unpaid holds and consumed uses.
     /// </summary>
     public int CurrentUsage { get; set; } = 0;
 

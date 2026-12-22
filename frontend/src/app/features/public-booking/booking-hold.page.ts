@@ -1000,7 +1000,12 @@ type QuoteWithPromo = PublicQuoteDto;
                           [class.font-semibold]="line.amount < 0 || line.category === 'Discount'"
                           [class.text-[var(--text-secondary)]]="line.amount >= 0 && line.category !== 'Discount'"
                         >
-                          <span class="truncate pr-2">{{ formatBreakdownDescription(line.description) }}</span>
+                          <span class="min-w-0 break-words pr-2">
+                            {{ formatBreakdownDescription(line.description) }}
+                            @if (line.promoEligible != null) {
+                              <span class="block text-[var(--text-muted)]">{{ line.promoEligible ? 'Thuộc lịch ưu đãi' : 'Ngoài lịch ưu đãi' }}</span>
+                            }
+                          </span>
                           <span class="font-sans font-semibold shrink-0 tabular-nums">{{ line.amount | vndCurrency }}</span>
                         </div>
                       }

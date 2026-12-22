@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -47,7 +48,8 @@ public sealed class PricingCalculator : IPricingCalculator
         var breakdown = new List<QuoteBreakdownItemDto>();
         decimal totalAmount = 0m;
         int nights = 0;
-        decimal? firstNightPrice = null;
+        var startLocal = TimeZoneInfo.ConvertTimeFromUtc(startAtUtc, tz);
+        var startDateLocal = DateOnly.FromDateTime(startLocal);
 
         if (rentalType == RentalType.Hourly)
         {
@@ -65,9 +67,6 @@ public sealed class PricingCalculator : IPricingCalculator
                 throw new UnprocessableEntityException("ERR_HOURLY_LIMIT_EXCEEDED",
                     $"Thời gian thuê theo giờ ({hoursRequested} giờ) vượt quá giới hạn tối đa cho phép của chi nhánh ({property.MaxHourlyHours} giờ). Vui lòng chọn hình thức thuê theo đêm (Overnight).");
             }
-
-            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(startAtUtc, tz);
-            var startDateLocal = DateOnly.FromDateTime(startLocal);
 
             var rate = await _context.RoomTypeRates
                 .IgnoreQueryFilters()
@@ -129,8 +128,6 @@ public sealed class PricingCalculator : IPricingCalculator
         }
         else if (rentalType == RentalType.Overnight || rentalType == RentalType.Daily)
         {
-            var startLocal = TimeZoneInfo.ConvertTimeFromUtc(startAtUtc, tz);
-            var startDateLocal = DateOnly.FromDateTime(startLocal);
             var endLocal = TimeZoneInfo.ConvertTimeFromUtc(endAtUtc, tz);
             var endDateLocal = DateOnly.FromDateTime(endLocal);
 
@@ -178,10 +175,7 @@ public sealed class PricingCalculator : IPricingCalculator
                 }
 
                 if (d == actualCheckIn)
-                {
                     firstNightRate = rate;
-                    firstNightPrice = Math.Round(rate.NightlyPrice, 0, MidpointRounding.AwayFromZero);
-                }
                 if (d == actualCheckOut.AddDays(-1)) lastNightRate = rate;
 
                 var nightlyPrice = Math.Round(rate.NightlyPrice, 0, MidpointRounding.AwayFromZero);
@@ -299,8 +293,7 @@ public sealed class PricingCalculator : IPricingCalculator
             promoCode,
             rentalType,
             nights,
-            totalAmount,
-            firstNightPrice,
+            startDateLocal,
             breakdown,
             cancellationToken);
 
@@ -385,8 +378,7 @@ public sealed class PricingCalculator : IPricingCalculator
         string? promoCode,
         RentalType rentalType,
         int nights,
-        decimal subTotal,
-        decimal? firstNightPrice,
+        DateOnly checkInDate,
         List<QuoteBreakdownItemDto> breakdown,
         CancellationToken cancellationToken)
     {
@@ -417,28 +409,22 @@ public sealed class PricingCalculator : IPricingCalculator
 
         ValidatePromotionEligibility(promo, rentalType, nights, DateTime.UtcNow);
 
-        decimal rawDiscount = promo.Type switch
+        var discountAmount = PromotionPricing.CalculateDiscount(promo, rentalType, checkInDate, breakdown);
+        if (discountAmount <= 0m)
         {
-            PromotionType.PercentDiscount => Math.Round(subTotal * promo.Value / 100m, 0, MidpointRounding.AwayFromZero),
-            PromotionType.FixedDiscount => Math.Round(promo.Value, 0, MidpointRounding.AwayFromZero),
-            PromotionType.FreeNight => nights >= 1
-                ? (firstNightPrice ?? Math.Round(subTotal / nights, 0, MidpointRounding.AwayFromZero))
-                : 0m,
-            _ => 0m
-        };
-
-        var discountAmount = Math.Max(0m, Math.Min(subTotal, rawDiscount));
-        if (discountAmount > 0m)
-        {
-            breakdown.Add(new QuoteBreakdownItemDto
-            {
-                Description = $"Khuyến mãi {promo.Code} ({promo.Name})",
-                UnitPrice = -discountAmount,
-                Quantity = 1,
-                Amount = -discountAmount,
-                Category = "Discount"
-            });
+            throw new BadRequestException("ERR_INVALID_PROMO_CODE",
+                $"Mã khuyến mãi '{promo.Code}' không áp dụng cho lịch lưu trú đã chọn.");
         }
+
+        PromotionPricing.MarkEligibleRooms(promo, rentalType, checkInDate, breakdown);
+        breakdown.Add(new QuoteBreakdownItemDto
+        {
+            Description = $"Khuyến mãi {promo.Code} ({promo.Name})",
+            UnitPrice = -discountAmount,
+            Quantity = 1,
+            Amount = -discountAmount,
+            Category = "Discount"
+        });
 
         return (promo.Code, discountAmount);
     }
