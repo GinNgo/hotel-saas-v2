@@ -58,6 +58,7 @@ public static class DependencyInjection
         services.AddScoped<IMembershipLookupService, MembershipLookupService>();
         services.AddScoped<IPasswordHasher, PasswordHasherService>();
         services.AddScoped<IJwtService, JwtService>();
+        services.AddSingleton<IReviewPhotoProcessor, ReviewPhotoProcessor>();
         services.AddSingleton<ILocationLookupService, LocationLookupService>();
         services.AddScoped<IVnpayPaymentService, VnpayPaymentService>();
         services.AddScoped<IVietQrService, VietQrService>();

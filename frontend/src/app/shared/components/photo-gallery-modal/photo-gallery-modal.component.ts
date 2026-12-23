@@ -4,6 +4,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 
 export interface GalleryPhotoItem {
   readonly url: string;
+  readonly thumbnailUrl?: string;
   readonly title: string;
   readonly category?: string;
 }
@@ -123,7 +124,7 @@ export interface GalleryPhotoItem {
               [class.opacity-45]="currentIndex() !== i"
               class="relative w-16 h-12 sm:w-20 sm:h-14 rounded-xl overflow-hidden shrink-0 border border-slate-700 hover:opacity-100 transition-all focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]">
               <img
-                [src]="photo.url"
+                [src]="photo.thumbnailUrl || photo.url"
                 [alt]="photo.title"
                 width="80"
                 height="56"

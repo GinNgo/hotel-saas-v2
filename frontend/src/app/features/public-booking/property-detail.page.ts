@@ -4,12 +4,13 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, ParamMap, Params, Router } from '@angular/router';
 import { SafeResourceUrl, Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, of } from 'rxjs';
+import { catchError, combineLatest, of, Subject, switchMap } from 'rxjs';
+import { ReviewPhotosComponent } from '../../shared/components/review-photos/review-photos.component';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
-import { PublicPropertyDto, PublicQuoteDto, PublicRoomTypeAvailabilityDto, RentalType, PropertyReviewsSummaryDto, GuestReviewDto } from '../../core/models/public-booking.model';
+import { PublicPropertyDto, PublicQuoteDto, PublicRoomTypeAvailabilityDto, RentalType, PropertyReviewsSummaryDto, GuestReviewDto, PropertyReviewFilters } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
-import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent } from '../../shared';
+import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent, PaginationComponent, EmptyStateComponent } from '../../shared';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
 import { getPropertyMonogram } from '../../core/utils/hotel-image.util';
@@ -34,7 +35,7 @@ import {
 @Component({
   selector: 'app-property-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, BreadcrumbComponent, PhotoGalleryModalComponent, BookingDatePickerComponent, VndCurrencyPipe, OsmTileMapComponent],
+  imports: [CommonModule, FormsModule, BreadcrumbComponent, PhotoGalleryModalComponent, BookingDatePickerComponent, VndCurrencyPipe, OsmTileMapComponent, ReviewPhotosComponent, PaginationComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] pt-2 sm:pt-4 pb-28 lg:pb-24 font-sans text-[var(--text-primary)]">
@@ -1009,104 +1010,178 @@ import {
                 </div>
               }
 
-              <!-- Review Cards List -->
-              @if (reviewsLoading()) {
-                <div
-                  role="status"
-                  aria-live="polite"
-                  data-testid="reviews-loading-skeleton"
-                  class="pt-4 border-t border-[var(--border-subtle)] space-y-4 animate-pulse"
-                >
-                  <p class="text-xs font-medium text-[var(--text-muted)]">Đang tải nhận xét từ khách lưu trú...</p>
-                  <div class="space-y-4 divide-y divide-[var(--border-subtle)]">
-                    @for (skeletonRow of [1, 2]; track skeletonRow) {
-                      <div class="pt-4 first:pt-0 space-y-2.5">
-                        <div class="flex items-center justify-between gap-3">
-                          <div class="flex items-center gap-3">
-                            <div class="w-10 h-10 rounded-full bg-[var(--surface-subtle)] shrink-0"></div>
-                            <div class="space-y-1.5">
-                              <div class="h-3.5 w-32 rounded-md bg-[var(--surface-subtle)]"></div>
-                              <div class="h-3 w-24 rounded-md bg-[var(--surface-subtle)]"></div>
-                            </div>
-                          </div>
-                          <div class="h-3.5 w-20 rounded-md bg-[var(--surface-subtle)]"></div>
-                        </div>
-                        <div class="pl-13 space-y-1.5">
-                          <div class="h-3.5 w-full rounded-md bg-[var(--surface-subtle)]"></div>
-                          <div class="h-3.5 w-3/4 rounded-md bg-[var(--surface-subtle)]"></div>
-                        </div>
-                      </div>
+              @if ((reviewsSummary()?.totalReviews ?? 0) > 0 || hasReviewFilters()) {
+                <fieldset #filters tabindex="-1" class="min-w-0 scroll-mt-24 space-y-2">
+                  <legend class="sr-only">Lọc đánh giá của khách</legend>
+                  <div class="flex flex-wrap items-end gap-2 text-xs font-medium text-[var(--text-secondary)]">
+                    @if (reviewsSummary()?.roomTypes?.length) {
+                      <label class="flex min-w-0 flex-col gap-1 flex-[2_1_11rem]">
+                        Loại phòng
+                        <select #roomFilter [value]="reviewFilters().roomTypeId ?? ''"
+                          (change)="filterReviews({ roomTypeId: roomFilter.value || undefined })"
+                          class="min-h-11 w-full truncate rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 focus-visible:outline-[var(--focus-ring)]">
+                          <option value="">Tất cả loại phòng</option>
+                          @for (type of reviewsSummary()?.roomTypes; track type.id) {
+                            <option [value]="type.id">{{ type.name }}</option>
+                          }
+                        </select>
+                      </label>
+                    }
+                    <label class="flex min-w-0 flex-col gap-1 flex-[1_1_8rem]">
+                      Số sao
+                      <select #ratingFilter [value]="reviewFilters().rating ?? ''"
+                        (change)="filterReviews({ rating: +ratingFilter.value || undefined })"
+                        class="min-h-11 w-full rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] px-3 focus-visible:outline-[var(--focus-ring)]">
+                        <option value="">Tất cả mức sao</option>
+                        @for (star of [5,4,3,2,1]; track star) {
+                          <option [value]="star">{{ star }} sao</option>
+                        }
+                      </select>
+                    </label>
+                    <button type="button" [attr.aria-pressed]="!!reviewFilters().withPhotos"
+                      (click)="filterReviews({ withPhotos: !reviewFilters().withPhotos })"
+                      class="inline-flex min-h-11 items-center gap-2 rounded-xl border px-3 font-semibold focus-visible:outline-[var(--focus-ring)]"
+                      [ngClass]="reviewFilters().withPhotos
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]'
+                        : 'border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]'">
+                      <i class="pi" [ngClass]="reviewFilters().withPhotos ? 'pi-check' : 'pi-images'" aria-hidden="true"></i>
+                      Có ảnh
+                    </button>
+                    @if (hasReviewFilters()) {
+                      <button type="button" (click)="clearReviewFilters(); filters.focus()"
+                        class="min-h-11 px-2 font-semibold text-[var(--brand-primary)] underline underline-offset-4 focus-visible:outline-[var(--focus-ring)]">
+                        Xóa bộ lọc
+                      </button>
                     }
                   </div>
-                </div>
-              } @else if (reviews().length > 0) {
-                <div class="space-y-4 divide-y divide-[var(--border-subtle)]">
-                  @for (rev of reviews(); track rev.id) {
-                    <article class="pt-4 first:pt-0 space-y-2.5">
-                      <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
-                        <div class="flex items-center gap-3 min-w-0">
-                          <div class="w-10 h-10 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
-                            {{ rev.guestName.substring(0, 2).toUpperCase() }}
-                          </div>
-                          <div class="min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                              <span class="text-xs font-bold text-[var(--text-primary)]">{{ rev.guestName }}</span>
-                              <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                                <i class="pi pi-check text-xs" aria-hidden="true"></i>
-                                <span>Đã lưu trú</span>
-                              </span>
-                            </div>
-                            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)] mt-0.5">
-                              <span>{{ rev.createdAt | date:'dd/MM/yyyy' }}</span>
-                              <span aria-hidden="true">&bull;</span>
-                              <span>{{ rev.roomTypeName || 'Tiêu chuẩn' }}</span>
-                            </div>
-                          </div>
-                        </div>
-
-                        <!-- Rating Stars -->
-                        <div class="flex items-center gap-1 text-amber-500 text-xs shrink-0">
-                          @for (star of [1,2,3,4,5]; track star) {
-                            <i class="pi" [ngClass]="star <= rev.rating ? 'pi-star-fill' : 'pi-star text-[var(--border-strong)]'" aria-hidden="true"></i>
-                          }
-                        </div>
-                      </div>
-
-                      @if (rev.comment) {
-                        <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed pl-13">
-                          "{{ rev.comment }}"
-                        </p>
-                      }
-
-                      @if (rev.ownerReply) {
-                        <div class="ml-13 p-3.5 rounded-xl bg-[var(--surface-subtle)] text-xs space-y-1">
-                          <div class="flex items-center gap-1.5 font-bold text-[var(--brand-primary)]">
-                            <i class="pi pi-reply text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                            <span>Phản hồi từ Ban quản lý:</span>
-                          </div>
-                          <p class="text-[var(--text-secondary)] leading-relaxed">{{ rev.ownerReply }}</p>
-                        </div>
-                      }
-                    </article>
-                  }
-                </div>
-              } @else {
-                <!-- Empty State (flattened divider block instead of dashed card-in-card) -->
-                <div data-testid="reviews-empty-state" class="py-6 px-4 text-center space-y-2 border-t border-[var(--border-subtle)]">
-                  <i class="pi pi-comments text-3xl text-[var(--text-muted)]" aria-hidden="true"></i>
-                  @if ((hotel.reviewCount || reviewsSummary()?.totalReviews || 0) > 0) {
-                    <p class="text-xs font-bold text-[var(--text-primary)]">Khách hàng chỉ chấm điểm sao (chưa để lại nhận xét văn bản)</p>
-                    <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                      Các lượt chấm điểm sao đã được tổng hợp vào điểm đánh giá trung bình ở trên.
-                    </p>
-                  } @else {
-                    <p class="text-xs font-bold text-[var(--text-primary)]">Chưa có bình luận nào cho cơ sở này</p>
-                    <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
-                      Hãy hoàn tất kỳ nghỉ và chia sẻ cảm nhận của bạn để giúp các du khách khác chọn được phòng ưng ý nhất!
-                    </p>
-                  }
-                </div>
+                </fieldset>
               }
+              <div #reviewResults tabindex="-1" aria-label="Kết quả đánh giá" role="region" class="space-y-4 scroll-mt-24">
+                <!-- Review Cards List -->
+                @if (reviewsLoading()) {
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    data-testid="reviews-loading-skeleton"
+                    class="pt-4 border-t border-[var(--border-subtle)] space-y-4 animate-pulse"
+                  >
+                    <p class="text-xs font-medium text-[var(--text-muted)]">Đang tải nhận xét từ khách lưu trú...</p>
+                    <div class="space-y-4 divide-y divide-[var(--border-subtle)]">
+                      @for (skeletonRow of [1, 2]; track skeletonRow) {
+                        <div class="pt-4 first:pt-0 space-y-2.5">
+                          <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-3">
+                              <div class="w-10 h-10 rounded-full bg-[var(--surface-subtle)] shrink-0"></div>
+                              <div class="space-y-1.5">
+                                <div class="h-3.5 w-32 rounded-md bg-[var(--surface-subtle)]"></div>
+                                <div class="h-3 w-24 rounded-md bg-[var(--surface-subtle)]"></div>
+                              </div>
+                            </div>
+                            <div class="h-3.5 w-20 rounded-md bg-[var(--surface-subtle)]"></div>
+                          </div>
+                          <div class="pl-13 space-y-1.5">
+                            <div class="h-3.5 w-full rounded-md bg-[var(--surface-subtle)]"></div>
+                            <div class="h-3.5 w-3/4 rounded-md bg-[var(--surface-subtle)]"></div>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                } @else if (reviewsFailed()) {
+                  <app-empty-state role="alert" icon="pi-exclamation-circle"
+                    title="Không tải được đánh giá" description="Vui lòng kiểm tra kết nối và thử lại."
+                    actionLabel="Thử lại" (actionClick)="loadReviews(); reviewResults.focus()" />
+                } @else if (reviews().length > 0) {
+                  @if (reviewsSummary()?.galleryPhotoIds?.length) {
+                    <div class="space-y-1">
+                      <h3 class="font-display text-base font-bold">Ảnh mới nhất từ khách lưu trú</h3>
+                      <app-review-photos [photoIds]="reviewsSummary()?.galleryPhotoIds" [featured]="true" />
+                    </div>
+                  }
+                  <p role="status" class="text-xs font-medium tabular-nums text-[var(--text-muted)]">
+                    {{ matchedReviews() }} đánh giá{{ hasReviewFilters() ? ' phù hợp' : '' }} · Mới nhất trước
+                  </p>
+                  <div class="space-y-4 divide-y divide-[var(--border-subtle)]">
+                    @for (rev of reviews(); track rev.id) {
+                      <article class="pt-4 first:pt-0 space-y-2.5 [overflow-wrap:anywhere]">
+                        <div class="flex flex-wrap items-start justify-between gap-x-2 gap-y-1">
+                          <div class="flex items-center gap-3 min-w-0">
+                            <div class="w-10 h-10 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-bold text-xs flex items-center justify-center shrink-0 shadow-2xs">
+                              {{ rev.guestName.substring(0, 2).toUpperCase() }}
+                            </div>
+                            <div class="min-w-0">
+                              <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-xs font-bold text-[var(--text-primary)]">{{ rev.guestName }}</span>
+                                <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
+                                  <i class="pi pi-check text-xs" aria-hidden="true"></i>
+                                  <span>Đã lưu trú</span>
+                                </span>
+                              </div>
+                              <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-[var(--text-muted)] mt-0.5">
+                                <span>{{ rev.createdAt | date:'dd/MM/yyyy' }}</span>
+                                <span aria-hidden="true">&bull;</span>
+                                <span>{{ rev.roomTypeName || 'Tiêu chuẩn' }}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <!-- Rating Stars -->
+                          <div role="img" [attr.aria-label]="rev.rating + ' trên 5 sao'" class="flex items-center gap-1 text-amber-500 text-xs shrink-0">
+                            @for (star of [1,2,3,4,5]; track star) {
+                              <i class="pi" [ngClass]="star <= rev.rating ? 'pi-star-fill' : 'pi-star text-[var(--border-strong)]'" aria-hidden="true"></i>
+                            }
+                          </div>
+                        </div>
+
+                        @if (rev.comment) {
+                          <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed pl-13">
+                            "{{ rev.comment }}"
+                          </p>
+                        }
+
+                        @if (rev.photoIds?.length) {
+                          <app-review-photos class="block sm:pl-12" [photoIds]="rev.photoIds" />
+                        }
+                        @if (rev.ownerReply) {
+                          <div class="ml-13 p-3.5 rounded-xl bg-[var(--surface-subtle)] text-xs space-y-1">
+                            <div class="flex items-center gap-1.5 font-bold text-[var(--brand-primary)]">
+                              <i class="pi pi-reply text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                              <span>Phản hồi từ Ban quản lý:</span>
+                            </div>
+                            <p class="text-[var(--text-secondary)] leading-relaxed">{{ rev.ownerReply }}</p>
+                          </div>
+                        }
+                      </article>
+                    }
+                  </div>
+                  @if (matchedReviews() > 10) {
+                    <app-pagination unitLabel="đánh giá" pageSizeLabel="Hiển thị"
+                      [page]="reviewPage()" [pageSize]="reviewPageSize()" [totalCount]="matchedReviews()"
+                      (pageChange)="changeReviewPage(reviewResults, $event)"
+                      (pageSizeChange)="changeReviewPage(reviewResults, 1, $event)" />
+                  }
+                } @else if (hasReviewFilters()) {
+                  <app-empty-state role="status" icon="pi-filter-slash"
+                    title="Không có đánh giá phù hợp" description="Hãy thử loại phòng hoặc mức sao khác."
+                    actionLabel="Xem tất cả đánh giá" (actionClick)="clearReviewFilters(); reviewResults.focus()" />
+                } @else {
+                  <!-- Empty State (flattened divider block instead of dashed card-in-card) -->
+                  <div data-testid="reviews-empty-state" class="py-6 px-4 text-center space-y-2 border-t border-[var(--border-subtle)]">
+                    <i class="pi pi-comments text-3xl text-[var(--text-muted)]" aria-hidden="true"></i>
+                    @if ((hotel.reviewCount || reviewsSummary()?.totalReviews || 0) > 0) {
+                      <p class="text-xs font-bold text-[var(--text-primary)]">Khách hàng chỉ chấm điểm sao (chưa để lại nhận xét văn bản)</p>
+                      <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                        Các lượt chấm điểm sao đã được tổng hợp vào điểm đánh giá trung bình ở trên.
+                      </p>
+                    } @else {
+                      <p class="text-xs font-bold text-[var(--text-primary)]">Chưa có bình luận nào cho cơ sở này</p>
+                      <p class="text-xs text-[var(--text-muted)] max-w-sm mx-auto">
+                        Hãy hoàn tất kỳ nghỉ và chia sẻ cảm nhận của bạn để giúp các du khách khác chọn được phòng ưng ý nhất!
+                      </p>
+                    }
+                  </div>
+                }
+              </div>
             </section>
           </div>
 
@@ -1531,6 +1606,16 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly reviewsSummary = signal<PropertyReviewsSummaryDto | null>(null);
   readonly reviews = computed<GuestReviewDto[]>(() => this.reviewsSummary()?.reviews ?? []);
   readonly reviewsLoading = signal(false);
+  readonly reviewsFailed = signal(false);
+  readonly reviewFilters = signal<PropertyReviewFilters>({});
+  readonly reviewPage = signal(1);
+  readonly reviewPageSize = signal(10);
+  readonly matchedReviews = computed(() => this.reviewsSummary()?.matchedReviews ?? this.reviewsSummary()?.totalReviews ?? 0);
+  readonly hasReviewFilters = computed(() => {
+    const filters = this.reviewFilters();
+    return !!(filters.roomTypeId || filters.rating || filters.withPhotos);
+  });
+  private readonly reviewRequests = new Subject<{ slug: string; filters: PropertyReviewFilters }>();
   readonly stayDirtySinceCheck = signal(false);
   readonly isRecheckScheduled = signal(false);
   readonly autoSwitchedRoomNotice = signal<string | null>(null);
@@ -1666,6 +1751,25 @@ export class PropertyDetailPageComponent implements OnInit {
   });
 
   constructor() {
+    this.reviewRequests.pipe(
+      switchMap(({ slug, filters }) => this.service.getPropertyReviewsSummary(slug, filters)
+        .pipe(catchError(() => of(undefined)))),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(summary => {
+      this.reviewsFailed.set(summary === undefined);
+      if (summary !== undefined) {
+        // A review may have been hidden while the guest was paging.
+        const count = summary?.matchedReviews ?? summary?.totalReviews ?? 0;
+        const lastPage = Math.max(1, Math.ceil(count / this.reviewPageSize()));
+        if (this.reviewPage() > lastPage) {
+          this.loadReviews(lastPage);
+          return;
+        }
+        this.reviewsSummary.set(summary);
+      }
+      this.reviewsLoading.set(false);
+    });
+
     this.registerViewportListeners();
     this.destroyRef.onDestroy(() => {
       this.clearStayRecheckTimer();
@@ -1791,7 +1895,6 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   private generation = 0;
-  private reviewsGeneration = 0;
   private quoteGeneration = 0;
   private requestedRoomTypeId: string | null = null;
   private preferredRoomTypeId: string | null = null;
@@ -2028,6 +2131,32 @@ export class PropertyDetailPageComponent implements OnInit {
       });
   }
 
+  filterReviews(changes: PropertyReviewFilters): void {
+    this.reviewFilters.update(current => ({ ...current, ...changes }));
+    this.loadReviews(1);
+  }
+
+  clearReviewFilters(): void {
+    this.reviewFilters.set({});
+    this.loadReviews(1);
+  }
+
+  changeReviewPage(results: HTMLElement, page: number, size = this.reviewPageSize()): void {
+    this.reviewPageSize.set(size);
+    this.loadReviews(page);
+    results.focus({ preventScroll: true });
+    results.scrollIntoView?.({ block: 'start' });
+  }
+
+  loadReviews(page = this.reviewPage()): void {
+    const slug = this.route.snapshot.paramMap.get('slug');
+    if (!slug) return;
+    this.reviewPage.set(page);
+    this.reviewsFailed.set(false);
+    this.reviewsLoading.set(true);
+    this.reviewRequests.next({ slug, filters: { ...this.reviewFilters(), page, pageSize: this.reviewPageSize() } });
+  }
+
   refresh(): void {
     this.clearStayRecheckTimer();
     this.clearQuoteCountdownTimer();
@@ -2038,7 +2167,6 @@ export class PropertyDetailPageComponent implements OnInit {
       return;
     }
     const generation = ++this.generation;
-    const reviewsGen = ++this.reviewsGeneration;
     ++this.quoteGeneration;
     this.failedImageUrls.set(new Set());
     this.property.set(null);
@@ -2053,19 +2181,8 @@ export class PropertyDetailPageComponent implements OnInit {
     this.error.set('');
     this.loading.set(true);
     this.reviewsSummary.set(null);
-    this.reviewsLoading.set(true);
-
-    this.service.getPropertyReviewsSummary(slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: summary => {
-        if (reviewsGen !== this.reviewsGeneration) return;
-        this.reviewsSummary.set(summary);
-        this.reviewsLoading.set(false);
-      },
-      error: () => {
-        if (reviewsGen !== this.reviewsGeneration) return;
-        this.reviewsLoading.set(false);
-      }
-    });
+    this.reviewPageSize.set(10);
+    this.clearReviewFilters();
 
     try {
       const effectiveParams: Params = {

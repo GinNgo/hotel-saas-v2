@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { HttpClient, HttpRequest } from '@angular/common/http';
-import { firstValueFrom, of } from 'rxjs';
+import { firstValueFrom, of, throwError } from 'rxjs';
 import { PublicBookingService } from './public-booking.service';
 import { environment } from '../../../environments/environment';
 
@@ -225,6 +225,47 @@ describe('PublicBookingService', () => {
       `${environment.apiUrl}/public/bookings/token-abc/review`,
       reviewReq
     );
+  });
+
+  it('posts ordered photos and review fields without duplicating the lookup token in multipart data', async () => {
+    const files = [
+      new File(['one'], 'one.jpg', { type: 'image/jpeg' }),
+      new File(['two'], 'two.png', { type: 'image/png' })
+    ];
+    const result = { id: 'review', photoIds: ['photo-1', 'photo-2'] };
+    mockHttp.post.mockReturnValue(of({ success: true, data: result }));
+
+    expect(await firstValueFrom(service.submitReview({
+      lookupToken: 'token/a', rating: 4, cleanlinessRating: 3, locationRating: 2,
+      serviceRating: 5, valueRating: undefined, comment: 'Hướng biển'
+    }, files))).toEqual(result);
+
+    const [url, body] = mockHttp.post.mock.calls[0] as [string, FormData];
+    expect(url).toBe(`${environment.apiUrl}/public/bookings/token%2Fa/review/with-photos`);
+    expect(body).toBeInstanceOf(FormData);
+    expect(body.has('lookupToken')).toBe(false);
+    expect(body.get('rating')).toBe('4');
+    expect(body.get('cleanlinessRating')).toBe('3');
+    expect(body.get('locationRating')).toBe('2');
+    expect(body.get('serviceRating')).toBe('5');
+    expect(body.has('valueRating')).toBe(false);
+    expect(body.get('comment')).toBe('Hướng biển');
+    expect(body.getAll('photos')).toEqual(files);
+  });
+
+  it('encodes the property slug, passes review filters and propagates fetch failures', async () => {
+    const failure = new Error('fetch failed');
+    mockHttp.get.mockReturnValue(throwError(() => failure));
+    await expect(firstValueFrom(service.getPropertyReviewsSummary('hotel/a', {
+      roomTypeId: 'deluxe', rating: 4, withPhotos: true, page: 2, pageSize: 10
+    }))).rejects.toBe(failure);
+    const [url, { params }] = mockHttp.get.mock.calls[0];
+    expect(url).toBe(`${environment.apiUrl}/public/properties/hotel%2Fa/reviews`);
+    expect(params.get('roomTypeId')).toBe('deluxe');
+    expect(params.get('rating')).toBe('4');
+    expect(params.get('withPhotos')).toBe('true');
+    expect(params.get('page')).toBe('2');
+    expect(params.get('pageSize')).toBe('10');
   });
 
   it('5. should call POST /public/quotes to calculate authoritative quote', () => {

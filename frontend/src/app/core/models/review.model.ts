@@ -18,6 +18,7 @@ export interface PmsGuestReviewItemDto {
   serviceRating?: number | null;
   valueRating?: number | null;
   comment?: string | null;
+  photoIds?: string[];
   ownerReply?: string | null;
   repliedAtUtc?: string | null;
   isPublished: boolean;

@@ -3,6 +3,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
+import { SKIP_OVERLAY_HEADER } from './loading-overlay.utils';
 import { ApiResponse } from '../models/api-response.model';
 import {
   GetPmsReviewsFilter,
@@ -71,6 +72,14 @@ export class ReviewService {
     return this.http
       .get<ApiResponse<PmsReviewsPagedResultDto>>(this.apiUrl, { params })
       .pipe(map(res => res.data ?? EMPTY_RESULT));
+  }
+
+  getPhoto(photoId: string, thumbnail = false): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/photos/${encodeURIComponent(photoId)}`, {
+      responseType: 'blob',
+      headers: { [SKIP_OVERLAY_HEADER]: 'true' },
+      params: thumbnail ? { thumbnail: true } : {}
+    });
   }
 
   replyReview(reviewId: string, reply: string): Observable<PmsGuestReviewItemDto> {

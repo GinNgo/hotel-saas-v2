@@ -13,6 +13,8 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
+import { PmsReviewPhotosComponent } from './pms-review-photos.component';
 import { ReviewService } from '../../core/services/review.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -57,7 +59,8 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
     PaginationComponent,
     EmptyStateComponent,
     BusinessDatePipe,
-    BusinessDateTimePipe
+    BusinessDateTimePipe,
+    PmsReviewPhotosComponent
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
@@ -468,8 +471,15 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
                 <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/70 text-xs sm:text-sm text-slate-800 leading-relaxed">
                   @if (review.comment) {
                     <p class="whitespace-pre-line">{{ review.comment }}</p>
-                  } @else {
+                  } @else if (!review.photoIds?.length) {
                     <p class="italic text-slate-400">Khách lưu trú chỉ chấm điểm sao và không để lại nhận xét chi tiết.</p>
+                  }
+                  @if (review.photoIds?.length) {
+                    @defer (on viewport) {
+                      <app-pms-review-photos [photoIds]="review.photoIds!" [guestName]="review.guestName" />
+                    } @placeholder {
+                      <div class="mt-3 h-14 sm:h-20">{{ review.photoIds?.length }} ảnh khách gửi</div>
+                    }
                   }
                 </div>
 
@@ -729,14 +739,17 @@ export class ReviewsPage implements OnInit {
       });
   }
 
+  private listRequest?: Subscription;
+
   loadReviews(): void {
+    this.listRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set('');
 
     const replyFilter = this.selectedReplyFilter();
     const visibilityFilter = this.selectedVisibilityFilter();
 
-    this.reviewService
+    this.listRequest = this.reviewService
       .getReviews({
         propertyId: this.selectedPropertyId() || null,
         rating: this.selectedRating(),
@@ -758,6 +771,9 @@ export class ReviewsPage implements OnInit {
         },
         error: (err: unknown) => {
           this.loading.set(false);
+          this.reviews.set([]);
+          this.totalCount.set(0);
+          this.summary.set(INITIAL_SUMMARY);
           this.errorMessage.set(
             this.extractErrorMessage(err, 'Không thể tải danh sách đánh giá. Vui lòng thử lại.')
           );

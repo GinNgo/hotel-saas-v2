@@ -280,6 +280,85 @@ describe('Authoritative property availability and quote', () => {
     expect(el3.querySelector('[data-testid="desktop-gallery-view-all-pill"]')?.textContent).toContain('Xem tất cả 3 ảnh');
   });
 
+  const withPhotos = {
+    totalReviews: 20, averageRating: 4.8, matchedReviews: 11, galleryPhotoIds: ['photo-1', 'photo-2'],
+    roomTypes: [{ id: 'suite', name: 'Suite' }],
+    reviews: [{ id: 'a', guestName: 'Nguyễn A', rating: 5, comment: 'Rộng rãi', photoIds: ['photo-2'] }],
+  };
+
+  it('combines room, star and photo filters and pages using the matched count', () => {
+    service.getPropertyReviewsSummary.mockReturnValue(of(withPhotos));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const results = el.querySelector<HTMLElement>('[aria-label="Kết quả đánh giá"]')!;
+    expect(results.querySelectorAll('app-review-photos img')).toHaveLength(3);
+    expect(results.querySelector('article img')?.getAttribute('src')).toContain('/photos/photo-2?thumbnail=true');
+    const change = (select: HTMLSelectElement, value: string) => {
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      fixture.detectChanges();
+    };
+    const [roomType, rating] = Array.from(el.querySelectorAll<HTMLSelectElement>('fieldset select'));
+    change(roomType, 'suite');
+    change(rating, '5');
+    el.querySelector<HTMLButtonElement>('fieldset button[aria-pressed]')!.click();
+    fixture.detectChanges();
+    const filters = { roomTypeId: 'suite', rating: 5, withPhotos: true, pageSize: 10 };
+    expect(service.getPropertyReviewsSummary).toHaveBeenLastCalledWith('hotel', { ...filters, page: 1 });
+    expect(results.textContent).toContain('11 đánh giá phù hợp');
+    results.querySelector<HTMLButtonElement>('[aria-label="Trang sau"]')!.click();
+    fixture.detectChanges();
+    expect(service.getPropertyReviewsSummary).toHaveBeenLastCalledWith('hotel', { ...filters, page: 2 });
+    change(results.querySelector<HTMLSelectElement>('app-pagination select')!, '20');
+    expect(service.getPropertyReviewsSummary).toHaveBeenLastCalledWith('hotel', { ...filters, page: 1, pageSize: 20 });
+    expect(results.querySelector<HTMLButtonElement>('[aria-label="Trang sau"]')?.disabled).toBe(true);
+    change(results.querySelector<HTMLSelectElement>('app-pagination select')!, '10');
+    expect(service.getPropertyReviewsSummary).toHaveBeenLastCalledWith('hotel', { ...filters, page: 1 });
+  });
+
+  it('cancels obsolete filters, distinguishes no matches from loading, and restores all reviews', () => {
+    const stale = new Subject<typeof withPhotos>();
+    service.getPropertyReviewsSummary.mockReturnValue(of(withPhotos));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const component = fixture.componentInstance;
+    service.getPropertyReviewsSummary.mockReturnValueOnce(stale);
+    component.filterReviews({ rating: 4 });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="reviews-loading-skeleton"]')).not.toBeNull();
+    expect(el.querySelector('app-review-photos')).toBeNull();
+    service.getPropertyReviewsSummary.mockReturnValueOnce(of({ ...withPhotos, reviews: [], matchedReviews: 0, galleryPhotoIds: [] }));
+    component.filterReviews({ withPhotos: true });
+    stale.next(withPhotos);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Không có đánh giá phù hợp');
+    expect(el.querySelector('[data-testid="reviews-empty-state"]')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[aria-label="Kết quả đánh giá"] app-empty-state button')!.click();
+    fixture.detectChanges();
+    expect(service.getPropertyReviewsSummary).toHaveBeenLastCalledWith('hotel', { page: 1, pageSize: 10 });
+    expect(el.textContent).toContain('Rộng rãi');
+  });
+
+  it('retries a failed review request independently of the booking quote and corrects a vanished page', () => {
+    service.getPropertyReviewsSummary.mockReturnValue(of(withPhotos)).mockReturnValueOnce(throwError(() => new Error('offline')));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.textContent).toContain('Không tải được đánh giá');
+    const bookingCalls = service.getAvailability.mock.calls.length;
+    el.querySelector<HTMLButtonElement>('app-empty-state[role="alert"] button')!.click();
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Rộng rãi');
+    service.getPropertyReviewsSummary.mockReturnValueOnce(of({ ...withPhotos, reviews: [], matchedReviews: 10 }));
+    fixture.componentInstance.loadReviews(2);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.reviewPage()).toBe(1);
+    expect(el.textContent).toContain('Rộng rãi');
+    expect(service.getAvailability).toHaveBeenCalledTimes(bookingCalls);
+  });
+
   it('renders star-only review empty state when reviewCount > 0 and reviews list is empty', () => {
     service.getPropertyBySlug.mockReturnValue(of({
       ...property,
