@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -77,18 +78,32 @@ public sealed class CheckExpiredHoldsCommandHandler : IRequestHandler<CheckExpir
                 query = query.Where(r => r.PropertyId == request.PropertyId.Value);
             }
 
-            var candidates = await query.ToListAsync(cancellationToken);
+            // The guest lookup may have sent the notification already. Voucher
+            // release is independent of notification delivery and its retries.
+            var candidates = await query.AsNoTracking().OrderBy(r => r.Id)
+                .Select(r => new { r.Id, r.TenantId, r.PropertyId, r.Notes, r.PromotionId })
+                .ToListAsync(cancellationToken);
 
             var expiredItems = new List<(Domain.Entities.Reservation Reservation, ReservationSnapshot Snapshot)>();
             foreach (var r in candidates)
             {
-                var snap = ReservationSnapshotHelper.TryDeserialize(r.Notes);
-                if (snap != null &&
-                    snap.HoldExpiresAtUtc.HasValue &&
-                    snap.HoldExpiresAtUtc.Value <= nowUtc &&
-                    !snap.HoldExpiredNotifiedAtUtc.HasValue)
+                var candidate = ReservationSnapshotHelper.TryDeserialize(r.Notes);
+                if (candidate?.HoldExpiresAtUtc is not DateTime expiry || expiry > nowUtc ||
+                    (candidate.HoldExpiredNotifiedAtUtc.HasValue && !r.PromotionId.HasValue))
                 {
-                    expiredItems.Add((r, snap));
+                    continue;
+                }
+
+                // Lock all affected reservations in a consistent order before touching
+                // any promotion. Payment, cancellation or extension may have won.
+                await _context.LockReservationRowAsync(r.Id, r.TenantId, r.PropertyId, cancellationToken);
+                var current = await query.FirstOrDefaultAsync(x => x.Id == r.Id &&
+                    x.TenantId == r.TenantId && x.PropertyId == r.PropertyId, cancellationToken);
+                if (current == null) continue;
+                var snap = ReservationSnapshotHelper.TryDeserialize(current.Notes);
+                if (snap?.HoldExpiresAtUtc is DateTime lockedExpiry && lockedExpiry <= nowUtc)
+                {
+                    expiredItems.Add((current, snap));
                 }
             }
 
@@ -112,6 +127,17 @@ public sealed class CheckExpiredHoldsCommandHandler : IRequestHandler<CheckExpir
                     var r = item.Reservation;
                     var snap = item.Snapshot;
 
+                    if (r.PromotionId.HasValue && snap.IsOnlineHold && !string.IsNullOrWhiteSpace(snap.PromoCode) &&
+                        !await _context.Payments.IgnoreQueryFilters().AnyAsync(p =>
+                            p.TenantId == r.TenantId && p.PropertyId == r.PropertyId &&
+                            p.ReservationId == r.Id && p.Status == PaymentStatus.Completed && p.Amount > 0m,
+                            cancellationToken))
+                    {
+                        await PromotionUsageService.ReleaseAsync(_context, r, nowUtc, cancellationToken, timedOutUnpaidHold: true);
+                        groupModified++;
+                    }
+
+                    if (snap.HoldExpiredNotifiedAtUtc.HasValue) continue;
                     bool dispatched = true;
                     if (_notificationDispatcher != null)
                     {

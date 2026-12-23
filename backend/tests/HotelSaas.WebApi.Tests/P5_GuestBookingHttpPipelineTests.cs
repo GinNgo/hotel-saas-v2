@@ -49,7 +49,7 @@ namespace HotelSaas.WebApi.Tests;
 /// 8. Shared inventory race: Last physical room left, concurrent internal booking and online hold -> one wins (201), other gets 409 Conflict.
 /// </summary>
 [Collection("RealDatabaseTests")]
-public sealed class P5_GuestBookingHttpPipelineTests
+public sealed partial class P5_GuestBookingHttpPipelineTests
 {
     private static string GetConnectionString()
     {

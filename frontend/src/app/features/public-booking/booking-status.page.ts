@@ -1974,6 +1974,24 @@ export interface StatusErrorState {
                 </div>
               </div>
 
+              @if (booking(); as original) {
+                @if (original.promoCode && prev.canCancel) {
+                  <p data-testid="cancel-voucher" class="p-3 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] break-words leading-relaxed">
+                    <strong>Voucher {{ original.promoCode }}</strong>
+                    @if (isVoucherExpired(original)) {
+                      đã hết hạn vào {{ formatTimelineDateTime(original.promoEndsAtUtc) }}. Bạn không thể dùng lại mã sau khi hủy.
+                    } @else if (!isUnpaidHold(original) && (!prev.isFreeCancellation || prev.cancellationFee > 0)) {
+                      không được hoàn lượt khi hủy có phí.
+                    } @else {
+                      chỉ được dùng lại nếu mã còn hạn khi hủy miễn phí.
+                      @if (original.promoEndsAtUtc) {
+                        Hạn dùng vẫn là {{ formatTimelineDateTime(original.promoEndsAtUtc) }}.
+                      }
+                    }
+                  </p>
+                }
+              }
+
               <!-- B. Financial breakdown card -->
               <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
@@ -2137,7 +2155,7 @@ export interface StatusErrorState {
               </div>
               <div>
                 <h3 id="reschedule-modal-title" class="font-display text-base font-bold text-[var(--text-primary)]">Đổi lịch lưu trú</h3>
-                <p class="text-xs text-[var(--text-muted)]">Hệ thống sẽ kiểm tra phòng trống và tính lại báo giá tự động</p>
+                <p class="text-xs text-[var(--text-muted)]">Lịch hiện tại được giữ nguyên đến khi bạn xác nhận.</p>
               </div>
             </div>
             <button
@@ -2152,6 +2170,85 @@ export interface StatusErrorState {
           </div>
 
           <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs">
+            @if (reschedulePreview(); as preview) {
+              @let original = preview.original;
+              @let quote = preview.quote;
+              @let difference = quote.totalAmount - original.totalAmount;
+              @let balance = quote.totalAmount - quote.paidAmount;
+              <section data-testid="reschedule-preview" aria-live="polite" class="space-y-3 text-sm tabular-nums break-words">
+                <h4 class="font-bold">Kiểm tra báo giá mới</h4>
+                <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <dt class="text-[var(--text-muted)]">Lịch hiện tại</dt>
+                    <dd>{{ formatTimelineDateTime(original.startAtUtc) }}<br>đến {{ formatTimelineDateTime(original.endAtUtc) }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-[var(--text-muted)]">Lịch mới</dt>
+                    <dd>{{ formatTimelineDateTime(quote.startAtUtc) }}<br>đến {{ formatTimelineDateTime(quote.endAtUtc) }}</dd>
+                  </div>
+                </dl>
+                <dl class="space-y-2 p-3 rounded-xl bg-[var(--surface-subtle)]">
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>Tổng tiền hiện tại</dt><dd>{{ original.totalAmount | vndCurrency }}</dd>
+                  </div>
+                  @if (original.promoCode) {
+                    <div class="flex flex-wrap justify-between gap-1">
+                      <dt class="min-w-0">Voucher {{ original.promoCode }} hiện giảm</dt>
+                      <dd>{{ original.promoDiscountAmount | vndCurrency }}</dd>
+                    </div>
+                    <div class="flex flex-wrap justify-between gap-1 text-[var(--brand-primary)]">
+                      <dt>Giảm theo lịch mới</dt><dd>{{ quote.promoDiscountAmount | vndCurrency }}</dd>
+                    </div>
+                  }
+                  <div class="flex flex-wrap justify-between gap-1 font-bold">
+                    <dt>Tổng tiền mới</dt><dd>{{ quote.totalAmount | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>Chênh lệch</dt>
+                    <dd>{{ difference > 0 ? '+' : '' }}{{ difference | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>Đã thanh toán</dt><dd>{{ quote.paidAmount | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1 border-t border-[var(--border-subtle)] pt-2 font-bold">
+                    <dt>{{ balance < 0 ? 'Đã trả dư, chờ đối soát' : 'Còn phải trả' }}</dt>
+                    <dd>{{ (balance < 0 ? -balance : balance) | vndCurrency }}</dd>
+                  </div>
+                  @if (quote.status === 'PendingPayment' && quote.depositRequired > quote.paidAmount) {
+                    <div class="flex flex-wrap justify-between gap-1">
+                      <dt>Cần đặt cọc thêm</dt><dd>{{ (quote.depositRequired - quote.paidAmount) | vndCurrency }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (original.promoCode && !quote.promoDiscountAmount) {
+                  <p data-testid="reschedule-voucher-loss" class="p-3 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] leading-relaxed">
+                    Lịch mới không đủ điều kiện áp dụng voucher {{ original.promoCode }}.
+                    @if (isVoucherExpired(original)) {
+                      Mã đã hết hạn. Nếu xác nhận, bạn sẽ mất khoản giảm và không thể dùng lại mã.
+                    } @else {
+                      Nếu xác nhận, bạn chỉ được hoàn một lượt khi mã vẫn còn hạn. Hạn dùng không thay đổi.
+                    }
+                  </p>
+                }
+                @if (quote.breakdown && quote.breakdown.length) {
+                  <h5 class="font-semibold">Chi tiết giá theo lịch mới</h5>
+                  <ul class="space-y-2 text-xs">
+                    @for (item of quote.breakdown; track $index) {
+                      <li class="flex flex-wrap justify-between gap-1">
+                        <span>
+                          {{ formatBreakdownDescription(item.description) }}
+                          @if (original.promoCode && item.promoEligible != null) {
+                            <span class="block text-[var(--text-muted)]">{{ item.promoEligible ? 'Thuộc lịch ưu đãi' : 'Ngoài lịch ưu đãi' }}</span>
+                          }
+                        </span>
+                        <span>{{ item.amount | vndCurrency }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            } @else {
+            <fieldset [attr.inert]="isPreviewingReschedule() ? '' : null" [disabled]="isPreviewingReschedule()" class="min-w-0 space-y-4">
             @if (booking()?.rentalType === 'Hourly') {
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
@@ -2289,11 +2386,15 @@ export interface StatusErrorState {
               ></textarea>
             </div>
 
+            </fieldset>
             <div data-testid="reschedule-policy-note" class="p-3 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] text-xs leading-relaxed">
               Lưu ý: Chỉ hỗ trợ đổi lịch trong phạm vi 365 ngày kể từ hôm nay và tùy thuộc tình trạng trống của phòng hiện tại. Tổng tiền và {{ depositPercent() ? 'mức đặt cọc (' + depositPercent() + '%)' : 'mức đặt cọc theo chính sách cơ sở' }} sẽ được tính lại theo bảng giá ngày mới.
             </div>
 
-            @if (rescheduleError()) {
+            }
+            @if (!canReschedule(booking())) {
+              <p role="alert">Đơn không còn đủ điều kiện đổi lịch. Vui lòng kiểm tra lại trạng thái đơn.</p>
+            } @else if (rescheduleError()) {
               <div role="alert" class="p-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2">
                 <i class="pi pi-exclamation-circle mt-0.5 shrink-0"></i>
                 <span>{{ rescheduleError() }}</span>
@@ -2304,24 +2405,29 @@ export interface StatusErrorState {
           <div class="p-4 sm:p-5 bg-[var(--surface-subtle)] border-t border-[var(--border-subtle)] flex items-center justify-end gap-3">
             <button
               type="button"
-              (click)="closeRescheduleModal()"
+              (click)="reschedulePreview() && canReschedule(booking()) ? resetReschedulePreview() : closeRescheduleModal()"
               [disabled]="isRescheduling()"
               class="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              Đóng
+              {{ reschedulePreview() && canReschedule(booking()) ? 'Sửa lịch' : 'Đóng' }}
             </button>
             <button
               type="button"
               (click)="submitReschedule()"
-              [disabled]="isRescheduling()"
+              [disabled]="isRescheduling() || isPreviewingReschedule() || !canReschedule(booking())"
+              data-testid="reschedule-submit"
               class="min-h-[44px] px-5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer inline-flex items-center gap-2"
             >
               @if (isRescheduling()) {
                 <i class="pi pi-spin pi-spinner text-xs"></i>
                 <span>Đang cập nhật lịch...</span>
-              } @else {
+              } @else if (isPreviewingReschedule()) {
+                <span>Đang tính giá…</span>
+              } @else if (reschedulePreview()) {
                 <i class="pi pi-check text-xs"></i>
                 <span>Xác nhận đổi lịch</span>
+              } @else {
+                <span>Xem báo giá mới</span>
               }
             </button>
           </div>
@@ -2405,6 +2511,13 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   // G0-05: Reschedule modal signals
   readonly isRescheduleModalOpen = signal<boolean>(false);
   readonly isRescheduling = signal<boolean>(false);
+  readonly isPreviewingReschedule = signal(false);
+  readonly reschedulePreview = signal<{
+    original: GuestBookingDetailDto;
+    request: RescheduleGuestBookingRequest;
+    quote: GuestBookingDetailDto;
+  } | null>(null);
+  private rescheduleSession = 0;
   readonly rescheduleError = signal<string>('');
   rescheduleCheckInDate = '';
   rescheduleCheckOutDate = '';
@@ -2852,7 +2965,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.isCancelling.set(false);
     this.isRescheduleModalOpen.set(false);
     this.isRescheduling.set(false);
-    this.rescheduleError.set('');
+    this.resetReschedulePreview();
     this.rescheduleReason = '';
 
     if (syncUrl && this.router && this.router.config?.length) {
@@ -3955,7 +4068,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const detail = this.booking();
     if (!detail || !this.canReschedule(detail)) return;
 
-    this.rescheduleError.set('');
+    this.resetReschedulePreview();
     this.rescheduleReason = '';
 
     const startDate = detail.startAtUtc ? new Date(detail.startAtUtc) : null;
@@ -3983,14 +4096,54 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   closeRescheduleModal(): void {
     if (this.isRescheduling()) return;
+    this.resetReschedulePreview();
     this.isRescheduleModalOpen.set(false);
+  }
+
+  resetReschedulePreview(): void {
+    this.rescheduleSession++;
+    this.reschedulePreview.set(null);
+    this.isPreviewingReschedule.set(false);
+    this.rescheduleError.set('');
+  }
+
+  isVoucherExpired(detail: GuestBookingDetailDto): boolean {
+    return !!detail.promoEndsAtUtc && Date.parse(detail.promoEndsAtUtc) < Date.now();
+  }
+
+  private isCurrentSchedule(original: GuestBookingDetailDto): boolean {
+    const current = this.booking();
+    return !!current && this.canReschedule(current) &&
+      current.lookupToken === original.lookupToken &&
+      current.reservationId === original.reservationId &&
+      current.status === original.status &&
+      current.startAtUtc === original.startAtUtc && current.endAtUtc === original.endAtUtc &&
+      current.paidAmount === original.paidAmount && current.totalAmount === original.totalAmount &&
+      current.promoCode === original.promoCode && current.promoDiscountAmount === original.promoDiscountAmount;
   }
 
   submitReschedule(): void {
     const detail = this.booking();
-    if (!detail?.lookupToken || this.isRescheduling()) return;
+    if (!detail?.lookupToken || !this.isRescheduleModalOpen() || !this.canReschedule(detail) ||
+        this.isRescheduling() || this.isPreviewingReschedule()) return;
     if (typeof this.publicBookingService.rescheduleBooking !== 'function') {
       this.rescheduleError.set('Chức năng đổi lịch chưa sẵn sàng.');
+      return;
+    }
+
+    const preview = this.reschedulePreview();
+    if (preview) {
+      if (!this.isCurrentSchedule(preview.original)) {
+        this.resetReschedulePreview();
+        this.rescheduleError.set('Đơn đã thay đổi. Vui lòng xem lại báo giá mới.');
+        return;
+      }
+      this.sendReschedule(detail, {
+        ...preview.request,
+        previewOnly: false,
+        expectedTotalAmount: preview.quote.totalAmount,
+        expectedPromoDiscountAmount: preview.quote.promoDiscountAmount ?? 0
+      });
       return;
     }
 
@@ -4059,7 +4212,13 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       };
     }
 
-    this.isRescheduling.set(true);
+    this.sendReschedule(detail, { ...request, previewOnly: true });
+  }
+
+  private sendReschedule(detail: GuestBookingDetailDto, request: RescheduleGuestBookingRequest): void {
+    const session = ++this.rescheduleSession;
+    this.isPreviewingReschedule.set(!!request.previewOnly);
+    this.isRescheduling.set(!request.previewOnly);
     this.rescheduleError.set('');
 
     this.publicBookingService.rescheduleBooking(detail.lookupToken, request).pipe(
@@ -4067,7 +4226,21 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: (updated) => {
+        if (session !== this.rescheduleSession) return;
         this.isRescheduling.set(false);
+        this.isPreviewingReschedule.set(false);
+        if (this.booking()?.lookupToken !== detail.lookupToken || updated?.reservationId !== detail.reservationId ||
+            (request.previewOnly && (!this.isCurrentSchedule(detail) || updated.paidAmount !== detail.paidAmount ||
+              updated.status !== detail.status || !Number.isFinite(updated.totalAmount)))) {
+          this.resetReschedulePreview();
+          this.rescheduleError.set('Thông tin đơn đã thay đổi. Vui lòng tải lại đơn và xem lại báo giá.');
+          return;
+        }
+        if (request.previewOnly) {
+          this.reschedulePreview.set({ original: detail, quote: updated, request });
+          return;
+        }
+        this.resetReschedulePreview();
         this.isRescheduleModalOpen.set(false);
         this.applyBookingDetail(updated);
         if (updated.status === 'PendingPayment') {
@@ -4079,6 +4252,8 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.alertService.toastSuccess('Đã cập nhật lịch lưu trú mới thành công.');
       },
       error: (err) => {
+        if (session !== this.rescheduleSession) return;
+        this.resetReschedulePreview();
         this.isRescheduling.set(false);
         const serverMsg = typeof err?.error?.message === 'string' && !/exception|stacktrace/i.test(err.error.message)
           ? err.error.message

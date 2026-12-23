@@ -23,6 +23,9 @@ public sealed class GuestInvoiceRecordDto
     public decimal SubTotal { get; set; }
     public decimal SurchargeTotal { get; set; }
     public decimal DiscountTotal { get; set; }
+    public string? PromoCode { get; init; }
+    public decimal PromoDiscountAmount { get; init; }
+    public decimal OtherDiscountAmount { get; init; }
     public int PointsUsed { get; set; }
     public decimal PointsDiscountAmount { get; set; }
     public int PointsEarned { get; set; }

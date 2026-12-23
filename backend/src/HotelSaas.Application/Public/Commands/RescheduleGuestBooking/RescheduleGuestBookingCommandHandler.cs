@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Quotes.DTOs;
@@ -237,26 +238,11 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             }
         }
 
-        // 5. Recalculate authoritative quote preserving any already-applied promo and loyalty points rules
-        QuoteDto quote;
-        try
-        {
-            quote = await RecalculateQuotePreservingPromoAsync(
-                property,
-                roomType,
-                snapshot,
-                effectiveStartUtc,
-                effectiveEndUtc,
-                checkInDate,
-                checkOutDate,
-                nowUtc,
-                cancellationToken);
-        }
-        catch
-        {
-            await tx.RollbackAsync(cancellationToken);
-            throw;
-        }
+        // Price the new stay once, using the agreed voucher terms even after sales close.
+        var baseQuote = await _pricingCalculator.CalculateAsync(property, roomType, snapshot.RentalType,
+            effectiveStartUtc, effectiveEndUtc, checkInDate, checkOutDate, cancellationToken, null);
+        var terms = await ResolveBookedTermsAsync(reservation, snapshot, cancellationToken);
+        var quote = ApplyBookedPromotion(baseQuote, terms, snapshot.RentalType, checkInDate);
 
         decimal effectivePointsDiscount = 0m;
         if (reservation.PointsRedeemed > 0)
@@ -287,6 +273,9 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             RoomTypeName = !string.IsNullOrWhiteSpace(snapshot.RoomTypeName) ? snapshot.RoomTypeName : roomType.Name,
             TotalAmount = finalTotalAmount,
             PromoCode = quote.PromoCode,
+            PromoTerms = terms ?? snapshot.PromoTerms,
+            IsVip = snapshot.IsVip,
+            IsBlacklisted = snapshot.IsBlacklisted,
             PromoDiscountAmount = quote.PromoDiscountAmount,
             Currency = quote.Currency,
             Breakdown = quote.Breakdown,
@@ -307,6 +296,24 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             PaymentMethodPreference = snapshot.PaymentMethodPreference,
             PreferFullPayment = snapshot.PreferFullPayment
         };
+
+        if (request.PreviewOnly)
+        {
+            var preview = await BuildDetailDtoAsync(reservation, property, updatedSnapshot, roomType.Name, cancellationToken);
+            preview.CheckInDate = checkInDate;
+            preview.CheckOutDate = checkOutDate;
+            await tx.RollbackAsync(cancellationToken);
+            return preview;
+        }
+
+        if ((request.ExpectedTotalAmount.HasValue && finalTotalAmount != request.ExpectedTotalAmount) ||
+            (request.ExpectedPromoDiscountAmount.HasValue && quote.PromoDiscountAmount != request.ExpectedPromoDiscountAmount))
+            throw new ConflictException("ERR_QUOTE_MISMATCH", "Giá phòng hoặc ưu đãi đã thay đổi. Vui lòng xem lại báo giá.");
+
+        if (terms != null && quote.PromoDiscountAmount == 0m)
+        {
+            await PromotionUsageService.ReleaseAsync(_context, reservation, nowUtc, cancellationToken);
+        }
 
         reservation.CheckInDate = checkInDate;
         reservation.CheckOutDate = checkOutDate;
@@ -428,136 +435,57 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
         return (effectiveStartUtc, effectiveEndUtc, checkInDate, checkOutDate);
     }
 
-    private async Task<QuoteDto> RecalculateQuotePreservingPromoAsync(
-        Property property,
-        RoomType roomType,
-        ReservationSnapshot snapshot,
-        DateTime effectiveStartUtc,
-        DateTime effectiveEndUtc,
-        DateOnly checkInDate,
-        DateOnly checkOutDate,
-        DateTime nowUtc,
-        CancellationToken cancellationToken)
+    private async Task<BookedPromotion?> ResolveBookedTermsAsync(
+        Reservation reservation, ReservationSnapshot snapshot, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(snapshot.PromoCode))
+        // A voucher removed on a previous change is never silently applied again.
+        if (string.IsNullOrWhiteSpace(snapshot.PromoCode)) return null;
+        if (snapshot.PromoTerms != null) return snapshot.PromoTerms;
+
+        // Pre-migration bookings stored only the code. Resolve within the same tenant,
+        // preferring the backfilled ID, and freeze the terms on the first confirmed change.
+        var code = snapshot.PromoCode.Trim().ToUpperInvariant();
+        var promo = await _context.Promotions.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(p => p.TenantId == reservation.TenantId &&
+                (reservation.PromotionId.HasValue ? p.Id == reservation.PromotionId : p.Code == code), cancellationToken);
+        if (promo == null)
+            throw new ConflictException("ERR_INVALID_PROMO_CODE", "Không tìm thấy ưu đãi của đơn gốc. Vui lòng liên hệ cơ sở.");
+        return PromotionUsageService.Snapshot(promo);
+    }
+
+    private static QuoteDto ApplyBookedPromotion(
+        QuoteDto quote, BookedPromotion? terms, RentalType rentalType, DateOnly checkInDate)
+    {
+        if (terms == null) return quote;
+        var promotion = new Promotion
         {
-            return await _pricingCalculator.CalculateAsync(
-                property,
-                roomType,
-                snapshot.RentalType,
-                effectiveStartUtc,
-                effectiveEndUtc,
-                checkInDate,
-                checkOutDate,
-                cancellationToken,
-                null);
-        }
-
-        try
+            Type = terms.Type,
+            Value = terms.Value,
+            MinNights = terms.MinNights,
+            StayStartsOn = terms.StayStartsOn,
+            StayEndsOn = terms.StayEndsOn
+        };
+        var lines = quote.Breakdown.ToList();
+        var discount = PromotionPricing.CalculateDiscount(promotion, rentalType, checkInDate, lines);
+        PromotionPricing.MarkEligibleRooms(promotion, rentalType, checkInDate, lines);
+        if (discount > 0m)
         {
-            return await _pricingCalculator.CalculateAsync(
-                property,
-                roomType,
-                snapshot.RentalType,
-                effectiveStartUtc,
-                effectiveEndUtc,
-                checkInDate,
-                checkOutDate,
-                cancellationToken,
-                snapshot.PromoCode);
+            lines.Add(new QuoteBreakdownItemDto
+            {
+                Description = $"Khuyến mãi {terms.Code} ({terms.Name})",
+                UnitPrice = -discount,
+                Quantity = 1,
+                Amount = -discount,
+                Category = "Discount"
+            });
         }
-        catch (BadRequestException ex) when (ex.ErrorCode == "ERR_INVALID_PROMO_CODE")
+        return quote with
         {
-            // Re-quote base price without promo, then re-apply locked promo if this booking already claimed its usage slot
-            var baseQuote = await _pricingCalculator.CalculateAsync(
-                property,
-                roomType,
-                snapshot.RentalType,
-                effectiveStartUtc,
-                effectiveEndUtc,
-                checkInDate,
-                checkOutDate,
-                cancellationToken,
-                null);
-
-            var normalizedPromo = snapshot.PromoCode.Trim().ToUpperInvariant();
-            Promotion? existingPromo = null;
-            try
-            {
-                existingPromo = await _context.Promotions
-                    .IgnoreQueryFilters()
-                    .AsNoTracking()
-                    .FirstOrDefaultAsync(p => p.TenantId == property.TenantId && p.Code == normalizedPromo, cancellationToken);
-            }
-            catch (NotImplementedException)
-            {
-                existingPromo = null;
-            }
-
-            if (existingPromo == null || !existingPromo.IsActive)
-            {
-                return baseQuote;
-            }
-
-            int nights = snapshot.RentalType == RentalType.Hourly
-                ? 0
-                : (checkOutDate.DayNumber - checkInDate.DayNumber);
-
-            if (snapshot.RentalType == RentalType.Hourly)
-            {
-                if (existingPromo.Type == PromotionType.FreeNight || existingPromo.MinNights > 1)
-                    return baseQuote;
-            }
-            else if (nights < existingPromo.MinNights)
-            {
-                return baseQuote;
-            }
-
-            // Preserve promo when the only reason CalculateAsync rejected it was CurrentUsage >= MaxUsage (from this booking itself) or expired window after initial hold
-            decimal? firstNightPrice = baseQuote.Breakdown.FirstOrDefault(b => b.Category == "Room")?.UnitPrice;
-            decimal rawDiscount = existingPromo.Type switch
-            {
-                PromotionType.PercentDiscount => Math.Round(baseQuote.TotalAmount * existingPromo.Value / 100m, 0, MidpointRounding.AwayFromZero),
-                PromotionType.FixedDiscount => Math.Round(existingPromo.Value, 0, MidpointRounding.AwayFromZero),
-                PromotionType.FreeNight => nights >= 1
-                    ? (firstNightPrice ?? Math.Round(baseQuote.TotalAmount / nights, 0, MidpointRounding.AwayFromZero))
-                    : 0m,
-                _ => 0m
-            };
-
-            var discountAmount = Math.Max(0m, Math.Min(baseQuote.TotalAmount, rawDiscount));
-            if (discountAmount <= 0m)
-            {
-                return baseQuote;
-            }
-
-            var updatedBreakdown = new List<QuoteBreakdownItemDto>(baseQuote.Breakdown)
-            {
-                new()
-                {
-                    Description = $"Khuyến mãi {existingPromo.Code} ({existingPromo.Name})",
-                    UnitPrice = -discountAmount,
-                    Quantity = 1,
-                    Amount = -discountAmount,
-                    Category = "Discount"
-                }
-            };
-
-            return new QuoteDto
-            {
-                PropertyId = baseQuote.PropertyId,
-                RoomTypeId = baseQuote.RoomTypeId,
-                RoomTypeName = baseQuote.RoomTypeName,
-                RentalType = baseQuote.RentalType,
-                TotalAmount = Math.Max(0m, baseQuote.TotalAmount - discountAmount),
-                Currency = baseQuote.Currency,
-                ExpiresAtUtc = nowUtc.AddMinutes(5),
-                Breakdown = updatedBreakdown,
-                AppliedPolicies = baseQuote.AppliedPolicies,
-                PromoCode = existingPromo.Code,
-                PromoDiscountAmount = discountAmount
-            };
-        }
+            TotalAmount = Math.Max(0m, quote.TotalAmount - discount),
+            PromoCode = discount > 0m ? terms.Code : null,
+            PromoDiscountAmount = discount,
+            Breakdown = lines
+        };
     }
 
     private async Task WriteRescheduleAuditAsync(
@@ -665,9 +593,9 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
         DateTime? effectiveHoldExpiresAtUtc = isSettled ? null : snapshot.HoldExpiresAtUtc;
         int? effectiveSecondsRemaining = isSettled ? null : secondsRemaining;
 
-        var depositRequired = snapshot.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
-        var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
-        var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
+        var depositRequired = snapshot.DepositRequired ?? Math.Round(snapshot.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
+        var remainingBalance = Math.Max(0m, snapshot.TotalAmount - paidAmount);
+        var isFullyPaid = paidAmount >= snapshot.TotalAmount && snapshot.TotalAmount > 0;
 
         return new GuestBookingDetailDto
         {
@@ -684,7 +612,7 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             CheckInDate = reservation.CheckInDate,
             CheckOutDate = reservation.CheckOutDate,
             NumberOfGuests = reservation.NumberOfGuests,
-            TotalAmount = reservation.TotalAmount,
+            TotalAmount = snapshot.TotalAmount,
             DepositRequired = depositRequired,
             PaidAmount = paidAmount,
             RemainingBalance = remainingBalance,
@@ -703,6 +631,9 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             IsPhoneVerified = snapshot.IsPhoneVerified,
+            PromoCode = snapshot.PromoCode,
+            PromoDiscountAmount = snapshot.PromoDiscountAmount,
+            PromoEndsAtUtc = snapshot.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

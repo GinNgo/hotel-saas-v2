@@ -649,6 +649,15 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           <p class="text-xs text-[var(--text-muted)]">
                             Mã đặt phòng: <span class="font-mono">{{ inv.reservationCode }}</span> • {{ inv.roomName }} • {{ inv.issuedAt }}
                           </p>
+                          @if ((inv.promoDiscountAmount ?? 0) > 0) {
+                            <p class="text-xs break-all text-[var(--status-success-fg)]">Voucher {{ inv.promoCode }} · -{{ inv.promoDiscountAmount | vndCurrency }}</p>
+                          }
+                          @if (inv.pointsDiscountAmount > 0) {
+                            <p class="text-xs text-[var(--status-success-fg)]">Đổi {{ inv.pointsUsed || '' }} điểm thưởng · -{{ inv.pointsDiscountAmount | vndCurrency }}</p>
+                          }
+                          @if ((inv.otherDiscountAmount ?? 0) > 0) {
+                            <p class="text-xs text-[var(--status-success-fg)]">Giảm giá khác · -{{ inv.otherDiscountAmount | vndCurrency }}</p>
+                          }
                         </div>
                         <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                           <span class="font-sans tabular-nums font-extrabold text-[var(--brand-primary)] text-sm mr-1">{{ inv.grandTotal | vndCurrency }}</span>
@@ -1712,6 +1721,12 @@ export class GuestProfilePageComponent implements OnInit {
         return 'Đã xuất';
       case 'Paid':
         return 'Đã thanh toán';
+      case 'Unpaid':
+        return 'Chưa thanh toán';
+      case 'PartiallyPaid':
+        return 'Đã thanh toán một phần';
+      case 'Refunded':
+        return 'Đã hoàn tiền';
       case 'Draft':
         return 'Nháp';
       case 'Voided':

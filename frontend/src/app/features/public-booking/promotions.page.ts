@@ -11,14 +11,14 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
-import { of } from 'rxjs';
+import { of, timer } from 'rxjs';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PromotionDealDto } from '../../core/models/public-booking.model';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
-import { BreadcrumbComponent, EmptyStateComponent } from '../../shared';
+import { BreadcrumbComponent, BusinessDatePipe, BusinessDateTimePipe, EmptyStateComponent } from '../../shared';
 
 interface DirectBookingBenefit {
   readonly icon: string;
@@ -28,7 +28,7 @@ interface DirectBookingBenefit {
 @Component({
   selector: 'app-promotions',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, EmptyStateComponent],
+  imports: [CommonModule, FormsModule, RouterLink, BreadcrumbComponent, EmptyStateComponent, BusinessDatePipe, BusinessDateTimePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [
     `
@@ -285,25 +285,31 @@ interface DirectBookingBenefit {
                       </p>
 
                       <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] pt-1">
-                        <span class="inline-flex items-center gap-1.5 tabular-nums">
-                          <i
-                            class="pi pi-calendar text-xs text-[var(--text-muted)]"
-                            aria-hidden="true"
-                          ></i>
-                          <span>Hạn dùng:</span>
-                          <strong class="text-[var(--text-primary)]">{{
-                            formatExpiryDate(deal.endsAtUtc || deal.expiresAt)
-                          }}</strong>
+                        <span class="tabular-nums">
+                          Đặt phòng đến <strong class="text-[var(--text-primary)]">{{ (deal.endsAtUtc || deal.expiresAt) | businessDateTime }}</strong> (UTC+7)
                         </span>
-                        @if (getRemainingUsageText(deal); as usageText) {
-                          <span
-                            class="inline-flex items-center gap-1 text-[var(--status-success-fg)] font-semibold tabular-nums"
-                          >
-                            <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
-                            <span>{{ usageText }}</span>
+                        @if (deal.stayStartsOn && deal.stayEndsOn) {
+                          <span class="tabular-nums">
+                            Giảm cho các đêm từ {{ deal.stayStartsOn | businessDate }} đến hết {{ deal.stayEndsOn | businessDate }}.
                           </span>
                         }
                       </div>
+                      @if (unavailableReason(deal); as reason) {
+                        <p class="text-sm font-semibold text-[var(--status-warning-fg)]">{{ reason }}</p>
+                      } @else {
+                        <div class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--status-success-fg)] font-semibold tabular-nums">
+                          @if (getRemainingUsageText(deal); as usageText) {
+                            <span>{{ usageText }}</span>
+                          }
+                          @if (deal.maxUsagePerUser != null) {
+                            @if (deal.remainingUsageForUser != null) {
+                              <span>Bạn còn {{ deal.remainingUsageForUser }}/{{ deal.maxUsagePerUser }} lượt</span>
+                            } @else {
+                              <span>Tối đa {{ deal.maxUsagePerUser }} lượt/tài khoản</span>
+                            }
+                          }
+                        </div>
+                      }
 
                       @if (deal.applicableDestinations && deal.applicableDestinations.length > 0) {
                         <div class="flex flex-wrap gap-1.5 pt-1">
@@ -330,15 +336,17 @@ interface DirectBookingBenefit {
                         </span>
                       </div>
 
-                      <button
-                        type="button"
-                        (click)="applyAndBook(deal)"
-                        data-testid="apply-deal-btn"
-                        class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
-                      >
-                        <span>Sao chép &amp; Chọn phòng</span>
-                        <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                      </button>
+                      @if (!unavailableReason(deal)) {
+                        <button
+                          type="button"
+                          (click)="applyAndBook(deal)"
+                          data-testid="apply-deal-btn"
+                          class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
+                        >
+                          <span>{{ needsSignIn(deal) ? 'Đăng nhập để dùng mã' : 'Sao chép & Chọn phòng' }}</span>
+                          <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                        </button>
+                      }
                     </div>
                   </div>
                 </article>
@@ -374,6 +382,7 @@ export class PromotionsPageComponent implements OnInit {
     'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--text-primary)]';
 
   readonly deals = signal<PromotionDealDto[]>([]);
+  private readonly now = signal(Date.now());
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
   readonly selectedCategory = signal<string>('all');
@@ -449,6 +458,9 @@ export class PromotionsPageComponent implements OnInit {
     qp$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       this.rawQueryParams.set(params ?? {});
     });
+    timer(30_000, 30_000)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => this.now.set(Date.now()));
     this.loadDeals();
   }
 
@@ -461,6 +473,7 @@ export class PromotionsPageComponent implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (list) => {
+          this.now.set(Date.now());
           this.deals.set(list ?? []);
           this.loading.set(false);
         },
@@ -495,16 +508,20 @@ export class PromotionsPageComponent implements OnInit {
     void this.router.navigate(['/booking/explore'], { queryParams: this.stayQueryParams() });
   }
 
-  formatExpiryDate(raw?: string | null): string {
-    if (!raw) return 'Đang cập nhật';
-    const parsed = new Date(raw);
-    if (Number.isNaN(parsed.getTime())) return raw;
-    return parsed.toLocaleDateString('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-    });
+  needsSignIn(deal: PromotionDealDto): boolean {
+    return deal.maxUsagePerUser != null && deal.remainingUsageForUser == null;
+  }
+
+  unavailableReason(deal: PromotionDealDto, now = this.now()): string | null {
+    const end = Date.parse(deal.endsAtUtc || deal.expiresAt);
+    if (!Number.isFinite(end)) return 'Chưa xác định hạn đặt phòng';
+    if (end < now) return 'Đã hết hạn';
+    if (deal.startsAtUtc && Date.parse(deal.startsAtUtc) > now) return 'Chưa mở đặt phòng';
+    if (deal.maxUsage != null && (deal.currentUsage ?? 0) >= deal.maxUsage) {
+      return (deal.heldUsage ?? 0) > 0 ? 'Tạm hết lượt' : 'Đã hết lượt';
+    }
+    if (deal.remainingUsageForUser === 0) return 'Bạn đã hết lượt dùng mã này';
+    return null;
   }
 
   getRemainingUsageText(deal: PromotionDealDto): string | null {
@@ -516,6 +533,14 @@ export class PromotionsPageComponent implements OnInit {
   }
 
   applyAndBook(deal: PromotionDealDto): void {
+    this.now.set(Date.now());
+    if (this.unavailableReason(deal)) return;
+    if (this.needsSignIn(deal)) {
+      void this.router.navigate(['/auth/login'], {
+        queryParams: { portal: 'guest', returnUrl: this.router.url },
+      });
+      return;
+    }
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
       navigator.clipboard.writeText(deal.code).catch(() => {});
     }

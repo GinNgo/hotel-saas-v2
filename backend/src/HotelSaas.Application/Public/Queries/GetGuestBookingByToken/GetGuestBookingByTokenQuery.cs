@@ -286,6 +286,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             IsPhoneVerified = snapshot?.IsPhoneVerified ?? false,
             HasReviewed = existingReview != null,
             ExistingReview = existingReview,
+            PromoCode = snapshot?.PromoCode,
+            PromoDiscountAmount = snapshot?.PromoDiscountAmount ?? 0m,
+            PromoEndsAtUtc = snapshot?.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot?.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

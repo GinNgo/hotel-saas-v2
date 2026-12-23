@@ -51,6 +51,13 @@ export interface PrintInvoiceDto {
   subTotal: number;
   vatRate: number;
   vatAmount: number;
+  promoCode?: string | null;
+  promoDiscountAmount?: number;
+  otherDiscountAmount?: number;
+  pointsUsed?: number;
+  pointsDiscountAmount?: number;
+  serviceFeeAmount?: number;
+  discountAmount?: number;
   totalAmount: number;
   paidAmount: number;
   remainingAmount: number;

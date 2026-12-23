@@ -60,8 +60,9 @@ public sealed class GetPromotionsQueryHandler : IRequestHandler<GetPromotionsQue
         var items = await query
             .OrderByDescending(p => p.CreatedAtUtc)
             .ThenBy(p => p.Code)
+            .WithAvailability(_context.Reservations)
             .ToListAsync(cancellationToken);
 
-        return items.Select(PromotionMapper.ToDto).ToList();
+        return items.Select(item => PromotionMapper.ToDto(item.Promotion, item.HeldUsage)).ToList();
     }
 }

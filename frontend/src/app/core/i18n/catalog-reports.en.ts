@@ -148,6 +148,6 @@ export const CATALOG_REPORTS_EN: TranslationDictionary = {
   'promotions.kpi.active': 'Active',
   'promotions.kpi.activeSub': 'Ready to redeem',
   'promotions.kpi.totalUsage': 'Total Redemptions',
-  'promotions.kpi.totalUsageSub': 'Bookings redeemed',
+  'promotions.kpi.totalUsageSub': 'Excludes pending holds',
   'promotions.kpi.paused': 'Paused',
 };

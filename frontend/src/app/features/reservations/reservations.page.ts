@@ -2136,6 +2136,12 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 </div>
               </div>
 
+              <label class="flex items-center gap-2 min-h-11 text-sm text-slate-700 cursor-pointer">
+                <input type="checkbox" #propertyInitiator class="size-4 accent-emerald-600"
+                  [checked]="initiatedByProperty()" [disabled]="isActionLoading()"
+                  (change)="initiatedByProperty.set(propertyInitiator.checked)" />
+                Cơ sở chủ động hủy đơn này
+              </label>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1.5">Lý do hủy đặt phòng</label>
                 <textarea
@@ -2858,6 +2864,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly isCreateModalOpen = signal<boolean>(false);
   readonly cancelModalReservation = signal<ReservationDto | ReservationDetailDto | null>(null);
   readonly cancelModalTargetPropertyId = signal<string | null>(null);
+  readonly initiatedByProperty = signal(false);
   readonly cancellationReasonInput = signal<string>('');
   readonly actionReservationId = signal<string | null>(null);
   readonly isActionLoading = signal<boolean>(false);
@@ -4575,12 +4582,14 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     this.cancelModalReservation.set(res);
     this.cancelModalTargetPropertyId.set(propId);
+    this.initiatedByProperty.set(false);
     this.cancellationReasonInput.set('');
   }
 
   closeCancelModal(): void {
     this.cancelModalReservation.set(null);
     this.cancelModalTargetPropertyId.set(null);
+    this.initiatedByProperty.set(false);
     this.cancellationReasonInput.set('');
   }
 
@@ -4606,7 +4615,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     this.lifecycleSub?.unsubscribe();
     this.lifecycleSub = this.reservationService
-      .cancel(target.id, propId, reason)
+      .cancel(target.id, propId, reason, this.initiatedByProperty())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated) => {

@@ -12,6 +12,9 @@ public sealed record QuoteBreakdownItemDto
     public int Quantity { get; init; }
     public decimal Amount { get; init; }
     public string? Category { get; init; }
+
+    /// <summary>Whether this room charge falls in the voucher's stay window, when evaluated.</summary>
+    public bool? PromoEligible { get; init; }
 }
 
 /// <summary>

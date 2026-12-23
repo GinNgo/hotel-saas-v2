@@ -1824,8 +1824,8 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       const isoBreakdownQuote: QuoteDto = {
         ...sampleQuote,
         breakdown: [
-          { description: 'Tiền phòng đêm 2026-12-08', unitPrice: 750000, quantity: 1, amount: 750000 },
-          { description: 'Tiền phòng đêm 2026-12-09', unitPrice: 750000, quantity: 1, amount: 750000 },
+          { description: 'Tiền phòng đêm 2026-12-08', unitPrice: 750000, quantity: 1, amount: 750000, category: 'Room', promoEligible: true },
+          { description: 'Tiền phòng đêm 2026-12-09', unitPrice: 750000, quantity: 1, amount: 750000, category: 'Room', promoEligible: false },
         ],
       };
       mockBookingService.calculateQuote.mockReturnValue(of(isoBreakdownQuote));
@@ -1935,6 +1935,8 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       const pricingText = el.querySelector('[data-testid="hold-summary-pricing-group"]')?.textContent ?? '';
       expect(pricingText).toContain('Tiền phòng đêm 08/12/2026');
       expect(pricingText).toContain('Tiền phòng đêm 09/12/2026');
+      expect(pricingText).toContain('Thuộc lịch ưu đãi');
+      expect(pricingText).toContain('Ngoài lịch ưu đãi');
       expect(pricingText).not.toContain('2026-12-08');
 
       const sepaySection = el.querySelector('[data-testid="sepay-vietqr-method-card"]');

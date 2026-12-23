@@ -20,6 +20,7 @@ public sealed class ReservationSnapshot
     public decimal TotalAmount { get; set; }
     public string? PromoCode { get; set; }
     public decimal PromoDiscountAmount { get; set; }
+    public BookedPromotion? PromoTerms { get; set; }
     public string Currency { get; set; } = "VND";
     public IReadOnlyList<QuoteBreakdownItemDto> Breakdown { get; set; } = Array.Empty<QuoteBreakdownItemDto>();
     public AppliedPoliciesDto AppliedPolicies { get; set; } = null!;
@@ -41,3 +42,15 @@ public sealed class ReservationSnapshot
     public PaymentMethodPreference PaymentMethodPreference { get; set; } = PaymentMethodPreference.VNPay;
     public bool PreferFullPayment { get; set; }
 }
+
+/// <summary>Terms accepted at booking, independent of later campaign edits or closing sales.</summary>
+public sealed record BookedPromotion(
+    Guid Id,
+    string Code,
+    string Name,
+    PromotionType Type,
+    decimal Value,
+    int MinNights,
+    DateTime EndsAtUtc,
+    DateOnly? StayStartsOn,
+    DateOnly? StayEndsOn);

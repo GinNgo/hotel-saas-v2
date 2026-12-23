@@ -1043,12 +1043,25 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(mockReservationService.cancel).toHaveBeenCalledWith(
       'res-001',
       'prop-123',
-      'Khách đổi kế hoạch đột xuất'
+      'Khách đổi kế hoạch đột xuất',
+      false
     );
     expect(comp.cancelModalReservation()).toBeNull();
     expect(mockAlertService.toastSuccess).toHaveBeenCalledWith(
       expect.stringContaining('Hủy đơn đặt phòng RES-AB12CD thành công')
     );
+  });
+
+  it('marks a property cancellation explicitly and resets the choice on the next booking', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    comp.openCancelModal(sampleReservationDto);
+    comp.initiatedByProperty.set(true);
+    mockReservationService.cancel.mockReturnValueOnce(of(sampleReservationDetailDto));
+    comp.confirmCancelReservation();
+    expect(mockReservationService.cancel).toHaveBeenCalledWith('res-001', 'prop-123', undefined, true);
+    comp.openCancelModal(sampleReservationDto);
+    expect(comp.initiatedByProperty()).toBe(false);
   });
 
   it('20. should handle cancellation error', () => {

@@ -5,10 +5,7 @@ import { BusinessDatePipe } from '../../pipes/business-date.pipe';
 import { VndCurrencyPipe } from '../../pipes/vnd-currency.pipe';
 
 /** View model for printable invoice sheets with optional fee/discount breakdowns. */
-export type PrintableInvoiceView = PrintInvoiceDto & {
-  serviceFeeAmount?: number;
-  discountAmount?: number;
-};
+export type PrintableInvoiceView = PrintInvoiceDto;
 
 /**
  * Reusable A4 printable electronic invoice & VietQR folio sheet used by both
@@ -177,8 +174,25 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
                 <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ inv.serviceFeeAmount | vndCurrency }}</span>
               </div>
             }
-            @if ((inv.discountAmount ?? 0) > 0) {
-              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-discount-row">
+            @if ((inv.promoDiscountAmount ?? 0) > 0) {
+              <div class="flex flex-wrap justify-between gap-2 py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-promo-row">
+                <span class="break-all">Voucher {{ inv.promoCode }}</span>
+                <span class="font-semibold whitespace-nowrap tabular-nums">-{{ inv.promoDiscountAmount | vndCurrency }}</span>
+              </div>
+            }
+            @if ((inv.pointsDiscountAmount ?? 0) > 0) {
+              <div class="flex flex-wrap justify-between gap-2 py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-points-row">
+                <span>Đổi {{ inv.pointsUsed || '' }} điểm thưởng</span>
+                <span class="font-semibold whitespace-nowrap tabular-nums">-{{ inv.pointsDiscountAmount | vndCurrency }}</span>
+              </div>
+            }
+            @if ((inv.otherDiscountAmount ?? 0) > 0) {
+              <div class="flex flex-wrap justify-between gap-2 py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-other-discount-row">
+                <span>Giảm giá khác</span>
+                <span class="font-semibold whitespace-nowrap tabular-nums">-{{ inv.otherDiscountAmount | vndCurrency }}</span>
+              </div>
+            } @else if (!inv.promoDiscountAmount && !inv.pointsDiscountAmount && (inv.discountAmount ?? 0) > 0) {
+              <div class="flex flex-wrap justify-between py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-discount-row">
                 <span>Giảm giá / Điểm thưởng:</span>
                 <span class="font-semibold text-[var(--status-success-fg)] tabular-nums whitespace-nowrap">-{{ inv.discountAmount | vndCurrency }}</span>
               </div>

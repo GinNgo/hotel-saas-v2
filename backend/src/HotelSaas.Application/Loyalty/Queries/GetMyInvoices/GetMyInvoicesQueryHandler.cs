@@ -68,8 +68,12 @@ public sealed class GetMyInvoicesQueryHandler : IRequestHandler<GetMyInvoicesQue
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.InvoiceItems)
-            .Where(i => reservationIds.Contains(i.ReservationId))
-            .ToDictionaryAsync(i => i.ReservationId, cancellationToken);
+            .Where(i => reservationIds.Contains(i.ReservationId) && tenantIds.Contains(i.TenantId) &&
+                        i.Status != Domain.Enums.InvoiceStatus.Voided)
+            .OrderByDescending(i => i.IssuedAtUtc)
+            .ToListAsync(cancellationToken);
+
+        var byReservation = existingInvoices.ToLookup(i => (i.TenantId, i.ReservationId));
 
         var printConfigs = await _context.PrintTemplateConfigs
             .IgnoreQueryFilters()
@@ -81,7 +85,7 @@ public sealed class GetMyInvoicesQueryHandler : IRequestHandler<GetMyInvoicesQue
 
         foreach (var res in reservations)
         {
-            existingInvoices.TryGetValue(res.Id, out var inv);
+            var inv = byReservation[(res.TenantId, res.Id)].FirstOrDefault();
             var printConfig = ResolvePrintConfig(printConfigs, res.TenantId, res.PropertyId);
             results.Add(GuestInvoiceRecordMapper.Map(res, inv, printConfig, "Chuyển khoản / Điểm thưởng"));
         }

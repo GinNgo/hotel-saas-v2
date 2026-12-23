@@ -21,7 +21,11 @@ public sealed record PromotionDto
     public decimal Value { get; init; }
     public int MinNights { get; init; }
     public int? MaxUsage { get; init; }
+    public int? MaxUsagePerUser { get; init; }
+    public DateOnly? StayStartsOn { get; init; }
+    public DateOnly? StayEndsOn { get; init; }
     public int CurrentUsage { get; init; }
+    public int HeldUsage { get; init; }
     public DateTime StartsAtUtc { get; init; }
     public DateTime EndsAtUtc { get; init; }
     public bool IsActive { get; init; }
@@ -46,9 +50,14 @@ public sealed record PublicPromotionDealDto
     public decimal DiscountValue { get; init; }
     public int MinNights { get; init; }
     public int? MaxUsage { get; init; }
+    public int? MaxUsagePerUser { get; init; }
+    public DateOnly? StayStartsOn { get; init; }
+    public DateOnly? StayEndsOn { get; init; }
     public int CurrentUsage { get; init; }
+    public int HeldUsage { get; init; }
     public DateTime StartsAtUtc { get; init; }
     public DateTime EndsAtUtc { get; init; }
+    public int? RemainingUsageForUser { get; init; }
     public string ExpiresAt { get; init; } = string.Empty;
     public string TenantName { get; init; } = string.Empty;
     public string? PropertySlug { get; init; }
@@ -69,7 +78,7 @@ internal static class PromotionMapper
         };
     }
 
-    public static PromotionDto ToDto(Promotion entity)
+    public static PromotionDto ToDto(Promotion entity, int heldUsage = 0)
     {
         return new PromotionDto
         {
@@ -83,7 +92,11 @@ internal static class PromotionMapper
             Value = entity.Value,
             MinNights = entity.MinNights,
             MaxUsage = entity.MaxUsage,
+            MaxUsagePerUser = entity.MaxUsagePerUser,
+            StayStartsOn = entity.StayStartsOn,
+            StayEndsOn = entity.StayEndsOn,
             CurrentUsage = entity.CurrentUsage,
+            HeldUsage = heldUsage,
             StartsAtUtc = entity.StartsAtUtc,
             EndsAtUtc = entity.EndsAtUtc,
             IsActive = entity.IsActive,
@@ -96,7 +109,9 @@ internal static class PromotionMapper
         Promotion entity,
         string tenantName,
         string? propertySlug,
-        IReadOnlyList<string> destinations)
+        IReadOnlyList<string> destinations,
+        int heldUsage,
+        int? usageForUser)
     {
         var (discountType, discountBadge) = entity.Type switch
         {
@@ -120,9 +135,16 @@ internal static class PromotionMapper
             DiscountValue = entity.Value,
             MinNights = entity.MinNights,
             MaxUsage = entity.MaxUsage,
+            MaxUsagePerUser = entity.MaxUsagePerUser,
+            StayStartsOn = entity.StayStartsOn,
+            StayEndsOn = entity.StayEndsOn,
             CurrentUsage = entity.CurrentUsage,
+            HeldUsage = heldUsage,
             StartsAtUtc = entity.StartsAtUtc,
             EndsAtUtc = entity.EndsAtUtc,
+            RemainingUsageForUser = entity.MaxUsagePerUser is int limit && usageForUser is int used
+                ? Math.Max(0, limit - used)
+                : null,
             ExpiresAt = entity.EndsAtUtc.ToString("O"),
             TenantName = tenantName,
             PropertySlug = propertySlug,

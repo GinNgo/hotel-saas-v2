@@ -1505,6 +1505,87 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       expect(compiled.textContent).toContain('Cảm ơn bạn đã gửi đánh giá!');
     });
 
+  describe('Voucher on reschedule', () => {
+    const current = {
+      ...sampleBookingA, status: 'Confirmed', paidAmount: 450000, promoCode: 'SALE',
+      promoDiscountAmount: 100000, promoEndsAtUtc: '2001-01-01T00:00:00Z'
+    };
+    const revised = {
+      ...current, totalAmount: 1550000, promoDiscountAmount: 50000,
+      breakdown: [true, false].map((promoEligible, i) => ({
+        description: 'Tiền phòng đêm 2027-01-0' + (i + 1),
+        unitPrice: 800000, quantity: 1, amount: 800000, category: 'Room', promoEligible
+      }))
+    };
+
+    beforeEach(() => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(current));
+      mockBookingService.rescheduleBooking = vi.fn().mockReturnValue(of(revised));
+      fixture.detectChanges();
+      component.openRescheduleModal();
+      component.rescheduleCheckInDate = component.dateToIso(new Date(Date.now() + 86400000 * 5));
+      component.rescheduleCheckOutDate = component.dateToIso(new Date(Date.now() + 86400000 * 7));
+    });
+
+    it('previews server totals, paid balance and night eligibility before confirming the reviewed request', () => {
+      component.submitReschedule();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      const summary = page.querySelector('[data-testid="reschedule-preview"]')?.textContent;
+      for (const text of ['1.500.000 ₫', '1.550.000 ₫', '+50.000 ₫', '450.000 ₫', '1.100.000 ₫',
+        '100.000 ₫', 'Thuộc lịch ưu đãi', 'Ngoài lịch ưu đãi', '01/01/2027', '02/01/2027']) {
+        expect(summary).toContain(text);
+      }
+      expect(page.querySelector('[data-testid="reschedule-submit"]')?.textContent).toContain('Xác nhận đổi lịch');
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+      const request = mockBookingService.rescheduleBooking.mock.calls[0][1];
+      expect(request.previewOnly).toBe(true);
+      expect(component.booking()).toEqual(current);
+      expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenLastCalledWith(current.lookupToken, {
+        ...request, previewOnly: false, expectedTotalAmount: 1550000, expectedPromoDiscountAmount: 50000
+      });
+      expect(component.booking()).toEqual(revised);
+      expect(component.isRescheduleModalOpen()).toBe(false);
+    });
+
+    it('warns when the expired voucher no longer applies and blocks stale confirmation after payment', () => {
+      mockBookingService.rescheduleBooking.mockReturnValue(of({ ...revised, promoCode: null, promoDiscountAmount: 0 }));
+      component.submitReschedule();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      expect(page.querySelector('[data-testid="reschedule-voucher-loss"]')?.textContent).toContain('Mã đã hết hạn');
+      component.booking.set({ ...current, paidAmount: 500000 });
+      component.submitReschedule();
+      expect(component.reschedulePreview()).toBeNull();
+      expect(component.rescheduleError()).toContain('Đơn đã thay đổi');
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a delayed preview after reopening and requests a new preview after server conflicts', () => {
+      const delayed = new Subject<GuestBookingDetailDto>();
+      mockBookingService.rescheduleBooking.mockReturnValueOnce(delayed);
+      component.submitReschedule();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+      const dates = [component.rescheduleCheckInDate, component.rescheduleCheckOutDate];
+      component.closeRescheduleModal();
+      component.openRescheduleModal();
+      delayed.next(revised);
+      expect(component.reschedulePreview()).toBeNull();
+      [component.rescheduleCheckInDate, component.rescheduleCheckOutDate] = dates;
+      component.submitReschedule();
+      mockBookingService.rescheduleBooking.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+      component.submitReschedule();
+      expect(component.reschedulePreview()).toBeNull();
+      expect(component.rescheduleError()).toBeTruthy();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenLastCalledWith(current.lookupToken,
+        expect.objectContaining({ previewOnly: true }));
+    });
+  });
+
 describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
     const samplePreviewFree: any = {
       reservationId: 'res-111-aaa',
@@ -1615,6 +1696,24 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isCancelModalOpen()).toBe(true);
       expect(mockBookingService.getCancellationPreview).toHaveBeenCalledWith('tok-token-aaa');
       expect(component.cancelPreview()).toEqual(samplePreviewFree);
+    });
+
+    it('distinguishes expired, still valid and late cancellation voucher conditions', () => {
+      fixture.detectChanges();
+      component.isCancelModalOpen.set(true);
+      const page = fixture.nativeElement as HTMLElement;
+      const voucher = { ...sampleBookingB, promoCode: 'SALE' };
+      component.booking.set({ ...voucher, promoEndsAtUtc: '2001-01-01T00:00:00Z' });
+      component.cancelPreview.set(samplePreviewFree);
+      fixture.detectChanges();
+      const message = () => page.querySelector('[data-testid="cancel-voucher"]')?.textContent;
+      expect(message()).toContain('đã hết hạn');
+      component.booking.set({ ...voucher, promoEndsAtUtc: '2099-01-01T00:00:00Z' });
+      fixture.detectChanges();
+      expect(message()).toContain('nếu mã còn hạn');
+      component.cancelPreview.set(samplePreviewWithFee);
+      fixture.detectChanges();
+      expect(message()).toContain('không được hoàn lượt');
     });
 
     // 4. Hiển thị thông tin xem trước tài chính minh bạch (total, paid, fee, refundable, points)
@@ -2590,7 +2689,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       component.openRescheduleModal();
       fixture.detectChanges();
       const submitRescheduleBtn = Array.from(compiled.querySelectorAll('button')).find(b =>
-        b.textContent?.includes('Xác nhận đổi lịch')
+        b.textContent?.includes('Xem báo giá mới')
       );
       expect(submitRescheduleBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
       expect(submitRescheduleBtn?.className).toContain('disabled:opacity-100');

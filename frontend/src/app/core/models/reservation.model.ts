@@ -43,6 +43,7 @@ export const RESERVATION_STATUS_BADGE_CLASSES: Record<ReservationStatus, string>
 };
 
 export interface QuoteBreakdownItemDto {
+  promoEligible?: boolean | null;
   description: string;
   unitPrice: number;
   quantity: number;

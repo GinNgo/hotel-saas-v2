@@ -148,6 +148,6 @@ export const CATALOG_REPORTS_VI: TranslationDictionary = {
   'promotions.kpi.active': 'Đang kích hoạt',
   'promotions.kpi.activeSub': 'Sẵn sàng áp dụng',
   'promotions.kpi.totalUsage': 'Lượt đã sử dụng',
-  'promotions.kpi.totalUsageSub': 'Đơn giữ chỗ đã quy đổi',
+  'promotions.kpi.totalUsageSub': 'Không tính lượt đang giữ',
   'promotions.kpi.paused': 'Đang tạm ngừng',
 };
