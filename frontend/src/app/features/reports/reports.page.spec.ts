@@ -2,7 +2,7 @@ import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportsPage } from './reports.page';
 import { ReportService } from '../../core/services/report.service';
@@ -489,6 +489,45 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
 
     expect(component.aiSummaryError()).toBeNull();
     expect(component.aiSummary()).toEqual(sampleAiSummary);
+  });
+
+  it('shows six KPIs and keeps the report usable when optional prioritization fails', () => {
+    mockReportService.getAiRevenueSummary.mockReturnValue(of({
+      ...sampleAiSummary, recommendations: ['Kiểm tra giá', 'So sánh công suất'],
+    }));
+    fixture.detectChanges();
+    const card: HTMLElement = fixture.nativeElement.querySelector('section[aria-label*="(AI)"]');
+    expect(card.querySelectorAll('dt')).toHaveLength(6);
+    expect(card.textContent).toContain('880.000.000 ₫');
+    expect(card.textContent).toContain('73,3%');
+    expect(card.textContent).toContain('Tỷ lệ hủy');
+    expect(card.querySelector('dl div:last-child dd:last-child')?.className).toContain('emerald');
+    expect(component.formatDeltaPercent(null)).toContain('Chưa có mức so sánh');
+    expect(mockReportService.getAiRevenueSummary.mock.lastCall?.at(-1)).toBe(false);
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(throwError(() => new Error('429')));
+    card.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(mockReportService.getAiRevenueSummary.mock.lastCall?.at(-1)).toBe(true);
+    expect(card.textContent).toContain('Không thể chọn ưu tiên');
+    expect(card.textContent).toContain(sampleAiSummary.summary);
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(of({ ...sampleAiSummary, modelUsed: 'gemini-test', isFallback: false }));
+    card.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(card.textContent).toContain('Ưu tiên bởi gemini-test');
+    expect(card.querySelector('button')).toBeNull();
+  });
+
+  it('discards a delayed model selection after switching periods', () => {
+    fixture.detectChanges();
+    const stale = new Subject<AiRevenueSummaryDto>();
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(stale);
+    component.loadAiSummary(true);
+    expect(component.prioritizing()).toBe(true);
+    component.selectQuickPeriod(7);
+    stale.next({ ...sampleAiSummary, summary: 'stale' });
+    expect(stale.observed).toBe(false);
+    expect(component.prioritizing()).toBe(false);
+    expect(component.aiSummary()?.summary).toBe(sampleAiSummary.summary);
   });
 
   it('12. should switch to "invoices" tab, render InvoiceLedgerComponent, and skip KPI queries', () => {

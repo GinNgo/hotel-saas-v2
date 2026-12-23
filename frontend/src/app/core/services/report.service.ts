@@ -31,14 +31,17 @@ export class ReportService {
   }
 
   /** Retrieves analysis for the current report period and its comparison period. */
-  getAiRevenueSummary(fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string): Observable<AiRevenueSummaryDto> {
+  getAiRevenueSummary(fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string, prioritize = false): Observable<AiRevenueSummaryDto> {
     let params = new HttpParams();
     if (fromDate) params = params.set('fromDate', fromDate);
     if (toDate) params = params.set('toDate', toDate);
     if (propertyId) params = params.set('propertyId', propertyId);
     if (roomTypeId) params = params.set('roomTypeId', roomTypeId);
 
-    return this.http.get<AiRevenueSummaryDto>(`${this.apiUrl}/ai-summary`, { params });
+    const endpoint = `${this.apiUrl}/ai-summary`;
+    return prioritize
+      ? this.http.post<AiRevenueSummaryDto>(`${endpoint}/prioritize`, null, { params })
+      : this.http.get<AiRevenueSummaryDto>(endpoint, { params });
   }
 
   /**

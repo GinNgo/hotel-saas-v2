@@ -41,6 +41,7 @@ interface RoomBookingParams {
   roomTypeId: string;
   checkInDate: string;
   checkOutDate: string;
+  durationHours?: number;
   guests: number;
   rentalType: RentalType;
 }
@@ -308,6 +309,8 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                   @for (room of response.recommendedRooms; track room.roomTypeId; let index = $index) {
                     @let stay = bookingParams(room, response.extractedFilters);
                     @let nightlyPrice = room.nightlyPrice ?? room.basePriceNight;
+                    @let canHold = stay.rentalType !== 'Hourly' && response.extractedFilters?.checkIn &&
+                      response.extractedFilters?.checkOut && (room.availableRooms ?? 0) > 0 && (room.estimatedPrice ?? 0) > 0;
                     <article class="min-w-0 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 text-[var(--text-primary)]">
                       <div class="flex items-start gap-3">
                         <div class="relative w-16 h-16 shrink-0 grid place-items-center overflow-hidden rounded-lg bg-[var(--surface-subtle)] text-[var(--text-muted)]" aria-hidden="true">
@@ -323,39 +326,51 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                         <div class="min-w-0 grow">
                           <h3 class="text-sm font-bold break-words text-[var(--text-primary)]">{{ room.roomTypeName }}</h3>
                           <p class="text-[var(--text-secondary)] break-words">{{ room.propertyName }}</p>
-                          @if (stay.rentalType !== 'Hourly' && nightlyPrice > 0) {
-                            <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ nightlyPrice | vndCurrency }} / đêm</p>
+                          @if (stay.rentalType === 'Hourly' && room.hourlyPackage; as rate) {
+                            <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ rate.firstHoursPrice | vndCurrency }} / {{ rate.firstHours }} giờ đầu</p>
+                            <p class="text-[var(--text-secondary)] tabular-nums">{{ rate.additionalHourPrice | vndCurrency }} / giờ tiếp theo</p>
+                            @if (room.nightlyPrice != null && room.nightlyPrice > 0) {
+                              <p class="mt-1 font-semibold tabular-nums">{{ room.nightlyPrice | vndCurrency }} / đêm tham khảo</p>
+                            }
+                            <p class="mt-1 text-[var(--text-secondary)]">Bảng giá ngày {{ rate.rateDate | date:'dd/MM/yyyy' }}</p>
+                          } @else if (stay.rentalType !== 'Hourly' && nightlyPrice > 0) {
+                            <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ nightlyPrice | vndCurrency }} {{ canHold ? '/ đêm đầu' : '/ đêm tham khảo' }}</p>
                           } @else {
-                            <p class="mt-1 text-[var(--text-muted)]">Xem giá khi giữ phòng</p>
+                            <p class="mt-1 text-[var(--text-muted)]">Chọn thời gian để xem giá</p>
                           }
                         </div>
                       </div>
                       <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-secondary)]">
-                        @if (room.availableRooms != null) {
+                        @if (room.availableRooms != null && room.availableRooms > 0 && stay.rentalType !== 'Hourly') {
                           <span class="rounded-md bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-1 font-semibold text-[var(--status-success-fg)] tabular-nums">Còn {{ room.availableRooms }} phòng</span>
                         }
+                        @if (room.distanceFormatted) { <span>{{ room.distanceFormatted }}</span> }
                         @if (room.bedType) { <span>{{ room.bedType }}</span> }
                         @if (room.squareMeters != null) { <span class="tabular-nums">{{ room.squareMeters }} m²</span> }
                       </div>
-                      @if (room.estimatedPrice != null && room.availableRooms != null) {
+                      @if (canHold) {
                         <p class="mt-2 text-[var(--text-secondary)] tabular-nums">Tổng ước tính <strong class="text-[var(--text-primary)]">{{ room.estimatedPrice | vndCurrency }}</strong></p>
+                      } @else {
+                        <p class="mt-2 text-[var(--text-secondary)]">{{ stay.rentalType === 'Hourly' ? 'Chọn giờ nhận và thời lượng để kiểm tra phòng trống.' : 'Kiểm tra ngày ở và tổng tiền trước khi giữ phòng.' }}</p>
                       }
                       @if (room.matchReason) { <p class="mt-2 break-words text-[var(--text-secondary)]">{{ room.matchReason }}</p> }
                       <div class="mt-2 flex flex-wrap gap-2">
                         <a
                           [routerLink]="['/booking/properties', room.propertySlug]"
                           [queryParams]="stay"
-                          [attr.aria-label]="'Xem chi tiết ' + room.roomTypeName + ' tại ' + room.propertyName"
+                          [attr.aria-label]="(canHold ? 'Xem chi tiết ' : 'Kiểm tra phòng trống ') + room.roomTypeName + ' tại ' + room.propertyName"
                           (click)="close()"
                           class="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--brand-primary)] px-3 text-center font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)]"
-                        >Xem chi tiết</a>
-                        <a
-                          routerLink="/booking/hold"
-                          [queryParams]="{ ...stay, propertySlug: room.propertySlug }"
-                          [attr.aria-label]="'Giữ phòng ngay: ' + room.roomTypeName + ' tại ' + room.propertyName"
-                          (click)="close()"
-                          class="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-3 text-center font-semibold text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)]"
-                        >Giữ phòng ngay</a>
+                        >{{ canHold ? 'Xem chi tiết' : 'Kiểm tra phòng trống' }}</a>
+                        @if (canHold) {
+                          <a
+                            routerLink="/booking/hold"
+                            [queryParams]="{ ...stay, propertySlug: room.propertySlug }"
+                            [attr.aria-label]="'Giữ phòng ngay ' + room.roomTypeName + ' tại ' + room.propertyName"
+                            (click)="close()"
+                            class="inline-flex min-h-11 items-center justify-center rounded-lg bg-[var(--brand-primary)] px-3 text-center font-semibold text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)]"
+                          >Giữ phòng ngay</a>
+                        }
                       </div>
                     </article>
                   }
@@ -684,17 +699,18 @@ export class AiConciergeChatComponent {
 
   /** Preserves the criteria used for inventory and fills in the remaining booking fields. */
   protected bookingParams(room: SuggestedRoomCardDto, filters?: AiSmartExtractedFiltersDto | null): RoomBookingParams {
-    const defaults = readPublicStay({});
     const rawRentalType = filters?.rentalType;
-    const rentalType = typeof rawRentalType === 'number' ? RENTAL_TYPE_BY_ID[rawRentalType] : rawRentalType;
+    const rentalType = (typeof rawRentalType === 'number' ? RENTAL_TYPE_BY_ID[rawRentalType] : rawRentalType) || 'Overnight';
+    const defaults = readPublicStay({ rentalType });
+    const checkInDate = filters?.checkIn ?? defaults.checkInDate;
     return {
       roomTypeId: room.roomTypeId,
-      checkInDate: filters?.checkIn ?? defaults.checkInDate,
-      checkOutDate: filters?.checkOut ?? (filters?.checkIn
-        ? getStartOfNextDayUtc(filters.checkIn, 0).slice(0, 10)
-        : defaults.checkOutDate),
+      checkInDate,
+      checkOutDate: rentalType === 'Hourly' ? checkInDate :
+        (filters?.checkOut ?? getStartOfNextDayUtc(checkInDate, 0).slice(0, 10)),
+      durationHours: rentalType === 'Hourly' ? room.hourlyPackage?.firstHours : undefined,
       guests: filters?.minGuests ?? Math.min(defaults.guests, room.maxOccupancy),
-      rentalType: rentalType || 'Daily',
+      rentalType,
     };
   }
 }

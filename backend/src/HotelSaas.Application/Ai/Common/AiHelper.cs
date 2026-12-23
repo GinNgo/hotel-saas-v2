@@ -173,6 +173,8 @@ internal static class AiHelper
     {
         var normalized = VietnameseTextNormalizer.Normalize(latestMessage);
         return Regex.IsMatch(normalized,
+            @"^(?:cho\s+)?\d+\s*(?:khach|nguoi|guests?)[.!?]*$|" +
+            @"^(?:hom nay|toi nay|dem nay|ngay mai|toi mai|tonight|tomorrow)(?:[,\s]+(?:o\s+)?\d+\s*(?:dem|nights?))?[.!?]*$|" +
             @"^(?:con|the con|vay neu|neu|van|them|duoi|toi da|ngan sach|toi thieu|ngay mai|tomorrow|what about|and|same)\b|" +
             @"\b(?:thi sao|doi sang|doi thanh|chuyen sang|thay bang|giu nguyen|o do|khu vuc do|phong do|khach san do|re hon|instead|same place|change to)\b");
     }
@@ -343,6 +345,16 @@ internal static class AiHelper
         criteria.MaxPrice = ParsePrice(normQuery,
             @"\b(?:duoi|toi da|khong qua|ngan sach|gia tam|tam|under|max(?:imum)?|budget(?: of)?)");
         criteria.MinPrice = ParsePrice(normQuery, @"\b(?:gia tu|it nhat|toi thieu|at least|min(?:imum)?)");
+        // A shared unit applies to both ends of “7 đến 8 triệu”. Require a currency unit
+        // at the end so a stay interval or a range of guest counts is never a budget.
+        var range = Regex.Match(normQuery,
+            $@"(?<![\d/.,-])(?<low>{PriceAmount})\s*(?<lowUnit>{PriceUnit})?\s*(?:den|toi|[-–])\s*(?<high>{PriceAmount})\s*(?<highUnit>{PriceUnit})(?!\p{{L}})");
+        if (range.Success)
+        {
+            var unit = range.Groups["highUnit"].Value;
+            criteria.MinPrice = ToVnd(range.Groups["low"].Value, range.Groups["lowUnit"].Success ? range.Groups["lowUnit"].Value : unit);
+            criteria.MaxPrice = ToVnd(range.Groups["high"].Value, unit);
+        }
         if (criteria.MaxPrice is null && Regex.IsMatch(normQuery, @"\b(?:gia re|tiet kiem|binh dan)\b"))
         {
             criteria.MaxPrice = criteria.RentalType == RentalType.Hourly ? 150000m : 450000m;
@@ -353,6 +365,9 @@ internal static class AiHelper
         return criteria;
     }
 
+    private const string PriceAmount = @"\d+(?:[.,]\d+)*";
+    private const string PriceUnit = "trieu|tr|nghin|ngan|k|vnd|dong|d|₫";
+
     /// <summary>
     /// Converts a named VND price bound and its optional unit to a positive amount.
     /// </summary>
@@ -361,18 +376,23 @@ internal static class AiHelper
     /// <returns>The bound in VND if the request expresses one.</returns>
     private static decimal? ParsePrice(string query, string prefix)
     {
-        var price = Regex.Match(query,
-            prefix + @"\s*[:=]?\s*(?<amount>\d+(?:[.,]\d+)*)(?:\s*(?<unit>trieu|tr|k|vnd|dong|d))?(?![\p{L}\d])");
-        var unit = price.Groups["unit"].Value;
-        var amount = price.Groups["amount"].Value;
-        amount = unit is "trieu" or "tr" or "k" ? amount.Replace(',', '.') : amount.Replace(".", "").Replace(",", "");
+        var price = Regex.Match(query, prefix +
+            $@"\s*[:=]?\s*(?<amount>{PriceAmount})(?:\s*(?<unit>{PriceUnit}))?(?![\p{{L}}\d]|[.,]\d)" +
+            @"(?!\s*(?:km|m|met|kilomet|khach|nguoi|dem|gio|tieng|phong|ngay|sao|guests?|nights?)\b)");
+        return price.Success ? ToVnd(price.Groups["amount"].Value, price.Groups["unit"].Value) : null;
+    }
+
+    private static decimal? ToVnd(string amount, string unit)
+    {
+        var multiplier = unit switch { "k" or "nghin" or "ngan" => 1000m, "trieu" or "tr" => 1000000m, _ => 1m };
+        amount = multiplier > 1 ? amount.Replace(',', '.') : amount.Replace(".", "").Replace(",", "");
         if (!decimal.TryParse(amount, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out var value) ||
             value <= 0 || value > decimal.MaxValue / 1000000m)
         {
             return null;
         }
 
-        return value * (unit switch { "k" => 1000m, "trieu" or "tr" => 1000000m, _ => 1m });
+        return value * multiplier;
     }
 
     /// <summary>

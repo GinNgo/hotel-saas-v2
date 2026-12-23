@@ -10,11 +10,13 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { Subscription } from 'rxjs';
 import { ReportService } from '../../core/services/report.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
   AiRevenueSummaryDto,
+  AiRevenueMetricsDto,
   RevenueSummaryDto,
   PmsKpiDto,
   GroupAnalyticsDto,
@@ -254,11 +256,12 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
         <!-- AI Period Comparison Narrative Card -->
         <section
           aria-label="Tóm tắt phân tích báo cáo (AI)"
-          class="rounded-2xl border border-indigo-200/80 dark:border-indigo-500/30 bg-gradient-to-br from-indigo-50/60 via-white to-emerald-50/40 dark:from-slate-900 dark:via-slate-900 dark:to-slate-900 p-5 sm:p-6 shadow-xs space-y-4"
+          [attr.aria-busy]="isLoadingAiSummary() || prioritizing()"
+          class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-6 shadow-xs space-y-4"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
-              <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
+              <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center shrink-0">
                 <i class="pi pi-sparkles text-sm" aria-hidden="true"></i>
               </div>
               <div>
@@ -266,14 +269,14 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
                   Tóm tắt phân tích báo cáo (AI)
                 </h2>
                 <p class="text-xs text-slate-600 dark:text-slate-400">
-                  So sánh hiệu suất doanh thu, công suất và RevPAR so với kỳ trước liền kề
+                  So sánh với kỳ liền trước có cùng số ngày. Doanh thu được phân bổ theo đêm lưu trú.
                 </p>
               </div>
             </div>
 
             @if (aiSummary(); as aiMeta) {
-              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/90 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300">
-                {{ aiMeta.isFallback ? 'Phân tích tự động theo kỳ' : aiMeta.modelUsed }}
+              <span class="text-xs font-semibold text-[var(--text-secondary)]">
+                {{ aiMeta.isFallback ? 'Phân tích theo quy tắc' : 'Ưu tiên bởi ' + aiMeta.modelUsed }}
               </span>
             }
           </div>
@@ -299,47 +302,21 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               {{ ai.summary }}
             </p>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-              <div class="rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 p-3">
-                <div class="text-slate-500 dark:text-slate-400">Doanh thu kỳ trước</div>
-                <div class="mt-1 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {{ ai.comparison.previousPeriod.revenue | vndCurrency }}
+            <dl class="grid gap-px grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--border-subtle)]">
+              @for (item of indicators; track item.key) {
+                @let delta = ai.comparison.percentageChange[item.key];
+                <div class="min-w-0 bg-[var(--surface-card)] p-3.5 text-[var(--text-secondary)] text-xs tabular-nums">
+                  <dt class="font-semibold">{{ item.label }}</dt>
+                  <dd class="mt-1 text-base font-bold text-[var(--text-primary)]">
+                    {{ formatMetric(item.key, ai.metrics[item.key]) }}
+                  </dd>
+                  <dd class="mt-1">Kỳ trước {{ formatMetric(item.key, ai.comparison.previousPeriod[item.key]) }}</dd>
+                  <dd class="mt-1 font-semibold" [class]="getDeltaClass(item.key === 'cancellationRate' && delta !== null ? -delta : delta)">
+                    {{ formatDeltaPercent(delta) }}
+                  </dd>
                 </div>
-                <div class="mt-0.5 font-semibold tabular-nums" [class]="getDeltaClass(ai.comparison.percentageChange.revenue)">
-                  {{ formatDeltaPercent(ai.comparison.percentageChange.revenue) }}
-                </div>
-              </div>
-
-              <div class="rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 p-3">
-                <div class="text-slate-500 dark:text-slate-400">Công suất kỳ trước</div>
-                <div class="mt-1 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {{ ai.comparison.previousPeriod.occupancy }}%
-                </div>
-                <div class="mt-0.5 font-semibold tabular-nums" [class]="getDeltaClass(ai.comparison.percentageChange.occupancy)">
-                  {{ formatDeltaPercent(ai.comparison.percentageChange.occupancy) }}
-                </div>
-              </div>
-
-              <div class="rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 p-3">
-                <div class="text-slate-500 dark:text-slate-400">RevPAR kỳ trước</div>
-                <div class="mt-1 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {{ ai.comparison.previousPeriod.revPar | vndCurrency }}
-                </div>
-                <div class="mt-0.5 font-semibold tabular-nums" [class]="getDeltaClass(ai.comparison.percentageChange.revPar)">
-                  {{ formatDeltaPercent(ai.comparison.percentageChange.revPar) }}
-                </div>
-              </div>
-
-              <div class="rounded-xl bg-white/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700 p-3">
-                <div class="text-slate-500 dark:text-slate-400">Lượt đặt kỳ trước</div>
-                <div class="mt-1 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                  {{ ai.comparison.previousPeriod.bookings }} lượt
-                </div>
-                <div class="mt-0.5 font-semibold tabular-nums" [class]="getDeltaClass(ai.comparison.percentageChange.bookings)">
-                  {{ formatDeltaPercent(ai.comparison.percentageChange.bookings) }}
-                </div>
-              </div>
-            </div>
+              }
+            </dl>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
               <div class="rounded-xl bg-white/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 p-4">
@@ -352,11 +329,19 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
               </div>
               <div class="rounded-xl bg-white/80 dark:bg-slate-800/60 border border-slate-200/70 dark:border-slate-700 p-4">
                 <h3 class="font-bold text-slate-800 dark:text-slate-100 mb-2">Khuyến nghị điều hành</h3>
-                <ul class="space-y-1.5 text-slate-700 dark:text-slate-300 list-disc pl-4">
-                  @for (rec of ai.recommendations; track rec) {
-                    <li>{{ rec }}</li>
+                <ol class="space-y-1.5 text-slate-700 dark:text-slate-300 list-decimal pl-4">
+                  @for (rec of ai.recommendations; track rec; let first = $first) {
+                    <li [class.font-semibold]="first && !ai.isFallback">{{ rec }}</li>
                   }
-                </ul>
+                </ol>
+                @if (ai.isFallback && ai.recommendations.length > 1) {
+                  <button type="button" [disabled]="prioritizing()" (click)="loadAiSummary(true)"
+                    class="mt-3 min-h-11 px-3 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-semibold cursor-pointer disabled:opacity-60">
+                    {{ prioritizing() ? 'Đang chọn ưu tiên…' : 'Nhờ AI chọn việc ưu tiên' }}
+                  </button>
+                  <p class="mt-2 text-[var(--text-secondary)]">Gemini chỉ nhận xu hướng và mã gợi ý. Số liệu chi tiết được giữ trên hệ thống.</p>
+                }
+                <p role="status" class="mt-2 text-[var(--text-secondary)]">{{ priorityStatus() }}</p>
               </div>
             </div>
           }
@@ -805,6 +790,19 @@ export class ReportsPage implements OnInit {
   aiSummary = signal<AiRevenueSummaryDto | null>(null);
   isLoadingAiSummary = signal(false);
   aiSummaryError = signal<string | null>(null);
+  readonly prioritizing = signal(false);
+  readonly priorityStatus = signal('');
+  private summaryRequest?: Subscription;
+  private readonly dataRequests = new Set<Subscription>();
+  readonly indicators = [
+    { key: 'revenue', label: 'Doanh thu lưu trú' },
+    { key: 'occupancy', label: 'Công suất phòng' },
+    { key: 'bookings', label: 'Lượt đặt phòng' },
+    { key: 'adr', label: 'Giá bình quân (ADR)' },
+    { key: 'revPar', label: 'Doanh thu mỗi phòng (RevPAR)' },
+    { key: 'cancellationRate', label: 'Tỷ lệ hủy' }
+  ] as const;
+  private readonly numberFormat = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 1 });
   selectedDays = signal(30);
   roomTypes = signal<Array<{ id: string; name: string }>>([]);
   selectedRoomTypeId = signal('');
@@ -976,6 +974,9 @@ export class ReportsPage implements OnInit {
     'Không thể tải dữ liệu báo cáo. Vui lòng kiểm tra kết nối hoặc quyền truy cập rồi thử lại.';
 
   loadData(): void {
+    this.summaryRequest?.unsubscribe();
+    for (const subscription of this.dataRequests) subscription.unsubscribe();
+    this.dataRequests.clear();
     if (this.activeTab() === 'invoices') {
       this.isLoading.set(false);
       this.loadError.set(null);
@@ -987,7 +988,7 @@ export class ReportsPage implements OnInit {
     this.loadAiSummary();
 
     if (this.activeTab() === 'group' && this.authService.isTenantWide) {
-      this.reportService
+      this.dataRequests.add(this.reportService
         .getGroupAnalytics(this.fromDate, this.toDate)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -1000,13 +1001,13 @@ export class ReportsPage implements OnInit {
             this.loadError.set(ReportsPage.LOAD_ERROR_MESSAGE);
             this.isLoading.set(false);
           }
-        });
+        }));
     } else {
       if (this.activeTab() === 'group') {
         this.activeTab.set('branch');
       }
       const propertyId = this.authService.activePropertyId() || undefined;
-      this.reportService
+      this.dataRequests.add(this.reportService
         .getPmsKpi(this.fromDate, this.toDate, propertyId, this.selectedRoomTypeId())
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -1019,9 +1020,9 @@ export class ReportsPage implements OnInit {
             this.loadError.set(ReportsPage.LOAD_ERROR_MESSAGE);
             this.isLoading.set(false);
           }
-        });
+        }));
 
-      this.reportService
+      this.dataRequests.add(this.reportService
         .getRevenueSummary(this.fromDate, this.toDate, propertyId, this.selectedRoomTypeId())
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
@@ -1033,28 +1034,43 @@ export class ReportsPage implements OnInit {
             this.loadError.set(ReportsPage.LOAD_ERROR_MESSAGE);
             this.isLoading.set(false);
           }
-        });
+        }));
     }
   }
 
   /** Loads the AI period-comparison narrative and KPI deltas independently of raw chart queries. */
-  loadAiSummary(): void {
+  loadAiSummary(prioritize = false): void {
+    this.summaryRequest?.unsubscribe();
     const isGroupTab = this.activeTab() === 'group' && this.authService.isTenantWide;
     const propertyId = isGroupTab ? undefined : (this.authService.activePropertyId() || undefined);
     const roomTypeId = isGroupTab ? undefined : (this.selectedRoomTypeId() || undefined);
 
-    this.isLoadingAiSummary.set(true);
+    this.prioritizing.set(prioritize);
+    this.priorityStatus.set('');
+    if (!prioritize) this.aiSummary.set(null);
+    this.isLoadingAiSummary.set(!prioritize);
     this.aiSummaryError.set(null);
 
-    this.reportService
-      .getAiRevenueSummary(this.fromDate, this.toDate, propertyId, roomTypeId)
+    this.summaryRequest = this.reportService
+      .getAiRevenueSummary(this.fromDate, this.toDate, propertyId, roomTypeId, prioritize)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: summary => {
           this.aiSummary.set(summary);
+          this.prioritizing.set(false);
+          if (prioritize) {
+            this.priorityStatus.set(summary.isFallback
+              ? 'AI chưa chọn được ưu tiên. Đang dùng gợi ý theo quy tắc.'
+              : 'Việc AI đề xuất ưu tiên nằm đầu danh sách.');
+          }
           this.isLoadingAiSummary.set(false);
         },
         error: () => {
+          this.prioritizing.set(false);
+          if (prioritize && this.aiSummary()) {
+            this.priorityStatus.set('Không thể chọn ưu tiên lúc này. Danh sách hiện tại vẫn được giữ nguyên.');
+            return;
+          }
           this.aiSummary.set(null);
           this.aiSummaryError.set('Không thể tải phân tích so sánh kỳ trước.');
           this.isLoadingAiSummary.set(false);
@@ -1062,13 +1078,18 @@ export class ReportsPage implements OnInit {
       });
   }
 
+  formatMetric(key: keyof AiRevenueMetricsDto, value: number): string {
+    const unit = key === 'bookings' ? ' lượt' : key === 'occupancy' || key === 'cancellationRate' ? '%' : ' ₫';
+    return this.numberFormat.format(value) + unit;
+  }
+
   /** Formats relative percentage change against the prior period. */
   formatDeltaPercent(value: number | null): string {
     if (value === null || Number.isNaN(value)) {
-      return 'Kỳ trước: 0';
+      return 'Chưa có mức so sánh';
     }
     const sign = value > 0 ? '+' : '';
-    return `${sign}${value}% so với kỳ trước`;
+    return `${sign}${this.numberFormat.format(value)}% so với kỳ trước`;
   }
 
   /** Maps positive or negative period delta to semantic trend colors. */

@@ -76,6 +76,32 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.DoesNotContain(sanitized, turn => turn.Role == "system");
     }
 
+    [Theory]
+    [InlineData("dưới 700 nghìn", null, 700000)]
+    [InlineData("tối đa 250 ngàn đồng", null, 250000)]
+    [InlineData("giá khoảng 7 đến 8 triệu một đêm", 7000000, 8000000)]
+    [InlineData("từ 650k – 1,2 triệu", 650000, 1200000)]
+    [InlineData("dưới 1,5 km cho tối đa 3 khách", null, null)]
+    [InlineData("dưới 2 km, ngân sách 450.000đ", null, 450000)]
+    public void BudgetSeparatesVietnamesePriceUnitsFromOtherBounds(string message, int? minimum, int? maximum)
+    {
+        var criteria = AiHelper.ExtractConversationCriteria(null, message);
+        Assert.Equal((decimal?)minimum, criteria.MinPrice);
+        Assert.Equal((decimal?)maximum, criteria.MaxPrice);
+    }
+
+    [Fact]
+    public void ShortAnswersRetainTheDestinationAndBudget()
+    {
+        var history = new[] { SearchTurn("user", "Tìm phòng ở Cần Thơ dưới 800 nghìn"), SearchTurn("user", "2 khách") };
+        var filters = AiHelper.ExtractConversationCriteria(new LocationLookupService(), "Tối nay 1 đêm", history);
+        Assert.Equal("92", filters.ProvinceCode);
+        Assert.Equal(2, filters.MinGuests);
+        Assert.Equal(800_000m, filters.MaxPrice);
+        Assert.Equal(AiHelper.GetVietnamToday(), filters.CheckIn);
+        Assert.Equal(filters.CheckIn?.AddDays(1), filters.CheckOut);
+    }
+
     /// <summary>Checks that a follow-up replaces a prior landmark, party size, budget and stay dates.</summary>
     [Fact]
     public void LatestTurnOverridesAllOlderExplicitSearchCriteria()

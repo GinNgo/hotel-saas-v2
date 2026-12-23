@@ -108,6 +108,21 @@ public sealed class ReportsController : ControllerBase
         }
     }
 
+    /// <summary>Prioritizes eligible actions for the same authorized scope as the revenue report.</summary>
+    [HttpPost("ai-summary/prioritize")]
+    [RequirePermission("REPORTS", 1)]
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("ai-chat")]
+    [ProducesResponseType(typeof(AiRevenueSummaryDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> PrioritizeRevenueActions(
+        [FromQuery] DateOnly? fromDate, [FromQuery] DateOnly? toDate,
+        [FromQuery] Guid? propertyId, [FromQuery] Guid? roomTypeId, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(
+            new GetAiRevenueSummaryQuery(fromDate, toDate, propertyId, roomTypeId, Prioritize: true),
+            cancellationToken);
+        return Ok(result);
+    }
+
     /// <summary>
     /// Computes international PMS performance indicators: Occupancy Rate, ADR, RevPAR, and operational ratios.
     /// </summary>

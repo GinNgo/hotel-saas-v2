@@ -187,9 +187,16 @@ internal sealed class ConciergeTestDbContext : IApplicationDbContext
     /// <param name="expression">The composed rate filter.</param>
     /// <param name="provider">The provider for scalar rate selection.</param>
     private sealed class RateQuery<T>(Expression expression, IQueryProvider provider)
-        : EnumerableQuery<T>(expression), IQueryable<T>
+        : EnumerableQuery<T>(expression), IQueryable<T>, IAsyncEnumerable<T>
     {
         /// <inheritdoc />
         IQueryProvider IQueryable.Provider => provider;
+
+        /// <inheritdoc />
+        public IAsyncEnumerator<T> GetAsyncEnumerator(CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return new GetPublicPropertiesSyntheticTests.TestAsyncEnumerator<T>(((IEnumerable<T>)this).GetEnumerator());
+        }
     }
 }
