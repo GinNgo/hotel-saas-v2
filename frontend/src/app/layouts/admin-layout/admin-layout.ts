@@ -1,8 +1,10 @@
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   HostListener,
+  Injector,
   ViewChild,
   computed,
   effect,
@@ -50,6 +52,14 @@ import { UserMembershipDto } from '../../core/models/auth.model';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    .platform-link[aria-current="page"] {
+      color: color-mix(in srgb, var(--brand-accent) 58%, var(--text-primary));
+      background-color: color-mix(in srgb, var(--brand-accent) 12%, var(--surface-card));
+    }
+    .platform-link:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: -2px;
+    }
     .skip-link {
       position: absolute;
       top: 0;
@@ -71,7 +81,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
   template: `
     <div
       [attr.data-shell]="isSuperAdmin() ? 'governance' : 'pms-ops'"
-      class="flex h-screen w-full overflow-hidden bg-[var(--surface-canvas)] text-[var(--text-primary)]"
+      class="flex h-dvh w-full overflow-hidden bg-[var(--surface-canvas)] text-[var(--text-primary)]"
     >
       <a href="#admin-main-content" class="skip-link">{{ 'nav.skipToContent' | t }}</a>
 
@@ -88,35 +98,35 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         id="admin-sidebar-nav"
         [attr.role]="isMobileSidebarOpen() ? 'dialog' : null"
         [attr.aria-modal]="isMobileSidebarOpen() ? 'true' : null"
-        [attr.aria-label]="isMobileSidebarOpen() ? 'Thanh điều hướng quản trị' : null"
+        [attr.aria-label]="isMobileSidebarOpen() ? ('nav.adminMenuLabel' | t) : null"
         [cdkTrapFocus]="isMobileSidebarOpen()"
         [cdkTrapFocusAutoCapture]="isMobileSidebarOpen()"
-        (keydown.escape)="closeMobileSidebar()"
-        class="fixed lg:static inset-y-0 left-0 z-[45] lg:z-auto flex flex-col w-64 bg-[var(--surface-card)] border-r border-[var(--border-subtle)] transition-transform duration-200 ease-out shadow-xs"
+        class="fixed lg:static inset-y-0 left-0 z-[45] lg:z-auto flex flex-col w-64 max-w-full shrink-0 bg-[var(--surface-card)] border-r border-[var(--border-subtle)] transition-transform duration-200 ease-out motion-reduce:transition-none shadow-xs"
+        [class.invisible]="!isMobileSidebarOpen()"
+        [class.lg:visible]="true"
         [class.translate-x-0]="isMobileSidebarOpen()"
         [class.-translate-x-full]="!isMobileSidebarOpen()"
         [class.lg:translate-x-0]="true"
       >
         <!-- Logo Header -->
-        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
+        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 shrink-0 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
           <app-brand-logo
             size="md"
             [showWordmark]="false"
             [showTagline]="false"
-            [linkTarget]="isSuperAdmin() ? '/platform/tenants' : '/dashboard'"
+            linkTarget="/dashboard"
+            (click)="onNavItemClick()"
           />
           <div class="min-w-0">
-            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">{{ 'nav.brandTitle' | t }}</span>
-            <span
-              class="block text-xs font-medium"
-              [class]="isSuperAdmin() ? 'text-indigo-600 dark:text-indigo-400' : 'text-emerald-700 dark:text-emerald-400'"
-            >
-              {{ (isSuperAdmin() ? 'nav.platformGovernance' : 'nav.licenseSubtitle') | t }}
-            </span>
+            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">{{ (isSuperAdmin() ? 'nav.platformBrand' : 'nav.brandTitle') | t }}</span>
+            @if (!isSuperAdmin()) {
+              <span class="block text-xs font-medium text-emerald-700 dark:text-emerald-400">{{ 'nav.licenseSubtitle' | t }}</span>
+            }
           </div>
           <button
             type="button"
             (click)="closeMobileSidebar()"
+            cdkFocusInitial
             [attr.aria-label]="'nav.closeMenu' | t"
             class="lg:hidden ml-auto inline-flex items-center justify-center min-h-11 min-w-11 rounded-xl text-[var(--text-muted)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
@@ -124,8 +134,13 @@ import { UserMembershipDto } from '../../core/models/auth.model';
           </button>
         </div>
 
+        @if (isSuperAdmin() && isMobileSidebarOpen()) {
+          <button type="button" class="skip-link lg:hidden" data-testid="sidebar-skip-operations"
+            (click)="focusOperations()">{{ 'nav.skipToOperations' | t }}</button>
+        }
+
         <!-- Navigation Menu -->
-        <nav [attr.aria-label]="'nav.adminMenuLabel' | t" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto">
+        <nav [attr.aria-label]="'nav.adminMenuLabel' | t" class="flex-1 px-3 py-4 space-y-4 overflow-y-auto overscroll-contain">
           @if (!isSuperAdmin()) {
             <!-- Nhóm 1: Vận hành hằng ngày (Tenant PMS) -->
             <div class="space-y-1">
@@ -367,159 +382,88 @@ import { UserMembershipDto } from '../../core/models/auth.model';
           }
 
           @if (isSuperAdmin()) {
-            <!-- Platform Administrator Management Group -->
-            <div class="space-y-1">
-              <div class="px-3 pb-2 text-xs font-bold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider flex items-center justify-between">
-                <span>{{ 'nav.groupPlatformAdmin' | t }}</span>
-                <i class="pi pi-shield text-xs text-indigo-400" aria-hidden="true"></i>
+            @for (group of platformGroups; track group.label; let last = $last) {
+              <div role="group" [attr.aria-label]="group.label | t"
+                [attr.id]="group.label === 'nav.groupOperations' ? 'sidebar-operations' : null">
+                <div class="px-3 pb-1.5 text-xs font-semibold text-[var(--text-muted)]" aria-hidden="true">
+                  {{ group.label | t }}
+                </div>
+                @for (link of group.links; track link.path) {
+                  <a
+                    [routerLink]="link.path"
+                    routerLinkActive="font-semibold"
+                    ariaCurrentWhenActive="page"
+                    [attr.data-testid]="link.path === '/platform-monitoring' ? 'sidebar-platform-monitoring-link' : null"
+                    (click)="onNavItemClick()"
+                    class="platform-link flex items-center gap-3 px-3 min-h-11 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                  >
+                    <i class="pi w-4 shrink-0 text-center text-base" [ngClass]="link.icon" aria-hidden="true"></i>
+                    <span>{{ link.label | t }}</span>
+                  </a>
+                }
+                @if (last) {
+                  <a
+                    href="/grafana/"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    (click)="onNavItemClick()"
+                    data-testid="sidebar-grafana-shortcut"
+                    class="platform-link flex items-center gap-3 px-3 min-h-11 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                    [title]="'nav.grafanaTooltip' | t"
+                  >
+                    <i class="pi pi-chart-bar w-4 shrink-0 text-center text-base" aria-hidden="true"></i>
+                    <span>{{ 'nav.grafanaShortcut' | t }}</span>
+                    <span class="sr-only"> ({{ 'nav.newTab' | t }})</span>
+                    <i class="pi pi-external-link ml-auto text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+                  </a>
+                }
               </div>
-
+            }
+            <div class="pt-2 border-t border-[var(--border-subtle)]">
               <a
-                routerLink="/dashboard"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                [routerLinkActiveOptions]="{ exact: true }"
+                routerLink="/booking"
                 (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                class="platform-link flex items-center gap-3 px-3 min-h-11 py-2 rounded-lg text-sm text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] transition-colors"
               >
-                <i class="pi pi-chart-line text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.platformDashboard' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">SaaS</span>
+                <i class="pi pi-globe w-4 shrink-0 text-center text-base" aria-hidden="true"></i>
+                <span>{{ 'nav.bookingSite' | t }}</span>
               </a>
-
+            </div>
+          } @else {
+            <!-- Quick Navigation to Public Guest Portal -->
+            <div class="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
+              <div class="px-3 pb-1 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
+                {{ 'nav.groupPublicPortal' | t }}
+              </div>
               <a
-                routerLink="/platform-tenants"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
+                routerLink="/booking"
                 (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                class="flex items-center justify-between px-3.5 min-h-11 py-2 rounded-lg text-xs text-[var(--text-secondary)] hover:text-emerald-700 hover:bg-emerald-50/70 dark:hover:bg-emerald-500/10 transition-all"
               >
-                <i class="pi pi-building text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.platformTenants' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Tenant</span>
-              </a>
-
-              <a
-                routerLink="/platform-users"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-users text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.platformUsers' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">IAM</span>
-              </a>
-
-              <a
-                routerLink="/plans"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-sliders-v text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.adminPlans' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Admin</span>
-              </a>
-
-              <a
-                routerLink="/contracts"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-file-edit text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.adminContracts' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">Admin</span>
-              </a>
-
-              <a
-                routerLink="/admin-banners"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-megaphone text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.adminBanners' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-indigo-100 text-indigo-800">CMS</span>
-              </a>
-
-              <a
-                routerLink="/audit-logs"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-history text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.platformAuditLogs' | t }}</span>
-              </a>
-              <a
-                routerLink="/ops-readiness"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-server text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.opsReadiness' | t }}</span>
-                <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">SRE</span>
-              </a>
-
-              <a
-                routerLink="/platform-monitoring"
-                routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
-                (click)="onNavItemClick()"
-                data-testid="sidebar-platform-monitoring-link"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-              >
-                <i class="pi pi-sitemap text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ 'nav.platformMonitoring' | t }}</span>
-              </a>
-
-              <a
-                href="/grafana/"
-                target="_blank"
-                rel="noopener noreferrer"
-                (click)="onNavItemClick()"
-                data-testid="sidebar-grafana-shortcut"
-                class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
-                [title]="'nav.grafanaTooltip' | t"
-              >
-                <i class="pi pi-chart-bar text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span class="truncate">{{ 'nav.grafanaShortcut' | t }}</span>
-                <i class="pi pi-external-link ml-auto text-xs text-[var(--text-muted)] shrink-0" aria-hidden="true"></i>
+                <div class="flex items-center gap-2.5 truncate">
+                  <i class="pi pi-globe text-sm text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
+                  <span class="truncate font-medium">{{ 'nav.guestBookingPortal' | t }}</span>
+                </div>
+                <i class="pi pi-external-link text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
               </a>
             </div>
           }
-
-          <!-- Quick Navigation to Public Guest Portal -->
-          <div class="space-y-1 pt-2 border-t border-[var(--border-subtle)]">
-            <div class="px-3 pb-1 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">
-              {{ 'nav.groupPublicPortal' | t }}
-            </div>
-            <a
-              routerLink="/booking"
-              (click)="onNavItemClick()"
-              class="flex items-center justify-between px-3.5 min-h-11 py-2 rounded-lg text-xs text-[var(--text-secondary)] hover:text-emerald-700 hover:bg-emerald-50/70 dark:hover:bg-emerald-500/10 transition-all"
-            >
-              <div class="flex items-center gap-2.5 truncate">
-                <i class="pi pi-globe text-sm text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                <span class="truncate font-medium">{{ 'nav.guestBookingPortal' | t }}</span>
-              </div>
-              <i class="pi pi-external-link text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-            </a>
-          </div>
         </nav>
 
-        <!-- Sidebar Footer -->
-        <div class="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50">
-          <div class="text-xs text-[var(--text-muted)] font-medium flex items-center justify-between">
-            <span>{{ 'nav.versionLabel' | t: { version: 'v2.0' } }}</span>
-            <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
-              <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span> {{ 'nav.systemOnline' | t }}
-            </span>
+        @if (!isSuperAdmin()) {
+          <div class="p-4 border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)]/50">
+            <div class="text-xs text-[var(--text-muted)] font-medium flex items-center justify-between">
+              <span>{{ 'nav.versionLabel' | t: { version: 'v2.0' } }}</span>
+              <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
+                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none"></span> {{ 'nav.systemOnline' | t }}
+              </span>
+            </div>
           </div>
-        </div>
+        }
       </aside>
 
       <!-- Main Content Area -->
-      <div class="flex flex-col flex-1 min-w-0 overflow-hidden">
+      <div class="flex flex-col flex-1 min-w-0 overflow-hidden" [attr.inert]="isMobileSidebarOpen() ? '' : null">
         <!-- Topbar Header -->
         <header class="flex items-center justify-between gap-1.5 sm:gap-3 h-16 px-2 sm:px-4 lg:px-6 bg-[var(--surface-card)] border-b border-[var(--border-subtle)] z-30 shadow-2xs">
           <!-- Left: Toggle & Active Branch Context -->
@@ -537,13 +481,10 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             </button>
 
             @if (isSuperAdmin()) {
-              <div class="flex items-center gap-2 min-h-11 px-2.5 sm:px-3 py-1.5 rounded-xl border border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/80 dark:bg-indigo-500/15 text-indigo-900 dark:text-indigo-200 min-w-0 overflow-hidden">
-                <div class="flex items-center justify-center px-2 h-6 rounded-lg bg-indigo-600 text-white text-xs font-bold shrink-0">
-                  {{ 'header.platformBadge' | t }}
-                </div>
-                <div class="hidden sm:block text-xs font-semibold truncate">
-                  {{ 'header.platformTitle' | t }}
-                </div>
+              <div class="flex items-center gap-2 min-w-0 text-sm font-semibold text-indigo-800 dark:text-indigo-200">
+                <i class="pi pi-shield hidden sm:inline" aria-hidden="true"></i>
+                <span class="sm:hidden">{{ 'header.platformBadge' | t }}</span>
+                <span class="hidden sm:inline">{{ 'nav.platformGovernance' | t }}</span>
               </div>
             } @else {
               <!-- Context Switcher Pill (Bấm để chọn/đổi chi nhánh hoặc quản lý chuỗi) -->
@@ -663,8 +604,38 @@ export class AdminLayoutComponent {
   readonly notificationService = inject(NotificationService);
   readonly themeService = inject(ThemeService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
 
   @ViewChild('mobileMenuToggle') private mobileMenuToggle?: ElementRef<HTMLButtonElement>;
+
+  /** Platform routes are available only inside the SuperAdmin navigation block. */
+  protected readonly platformGroups = [
+    {
+      label: 'nav.groupPlatformAdmin',
+      links: [
+        { path: '/dashboard', label: 'nav.platformDashboard', icon: 'pi-chart-line' },
+        { path: '/platform-tenants', label: 'nav.platformTenants', icon: 'pi-building' },
+        { path: '/platform-users', label: 'nav.platformUsers', icon: 'pi-users' },
+        { path: '/admin-banners', label: 'nav.adminBanners', icon: 'pi-megaphone' },
+      ],
+    },
+    {
+      label: 'nav.groupServices',
+      links: [
+        { path: '/plans', label: 'nav.adminPlans', icon: 'pi-sliders-v' },
+        { path: '/contracts', label: 'nav.adminContracts', icon: 'pi-file-edit' },
+      ],
+    },
+    {
+      label: 'nav.groupOperations',
+      links: [
+        { path: '/audit-logs', label: 'nav.platformAuditLogs', icon: 'pi-history' },
+        { path: '/ops-readiness', label: 'nav.opsReadiness', icon: 'pi-server' },
+        { path: '/platform-monitoring', label: 'nav.platformMonitoring', icon: 'pi-sitemap' },
+      ],
+    },
+  ] as const;
 
   readonly currentUser = toSignal(this.authService.currentUser$, {
     initialValue: this.authService.currentUser
@@ -770,6 +741,18 @@ export class AdminLayoutComponent {
     });
   }
 
+  protected focusOperations(): void {
+    this.host.nativeElement.querySelector<HTMLAnchorElement>('#sidebar-operations a')?.focus();
+  }
+
+  /** Release the mobile focus trap as soon as the persistent navigation takes over. */
+  @HostListener('window:resize')
+  onViewportResize(): void {
+    if (this.isMobileSidebarOpen() && this.mobileMenuToggle?.nativeElement.offsetParent === null) {
+      this.closeMobileSidebar(false);
+    }
+  }
+
   @HostListener('document:keydown.escape', ['$event'])
   onDocumentEscape(event: Event): void {
     if (this.isMobileSidebarOpen()) {
@@ -808,18 +791,24 @@ export class AdminLayoutComponent {
 
   toggleMobileSidebar(): void {
     this.isMobileSidebarOpen.update(v => !v);
+    if (this.isMobileSidebarOpen() && this.isSuperAdmin()) {
+      afterNextRender(() => {
+        this.host.nativeElement.querySelector('#admin-sidebar-nav [aria-current="page"]')
+          ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+      }, { injector: this.injector });
+    }
   }
 
   closeMobileSidebar(restoreFocus = true): void {
     if (!this.isMobileSidebarOpen()) return;
     this.isMobileSidebarOpen.set(false);
     if (restoreFocus) {
-      queueMicrotask(() => this.mobileMenuToggle?.nativeElement.focus());
+      afterNextRender(() => this.mobileMenuToggle?.nativeElement.focus(), { injector: this.injector });
     }
   }
 
   onNavItemClick(): void {
-    this.isMobileSidebarOpen.set(false);
+    this.closeMobileSidebar();
   }
 
   openBranchSwitcher(): void {

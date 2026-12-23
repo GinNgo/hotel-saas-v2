@@ -99,7 +99,7 @@ export const CORE_VI = {
   'nav.adminMenuLabel': 'Menu quản trị',
   'nav.brandTitle': 'Hotel SaaS',
   'nav.licenseSubtitle': 'Bản quyền 2026',
-  'nav.platformGovernance': 'Quản trị Nền tảng',
+  'nav.platformGovernance': 'Quản trị nền tảng',
   'nav.groupDailyOps': 'Vận hành hằng ngày',
   'nav.dashboard': 'Tổng quan',
   'nav.reservations': 'Đặt phòng',
@@ -122,26 +122,33 @@ export const CORE_VI = {
   'nav.subscriptions': 'Gói cước SaaS',
   'nav.supportGrants': 'Ủy quyền hỗ trợ',
   'nav.auditLogs': 'Nhật ký hoạt động',
-  'nav.groupPlatformAdmin': 'Quản trị Nền tảng',
-  'nav.platformDashboard': 'Tổng quan Nền tảng',
-  'nav.platformTenants': 'Đối tác & Chi nhánh',
-  'nav.platformUsers': 'Người dùng & Admin',
-  'nav.adminPlans': 'Cấu hình gói Tenant',
-  'nav.adminContracts': 'Hợp đồng Đối tác',
-  'nav.adminBanners': 'Banner Nền tảng',
-  'nav.platformAuditLogs': 'Nhật ký hoạt động nền tảng',
-  'nav.opsReadiness': 'Kiểm định & Giám sát',
-  'nav.platformMonitoring': 'Giám sát 4 tầng',
-  'nav.grafanaShortcut': 'Grafana Giám sát & Log',
-  'nav.grafanaTooltip': 'Mở Grafana Giám sát & Tra cứu Log hệ thống',
+  'nav.groupPlatformAdmin': 'Quản lý chung',
+  'nav.groupServices': 'Dịch vụ',
+  'nav.skipToOperations': 'Đến nhóm Vận hành',
+  'nav.breadcrumb': 'Điều hướng phân cấp',
+  'nav.back': 'Quay lại trang trước',
+  'nav.groupOperations': 'Vận hành',
+  'nav.platformBrand': 'LuxeStay Cloud',
+  'nav.bookingSite': 'Trang đặt phòng',
+  'nav.newTab': 'Mở trong thẻ mới',
+  'nav.platformDashboard': 'Tổng quan',
+  'nav.platformTenants': 'Đối tác và chi nhánh',
+  'nav.platformUsers': 'Người dùng',
+  'nav.adminPlans': 'Gói dịch vụ',
+  'nav.adminContracts': 'Hợp đồng đối tác',
+  'nav.adminBanners': 'Banner',
+  'nav.platformAuditLogs': 'Nhật ký hoạt động',
+  'nav.opsReadiness': 'Giám sát vận hành',
+  'nav.platformMonitoring': 'Truy vết 4 tầng',
+  'nav.grafanaShortcut': 'Grafana',
+  'nav.grafanaTooltip': 'Mở biểu đồ và nhật ký Grafana trong thẻ mới',
   'nav.groupPublicPortal': 'Cổng Đặt phòng Công khai',
   'nav.guestBookingPortal': 'Trang Đặt phòng Khách',
   'nav.versionLabel': 'Phiên bản {version}',
   'nav.systemOnline': 'Online',
 
   // Header & topbar controls
-  'header.platformBadge': 'PLATFORM',
-  'header.platformTitle': 'Quản trị Nền tảng SaaS (SuperAdmin)',
+  'header.platformBadge': 'Quản trị',
   'header.switchBranchAria': 'Đổi chi nhánh làm việc hoặc chuyển sang HQ',
   'header.switchBranchHint': 'Nhấn để đổi chi nhánh',
   'header.hqMode': 'Chế độ Chuỗi HQ',
@@ -286,7 +293,7 @@ export const CORE_VI = {
   'auth.confirmEmailErrorTitle': 'Không thể xác thực email',
 
   // Platform users (IAM)
-  'platformUsers.title': 'Quản trị Người dùng & Tài khoản Admin',
+  'platformUsers.title': 'Quản lý người dùng',
   'platformUsers.subtitle': 'Theo dõi tài khoản, phân quyền toàn hệ thống và trạng thái khóa bảo mật',
   'platformUsers.searchPlaceholder': 'Tìm theo họ tên, email hoặc số điện thoại...',
   'platformUsers.filterRole': 'Vai trò',
@@ -313,7 +320,7 @@ export const CORE_VI = {
   'platformUsers.customerCount': 'Khách hàng B2C',
 
   // Platform tenants
-  'platformTenants.title': 'Đối tác & Chi nhánh (Tenants)',
+  'platformTenants.title': 'Đối tác và chi nhánh',
   'platformTenants.subtitle': 'Quản lý chuỗi khách sạn, gói dịch vụ và phạm vi chi nhánh trên nền tảng',
   'platformTenants.searchPlaceholder': 'Tìm theo tên đối tác, mã tenant hoặc domain...',
   'platformTenants.filterPlan': 'Gói dịch vụ',
@@ -360,7 +367,7 @@ export const CORE_VI = {
   'auditLogs.retentionNotice': 'Các bản ghi hoạt động được lưu nguyên vẹn để phục vụ kiểm tra bảo mật.',
 
   // Ops readiness & observability
-  'opsReadiness.title': 'Kiểm định & Giám sát vận hành',
+  'opsReadiness.title': 'Giám sát vận hành',
   'opsReadiness.subtitle': 'Theo dõi tình trạng sức khỏe dịch vụ, tích hợp ngoài và mức độ sẵn sàng hệ thống',
   'opsReadiness.overallStatus': 'Trạng thái tổng thể',
   'opsReadiness.healthy': 'Ổn định',
@@ -385,7 +392,7 @@ export const CORE_VI = {
   'opsReadiness.openGrafanaLogs': 'Tra cứu Log Lỗi (Grafana)',
 
   // Admin banners
-  'adminBanners.title': 'Banner thông báo Nền tảng',
+  'adminBanners.title': 'Quản lý banner',
   'adminBanners.subtitle': 'Quản lý thông báo bảo trì, khuyến cáo và tin tức hiển thị toàn hệ thống',
   'adminBanners.createBanner': 'Tạo banner mới',
   'adminBanners.editBanner': 'Chỉnh sửa banner',
@@ -407,7 +414,7 @@ export const CORE_VI = {
   'adminBanners.targetedBanners': 'Nhắm mục tiêu gói',
 
   // Admin contracts
-  'adminContracts.title': 'Hợp đồng Đối tác',
+  'adminContracts.title': 'Hợp đồng đối tác',
   'adminContracts.subtitle': 'Quản lý hợp đồng SaaS, hiệu lực pháp lý và bản in hợp đồng khách sạn',
   'adminContracts.createContract': 'Tạo hợp đồng',
   'adminContracts.contractCode': 'Số hợp đồng',
@@ -428,7 +435,7 @@ export const CORE_VI = {
   'adminContracts.committedRevenue': 'Doanh số cam kết',
 
   // Admin plans
-  'adminPlans.title': 'Cấu hình gói Tenant',
+  'adminPlans.title': 'Quản lý gói dịch vụ',
   'adminPlans.subtitle': 'Thiết lập hạn mức chi nhánh, số phòng, nhân sự và mức phí gói SaaS',
   'adminPlans.createPlan': 'Tạo gói mới',
   'adminPlans.editPlan': 'Chỉnh sửa gói',

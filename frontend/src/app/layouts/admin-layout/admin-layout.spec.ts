@@ -9,6 +9,7 @@ import { JSDOM } from 'jsdom';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
+import { I18nService } from '../../core/i18n';
 import { authGuard } from '../../core/guards/auth.guard';
 import { UserMembershipDto } from '../../core/models/auth.model';
 import { AuthService } from '../../core/services/auth.service';
@@ -344,6 +345,69 @@ describe('Admin sidebar permission boundaries', () => {
 
     expectMenuLinks(fixture, ['/subscriptions', '/support-grants'], ['/rooms', '/staff', '/audit-logs']);
     await expectRoute(fixture, '/support-grants');
+  });
+
+  it('shows the platform destinations without technical tags in either language', async () => {
+    const fixture = renderMenu({ globalRole: 'SuperAdmin', tenantId: undefined }, []);
+    const i18n = TestBed.inject(I18nService);
+    const layout: HTMLElement = fixture.nativeElement;
+    const nav = layout.querySelector<HTMLElement>('#admin-sidebar-nav nav')!;
+    const links = Array.from(nav.querySelectorAll<HTMLAnchorElement>('a[href]'));
+    const labels = () => links.map(link => link.querySelector('span')?.textContent?.trim());
+    expect(links.map(link => link.getAttribute('href'))).toEqual([
+      '/dashboard', '/platform-tenants', '/platform-users', '/admin-banners', '/plans',
+      '/contracts', '/audit-logs', '/ops-readiness', '/platform-monitoring', '/grafana/', '/booking',
+    ]);
+    expect(labels()).toEqual([
+      'Tổng quan', 'Đối tác và chi nhánh', 'Người dùng', 'Banner', 'Gói dịch vụ',
+      'Hợp đồng đối tác', 'Nhật ký hoạt động', 'Giám sát vận hành', 'Truy vết 4 tầng', 'Grafana', 'Trang đặt phòng',
+    ]);
+    expect(nav.textContent).not.toMatch(/\b(?:SaaS|Tenant|IAM|Admin|CMS|SRE)\b/i);
+    expect(nav.querySelectorAll('[role="group"]')).toHaveLength(3);
+    expect(nav.querySelector('a[target="_blank"]')?.getAttribute('rel')).toBe('noopener noreferrer');
+    await expectRoute(fixture, '/plans');
+    await fixture.whenStable();
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
+    expect(nav.querySelector('[aria-current="page"]')?.getAttribute('href')).toBe('/plans');
+    i18n.setLocale('en');
+    fixture.detectChanges();
+    expect(labels()).toEqual([
+      'Overview', 'Partners and branches', 'Users', 'Banners', 'Service plans',
+      'Partner contracts', 'Activity log', 'Operations monitoring', '4-tier tracing', 'Grafana', 'Booking site',
+    ]);
+    expect(nav.textContent).not.toMatch(/\b(?:SaaS|Tenant|IAM|Admin|CMS|SRE)\b/i);
+    i18n.setLocale('vi');
+  });
+
+  it('keeps the mobile menu state and focus in sync on dismissal and navigation', async () => {
+    const fixture = renderMenu({ globalRole: 'SuperAdmin', tenantId: undefined }, []);
+    const layout: HTMLElement = fixture.nativeElement;
+    const open = layout.querySelector<HTMLButtonElement>('[aria-controls="admin-sidebar-nav"]')!;
+    const sidebar = layout.querySelector<HTMLElement>('#admin-sidebar-nav')!;
+    const main = layout.querySelector('main')!;
+    expect(sidebar.querySelector('app-brand-logo a')?.getAttribute('href')).toBe('/dashboard');
+    expect(sidebar.textContent).not.toContain('Online');
+    open.click();
+    await fixture.whenStable();
+    expect(open.getAttribute('aria-expanded')).toBe('true');
+    expect(sidebar.getAttribute('aria-modal')).toBe('true');
+    expect(main.closest('[inert]')).not.toBeNull();
+    const skip = sidebar.querySelector<HTMLButtonElement>('[data-testid="sidebar-skip-operations"]')!;
+    skip.click();
+    expect(document.activeElement).toBe(sidebar.querySelector('a[href="/audit-logs"]'));
+    expect(sidebar.getAttribute('aria-modal')).toBe('true');
+    sidebar.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+    expect(sidebar.hasAttribute('aria-modal')).toBe(false);
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    expect(main.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(open);
+    open.click();
+    await fixture.whenStable();
+    sidebar.querySelector<HTMLAnchorElement>('a[href="/plans"]')!.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(Router).url).toBe('/plans');
+    expect(open.getAttribute('aria-expanded')).toBe('false');
   });
 
   /** @returns A promise verifying SuperAdmin audit and platform access stay independent of tenant bits. */

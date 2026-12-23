@@ -1,5 +1,6 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, Routes } from '@angular/router';
+import { I18nService } from './core/i18n';
 import { authGuard, platformAdminGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
@@ -333,13 +334,13 @@ export const routes: Routes = [
       },
       {
         path: 'ops-readiness',
-        title: 'Kiểm định & Giám sát vận hành — LuxeStay',
+        title: 'Giám sát vận hành — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/ops-readiness/ops-readiness.page').then(m => m.OpsReadinessPage)
       },
       {
         path: 'platform-monitoring',
-        title: 'Trung tâm Giám sát 4 Tầng — LuxeStay',
+        title: () => inject(I18nService).t('nav.platformMonitoring') + ' — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/platform-monitoring/platform-monitoring.page').then(m => m.PlatformMonitoringPage)
       },
@@ -380,7 +381,7 @@ export const routes: Routes = [
       },
       {
         path: 'plans',
-        title: 'Cấu hình gói Tenant — LuxeStay',
+        title: 'Quản lý gói dịch vụ — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/admin-plans/admin-plans.page').then(m => m.AdminPlansPage)
       },
@@ -393,7 +394,7 @@ export const routes: Routes = [
       },
       {
         path: 'platform-tenants',
-        title: 'Quản trị đối tác & Chi nhánh — LuxeStay',
+        title: 'Đối tác và chi nhánh — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/platform-tenants/platform-tenants.page').then(m => m.PlatformTenantsPage)
       },
@@ -404,13 +405,13 @@ export const routes: Routes = [
       },
       {
         path: 'platform-users',
-        title: 'Quản trị người dùng & Admin — LuxeStay',
+        title: 'Quản lý người dùng — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/platform-users/platform-users.page').then(m => m.PlatformUsersPage)
       },
       {
         path: 'admin-banners',
-        title: 'Banner thông báo nền tảng — LuxeStay',
+        title: 'Quản lý banner — LuxeStay',
         canActivate: [platformAdminGuard],
         loadComponent: () => import('./features/admin-banners/admin-banners.page').then(m => m.AdminBannersPage)
       },

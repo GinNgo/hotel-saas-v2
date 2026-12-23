@@ -56,7 +56,7 @@ export * from './notification-bell.model';
         [attr.aria-expanded]="isOpen()"
         aria-haspopup="dialog"
         [attr.aria-controls]="isOpen() ? panelId() : null"
-        class="relative inline-flex items-center justify-center w-10 h-10 rounded-xl border transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 shadow-2xs"
+        class="relative inline-flex items-center justify-center w-11 h-11 rounded-xl border transition-all duration-150 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500/40 shadow-2xs"
         [class.bg-emerald-50]="isOpen()"
         [class.border-emerald-300]="isOpen()"
         [class.text-emerald-700]="isOpen()"

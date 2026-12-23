@@ -312,11 +312,11 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
   });
 
-  it('renders single H1, 5 infrastructure health cards, PLG stack, and WCAG AA touch targets', () => {
+  it('renders single H1, 5 infrastructure service rows, PLG stack, and WCAG AA touch targets', () => {
     const el = fixture.nativeElement as HTMLElement;
     const h1s = el.querySelectorAll('h1');
     expect(h1s.length).toBe(1);
-    expect(h1s[0].textContent).toContain('Trung tâm Giám sát & Truy vết 4 Tầng');
+    expect(h1s[0].textContent).toContain('Giám sát và truy vết 4 tầng');
 
     for (const key of ['postgres', 'cache', 'firebase', 'smtp', 'sepay']) {
       expect(el.querySelector(`[data-testid="mon-health-card-${key}"]`)).not.toBeNull();
@@ -330,11 +330,64 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     });
   });
 
+  it('surfaces 5xx even with healthy services and keeps the reported HTTP window during trace searches', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const alert = () => el.querySelector<HTMLButtonElement>('[data-testid="mon-http-alert"]');
+    expect(alert()?.textContent).toContain('1 lỗi 5xx trong 2 giờ qua');
+    component.traceWindowMinutes.set(15);
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(alert()?.textContent).toContain('1 lỗi 5xx trong 2 giờ qua');
+    const card = el.querySelector<HTMLElement>('#http-errors')!;
+    const scroll = vi.fn();
+    card.scrollIntoView = scroll;
+    alert()!.click();
+    expect(el.ownerDocument.activeElement).toBe(card);
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    component.overview.set({ ...overviewDto, httpSummary: { ...overviewDto.httpSummary, count5xx: 0 } });
+    fixture.detectChanges();
+    expect(alert()).toBeNull();
+    component.overview.set(null);
+    fixture.detectChanges();
+    expect(alert()).toBeNull();
+    expect(el.querySelector('#http-errors')).toBeNull();
+    expect(el.textContent).not.toContain('Không ghi nhận lỗi 5xx');
+  });
+
+  it('updates controls, status and error counts in English while preserving the selected request and diagnosis', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    component.selectTrace('req-tier4-002');
+    component.overview.set({ ...overviewDto, windowMinutes: 15, httpSummary: { ...overviewDto.httpSummary, count5xx: 3 } });
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(el.querySelector('h1')?.textContent).toContain('Four-tier request tracing');
+      expect(el.querySelector('[data-testid="mon-refresh-all-btn"]')?.getAttribute('aria-label')).toBe('Refresh all');
+      expect(el.querySelector('[data-testid="mon-http-alert"]')?.textContent).toContain('3 5xx errors in the last 15 minutes');
+      expect(el.querySelector('[data-testid="mon-active-trace"]')?.textContent).toContain('req-tier4-002');
+      expect(el.querySelector('#mon-trace-heading')?.textContent).toContain('Tier 4 · Data');
+      expect(component.displayTierLabel('Tầng 3: Service / Nghiệp vụ (CQRS)')).toBe('Tier 3: Service / Business logic (CQRS)');
+      expect(component.displayTierLabel('External gateway')).toBe('External gateway');
+      expect(el.querySelector('[data-testid="mon-trace-diagnosis-box"] [lang="vi"]')?.textContent).toContain('23P01');
+    } finally {
+      component.i18n.setLocale('vi');
+    }
+  });
+
+  it('keeps both ends of a long ID in the mobile picker and the full ID in the detail', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const correlationId = 'req-0234567890abcdef0123456789';
+    component.traceResult.set({ ...tracesDto, traces: [{ ...tracesDto.traces[0], correlationId }] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-active-trace"] code')?.textContent).toBe('req-023…456789');
+    expect(el.querySelector('#mon-trace-detail code')?.textContent).toBe(correlationId);
+  });
+
   it('renders 4-tier pipeline, highlights failed tier, and switches selected trace on click', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="mon-tier-card-1"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="mon-tier-card-2"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="mon-tier-card-3"]')?.className).toContain('border-rose-400');
+    expect(el.querySelector('[data-testid="mon-tier-card-3"]')?.getAttribute('data-state')).toBe('error');
     expect(el.querySelector('[data-testid="mon-tier-card-4"]')).not.toBeNull();
 
     const diagnosisBox = el.querySelector('[data-testid="mon-trace-diagnosis-box"]');
@@ -347,7 +400,82 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
 
     expect(component.selectedTrace()?.correlationId).toBe('req-tier4-002');
     expect(el.querySelector('[data-testid="mon-trace-diagnosis-box"]')?.textContent).toContain('23P01');
-    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.className).toContain('border-rose-400');
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.getAttribute('data-state')).toBe('warn');
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Cảnh báo');
+  });
+
+  it('keeps the selected tier amber for a warning and leaves unobserved tiers idle', () => {
+    const trace = tracesDto.traces[0];
+    const warning = { ...trace, highestLevel: 'Warning', failedTier: 1,
+      tiers: [{ ...trace.tiers[0], status: 'warn' }] };
+    component.traceResult.set({ ...tracesDto, traces: [warning] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="mon-tier-card-1"]')?.textContent).toContain('Cảnh báo');
+    expect(el.querySelector('[data-testid="mon-tier-card-1"] details')?.hasAttribute('open')).toBe(true);
+    expect(el.querySelector('[data-testid="mon-tier-card-2"]')?.textContent).toContain('Chưa có dữ liệu');
+    expect(el.querySelector('[data-testid="mon-four-tier-pipeline"]')?.textContent).not.toContain('Phát sinh lỗi');
+  });
+
+  it('shows affected services even before opening service details', () => {
+    const stack = healthDto.observabilityStack;
+    component.health.set({
+      ...healthDto, overallStatus: 'degraded',
+      services: healthDto.services.map(s => s.key === 'smtp' ? { ...s, status: 'down' } : s),
+      observabilityStack: { ...stack, prometheusScrapeHealth: 'down',
+        services: stack.services.map(s => s.name === 'Loki' ? { ...s, status: 'down' } : s) }
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="mon-health-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('4/5');
+    expect(toggle.textContent).toContain('2/3');
+    const notice = el.querySelector('[data-testid="mon-health-issues"][role="status"]');
+    expect(el.querySelector('[data-testid="mon-http-alert"]')?.textContent).toContain('1 lỗi 5xx');
+    expect(notice?.textContent).toContain('Gmail SMTP');
+    expect(notice?.textContent).toContain('Loki');
+    expect(notice?.textContent).toContain('Prometheus');
+    toggle.click();
+    fixture.detectChanges();
+    expect(el.querySelector('#service-details')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('keeps the correlation ID and level when expanding a search to 24 hours', () => {
+    component.traceCorrelationFilter.set('req-filtered');
+    component.traceLevelFilter.set('Warning');
+    component.expandTraceWindow24h();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith({
+      correlationId: 'req-filtered', level: 'Warning', minutes: 1440, limit: 50
+    });
+  });
+
+  it('collapses the mobile picker after selection and supports manual copying if the clipboard is blocked', async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-controls="trace-results"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    el.querySelector<HTMLButtonElement>('[data-testid="mon-trace-item-req-tier4-002"]')!.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(component.selectedTrace()?.correlationId).toBe('req-tier4-002');
+    expect(el.querySelector('[data-testid="mon-active-trace"] code')?.textContent).toBe('req-tier4-002');
+    expect(el.querySelector('[data-testid="mon-active-trace"] time')?.textContent).toBe('17:12');
+    const view = el.ownerDocument.defaultView!;
+    const original = Object.getOwnPropertyDescriptor(view.navigator, 'clipboard');
+    const writeText = vi.fn().mockRejectedValue(new Error('permission denied'));
+    Object.defineProperty(view.navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      await component.copyTraceId('req-tier4-002');
+      expect(writeText).toHaveBeenCalledWith('req-tier4-002');
+      expect(component.copyNotice()).toContain('sao chép thủ công');
+      component.selectTrace('req-tier3-001');
+      expect(component.copyNotice()).toBe('');
+    } finally {
+      if (original) Object.defineProperty(view.navigator, 'clipboard', original);
+      else Reflect.deleteProperty(view.navigator, 'clipboard');
+    }
   });
 
   it('queries traces with CorrelationId, level, and window filters', () => {
@@ -378,6 +506,8 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(overviewSection?.textContent).toContain('RES-9988AA');
     expect(overviewSection?.textContent).toContain('gemini-2.5-flash');
     expect(overviewSection?.textContent).toContain('18,500');
+    expect(overviewSection?.textContent).toContain('Nguồn phản hồi');
+    expect(overviewSection?.textContent).not.toContain('Chính xác');
     expect(overviewSection?.textContent).toContain('CONFIRM_SUBSCRIPTION');
   });
 

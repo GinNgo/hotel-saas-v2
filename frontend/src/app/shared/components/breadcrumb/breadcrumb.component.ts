@@ -3,6 +3,7 @@ import { CommonModule, Location } from '@angular/common';
 import { Router, NavigationEnd, Params, RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { filter, map, startWith } from 'rxjs/operators';
+import { I18nService } from '../../../core/i18n';
 import { BreadcrumbItem, buildBreadcrumbItems } from '../../../core/services/breadcrumb.utils';
 
 declare module '../../../core/services/breadcrumb.utils' {
@@ -25,15 +26,15 @@ export type { BreadcrumbItem };
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (items().length > 0) {
-      <nav aria-label="Điều hướng phân cấp" class="flex items-center min-w-0 py-1" data-testid="app-breadcrumb">
+      <nav [attr.aria-label]="i18n.t('nav.breadcrumb')" class="flex items-center min-w-0 py-1" data-testid="app-breadcrumb">
         <!-- Optional Quick Back Button when deep in hierarchy -->
         @if (items().length > 1 && showBackButton()) {
           <button
             type="button"
             (click)="navigateBack()"
             class="mr-2.5 inline-flex items-center justify-center min-w-11 min-h-11 rounded-lg border border-[var(--border-subtle,var(--surface-border))] bg-[var(--surface-card)] text-[var(--text-muted)] hover:text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition-all cursor-pointer shadow-2xs shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-1"
-            title="Quay lại trang trước"
-            aria-label="Quay lại trang trước"
+            [title]="i18n.t('nav.back')"
+            [attr.aria-label]="i18n.t('nav.back')"
             data-testid="breadcrumb-back-btn"
           >
             <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
@@ -80,6 +81,7 @@ export type { BreadcrumbItem };
   `
 })
 export class BreadcrumbComponent {
+  protected readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly location = inject(Location);
 
@@ -116,7 +118,15 @@ export class BreadcrumbComponent {
     if (custom && custom.length > 0) {
       return custom;
     }
-    return buildBreadcrumbItems(this.currentUrl());
+    return buildBreadcrumbItems(this.currentUrl()).map(item => {
+      if (item.url === '/dashboard' || item.url === '/booking') {
+        return { ...item, label: this.i18n.t('header.home') };
+      }
+      if (item.url === '/platform-monitoring') {
+        return { ...item, label: this.i18n.t('nav.platformMonitoring') };
+      }
+      return item;
+    });
   });
 
   /**

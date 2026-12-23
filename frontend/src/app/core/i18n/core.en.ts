@@ -97,7 +97,7 @@ export const CORE_EN = {
   'nav.adminMenuLabel': 'Admin navigation menu',
   'nav.brandTitle': 'Hotel SaaS',
   'nav.licenseSubtitle': 'License 2026',
-  'nav.platformGovernance': 'Platform Governance',
+  'nav.platformGovernance': 'Platform administration',
   'nav.groupDailyOps': 'Daily Operations',
   'nav.dashboard': 'Overview',
   'nav.reservations': 'Reservations',
@@ -120,26 +120,33 @@ export const CORE_EN = {
   'nav.subscriptions': 'SaaS Subscription',
   'nav.supportGrants': 'Support Access Grants',
   'nav.auditLogs': 'Activity log',
-  'nav.groupPlatformAdmin': 'Platform Administration',
-  'nav.platformDashboard': 'Platform Overview',
-  'nav.platformTenants': 'Partners & Branches',
-  'nav.platformUsers': 'Users & Admins',
-  'nav.adminPlans': 'Tenant Plan Configuration',
-  'nav.adminContracts': 'Partner Contracts',
-  'nav.adminBanners': 'Platform Banners',
-  'nav.platformAuditLogs': 'Platform activity log',
-  'nav.opsReadiness': 'Ops Readiness & Monitoring',
-  'nav.platformMonitoring': '4-Tier Monitoring',
-  'nav.grafanaShortcut': 'Grafana Monitoring & Logs',
-  'nav.grafanaTooltip': 'Open Grafana system monitoring & log explorer',
+  'nav.groupPlatformAdmin': 'General',
+  'nav.groupServices': 'Services',
+  'nav.skipToOperations': 'Skip to Operations',
+  'nav.breadcrumb': 'Breadcrumb',
+  'nav.back': 'Go back to the previous page',
+  'nav.groupOperations': 'Operations',
+  'nav.platformBrand': 'LuxeStay Cloud',
+  'nav.bookingSite': 'Booking site',
+  'nav.newTab': 'Opens in a new tab',
+  'nav.platformDashboard': 'Overview',
+  'nav.platformTenants': 'Partners and branches',
+  'nav.platformUsers': 'Users',
+  'nav.adminPlans': 'Service plans',
+  'nav.adminContracts': 'Partner contracts',
+  'nav.adminBanners': 'Banners',
+  'nav.platformAuditLogs': 'Activity log',
+  'nav.opsReadiness': 'Operations monitoring',
+  'nav.platformMonitoring': '4-tier tracing',
+  'nav.grafanaShortcut': 'Grafana',
+  'nav.grafanaTooltip': 'Open Grafana charts and logs in a new tab',
   'nav.groupPublicPortal': 'Public Booking Portal',
   'nav.guestBookingPortal': 'Guest Booking Site',
   'nav.versionLabel': 'Version {version}',
   'nav.systemOnline': 'Online',
 
   // Header & topbar controls
-  'header.platformBadge': 'PLATFORM',
-  'header.platformTitle': 'SaaS Platform Governance (SuperAdmin)',
+  'header.platformBadge': 'Admin',
   'header.switchBranchAria': 'Switch working branch or jump to HQ',
   'header.switchBranchHint': 'Click to switch branch',
   'header.hqMode': 'Chain HQ Mode',
@@ -284,7 +291,7 @@ export const CORE_EN = {
   'auth.confirmEmailErrorTitle': 'Unable to verify email',
 
   // Platform users (IAM)
-  'platformUsers.title': 'Users & Admins Management',
+  'platformUsers.title': 'Manage users',
   'platformUsers.subtitle': 'Monitor accounts, global role assignments, and security lock status',
   'platformUsers.searchPlaceholder': 'Search by name, email, or phone number...',
   'platformUsers.filterRole': 'Role',
@@ -311,7 +318,7 @@ export const CORE_EN = {
   'platformUsers.customerCount': 'B2C Customers',
 
   // Platform tenants
-  'platformTenants.title': 'Partners & Branches (Tenants)',
+  'platformTenants.title': 'Partners and branches',
   'platformTenants.subtitle': 'Manage hotel chains, subscription plans, and platform branch scopes',
   'platformTenants.searchPlaceholder': 'Search by partner name, tenant code, or domain...',
   'platformTenants.filterPlan': 'Subscription plan',
@@ -358,7 +365,7 @@ export const CORE_EN = {
   'auditLogs.retentionNotice': 'Activity records are preserved unchanged for security reviews.',
 
   // Ops readiness & observability
-  'opsReadiness.title': 'Ops Readiness & Monitoring',
+  'opsReadiness.title': 'Operations monitoring',
   'opsReadiness.subtitle': 'Monitor service health, external integrations, and system readiness',
   'opsReadiness.overallStatus': 'Overall status',
   'opsReadiness.healthy': 'Healthy',
@@ -383,7 +390,7 @@ export const CORE_EN = {
   'opsReadiness.openGrafanaLogs': 'Error Logs (Grafana)',
 
   // Admin banners
-  'adminBanners.title': 'Platform Announcement Banners',
+  'adminBanners.title': 'Manage banners',
   'adminBanners.subtitle': 'Manage maintenance notices, advisories, and system-wide announcements',
   'adminBanners.createBanner': 'Create banner',
   'adminBanners.editBanner': 'Edit banner',
@@ -405,7 +412,7 @@ export const CORE_EN = {
   'adminBanners.targetedBanners': 'Plan-targeted',
 
   // Admin contracts
-  'adminContracts.title': 'Partner Contracts',
+  'adminContracts.title': 'Partner contracts',
   'adminContracts.subtitle': 'Manage SaaS agreements, legal validity, and printable hotel contracts',
   'adminContracts.createContract': 'Create contract',
   'adminContracts.contractCode': 'Contract number',
@@ -426,7 +433,7 @@ export const CORE_EN = {
   'adminContracts.committedRevenue': 'Committed revenue',
 
   // Admin plans
-  'adminPlans.title': 'Tenant Plan Configuration',
+  'adminPlans.title': 'Service plans',
   'adminPlans.subtitle': 'Configure branch limits, room quotas, user seats, and SaaS plan pricing',
   'adminPlans.createPlan': 'Create plan',
   'adminPlans.editPlan': 'Edit plan',
