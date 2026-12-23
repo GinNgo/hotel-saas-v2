@@ -15,5 +15,8 @@ public sealed record RescheduleGuestBookingCommand(
     DateOnly? NewCheckInDate = null,
     DateOnly? NewCheckOutDate = null,
     string? Reason = null,
-    Guid? AuthenticatedUserId = null
+    Guid? AuthenticatedUserId = null,
+    bool PreviewOnly = false,
+    decimal? ExpectedTotalAmount = null,
+    decimal? ExpectedPromoDiscountAmount = null
 ) : IRequest<GuestBookingDetailDto>;

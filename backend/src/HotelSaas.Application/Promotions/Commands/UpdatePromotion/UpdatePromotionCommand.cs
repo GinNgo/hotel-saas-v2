@@ -5,6 +5,7 @@ using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Promotions.DTOs;
+using HotelSaas.Application.Promotions.Queries;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -22,7 +23,10 @@ public sealed record UpdatePromotionCommand(
     int? MaxUsage,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
-    bool IsActive
+    bool IsActive,
+    int? MaxUsagePerUser = null,
+    DateOnly? StayStartsOn = null,
+    DateOnly? StayEndsOn = null
 ) : IRequest<PromotionDto>;
 
 public sealed class UpdatePromotionCommandValidator : AbstractValidator<UpdatePromotionCommand>
@@ -66,6 +70,21 @@ public sealed class UpdatePromotionCommandValidator : AbstractValidator<UpdatePr
             .When(x => x.MaxUsage.HasValue)
             .WithMessage("Giới hạn lượt sử dụng tối đa phải lớn hơn hoặc bằng 1.");
 
+        RuleFor(x => x.MaxUsagePerUser)
+            .GreaterThan(0)
+            .WithMessage("Giới hạn lượt sử dụng mỗi tài khoản phải lớn hơn 0.");
+
+        RuleFor(x => x.StayStartsOn)
+            .NotNull().When(x => x.StayEndsOn.HasValue)
+            .WithMessage("Vui lòng chọn đêm đầu tiên được áp dụng khuyến mãi.");
+
+        RuleFor(x => x.StayEndsOn)
+            .NotNull().When(x => x.StayStartsOn.HasValue)
+            .WithMessage("Vui lòng chọn đêm cuối cùng được áp dụng khuyến mãi.")
+            .GreaterThanOrEqualTo(x => x.StayStartsOn)
+            .When(x => x.StayStartsOn.HasValue && x.StayEndsOn.HasValue, ApplyConditionTo.CurrentValidator)
+            .WithMessage("Đêm cuối không được trước đêm đầu tiên được áp dụng khuyến mãi.");
+
         RuleFor(x => x.EndsAtUtc)
             .GreaterThan(x => x.StartsAtUtc)
             .WithMessage("Thời gian kết thúc phải sau thời gian bắt đầu.");
@@ -93,6 +112,10 @@ public sealed class UpdatePromotionCommandHandler : IRequestHandler<UpdatePromot
             throw new UnauthorizedAccessException("Yêu cầu ngữ cảnh doanh nghiệp hợp lệ.");
         }
 
+        // Serialize edits with voucher allocations so quota checks use the locked count.
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await _context.LockPromotionRowAsync(request.Id, tenantId.Value, cancellationToken);
+
         var entity = await _context.Promotions
             .FirstOrDefaultAsync(p => p.Id == request.Id && p.TenantId == tenantId.Value, cancellationToken);
 
@@ -118,7 +141,7 @@ public sealed class UpdatePromotionCommandHandler : IRequestHandler<UpdatePromot
         if (request.MaxUsage.HasValue && request.MaxUsage.Value < entity.CurrentUsage)
         {
             throw new BadRequestException("ERR_INVALID_MAX_USAGE",
-                $"Giới hạn lượt sử dụng tối đa ({request.MaxUsage.Value}) không được nhỏ hơn số lượt đã dùng ({entity.CurrentUsage}).");
+                $"Giới hạn lượt sử dụng tối đa ({request.MaxUsage.Value}) không được nhỏ hơn tổng lượt đã dùng và đang giữ ({entity.CurrentUsage}).");
         }
 
         entity.Code = normalizedCode;
@@ -128,6 +151,9 @@ public sealed class UpdatePromotionCommandHandler : IRequestHandler<UpdatePromot
         entity.Value = request.Value;
         entity.MinNights = request.MinNights;
         entity.MaxUsage = request.MaxUsage;
+        entity.MaxUsagePerUser = request.MaxUsagePerUser;
+        entity.StayStartsOn = request.StayStartsOn;
+        entity.StayEndsOn = request.StayEndsOn;
         entity.StartsAtUtc = PromotionMapper.NormalizeUtc(request.StartsAtUtc);
         entity.EndsAtUtc = PromotionMapper.NormalizeUtc(request.EndsAtUtc);
         entity.IsActive = request.IsActive;
@@ -135,6 +161,8 @@ public sealed class UpdatePromotionCommandHandler : IRequestHandler<UpdatePromot
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return PromotionMapper.ToDto(entity);
+        var heldUsage = await _context.CountHeldAsync(entity, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return PromotionMapper.ToDto(entity, heldUsage);
     }
 }

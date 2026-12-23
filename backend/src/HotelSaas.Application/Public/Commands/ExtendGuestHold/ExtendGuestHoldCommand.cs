@@ -101,6 +101,7 @@ public sealed class ExtendGuestHoldCommandHandler : IRequestHandler<ExtendGuestH
         await using var tx = await _context.BeginTransactionAsync(cancellationToken);
 
         await _context.LockRoomRowAsync(initialRes.RoomId, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
+        await _context.LockReservationRowAsync(initialRes.Id, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
 
         // 3. Re-load tracked reservation under lock to serialize concurrent extension / confirm / cancel requests
         var reservation = await _context.Reservations
@@ -286,6 +287,9 @@ public sealed class ExtendGuestHoldCommandHandler : IRequestHandler<ExtendGuestH
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             IsPhoneVerified = snapshot.IsPhoneVerified,
+            PromoCode = snapshot.PromoCode,
+            PromoDiscountAmount = snapshot.PromoDiscountAmount,
+            PromoEndsAtUtc = snapshot.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

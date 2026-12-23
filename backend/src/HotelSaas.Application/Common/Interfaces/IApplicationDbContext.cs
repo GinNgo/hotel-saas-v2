@@ -151,6 +151,10 @@ public interface IApplicationDbContext
     /// </summary>
     Task LockReservationRowAsync(Guid reservationId, Guid tenantId, Guid propertyId, CancellationToken cancellationToken = default);
 
+    /// <summary>Serialize claims and returns of one voucher across all properties of its tenant.</summary>
+    Task LockPromotionRowAsync(Guid promotionId, Guid tenantId, CancellationToken cancellationToken = default)
+        => Task.CompletedTask; // In-memory application test contexts have no database locks.
+
     /// <summary>
     /// Acquires an exclusive advisory transaction-scoped lock for a specific idempotency key within a property scope.
     /// Serializes concurrent booking requests sharing the same idempotency key across different rooms.

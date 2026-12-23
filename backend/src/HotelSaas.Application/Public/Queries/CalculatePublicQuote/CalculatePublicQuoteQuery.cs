@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Quotes.Services;
 using HotelSaas.Domain.Enums;
@@ -19,7 +20,8 @@ public sealed record CalculatePublicQuoteQuery(
     DateTime EndAtUtc,
     DateOnly? CheckInDate = null,
     DateOnly? CheckOutDate = null,
-    string? PromoCode = null
+    string? PromoCode = null,
+    Guid? GuestUserId = null
 ) : IRequest<QuoteDto>;
 
 public sealed class CalculatePublicQuoteQueryHandler : IRequestHandler<CalculatePublicQuoteQuery, QuoteDto>
@@ -66,7 +68,7 @@ public sealed class CalculatePublicQuoteQueryHandler : IRequestHandler<Calculate
             throw new NotFoundException("Loại phòng không tồn tại trong cơ sở này.");
         }
 
-        return await _pricingCalculator.CalculateAsync(
+        var quote = await _pricingCalculator.CalculateAsync(
             property,
             roomType,
             request.RentalType,
@@ -76,5 +78,14 @@ public sealed class CalculatePublicQuoteQueryHandler : IRequestHandler<Calculate
             request.CheckOutDate,
             cancellationToken,
             request.PromoCode);
+
+        if (!string.IsNullOrWhiteSpace(quote.PromoCode))
+        {
+            var promo = await _context.Promotions.IgnoreQueryFilters().AsNoTracking()
+                .SingleOrDefaultAsync(p => p.TenantId == property.TenantId && p.Code == quote.PromoCode, cancellationToken)
+                ?? throw new BadRequestException("ERR_INVALID_PROMO_CODE", "Mã khuyến mãi không còn khả dụng.");
+            await PromotionUsageService.CheckBookerAsync(_context, promo, request.GuestUserId, cancellationToken);
+        }
+        return quote;
     }
 }

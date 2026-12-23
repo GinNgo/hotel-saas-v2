@@ -7,6 +7,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Loyalty.Services;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Application.SmartLocks.Services;
@@ -147,6 +148,8 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
         // 2. Lock room row first to serialize all lifecycle operations on this room (including concurrent check-in)
         await _context.LockRoomRowAsync(resHeader.RoomId, tenantId.Value, request.PropertyId, cancellationToken);
 
+        await _context.LockReservationRowAsync(resHeader.Id, tenantId.Value, request.PropertyId, cancellationToken);
+
         // 3. Load fresh tracked reservation and room under the exclusive lock
         var reservation = await _context.Reservations
             .Include(r => r.Room)
@@ -230,10 +233,19 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
 
         var reason = !string.IsNullOrWhiteSpace(request.Reason)
             ? request.Reason.Trim()
-            : "Khách yêu cầu hủy đặt phòng";
+            : request.InitiatedByProperty ? "Cơ sở chủ động hủy đặt phòng" : "Khách yêu cầu hủy đặt phòng";
 
         var nowUtc = DateTime.UtcNow;
         var oldStatus = reservation.Status;
+        // A staff member can also act on a guest's behalf. Only explicit property
+        // cancellations override the guest's cancellation window for voucher returns.
+        var unpaidHold = oldStatus == ReservationStatus.PendingPayment && paidAmount <= 0m;
+        if (request.InitiatedByProperty || unpaidHold ||
+            (estimate.IsFreeCancellation && estimate.IsBeforeCheckIn && estimate.CancellationFee == 0m))
+        {
+            await PromotionUsageService.ReleaseAsync(_context, reservation, nowUtc, cancellationToken);
+        }
+
         reservation.Status = ReservationStatus.Cancelled;
         reservation.CancelledAtUtc = nowUtc;
         reservation.CancellationReason = reason;
@@ -289,6 +301,7 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
                 NewValues = JsonSerializer.Serialize(new
                 {
                     Status = ReservationStatus.Cancelled.ToString(),
+                    request.InitiatedByProperty,
                     CancellationFee = estimate.CancellationFee,
                     RefundableAmount = estimate.RefundableAmount,
                     PointsRefunded = reservation.PointsRefunded,

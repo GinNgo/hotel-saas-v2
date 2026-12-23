@@ -1,3 +1,4 @@
+import type { PromotionLimits } from './promotion.model';
 import { QuoteBreakdownItemDto, QuoteDto } from './reservation.model';
 
 export type RentalType = 'Hourly' | 'Overnight' | 'Daily';
@@ -476,6 +477,7 @@ export interface GuestBookingDetailDto {
   refundStatus?: string;
   promoCode?: string | null;
   promoDiscountAmount?: number | null;
+  promoEndsAtUtc?: string | null;
   hasReviewed?: boolean;
   existingReview?: GuestBookingReviewSummaryDto | null;
   breakdown: QuoteBreakdownItemDto[];
@@ -538,6 +540,9 @@ export interface CreateGuestHoldRequest {
 }
 
 export interface RescheduleGuestBookingRequest {
+  previewOnly?: boolean;
+  expectedTotalAmount?: number;
+  expectedPromoDiscountAmount?: number;
   newStartAtUtc: string;
   newEndAtUtc: string;
   newCheckInDate?: string;
@@ -622,7 +627,7 @@ export interface SubmitGuestReviewRequest {
   comment?: string;
 }
 
-export interface PromotionDealDto {
+export interface PromotionDealDto extends PromotionLimits {
   id: string;
   code: string;
   name?: string;
@@ -634,7 +639,8 @@ export interface PromotionDealDto {
   value?: number;
   discountValue: number;
   minNights?: number;
-  maxUsage?: number | null;
+  heldUsage?: number;
+  remainingUsageForUser?: number | null;
   currentUsage?: number;
   startsAtUtc?: string;
   endsAtUtc?: string;

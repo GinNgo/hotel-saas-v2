@@ -14,12 +14,12 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   FormBuilder,
-  FormGroup,
   FormsModule,
   ReactiveFormsModule,
   Validators
 } from '@angular/forms';
 import {
+  BusinessDatePipe,
   BusinessDateTimePipe,
   EmptyStateComponent,
   LoadingSpinnerComponent,
@@ -37,6 +37,7 @@ import {
   PromotionType,
   UpdatePromotionRequest
 } from '../../core/models/promotion.model';
+import { parseDateParts } from '../../core/utils/date-time.util';
 import { TranslatePipe } from '../../core/i18n';
 
 function toVnDatetimeLocalInput(isoUtc: string): string {
@@ -101,6 +102,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
     StatusBadgeComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
+    BusinessDatePipe,
     BusinessDateTimePipe,
     TranslatePipe
   ],
@@ -301,13 +303,15 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     <div class="font-semibold text-indigo-700 dark:text-indigo-300 tabular-nums">{{ formatOfferBadge(promo) }}</div>
                   </div>
                   <div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Lượt dùng / Tối thiểu</div>
-                    <div class="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">
-                      {{ promo.currentUsage }}@if (promo.maxUsage !== null && promo.maxUsage !== undefined) {/{{ promo.maxUsage }}} · {{ promo.minNights }} đêm
-                    </div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Lưu trú tối thiểu</div>
+                    <strong>{{ promo.minNights }} đêm</strong>
+                  </div>
+                  <div class="col-span-2">
+                    <ng-container *ngTemplateOutlet="usageDetails; context: { $implicit: promo }" />
                   </div>
                   <div class="col-span-2 text-[11px] text-slate-600 dark:text-slate-300 tabular-nums">
-                    Hiệu lực: {{ promo.startsAtUtc | businessDateTime }} – {{ promo.endsAtUtc | businessDateTime }}
+                    Đặt phòng: {{ promo.startsAtUtc | businessDateTime }} – {{ promo.endsAtUtc | businessDateTime }}
+                    <ng-container *ngTemplateOutlet="stayDetails; context: { $implicit: promo }" />
                   </div>
                 </div>
 
@@ -366,7 +370,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                   </th>
                   <th scope="col" class="px-5 py-3.5" [attr.aria-sort]="getAriaSort('endsAt')">
                     <button type="button" (click)="toggleSort('endsAt')" class="min-h-11 inline-flex items-center gap-1.5 font-bold uppercase tracking-wider hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer">
-                      <span>Hiệu lực (UTC+7)</span>
+                      <span>Lịch đặt và lưu trú (UTC+7)</span>
                       <i class="pi text-[10px]" [ngClass]="getSortIcon('endsAt')" aria-hidden="true"></i>
                     </button>
                   </th>
@@ -400,26 +404,19 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                       <div>
                         Tối thiểu: <strong class="font-semibold tabular-nums">{{ promo.minNights }} đêm</strong>
                       </div>
-                      <div>
-                        Đã dùng:
-                        <strong class="font-mono font-semibold tabular-nums">{{ promo.currentUsage }}</strong>
-                        @if (promo.maxUsage !== null && promo.maxUsage !== undefined) {
-                          <span class="text-slate-500 dark:text-slate-400 tabular-nums">/ {{ promo.maxUsage }} lượt</span>
-                        } @else {
-                          <span class="text-slate-500 dark:text-slate-400">(Không giới hạn)</span>
-                        }
-                      </div>
+                      <ng-container *ngTemplateOutlet="usageDetails; context: { $implicit: promo }" />
                     </td>
 
                     <td class="px-5 py-4 align-top text-xs text-slate-700 dark:text-slate-300 space-y-1 whitespace-nowrap tabular-nums">
                       <div>
-                        <span class="text-slate-500 dark:text-slate-400">Từ:</span>
+                        <span class="text-slate-500 dark:text-slate-400">Mở đặt:</span>
                         <strong class="ml-1 font-medium text-slate-800 dark:text-slate-200 tabular-nums">{{ promo.startsAtUtc | businessDateTime }}</strong>
                       </div>
                       <div>
-                        <span class="text-slate-500 dark:text-slate-400">Đến:</span>
+                        <span class="text-slate-500 dark:text-slate-400">Hạn đặt:</span>
                         <strong class="ml-1 font-medium text-slate-800 dark:text-slate-200 tabular-nums">{{ promo.endsAtUtc | businessDateTime }}</strong>
                       </div>
+                      <ng-container *ngTemplateOutlet="stayDetails; context: { $implicit: promo }" />
                     </td>
 
                     <td class="px-5 py-4 align-top">
@@ -478,6 +475,26 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         </div>
       }
 
+      <ng-template #usageDetails let-promo>
+        <div class="tabular-nums">
+          Đã dùng <strong>{{ usedCount(promo) }}</strong>@if (promo.maxUsage != null) {/{{ promo.maxUsage }}}
+          · Đang giữ <strong>{{ promo.heldUsage ?? 0 }}</strong>
+        </div>
+        <div>{{ availabilityLabel(promo) }}</div>
+        @if (promo.maxUsagePerUser != null) {
+          <div>Tối đa {{ promo.maxUsagePerUser }} lượt/tài khoản</div>
+        }
+      </ng-template>
+      <ng-template #stayDetails let-promo>
+        <div>
+          @if (promo.stayStartsOn && promo.stayEndsOn) {
+            Đêm ở từ {{ promo.stayStartsOn | businessDate }} đến hết {{ promo.stayEndsOn | businessDate }}
+          } @else {
+            Không giới hạn ngày ở
+          }
+        </div>
+      </ng-template>
+
       <!-- Create / Edit Modal -->
       @if (showModal()) {
         <div
@@ -511,7 +528,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
 
             <form [formGroup]="promoForm" (ngSubmit)="submitForm()" class="p-6 space-y-4 max-h-[80vh] overflow-y-auto">
               @if (modalError()) {
-                <div class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center gap-2">
+                <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center gap-2">
                   <i class="pi pi-exclamation-circle text-rose-600" aria-hidden="true"></i>
                   <span>{{ modalError() }}</span>
                 </div>
@@ -600,23 +617,42 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
 
                 <div>
                   <label for="promo-max-usage" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Giới hạn lượt sử dụng (để trống = không giới hạn)
+                    Tổng lượt của chương trình
                   </label>
                   <input
                     id="promo-max-usage"
                     type="number"
                     formControlName="maxUsage"
                     min="1"
-                    placeholder="VD: 100"
+                    step="1"
+                    placeholder="Không giới hạn"
                     class="min-h-[44px] w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus:outline-hidden focus:border-emerald-500"
                   />
                 </div>
+                <div>
+                  <label for="promo-per-user" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                    Lượt tối đa mỗi tài khoản đặt phòng
+                  </label>
+                  <input
+                    id="promo-per-user"
+                    type="number"
+                    formControlName="maxUsagePerUser"
+                    min="1"
+                    step="1"
+                    aria-describedby="promo-limits-help"
+                    placeholder="Không giới hạn"
+                    class="min-h-11 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm font-mono focus-visible:ring-2 focus-visible:ring-emerald-600"
+                  />
+                </div>
+                <p id="promo-limits-help" class="text-xs text-slate-600 self-end">
+                  Để trống nếu không giới hạn lượt. Khách cần đăng nhập nếu có giới hạn theo tài khoản.
+                </p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="promo-start" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Thời gian bắt đầu (UTC+7) <span class="text-rose-600">*</span>
+                    Mở đặt phòng (UTC+7) <span class="text-rose-600">*</span>
                   </label>
                   <input
                     id="promo-start"
@@ -628,7 +664,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
 
                 <div>
                   <label for="promo-end" class="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Thời gian kết thúc (UTC+7) <span class="text-rose-600">*</span>
+                    Hạn đặt phòng (UTC+7) <span class="text-rose-600">*</span>
                   </label>
                   <input
                     id="promo-end"
@@ -638,6 +674,31 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                   />
                 </div>
               </div>
+
+              <fieldset class="min-w-0">
+                <legend class="text-sm font-semibold text-slate-800">Đêm lưu trú được giảm</legend>
+                <p id="promo-stay-help" class="text-xs text-slate-600 mt-1">
+                  Chọn cả hai ngày hoặc để trống để áp dụng cho mọi đêm. Không tính ngày trả phòng.
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-3">
+                  <div>
+                    <label for="promo-stay-start" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Từ đêm
+                    </label>
+                    <input id="promo-stay-start" type="date" formControlName="stayStartsOn"
+                      aria-describedby="promo-stay-help" [attr.max]="promoForm.controls.stayEndsOn.value || null"
+                      class="min-h-11 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600" />
+                  </div>
+                  <div>
+                    <label for="promo-stay-end" class="block text-xs font-semibold text-slate-700 mb-1.5">
+                      Đến hết đêm
+                    </label>
+                    <input id="promo-stay-end" type="date" formControlName="stayEndsOn"
+                      aria-describedby="promo-stay-help" [attr.min]="promoForm.controls.stayStartsOn.value || null"
+                      class="min-h-11 w-full px-3.5 py-2 rounded-xl border border-slate-300 text-sm focus-visible:ring-2 focus-visible:ring-emerald-600" />
+                  </div>
+                </div>
+              </fieldset>
 
               <div>
                 <label for="promo-description" class="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -718,7 +779,7 @@ export class PromotionsPageComponent implements OnInit {
   readonly activeCount = computed(() => this.promotions().filter(p => p.isActive).length);
   readonly inactiveCount = computed(() => this.promotions().filter(p => !p.isActive).length);
   readonly totalUsage = computed(() =>
-    this.promotions().reduce((acc, item) => acc + (item.currentUsage || 0), 0)
+    this.promotions().reduce((acc, item) => acc + this.usedCount(item), 0)
   );
 
   readonly filteredPromotions = computed(() => {
@@ -745,7 +806,7 @@ export class PromotionsPageComponent implements OnInit {
         case 'type':
           return a.type.localeCompare(b.type) * dir;
         case 'usage':
-          return ((a.currentUsage || 0) - (b.currentUsage || 0)) * dir;
+          return (this.usedCount(a) - this.usedCount(b)) * dir;
         case 'endsAt':
         default:
           return (new Date(a.endsAtUtc).getTime() - new Date(b.endsAtUtc).getTime()) * dir;
@@ -772,14 +833,17 @@ export class PromotionsPageComponent implements OnInit {
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-emerald-600' : 'pi-sort-amount-down text-emerald-600';
   }
 
-  promoForm: FormGroup = this.fb.group({
+  readonly promoForm = this.fb.nonNullable.group({
     code: ['', [Validators.required, Validators.maxLength(50), Validators.pattern(/^[A-Za-z0-9_-]+$/)]],
     name: ['', [Validators.required, Validators.maxLength(200)]],
     description: ['', [Validators.maxLength(1000)]],
     type: ['PercentDiscount' as PromotionType, [Validators.required]],
     value: [15, [Validators.required, Validators.min(1)]],
     minNights: [1, [Validators.required, Validators.min(1)]],
-    maxUsage: [null as number | null],
+    maxUsage: this.fb.control<number | null>(null),
+    maxUsagePerUser: this.fb.control<number | null>(null),
+    stayStartsOn: [''],
+    stayEndsOn: [''],
     startsAtLocal: [getDefaultVnDatetimeLocal(0, 0, 0), [Validators.required]],
     endsAtLocal: [getDefaultVnDatetimeLocal(30, 23, 59), [Validators.required]],
     isActive: [true]
@@ -840,6 +904,20 @@ export class PromotionsPageComponent implements OnInit {
     return !Number.isNaN(endsAt) && endsAt < Date.now();
   }
 
+  usedCount(promo: PromotionDto): number {
+    return Math.max(0, promo.currentUsage - (promo.heldUsage ?? 0));
+  }
+
+  availabilityLabel(promo: PromotionDto): string {
+    if (this.isExpired(promo)) return 'Đã hết hạn đặt phòng';
+    if (!promo.isActive) return 'Đang tạm ngừng';
+    if (Date.parse(promo.startsAtUtc) > Date.now()) return 'Chưa mở đặt phòng';
+    if (promo.maxUsage == null) return 'Không giới hạn tổng lượt';
+    const remaining = promo.maxUsage - promo.currentUsage;
+    if (remaining <= 0) return this.usedCount(promo) >= promo.maxUsage ? 'Đã hết lượt' : 'Tạm hết lượt';
+    return `Còn ${remaining} lượt`;
+  }
+
   openCreateModal(): void {
     this.editingPromo.set(null);
     this.modalError.set(null);
@@ -851,6 +929,9 @@ export class PromotionsPageComponent implements OnInit {
       value: 15,
       minNights: 1,
       maxUsage: null,
+      maxUsagePerUser: null,
+      stayStartsOn: '',
+      stayEndsOn: '',
       startsAtLocal: getDefaultVnDatetimeLocal(0, 0, 0),
       endsAtLocal: getDefaultVnDatetimeLocal(30, 23, 59),
       isActive: true
@@ -869,6 +950,9 @@ export class PromotionsPageComponent implements OnInit {
       value: promo.value,
       minNights: promo.minNights,
       maxUsage: promo.maxUsage ?? null,
+      maxUsagePerUser: promo.maxUsagePerUser ?? null,
+      stayStartsOn: promo.stayStartsOn ?? '',
+      stayEndsOn: promo.stayEndsOn ?? '',
       startsAtLocal: toVnDatetimeLocalInput(promo.startsAtUtc),
       endsAtLocal: toVnDatetimeLocalInput(promo.endsAtUtc),
       isActive: promo.isActive
@@ -897,25 +981,33 @@ export class PromotionsPageComponent implements OnInit {
   }
 
   submitForm(): void {
+    if (this.saving()) return;
     this.modalError.set(null);
+    const raw = this.promoForm.getRawValue();
+    for (const limit of [raw.maxUsage, raw.maxUsagePerUser]) {
+      if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 2147483647)) {
+        this.modalError.set('Giới hạn lượt phải là số nguyên dương hoặc để trống.');
+        return;
+      }
+    }
+    if (!!raw.stayStartsOn !== !!raw.stayEndsOn) {
+      this.modalError.set('Chọn đủ đêm bắt đầu và đêm kết thúc hoặc để trống cả hai.');
+      return;
+    }
+    if (raw.stayStartsOn && (!parseDateParts(raw.stayStartsOn) || !parseDateParts(raw.stayEndsOn))) {
+      this.modalError.set('Ngày lưu trú không hợp lệ.');
+      return;
+    }
+    if (raw.stayStartsOn > raw.stayEndsOn) {
+      this.modalError.set('Đêm kết thúc phải bằng hoặc sau đêm bắt đầu.');
+      return;
+    }
+
     if (this.promoForm.invalid) {
       this.promoForm.markAllAsTouched();
       this.modalError.set('Vui lòng kiểm tra lại các trường thông tin bắt buộc và định dạng mã khuyến mãi.');
       return;
     }
-
-    const raw = this.promoForm.getRawValue() as {
-      code: string;
-      name: string;
-      description: string;
-      type: PromotionType;
-      value: number;
-      minNights: number;
-      maxUsage: number | null;
-      startsAtLocal: string;
-      endsAtLocal: string;
-      isActive: boolean;
-    };
 
     const valueNum = Number(raw.value);
     if (Number.isNaN(valueNum) || valueNum <= 0) {
@@ -927,19 +1019,14 @@ export class PromotionsPageComponent implements OnInit {
       return;
     }
 
-    const startsAtUtc = vnDatetimeLocalToUtcIso(raw.startsAtLocal);
-    const endsAtUtc = vnDatetimeLocalToUtcIso(raw.endsAtLocal);
+    // Keep sub-minute precision when editing unrelated fields on existing vouchers.
+    const editing = this.editingPromo();
+    const startsAtUtc = editing && raw.startsAtLocal === toVnDatetimeLocalInput(editing.startsAtUtc)
+      ? editing.startsAtUtc : vnDatetimeLocalToUtcIso(raw.startsAtLocal);
+    const endsAtUtc = editing && raw.endsAtLocal === toVnDatetimeLocalInput(editing.endsAtUtc)
+      ? editing.endsAtUtc : vnDatetimeLocalToUtcIso(raw.endsAtLocal);
     if (new Date(endsAtUtc).getTime() <= new Date(startsAtUtc).getTime()) {
       this.modalError.set('Thời gian kết thúc phải sau thời gian bắt đầu.');
-      return;
-    }
-
-    const maxUsageVal =
-      raw.maxUsage !== null && raw.maxUsage !== undefined && String(raw.maxUsage) !== ''
-        ? Number(raw.maxUsage)
-        : null;
-    if (maxUsageVal !== null && maxUsageVal < 1) {
-      this.modalError.set('Giới hạn lượt sử dụng tối đa phải lớn hơn hoặc bằng 1.');
       return;
     }
 
@@ -950,14 +1037,16 @@ export class PromotionsPageComponent implements OnInit {
       type: raw.type,
       value: valueNum,
       minNights: Math.max(1, Number(raw.minNights || 1)),
-      maxUsage: maxUsageVal,
+      maxUsage: raw.maxUsage,
+      maxUsagePerUser: raw.maxUsagePerUser,
+      stayStartsOn: raw.stayStartsOn || null,
+      stayEndsOn: raw.stayEndsOn || null,
       startsAtUtc,
       endsAtUtc,
       isActive: Boolean(raw.isActive)
     };
 
     this.saving.set(true);
-    const editing = this.editingPromo();
 
     if (editing) {
       const updatePayload: UpdatePromotionRequest = { id: editing.id, ...payload };

@@ -26,6 +26,29 @@ describe('PublicBookingService', () => {
     service = runInInjectionContext(injector, () => injector.get(PublicBookingService));
   });
 
+  it('only broadcasts rescheduling when the reviewed price is confirmed', async () => {
+    const postMessage = vi.fn();
+    vi.stubGlobal('BroadcastChannel', class {
+      postMessage = postMessage;
+      close() {}
+    });
+    try {
+      const request = { newStartAtUtc: '2027-01-01T07:00:00Z', newEndAtUtc: '2027-01-02T05:00:00Z' };
+      mockHttp.post.mockReturnValue(of({ reservationId: 'r1', totalAmount: 300000 }));
+      await firstValueFrom(service.rescheduleBooking('token', { ...request, previewOnly: true }));
+      expect(mockHttp.post).toHaveBeenCalledWith(
+        expect.stringContaining('/bookings/token/reschedule'), { ...request, previewOnly: true }
+      );
+      expect(postMessage).not.toHaveBeenCalled();
+      await firstValueFrom(service.rescheduleBooking('token', {
+        ...request, previewOnly: false, expectedTotalAmount: 300000, expectedPromoDiscountAmount: 0
+      }));
+      expect(postMessage).toHaveBeenCalledWith(expect.objectContaining({ action: 'reschedule', reservationId: 'r1' }));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('1. should call GET /public/properties with optional search parameter', () => {
     const mockProperties = [
       { id: 'p1', name: 'Danang Beach Hotel', slug: 'danang-beach' }

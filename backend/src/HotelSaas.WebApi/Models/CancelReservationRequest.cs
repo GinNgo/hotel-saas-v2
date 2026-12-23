@@ -9,4 +9,5 @@ public sealed class CancelReservationRequest
     /// Optional cancellation reason.
     /// </summary>
     public string? Reason { get; set; }
+    public bool InitiatedByProperty { get; set; }
 }

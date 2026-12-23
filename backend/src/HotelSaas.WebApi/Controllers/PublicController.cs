@@ -247,17 +247,26 @@ public sealed class PublicController : ControllerBase
         return Ok(result);
     }
 
+    private Guid? GetBookerId()
+    {
+        if (User?.Identity?.IsAuthenticated != true) return null;
+        var subject = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? User.FindFirst("sub")?.Value;
+        return Guid.TryParse(subject, out var id) && id != Guid.Empty ? id : null;
+    }
+
     /// <summary>
     /// Lists active, non-expired public promotions across published partner brands.
     /// </summary>
     [HttpGet("promotions")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicPromotionDealDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetPromotions(
         [FromQuery] string? tenantSlug = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await _mediator.Send(new GetPublicPromotionsQuery(tenantSlug), cancellationToken);
+        var result = await _mediator.Send(new GetPublicPromotionsQuery(tenantSlug, GetBookerId()), cancellationToken);
         return Ok(result);
     }
 
@@ -287,7 +296,8 @@ public sealed class PublicController : ControllerBase
             request.EndAtUtc,
             request.CheckInDate,
             request.CheckOutDate,
-            resolvedPromoCode);
+            resolvedPromoCode,
+            GetBookerId());
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
@@ -314,16 +324,7 @@ public sealed class PublicController : ControllerBase
             idempotencyKey = headerKey.ToString();
         }
 
-        Guid? guestUserId = null;
-        if (User?.Identity?.IsAuthenticated == true)
-        {
-            var subClaim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
-                ?? User.FindFirst("sub")?.Value;
-            if (Guid.TryParse(subClaim, out var parsedUserId))
-            {
-                guestUserId = parsedUserId;
-            }
-        }
+        var guestUserId = GetBookerId();
 
         var command = new CreateGuestHoldCommand(
             request.PropertySlug,
@@ -418,7 +419,10 @@ public sealed class PublicController : ControllerBase
             NewCheckInDate: request.NewCheckInDate,
             NewCheckOutDate: request.NewCheckOutDate,
             Reason: request.Reason,
-            AuthenticatedUserId: authenticatedUserId);
+            AuthenticatedUserId: authenticatedUserId,
+            PreviewOnly: request.PreviewOnly,
+            ExpectedTotalAmount: request.ExpectedTotalAmount,
+            ExpectedPromoDiscountAmount: request.ExpectedPromoDiscountAmount);
 
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
@@ -637,7 +641,10 @@ public sealed record RescheduleGuestBookingApiRequest(
     DateTime NewEndAtUtc,
     DateOnly? NewCheckInDate = null,
     DateOnly? NewCheckOutDate = null,
-    string? Reason = null
+    string? Reason = null,
+    bool PreviewOnly = false,
+    decimal? ExpectedTotalAmount = null,
+    decimal? ExpectedPromoDiscountAmount = null
 );
 
 public sealed record ConfirmGuestBookingRequest(

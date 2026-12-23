@@ -22,7 +22,10 @@ public sealed record CreatePromotionCommand(
     int? MaxUsage,
     DateTime StartsAtUtc,
     DateTime EndsAtUtc,
-    bool IsActive = true
+    bool IsActive = true,
+    int? MaxUsagePerUser = null,
+    DateOnly? StayStartsOn = null,
+    DateOnly? StayEndsOn = null
 ) : IRequest<PromotionDto>;
 
 public sealed class CreatePromotionCommandValidator : AbstractValidator<CreatePromotionCommand>
@@ -62,6 +65,21 @@ public sealed class CreatePromotionCommandValidator : AbstractValidator<CreatePr
             .GreaterThanOrEqualTo(1)
             .When(x => x.MaxUsage.HasValue)
             .WithMessage("Giới hạn lượt sử dụng tối đa phải lớn hơn hoặc bằng 1.");
+
+        RuleFor(x => x.MaxUsagePerUser)
+            .GreaterThan(0)
+            .WithMessage("Giới hạn lượt sử dụng mỗi tài khoản phải lớn hơn 0.");
+
+        RuleFor(x => x.StayStartsOn)
+            .NotNull().When(x => x.StayEndsOn.HasValue)
+            .WithMessage("Vui lòng chọn đêm đầu tiên được áp dụng khuyến mãi.");
+
+        RuleFor(x => x.StayEndsOn)
+            .NotNull().When(x => x.StayStartsOn.HasValue)
+            .WithMessage("Vui lòng chọn đêm cuối cùng được áp dụng khuyến mãi.")
+            .GreaterThanOrEqualTo(x => x.StayStartsOn)
+            .When(x => x.StayStartsOn.HasValue && x.StayEndsOn.HasValue, ApplyConditionTo.CurrentValidator)
+            .WithMessage("Đêm cuối không được trước đêm đầu tiên được áp dụng khuyến mãi.");
 
         RuleFor(x => x.EndsAtUtc)
             .GreaterThan(x => x.StartsAtUtc)
@@ -114,6 +132,9 @@ public sealed class CreatePromotionCommandHandler : IRequestHandler<CreatePromot
             Value = request.Value,
             MinNights = request.MinNights,
             MaxUsage = request.MaxUsage,
+            MaxUsagePerUser = request.MaxUsagePerUser,
+            StayStartsOn = request.StayStartsOn,
+            StayEndsOn = request.StayEndsOn,
             CurrentUsage = 0,
             StartsAtUtc = PromotionMapper.NormalizeUtc(request.StartsAtUtc),
             EndsAtUtc = PromotionMapper.NormalizeUtc(request.EndsAtUtc),

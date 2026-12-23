@@ -489,7 +489,11 @@ export class PublicBookingService {
       )
       .pipe(
         map(unwrapApiEnvelope),
-        tap(detail => this.broadcastLiveBookingPing('reschedule', detail?.reservationId, detail?.propertyId, lookupToken))
+        tap(detail => {
+          if (!request.previewOnly) {
+            this.broadcastLiveBookingPing('reschedule', detail?.reservationId, detail?.propertyId, lookupToken);
+          }
+        })
       );
   }
 

@@ -24,6 +24,9 @@ public sealed class GuestBookingDetailDto
     public DateOnly CheckOutDate { get; set; }
     public int NumberOfGuests { get; set; }
     public decimal TotalAmount { get; set; }
+    public string? PromoCode { get; set; }
+    public decimal PromoDiscountAmount { get; set; }
+    public DateTime? PromoEndsAtUtc { get; set; }
     public decimal DepositRequired { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RemainingBalance { get; set; }

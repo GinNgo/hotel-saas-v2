@@ -116,6 +116,9 @@ export interface GuestInvoiceRecordDto {
   subTotal: number;
   surchargeTotal: number;
   discountTotal: number;
+  promoCode?: string | null;
+  promoDiscountAmount?: number;
+  otherDiscountAmount?: number;
   pointsUsed: number;
   pointsDiscountAmount: number;
   pointsEarned: number;
