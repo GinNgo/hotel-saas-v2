@@ -11,7 +11,7 @@
 | Hạng mục | Thông tin |
 |---|---|
 | **Đề tài** | Đề tài 578 — Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (**LuxeStay Cloud — Hotel SaaS Platform v2**) |
-| **Đơn vị & GVHD** | Khoa CNTT — HCMUTE · ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`) |
+| **Đơn vị & GVHD** | Khoa CNTT — HCMUTE · Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`) |
 | **Sinh viên** | **Trần Trọng Tân** — MSSV `24TX810025` · GitHub [`trantrongtan096`](https://github.com/trantrongtan096) |
 | **Kho mã nguồn** | [`GinNgo/hotel-saas-v2`](https://github.com/GinNgo/hotel-saas-v2) · Staging: `https://luxustay.duckdns.org` |
 | **Nhánh làm việc Tuần 11** | `feature/tan-week11-human-uat-kpi-sus-thesis` (worktree độc lập `D:\hotel-saas-v2-week11`) |
