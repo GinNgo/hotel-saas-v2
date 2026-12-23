@@ -117,6 +117,11 @@ export class I18nService {
     this.setLocale(next);
   }
 
+  /** Reactive, feature-local copy that stays in the owning lazy route's bundle. */
+  pick(vi: string, en: string): string {
+    return this.isEnglish() ? en : vi;
+  }
+
   /**
    * Translates a dot-delimited key using the active locale signal, falling back to `'vi'`
    * and finally returning `key` itself when missing.

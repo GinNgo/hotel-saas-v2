@@ -91,6 +91,12 @@ public sealed class ProcessAiSmartSearchQueryHandler : IRequestHandler<ProcessAi
                 .ToList();
         }
 
+        // Discovery can append nearby alternatives. Don't count those as exact AI matches.
+        if (extracted.LandmarkSlug is not null && extracted.MaxDistanceMeters is { } radius)
+        {
+            properties = properties.Where(p => p.DistanceMeters is { } meters && meters <= radius).ToList();
+        }
+
         LandmarkDto? matchedLandmark = null;
         if (!string.IsNullOrWhiteSpace(extracted.LandmarkSlug))
         {
@@ -128,9 +134,9 @@ public sealed class ProcessAiSmartSearchQueryHandler : IRequestHandler<ProcessAi
         int resultCount,
         LandmarkDto? matchedLandmark)
     {
-        var dest = matchedLandmark != null
-            ? $"khu vực gần {matchedLandmark.Name}"
-            : criteria.DestinationName ?? "hệ thống";
+        var dest = matchedLandmark != null && criteria.MaxDistanceMeters is { } radius
+            ? $"trong bán kính {radius:0.##} m quanh {matchedLandmark.Name}"
+            : $"tại {criteria.DestinationName ?? "hệ thống"}";
 
         var modeStr = criteria.RentalType switch
         {
@@ -140,7 +146,9 @@ public sealed class ProcessAiSmartSearchQueryHandler : IRequestHandler<ProcessAi
             _ => "lưu trú linh hoạt"
         };
 
-        var priceNote = criteria.MaxPrice.HasValue ? $", tối đa {criteria.MaxPrice.Value:N0}đ" : "";
+        var priceNote = criteria.MaxPrice is { } price
+            ? $", tối đa {price.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"))}đ"
+            : "";
         if (criteria.CheckIn is { } arrival && criteria.CheckOut is { } departure && departure <= arrival)
         {
             return "Ngày trả phòng cần sau ngày nhận phòng. Quý khách vui lòng kiểm tra lại khoảng ngày lưu trú.";
@@ -148,11 +156,11 @@ public sealed class ProcessAiSmartSearchQueryHandler : IRequestHandler<ProcessAi
 
         if (resultCount > 0)
         {
-            return $"Dạ chào Quý khách! Em đã tìm thấy {resultCount} cơ sở lưu trú phù hợp tại {dest} ({modeStr}{priceNote}). " +
+            return $"Dạ chào Quý khách! Em đã tìm thấy {resultCount} cơ sở lưu trú phù hợp {dest} ({modeStr}{priceNote}). " +
                    "Quý khách có thể dùng các gợi ý bộ lọc bên dưới để thu hẹp kết quả.";
         }
 
-        return $"Dạ, em chưa tìm thấy cơ sở lưu trú phù hợp tại {dest} ({modeStr}{priceNote}). " +
+        return $"Dạ, em chưa tìm thấy cơ sở lưu trú phù hợp {dest} ({modeStr}{priceNote}). " +
                "Quý khách có thể thử thay đổi khu vực, ngày lưu trú hoặc mức giá.";
     }
 }

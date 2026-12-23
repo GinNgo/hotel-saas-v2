@@ -1162,7 +1162,7 @@ public sealed class SepayWebhookTests
             ["Payment:Sepay:UseSepayQrImage"] = "true",
             ["Payment:Sepay:OverrideAmountVnd"] = "2000"
         });
-        var queryHandler = new GetSubscriptionVietQrQueryHandler(db, tenantSvc, userCtx, new VietQrService(sepayOverrideConfig));
+        var queryHandler = new GetSubscriptionVietQrQueryHandler(db, tenantSvc, userCtx, new VietQrService(sepayOverrideConfig, new StubHostEnvironment(Environments.Staging)));
         var qrDto = await queryHandler.Handle(new GetSubscriptionVietQrQuery(
             PaymentId: subPayment.Id,
             PlatformBankName: "MBBank",
@@ -1195,8 +1195,12 @@ public sealed class SepayWebhookTests
         Assert.Equal(SubscriptionTier.Pro, subscription.Tier);
     }
 
-    [Fact]
-    public async Task WebhooksController_HandleSepayWebhook_ForwardsOverrideAmountVndFromConfiguration()
+    [Theory]
+    [InlineData("Staging", true)]
+    [InlineData("Production", false)]
+    [InlineData("Unknown", false)]
+    public async Task WebhooksController_HandleSepayWebhook_HonorsDemoAmountOnlyInTestEnvironments(
+        string environmentName, bool demoEnabled)
     {
         var db = new SepayFakeDbContext();
         var (_, _, reservation) = SeedReservationWithBank(
@@ -1227,7 +1231,7 @@ public sealed class SepayWebhookTests
         var controller = CreateWebhooksController(
             sender,
             config,
-            new StubHostEnvironment(Environments.Staging),
+            new StubHostEnvironment(environmentName),
             authorizationHeader: $"Apikey {TestSepayApiKey}");
 
         var actionResult = await controller.HandleSepayWebhook(new SepayWebhookPayload
@@ -1245,13 +1249,51 @@ public sealed class SepayWebhookTests
 
         var ok = Assert.IsType<OkObjectResult>(actionResult);
         var response = Assert.IsType<SepayWebhookHttpResponse>(ok.Value);
-        Assert.Equal("confirmed", response.Status);
         Assert.NotNull(captured);
-        Assert.Equal(2_000m, captured!.OverrideRequiredAmountVnd);
-        Assert.Equal(ReservationStatus.Confirmed, reservation.Status);
         var settledPayment = Assert.Single(db.PaymentList);
-        Assert.Equal(750_000m, settledPayment.Amount);
-        Assert.Contains("[DEMO_OVERRIDE:2000->750000]", settledPayment.TransactionRef);
+        Assert.Equal(demoEnabled ? "confirmed" : "partial", response.Status);
+        Assert.Equal<decimal?>(demoEnabled ? 2_000m : null, captured.OverrideRequiredAmountVnd);
+        Assert.Equal(demoEnabled ? ReservationStatus.Confirmed : ReservationStatus.PendingPayment, reservation.Status);
+        Assert.Equal(demoEnabled ? 750_000m : 2_000m, settledPayment.Amount);
+        if (demoEnabled)
+            Assert.Contains("[DEMO_OVERRIDE:2000->750000]", settledPayment.TransactionRef);
+        else
+            Assert.DoesNotContain("DEMO_OVERRIDE", settledPayment.TransactionRef);
+    }
+
+    [Fact]
+    public async Task DemoQr_DepositThenFullPayment_OnlyCreditsRemainingBalanceOnce()
+    {
+        var db = new SepayFakeDbContext();
+        var (_, _, reservation) = SeedReservationWithBank(db, "RES-DEMO01", 1_000_000m, 300_000m, "33958647");
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+        var config = BuildConfig(new Dictionary<string, string?> { ["Payment:Sepay:OverrideAmountVnd"] = "2000" });
+        var qr = new VietQrService(config, new StubHostEnvironment(Environments.Staging));
+
+        foreach (var (id, scope, target) in new[] { (99011L, "DATCOC", 300_000m), (99012L, "THANHTOAN", 700_000m) })
+        {
+            var paymentQr = qr.GenerateDynamicQr(new VietQrPayload(
+                "970422", "33958647", "TEST HOTEL", target, $"{scope} RES-DEMO01", reservation.ConfirmationCode));
+            Assert.Equal(2_000L, paymentQr.Amount);
+            Assert.Equal(target, paymentQr.TargetAmount);
+            Assert.True(paymentQr.IsDemoOverride);
+
+            var command = new ProcessSepayWebhookCommand(
+                Id: id, Gateway: "MBBank", TransactionDate: "2026-12-21 09:05:00",
+                AccountNumber: paymentQr.AccountNumber, SubAccount: null, Code: "RESDEMO01",
+                Content: paymentQr.Description, TransferType: "in", Description: null,
+                TransferAmount: paymentQr.Amount, Accumulated: null, ReferenceCode: $"FT-{id}",
+                OverrideRequiredAmountVnd: 2_000m);
+
+            Assert.Equal("confirmed", (await handler.Handle(command, CancellationToken.None)).Status);
+            Assert.Equal("duplicate", (await handler.Handle(command, CancellationToken.None)).Status);
+            var payment = db.PaymentList.Last();
+            Assert.Equal(target, payment.Amount);
+            Assert.Contains($"[DEMO_OVERRIDE:2000->{target:0}]", payment.TransactionRef);
+        }
+
+        Assert.Equal(2, db.PaymentList.Count);
+        Assert.Equal(reservation.TotalAmount, db.PaymentList.Sum(p => p.Amount));
     }
 
     [Theory]
@@ -1596,7 +1638,7 @@ public sealed class SepayWebhookTests
 
     private static async Task<object?> WrapResult<T>(Task<T> task) => await task;
 
-    private sealed class StubHostEnvironment : IHostEnvironment
+    internal sealed class StubHostEnvironment : IHostEnvironment
     {
         public StubHostEnvironment(string environmentName) => EnvironmentName = environmentName;
         public string EnvironmentName { get; set; }

@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
 
 interface TrustPillar {
@@ -16,18 +17,18 @@ interface TrustPillar {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
-    <section aria-label="Nguyên tắc vận hành & Đặt phòng minh bạch">
+    <section [attr.aria-label]="i18n.pick('Nguyên tắc vận hành & Đặt phòng minh bạch', 'Booking terms and policies')">
       <div class="text-center max-w-2xl mx-auto mb-8">
         <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
-          An Tâm Kiểm Tra Phòng Trống &amp; Báo Giá Trực Tiếp
+          {{ i18n.pick('An Tâm Kiểm Tra Phòng Trống & Báo Giá Trực Tiếp', 'Check live rates and availability with confidence') }}
         </h2>
         <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 text-pretty">
-          Dữ liệu phòng trống, thuế phí và chính sách hủy phòng được đồng bộ trực tiếp từ từng cơ sở lưu trú.
+          {{ i18n.pick('Dữ liệu phòng trống, thuế phí và chính sách hủy phòng được đồng bộ trực tiếp từ từng cơ sở lưu trú.', 'Each property provides its availability, taxes, fees and cancellation terms.') }}
         </p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        @for (pillar of pillars; track pillar.title) {
+        @for (pillar of pillars(); track $index) {
           <div
             class="rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] p-5 shadow-2xs hover:shadow-md transition-all duration-200 group flex flex-col justify-between"
           >
@@ -55,34 +56,36 @@ interface TrustPillar {
   `
 })
 export class TrustPillarsComponent {
-  readonly pillars: TrustPillar[] = [
+  readonly i18n = inject(I18nService);
+
+  readonly pillars = computed<TrustPillar[]>(() => [
     {
       icon: 'pi pi-clock',
       iconBg: 'bg-[var(--brand-primary-50)]',
       iconColor: 'text-[var(--brand-primary)]',
-      title: 'Giữ Phòng Tạm Thời Theo Thời Gian Thực',
-      description: 'Giữ chỗ trong 15 phút (có thể gia hạn 1 lần thêm 5 phút) trong lúc bạn kiểm tra thông tin và hoàn tất đặt phòng.'
+      title: this.i18n.pick('Giữ Phòng Tạm Thời Theo Thời Gian Thực', 'Hold a room in real time'),
+      description: this.i18n.pick('Giữ chỗ trong 15 phút (có thể gia hạn 1 lần thêm 5 phút) trong lúc bạn kiểm tra thông tin và hoàn tất đặt phòng.', 'Take 15 minutes to check your details and complete your booking. You can extend the hold once for five more minutes.')
     },
     {
       icon: 'pi pi-verified',
       iconBg: 'bg-[var(--status-success-bg)]',
       iconColor: 'text-[var(--status-success-fg)]',
-      title: 'Xem Trước Điều Kiện Hủy Phòng',
-      description: 'Hiển thị rõ mức phí hủy và số tiền dự kiến hoàn trả theo chính sách của cơ sở trước khi bạn xác nhận hủy.'
+      title: this.i18n.pick('Xem Trước Điều Kiện Hủy Phòng', 'Review cancellation terms'),
+      description: this.i18n.pick('Hiển thị rõ mức phí hủy và số tiền dự kiến hoàn trả theo chính sách của cơ sở trước khi bạn xác nhận hủy.', 'See the cancellation fee and estimated refund under the property policy before you confirm.')
     },
     {
       icon: 'pi pi-wallet',
       iconBg: 'bg-[var(--status-warning-bg)]',
       iconColor: 'text-[var(--status-warning-fg)]',
-      title: 'Báo Giá Theo Biểu Giá Cơ Sở',
-      description: 'Tính giá trực tiếp theo giờ, qua đêm hoặc theo ngày cùng thuế VAT và phí dịch vụ do từng cơ sở cấu hình.'
+      title: this.i18n.pick('Báo Giá Theo Biểu Giá Cơ Sở', 'Rates set by each property'),
+      description: this.i18n.pick('Tính giá trực tiếp theo giờ, qua đêm hoặc theo ngày cùng thuế VAT và phí dịch vụ do từng cơ sở cấu hình.', 'See hourly, overnight and daily rates, including VAT and service fees set by the property.')
     },
     {
       icon: 'pi pi-sparkles',
       iconBg: 'bg-[var(--surface-subtle)]',
       iconColor: 'text-[var(--text-primary)]',
-      title: 'Tra Cứu Mã Đặt Phòng & Trợ Lý AI',
-      description: 'Hỗ trợ tìm kiếm chỗ nghỉ theo khu vực, khoảng cách địa danh và tra cứu chi tiết đơn đặt phòng bằng mã bảo mật.'
+      title: this.i18n.pick('Tra Cứu Mã Đặt Phòng & Trợ Lý AI', 'Booking lookup and AI assistance'),
+      description: this.i18n.pick('Hỗ trợ tìm kiếm chỗ nghỉ theo khu vực, khoảng cách địa danh và tra cứu chi tiết đơn đặt phòng bằng mã bảo mật.', 'Find stays near a landmark or in a specific area and look up your booking with a secure code.')
     }
-  ];
+  ]);
 }

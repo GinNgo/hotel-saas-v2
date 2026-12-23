@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, Output, EventEmitter, signal, computed } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, Output, EventEmitter, signal, computed } from '@angular/core';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { VIETNAM_34_PROVINCES, VietnamProvinceDestination, VietnamRegion } from '../../../../core/data/vietnam-provinces.data';
@@ -28,10 +29,10 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
       <div class="flex flex-col md:flex-row md:items-end justify-between mb-6 gap-4 border-b border-[var(--border-subtle)] pb-4">
         <div>
           <h2 class="text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight font-display text-balance">
-            Khám Phá Địa Danh &amp; Resort Nghỉ Dưỡng
+            {{ i18n.pick('Khám Phá Địa Danh & Resort Nghỉ Dưỡng', 'Explore destinations and resorts') }}
           </h2>
           <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl leading-relaxed text-pretty">
-            Khám phá mạng lưới điểm đến theo chuẩn địa giới 34 tỉnh/thành phố từ địa đầu Lũng Cú đến Mũi Cà Mau.
+            {{ i18n.pick('Khám phá mạng lưới điểm đến theo chuẩn địa giới 34 tỉnh/thành phố từ địa đầu Lũng Cú đến Mũi Cà Mau.', 'Discover all 34 provinces and cities of Vietnam, from Lũng Cú in the north to Cà Mau in the south.') }}
           </p>
         </div>
 
@@ -45,12 +46,12 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
               class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 transition-colors"
             >
               <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
-              <span>Thu gọn</span>
+              <span>{{ i18n.pick('Thu gọn', 'Collapse') }}</span>
             </button>
           }
           <!-- Live Search Input -->
           <div class="relative w-full sm:w-64">
-            <label for="popular-destinations-search" class="sr-only">Tìm kiếm địa danh</label>
+            <label for="popular-destinations-search" class="sr-only">{{ i18n.pick('Tìm kiếm địa danh', 'Search destinations') }}</label>
             <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs" aria-hidden="true"></i>
             <input
               id="popular-destinations-search"
@@ -58,14 +59,14 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
               type="text"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
-              placeholder="Tìm tỉnh, vịnh, đèo, chợ..."
+              [placeholder]="i18n.pick('Tìm tỉnh, vịnh, đèo, chợ...', 'Find a province, bay, pass or market...')"
               class="w-full min-h-11 pl-8 pr-11 py-2 rounded-xl text-xs bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] focus:border-[var(--brand-primary)] focus:ring-2 focus:ring-[var(--brand-primary)] focus:outline-none transition-all placeholder:text-[var(--text-muted)] placeholder:opacity-100 font-medium"
             />
             @if (searchQuery()) {
               <button
                 type="button"
                 (click)="searchQuery.set('')"
-                aria-label="Xóa từ khóa tìm kiếm điểm đến"
+                [attr.aria-label]="i18n.pick('Xóa từ khóa tìm kiếm điểm đến', 'Clear destination search')"
                 class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs cursor-pointer"
               >
                 <i class="pi pi-times-circle" aria-hidden="true"></i>
@@ -76,7 +77,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
       </div>
 
       <!-- Region Filter Group (<= 4 streamlined toggle pills across 3 regions) -->
-      <div class="flex flex-wrap items-center gap-2 pb-3 mb-6 text-xs font-semibold" role="group" aria-label="Lọc điểm đến theo vùng miền">
+      <div class="flex flex-wrap items-center gap-2 pb-3 mb-6 text-xs font-semibold" role="group" [attr.aria-label]="i18n.pick('Lọc điểm đến theo vùng miền', 'Filter destinations by region')">
         <button
           type="button"
           [attr.aria-pressed]="selectedRegion() === 'all'"
@@ -84,7 +85,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
           [class]="selectedRegion() === 'all' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Tất cả</span>
+          <span>{{ i18n.pick('Tất cả', 'All') }}</span>
           <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'all' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ totalCount() }}</span>
         </button>
 
@@ -95,7 +96,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
           [class]="selectedRegion() === 'north' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Miền Bắc</span>
+          <span>{{ i18n.pick('Miền Bắc', 'Northern Vietnam') }}</span>
           <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'north' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ northCount() }}</span>
         </button>
 
@@ -106,7 +107,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
           [class]="selectedRegion() === 'central-highlands' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Miền Trung &amp; Tây Nguyên</span>
+          <span>{{ i18n.pick('Miền Trung & Tây Nguyên', 'Central Vietnam and the Central Highlands') }}</span>
           <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'central-highlands' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ centralHighlandsCount() }}</span>
         </button>
 
@@ -117,7 +118,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
           [class]="selectedRegion() === 'south' ? activeTabClass : inactiveTabClass"
           class="min-h-11 px-3.5 py-2 rounded-xl transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-2xs"
         >
-          <span>Miền Nam</span>
+          <span>{{ i18n.pick('Miền Nam', 'Southern Vietnam') }}</span>
           <span class="text-xs px-2 py-0.5 rounded-full font-bold tabular-nums" [class]="selectedRegion() === 'south' ? 'bg-black/15 dark:bg-white/25 text-[var(--brand-primary-fg)]' : 'bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)]'">{{ southCount() }}</span>
         </button>
       </div>
@@ -149,7 +150,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
                 <!-- Top Badge (Region) -->
                 <div class="absolute top-2.5 left-2.5 flex items-center">
                   <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold tracking-tight bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs">
-                    {{ dest.regionName }}
+                    {{ i18n.pick(dest.regionName, regions[dest.region]) }}
                   </span>
                 </div>
               </div>
@@ -161,7 +162,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
                     {{ dest.shortName }}
                   </h3>
                   <p class="text-xs font-semibold text-[var(--brand-primary)] mt-1 truncate">
-                    {{ dest.tag }}
+                    {{ i18n.pick(dest.tag, englishTags[dest.tag] ?? dest.tag) }}
                   </p>
 
                   @if (formatDestinationZone(dest); as zoneSummary) {
@@ -179,7 +180,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
 
                 <!-- Action Footer -->
                 <div class="mt-2.5 pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between gap-1">
-                  <span class="text-xs font-semibold text-[var(--brand-primary)]">Xem cơ sở lưu trú</span>
+                  <span class="text-xs font-semibold text-[var(--brand-primary)]">{{ i18n.pick('Xem cơ sở lưu trú', 'View stays') }}</span>
                   <div class="w-6 h-6 rounded-full bg-[var(--surface-subtle)] group-hover:bg-[var(--brand-primary)] group-hover:text-[var(--brand-primary-fg)] text-[var(--text-secondary)] flex items-center justify-center transition-colors shrink-0">
                     <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                   </div>
@@ -199,7 +200,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
                 (click)="showMore()"
                 class="min-h-11 inline-flex items-center gap-2 px-6 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-2xs hover:shadow-sm transition-all cursor-pointer tabular-nums"
               >
-                <span>Xem Thêm {{ nextBatchCount() }} Tỉnh Thành ({{ remainingCount() }} còn lại)</span>
+                <span>{{ i18n.pick('Xem Thêm ' + nextBatchCount() + ' Tỉnh Thành (' + remainingCount() + ' còn lại)', 'Show ' + nextBatchCount() + ' more (' + remainingCount() + ' left)') }}</span>
                 <i class="pi pi-chevron-down" aria-hidden="true"></i>
               </button>
             }
@@ -210,7 +211,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
                 (click)="collapseDestinations()"
                 class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-all cursor-pointer"
               >
-                <span>Thu gọn</span>
+                <span>{{ i18n.pick('Thu gọn', 'Collapse') }}</span>
                 <i class="pi pi-chevron-up" aria-hidden="true"></i>
               </button>
             }
@@ -222,8 +223,8 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
           <app-empty-state
             icon="pi-search"
             [title]="emptySearchTitle()"
-            description="Vui lòng thử tìm kiếm với từ khóa khác như &quot;Hà Nội&quot;, &quot;Đà Lạt&quot;, &quot;Vịnh Hạ Long&quot;, v.v."
-            actionLabel="Xem toàn bộ 34 tỉnh thành"
+            [description]="i18n.pick('Vui lòng thử tìm kiếm với từ khóa khác như &quot;Hà Nội&quot;, &quot;Đà Lạt&quot;, &quot;Vịnh Hạ Long&quot;, v.v.', 'Try another search, such as Hà Nội, Đà Lạt or Hạ Long Bay.')"
+            [actionLabel]="i18n.pick('Xem toàn bộ 34 tỉnh thành', 'View all 34 provinces and cities')"
             (actionClick)="searchQuery.set('')"
           />
         </div>
@@ -232,7 +233,54 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
   `
 })
 export class PopularDestinationsComponent {
+  readonly i18n = inject(I18nService);
+
   @Output() selectDestination = new EventEmitter<string>();
+
+  readonly regions: Readonly<Record<VietnamRegion, string>> = {
+    all: 'All',
+    north: 'Northern Vietnam',
+    central: 'Central Vietnam',
+    south: 'Southern Vietnam',
+    highlands: 'Central Highlands',
+  };
+
+  readonly englishTags: Readonly<Partial<Record<string, string>>> = {
+    'Thủ Đô Ngàn Năm': 'A thousand years of history',
+    'Thác Nước Hùng Vĩ': 'Majestic waterfalls',
+    'Cực Bắc Hùng Vĩ': 'The northern frontier',
+    'Chiến Trường Xưa': 'Historic battlefields',
+    'Biên Ải Tây Bắc': 'Northwestern borderlands',
+    'Thiên Đường Săn Mây': 'Above the clouds',
+    'Săn Mây & Mùa Vàng': 'Clouds and golden rice terraces',
+    'Hồ Ngọc Đại Ngàn': 'A jewel among the mountains',
+    'Xứ Lạng Biên Cương': 'The Lạng Sơn frontier',
+    'Kỳ Quan & Đặc Khu': 'Natural wonders and islands',
+    'Kinh Bắc Di Sản': 'Kinh Bắc heritage',
+    'Đất Tổ & Nghỉ Dưỡng': 'Ancestral lands and retreats',
+    'Thành Phố Cảng & Đặc Khu': 'Port city and islands',
+    'Phố Hiến & Đồng Bằng': 'Phố Hiến and the delta',
+    'Di Sản Kép UNESCO': 'UNESCO cultural and natural heritage',
+    'Biển & Đại Ngàn': 'Coast and highlands',
+    'Xứ Nghệ Nghĩa Tình': 'A warm welcome in Nghệ An',
+    'Biển Thiên Cầm': 'Thiên Cầm Beach',
+    'Hang Động & Đặc Khu': 'Caves and islands',
+    'Di Sản Cố Đô': 'The imperial capital',
+    'Đô Thị Biển & Di Sản': 'Coastal city and heritage',
+    'Đặc Khu Biển & Đại Ngàn': 'Islands and mountain forests',
+    'Thiên Đường Vịnh Biển': 'Scenic bays',
+    'Rừng Vàng Biển Bạc': 'Forests and coastline',
+    'Cà Phê & Biển Xanh': 'Coffee and blue seas',
+    'Ngàn Hoa, Resort & Đảo': 'Flowers, resorts and islands',
+    'Sinh Thái Cận Đô': 'Nature near the city',
+    'Siêu Đô Thị & Biển Đảo': 'City life and islands',
+    'Nóc Nhà Nam Bộ': 'The highest peak in the south',
+    'Đất Sen Hồng': 'Land of pink lotuses',
+    'Xứ Dừa & Miệt Vườn': 'Coconut groves and orchards',
+    'Đảo Ngọc & Tâm Linh': 'Island retreats and sacred sites',
+    'Thủ Phủ Miền Tây': 'Heart of the Mekong Delta',
+    'Cực Nam Tổ Quốc': 'The southern tip of Vietnam',
+  };
 
   readonly allDestinations: readonly VietnamProvinceDestination[] = [...VIETNAM_34_PROVINCES].sort((a, b) => {
     const idxA = CURATED_HUB_PRIORITY.indexOf(a.id);
@@ -256,7 +304,9 @@ export class PopularDestinationsComponent {
   readonly searchQuery = signal<string>('');
   readonly visibleLimit = signal<number>(this.initialLimit);
   readonly emptySearchTitle = computed<string>(
-    () => `Không tìm thấy địa danh nào phù hợp với "${this.searchQuery()}"`
+    () => this.i18n.isEnglish()
+      ? `No destinations found for “${this.searchQuery()}”`
+      : `Không tìm thấy địa danh nào phù hợp với "${this.searchQuery()}"`
   );
 
   readonly activeTabClass = 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-semibold shadow-2xs';
@@ -279,7 +329,7 @@ export class PopularDestinationsComponent {
       const inName = d.name.toLowerCase().includes(query) || d.shortName.toLowerCase().includes(query);
       const inZone = d.touristZone.toLowerCase().includes(query);
       const inLandmark = d.hotLandmarks.some(l => l.toLowerCase().includes(query));
-      const inTag = d.tag.toLowerCase().includes(query);
+      const inTag = d.tag.toLowerCase().includes(query) || (this.englishTags[d.tag] ?? '').toLowerCase().includes(query);
 
       return inName || inZone || inLandmark || inTag;
     });

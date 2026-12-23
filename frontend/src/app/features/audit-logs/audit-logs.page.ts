@@ -74,7 +74,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             rel="noopener noreferrer"
             data-testid="open-grafana-logs-btn"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 text-white shadow-2xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            title="Mở bảng tra cứu Log lỗi và hệ thống trên Grafana"
+            title="Mở nhật ký lỗi và hệ thống trên Grafana"
           >
             <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
             <span>{{ 'auditLogs.openGrafanaLogs' | t }}</span>
@@ -112,13 +112,13 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
             <h2 class="text-sm font-bold uppercase tracking-wider">Hạn chế quyền truy cập</h2>
           </div>
           <p class="text-xs sm:text-sm text-amber-800 dark:text-amber-300 leading-relaxed">
-            Chức năng Nhật ký kiểm toán chỉ dành cho tài khoản được cấp quyền xem Nhật ký kiểm toán (AUDIT_LOGS:Read) hoặc Quản trị viên nền tảng. Tài khoản hiện tại không có quyền xem lịch sử kiểm toán.
+            Tài khoản của bạn chưa có quyền xem nhật ký hoạt động. Hãy liên hệ quản trị viên để được cấp quyền.
           </p>
         </div>
       } @else {
 
         <!-- 3. BỘ LỌC TÌM KIẾM (FILTER BAR) -->
-        <section aria-label="Bộ lọc nhật ký kiểm toán" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-4">
+        <section aria-label="Bộ lọc nhật ký hoạt động" class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <!-- Lọc Hành động -->
             <div>
@@ -200,7 +200,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
           <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
             <!-- Tìm kiếm tự do -->
             <div class="relative flex-1 max-w-md">
-              <label for="audit-search-input" class="sr-only">Tìm kiếm nhật ký kiểm toán</label>
+              <label for="audit-search-input" class="sr-only">Tìm kiếm nhật ký hoạt động</label>
               <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
               <input
                 id="audit-search-input"
@@ -256,13 +256,13 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
           @if (loading()) {
             <div role="status" class="p-12 text-center space-y-3">
               <div class="animate-spin motion-reduce:animate-none w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto"></div>
-              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang tải nhật ký kiểm toán...</p>
+              <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang tải nhật ký hoạt động...</p>
             </div>
           } @else if (sortedAuditLogs().length === 0) {
             <div class="p-8">
               <app-empty-state
-                title="Chưa có dữ liệu kiểm toán"
-                description="Không tìm thấy bản ghi nhật ký kiểm toán nào khớp với bộ lọc hiện tại."
+                title="Không tìm thấy hoạt động"
+                description="Không tìm thấy bản ghi nhật ký hoạt động nào khớp với bộ lọc hiện tại."
                 iconClass="pi pi-history"
               ></app-empty-state>
             </div>
@@ -526,7 +526,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                             [ngClass]="log.action === 'Update'
                               ? 'border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100/80 active:bg-indigo-200 text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
                               : 'border-slate-200 bg-slate-50 hover:bg-slate-100 active:bg-slate-200 text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'"
-                            [title]="log.action === 'Update' ? 'Xem so sánh chi tiết trước và sau thay đổi' : 'Xem chi tiết dữ liệu kiểm toán'"
+                            [title]="log.action === 'Update' ? 'Xem so sánh chi tiết trước và sau thay đổi' : 'Xem chi tiết hoạt động'"
                           >
                             <i class="pi text-xs" [ngClass]="getActionButtonIcon(log.action)" aria-hidden="true"></i>
                             <span>{{ getActionButtonLabel(log.action) }}</span>
@@ -585,7 +585,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                 </span>
               </div>
               <h2 id="modal-audit-title" class="text-lg font-black text-slate-900 dark:text-slate-100 tracking-tight">
-                {{ selectedDetail()?.action === 'Update' ? 'So sánh chi tiết thay đổi' : 'Chi tiết nhật ký kiểm toán' }}
+                {{ selectedDetail()?.action === 'Update' ? 'So sánh chi tiết thay đổi' : 'Chi tiết nhật ký hoạt động' }}
               </h2>
               <p class="text-xs text-slate-600 dark:text-slate-400 tabular-nums">
                 Thời điểm: <strong class="text-slate-800 dark:text-slate-100">{{ selectedDetail()?.createdAtUtc | businessDateTime }}</strong>
@@ -824,7 +824,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
                     <summary class="font-bold text-slate-700 dark:text-slate-200 cursor-pointer flex items-center justify-between select-none">
                       <span class="flex items-center gap-2">
                         <i class="pi pi-code text-slate-500" aria-hidden="true"></i>
-                        <span>Mã định danh kỹ thuật & Khai thác kiểm toán ({{ getTechnicalChanges(item.changes).length }} trường)</span>
+                        <span>Mã định danh và thông tin kỹ thuật ({{ getTechnicalChanges(item.changes).length }} trường)</span>
                       </span>
                       <i class="pi pi-chevron-down text-slate-400 group-open:rotate-180 transition-transform" aria-hidden="true"></i>
                     </summary>
@@ -861,7 +861,7 @@ type AuditSortField = 'createdAtUtc' | 'userFullName' | 'action' | 'entityName';
           <!-- Modal Footer (Sticky Bottom) -->
           <div class="p-4 sm:p-5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-800/80 shrink-0 flex items-center justify-between gap-3">
             <span class="text-xs text-slate-500 dark:text-slate-400 font-medium hidden sm:inline">
-              {{ selectedDetail()?.action === 'Create' ? 'Bản ghi kiểm toán bất biến phục vụ quản trị.' : (selectedDetail()?.action === 'Delete' ? 'Dữ liệu được lưu trữ vĩnh viễn theo quy định kiểm toán.' : 'Dữ liệu được ghi nhận tự động qua hệ thống Audit.') }}
+              Hệ thống tự động ghi lại hoạt động này.
             </span>
             <button
               type="button"
@@ -941,7 +941,7 @@ export class AuditLogsPage implements OnInit {
   searchKeyword = '';
 
   /**
-   * Kiểm tra quyền truy cập màn hình Nhật ký kiểm toán dựa trên phạm vi tài khoản và bitmask RBAC hiện hành.
+   * Kiểm tra quyền truy cập màn hình Nhật ký hoạt động dựa trên phạm vi tài khoản và bitmask RBAC hiện hành.
    *
    * Lý do bảo mật & đồng bộ kiến trúc:
    * - SuperAdmin / PlatformAdmin được phép truy cập bằng luồng platform audit riêng (`AuditLogsController`).
@@ -950,7 +950,7 @@ export class AuditLogsPage implements OnInit {
    *   tên vai trò (`Owner`/`Manager`) hay danh sách `memberships` của chi nhánh khác để tránh rò rỉ quyền khi
    *   chuyển chi nhánh hoặc chặn nhầm Custom Role đã được cấp quyền `AUDIT_LOGS:1`.
    *
-   * @returns `true` nếu phiên đăng nhập hiện tại được phép xem nhật ký kiểm toán, ngược lại `false`.
+   * @returns `true` nếu phiên đăng nhập hiện tại được phép xem nhật ký hoạt động, ngược lại `false`.
    */
   readonly isAuthorized = computed(() => {
     const user = this.authService.currentUser;
@@ -1119,12 +1119,12 @@ export class AuditLogsPage implements OnInit {
             this.auditLogs.set(res.data.items);
             this.totalRecords.set(res.data.totalCount);
           } else {
-            this.errorMessage.set(res.message || 'Không thể tải nhật ký kiểm toán.');
+            this.errorMessage.set(res.message || 'Không thể tải nhật ký hoạt động.');
           }
         },
         error: err => {
           this.loading.set(false);
-          const msg = err?.error?.message || 'Lỗi kết nối khi tải nhật ký kiểm toán.';
+          const msg = err?.error?.message || 'Lỗi kết nối khi tải nhật ký hoạt động.';
           this.errorMessage.set(msg);
         }
       });
@@ -1165,11 +1165,11 @@ export class AuditLogsPage implements OnInit {
   }
 
   /**
-   * Xuất danh sách nhật ký kiểm toán hiện tại ra file CSV theo chuẩn báo cáo kiểm toán doanh nghiệp.
+   * Xuất danh sách nhật ký hoạt động hiện tại ra file CSV theo chuẩn báo cáo kiểm toán doanh nghiệp.
    */
   exportToCsv(): void {
     if (this.auditLogs().length === 0) {
-      this.alertService.toastWarning('Không có dữ liệu nhật ký kiểm toán để xuất file CSV.');
+      this.alertService.toastWarning('Không có dữ liệu nhật ký hoạt động để xuất file CSV.');
       return;
     }
 
@@ -1329,7 +1329,7 @@ export class AuditLogsPage implements OnInit {
         6000
       );
     } else {
-      this.alertService.toastSuccess(`Đã xuất thành công ${items.length} bản ghi kiểm toán ra file CSV.`);
+      this.alertService.toastSuccess(`Đã xuất thành công ${items.length} bản ghi hoạt động ra tệp CSV.`);
     }
   }
 
@@ -1365,13 +1365,13 @@ export class AuditLogsPage implements OnInit {
           if (res.success && res.data) {
             this.selectedDetail.set(res.data);
           } else {
-            this.alertService.error(res.message || 'Không tìm thấy chi tiết nhật ký kiểm toán.');
+            this.alertService.error(res.message || 'Không tìm thấy chi tiết nhật ký hoạt động.');
             this.closeDetailModal();
           }
         },
         error: err => {
           this.isDetailLoading.set(false);
-          this.alertService.error(err?.error?.message || 'Lỗi khi tải chi tiết kiểm toán.');
+          this.alertService.error(err?.error?.message || 'Không thể tải chi tiết hoạt động.');
           this.closeDetailModal();
         }
       });

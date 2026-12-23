@@ -10,7 +10,9 @@ namespace HotelSaas.Application.Auth.Commands.GoogleLogin;
 /// </summary>
 /// <param name="IdToken">Cryptographically signed Google ID Token or sandbox test token.</param>
 /// <param name="RememberMe">When true, issues a 30-day persistent refresh token; otherwise 1-day session refresh token.</param>
+/// <param name="ManagementOnly">Require existing management access and never provision a customer on this login.</param>
 public sealed record GoogleLoginCommand(
     string IdToken,
-    bool RememberMe = true
+    bool RememberMe = true,
+    bool ManagementOnly = false
 ) : IRequest<LoginResponse>;

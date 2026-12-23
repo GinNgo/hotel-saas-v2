@@ -11,6 +11,7 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import {
   PropertyType,
@@ -46,6 +47,17 @@ export interface BrandPropertyPriceDisplay {
   readonly unitLabel: string;
 }
 
+const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
+  'Khách sạn': 'Hotel',
+  'Resort nghỉ dưỡng': 'Resort',
+  'Biệt thự': 'Villa',
+  'Căn hộ dịch vụ': 'Serviced apartment',
+  'Khách sạn Boutique': 'Boutique hotel',
+  'Nhà khách (B&B)': 'Bed & breakfast',
+  'Nhà nghỉ': 'Motel',
+  'Khách sạn & Lưu trú': 'Accommodation',
+};
+
 @Component({
   selector: 'app-tenant-brand',
   standalone: true,
@@ -74,7 +86,7 @@ export interface BrandPropertyPriceDisplay {
           <div
             role="status"
             aria-live="polite"
-            aria-label="Đang tải danh sách thương hiệu đối tác"
+            [attr.aria-label]="i18n.pick('Đang tải danh sách thương hiệu đối tác', 'Loading partner brands')"
             class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
           >
             @for (skeleton of [1, 2, 3]; track skeleton) {
@@ -106,13 +118,12 @@ export interface BrandPropertyPriceDisplay {
                   <h1
                     class="font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
                   >
-                    Chuỗi Thương Hiệu &amp; Cơ Sở Đối Tác Toàn&nbsp;Quốc
+                    {{ i18n.pick('Chuỗi Thương Hiệu & Cơ Sở Đối Tác Toàn\u00A0Quốc', 'Hotel brands & partner properties across Vietnam') }}
                   </h1>
                   <p
                     class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
                   >
-                    Khám phá các chuỗi khách sạn đa chi nhánh cùng cơ sở lưu trú độc lập xác thực —
-                    đồng bộ phòng trống trực tiếp theo giờ, qua đêm hoặc theo&nbsp;ngày.
+                    {{ i18n.pick('Khám phá các chuỗi khách sạn đa chi nhánh cùng cơ sở lưu trú độc lập xác thực — đồng bộ phòng trống trực tiếp theo giờ, qua đêm hoặc theo\u00A0ngày.', 'Explore hotel chains and verified independent stays with live availability for hourly, overnight or daily bookings.') }}
                   </p>
                 </div>
 
@@ -124,7 +135,7 @@ export interface BrandPropertyPriceDisplay {
                     class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors"
                   >
                     <i class="pi pi-search text-xs" aria-hidden="true"></i>
-                    <span>Tìm phòng tất cả thương hiệu</span>
+                    <span>{{ i18n.pick('Tìm phòng tất cả thương hiệu', 'Find rooms across all brands') }}</span>
                   </a>
                 </div>
               </div>
@@ -138,14 +149,14 @@ export interface BrandPropertyPriceDisplay {
                     id="brands-directory-heading"
                     class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
                   >
-                    Hệ Thống Thương Hiệu Đang Hoạt&nbsp;Động
+                    {{ i18n.pick('Hệ Thống Thương Hiệu Đang Hoạt\u00A0Động', 'Active partner brands') }}
                   </h2>
                   <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 text-pretty">
-                    Đang hiển thị
+                    {{ i18n.pick('Đang hiển thị', 'Showing') }}
                     <strong class="text-[var(--text-primary)] tabular-nums">{{
                       filteredBrands().length
                     }}</strong>
-                    thương hiệu đối tác lưu trú trên khắp Việt&nbsp;Nam.
+                    {{ i18n.pick('thương hiệu đối tác lưu trú trên khắp Việt\u00A0Nam.', filteredBrands().length === 1 ? 'partner brand across Vietnam.' : 'partner brands across Vietnam.') }}
                   </p>
                 </div>
               </div>
@@ -154,13 +165,13 @@ export interface BrandPropertyPriceDisplay {
               <div
                 class="flex flex-wrap items-center gap-2 pb-4 border-b border-[var(--border-subtle)]"
                 role="group"
-                aria-label="Lọc thương hiệu theo loại hình lưu trú"
+                [attr.aria-label]="i18n.pick('Lọc thương hiệu theo loại hình lưu trú', 'Filter brands by property type')"
               >
                 <span
                   class="text-xs font-bold text-[var(--text-secondary)] mr-1 inline-flex items-center gap-1.5"
                 >
                   <i class="pi pi-filter text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                  <span>Loại hình:</span>
+                  <span>{{ i18n.pick('Loại hình:', 'Property type:') }}</span>
                 </span>
                 @for (opt of propertyTypeFilterOptions(); track opt.value) {
                   <button
@@ -215,15 +226,15 @@ export interface BrandPropertyPriceDisplay {
                               <span class="text-xs text-[var(--brand-primary)] font-semibold tabular-nums">
                                 {{
                                   brand.totalProperties === 1
-                                    ? '1 cơ sở lưu trú'
-                                    : brand.totalProperties + ' chi nhánh đang hoạt động'
+                                    ? i18n.pick('1 cơ sở lưu trú', '1 property')
+                                    : brand.totalProperties + i18n.pick(' chi nhánh đang hoạt động', ' active properties')
                                 }}
                               </span>
                               @if (brand.totalProperties === 1) {
                                 <span
                                   class="px-2 py-1 rounded-full text-xs font-semibold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]"
                                 >
-                                  Đối tác độc lập
+                                  {{ i18n.pick('Đối tác độc lập', 'Independent partner') }}
                                 </span>
                               }
                             </div>
@@ -231,7 +242,7 @@ export interface BrandPropertyPriceDisplay {
                         </div>
 
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-3 text-pretty">
-                          {{ formatBrandDescription(brand.description) }}
+                          {{ formatBrandDescription(brand) }}
                         </p>
 
                         @if (brand.propertyTypes && brand.propertyTypes.length > 0) {
@@ -249,7 +260,7 @@ export interface BrandPropertyPriceDisplay {
                         @if (brand.provinces.length > 0) {
                           <div class="pt-3 border-t border-[var(--border-subtle)] space-y-2">
                             <span class="text-xs font-semibold text-[var(--text-muted)] block">
-                              Khu vực có mặt:
+                              {{ i18n.pick('Khu vực có mặt:', 'Locations:') }}
                             </span>
                             <div class="flex flex-wrap gap-1.5">
                               @for (
@@ -272,7 +283,7 @@ export interface BrandPropertyPriceDisplay {
                                   data-testid="brand-extra-provinces-badge"
                                   class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-bold tabular-nums"
                                 >
-                                  +{{ brand.provinces.length - brandCardProvinceCap }} tỉnh thành
+                                  +{{ brand.provinces.length - brandCardProvinceCap }} {{ i18n.pick('tỉnh thành', brand.provinces.length - brandCardProvinceCap === 1 ? 'location' : 'locations') }}
                                 </span>
                               }
                             </div>
@@ -295,7 +306,7 @@ export interface BrandPropertyPriceDisplay {
                               ({{ brand.reviewCount }})
                             </span>
                           } @else {
-                            <span class="text-[var(--text-muted)]">Chưa có đánh giá</span>
+                            <span class="text-[var(--text-muted)]">{{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}</span>
                           }
                         </div>
 
@@ -307,8 +318,8 @@ export interface BrandPropertyPriceDisplay {
                         >
                           <span>{{
                             brand.totalProperties === 1
-                              ? 'Xem cơ sở'
-                              : 'Xem ' + brand.totalProperties + ' chi nhánh'
+                              ? i18n.pick('Xem cơ sở', 'View property')
+                              : i18n.pick('Xem ', 'View ') + brand.totalProperties + i18n.pick(' chi nhánh', ' properties')
                           }}</span>
                           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                         </a>
@@ -320,9 +331,9 @@ export interface BrandPropertyPriceDisplay {
                 <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                   <app-empty-state
                     icon="pi-building"
-                    title="Chưa có thương hiệu phù hợp với loại hình đang&nbsp;chọn"
-                    description="Quý khách vui lòng chọn loại hình lưu trú khác hoặc xem toàn bộ danh mục đối&nbsp;tác."
-                    actionLabel="Hiển thị tất cả thương hiệu"
+                    [title]="i18n.pick('Chưa có thương hiệu phù hợp với loại hình đang\u00A0chọn', 'No matching brands')"
+                    [description]="i18n.pick('Quý khách vui lòng chọn loại hình lưu trú khác hoặc xem toàn bộ danh mục đối\u00A0tác.', 'Choose a different property type or browse all partner brands.')"
+                    [actionLabel]="i18n.pick('Hiển thị tất cả thương hiệu', 'Show all brands')"
                     (actionClick)="selectedListPropertyType.set('ALL')"
                   />
                 </div>
@@ -365,7 +376,7 @@ export interface BrandPropertyPriceDisplay {
                     <p
                       class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
                     >
-                      {{ formatBrandDescription(brand.description) }}
+                      {{ formatBrandDescription(brand) }}
                     </p>
 
                     <!-- Metadata tags placed cleanly BELOW H1 & description -->
@@ -375,8 +386,8 @@ export interface BrandPropertyPriceDisplay {
                       >
                         {{
                           brand.totalProperties === 1
-                            ? 'Cơ sở đối tác xác thực'
-                            : 'Chuỗi thương hiệu xác thực'
+                            ? i18n.pick('Cơ sở đối tác xác thực', 'Verified property')
+                            : i18n.pick('Chuỗi thương hiệu xác thực', 'Verified hotel chain')
                         }}
                       </span>
                       @if (brand.reviewCount > 0 && brand.ratingAverage > 0) {
@@ -385,7 +396,7 @@ export interface BrandPropertyPriceDisplay {
                         >
                           <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
                           <span>{{ brand.ratingAverage | number: '1.1-1' }}</span>
-                          <span class="font-medium">({{ brand.reviewCount }} đánh giá)</span>
+                          <span class="font-medium">({{ brand.reviewCount }} {{ i18n.pick('đánh giá', brand.reviewCount === 1 ? 'review' : 'reviews') }})</span>
                         </span>
                       }
                       @for (pt of brand.propertyTypes ?? []; track pt) {
@@ -406,7 +417,7 @@ export interface BrandPropertyPriceDisplay {
                     class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary)] text-[var(--text-primary)] hover:text-[var(--brand-primary-fg)] transition-colors"
                   >
                     <i class="pi pi-map text-xs" aria-hidden="true"></i>
-                    <span>Xem trên bản đồ</span>
+                    <span>{{ i18n.pick('Xem trên bản đồ', 'View on map') }}</span>
                   </a>
                   <a
                     [routerLink]="['/booking/brands']"
@@ -414,7 +425,7 @@ export interface BrandPropertyPriceDisplay {
                     class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] font-bold transition-colors"
                   >
                     <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-                    <span>Danh sách thương hiệu</span>
+                    <span>{{ i18n.pick('Danh sách thương hiệu', 'All brands') }}</span>
                   </a>
                 </div>
               </div>
@@ -425,10 +436,10 @@ export interface BrandPropertyPriceDisplay {
                   <div
                     class="flex flex-wrap items-center gap-2"
                     role="group"
-                    aria-label="Lọc chi nhánh theo tỉnh thành"
+                    [attr.aria-label]="i18n.pick('Lọc chi nhánh theo tỉnh thành', 'Filter properties by province or city')"
                   >
                     <span class="text-xs font-bold text-[var(--text-secondary)] mr-1">
-                      Lọc theo Tỉnh/Thành:
+                      {{ i18n.pick('Lọc theo Tỉnh/Thành:', 'Province or city:') }}
                     </span>
                     <button
                       type="button"
@@ -436,7 +447,7 @@ export interface BrandPropertyPriceDisplay {
                       class="min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-colors cursor-pointer border"
                       [class]="selectedProvince() === null ? activeFilterClass : inactiveFilterClass"
                     >
-                      Tất cả (<span class="tabular-nums">{{ brand.totalProperties }}</span>)
+                      {{ i18n.pick('Tất cả', 'All') }} (<span class="tabular-nums">{{ brand.totalProperties }}</span>)
                     </button>
 
                     @for (prov of displayedDetailProvinces(); track prov) {
@@ -462,9 +473,9 @@ export interface BrandPropertyPriceDisplay {
                         class="min-h-11 px-3.5 py-1.5 rounded-xl text-xs font-bold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer tabular-nums"
                       >
                         @if (detailProvincesExpanded()) {
-                          <span>Thu gọn tỉnh thành</span>
+                          <span>{{ i18n.pick('Thu gọn tỉnh thành', 'Show fewer locations') }}</span>
                         } @else {
-                          <span>+{{ brand.provinces.length - displayedDetailProvinces().length }} tỉnh thành khác</span>
+                          <span>+{{ brand.provinces.length - displayedDetailProvinces().length }} {{ i18n.pick('tỉnh thành khác', brand.provinces.length - displayedDetailProvinces().length === 1 ? 'more location' : 'more locations') }}</span>
                         }
                       </button>
                     }
@@ -475,10 +486,10 @@ export interface BrandPropertyPriceDisplay {
                   <div
                     class="flex flex-wrap items-center gap-2"
                     role="group"
-                    aria-label="Lọc chi nhánh theo loại hình lưu trú"
+                    [attr.aria-label]="i18n.pick('Lọc chi nhánh theo loại hình lưu trú', 'Filter properties by type')"
                   >
                     <span class="text-xs font-bold text-[var(--text-secondary)] mr-1">
-                      Loại hình lưu trú:
+                      {{ i18n.pick('Loại hình lưu trú:', 'Property type:') }}
                     </span>
                     <button
                       type="button"
@@ -490,7 +501,7 @@ export interface BrandPropertyPriceDisplay {
                           : inactiveFilterClass
                       "
                     >
-                      Tất cả loại hình
+                      {{ i18n.pick('Tất cả loại hình', 'All property types') }}
                     </button>
                     @for (pt of brand.propertyTypes ?? []; track pt) {
                       <button
@@ -517,19 +528,19 @@ export interface BrandPropertyPriceDisplay {
                 id="brand-properties-heading"
                 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] text-balance"
               >
-                Danh sách cơ sở thuộc thương hiệu (<span class="tabular-nums">{{
+                {{ i18n.pick('Danh sách cơ sở thuộc thương hiệu', 'Brand properties') }} (<span class="tabular-nums">{{
                   filteredProperties().length
                 }}</span>
-                cơ&nbsp;sở)
+                {{ i18n.pick('cơ\u00A0sở', filteredProperties().length === 1 ? 'property' : 'properties') }})
               </h2>
 
               @if (filteredProperties().length === 0) {
                 <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                   <app-empty-state
                     icon="pi-building"
-                    title="Chưa có chi nhánh phù hợp bộ lọc đang&nbsp;chọn"
-                    description="Quý khách vui lòng đặt lại bộ lọc tỉnh thành hoặc loại hình để xem toàn bộ chi&nbsp;nhánh."
-                    actionLabel="Xem tất cả chi nhánh"
+                    [title]="i18n.pick('Chưa có chi nhánh phù hợp bộ lọc đang\u00A0chọn', 'No matching properties')"
+                    [description]="i18n.pick('Quý khách vui lòng đặt lại bộ lọc tỉnh thành hoặc loại hình để xem toàn bộ chi\u00A0nhánh.', 'Reset the location or property type filter to see all properties.')"
+                    [actionLabel]="i18n.pick('Xem tất cả chi nhánh', 'View all properties')"
                     (actionClick)="resetDetailFilters()"
                   />
                 </div>
@@ -567,7 +578,7 @@ export interface BrandPropertyPriceDisplay {
                               {{ getMonogram(prop.name) }}
                             </span>
                             <span class="text-xs font-semibold text-[var(--text-primary)]">
-                              Chưa có ảnh thực tế từ cơ sở
+                              {{ i18n.pick('Chưa có ảnh thực tế từ cơ sở', 'No property photos available') }}
                             </span>
                             <span class="text-xs text-[var(--text-muted)] mt-0.5 truncate max-w-full">
                               {{ formatLocationBadge(prop) || brand.name }}
@@ -620,12 +631,12 @@ export interface BrandPropertyPriceDisplay {
                               aria-hidden="true"
                             ></i>
                             <span class="truncate">
-                              Gần
+                              {{ i18n.pick('Gần', 'Near') }}
                               <strong class="text-[var(--text-primary)]">{{
                                 prop.nearbyLandmarks[0].landmarkName || prop.nearbyLandmarks[0].name
                               }}</strong>
                               ({{
-                                prop.nearbyLandmarks[0].distanceFormatted ||
+                                (i18n.isEnglish() ? prop.nearbyLandmarks[0].distanceFormatted?.replace('Cách ', '') : prop.nearbyLandmarks[0].distanceFormatted) ||
                                   formatDistance(prop.nearbyLandmarks[0].distanceMeters)
                               }})
                             </span>
@@ -636,7 +647,7 @@ export interface BrandPropertyPriceDisplay {
                           class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2"
                         >
                           <div>
-                            <span class="text-xs text-[var(--text-muted)] block">Giá từ</span>
+                            <span class="text-xs text-[var(--text-muted)] block">{{ i18n.pick('Giá từ', 'From') }}</span>
                             @if (getPropertyPriceInfo(prop).amount > 0) {
                               <div class="flex items-baseline gap-1 flex-wrap">
                                 <span
@@ -654,7 +665,7 @@ export interface BrandPropertyPriceDisplay {
                               </div>
                             } @else {
                               <span class="text-xs font-semibold text-[var(--text-secondary)]">
-                                Liên hệ xem phòng
+                                {{ i18n.pick('Liên hệ xem phòng', 'Contact for availability') }}
                               </span>
                             }
                           </div>
@@ -665,7 +676,7 @@ export interface BrandPropertyPriceDisplay {
                             data-testid="brand-property-cta"
                             class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors shrink-0 inline-flex items-center gap-1.5"
                           >
-                            <span>Đặt phòng</span>
+                            <span>{{ i18n.pick('Đặt phòng', 'Book now') }}</span>
                             <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                           </a>
                         </div>
@@ -680,12 +691,12 @@ export interface BrandPropertyPriceDisplay {
               <h1
                 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] text-balance"
               >
-                Không Tìm Thấy Hồ Sơ Thương&nbsp;Hiệu
+                {{ i18n.pick('Không Tìm Thấy Hồ Sơ Thương\u00A0Hiệu', 'Brand not found') }}
               </h1>
-              <h2 class="sr-only">Điều hướng quay lại danh mục đối tác</h2>
+              <h2 class="sr-only">{{ i18n.pick('Điều hướng quay lại danh mục đối tác', 'Return to the partner directory') }}</h2>
               <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-8 text-center space-y-4">
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto text-pretty">
-                  Thương hiệu bạn đang tìm có thể đã cập nhật đường dẫn hoặc chưa mở đặt phòng công&nbsp;khai.
+                  {{ i18n.pick('Thương hiệu bạn đang tìm có thể đã cập nhật đường dẫn hoặc chưa mở đặt phòng công\u00A0khai.', 'The brand may have changed its web address or may not accept public bookings yet.') }}
                 </p>
                 <div>
                   <a
@@ -694,7 +705,7 @@ export interface BrandPropertyPriceDisplay {
                     class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors"
                   >
                     <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-                    <span>Quay lại danh sách thương hiệu</span>
+                    <span>{{ i18n.pick('Quay lại danh sách thương hiệu', 'Back to all brands') }}</span>
                   </a>
                 </div>
               </div>
@@ -704,18 +715,18 @@ export interface BrandPropertyPriceDisplay {
           <!-- CALM SUBTLE PARTNER ONBOARDING FOOTER NOTE (DEMOTED FROM HERO) -->
           <aside
             data-testid="partner-onboarding-note"
-            aria-label="Dành cho đơn vị vận hành lưu trú"
+            [attr.aria-label]="i18n.pick('Dành cho đơn vị vận hành lưu trú', 'For hospitality partners')"
             class="pt-6 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[var(--text-secondary)]"
           >
             <p class="text-pretty">
-              Bạn đang vận hành khách sạn, resort hoặc chuỗi lưu trú và muốn kết nối đặt phòng trực&nbsp;tiếp?
+              {{ i18n.pick('Bạn đang vận hành khách sạn, resort hoặc chuỗi lưu trú và muốn kết nối đặt phòng trực\u00A0tiếp?', 'Do you run a hotel, resort or chain and want to accept direct bookings?') }}
             </p>
             <a
               routerLink="/auth/partner-register"
               data-testid="partner-onboarding-link"
               class="min-h-11 inline-flex items-center gap-1.5 font-semibold text-[var(--brand-primary)] hover:underline shrink-0"
             >
-              <span>Đăng ký hợp tác dành cho chủ cơ sở</span>
+              <span>{{ i18n.pick('Đăng ký hợp tác dành cho chủ cơ sở', 'Register as a property partner') }}</span>
               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           </aside>
@@ -725,6 +736,7 @@ export interface BrandPropertyPriceDisplay {
   `,
 })
 export class TenantBrandPageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly route = inject(ActivatedRoute);
   private readonly destroyRef = inject(DestroyRef);
   private readonly publicBookingService = inject(PublicBookingService);
@@ -793,9 +805,9 @@ export class TenantBrandPageComponent implements OnInit {
     const qp = this.stayQueryParams();
     if (!slug) {
       return [
-        { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+        { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
         {
-          label: 'Thương hiệu & Hệ thống đối tác',
+          label: this.i18n.pick('Thương hiệu & Hệ thống đối tác', 'Brands & partner properties'),
           url: '/booking/brands',
           icon: 'pi pi-star',
           isLast: true,
@@ -803,16 +815,16 @@ export class TenantBrandPageComponent implements OnInit {
       ];
     }
     return [
-      { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+      { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
       {
-        label: 'Thương hiệu & Đối tác',
+        label: this.i18n.pick('Thương hiệu & Đối tác', 'Brands & partners'),
         url: '/booking/brands',
         icon: 'pi pi-star',
         isLast: false,
         queryParams: qp,
       },
       {
-        label: this.activeBrand()?.name || 'Hồ sơ đối tác',
+        label: this.activeBrand()?.name || this.i18n.pick('Hồ sơ đối tác', 'Partner profile'),
         url: `/booking/brands/${slug}`,
         icon: 'pi pi-building',
         isLast: true,
@@ -838,7 +850,7 @@ export class TenantBrandPageComponent implements OnInit {
       'BedAndBreakfast',
     ];
     return [
-      { value: 'ALL', label: 'Tất cả' },
+      { value: 'ALL', label: this.i18n.pick('Tất cả', 'All') },
       ...ordered
         .filter((type) => presentTypes.has(type))
         .map((type) => ({ value: type, label: this.getPropertyTypeLabel(type) })),
@@ -948,14 +960,7 @@ export class TenantBrandPageComponent implements OnInit {
               ...properties.map((p) => p.provinceName || p.city),
             ]);
 
-            const fallbackDescription =
-              normalizedProvinces.length > 0
-                ? `Hệ thống lưu trú gồm ${b.totalProperties || properties.length} cơ sở tại ${normalizedProvinces.slice(0, 3).join(', ')}${normalizedProvinces.length > 3 ? ' và nhiều địa phương khác' : ''}, hỗ trợ đặt phòng linh hoạt trực\u00A0tuyến.`
-                : `Hệ thống lưu trú gồm ${b.totalProperties || properties.length} cơ sở hoạt động, hỗ trợ đặt phòng linh hoạt trực\u00A0tuyến.`;
-
-            const normalizedDescription = b.description?.trim()
-              ? normalizeProseTo34Provinces(b.description)
-              : fallbackDescription;
+            const normalizedDescription = normalizeProseTo34Provinces(b.description);
 
             return {
               ...b,
@@ -1000,8 +1005,17 @@ export class TenantBrandPageComponent implements OnInit {
     return normalizeProvinceTo34Standard(rawProvince);
   }
 
-  formatBrandDescription(description?: string | null): string {
-    return normalizeProseTo34Provinces(description);
+  formatBrandDescription(brand: TenantBrandDto): string {
+    if (brand.description) return brand.description;
+    const total = brand.totalProperties || brand.properties.length;
+    const places = brand.provinces.slice(0, 3).join(', ');
+    const more = brand.provinces.length > 3;
+    if (this.i18n.isEnglish()) {
+      const location = places ? ' in ' + places + (more ? ' and other locations' : '') : '';
+      return 'Book online with flexible options at ' + total + (total === 1 ? ' property' : ' properties') + location + '.';
+    }
+    const area = places ? 'tại ' + places + (more ? ' và nhiều địa phương khác' : '') : 'hoạt động';
+    return 'Hệ thống lưu trú gồm ' + total + ' cơ sở ' + area + ', hỗ trợ đặt phòng linh hoạt trực\u00A0tuyến.';
   }
 
   resolveBrandLogoUrl(brand: TenantBrandDto): string {
@@ -1040,7 +1054,8 @@ export class TenantBrandPageComponent implements OnInit {
   }
 
   getPropertyTypeLabel(type?: PropertyType | string | null): string {
-    return formatCanonicalPropertyTypeLabel(type);
+    const label = formatCanonicalPropertyTypeLabel(type);
+    return this.i18n.isEnglish() ? PROPERTY_LABELS_EN[label] ?? label : label;
   }
 
   getPropertyPriceInfo(prop: PublicPropertyDto): BrandPropertyPriceDisplay {
@@ -1050,13 +1065,13 @@ export class TenantBrandPageComponent implements OnInit {
     const daily = prop.dailyStartingPrice ?? prop.dailyPriceFrom ?? 0;
 
     if (stay.rentalType === 'Hourly' && hourly > 0) {
-      return { amount: hourly, unitLabel: '/ giờ' };
+      return { amount: hourly, unitLabel: this.i18n.pick('/ giờ', '/ hour') };
     }
     if (stay.rentalType === 'Overnight' && overnight > 0) {
-      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+      return { amount: overnight, unitLabel: this.i18n.pick('/ đêm qua đêm', '/ overnight stay') };
     }
     if (daily > 0) {
-      return { amount: daily, unitLabel: '/ đêm' };
+      return { amount: daily, unitLabel: this.i18n.pick('/ đêm', '/ night') };
     }
 
     const genericPrice = prop.startingPriceForSelectedMode || prop.startingPrice || 0;
@@ -1064,15 +1079,15 @@ export class TenantBrandPageComponent implements OnInit {
       genericPrice > 0 &&
       !(hourly > 0 && genericPrice === hourly && prop.allowDailyBooking === false)
     ) {
-      return { amount: genericPrice, unitLabel: '/ đêm' };
+      return { amount: genericPrice, unitLabel: this.i18n.pick('/ đêm', '/ night') };
     }
     if (hourly > 0) {
-      return { amount: hourly, unitLabel: '/ giờ' };
+      return { amount: hourly, unitLabel: this.i18n.pick('/ giờ', '/ hour') };
     }
     if (overnight > 0) {
-      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+      return { amount: overnight, unitLabel: this.i18n.pick('/ đêm qua đêm', '/ overnight stay') };
     }
-    return { amount: 0, unitLabel: '/ đêm' };
+    return { amount: 0, unitLabel: this.i18n.pick('/ đêm', '/ night') };
   }
 
   getStartingPrice(prop: PublicPropertyDto): number {
@@ -1089,12 +1104,12 @@ export class TenantBrandPageComponent implements OnInit {
         prop.addressLine || prop.address,
         prop.wardName,
         prop.provinceName || prop.city,
-      ]) || 'Chưa công bố địa chỉ'
+      ]) || this.i18n.pick('Chưa công bố địa chỉ', 'Address unavailable')
     );
   }
 
   formatDistance(meters?: number): string {
-    if (!meters || meters <= 0) return 'Gần đây';
+    if (!meters || meters <= 0) return this.i18n.pick('Gần đây', 'Nearby');
     if (meters < 1000) return `${meters} m`;
     return `${(meters / 1000).toFixed(1)} km`;
   }

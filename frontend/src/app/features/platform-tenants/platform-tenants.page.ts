@@ -13,7 +13,6 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
-import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
@@ -38,7 +37,6 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
     FormsModule,
     A11yModule,
     PageHeaderComponent,
-    StatCardComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
     BusinessDateTimePipe,
@@ -47,7 +45,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 max-w-7xl mx-auto pb-12">
+    <div class="space-y-3 sm:space-y-5 max-w-7xl mx-auto pb-12 [overflow-wrap:anywhere]">
       <app-page-header
         [title]="'platformTenants.title' | t"
         [subtitle]="'platformTenants.subtitle' | t"
@@ -55,6 +53,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         <button
           type="button"
           (click)="loadAll()"
+          [disabled]="isLoading() || loadingGrants() || busyId() !== null"
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
         >
           <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
@@ -62,35 +61,31 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         </button>
       </app-page-header>
 
-      <!-- KPI Overview -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <app-stat-card [title]="'platformTenants.totalTenants' | t" [value]="tenants().length" variant="indigo">
-          <i icon class="pi pi-building text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-        <app-stat-card [title]="'platformTenants.activeTenants' | t" [value]="activeCount()" variant="emerald">
-          <i icon class="pi pi-check-circle text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-        <app-stat-card [title]="'platformTenants.pendingBranches' | t" [value]="pendingPublishCount()" variant="amber">
-          <i icon class="pi pi-clock text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-        <app-stat-card
-          [title]="'platformTenants.totalSaasRevenue' | t"
-          [value]="totalSaasCollected() | vndCurrency"
-          variant="purple"
-        >
-          <i icon class="pi pi-wallet text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-      </div>
+      @if (!isLoading() && !tenantLoadFailed()) {
+        <dl class="grid grid-cols-2 lg:grid-cols-4 gap-px overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--border-subtle)]">
+          @for (metric of [
+            { label: 'platformTenants.pendingBranches' | t, value: pendingPublishCount() },
+            { label: 'platformTenants.totalTenants' | t, value: tenants().length },
+            { label: 'platformTenants.activeTenants' | t, value: activeCount() },
+            { label: 'platformTenants.totalSaasRevenue' | t, value: totalSaasCollected() | vndCurrency }
+          ]; track metric.label) {
+            <div class="min-w-0 p-3 sm:p-4 bg-[var(--surface-card)]">
+              <dt class="text-xs text-[var(--text-secondary)]">{{ metric.label }}</dt>
+              <dd class="mt-1 text-base sm:text-lg font-bold tabular-nums text-[var(--text-primary)]">{{ metric.value }}</dd>
+            </div>
+          }
+        </dl>
+      }
 
       <!-- Filters Bar -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-2xs flex flex-col md:flex-row md:items-center justify-between gap-3">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-2xs flex flex-col xl:flex-row xl:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1">
           <div class="relative flex-1 max-w-md">
             <label for="platform-tenant-search" class="sr-only">{{ 'common.search' | t }}</label>
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" aria-hidden="true"></i>
             <input
               id="platform-tenant-search"
-              type="text"
+              type="search"
               [ngModel]="searchKeyword()"
               (ngModelChange)="searchKeyword.set($event)"
               [attr.aria-label]="'common.search' | t"
@@ -106,9 +101,15 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             class="min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <option value="ALL">{{ 'common.all' | t }}</option>
-            <option value="Active">{{ 'common.active' | t }} (Active)</option>
-            <option value="Suspended">{{ 'platformTenants.suspend' | t }} (Suspended)</option>
+            <option value="Active">{{ 'common.active' | t }}</option>
+            <option value="Suspended">{{ 'platformTenants.suspendedTenants' | t }}</option>
             <option value="PendingApproval">{{ 'common.pending' | t }}</option>
+          </select>
+          <select aria-label="Sắp xếp đối tác" [ngModel]="tenantOrder()" (ngModelChange)="tenantOrder.set($event)"
+            class="min-w-0 min-h-11 px-3 py-2 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)]">
+            <option value="default">Thứ tự mặc định</option>
+            <option value="pending">Nhiều chi nhánh chờ duyệt</option>
+            <option value="name">Tên đối tác A–Z</option>
           </select>
         </div>
 
@@ -123,20 +124,37 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         </label>
       </div>
 
+      @if (!isLoading() && !tenantLoadFailed() && tenants().length) {
+        <div class="flex items-center justify-between gap-2 text-sm">
+          <p role="status" class="text-[var(--text-secondary)] tabular-nums">
+            {{ filteredTenants().length }} / {{ tenants().length }} đối tác
+          </p>
+          @if (filtersActive()) {
+            <button type="button" class="min-h-11 px-2 text-[var(--brand-primary)] font-semibold" (click)="resetFilters()">Xóa bộ lọc</button>
+          }
+        </div>
+      }
+
       <!-- Tenants List -->
       @if (isLoading()) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center text-slate-500 dark:text-slate-400">
           <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
-          <p class="text-sm">Đang tải danh sách thuê bao...</p>
+          <p role="status" class="text-sm">Đang tải danh sách đối tác…</p>
         </div>
+      } @else if (tenantLoadFailed()) {
+        <div role="alert">
+          <app-empty-state iconClass="pi pi-exclamation-circle" title="Không thể tải danh sách đối tác"
+            description="Bộ lọc vẫn được giữ khi bạn thử lại." actionLabel="Thử lại" (actionClick)="loadTenants()" />
+        </div>
+      } @else if (!tenants().length) {
+        <app-empty-state iconClass="pi pi-building" title="Chưa có đối tác"
+          description="Đối tác sẽ xuất hiện tại đây sau khi đăng ký." />
       } @else if (filteredTenants().length === 0) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700">
           <app-empty-state
             iconClass="pi pi-building"
-            title="Không tìm thấy thuê bao phù hợp"
+            [title]="'platformTenants.emptyTitle' | t"
             description="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."
-            actionLabel="Xóa bộ lọc"
-            (actionClick)="resetFilters()"
           />
         </div>
       } @else {
@@ -149,7 +167,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                     <span class="px-2 py-0.5 rounded-md text-xs font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
                       {{ t.code }}
                     </span>
-                    <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100 truncate">{{ t.name }}</h2>
+                    <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ t.name }}</h2>
                     <app-status-badge
                       [status]="t.statusName"
                       [customLabel]="t.statusName === 'Active' ? 'Đang hoạt động' : t.statusName === 'Suspended' ? 'Tạm đình chỉ' : t.statusName"
@@ -166,7 +184,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                   </div>
                 </div>
 
-                <div class="flex items-center gap-3 flex-wrap shrink-0">
+                <div class="flex items-center gap-3 flex-wrap">
                   <div class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-700 tabular-nums">
                     <div>Phòng: <strong>{{ t.roomCount }}</strong> / {{ t.maxRoomsAllowed >= 999 ? 'Không giới hạn' : t.maxRoomsAllowed }}</div>
                     <div>Nhân sự: <strong>{{ t.staffCount }}</strong> / {{ t.maxStaffAllowed >= 999 ? 'Không giới hạn' : t.maxStaffAllowed }}</div>
@@ -175,7 +193,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                   <button
                     type="button"
                     (click)="toggleTenantStatus(t)"
-                    [disabled]="busyId() === t.id"
+                    [disabled]="busyId() !== null"
                     class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50"
                     [ngClass]="t.statusName === 'Active'
                       ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
@@ -189,9 +207,9 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
 
               <!-- Branches / Publish Approval -->
               <div class="p-4 bg-slate-50/50 dark:bg-slate-800/40">
-                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex items-center justify-between tabular-nums">
-                  <span>Chi nhánh / Cơ sở lưu trú ({{ t.branches.length }})</span>
-                  <span>Đã xuất bản: {{ t.publishedBranchesCount }} / {{ t.activeBranchesCount }} hoạt động</span>
+                <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex flex-wrap gap-x-4 gap-y-1 items-center justify-between tabular-nums">
+                  <span>Chi nhánh ({{ t.branches.length }})</span>
+                  <span>{{ t.publishedBranchesCount }} đã xuất bản · {{ t.activeBranchesCount }} hoạt động</span>
                 </div>
 
                 @if (t.branches.length === 0) {
@@ -199,11 +217,11 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 } @else {
                   <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                     @for (b of t.branches; track b.id) {
-                      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 flex items-center justify-between gap-3">
+                      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
                           <div class="flex items-center gap-2 flex-wrap">
                             <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{{ b.code }}</span>
-                            <span class="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">{{ b.name }}</span>
+                            <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ b.name }}</span>
                           </div>
                           <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap tabular-nums">
                             <span>{{ b.city || '—' }}</span>
@@ -221,13 +239,15 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                         <button
                           type="button"
                           (click)="toggleBranchPublish(b)"
-                          [disabled]="busyId() === b.id"
+                          [attr.aria-label]="(b.isPublished ? 'Gỡ xuất bản ' : 'Duyệt xuất bản ') + b.name + ' · ' + t.name"
+                          [disabled]="busyId() !== null"
                           class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50"
                           [ngClass]="b.isPublished
                             ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600'
                             : 'bg-indigo-600 hover:bg-indigo-700 text-white'"
                         >
                           <i [class]="b.isPublished ? 'pi pi-eye-slash' : 'pi pi-globe'" aria-hidden="true"></i>
+                          @if (busyId() === b.id) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> }
                           <span>{{ b.isPublished ? 'Gỡ xuất bản' : 'Duyệt xuất bản' }}</span>
                         </button>
                       </div>
@@ -249,12 +269,21 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
               Chỉ truy cập chẩn đoán được khi Tenant Owner cấp phép còn hiệu lực; mọi lượt truy cập được ghi SupportAuditLog.
             </p>
           </div>
+          @if (!loadingGrants() && !grantsLoadFailed()) {
           <span class="px-3 py-1 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800 tabular-nums">
             {{ activeGrantsCount() }} đang hiệu lực
           </span>
+          }
         </div>
 
-        @if (sortedPlatformGrants().length === 0) {
+        @if (loadingGrants()) {
+          <p role="status" class="text-sm">Đang tải quyền hỗ trợ…</p>
+        } @else if (grantsLoadFailed()) {
+          <div role="alert" class="flex flex-wrap items-center gap-3 text-sm">
+            Không thể tải quyền hỗ trợ.
+            <button type="button" class="min-h-11 px-3 font-semibold text-[var(--brand-primary)]" (click)="loadGrants()">Thử lại</button>
+          </div>
+        } @else if (sortedPlatformGrants().length === 0) {
           <p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Chưa có Support Access Grant nào được Tenant cấp.</p>
         } @else {
           <!-- Mobile Cards (<768px) -->
@@ -276,7 +305,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                   <button
                     type="button"
                     (click)="inspectDiagnostics(g)"
-                    [disabled]="!g.isCurrentlyActive || busyId() === g.id"
+                    [disabled]="!g.isCurrentlyActive || busyId() !== null"
                     class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                   >
                     <i class="pi pi-search-plus text-xs" aria-hidden="true"></i>
@@ -340,7 +369,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                       <button
                         type="button"
                         (click)="inspectDiagnostics(g)"
-                        [disabled]="!g.isCurrentlyActive || busyId() === g.id"
+                        [disabled]="!g.isCurrentlyActive || busyId() !== null"
                         class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed"
                       >
                         <i class="pi pi-search-plus text-xs" aria-hidden="true"></i>
@@ -406,7 +435,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 <div class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ snap.activeStaffCount }}</div>
               </div>
               <div class="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-100 dark:border-indigo-800">
-                <div class="text-xs text-indigo-700 dark:text-indigo-300">Audit entries</div>
+                <div class="text-xs text-indigo-700 dark:text-indigo-300">Số bản ghi hoạt động</div>
                 <div class="text-xl font-bold text-indigo-900 dark:text-indigo-200">{{ snap.auditEntriesCount }}</div>
               </div>
             </div>
@@ -452,6 +481,14 @@ export class PlatformTenantsPage implements OnInit {
   readonly isLoading = signal(false);
   readonly busyId = signal<string | null>(null);
 
+  readonly tenantLoadFailed = signal(false);
+  readonly loadingGrants = signal(false);
+  readonly grantsLoadFailed = signal(false);
+  readonly tenantOrder = signal<'default' | 'pending' | 'name'>('default');
+  readonly filtersActive = computed(() =>
+    !!this.searchKeyword().trim() || this.statusFilter() !== 'ALL' || this.onlyPendingPublish()
+  );
+
   readonly searchKeyword = signal('');
   readonly statusFilter = signal('ALL');
   readonly onlyPendingPublish = signal(false);
@@ -479,19 +516,28 @@ export class PlatformTenantsPage implements OnInit {
   );
 
   readonly filteredTenants = computed(() => {
-    const kw = this.searchKeyword().trim().toLowerCase();
+    const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
+    const kw = normalize(this.searchKeyword().trim());
     const status = this.statusFilter();
     const pendingOnly = this.onlyPendingPublish();
 
-    return this.tenants().filter(t => {
+    const matches = this.tenants().filter(t => {
       if (status !== 'ALL' && t.statusName !== status) return false;
       if (pendingOnly && !t.branches.some(b => !b.isPublished)) return false;
       if (kw) {
-        const hay = `${t.name} ${t.code} ${t.city} ${t.email ?? ''}`.toLowerCase();
-        if (!hay.includes(kw)) return false;
+        const fields = [t.name, t.code, t.city, t.email, t.slug];
+        if (!fields.some(field => field && normalize(field).includes(kw)) &&
+            !t.branches.some(b => (!pendingOnly || !b.isPublished) &&
+              [b.name, b.code, b.city].some(field => field && normalize(field).includes(kw)))) return false;
       }
       return true;
     });
+    if (this.tenantOrder() === 'name') return matches.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
+    if (this.tenantOrder() === 'pending') {
+      const counts = new Map(matches.map(t => [t.id, t.branches.filter(b => !b.isPublished).length]));
+      return matches.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+    }
+    return matches;
   });
 
   readonly sortedPlatformGrants = computed(() => {
@@ -532,6 +578,13 @@ export class PlatformTenantsPage implements OnInit {
   }
 
   loadAll(): void {
+    this.loadTenants();
+    this.loadGrants();
+  }
+
+  loadTenants(): void {
+    if (this.isLoading() || this.busyId() !== null) return;
+    this.tenantLoadFailed.set(false);
     this.isLoading.set(true);
     this.governanceService
       .getPlatformTenants()
@@ -541,18 +594,29 @@ export class PlatformTenantsPage implements OnInit {
           this.tenants.set(list || []);
           this.isLoading.set(false);
         },
-        error: err => {
+        error: () => {
           this.isLoading.set(false);
-          this.alertService.error(err?.error?.message || 'Không thể tải danh sách Tenant.');
+          this.tenantLoadFailed.set(true);
         }
       });
+  }
 
+  loadGrants(): void {
+    if (this.loadingGrants()) return;
+    this.loadingGrants.set(true);
+    this.grantsLoadFailed.set(false);
     this.governanceService
       .getPlatformSupportGrants()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: grants => this.platformGrants.set(grants || []),
-        error: () => {}
+        next: grants => {
+          this.platformGrants.set(grants || []);
+          this.loadingGrants.set(false);
+        },
+        error: () => {
+          this.grantsLoadFailed.set(true);
+          this.loadingGrants.set(false);
+        }
       });
   }
 
@@ -563,6 +627,8 @@ export class PlatformTenantsPage implements OnInit {
   }
 
   async toggleTenantStatus(tenant: PlatformTenantDto): Promise<void> {
+    if (this.busyId() !== null) return;
+    this.busyId.set(tenant.id);
     const nextAction = tenant.statusName === 'Active' ? 'Tạm đình chỉ' : 'Kích hoạt lại';
     const confirmed = await this.alertService.confirmAction({
       title: `${nextAction} doanh nghiệp?`,
@@ -571,11 +637,10 @@ export class PlatformTenantsPage implements OnInit {
       cancelButtonText: 'Hủy',
       icon: 'warning'
     });
-    if (!confirmed) {
+    if (!confirmed || this.destroyRef.destroyed) {
+      this.busyId.set(null);
       return;
     }
-
-    this.busyId.set(tenant.id);
     this.governanceService
       .toggleTenantStatus(tenant.id, { reason: `${nextAction} từ Platform Portal` })
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -599,6 +664,7 @@ export class PlatformTenantsPage implements OnInit {
   }
 
   toggleBranchPublish(branch: PlatformTenantBranchDto): void {
+    if (this.busyId() !== null) return;
     const targetPublished = !branch.isPublished;
     this.busyId.set(branch.id);
     this.governanceService
@@ -634,6 +700,7 @@ export class PlatformTenantsPage implements OnInit {
   }
 
   inspectDiagnostics(grant: SupportAccessGrantDto): void {
+    if (!grant.isCurrentlyActive || this.busyId() !== null) return;
     this.busyId.set(grant.id);
     this.governanceService
       .accessSupportDiagnostics(grant.id)

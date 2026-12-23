@@ -12,6 +12,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { of, timer } from 'rxjs';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PromotionDealDto } from '../../core/models/public-booking.model';
@@ -47,7 +48,7 @@ interface DirectBookingBenefit {
     >
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
         <!-- 1. BREADCRUMB -->
-        <app-breadcrumb [customItems]="breadcrumbItems" [showBackButton]="false" />
+        <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="false" />
 
         <!-- 2. WARM EDITORIAL HEADER -->
         <header
@@ -58,13 +59,12 @@ interface DirectBookingBenefit {
             <h1
               class="max-w-3xl font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
             >
-              Ưu Đãi &amp; Mã Khuyến&nbsp;Mãi Từ Đối Tác Lưu&nbsp;Trú
+              {{ i18n.pick('Ưu Đãi & Mã Khuyến\u00A0Mãi Từ Đối Tác Lưu\u00A0Trú', 'Offers & promo codes from our partners') }}
             </h1>
             <p
               class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
             >
-              Sao chép mã ưu đãi hợp lệ để tính giảm giá trực tiếp khi giữ phòng, hoặc đặt ngay theo
-              mức giá niêm yết công khai từ từng cơ&nbsp;sở.
+              {{ i18n.pick('Sao chép mã ưu đãi hợp lệ để tính giảm giá trực tiếp khi giữ phòng, hoặc đặt ngay theo mức giá niêm yết công khai từ từng cơ\u00A0sở.', 'Copy a valid promo code to save when you hold a room, or book at the rate published by the property.') }}
             </p>
           </div>
         </header>
@@ -77,21 +77,21 @@ interface DirectBookingBenefit {
                 id="promotions-catalog-heading"
                 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
               >
-                Chương Trình Ưu Đãi &amp; Đặt Phòng Trực&nbsp;Tiếp
+                {{ i18n.pick('Chương Trình Ưu Đãi & Đặt Phòng Trực\u00A0Tiếp', 'Offers & direct bookings') }}
               </h2>
               <p class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl text-pretty">
-                Báo giá minh bạch theo từng chế độ lưu trú, áp dụng tự động khi xác nhận giữ&nbsp;chỗ.
+                {{ i18n.pick('Báo giá minh bạch theo từng chế độ lưu trú, áp dụng tự động khi xác nhận giữ\u00A0chỗ.', 'See rates for each type of stay. Discounts apply automatically when you confirm your hold.') }}
               </p>
             </div>
           } @else {
-            <h2 id="promotions-catalog-heading" class="sr-only">Chương trình ưu đãi</h2>
+            <h2 id="promotions-catalog-heading" class="sr-only">{{ i18n.pick('Chương trình ưu đãi', 'Offers') }}</h2>
           }
 
           <!-- TABS BỘ LỌC DANH MỤC ƯU ĐÃI (ẩn khi deals().length === 0) -->
           @if (deals().length > 0) {
             <div
               role="group"
-              aria-label="Lọc danh mục khuyến mãi"
+              [attr.aria-label]="i18n.pick('Lọc danh mục khuyến mãi', 'Filter offers by category')"
               data-testid="promotions-category-tabs"
               class="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-4"
             >
@@ -102,7 +102,7 @@ interface DirectBookingBenefit {
                 class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border tabular-nums"
                 [class]="selectedCategory() === 'all' ? activeTabClass : inactiveTabClass"
               >
-                Tất cả ưu đãi ({{ deals().length }})
+                {{ i18n.pick('Tất cả ưu đãi', 'All offers') }} ({{ deals().length }})
               </button>
 
               <button
@@ -112,7 +112,7 @@ interface DirectBookingBenefit {
                 class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
                 [class]="selectedCategory() === 'Percent' ? activeTabClass : inactiveTabClass"
               >
-                Giảm theo phần trăm (%)
+                {{ i18n.pick('Giảm theo phần trăm (%)', 'Percentage off (%)') }}
               </button>
 
               <button
@@ -122,7 +122,7 @@ interface DirectBookingBenefit {
                 class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
                 [class]="selectedCategory() === 'FixedOrFree' ? activeTabClass : inactiveTabClass"
               >
-                Giảm trực tiếp &amp; Tặng đêm
+                {{ i18n.pick('Giảm trực tiếp & Tặng đêm', 'Fixed discounts & free nights') }}
               </button>
 
               <button
@@ -132,7 +132,7 @@ interface DirectBookingBenefit {
                 class="min-h-11 px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer border"
                 [class]="selectedCategory() === 'destinations' ? activeTabClass : inactiveTabClass"
               >
-                Theo điểm đến
+                {{ i18n.pick('Theo điểm đến', 'By destination') }}
               </button>
             </div>
           }
@@ -142,7 +142,7 @@ interface DirectBookingBenefit {
             <div
               role="status"
               aria-live="polite"
-              aria-label="Đang tải danh sách khuyến mãi"
+              [attr.aria-label]="i18n.pick('Đang tải danh sách khuyến mãi', 'Loading offers')"
               class="grid grid-cols-1 md:grid-cols-2 gap-6"
             >
               @for (item of [1, 2, 3, 4]; track item) {
@@ -163,7 +163,7 @@ interface DirectBookingBenefit {
             >
               <div class="space-y-1">
                 <h3 class="text-sm font-bold text-[var(--status-danger-fg)] text-balance">
-                  Không thể tải danh sách khuyến&nbsp;mãi
+                  {{ i18n.pick('Không thể tải danh sách khuyến\u00A0mãi', 'Unable to load offers') }}
                 </h3>
                 <p class="text-xs text-[var(--status-danger-fg)] text-pretty">
                   {{ errorMessage() }}
@@ -174,7 +174,7 @@ interface DirectBookingBenefit {
                 (click)="loadDeals()"
                 class="min-h-11 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-semibold text-xs transition-colors cursor-pointer shrink-0"
               >
-                Thử lại
+                {{ i18n.pick('Thử lại', 'Try again') }}
               </button>
             </div>
           } @else if (filteredDeals().length === 0) {
@@ -198,7 +198,7 @@ interface DirectBookingBenefit {
                   data-testid="promotions-brands-link"
                   class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
                 >
-                  <span>Khám phá chuỗi thương hiệu đối tác</span>
+                  <span>{{ i18n.pick('Khám phá chuỗi thương hiệu đối tác', 'Explore partner brands') }}</span>
                   <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                 </a>
               </div>
@@ -209,7 +209,7 @@ interface DirectBookingBenefit {
                 class="border-t border-[var(--border-subtle)] bg-[var(--surface-subtle)] px-6 py-5"
               >
                 <ul class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[var(--text-secondary)]">
-                  @for (benefit of directBookingBenefits; track benefit.label) {
+                  @for (benefit of directBookingBenefits(); track benefit.icon) {
                     <li class="flex items-center gap-2.5">
                       <i
                         [class]="benefit.icon + ' text-[var(--brand-primary)] text-sm shrink-0'"
@@ -248,7 +248,7 @@ interface DirectBookingBenefit {
                       <span
                         class="px-3 py-1 rounded-full text-xs font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]"
                       >
-                        {{ deal.discountBadge }}
+                        {{ formatDiscountBadge(deal.discountBadge) }}
                       </span>
                       <div class="flex items-center gap-2 flex-wrap">
                         @if (deal.tenantName) {
@@ -262,7 +262,7 @@ interface DirectBookingBenefit {
                           <span
                             class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[var(--brand-primary-50)] text-[var(--brand-primary)] tabular-nums"
                           >
-                            Từ {{ deal.minNights }} đêm
+                            {{ i18n.pick('Từ', 'Minimum') }} {{ deal.minNights }} {{ i18n.pick('đêm', 'nights') }}
                           </span>
                         }
                       </div>
@@ -280,17 +280,17 @@ interface DirectBookingBenefit {
                       <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
                         {{
                           deal.description ||
-                            'Áp dụng trực tiếp khi tính báo giá và giữ phòng trực\u00A0tuyến.'
+                            i18n.pick('Áp dụng trực tiếp khi tính báo giá và giữ phòng trực\u00A0tuyến.', 'Applied when you get a quote and hold a room online.')
                         }}
                       </p>
 
                       <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--text-muted)] pt-1">
                         <span class="tabular-nums">
-                          Đặt phòng đến <strong class="text-[var(--text-primary)]">{{ (deal.endsAtUtc || deal.expiresAt) | businessDateTime }}</strong> (UTC+7)
+                          {{ i18n.pick('Đặt phòng đến', 'Book by') }} <strong class="text-[var(--text-primary)]">{{ (deal.endsAtUtc || deal.expiresAt) | businessDateTime }}</strong> (UTC+7)
                         </span>
                         @if (deal.stayStartsOn && deal.stayEndsOn) {
                           <span class="tabular-nums">
-                            Giảm cho các đêm từ {{ deal.stayStartsOn | businessDate }} đến hết {{ deal.stayEndsOn | businessDate }}.
+                            {{ i18n.pick('Giảm cho các đêm từ', 'Discount for nights from') }} {{ deal.stayStartsOn | businessDate }} {{ i18n.pick('đến hết', 'through') }} {{ deal.stayEndsOn | businessDate }}.
                           </span>
                         }
                       </div>
@@ -303,9 +303,9 @@ interface DirectBookingBenefit {
                           }
                           @if (deal.maxUsagePerUser != null) {
                             @if (deal.remainingUsageForUser != null) {
-                              <span>Bạn còn {{ deal.remainingUsageForUser }}/{{ deal.maxUsagePerUser }} lượt</span>
+                              <span>{{ i18n.pick('Bạn còn', 'You have') }} {{ deal.remainingUsageForUser }}/{{ deal.maxUsagePerUser }} {{ i18n.pick('lượt', 'uses left') }}</span>
                             } @else {
-                              <span>Tối đa {{ deal.maxUsagePerUser }} lượt/tài khoản</span>
+                              <span>{{ i18n.pick('Tối đa', 'Up to') }} {{ deal.maxUsagePerUser }} {{ i18n.pick('lượt/tài khoản', 'uses per account') }}</span>
                             }
                           }
                         </div>
@@ -328,7 +328,7 @@ interface DirectBookingBenefit {
                       class="pt-4 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div class="flex items-center gap-2">
-                        <span class="text-xs text-[var(--text-secondary)] font-medium">Mã:</span>
+                        <span class="text-xs text-[var(--text-secondary)] font-medium">{{ i18n.pick('Mã:', 'Code:') }}</span>
                         <span
                           class="px-3 py-1.5 rounded-lg bg-[var(--surface-subtle)] font-mono font-bold text-xs text-[var(--brand-primary)] tracking-wider"
                         >
@@ -343,7 +343,7 @@ interface DirectBookingBenefit {
                           data-testid="apply-deal-btn"
                           class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5"
                         >
-                          <span>{{ needsSignIn(deal) ? 'Đăng nhập để dùng mã' : 'Sao chép & Chọn phòng' }}</span>
+                          <span>{{ needsSignIn(deal) ? i18n.pick('Đăng nhập để dùng mã', 'Sign in to use code') : i18n.pick('Sao chép & Chọn phòng', 'Copy & choose a room') }}</span>
                           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                         </button>
                       }
@@ -359,22 +359,23 @@ interface DirectBookingBenefit {
   `,
 })
 export class PromotionsPageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly alertService = inject(AlertService);
   private readonly destroyRef = inject(DestroyRef);
 
-  readonly breadcrumbItems: BreadcrumbItem[] = [
-    { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false },
-    { label: 'Ưu đãi & Mã khuyến mãi', url: '/booking/deals', icon: 'pi pi-tag', isLast: true },
-  ];
+  readonly breadcrumbItems = computed<BreadcrumbItem[]>(() => [
+    { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false },
+    { label: this.i18n.pick('Ưu đãi & Mã khuyến mãi', 'Offers & promo codes'), url: '/booking/deals', icon: 'pi pi-tag', isLast: true },
+  ]);
 
-  readonly directBookingBenefits: readonly DirectBookingBenefit[] = [
-    { icon: 'pi pi-verified', label: 'Giá niêm yết trực tiếp từ cơ sở' },
-    { icon: 'pi pi-clock', label: 'Linh hoạt Theo giờ · Qua đêm · Theo ngày' },
-    { icon: 'pi pi-shield', label: 'Giữ phòng 15 phút & hủy 0đ trước thanh toán' },
-  ];
+  readonly directBookingBenefits = computed<readonly DirectBookingBenefit[]>(() => [
+    { icon: 'pi pi-verified', label: this.i18n.pick('Giá niêm yết trực tiếp từ cơ sở', 'Rates published by the property') },
+    { icon: 'pi pi-clock', label: this.i18n.pick('Linh hoạt Theo giờ · Qua đêm · Theo ngày', 'Hourly · Overnight · Daily') },
+    { icon: 'pi pi-shield', label: this.i18n.pick('Giữ phòng 15 phút & hủy 0đ trước thanh toán', '15-minute hold and free cancellation before payment') },
+  ]);
 
   readonly activeTabClass =
     'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]';
@@ -384,7 +385,14 @@ export class PromotionsPageComponent implements OnInit {
   readonly deals = signal<PromotionDealDto[]>([]);
   private readonly now = signal(Date.now());
   readonly loading = signal<boolean>(false);
-  readonly errorMessage = signal<string | null>(null);
+  private readonly loadFailed = signal(false);
+  readonly errorMessage = computed(() => this.loadFailed()
+    ? this.i18n.pick(
+        'Hệ thống tạm thời chưa thể kết nối dữ liệu khuyến mãi. Vui lòng thử lại\u00A0sau.',
+        'Offers are temporarily unavailable. Please try again later.'
+      )
+    : null
+  );
   readonly selectedCategory = signal<string>('all');
   readonly rawQueryParams = signal<Params>({});
   private readonly erroredBannerDealIds = signal<ReadonlySet<string>>(new Set());
@@ -439,18 +447,18 @@ export class PromotionsPageComponent implements OnInit {
 
   readonly emptyStateTitle = computed<string>(() =>
     this.deals().length === 0
-      ? 'Chưa có chiến dịch mã giảm giá đang\u00A0mở'
-      : 'Chưa có ưu đãi thuộc nhóm đang\u00A0chọn'
+      ? this.i18n.pick('Chưa có chiến dịch mã giảm giá đang\u00A0mở', 'No active promo codes')
+      : this.i18n.pick('Chưa có ưu đãi thuộc nhóm đang\u00A0chọn', 'No offers in this category')
   );
 
   readonly emptyStateDescription = computed<string>(() =>
     this.deals().length === 0
-      ? 'Quý khách vẫn hưởng trọn mức giá niêm yết trực tiếp từ cơ sở lưu trú mà không cần nhập mã\u00A0khuyến\u00A0mãi.'
-      : 'Vui lòng chuyển về danh mục tất cả ưu đãi hoặc khám phá phòng trống theo lịch lưu trú\u00A0hiện\u00A0tại.'
+      ? this.i18n.pick('Quý khách vẫn hưởng trọn mức giá niêm yết trực tiếp từ cơ sở lưu trú mà không cần nhập mã\u00A0khuyến\u00A0mãi.', 'You can still book at the rate published by the property without a promo code.')
+      : this.i18n.pick('Vui lòng chuyển về danh mục tất cả ưu đãi hoặc khám phá phòng trống theo lịch lưu trú\u00A0hiện\u00A0tại.', 'View all offers or find available rooms for your dates.')
   );
 
   readonly emptyStateActionLabel = computed<string>(() =>
-    this.deals().length === 0 ? 'Khám phá phòng trống ngay' : 'Xem tất cả ưu đãi'
+    this.deals().length === 0 ? this.i18n.pick('Khám phá phòng trống ngay', 'Find available rooms') : this.i18n.pick('Xem tất cả ưu đãi', 'View all offers')
   );
 
   ngOnInit(): void {
@@ -466,7 +474,7 @@ export class PromotionsPageComponent implements OnInit {
 
   loadDeals(): void {
     this.loading.set(true);
-    this.errorMessage.set(null);
+    this.loadFailed.set(false);
 
     this.publicBookingService
       .getPromotions()
@@ -478,9 +486,7 @@ export class PromotionsPageComponent implements OnInit {
           this.loading.set(false);
         },
         error: () => {
-          this.errorMessage.set(
-            'Hệ thống tạm thời chưa thể kết nối dữ liệu khuyến mãi. Vui lòng thử lại\u00A0sau.'
-          );
+          this.loadFailed.set(true);
           this.loading.set(false);
         },
       });
@@ -514,14 +520,22 @@ export class PromotionsPageComponent implements OnInit {
 
   unavailableReason(deal: PromotionDealDto, now = this.now()): string | null {
     const end = Date.parse(deal.endsAtUtc || deal.expiresAt);
-    if (!Number.isFinite(end)) return 'Chưa xác định hạn đặt phòng';
-    if (end < now) return 'Đã hết hạn';
-    if (deal.startsAtUtc && Date.parse(deal.startsAtUtc) > now) return 'Chưa mở đặt phòng';
+    if (!Number.isFinite(end)) return this.i18n.pick('Chưa xác định hạn đặt phòng', 'Booking deadline unavailable');
+    if (end < now) return this.i18n.pick('Đã hết hạn', 'Expired');
+    if (deal.startsAtUtc && Date.parse(deal.startsAtUtc) > now) return this.i18n.pick('Chưa mở đặt phòng', 'Booking has not opened yet');
     if (deal.maxUsage != null && (deal.currentUsage ?? 0) >= deal.maxUsage) {
-      return (deal.heldUsage ?? 0) > 0 ? 'Tạm hết lượt' : 'Đã hết lượt';
+      return (deal.heldUsage ?? 0) > 0 ? this.i18n.pick('Tạm hết lượt', 'Temporarily unavailable') : this.i18n.pick('Đã hết lượt', 'Fully redeemed');
     }
-    if (deal.remainingUsageForUser === 0) return 'Bạn đã hết lượt dùng mã này';
+    if (deal.remainingUsageForUser === 0) return this.i18n.pick('Bạn đã hết lượt dùng mã này', 'You have reached the redemption limit for this code');
     return null;
+  }
+
+  formatDiscountBadge(badge: string): string {
+    if (!badge || !this.i18n.isEnglish()) return badge;
+    return badge
+      .replace(/^GIẢM (.+%)$/i, '$1 OFF')
+      .replace(/^TẶNG 1 ĐÊM$/i, '1 FREE NIGHT')
+      .replace(/^TẶNG (\d+) ĐÊM$/i, '$1 FREE NIGHTS');
   }
 
   getRemainingUsageText(deal: PromotionDealDto): string | null {
@@ -529,7 +543,7 @@ export class PromotionsPageComponent implements OnInit {
       return null;
     }
     const remaining = Math.max(0, deal.maxUsage - (deal.currentUsage ?? 0));
-    return `Còn ${remaining}/${deal.maxUsage} lượt`;
+    return this.i18n.pick(`Còn ${remaining}/${deal.maxUsage} lượt`, remaining + '/' + deal.maxUsage + ' uses left');
   }
 
   applyAndBook(deal: PromotionDealDto): void {
@@ -545,7 +559,7 @@ export class PromotionsPageComponent implements OnInit {
       navigator.clipboard.writeText(deal.code).catch(() => {});
     }
     this.alertService.toastSuccess(
-      `Đã sao chép mã ưu đãi ${deal.code}! Chuyển đến trang tìm phòng...`
+      this.i18n.pick(`Đã sao chép mã ưu đãi ${deal.code}! Chuyển đến trang tìm phòng...`, 'Promo code ' + deal.code + ' copied! Opening room search...')
     );
 
     const queryParams: Record<string, string | number> = {

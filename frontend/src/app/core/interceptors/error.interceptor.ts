@@ -111,6 +111,11 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
       }
 
       if (error.status === 409) {
+        // Both room status editors show a room-specific recovery action.
+        if (req.method === 'PATCH' && requestPath.startsWith(`${apiPath}/rooms/`) &&
+            /^\/rooms\/[^/]+\/status\/?$/.test(requestPath.slice(apiPath.length))) {
+          return throwError(() => error);
+        }
         const body = error.error as ApiResponse<unknown>;
         notification.error(body?.message || 'Dữ liệu bị trùng.');
         return throwError(() => error);

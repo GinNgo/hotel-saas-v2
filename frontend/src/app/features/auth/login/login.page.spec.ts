@@ -42,6 +42,109 @@ describe('LoginPage security & accessibility', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
+  it('preserves autofill fields and session choice when switching language', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    page.loginForm.setValue({ email: 'guest@example.com', password: 'synthetic', rememberMe: true });
+    const locale = page.i18n.locale();
+    try {
+      page.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(root.querySelector<HTMLInputElement>('input[autocomplete="username"]')?.value).toBe('guest@example.com');
+      expect(root.querySelector<HTMLInputElement>('input[autocomplete="current-password"]')?.value).toBe('synthetic');
+      expect(root.querySelector<HTMLInputElement>('#rememberMe')?.checked).toBe(true);
+      expect(root.querySelector('[aria-controls="password"]')?.getAttribute('aria-label')).toBe('Show password');
+      expect(root.textContent).toContain('Sign in by SMS');
+    } finally {
+      page.i18n.setLocale(locale);
+    }
+  });
+
+  it('signs an owner into management via Google with the selected session duration', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    page.setPortal('admin');
+    page.loginForm.controls.rememberMe.setValue(true);
+    googleLogin.mockReturnValue(of({
+      user: { globalRole: 'TenantStaff', fullName: 'An' },
+      memberships: [{ propertyId: null, staffRole: 'Owner' }]
+    }));
+    page.handleGoogleCredential('owner-gis');
+    expect(googleLogin).toHaveBeenCalledWith('owner-gis', true, true);
+    expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+  });
+
+  it('keeps an unassigned Google user on management login and offers registration', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setPortal('admin');
+    googleLogin.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 403 })));
+    page.handleGoogleCredential('unknown-gis');
+    fixture.detectChanges();
+    const error = (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!;
+    expect(error.textContent).toContain('chưa có quyền quản lý');
+    expect(error.querySelector('a')?.getAttribute('href')).toBe('/auth/partner-register');
+    expect(page.loading()).toBe(false);
+    expect(page.isAdminPortal()).toBe(true);
+  });
+
+  it('previews only valid SMS recipients and requires a fresh remember choice per portal', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    const remember = el.querySelector<HTMLInputElement>('#rememberMe')!;
+    expect(remember.checked).toBe(false);
+    remember.click();
+    expect(page.rememberMeValue).toBe(true);
+    page.loginForm.controls.email.setValue('0912 345 678');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(el.querySelector('#sms-destination')?.textContent).toContain('0912 345 678');
+    expect(el.querySelector('[data-testid="phone-otp-login-btn"]')?.getAttribute('aria-describedby')).toBe('sms-destination');
+    page.openPhoneOtpModal();
+    expect(page.prefillPhoneForOtp()).toBe('0912 345 678');
+    page.loginForm.controls.email.setValue('guest@example.org');
+    expect(page.smsDestination).toBe('');
+    page.setPortal('admin');
+    expect(page.rememberMeValue).toBe(false);
+    expect(page.prefillPhoneForOtp()).toBe('');
+    expect(page.showPhoneOtpModal()).toBe(false);
+  });
+
+  it('offers SMS before the password form and rejects whitespace-only identifiers', () => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    const otp = el.querySelector<HTMLButtonElement>('[data-testid="phone-otp-login-btn"]');
+    const google = el.querySelector<HTMLButtonElement>('[data-testid="google-fallback-btn"]')!;
+    const email = el.querySelector<HTMLInputElement>('input#email')!;
+    expect(google.textContent).toContain('Tiếp tục với Google');
+    expect(el.querySelector('label[for="email"]')?.textContent?.toLowerCase()).toContain('email hoặc số điện thoại');
+    expect(google.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(otp!.compareDocumentPosition(email) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(otp?.getAttribute('aria-haspopup')).toBe('dialog');
+    expect(otp?.textContent).toContain('Đăng nhập bằng SMS');
+    expect(otp?.hasAttribute('aria-describedby')).toBe(false);
+    expect(el.querySelector('#sms-destination')).toBeNull();
+    expect(el.querySelector('form')?.contains(otp)).toBe(false);
+    page.loginForm.patchValue({ email: '   ', password: 'example' });
+    page.onSubmit();
+    expect(login).not.toHaveBeenCalled();
+    expect(page.identifierError).toContain('Vui lòng nhập');
+    page.setPortal('admin');
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="phone-otp-login-btn"]')).toBeNull();
+    expect(el.querySelectorAll('app-google-auth-button')).toHaveLength(1);
+    expect(google.isConnected).toBe(false);
+  });
+
   it('enables submit on empty load and guides invalid submit clicks with role="alert" errors and focus on first invalid field (F14)', async () => {
     const fixture = TestBed.createComponent(LoginPage);
     const element: HTMLElement = fixture.nativeElement;
@@ -80,7 +183,7 @@ describe('LoginPage security & accessibility', () => {
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
 
-    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ email: '', password: '', rememberMe: true });
+    expect(fixture.componentInstance.loginForm.getRawValue()).toEqual({ email: '', password: '', rememberMe: false });
     expect(element.textContent).not.toContain('Facebook');
     expect(element.textContent).not.toContain('Admin@123456');
     expect(element.textContent).not.toContain('HotelDev@2026!');
@@ -123,7 +226,7 @@ describe('LoginPage security & accessibility', () => {
     });
 
     // 3. Admin portal with typed email
-    fixture.componentInstance.setPortal('admin', false);
+    fixture.componentInstance.setPortal('admin');
     fixture.componentInstance.loginForm.controls.email.setValue('  owner@hotelsaas.local  ');
     fixture.detectChanges();
     forgotBtn!.click();
@@ -227,7 +330,7 @@ describe('LoginPage security & accessibility', () => {
           theme: 'outline'
         })
       );
-      expect(fixture.componentInstance.googleGisRendered()).toBe(true);
+      expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="google-fallback-btn"]')).toBeNull();
       expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="gis-rendered-btn"]')).not.toBeNull();
 
       const themeService = TestBed.inject(ThemeService);
@@ -249,7 +352,7 @@ describe('LoginPage security & accessibility', () => {
       themeService.setTheme('light');
 
       capturedCallback?.({ credential: 'gis-id-token-123' });
-      expect(googleLogin).toHaveBeenCalledWith('gis-id-token-123', true);
+      expect(googleLogin).toHaveBeenCalledWith('gis-id-token-123', false, false);
     } finally {
       TestBed.inject(ThemeService).setTheme('light');
       delete (window as unknown as { google?: unknown }).google;
@@ -265,6 +368,15 @@ describe('LoginPage security & accessibility', () => {
     expect(element.textContent).not.toContain('PMS & SuperAdmin');
     expect(element.textContent).not.toContain('Quản trị Khách sạn (PMS)');
     expect(element.querySelector('input#password')?.getAttribute('placeholder')).toBe('Nhập mật khẩu của bạn');
+    const passwordField = element.querySelector('input#password')!;
+    const capsEvent = new KeyboardEvent('keyup', { bubbles: true });
+    Object.defineProperty(capsEvent, 'getModifierState', { value: (key: string) => key === 'CapsLock' });
+    passwordField.dispatchEvent(capsEvent);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="login-caps-lock"]')?.textContent).toContain('Caps Lock');
+    passwordField.dispatchEvent(new KeyboardEvent('keyup', { bubbles: true }));
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="login-caps-lock"]')).toBeNull();
 
     const forgotBtn = Array.from(element.querySelectorAll<HTMLButtonElement>('button')).find(b => b.textContent?.includes('Quên mật khẩu'));
     expect(forgotBtn?.className).toContain('min-h-11');
@@ -277,17 +389,75 @@ describe('LoginPage security & accessibility', () => {
     const lookupLink = element.querySelector<HTMLAnchorElement>('a[href="/booking/lookup"]');
     expect(lookupLink?.className).toContain('min-h-11');
 
-    const partnerSwitch = element.querySelector<HTMLButtonElement>('[data-testid="partner-login-switch"]');
+    const partnerSwitch = element.querySelector<HTMLAnchorElement>('[data-testid="partner-login-switch"]');
     expect(partnerSwitch?.className).toContain('min-h-11');
-    expect(partnerSwitch?.textContent?.trim()).toBe('Đăng nhập đối tác khách sạn');
-    partnerSwitch?.click();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.portal()).toBe('admin');
+    expect(partnerSwitch?.textContent?.trim()).toBe('Đối tác khách sạn');
+    expect(partnerSwitch?.getAttribute('aria-label')).toBe('Đăng nhập đối tác khách sạn');
+    expect(partnerSwitch?.getAttribute('href')).toBe('/auth/login?portal=admin');
   });
 
-  it('hides staff portal switching when returnUrl starts with /booking', () => {
+  it('cancels a pending Google login on navigation to management and masks the next password', () => {
+    const pending = new Subject<never>();
+    googleLogin.mockReturnValueOnce(pending);
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    const el: HTMLElement = fixture.nativeElement;
+    const toggle = el.querySelector<HTMLButtonElement>('button[aria-controls="password"]')!;
+    const password = el.querySelector<HTMLInputElement>('#password')!;
+    expect(password.type).toBe('password');
+    expect(toggle.getAttribute('aria-label')).toBe('Hiện mật khẩu');
+    toggle.click();
+    fixture.detectChanges();
+    expect(password.type).toBe('text');
+    expect(toggle.getAttribute('aria-label')).toBe('Ẩn mật khẩu');
+    page.handleGoogleCredential('guest-only');
+    expect(page.loading()).toBe(true);
+    expect(pending.observed).toBe(true);
+    page.setPortal('admin');
+    fixture.detectChanges();
+    expect(pending.observed).toBe(false);
+    expect(page.loading()).toBe(false);
+    expect(password.type).toBe('password');
+    expect(el.textContent).toContain('Tiếp tục với Google');
+  });
+
+  it('shows one staff form and clears credentials when browser history returns to the guest page', () => {
+    const params = new Subject<ReturnType<typeof convertToParamMap>>();
+    TestBed.overrideProvider(ActivatedRoute, { useValue: { queryParamMap: params } });
+    const fixture = TestBed.createComponent(LoginPage);
+    const page = fixture.componentInstance;
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    params.next(convertToParamMap({ portal: 'admin', returnUrl: '/dashboard' }));
+    fixture.detectChanges();
+
+    expect(el.querySelector('h1')?.textContent).toBe('Cổng quản lý');
+    expect(el.querySelectorAll('form')).toHaveLength(1);
+    expect(el.querySelector('.auth-tabs, [role="tab"], app-phone-otp-modal')).toBeNull();
+    expect(el.querySelectorAll('app-google-auth-button')).toHaveLength(1);
+    expect(el.querySelector('a[href="/auth/login?portal=guest"]')).not.toBeNull();
+    expect(el.querySelector('a[href="/auth/partner-register"]')).not.toBeNull();
+    expect(el.querySelector('label[for="email"]')?.textContent).toContain('Email hoặc tên đăng nhập');
+    page.loginForm.setValue({ email: 'letan01', password: 'synthetic', rememberMe: true });
+    login.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 500 })));
+    page.onSubmit();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="login-error-retry"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="login-error-use-otp"]')).toBeNull();
+
+    params.next(convertToParamMap({}));
+    fixture.detectChanges();
+    expect(page.loginForm.getRawValue()).toEqual({ email: '', password: '', rememberMe: false });
+    expect(el.querySelector('[data-testid="login-error-banner"]')).toBeNull();
+    expect(el.querySelector('app-google-auth-button')).not.toBeNull();
+    expect(el.querySelector('[data-testid="phone-otp-login-btn"]')).not.toBeNull();
+    expect(el.querySelector('.auth-tabs, [role="tab"]')).toBeNull();
+  });
+
+  it.each(['guest', 'admin'])('keeps booking returns on the guest login even with portal=%s', portal => {
     TestBed.resetTestingModule();
-    const paramMap = convertToParamMap({ portal: 'guest', returnUrl: '/booking/profile' });
+    const paramMap = convertToParamMap({ portal, returnUrl: '/booking/profile' });
     TestBed.configureTestingModule({
       imports: [LoginPage],
       providers: [
@@ -303,6 +473,8 @@ describe('LoginPage security & accessibility', () => {
     const element: HTMLElement = fixture.nativeElement;
 
     expect(fixture.componentInstance.portal()).toBe('guest');
+    expect(element.querySelector('app-google-auth-button')).not.toBeNull();
+    expect(element.querySelector('a[href^="/register"]')?.getAttribute('href')).toContain('returnUrl=%2Fbooking%2Fprofile');
     expect(element.querySelector('[data-testid="partner-login-switch"]')).toBeNull();
     expect(element.textContent).not.toContain('Đăng nhập đối tác khách sạn');
     expect(element.textContent).not.toContain('Quản trị Khách sạn (PMS)');
@@ -344,7 +516,7 @@ describe('LoginPage security & accessibility', () => {
     expect(el.querySelector('h1')?.className).toContain('font-display');
 
     // Admin portal h1 uses crisp sans-serif without font-display
-    fixture.componentInstance.setPortal('admin', false);
+    fixture.componentInstance.setPortal('admin');
     fixture.detectChanges();
     expect(el.querySelector('h1')?.className).not.toContain('font-display');
 
@@ -385,7 +557,7 @@ describe('LoginPage security & accessibility', () => {
 
     // Admin accepts username (>=3 chars, no spaces) and rejects spaces
     login.mockClear();
-    cmp.setPortal('admin', false);
+    cmp.setPortal('admin');
     cmp.loginForm.patchValue({ email: 'ab', password: 'Password@1' });
     expect(cmp.loginForm.controls.email.invalid).toBe(true);
 
@@ -535,7 +707,7 @@ describe('LoginPage security & accessibility', () => {
 describe('ForgotPasswordPage email prefill & social helper note (F13)', () => {
   afterEach(() => TestBed.resetTestingModule());
 
-  it('prefills email from ActivatedRoute.queryParams and renders concise Google / SMS OTP helper note', () => {
+  it('prefills email from ActivatedRoute.queryParams and renders concise Google / SMS helper note', () => {
     const paramMap = convertToParamMap({ portal: 'guest', email: '  guest.prefill@luxestay.vn  ' });
     TestBed.configureTestingModule({
       imports: [ForgotPasswordPage],
@@ -561,7 +733,7 @@ describe('ForgotPasswordPage email prefill & social helper note (F13)', () => {
     const note = el.querySelector('[data-testid="forgot-social-helper-note"]');
     expect(note).not.toBeNull();
     expect(note?.textContent).toContain('Google');
-    expect(note?.textContent).toContain('SMS OTP');
+    expect(note?.textContent).toContain('nhận mã qua SMS để đặt mật khẩu mới');
 
     // F24: Native rounded-xl submit button instead of <p-button>
     expect(el.querySelector('p-button')).toBeNull();
@@ -670,6 +842,43 @@ describe('ContextSelectorDialogComponent semantic tokens, >=12px floor & wrong-a
 
 describe('PartnerRegisterPage F10 icons, star rating group & <=4 initial property types', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('uses a Google identity without submitting a password or dropping hotel details', () => {
+    const googleLogin = vi.fn().mockReturnValue(of({ user: { fullName: 'An', email: 'owner@example.test' } }));
+    const partnerRegister = vi.fn().mockReturnValue(of({ data: { message: 'Thành công' } }));
+    TestBed.configureTestingModule({
+      imports: [PartnerRegisterPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { isLoggedIn: false, googleLogin, partnerRegister } },
+        { provide: LocationService, useValue: { getProvinces: () => of([]), getWards: () => of([]) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(PartnerRegisterPage);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const page = fixture.componentInstance;
+    expect(el.querySelector('app-google-auth-button')).not.toBeNull();
+    page.registerForm.patchValue({
+      propertyName: 'Lá Xanh', phoneNumber: '0912345678', address: '25 Hàng Bè',
+      password: 'discard', confirmPassword: 'different', provinceCode: '01', wardCode: '00001'
+    });
+    page.handleGoogleCredential('owner-google');
+    fixture.detectChanges();
+    expect(googleLogin).toHaveBeenCalledWith('owner-google', false);
+    expect(el.querySelector<HTMLInputElement>('#email')?.readOnly).toBe(true);
+    expect(el.querySelector('p-password, app-google-auth-button')).toBeNull();
+    expect(page.registerForm.controls.password.value).toBe('');
+    expect(page.registerForm.controls.confirmPassword.value).toBe('');
+    expect(partnerRegister).not.toHaveBeenCalled();
+    page.onSubmit();
+    expect(partnerRegister).toHaveBeenCalledWith(expect.objectContaining({
+      email: 'owner@example.test', fullName: 'An', password: '', propertyName: 'Lá Xanh'
+    }));
+    expect(page.successMessage()).toBe('Thành công');
+    page.onSubmit();
+    expect(partnerRegister).toHaveBeenCalledOnce();
+  });
 
   it('uses valid PrimeIcons (zero pi-coffee), shows 4 primary property types initially with expand toggle, and auto-expands when a secondary type is selected', () => {
     TestBed.configureTestingModule({

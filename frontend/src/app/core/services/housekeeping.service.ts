@@ -21,8 +21,8 @@ export interface GetHousekeepingTasksFilter {
 interface RawHousekeepingTaskResponse extends Omit<HousekeepingTaskDto, 'status' | 'priority' | 'effectivePriority' | 'roomStatus'> {
   status: HousekeepingTaskStatus | number | string;
   priority: HousekeepingPriority | number | string;
-  effectivePriority: HousekeepingPriority | number | string;
-  roomStatus: RoomStatus | number | string;
+  effectivePriority?: HousekeepingPriority | number | string | null;
+  roomStatus?: string | number | null;
 }
 
 function normalizeTaskStatus(value: HousekeepingTaskStatus | number | string): HousekeepingTaskStatus {
@@ -71,7 +71,7 @@ function normalizePriority(value: HousekeepingPriority | number | string): House
   }
 }
 
-function normalizeRoomStatus(value: RoomStatus | number | string): RoomStatus {
+function normalizeRoomStatus(value: RawHousekeepingTaskResponse['roomStatus']): RoomStatus | null {
   switch (value) {
     case 1:
     case '1':
@@ -94,7 +94,7 @@ function normalizeRoomStatus(value: RoomStatus | number | string): RoomStatus {
     case RoomStatus.OutOfService:
       return RoomStatus.OutOfService;
     default:
-      return RoomStatus.Dirty;
+      return null;
   }
 }
 
@@ -103,7 +103,7 @@ function normalizeHousekeepingTask(raw: RawHousekeepingTaskResponse): Housekeepi
     ...raw,
     status: normalizeTaskStatus(raw.status),
     priority: normalizePriority(raw.priority),
-    effectivePriority: normalizePriority(raw.effectivePriority),
+    effectivePriority: normalizePriority(raw.effectivePriority ?? raw.priority),
     roomStatus: normalizeRoomStatus(raw.roomStatus)
   };
 }

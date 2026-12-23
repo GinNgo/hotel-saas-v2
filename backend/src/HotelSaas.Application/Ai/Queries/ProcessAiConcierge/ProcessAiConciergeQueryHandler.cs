@@ -25,6 +25,7 @@ public sealed class ProcessAiConciergeQueryHandler : IRequestHandler<ProcessAiCo
         Never invent a property, room, price, policy or availability. A null count or price means unknown.
         The application already displays the room cards, so avoid repeating individual prices or room details.
         Availability is a snapshot and estimated prices are not booking guarantees. Do not ask for personal identifiers.
+        HourlyPackage is a reference for the initial hours only. Ask the guest to select a start time and duration on the property page.
         """;
 
     private readonly IApplicationDbContext _context;
@@ -98,6 +99,7 @@ public sealed class ProcessAiConciergeQueryHandler : IRequestHandler<ProcessAiCo
                     RoomTypeName = AiHelper.SanitizePrompt(room.RoomTypeName),
                     room.AvailableRooms,
                     room.NightlyPrice,
+                    room.HourlyPackage,
                     room.EstimatedPrice,
                     room.MaxOccupancy
                 })
@@ -162,6 +164,11 @@ public sealed class ProcessAiConciergeQueryHandler : IRequestHandler<ProcessAiCo
         }
 
         var guests = criteria.MinGuests.HasValue ? $" cho {criteria.MinGuests.Value} khách" : string.Empty;
+        if (criteria.RentalType == Domain.Enums.RentalType.Hourly)
+        {
+            return $"Em tìm thấy {roomCount} hạng phòng theo giờ{guests}. Giá trên thẻ là giá gói giờ đầu. Chọn giờ nhận và thời lượng để kiểm tra phòng trống và tổng tiền.";
+        }
+
         var schedule = checkedAvailability
             ? "Quý khách có thể xem số phòng và giá ước tính trong từng thẻ."
             : "Quý khách có thể cho em biết ngày nhận và trả phòng để kiểm tra phòng trống ạ.";

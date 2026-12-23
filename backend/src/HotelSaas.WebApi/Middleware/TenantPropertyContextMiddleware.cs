@@ -58,7 +58,11 @@ public sealed class TenantPropertyContextMiddleware
         userContext.SetIpAddress(context.Connection.RemoteIpAddress?.ToString());
 
         // ── 1. Pipeline Classification: Group 1 - Anonymous / Public Endpoints ──
-        if (IsPublicEndpoint(context, path))
+        // Partner registration also supports upgrading a signed-in customer. A supplied
+        // bearer must pass the normal identity checks, even on this anonymous endpoint.
+        var partnerSession = path.TrimEnd('/').Equals("/api/auth/partner-register", StringComparison.OrdinalIgnoreCase)
+            && (context.User.Identity?.IsAuthenticated == true || context.Request.Headers.ContainsKey("Authorization"));
+        if (!partnerSession && IsPublicEndpoint(context, path))
         {
             if (context.User.Identity?.IsAuthenticated == true &&
                 (path.StartsWith("/api/print/invoice", StringComparison.OrdinalIgnoreCase) ||
@@ -104,7 +108,7 @@ public sealed class TenantPropertyContextMiddleware
         var userIdClaim = context.User.FindFirst(ClaimTypes.NameIdentifier)?.Value
             ?? context.User.FindFirst("sub")?.Value;
 
-        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId))
+        if (string.IsNullOrEmpty(userIdClaim) || !Guid.TryParse(userIdClaim, out var userId) || userId == Guid.Empty)
         {
             await WriteErrorResponseAsync(context, StatusCodes.Status401Unauthorized, "ERR_UNAUTHORIZED", "Token danh tính không hợp lệ.");
             return;
@@ -165,7 +169,8 @@ public sealed class TenantPropertyContextMiddleware
         }
 
         // ── 3. Pipeline Classification: Group 3 - Context-Bootstrap, Switching & Self-Auth Endpoints ──
-        if (path.Equals("/api/auth/switch-context", StringComparison.OrdinalIgnoreCase) ||
+        if (partnerSession ||
+            path.Equals("/api/auth/switch-context", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/me/memberships", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/me/display-name", StringComparison.OrdinalIgnoreCase) ||
             path.Equals("/api/auth/revoke-token", StringComparison.OrdinalIgnoreCase) ||

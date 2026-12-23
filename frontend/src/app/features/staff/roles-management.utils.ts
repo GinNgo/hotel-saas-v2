@@ -111,9 +111,9 @@ export const VIETNAMESE_FUNCTION_META: Record<string, FunctionLocaleMeta> = {
     description: 'Tạo tài khoản nhân viên, phân công chi nhánh làm việc và khóa tài khoản'
   },
   ROLES: {
-    name: 'Quản trị Vai trò & Cấp quyền (RBAC)',
+    name: 'Quản lý vai trò và phân quyền',
     moduleName: 'Nhân sự & Bảo mật',
-    description: 'Thiết lập chức vụ tùy biến và cấu hình ma trận điểm phân quyền CRUD'
+    description: 'Tạo chức vụ và cấp quyền xem, thêm, sửa, xóa theo từng chức năng'
   },
   REPORTS: {
     name: 'Báo cáo Doanh thu & Thống kê',
@@ -141,7 +141,7 @@ export const VIETNAMESE_FUNCTION_META: Record<string, FunctionLocaleMeta> = {
     description: 'Phân tích xu hướng công suất và tối ưu hóa vận hành chi nhánh tự động'
   },
   AUDIT_LOGS: {
-    name: 'Nhật ký Kiểm toán & Bảo mật (Audit)',
+    name: 'Nhật ký hoạt động và bảo mật',
     moduleName: 'Nhân sự & Bảo mật',
     description: 'Tra cứu lịch sử thao tác Thêm/Sửa/Xóa dữ liệu và xuất báo cáo tuân thủ'
   }

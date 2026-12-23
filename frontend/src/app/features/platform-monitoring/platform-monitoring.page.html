@@ -1,0 +1,676 @@
+<div class="monitor max-w-7xl mx-auto pb-12 text-sm text-[var(--text-primary)]">
+  <app-page-header [title]="i18n.pick('Giám sát và truy vết 4 tầng', 'Four-tier request tracing')">
+    <a class="control min-h-11 mobile-shortcut" routerLink="/ops-readiness" data-testid="mon-ops-readiness-link"
+      [attr.aria-label]="i18n.t('nav.opsReadiness')">
+      <i class="pi pi-server" aria-hidden="true"></i>
+      <span class="hidden min-[370px]:inline">{{ i18n.t('nav.opsReadiness') }}</span>
+      <span class="min-[370px]:hidden">{{ i18n.pick('Vận hành', 'Operations') }}</span>
+    </a>
+    <a class="control min-h-11 mobile-shortcut" href="/grafana/" target="_blank" rel="noopener noreferrer" data-testid="mon-open-grafana-link">
+      Grafana <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
+    </a>
+    <button class="control min-h-11 min-w-11 ml-auto border border-[var(--border-strong)] bg-[var(--surface-card)]"
+      type="button" (click)="refreshAll()" [disabled]="busy()" data-testid="mon-refresh-all-btn" [attr.aria-label]="i18n.pick('Làm mới toàn bộ', 'Refresh all')">
+      <i class="pi pi-refresh" [class.pi-spin]="loadingAll()" aria-hidden="true"></i>
+      <span class="hidden sm:inline">{{ i18n.pick('Làm mới', 'Refresh') }}</span>
+    </button>
+  </app-page-header>
+
+  <div class="space-y-4">
+    @if (loadError()) {
+      <div
+        role="alert"
+        data-testid="mon-load-error-alert"
+        class="rounded-2xl border border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 px-4 py-3.5 text-sm font-medium text-rose-900 dark:text-rose-200 flex flex-wrap items-center justify-between gap-3"
+      >
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i class="pi pi-exclamation-triangle text-rose-700 dark:text-rose-300 shrink-0" aria-hidden="true"></i>
+          <span class="break-words">{{ loadError() }}</span>
+        </div>
+        <button
+          type="button"
+          (click)="refreshAll()"
+          [disabled]="busy()"
+          class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold bg-rose-700 hover:bg-rose-800 text-white cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+        >
+          {{ i18n.pick('Thử lại', 'Retry') }}
+        </button>
+      </div>
+    }
+
+    <section class="panel xl:grid xl:grid-cols-[minmax(0,1fr)_auto]" [attr.aria-label]="i18n.pick('Tình trạng dịch vụ', 'Service health')" data-testid="mon-infra-health-section" [attr.aria-busy]="loadingAll()">
+      @if (httpAlert(); as alert) {
+        <div class="xl:col-start-2 xl:row-start-1 flex items-center p-1" role="status">
+          <button type="button" data-testid="mon-http-alert" aria-controls="http-errors" (click)="showHttpErrors()"
+            class="min-h-11 px-3 flex w-full items-center gap-2 rounded-xl text-left font-semibold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:underline underline-offset-4">
+            <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
+            <span>{{ alert }}</span>
+            <i class="pi pi-arrow-down ml-auto text-xs" aria-hidden="true"></i>
+          </button>
+        </div>
+      }
+      @if (health(); as h) {
+        <button type="button" class="xl:row-start-1 xl:col-start-1 min-h-11 flex items-center gap-3 w-full px-4 py-3 text-left rounded-xl hover:bg-[var(--surface-canvas)]"
+          data-testid="mon-health-toggle" aria-controls="service-details" [attr.aria-expanded]="showHealth()"
+          (click)="showHealth.set(!showHealth())">
+          <span class="flex flex-wrap items-center grow gap-x-6 gap-y-1">
+            <span class="inline-flex items-center gap-2 font-semibold">
+              <i [class]="statusIcon(h.services.length ? h.overallStatus : 'unknown')" aria-hidden="true"></i>
+              {{ i18n.pick('Hạ tầng', 'Infrastructure') }}
+              <span class="font-normal tabular-nums">{{ h.services.length ? healthyCount() + '/' + h.services.length + i18n.pick(' ổn định', ' healthy') : i18n.pick('Chưa có dữ liệu', 'No data') }}</span>
+            </span>
+            @if (h.observabilityStack; as stack) {
+              <span class="inline-flex items-center gap-2 font-semibold">
+                <i [class]="statusIcon(stackReady() ? 'up' : 'degraded')" aria-hidden="true"></i>
+                {{ i18n.pick('Giám sát', 'Monitoring') }}
+                <span class="font-normal tabular-nums">{{ stack.services.length ? onlineCount() + '/' + stack.services.length + i18n.pick(' hoạt động', ' online') : i18n.pick('Chưa có dữ liệu', 'No data') }}</span>
+              </span>
+            }
+            <span class="sm:ml-auto text-xs text-[var(--text-muted)] tabular-nums">
+              {{ loadingAll() ? i18n.pick('Đang kiểm tra…', 'Checking…') : i18n.pick('Cập nhật ', 'Updated ') + (h.checkedAtUtc | businessDateTime) }}
+            </span>
+          </span>
+          <span class="hidden xl:inline text-[var(--brand-accent)] font-semibold shrink-0 whitespace-nowrap">{{ showHealth() ? i18n.pick('Thu gọn', 'Collapse') : i18n.pick('Chi tiết', 'Details') }}</span>
+          <i class="pi text-xs" [class.pi-chevron-up]="showHealth()" [class.pi-chevron-down]="!showHealth()" aria-hidden="true"></i>
+        </button>
+        @if (healthIssues().length) {
+          <p role="status" data-testid="mon-health-issues" class="col-span-full px-4 py-2 text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] rounded-lg">
+            <strong>{{ i18n.pick('Cần kiểm tra', 'Needs attention') }}</strong> · {{ healthIssues().join(' · ') }}
+          </p>
+        }
+        <div id="service-details" [hidden]="!showHealth()" class="col-span-full px-4 pb-3">
+          <div class="grid xl:grid-cols-2 gap-x-8 gap-y-3 border-t border-[var(--border-subtle)] pt-4">
+            <div data-testid="mon-infra-cards-grid">
+              <h2 class="font-bold mb-2">{{ i18n.pick('Hạ tầng', 'Infrastructure') }} · {{ healthStatusLabel(h.overallStatus) }}</h2>
+              @for (svc of h.services; track svc.key) {
+                <div class="service" [attr.data-testid]="'mon-health-card-' + svc.key">
+                  <i [class]="serviceIcon(svc.key)" aria-hidden="true"></i>
+                  <div>
+                    <h3 class="font-semibold">{{ serviceDisplayName(svc) }}</h3>
+                    <p class="meta">{{ svc.details }}</p>
+                  </div>
+                  <span class="meta tabular-nums whitespace-nowrap">{{ svc.latencyMs != null ? svc.latencyMs + ' ms' : '—' }}</span>
+                  <app-status-badge [status]="svc.status" [customLabel]="healthStatusLabel(svc.status)" [color]="healthStatusColor(svc.status)" />
+                </div>
+              } @empty {
+                <p>{{ i18n.pick('Chưa có kết quả kiểm tra hạ tầng.', 'No infrastructure checks yet.') }}</p>
+              }
+            </div>
+            @if (h.observabilityStack; as stack) {
+              <div data-testid="mon-plg-stack-bar">
+                <h2 class="font-bold mb-2">{{ i18n.pick('Dịch vụ giám sát', 'Monitoring services') }}</h2>
+                @for (obs of stack.services; track obs.name) {
+                  <div class="service" [attr.data-testid]="'mon-plg-' + obs.name.toLowerCase()">
+                    <i class="pi pi-chart-line" aria-hidden="true"></i>
+                    <div>
+                      <h3 class="font-semibold">{{ obs.name }} @if (obs.version) { <span class="meta">v{{ obs.version }}</span> }</h3>
+                      <p class="meta">{{ obs.details }}</p>
+                    </div>
+                    <span class="meta tabular-nums whitespace-nowrap">{{ obs.latencyMs != null ? obs.latencyMs + ' ms' : '—' }}</span>
+                    <app-status-badge [status]="obs.status" [customLabel]="plgStatusLabel(obs.status)" [color]="healthStatusColor(obs.status)" />
+                  </div>
+                } @empty {
+                  <p>{{ i18n.pick('Chưa có kết quả kiểm tra giám sát.', 'No monitoring checks yet.') }}</p>
+                }
+                @if (stack.prometheusScrapeHealth; as scrape) {
+                  <p class="mt-3 flex flex-wrap items-center gap-2">
+                    {{ i18n.pick('Thu thập số liệu Prometheus', 'Prometheus metrics collection') }}
+                    <app-status-badge [status]="scrape" [customLabel]="plgStatusLabel(scrape)" [color]="healthStatusColor(scrape)" />
+                  </p>
+                }
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <p class="xl:row-start-1 xl:col-start-1 p-4" role="status">{{ loadingAll() ? i18n.pick('Đang kiểm tra dịch vụ…', 'Checking services…') : i18n.pick('Chưa có dữ liệu dịch vụ.', 'No service data available.') }}</p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="heading-four-tier-trace" data-testid="mon-traces-section"
+      [attr.aria-busy]="loadingTraces() || loadingAll()">
+      <div class="px-4 sm:px-5 pt-3 pb-4">
+        <div class="flex flex-wrap justify-between items-center gap-x-2">
+          <h2 id="heading-four-tier-trace" class="text-lg font-bold">{{ i18n.pick('Truy vết yêu cầu', 'Request tracing') }}</h2>
+          @if (isStaging) {
+            <button class="min-h-11 flex items-center gap-2 text-[var(--brand-accent)] text-xs font-semibold hover:underline"
+              type="button" [attr.aria-expanded]="showGuide()" aria-controls="demo-help" (click)="showGuide.set(!showGuide())">
+              <i class="pi pi-question-circle" aria-hidden="true"></i>
+              <span class="sm:hidden">{{ i18n.pick('Hướng dẫn Staging', 'Staging guide') }}</span><span class="hidden sm:inline">{{ i18n.pick('Hướng dẫn và ví dụ trên Staging', 'Staging guide and examples') }}</span>
+            </button>
+          }
+        </div>
+        @if (isStaging) {
+          <div id="demo-help" [hidden]="!showGuide()" class="py-3 mb-2 border-y border-[var(--border-subtle)]">
+            <p>{{ i18n.pick('Gửi một cảnh báo mẫu khi tra cứu đặt phòng. Hệ thống tự tìm mã mới trong 15 phút gần nhất. Thao tác này chỉ ghi sự kiện thử, không tạo đơn hay thu tiền.', 'Send a sample booking lookup warning. The system searches the last 15 minutes for the new ID. This logs a test event without creating a booking or taking payment.') }}</p>
+            <button type="button" data-testid="mon-demo-send" class="control min-h-11 my-2 border border-[var(--border-strong)]"
+              (click)="createDemoTrace()" [disabled]="busy()">
+              <i class="pi pi-send" aria-hidden="true"></i>{{ sendingDemo() ? i18n.pick('Đang gửi…', 'Sending…') : i18n.pick('Gửi cảnh báo mẫu', 'Send sample warning') }}
+            </button>
+            <ol class="list-decimal pl-5 text-[var(--text-secondary)] space-y-1">
+              <li>{{ i18n.pick('Trình duyệt · Tìm mã DEMO_BOOKING_LOOKUP của cảnh báo vừa gửi.', 'Browser · Look for DEMO_BOOKING_LOOKUP in the warning you just sent.') }}</li>
+              <li>{{ i18n.pick('API · HTTP 403 có thể do tài khoản thiếu quyền truy cập.', 'API · HTTP 403 may indicate missing permissions.') }}</li>
+              <li>{{ i18n.pick('Nghiệp vụ · ERR_OUTSTANDING_BALANCE khi trả phòng còn dư nợ.', 'Business logic · ERR_OUTSTANDING_BALANCE indicates an unpaid balance at checkout.') }}</li>
+              <li>{{ i18n.pick('Dữ liệu · PostgreSQL 23505 khi vi phạm ràng buộc duy nhất.', 'Data · PostgreSQL 23505 indicates a unique constraint violation.') }}</li>
+            </ol>
+            <p class="mt-2 meta">{{ i18n.pick('Ba ví dụ cuối chỉ để đối chiếu. Tầng có 0 sự kiện chưa đủ bằng chứng để kết luận.', 'The last three examples are for reference only. Zero events are insufficient to assess a tier.') }}</p>
+          </div>
+          @if (demoNotice()) {
+            <p role="status" data-testid="mon-demo-notice" class="mb-3">{{ demoNotice() }}</p>
+          }
+        }
+
+        <form (ngSubmit)="searchTraces()" class="filters mt-2">
+          <label class="col-span-2 lg:col-span-1" for="trace-correlation-input">
+            {{ i18n.pick('Mã truy vết', 'Trace ID') }} <span class="font-normal text-[var(--text-muted)]">(Correlation ID)</span>
+            <input id="trace-correlation-input" name="correlationId" type="text" autocomplete="off" spellcheck="false"
+              class="min-h-11" [ngModel]="traceCorrelationFilter()" (ngModelChange)="traceCorrelationFilter.set($event)"
+              [placeholder]="i18n.pick('Nhập mã req-… hoặc cli-…', 'Enter a req-… or cli-… ID')" data-testid="mon-trace-search-input" />
+          </label>
+          <label for="trace-level-select">{{ i18n.pick('Mức độ', 'Severity') }}
+            <select id="trace-level-select" name="level" class="min-h-11" [ngModel]="traceLevelFilter()"
+              (ngModelChange)="traceLevelFilter.set($event)" data-testid="mon-trace-level-select">
+              <option value="ALL">{{ i18n.pick('Tất cả', 'All') }}</option>
+              <option value="Error">{{ i18n.pick('Lỗi', 'Error') }}</option>
+              <option value="Warning">{{ i18n.pick('Cảnh báo', 'Warning') }}</option>
+            </select>
+          </label>
+          <label for="trace-window-select">{{ i18n.pick('Thời gian', 'Time range') }}
+            <select id="trace-window-select" name="minutes" class="min-h-11" [ngModel]="traceWindowMinutes()"
+              (ngModelChange)="traceWindowMinutes.set(+$event)" data-testid="mon-trace-window-select">
+              <option [ngValue]="15">{{ i18n.pick('15 phút', '15 minutes') }}</option>
+              <option [ngValue]="60">{{ i18n.pick('1 giờ', '1 hour') }}</option>
+              <option [ngValue]="120">{{ i18n.pick('2 giờ', '2 hours') }}</option>
+              <option [ngValue]="1440">{{ i18n.pick('24 giờ', '24 hours') }}</option>
+            </select>
+          </label>
+          <button type="submit" class="control primary min-h-11" [disabled]="busy()" data-testid="mon-trace-search-btn">
+            <i class="pi pi-search" aria-hidden="true"></i> {{ i18n.pick('Truy vết', 'Trace') }}
+          </button>
+          <button type="button" class="control min-h-11" (click)="resetTraceFilters()" [disabled]="busy()" data-testid="mon-trace-reset-btn">
+            {{ i18n.pick('Xóa bộ lọc', 'Clear filters') }}
+          </button>
+        </form>
+      </div>
+      @if (loadingTraces() || loadingAll()) {
+        <p class="p-5 border-t border-[var(--border-subtle)]" role="status">{{ i18n.pick('Đang tải nhật ký…', 'Loading logs…') }}</p>
+        <div class="grid gap-3 px-5 pb-5 motion-safe:animate-pulse" aria-hidden="true">
+          @for (line of [1, 2, 3]; track line) {
+            <div class="rounded-md bg-[var(--surface-subtle)] h-8"></div>
+          }
+        </div>
+      } @else if (!traceResult()) {
+        <p role="alert" data-testid="mon-trace-error" class="p-4 text-[var(--status-danger-fg)]">
+          {{ i18n.pick('Không tải được nhật ký. Chọn “Truy vết” để thử lại với bộ lọc hiện tại.', 'Could not load logs. Select “Trace” to retry with the current filters.') }}
+        </p>
+      } @else if (traceResult(); as tr) {
+        @if (!tr.lokiAvailable) {
+          <p role="status" data-testid="mon-loki-fallback-notice" class="p-4 text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)]">
+            <i class="pi pi-exclamation-triangle mr-1" aria-hidden="true"></i>
+            {{ i18n.pick('Mất kết nối với Loki. Chỉ hiển thị sự kiện do WebAPI ghi nhận. Nhật ký có thể thiếu dữ liệu.', 'Loki is unavailable. Only events recorded by WebAPI are shown. Logs may be incomplete.') }}
+          </p>
+        }
+        @if (!tr.traces.length) {
+          <div role="status" class="border-t border-[var(--border-subtle)]">
+            <app-empty-state iconClass="pi pi-search"
+              [title]="tr.lokiAvailable ? i18n.pick('Chưa ghi nhận chuỗi truy vết phù hợp', 'No matching traces') : i18n.pick('Không có kết quả trong bộ đệm WebAPI', 'No matches in the WebAPI buffer')"
+              [description]="tr.windowMinutes < 1440 ? i18n.pick('Mở rộng thời gian để tìm lại với cùng mã và mức độ.', 'Extend the time range to search with the same ID and severity.') : i18n.pick('Kiểm tra lại mã hoặc xóa bộ lọc để xem các yêu cầu gần đây.', 'Check the ID or clear the filters to see recent requests.')"
+              [actionLabel]="tr.windowMinutes < 1440 ? i18n.pick('Tìm trong 24 giờ', 'Search the last 24 hours') : i18n.pick('Xóa bộ lọc', 'Clear filters')"
+              [actionIcon]="tr.windowMinutes < 1440 ? 'pi pi-clock' : 'pi pi-filter-slash'"
+              (actionClick)="tr.windowMinutes < 1440 ? expandTraceWindow24h() : resetTraceFilters()" />
+          </div>
+        } @else if (selectedTrace(); as active) {
+          <div class="grid lg:grid-cols-[minmax(0,34%)_minmax(0,1fr)] border-t border-[var(--border-subtle)]">
+            <div class="min-w-0 lg:border-r border-[var(--border-subtle)]" data-testid="mon-trace-list">
+              <div class="flex items-center justify-between gap-2 px-4 min-h-11 bg-[var(--surface-canvas)]">
+                <div class="min-w-0 py-1" role="status">
+                  <p class="font-semibold text-sm">
+                    {{ tr.traces.length }}{{ tr.totalTraces > tr.traces.length ? ' / ' + tr.totalTraces : '' }} {{ i18n.pick('yêu cầu', tr.totalTraces === 1 ? 'request' : 'requests') }}
+                  </p>
+                  <div data-testid="mon-active-trace" class="lg:hidden flex flex-wrap items-center gap-x-2 meta">
+                    <code [title]="active.correlationId">{{ compactTraceId() }}</code>
+                    <time [attr.datetime]="active.lastEventAtUtc">{{ active.lastEventAtUtc | businessDateTime | slice:-5 }}</time>
+                  </div>
+                </div>
+                <span class="hidden lg:inline meta">{{ recentWindow(tr.windowMinutes) }}</span>
+                <button #listToggle type="button" class="lg:hidden shrink-0 min-h-11 text-xs font-bold text-[var(--brand-accent)]"
+                  (click)="showResults.set(!showResults())" [attr.aria-expanded]="showResults()" aria-controls="trace-results">
+                  {{ showResults() ? i18n.pick('Thu gọn', 'Collapse') : i18n.pick('Chọn yêu cầu', 'Select request') }}
+                  <i class="pi ml-1 text-xs" [class.pi-chevron-up]="showResults()" [class.pi-chevron-down]="!showResults()" aria-hidden="true"></i>
+                </button>
+              </div>
+              <div id="trace-results" [class.hidden]="!showResults()" class="lg:block max-h-[50vh] lg:max-h-[36rem] overflow-y-auto p-2 space-y-1">
+                @for (trace of tr.traces; track trace.correlationId) {
+                  <button type="button" class="trace min-h-11" (click)="selectTrace(trace.correlationId, listToggle)"
+                    aria-controls="mon-trace-detail" [attr.aria-pressed]="active.correlationId === trace.correlationId"
+                    [attr.data-testid]="'mon-trace-item-' + trace.correlationId">
+                    <span class="flex flex-wrap items-center justify-between gap-1">
+                      <app-status-badge [status]="trace.highestLevel" [customLabel]="traceLevelLabel(trace.highestLevel)" [color]="traceLevelColor(trace.highestLevel)" />
+                      <time class="meta tabular-nums" [attr.datetime]="trace.lastEventAtUtc">{{ trace.lastEventAtUtc | businessDateTime }}</time>
+                    </span>
+                    <span class="block font-semibold my-1.5">{{ trace.httpMethod }} {{ trace.path }}</span>
+                    <span class="meta flex flex-wrap gap-x-2 items-center">
+                      @if (trace.statusCode) { <span>HTTP {{ trace.statusCode }}</span> }
+                      @if (trace.failedTier) { <span>{{ i18n.pick('Tầng', 'Tier') }} {{ trace.failedTier }}</span> }
+                      @if (trace.elapsedMs != null) { <span>{{ trace.elapsedMs }} ms</span> }
+                    </span>
+                    <code class="meta block mt-1">{{ trace.correlationId }}</code>
+                  </button>
+                }
+              </div>
+            </div>
+            <div class="min-w-0 px-4 sm:px-5 pb-4 pt-3" id="mon-trace-detail" role="region" aria-labelledby="mon-trace-heading" data-testid="mon-trace-detail-panel">
+              <div class="flex items-center flex-wrap gap-2">
+                <app-status-badge [status]="active.highestLevel" [customLabel]="traceLevelLabel(active.highestLevel)" [color]="traceLevelColor(active.highestLevel)" />
+                <h3 id="mon-trace-heading" aria-live="polite" class="text-base font-bold">
+                  @let heading = displayTierLabel(active.failedTierLabel);
+                  <span [attr.lang]="heading.startsWith('Tầng') ? 'vi' : null">{{ heading || i18n.pick('Chi tiết yêu cầu', 'Request details') }}</span>
+                  <span class="sr-only">{{ active.correlationId }}</span>
+                </h3>
+              </div>
+              <div data-testid="mon-trace-diagnosis-box" class="mt-3 space-y-1.5 leading-relaxed">
+                <p class="font-semibold"><span lang="vi">{{ active.vietnameseDiagnosis }}</span></p>
+                <p class="text-[var(--text-secondary)] flex items-baseline gap-2">
+                  <i class="pi pi-arrow-right text-xs text-[var(--brand-accent)]" aria-hidden="true"></i>
+                  <span><span class="sr-only">{{ i18n.pick('Khuyến nghị', 'Recommended action') }} </span><span lang="vi">{{ active.suggestedAction }}</span></span>
+                </p>
+              </div>
+              <p class="lg:hidden text-sm font-medium mt-2">{{ active.httpMethod }} {{ active.path }}
+                @if (active.statusCode) { · HTTP {{ active.statusCode }} }
+                @if (active.elapsedMs != null) { · {{ active.elapsedMs }} ms }
+              </p>
+              <div class="flex items-center gap-2 justify-between mt-1">
+                <code class="meta min-w-0 select-all">{{ active.correlationId }}</code>
+                <button type="button" data-testid="mon-copy-id" (click)="copyTraceId(active.correlationId)"
+                  [attr.aria-label]="i18n.pick('Sao chép mã truy vết', 'Copy trace ID')" [title]="i18n.pick('Sao chép mã truy vết', 'Copy trace ID')" class="control shrink-0 min-h-11 min-w-11 text-[var(--brand-accent)]">
+                  <i class="pi pi-copy" aria-hidden="true"></i><span class="hidden sm:inline">{{ i18n.pick('Sao chép', 'Copy') }}</span>
+                </button>
+              </div>
+              <span role="status" class="meta">{{ copyNotice() }}</span>
+
+              <ol class="border-t border-[var(--border-subtle)] pt-2" data-testid="mon-four-tier-pipeline">
+                @for (tier of displayTiers(); track tier) {
+                  <li class="tier" [attr.data-testid]="'mon-tier-card-' + tier.tierNumber" [attr.data-state]="tier.status">
+                    <span class="step" aria-hidden="true"><i [class]="tierIcon(tier.tierNumber)"></i></span>
+                    <div class="min-w-0">
+                      <ng-template #tierLabel>
+                        <span>
+                          @let label = displayTierLabel(tier.tierLabel);
+                          <span class="font-semibold" [attr.lang]="label.startsWith('Tầng') ? 'vi' : null">{{ label }}</span>
+                          <span class="block meta">{{ tier.eventCount }} {{ i18n.pick('sự kiện', tier.eventCount === 1 ? 'event' : 'events') }}</span>
+                        </span>
+                        <span class="ml-auto text-xs font-semibold tier-status">{{ tierStatusLabel(tier) }}</span>
+                      </ng-template>
+                      @if (tier.events.length) {
+                        <details [open]="active.failedTier === tier.tierNumber || tier.status === 'error' || tier.status === 'warn'">
+                          <summary class="min-h-11 flex items-center gap-2 cursor-pointer list-none hover:underline underline-offset-4">
+                            <ng-container *ngTemplateOutlet="tierLabel" />
+                            <i class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
+                          </summary>
+                          <ul class="divide-y divide-[var(--border-subtle)] mt-1 mb-3 px-3 rounded-lg bg-[var(--surface-canvas)]">
+                            @for (ev of tier.events; track $index) {
+                              <li class="py-3 space-y-1">
+                                <div class="flex flex-wrap items-center justify-between gap-1 meta">
+                                  <strong>{{ ev.source }}</strong>
+                                  <time class="tabular-nums" [attr.datetime]="ev.timestampUtc">{{ ev.timestampUtc | businessDateTime }}</time>
+                                </div>
+                                <p>{{ ev.message }}</p>
+                                @if (ev.errorCode || ev.statusCode != null || ev.elapsedMs != null) {
+                                  <div class="meta flex flex-wrap gap-x-3">
+                                    @if (ev.errorCode) { <code class="tier-status font-semibold">{{ ev.errorCode }}</code> }
+                                    @if (ev.statusCode != null) { <span>HTTP {{ ev.statusCode }}</span> }
+                                    @if (ev.elapsedMs != null) { <span>{{ ev.elapsedMs }} ms</span> }
+                                  </div>
+                                }
+                              </li>
+                            }
+                          </ul>
+                        </details>
+                      } @else {
+                        <div class="min-h-11 flex items-center gap-2"><ng-container *ngTemplateOutlet="tierLabel" /></div>
+                      }
+                    </div>
+                  </li>
+                }
+              </ol>
+            </div>
+          </div>
+        }
+      }
+    </section>
+
+    <section
+      aria-labelledby="heading-traffic-sepay-ai"
+      data-testid="mon-overview-section"
+      class="space-y-4"
+    >
+      <div>
+        <h2 id="heading-traffic-sepay-ai" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+          {{ i18n.pick('Hoạt động nền tảng', 'Platform activity') }}
+        </h2>
+        <p class="text-sm text-[var(--text-muted)] mt-0.5">
+          @if (overview(); as summary) {
+            {{ i18n.pick('Lưu lượng HTTP trong', 'HTTP traffic over') }} {{ summary.windowMinutes }} {{ i18n.pick('phút tính đến', 'minutes ending at') }} {{ summary.checkedAtUtc | businessDateTime }}.
+            {{ i18n.pick('Số liệu SePay và Gemini trong 24 giờ.', 'SePay and Gemini metrics cover the last 24 hours.') }}
+          } @else {
+            {{ loadingAll() ? i18n.pick('Đang tải số liệu…', 'Loading metrics…') : i18n.pick('Chưa có số liệu tổng hợp.', 'No summary available.') }}
+          }
+        </p>
+      </div>
+
+      @if (overview(); as ov) {
+        <!-- 4 KPI Stat Cards dùng app-stat-card -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          @if (ov.httpSummary; as http) {
+            <app-stat-card
+              [title]="i18n.pick('Tổng yêu cầu HTTP', 'Total HTTP requests')"
+              [value]="http.totalRequests"
+              [subtitle]="'2xx: ' + http.count2xx + i18n.pick(' · TB ', ' · Avg ') + http.avgLatencyMs + ' ms'"
+              variant="indigo"
+            >
+              <i icon class="pi pi-globe text-lg" aria-hidden="true"></i>
+            </app-stat-card>
+
+            <app-stat-card
+              [title]="i18n.pick('Độ trễ P95 / P99', 'P95 / P99 latency')"
+              [value]="http.p95LatencyMs + ' / ' + http.p99LatencyMs"
+              unit="ms"
+              [subtitle]="recentWindow(ov.windowMinutes)"
+              variant="sky"
+            >
+              <i icon class="pi pi-stopwatch text-lg" aria-hidden="true"></i>
+            </app-stat-card>
+
+            <app-stat-card id="http-errors" tabindex="-1" class="block rounded-xl scroll-mt-20"
+              [title]="i18n.pick('Lỗi 4xx / 429 / 5xx', '4xx / 429 / 5xx errors')"
+              [value]="http.count4xx + ' / ' + http.count429 + ' / ' + (http.count5xx ?? '—')"
+              [subtitle]="http.count5xx == null ? i18n.pick('Thiếu số liệu 5xx', '5xx data unavailable') :
+                http.count5xx > 0 ? i18n.pick('Cần kiểm tra lỗi 5xx ngay', 'Review 5xx errors now') : i18n.pick('Không ghi nhận lỗi 5xx', 'No 5xx errors')"
+              [variant]="http.count5xx > 0 ? 'rose' : 'amber'"
+            >
+              <i icon class="pi pi-exclamation-triangle text-lg" aria-hidden="true"></i>
+            </app-stat-card>
+          } @else {
+            <p role="status" class="panel p-5 sm:col-span-2 xl:col-span-3">
+              {{ i18n.pick('Chưa có số liệu HTTP.', 'HTTP metrics unavailable.') }}
+            </p>
+          }
+
+          <app-stat-card
+            [title]="i18n.pick('Đối soát SePay 24h', 'SePay reconciliation (24h)')"
+            [value]="ov.sepaySummary.totalAmount24hVnd | vndCurrency"
+            [subtitle]="ov.sepaySummary.recent24hCount + i18n.pick(' giao dịch đã khớp', ov.sepaySummary.recent24hCount === 1 ? ' matched transaction' : ' matched transactions')"
+            variant="emerald"
+          >
+            <i icon class="pi pi-qrcode text-lg" aria-hidden="true"></i>
+          </app-stat-card>
+        </div>
+
+        <div class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+          <!-- Bảng Đối soát SePay 24h -->
+          <div
+            data-testid="mon-sepay-panel"
+            class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 space-y-3 min-w-0"
+          >
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {{ i18n.pick('Giao dịch SePay', 'SePay transactions') }}
+              </h3>
+              <span class="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                {{ ov.sepaySummary.recent24hCount }} {{ i18n.pick('giao dịch', ov.sepaySummary.recent24hCount === 1 ? 'transaction' : 'transactions') }}
+              </span>
+            </div>
+
+            @if (ov.sepaySummary.recentTransactions.length === 0) {
+              <app-empty-state
+                iconClass="pi pi-qrcode"
+                [title]="i18n.pick('Chưa có giao dịch SePay trong 24h', 'No SePay transactions in the last 24 hours')"
+                [description]="i18n.pick('Các giao dịch chuyển khoản VietQR khớp webhook tự động sẽ hiển thị tại đây.', 'VietQR transfers automatically matched by webhook appear here.')"
+              />
+            } @else {
+              <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Giao dịch SePay gần đây', 'Recent SePay transactions')">
+                <table class="min-w-[31rem] w-full text-left border-collapse text-sm">
+                  <thead>
+                    <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
+                      <th class="py-2.5 pr-3">{{ i18n.pick('Mã đặt phòng', 'Booking code') }}</th>
+                      <th class="py-2.5 pr-3">{{ i18n.pick('Số tiền', 'Amount') }}</th>
+                      <th class="py-2.5 pr-3">{{ i18n.pick('Tham chiếu', 'Reference') }}</th>
+                      <th class="py-2.5">{{ i18n.pick('Thời điểm', 'Time') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--border-subtle)]">
+                    @for (tx of ov.sepaySummary.recentTransactions; track tx.paymentId) {
+                      <tr>
+                        <td class="py-2.5 pr-3 font-mono font-bold text-[var(--text-primary)] whitespace-nowrap">
+                          {{ tx.confirmationCode }}
+                        </td>
+                        <td class="py-2.5 pr-3 font-semibold text-emerald-800 dark:text-emerald-300 tabular-nums whitespace-nowrap">
+                          {{ tx.amountVnd | vndCurrency }}
+                        </td>
+                        <td class="py-2.5 pr-3 font-mono text-xs text-[var(--text-secondary)] break-all">
+                          {{ tx.maskedReference }}
+                        </td>
+                        <td class="py-2.5 text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                          {{ tx.paidAtUtc | businessDateTime }}
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+
+          <!-- Bảng Hạn mức Gemini AI -->
+          <div
+            data-testid="mon-ai-quota-panel"
+            class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 space-y-3 min-w-0"
+          >
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)]">
+                {{ i18n.pick('Sử dụng Gemini AI', 'Gemini AI usage') }}
+              </h3>
+              <span class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700">
+                {{ ov.aiSummary.modelName }}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2.5">
+              <div class="py-1 min-w-0">
+                <div class="text-xs font-semibold text-[var(--text-muted)]">{{ i18n.pick('Lượt gọi', 'Calls') }}</div>
+                <div class="mt-1 text-lg font-extrabold text-[var(--text-primary)] tabular-nums">
+                  {{ ov.aiSummary.calls24h }}
+                </div>
+              </div>
+              <div class="py-1 min-w-0">
+                <div class="text-xs font-semibold text-[var(--text-muted)]">Tokens</div>
+                <div class="mt-1 text-lg font-extrabold text-[var(--text-primary)] tabular-nums">
+                  {{ ov.aiSummary.totalTokens24h | number }}
+                </div>
+              </div>
+              <div class="py-1 min-w-0">
+                <div class="text-xs font-semibold text-[var(--text-muted)]">{{ i18n.pick('Dự phòng', 'Fallback') }}</div>
+                <div
+                  class="mt-1 text-lg font-extrabold tabular-nums"
+                  [ngClass]="ov.aiSummary.fallbackCount24h > 0 ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-800 dark:text-emerald-300'"
+                >
+                  {{ ov.aiSummary.fallbackCount24h }}
+                </div>
+              </div>
+            </div>
+
+            @if (ov.aiSummary.recentLogs.length === 0) {
+              <p class="text-xs text-[var(--text-muted)] py-2">
+                {{ i18n.pick('Chưa có lượt gọi Gemini AI nào được ghi nhận trong 24 giờ qua.', 'No Gemini AI calls recorded in the last 24 hours.') }}
+              </p>
+            } @else {
+              <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Lượt gọi Gemini gần đây', 'Recent Gemini calls')">
+                <table class="min-w-[27rem] w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr class="border-b border-[var(--border-subtle)] font-bold text-[var(--text-secondary)]">
+                      <th class="py-2 pr-2">{{ i18n.pick('Tính năng', 'Feature') }}</th>
+                      <th class="py-2 pr-2">Tokens</th>
+                      <th class="py-2 pr-2">{{ i18n.pick('Độ trễ', 'Latency') }}</th>
+                      <th class="py-2">{{ i18n.pick('Nguồn phản hồi', 'Response source') }}</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[var(--border-subtle)]">
+                    @for (aiLog of ov.aiSummary.recentLogs; track aiLog.id) {
+                      <tr>
+                        <td class="py-2 pr-2 font-semibold text-[var(--text-primary)]">{{ aiLog.feature }}</td>
+                        <td class="py-2 pr-2 font-mono tabular-nums text-[var(--text-secondary)]">{{ aiLog.tokens | number }}</td>
+                        <td class="py-2 pr-2 font-mono tabular-nums text-[var(--text-secondary)]">{{ aiLog.durationMs }} ms</td>
+                        <td class="py-2">
+                          <app-status-badge
+                            [status]="aiLog.isFallback ? 'Fallback' : 'Gemini'"
+                            [customLabel]="aiLog.isFallback ? i18n.pick('Dự phòng', 'Fallback') : 'Gemini'"
+                            [color]="aiLog.isFallback ? 'amber' : 'emerald'"
+                          />
+                        </td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            }
+          </div>
+        </div>
+
+        @if (ov.recentSecurityAuditLogs.length > 0) {
+          <div
+            data-testid="mon-security-audit-strip"
+            class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 space-y-2.5"
+          >
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-[var(--text-secondary)]">
+              {{ i18n.pick('Nhật ký bảo mật gần đây', 'Recent security logs') }}
+            </h3>
+            <div class="flex flex-wrap gap-2">
+              @for (audit of ov.recentSecurityAuditLogs; track audit.id) {
+                <span class="inline-flex flex-wrap min-w-0 [overflow-wrap:anywhere] items-center gap-2 px-3 py-1.5 rounded-xl text-xs bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
+                  <strong class="font-mono">{{ audit.action }}</strong>
+                  <span class="text-[var(--text-secondary)]">{{ audit.entityName }}</span>
+                  <span class="text-[var(--text-muted)] tabular-nums">{{ audit.createdAtUtc | businessDateTime }}</span>
+                </span>
+              }
+            </div>
+          </div>
+        }
+      }
+    </section>
+
+    <section
+      aria-labelledby="heading-pending-subscriptions"
+      data-testid="mon-pending-subscriptions-section"
+      class="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-4 sm:p-5 space-y-4"
+    >
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h2 id="heading-pending-subscriptions" class="text-base sm:text-lg font-bold text-[var(--text-primary)]">
+            {{ i18n.pick('Gói SaaS chờ duyệt', 'Pending SaaS plans') }}
+          </h2>
+          <p class="text-sm text-[var(--text-muted)] mt-0.5">
+            {{ i18n.pick('Đối chiếu số tiền và mã tham chiếu trước khi duyệt kích hoạt gói.', 'Verify the amount and reference code before approving plan activation.') }}
+          </p>
+        </div>
+        <span class="meta font-semibold">
+          {{ overview() ? pendingPayments().length + i18n.pick(' giao dịch chờ duyệt', pendingPayments().length === 1 ? ' pending payment' : ' pending payments') : loadingAll() ? i18n.pick('Đang tải…', 'Loading…') : i18n.pick('Chưa có dữ liệu', 'No data') }}
+        </span>
+      </div>
+
+      @if (actionNotice(); as notice) {
+        <div
+          role="status"
+          data-testid="mon-action-notice"
+          class="rounded-2xl border px-4 py-3.5 text-sm font-medium flex items-center gap-2.5"
+          [ngClass]="
+            notice.type === 'success'
+              ? 'border-emerald-300 dark:border-emerald-700 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-900 dark:text-emerald-200'
+              : 'border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/50 text-rose-900 dark:text-rose-200'
+          "
+        >
+          <i
+            class="pi shrink-0"
+            [ngClass]="notice.type === 'success' ? 'pi-check-circle text-emerald-700 dark:text-emerald-300' : 'pi-times-circle text-rose-700 dark:text-rose-300'"
+            aria-hidden="true"
+          ></i>
+          <span>{{ notice.message }}</span>
+        </div>
+      }
+
+      @if (!overview()) {
+        <p class="text-sm text-[var(--text-secondary)]" data-testid="mon-pending-unavailable">
+          {{ loadingAll() ? i18n.pick('Đang tải danh sách…', 'Loading payments…') : i18n.pick('Không thể kiểm tra giao dịch chờ duyệt.', 'Could not check pending payments.') }}
+        </p>
+      } @else if (pendingPayments().length === 0) {
+        <div>
+          <app-empty-state
+            iconClass="pi pi-check-circle"
+            [title]="i18n.pick('Không có giao dịch gói SaaS đang chờ duyệt', 'No pending SaaS plan payments')"
+            [description]="i18n.pick('Các yêu cầu nâng cấp mới sẽ xuất hiện tại đây.', 'New upgrade requests will appear here.')"
+          />
+        </div>
+      } @else {
+        <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Thanh toán nâng cấp gói đang chờ', 'Pending plan upgrade payments')">
+          <table class="min-w-[52rem] w-full text-left border-collapse text-sm" data-testid="mon-pending-payments-table" [attr.aria-label]="i18n.pick('Gói SaaS chờ duyệt', 'Pending SaaS plans')">
+            <thead>
+              <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
+                <th class="py-3 pr-3">{{ i18n.pick('Đối tác', 'Partner') }}</th>
+                <th class="py-3 pr-3">{{ i18n.pick('Gói nâng cấp', 'Upgrade plan') }}</th>
+                <th class="py-3 pr-3">{{ i18n.pick('Số tiền', 'Amount') }}</th>
+                <th class="py-3 pr-3">{{ i18n.pick('Mã tham chiếu', 'Reference code') }}</th>
+                <th class="py-3 pr-3">{{ i18n.pick('Trạng thái', 'Status') }}</th>
+                <th class="py-3 pr-3">{{ i18n.pick('Tạo lúc', 'Created') }}</th>
+                <th class="py-3 text-right">{{ i18n.pick('Thao tác', 'Actions') }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-[var(--border-subtle)]">
+              @for (item of pendingPayments(); track item.paymentId) {
+                <tr [attr.data-testid]="'mon-pending-payment-row-' + item.paymentId">
+                  <td class="py-3 pr-3 font-bold text-[var(--text-primary)]">
+                    {{ item.tenantName }}
+                  </td>
+                  <td class="py-3 pr-3">
+                    <span class="px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700">
+                      {{ item.targetTierName }}
+                    </span>
+                  </td>
+                  <td class="py-3 pr-3 font-bold text-emerald-800 dark:text-emerald-300 tabular-nums whitespace-nowrap">
+                    {{ item.amountVnd | vndCurrency }}
+                  </td>
+                  <td class="py-3 pr-3 font-mono text-xs text-[var(--text-secondary)] break-all">
+                    {{ item.referenceCode }}
+                  </td>
+                  <td class="py-3 pr-3">
+                    <app-status-badge [status]="item.status" type="payment" [customLabel]="item.status.toLowerCase() === 'pending' ? i18n.pick('Chờ duyệt', 'Pending') : item.status" />
+                  </td>
+                  <td class="py-3 pr-3 text-xs text-[var(--text-muted)] tabular-nums whitespace-nowrap">
+                    {{ item.createdAtUtc | businessDateTime }}
+                  </td>
+                  <td class="py-3 text-right">
+                    <button
+                      type="button"
+                      (click)="confirmPendingPayment(item)"
+                      [attr.aria-label]="i18n.pick('Duyệt kích hoạt gói ', 'Approve activation of ') + item.targetTierName + i18n.pick(' cho ', ' for ') + item.tenantName + ', ' + (item.amountVnd | vndCurrency) + ', ' + item.referenceCode"
+                      [disabled]="busy()"
+                      [attr.data-testid]="'mon-confirm-payment-btn-' + item.paymentId"
+                      class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white transition-colors cursor-pointer disabled:opacity-60 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:ring-offset-2"
+                    >
+                      <i
+                        class="pi"
+                        [ngClass]="confirmingPaymentId() === item.paymentId ? 'pi-spin pi-spinner' : 'pi-check'"
+                        aria-hidden="true"
+                      ></i>
+                      <span>
+                        {{ confirmingPaymentId() === item.paymentId ? i18n.pick('Đang kích hoạt...', 'Activating…') : i18n.pick('Duyệt kích hoạt', 'Approve activation') }}
+                      </span>
+                    </button>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </section>
+  </div>
+</div>

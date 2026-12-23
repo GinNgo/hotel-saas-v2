@@ -79,7 +79,7 @@ export function resolveContextualLoadingLabel(method: string, url: string): stri
     return m === 'GET' ? 'Đang đồng bộ sơ đồ phòng...' : 'Đang cập nhật trạng thái phòng...';
   }
   if (u.includes('/audit-logs')) {
-    return 'Đang truy xuất nhật ký kiểm toán...';
+    return 'Đang truy xuất nhật ký hoạt động...';
   }
   if (u.includes('/api/ai/chat')) {
     return 'Trợ lý AI Concierge đang phản hồi...';

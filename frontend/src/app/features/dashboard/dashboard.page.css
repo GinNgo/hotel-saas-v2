@@ -1,0 +1,39 @@
+dd { font-weight: 600; }
+small { color: var(--text-muted); font-weight: 500; font-size: .7em; }
+.strip, .meter { display: flex; gap: 3px; border-radius: 5px; overflow: hidden; }
+.strip { margin: .875rem 0 1rem; height: 1.25rem; }
+.meter { margin-top: .375rem; background: var(--surface-subtle); height: 6px; }
+.meter span { background: var(--brand-primary); }
+.dot { display: inline-block; width: .625rem; height: .625rem; border-radius: 3px; margin-right: .5rem; }
+.occupancy strong { font-size: 1.375rem; letter-spacing: -.03em; margin-right: .5rem; }
+.rooms, .legend { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); column-gap: 1.75rem; }
+.rooms { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+.reservation, .branch { display: grid; grid-template-columns: 1.6fr 1fr 1fr 1.25fr 1fr; }
+.branch { grid-template-columns: 2fr 1fr 1fr auto; gap: 1.5rem; }
+summary { cursor: pointer; padding: .5rem 0; }
+@container (width < 46rem) {
+  .reservation, .branch { grid-template-columns: 1fr auto; gap: .5rem; }
+  .reservation > :nth-child(even) { justify-self: end; }
+  .reservation > strong { grid-column: 1/-1; }
+  .branch strong { text-align: left; }
+}
+@container (width < 25rem) {
+  .legend { column-gap: .75rem; }
+  .legend .line { gap: .25rem; }
+  .dot { margin-right: .25rem; }
+}
+
+.refresh { width: 44px; }
+.switch { max-width: min(16rem, 100%); text-overflow: ellipsis; }
+.loading-chain { min-height: 42rem; }
+.operations .panel { min-height: 19.25rem; }
+.bookings:has([role=status]) { min-height: 30rem; }
+.guest { display: block; min-height: 44px; }
+.guest:is(:hover, :focus-visible) strong { text-decoration: underline; color: var(--brand-primary); }
+@container (width < 52rem) {
+  .operations .panel:nth-child(2) { min-height: 16rem; }
+  .switch { width: 9rem; }
+}
+@container (width < 25rem) {
+  .switch { width: 8rem; }
+}

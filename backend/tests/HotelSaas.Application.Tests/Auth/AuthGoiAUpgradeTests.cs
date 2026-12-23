@@ -5,6 +5,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Auth.Commands.GoogleLogin;
+using HotelSaas.Application.Auth.Commands.RegisterPartner;
 using HotelSaas.Application.Auth.Commands.Login;
 using HotelSaas.Application.Auth.Commands.ResetPasswordByPhone;
 using HotelSaas.Application.Auth.Commands.UpdateDisplayName;
@@ -240,6 +241,57 @@ public sealed class AuthGoiAUpgradeTests
             var rt = await context.RefreshTokens.FirstAsync(r => r.UserId == createdUser.Id);
             var ttlDays = (rt.ExpiresAtUtc - DateTime.UtcNow).TotalDays;
             Assert.InRange(ttlDays, 0.9, 1.1);
+        });
+    }
+
+    [Fact]
+    public async Task GoogleLogin_ManagementRequiresAccess_PartnerUpgradeKeepsSameAccount()
+    {
+        await WithIsolatedSchemaAsync("google_partner", async context =>
+        {
+            const string email = "owner@example.test";
+            var hasher = new PasswordHasherService();
+            var google = new GoogleLoginCommandHandler(context,
+                new FixedGoogleAuthService(new GoogleTokenVerificationResult(true, "partner-subject", email, "Chủ cơ sở", null)),
+                hasher, CreateJwtService(), NullLogger<GoogleLoginCommandHandler>.Instance);
+            var management = new GoogleLoginCommand("test-id", RememberMe: false, ManagementOnly: true);
+            var denied = await Assert.ThrowsAsync<ForbiddenException>(() => google.Handle(management, default));
+            Assert.Equal("ERR_GOOGLE_MANAGEMENT_ACCESS", denied.ErrorCode);
+            Assert.False(await context.Users.AnyAsync(u => u.Email == email));
+
+            var guest = await google.Handle(management with { ManagementOnly = false }, default);
+            var id = guest.User.Id;
+            Assert.True(guest.IsNewUser);
+            await Assert.ThrowsAsync<ForbiddenException>(() => google.Handle(management, default));
+            Assert.Equal(1, await context.RefreshTokens.CountAsync(t => t.UserId == id));
+
+            if (!await context.AccessRoles.IgnoreQueryFilters().AnyAsync(r => r.IsSystemRole && r.Code == "OWNER"))
+            {
+                context.AccessRoles.Add(new AccessRole { Id = Guid.NewGuid(), Code = "OWNER", Name = "Owner", IsSystemRole = true });
+                await context.SaveChangesAsync();
+            }
+            var locations = new LocationLookupService();
+            var registration = new RegisterPartnerCommandHandler(context, hasher, locations,
+                CreateUserContext(id, email), new DummyTenantService(), new DummyPropertyService());
+            var request = new RegisterPartnerCommand("Chủ cơ sở", email, null, "0912345678",
+                "An Hotel", "25 Hàng Bè", locations.GetProvinces().First().Code, null);
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                registration.Handle(request with { Email = "different@example.test" }, default));
+            var registered = await registration.Handle(request, default);
+            Assert.Equal(id, registered.UserId);
+            context.ChangeTracker.Clear();
+            var owner = await google.Handle(management, default);
+            Assert.Equal(id, owner.User.Id);
+            Assert.Equal("TenantStaff", owner.User.GlobalRole);
+            Assert.Equal(registered.TenantId, owner.User.TenantId);
+            Assert.Equal("Owner", Assert.Single(owner.Memberships!).StaffRole);
+            Assert.Null((await context.Users.SingleAsync(u => u.Id == id)).PhoneVerifiedAtUtc);
+            Assert.Equal(1, await context.SocialIdentities.CountAsync(s => s.UserId == id));
+            var staff = await context.TenantStaffMembers.IgnoreQueryFilters().SingleAsync(s => s.UserId == id);
+            staff.IsActive = false;
+            await context.SaveChangesAsync();
+            await Assert.ThrowsAsync<ForbiddenException>(() => google.Handle(management, default));
+            Assert.Equal(2, await context.RefreshTokens.CountAsync(t => t.UserId == id));
         });
     }
 

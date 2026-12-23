@@ -194,7 +194,7 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
     expect(component.summary().customerCount).toBe(9);
 
     const text = fixture.nativeElement.textContent as string;
-    expect(text).toContain('Quản trị Người dùng & Tài khoản Admin');
+    expect(text).toContain('Quản lý người dùng');
     expect(text).toContain('18');
     expect(text).toContain('Golden Hospitality Group');
   });

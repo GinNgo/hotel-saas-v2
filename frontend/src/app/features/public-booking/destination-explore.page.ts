@@ -13,6 +13,7 @@ import { ActivatedRoute, Params, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { combineLatest, forkJoin, of } from 'rxjs';
 import { catchError, finalize, shareReplay, switchMap, tap } from 'rxjs/operators';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import {
   TouristZoneDto,
@@ -80,6 +81,34 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
   '92': '92',
 };
 
+const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
+  'Khách sạn': 'Hotel',
+  'Resort nghỉ dưỡng': 'Resort',
+  'Biệt thự': 'Villa',
+  'Căn hộ dịch vụ': 'Serviced apartment',
+  'Khách sạn Boutique': 'Boutique hotel',
+  'Nhà khách (B&B)': 'Bed & breakfast',
+  'Nhà nghỉ': 'Motel',
+  'Khách sạn & Lưu trú': 'Accommodation',
+};
+
+const LANDMARK_LABELS_EN: Readonly<Record<string, string>> = {
+  'Chợ đêm & Ẩm thực': 'Night markets & dining',
+  'Bãi biển & Đảo': 'Beaches & islands',
+  'Di sản & Phố cổ': 'Heritage & old towns',
+  'Trung tâm thành phố': 'City centre',
+  'Sân bay & Nhà ga': 'Airports & stations',
+  'Công viên giải trí': 'Theme parks',
+  'Núi & Cao nguyên': 'Mountains & highlands',
+  'Sinh thái & Thiên nhiên': 'Nature & wildlife',
+  'Điểm tham quan': 'Attractions',
+  'Tâm linh & Chùa tháp': 'Religious sites',
+  'Mua sắm': 'Shopping',
+  'Bảo tàng': 'Museums & culture',
+  'Hồ & Cảnh quan': 'Lakes & scenic spots',
+  'Sông nước': 'Rivers & waterways',
+};
+
 @Component({
   selector: 'app-destination-explore',
   standalone: true,
@@ -127,13 +156,12 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                 <h1
                   class="font-display text-2xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
                 >
-                  Khám Phá Lưu Trú Quanh Các Địa Danh Du&nbsp;Lịch
+                  {{ i18n.pick('Khám Phá Lưu Trú Quanh Các Địa Danh Du\u00A0Lịch', 'Explore stays near popular landmarks') }}
                 </h1>
                 <p
                   class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
                 >
-                  Tìm kiếm phòng nghỉ theo giờ, qua đêm hoặc theo ngày ngay sát bãi biển, chợ đêm,
-                  phố cổ và danh thắng hàng đầu Việt&nbsp;Nam.
+                  {{ i18n.pick('Tìm kiếm phòng nghỉ theo giờ, qua đêm hoặc theo ngày ngay sát bãi biển, chợ đêm, phố cổ và danh thắng hàng đầu Việt\u00A0Nam.', 'Find hourly, overnight or daily stays near beaches, night markets, historic towns and top sights across Vietnam.') }}
                 </p>
               </div>
 
@@ -145,7 +173,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors"
                 >
                   <i class="pi pi-search text-xs" aria-hidden="true"></i>
-                  <span>Tìm phòng trên bản đồ</span>
+                  <span>{{ i18n.pick('Tìm phòng trên bản đồ', 'Find rooms on the map') }}</span>
                 </a>
               </div>
             </div>
@@ -156,7 +184,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
               role="status"
               aria-live="polite"
               data-testid="destinations-overview-skeleton"
-              aria-label="Đang tải danh mục khu du lịch và địa danh"
+              [attr.aria-label]="i18n.pick('Đang tải danh mục khu du lịch và địa danh', 'Loading destinations and landmarks')"
               class="space-y-8"
             >
               <section aria-labelledby="tourist-zones-skeleton-heading" class="space-y-4">
@@ -165,10 +193,10 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                     id="tourist-zones-skeleton-heading"
                     class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
                   >
-                    Khu Du Lịch &amp; Thành Phố Nổi&nbsp;Bật
+                    {{ i18n.pick('Khu Du Lịch & Thành Phố Nổi\u00A0Bật', 'Featured destinations & cities') }}
                   </h2>
                   <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
-                    Đang tải danh mục điểm đến toàn&nbsp;quốc...
+                    {{ i18n.pick('Đang tải danh mục điểm đến toàn\u00A0quốc...', 'Loading destinations across Vietnam...') }}
                   </p>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -193,7 +221,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                     id="landmarks-skeleton-heading"
                     class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
                   >
-                    Địa Danh &amp; Thắng Cảnh Hút&nbsp;Khách
+                    {{ i18n.pick('Địa Danh & Thắng Cảnh Hút\u00A0Khách', 'Popular landmarks & attractions') }}
                   </h2>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
@@ -220,10 +248,10 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   id="tourist-zones-heading"
                   class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
                 >
-                  Khu Du Lịch &amp; Thành Phố Nổi&nbsp;Bật
+                  {{ i18n.pick('Khu Du Lịch & Thành Phố Nổi\u00A0Bật', 'Featured destinations & cities') }}
                 </h2>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
-                  Các điểm đến có mật độ cơ sở lưu trú và địa danh tham quan phong phú&nbsp;nhất.
+                  {{ i18n.pick('Các điểm đến có mật độ cơ sở lưu trú và địa danh tham quan phong phú\u00A0nhất.', 'Discover destinations with plenty of places to stay and things to see.') }}
                 </p>
               </div>
             </div>
@@ -277,18 +305,18 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                           <span>{{ resolveZoneProvince(zone) }}</span>
                           @if (resolveZoneLandmarksCount(zone); as lmCount) {
                             <span aria-hidden="true">·</span>
-                            <span class="tabular-nums">{{ lmCount }} địa danh</span>
+                            <span class="tabular-nums">{{ lmCount }} {{ i18n.pick('địa danh', lmCount === 1 ? 'landmark' : 'landmarks') }}</span>
                           }
                         </p>
                         <p class="text-xs text-[var(--text-secondary)] line-clamp-2 mt-1.5 leading-relaxed text-pretty">
-                          {{ zone.description || 'Khám phá các điểm nghỉ chân thuận tiện gần danh\u00A0thắng.' }}
+                          {{ zone.description || i18n.pick('Khám phá các điểm nghỉ chân thuận tiện gần danh\u00A0thắng.', 'Explore convenient stays near local sights.') }}
                         </p>
                       </div>
 
                       <div
                         class="flex items-center justify-between text-xs text-[var(--brand-primary)] font-semibold pt-2.5 border-t border-[var(--border-subtle)]"
                       >
-                        <span>Xem khách sạn gần đó</span>
+                        <span>{{ i18n.pick('Xem khách sạn gần đó', 'View nearby hotels') }}</span>
                         <i
                           class="pi pi-arrow-right text-xs group-hover:translate-x-1 transition-transform"
                           aria-hidden="true"
@@ -308,7 +336,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                       (click)="showMoreZones()"
                       class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] transition-colors cursor-pointer tabular-nums"
                     >
-                      <span>Xem thêm {{ remainingZonesCount() }} điểm đến</span>
+                      <span>{{ i18n.pick('Xem thêm', 'Show') }} {{ remainingZonesCount() }} {{ i18n.pick('điểm đến', remainingZonesCount() === 1 ? 'more destination' : 'more destinations') }}</span>
                       <i class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
                     </button>
                   }
@@ -319,7 +347,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                       (click)="collapseZones()"
                       class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
                     >
-                      <span>Thu gọn</span>
+                      <span>{{ i18n.pick('Thu gọn', 'Show less') }}</span>
                       <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
                     </button>
                   }
@@ -336,17 +364,17 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   id="landmarks-heading"
                   class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight text-balance"
                 >
-                  Địa Danh &amp; Thắng Cảnh Hút&nbsp;Khách
+                  {{ i18n.pick('Địa Danh & Thắng Cảnh Hút\u00A0Khách', 'Popular landmarks & attractions') }}
                 </h2>
                 <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl text-pretty">
-                  Chọn địa danh để xem cơ sở lưu trú trong bán kính đi bộ dưới&nbsp;500m.
+                  {{ i18n.pick('Chọn địa danh để xem cơ sở lưu trú trong bán kính đi bộ dưới\u00A0500m.', 'Choose a landmark to find stays within a 500 m walk.') }}
                 </p>
               </div>
 
               <!-- Quick Search Input -->
               <div class="relative w-full sm:w-72 shrink-0">
                 <label for="destination-landmark-search" class="sr-only">
-                  Tìm nhanh địa danh hoặc thắng cảnh
+                  {{ i18n.pick('Tìm nhanh địa danh hoặc thắng cảnh', 'Search landmarks and attractions') }}
                 </label>
                 <i
                   class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] text-xs pointer-events-none"
@@ -358,14 +386,14 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   type="text"
                   [ngModel]="landmarkSearchQuery()"
                   (ngModelChange)="onLandmarkSearchChange($event)"
-                  placeholder="Tìm chợ đêm, bãi biển, phố cổ..."
+                  [placeholder]="i18n.pick('Tìm chợ đêm, bãi biển, phố cổ...', 'Search night markets, beaches, historic towns...')"
                   class="w-full min-h-11 pl-9 pr-11 py-2 rounded-xl text-xs font-medium bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-strong)] focus:border-[var(--brand-primary)] focus:outline-none transition-colors placeholder:text-[var(--text-muted)] placeholder:opacity-100"
                 />
                 @if (landmarkSearchQuery()) {
                   <button
                     type="button"
                     (click)="onLandmarkSearchChange('')"
-                    aria-label="Xóa từ khóa tìm địa danh"
+                    [attr.aria-label]="i18n.pick('Xóa từ khóa tìm địa danh', 'Clear landmark search')"
                     class="min-w-11 min-h-11 flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs cursor-pointer"
                   >
                     <i class="pi pi-times-circle text-xs" aria-hidden="true"></i>
@@ -420,7 +448,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                       (click)="showMoreLandmarks()"
                       class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl text-xs font-bold bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] transition-colors cursor-pointer tabular-nums"
                     >
-                      <span>Xem thêm {{ remainingLandmarksCount() }} địa danh</span>
+                      <span>{{ i18n.pick('Xem thêm', 'Show') }} {{ remainingLandmarksCount() }} {{ i18n.pick('địa danh', remainingLandmarksCount() === 1 ? 'more landmark' : 'more landmarks') }}</span>
                       <i class="pi pi-chevron-down text-xs" aria-hidden="true"></i>
                     </button>
                   }
@@ -431,7 +459,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                       (click)="collapseLandmarks()"
                       class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
                     >
-                      <span>Thu gọn</span>
+                      <span>{{ i18n.pick('Thu gọn', 'Show less') }}</span>
                       <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
                     </button>
                   }
@@ -441,9 +469,9 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
               <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                 <app-empty-state
                   icon="pi-search"
-                  title="Không tìm thấy địa danh phù&nbsp;hợp"
-                  description="Vui lòng thử từ khóa khác như Chợ Bến Thành, Mỹ Khê, Phố Cổ Hội An hoặc xóa bộ lọc tìm&nbsp;kiếm."
-                  actionLabel="Xem tất cả địa danh"
+                  [title]="i18n.pick('Không tìm thấy địa danh phù\u00A0hợp', 'No matching landmarks')"
+                  [description]="i18n.pick('Vui lòng thử từ khóa khác như Chợ Bến Thành, Mỹ Khê, Phố Cổ Hội An hoặc xóa bộ lọc tìm\u00A0kiếm.', 'Try Chợ Bến Thành, Mỹ Khê or Phố Cổ Hội An, or clear your search.')"
+                  [actionLabel]="i18n.pick('Xem tất cả địa danh', 'View all landmarks')"
                   (actionClick)="onLandmarkSearchChange('')"
                 />
               </div>
@@ -463,13 +491,12 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                 <h1
                   class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight leading-tight text-balance"
                 >
-                  Lưu Trú Quanh {{ activeTitle() }}
+                  {{ i18n.pick('Lưu Trú Quanh', 'Stays near') }} {{ activeTitle() }}
                 </h1>
                 <p
                   class="text-xs sm:text-sm text-[var(--text-secondary)] max-w-2xl leading-relaxed text-pretty"
                 >
-                  Hiển thị các cơ sở lưu trú gần nhất, đồng bộ mức giá theo chế độ thuê theo giờ,
-                  qua đêm và theo&nbsp;ngày.
+                  {{ i18n.pick('Hiển thị các cơ sở lưu trú gần nhất, đồng bộ mức giá theo chế độ thuê theo giờ, qua đêm và theo\u00A0ngày.', 'Browse the closest stays with hourly, overnight and daily rates.') }}
                 </p>
               </div>
 
@@ -481,7 +508,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--surface-subtle)] hover:bg-[var(--brand-primary)] text-[var(--text-primary)] hover:text-[var(--brand-primary-fg)] transition-colors"
                 >
                   <i class="pi pi-map text-xs" aria-hidden="true"></i>
-                  <span>Mở trên bản đồ</span>
+                  <span>{{ i18n.pick('Mở trên bản đồ', 'Open map') }}</span>
                 </a>
                 <a
                   [routerLink]="['/booking/destinations']"
@@ -489,7 +516,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] font-bold transition-colors"
                 >
                   <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-                  <span>Chọn địa danh khác</span>
+                  <span>{{ i18n.pick('Chọn địa danh khác', 'Choose another landmark') }}</span>
                 </a>
               </div>
             </div>
@@ -500,14 +527,14 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
             >
               <!-- Bán kính pills -->
               <div class="flex flex-wrap items-center gap-2">
-                <span class="text-xs font-bold text-[var(--text-secondary)] mr-1">Bán kính:</span>
+                <span class="text-xs font-bold text-[var(--text-secondary)] mr-1">{{ i18n.pick('Bán kính:', 'Radius:') }}</span>
                 <button
                   type="button"
                   (click)="setRadius(null)"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
                   [class]="selectedRadiusMeters() === null ? activeFilterClass : inactiveFilterClass"
                 >
-                  Tất cả
+                  {{ i18n.pick('Tất cả', 'All') }}
                 </button>
                 <button
                   type="button"
@@ -516,7 +543,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   [class]="selectedRadiusMeters() === 500 ? activeFilterClass : inactiveFilterClass"
                 >
                   <i class="pi pi-directions-alt text-xs" aria-hidden="true"></i>
-                  <span>Ngay sát (&lt; 500m)</span>
+                  <span>{{ i18n.pick('Ngay sát (< 500m)', 'Very close (< 500 m)') }}</span>
                 </button>
                 <button
                   type="button"
@@ -524,7 +551,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
                   [class]="selectedRadiusMeters() === 1000 ? activeFilterClass : inactiveFilterClass"
                 >
-                  Đi bộ (&lt; 1 km)
+                  {{ i18n.pick('Đi bộ (< 1 km)', 'Walking distance (< 1 km)') }}
                 </button>
                 <button
                   type="button"
@@ -532,7 +559,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold transition-colors cursor-pointer border"
                   [class]="selectedRadiusMeters() === 3000 ? activeFilterClass : inactiveFilterClass"
                 >
-                  Lân cận (&lt; 3 km)
+                  {{ i18n.pick('Lân cận (< 3 km)', 'Nearby (< 3 km)') }}
                 </button>
               </div>
 
@@ -542,18 +569,18 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                   for="destination-sort-select"
                   class="text-xs font-semibold text-[var(--text-secondary)]"
                 >
-                  Sắp xếp:
+                  {{ i18n.pick('Sắp xếp:', 'Sort by:') }}
                 </label>
                 <select
                   id="destination-sort-select"
                   [ngModel]="sortBy()"
                   (ngModelChange)="sortBy.set($event)"
-                  aria-label="Sắp xếp kết quả cơ sở lưu trú"
+                  [attr.aria-label]="i18n.pick('Sắp xếp kết quả cơ sở lưu trú', 'Sort properties')"
                   class="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs font-semibold text-[var(--text-primary)] focus:border-[var(--brand-primary)] focus:outline-none"
                 >
-                  <option value="distance">Gần nhất</option>
-                  <option value="price_asc">Giá thấp nhất</option>
-                  <option value="rating">Đánh giá cao nhất</option>
+                  <option value="distance">{{ i18n.pick('Gần nhất', 'Nearest first') }}</option>
+                  <option value="price_asc">{{ i18n.pick('Giá thấp nhất', 'Lowest price') }}</option>
+                  <option value="rating">{{ i18n.pick('Đánh giá cao nhất', 'Top rated') }}</option>
                 </select>
               </div>
             </div>
@@ -567,10 +594,9 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] text-balance"
               >
                 @if (catalogLoading() || isLoading()) {
-                  Đang tải cơ sở lưu trú phù&nbsp;hợp...
+                  {{ i18n.pick('Đang tải cơ sở lưu trú phù\u00A0hợp...', 'Loading matching stays...') }}
                 } @else {
-                  Tìm thấy <span class="tabular-nums">{{ filteredProperties().length }}</span> cơ sở
-                  lưu trú phù&nbsp;hợp
+                  {{ i18n.pick('Tìm thấy', 'Found') }} <span class="tabular-nums">{{ filteredProperties().length }}</span> {{ i18n.pick('cơ sở lưu trú phù\u00A0hợp', filteredProperties().length === 1 ? 'matching stay' : 'matching stays') }}
                 }
               </h2>
             </div>
@@ -580,7 +606,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                 role="status"
                 aria-live="polite"
                 data-testid="destinations-detail-skeleton"
-                aria-label="Đang tải cơ sở lưu trú gần địa danh"
+                [attr.aria-label]="i18n.pick('Đang tải cơ sở lưu trú gần địa danh', 'Loading stays near this landmark')"
                 class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
               >
                 @for (item of [1, 2, 3]; track item) {
@@ -599,9 +625,9 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
               <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                 <app-empty-state
                   icon="pi-building"
-                  title="Chưa có cơ sở lưu trú trong bán kính&nbsp;này"
-                  description="Quý khách vui lòng mở rộng khoảng cách tìm kiếm hoặc xem toàn bộ khu vực lân&nbsp;cận."
-                  actionLabel="Xem mọi khoảng cách"
+                  [title]="i18n.pick('Chưa có cơ sở lưu trú trong bán kính\u00A0này', 'No stays within this radius')"
+                  [description]="i18n.pick('Quý khách vui lòng mở rộng khoảng cách tìm kiếm hoặc xem toàn bộ khu vực lân\u00A0cận.', 'Try a wider search radius or view all nearby stays.')"
+                  [actionLabel]="i18n.pick('Xem mọi khoảng cách', 'Show all distances')"
                   (actionClick)="setRadius(null)"
                 />
               </div>
@@ -639,10 +665,10 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                             {{ getMonogram(prop.name) }}
                           </span>
                           <span class="text-xs font-semibold text-[var(--text-primary)]">
-                            Chưa có ảnh thực tế từ cơ sở
+                            {{ i18n.pick('Chưa có ảnh thực tế từ cơ sở', 'No property photos available') }}
                           </span>
                           <span class="text-xs text-[var(--text-muted)] mt-0.5 truncate max-w-full">
-                            {{ formatLocationBadge(prop) || 'Đối tác LuxeStay' }}
+                            {{ formatLocationBadge(prop) || i18n.pick('Đối tác LuxeStay', 'LuxeStay partner') }}
                           </span>
                         </div>
                       }
@@ -685,7 +711,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                               class="px-2 py-1 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] font-bold tabular-nums inline-flex items-center gap-1"
                             >
                               <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
-                              <span>{{ prop.starRating }} sao</span>
+                              <span>{{ prop.starRating }} {{ i18n.pick('sao', prop.starRating === 1 ? 'star' : 'stars') }}</span>
                             </span>
                           }
                           @if (prop.distanceFormatted) {
@@ -693,7 +719,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                               class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] font-semibold tabular-nums inline-flex items-center gap-1"
                             >
                               <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
-                              <span>{{ prop.distanceFormatted }}</span>
+                              <span>{{ i18n.isEnglish() ? prop.distanceFormatted.replace('Cách ', '') : prop.distanceFormatted }}</span>
                             </span>
                           }
                           @if (prop.reviewCount && prop.reviewCount > 0 && prop.ratingAverage > 0) {
@@ -704,7 +730,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                               <span class="font-medium">({{ prop.reviewCount }})</span>
                             </span>
                           } @else {
-                            <span class="text-[var(--text-muted)]">Chưa có đánh giá</span>
+                            <span class="text-[var(--text-muted)]">{{ i18n.pick('Chưa có đánh giá', 'No reviews yet') }}</span>
                           }
                         </div>
                       </div>
@@ -716,7 +742,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                             class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
                           >
                             <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                            <span>Theo giờ</span>
+                            <span>{{ i18n.pick('Theo giờ', 'Hourly') }}</span>
                           </span>
                         }
                         @if (prop.allowOvernightBooking) {
@@ -724,7 +750,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                             class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
                           >
                             <i class="pi pi-moon text-xs" aria-hidden="true"></i>
-                            <span>Qua đêm</span>
+                            <span>{{ i18n.pick('Qua đêm', 'Overnight') }}</span>
                           </span>
                         }
                         @if (prop.allowDailyBooking) {
@@ -732,7 +758,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                             class="px-2 py-1 rounded-md bg-[var(--surface-subtle)] inline-flex items-center gap-1"
                           >
                             <i class="pi pi-sun text-xs" aria-hidden="true"></i>
-                            <span>Theo ngày</span>
+                            <span>{{ i18n.pick('Theo ngày', 'Daily') }}</span>
                           </span>
                         }
                       </div>
@@ -741,7 +767,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                         class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2"
                       >
                         <div>
-                          <span class="text-xs text-[var(--text-muted)] block">Giá khởi điểm từ</span>
+                          <span class="text-xs text-[var(--text-muted)] block">{{ i18n.pick('Giá khởi điểm từ', 'Rates from') }}</span>
                           @if (getPropertyPriceInfo(prop).amount > 0) {
                             <div class="flex items-baseline gap-1 flex-wrap">
                               <span
@@ -759,7 +785,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                             </div>
                           } @else {
                             <span class="text-xs font-semibold text-[var(--text-secondary)]">
-                              Liên hệ báo giá
+                              {{ i18n.pick('Liên hệ báo giá', 'Contact for rates') }}
                             </span>
                           }
                         </div>
@@ -770,7 +796,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
                           data-testid="property-detail-cta"
                           class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors inline-flex items-center gap-1.5 shrink-0"
                         >
-                          <span>Xem phòng</span>
+                          <span>{{ i18n.pick('Xem phòng', 'View rooms') }}</span>
                           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                         </a>
                       </div>
@@ -786,6 +812,7 @@ const LEGACY_PROVINCE_CODE_ALIASES: Readonly<Record<string, string>> = {
   `,
 })
 export class DestinationExplorePageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly route = inject(ActivatedRoute);
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly destroyRef = inject(DestroyRef);
@@ -862,7 +889,7 @@ export class DestinationExplorePageComponent implements OnInit {
 
   readonly activeTitle = computed<string>(() => {
     const slug = this.currentSlug();
-    if (!slug) return 'Khám phá Địa danh';
+    if (!slug) return this.i18n.pick('Khám phá Địa danh', 'Explore landmarks');
 
     const lm = this.landmarks().find((l) => l.slug === slug);
     if (lm) return lm.name;
@@ -878,9 +905,9 @@ export class DestinationExplorePageComponent implements OnInit {
     const qp = this.stayQueryParams();
     if (!slug) {
       return [
-        { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+        { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
         {
-          label: 'Khám phá Địa danh & Khu du lịch',
+          label: this.i18n.pick('Khám phá Địa danh & Khu du lịch', 'Explore landmarks & destinations'),
           url: '/booking/destinations',
           icon: 'pi pi-compass',
           isLast: true,
@@ -888,9 +915,9 @@ export class DestinationExplorePageComponent implements OnInit {
       ];
     }
     return [
-      { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
+      { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false, queryParams: qp },
       {
-        label: 'Địa danh & Khu du lịch',
+        label: this.i18n.pick('Địa danh & Khu du lịch', 'Landmarks & destinations'),
         url: '/booking/destinations',
         icon: 'pi pi-compass',
         isLast: false,
@@ -969,10 +996,11 @@ export class DestinationExplorePageComponent implements OnInit {
     const query = this.landmarkSearchQuery().trim().toLowerCase();
     if (!query) return this.landmarks();
     return this.landmarks().filter((lm) => {
-      const catLabel = translateLandmarkCategory(lm.category).toLowerCase();
+      const catLabel = translateLandmarkCategory(lm.category);
       return (
         lm.name.toLowerCase().includes(query) ||
-        catLabel.includes(query) ||
+        catLabel.toLowerCase().includes(query) ||
+        LANDMARK_LABELS_EN[catLabel]?.toLowerCase().includes(query) ||
         (lm.addressHint ?? '').toLowerCase().includes(query) ||
         (lm.slug ?? '').toLowerCase().includes(query)
       );
@@ -1152,7 +1180,8 @@ export class DestinationExplorePageComponent implements OnInit {
   }
 
   formatLandmarkCategory(category?: string | null): string {
-    return translateLandmarkCategory(category);
+    const label = translateLandmarkCategory(category);
+    return this.i18n.isEnglish() ? LANDMARK_LABELS_EN[label] ?? label : label;
   }
 
   getMonogram(name?: string | null): string {
@@ -1177,7 +1206,7 @@ export class DestinationExplorePageComponent implements OnInit {
     if (rawName) {
       return normalizeProvinceTo34Standard(rawName) || rawName;
     }
-    return 'Điểm đến';
+    return this.i18n.pick('Điểm đến', 'Destination');
   }
 
   resolveZoneLandmarksCount(zone: TouristZoneDto): number {
@@ -1307,13 +1336,13 @@ export class DestinationExplorePageComponent implements OnInit {
     const daily = prop.dailyStartingPrice ?? prop.dailyPriceFrom ?? 0;
 
     if (stay.rentalType === 'Hourly' && hourly > 0) {
-      return { amount: hourly, unitLabel: '/ giờ' };
+      return { amount: hourly, unitLabel: this.i18n.pick('/ giờ', '/ hour') };
     }
     if (stay.rentalType === 'Overnight' && overnight > 0) {
-      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+      return { amount: overnight, unitLabel: this.i18n.pick('/ đêm qua đêm', '/ overnight stay') };
     }
     if (daily > 0) {
-      return { amount: daily, unitLabel: '/ đêm' };
+      return { amount: daily, unitLabel: this.i18n.pick('/ đêm', '/ night') };
     }
 
     const genericPrice = prop.startingPriceForSelectedMode || prop.startingPrice || 0;
@@ -1321,19 +1350,20 @@ export class DestinationExplorePageComponent implements OnInit {
       genericPrice > 0 &&
       !(hourly > 0 && genericPrice === hourly && prop.allowDailyBooking === false)
     ) {
-      return { amount: genericPrice, unitLabel: '/ đêm' };
+      return { amount: genericPrice, unitLabel: this.i18n.pick('/ đêm', '/ night') };
     }
     if (hourly > 0) {
-      return { amount: hourly, unitLabel: '/ giờ' };
+      return { amount: hourly, unitLabel: this.i18n.pick('/ giờ', '/ hour') };
     }
     if (overnight > 0) {
-      return { amount: overnight, unitLabel: '/ đêm qua đêm' };
+      return { amount: overnight, unitLabel: this.i18n.pick('/ đêm qua đêm', '/ overnight stay') };
     }
-    return { amount: 0, unitLabel: '/ đêm' };
+    return { amount: 0, unitLabel: this.i18n.pick('/ đêm', '/ night') };
   }
 
   getPropertyTypeLabel(type?: PropertyType | string | null): string {
-    return formatCanonicalPropertyTypeLabel(type);
+    const label = formatCanonicalPropertyTypeLabel(type);
+    return this.i18n.isEnglish() ? PROPERTY_LABELS_EN[label] ?? label : label;
   }
 
   formatLocationBadge(prop: PublicPropertyDto): string {
@@ -1346,7 +1376,7 @@ export class DestinationExplorePageComponent implements OnInit {
         prop.addressLine || prop.address,
         prop.wardName,
         prop.provinceName || prop.city,
-      ]) || 'Chưa công bố địa chỉ'
+      ]) || this.i18n.pick('Chưa công bố địa chỉ', 'Address unavailable')
     );
   }
 

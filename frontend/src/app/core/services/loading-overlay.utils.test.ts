@@ -49,7 +49,7 @@ test('resolveContextualLoadingLabel maps HTTP method and domain route to Vietnam
   );
   assert.equal(
     resolveContextualLoadingLabel('GET', '/api/audit-logs?page=1'),
-    'Đang truy xuất nhật ký kiểm toán...'
+    'Đang truy xuất nhật ký hoạt động...'
   );
   assert.equal(
     resolveContextualLoadingLabel('POST', '/api/public/quotes'),

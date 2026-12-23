@@ -76,6 +76,32 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.DoesNotContain(sanitized, turn => turn.Role == "system");
     }
 
+    [Theory]
+    [InlineData("dưới 700 nghìn", null, 700000)]
+    [InlineData("tối đa 250 ngàn đồng", null, 250000)]
+    [InlineData("giá khoảng 7 đến 8 triệu một đêm", 7000000, 8000000)]
+    [InlineData("từ 650k – 1,2 triệu", 650000, 1200000)]
+    [InlineData("dưới 1,5 km cho tối đa 3 khách", null, null)]
+    [InlineData("dưới 2 km, ngân sách 450.000đ", null, 450000)]
+    public void BudgetSeparatesVietnamesePriceUnitsFromOtherBounds(string message, int? minimum, int? maximum)
+    {
+        var criteria = AiHelper.ExtractConversationCriteria(null, message);
+        Assert.Equal((decimal?)minimum, criteria.MinPrice);
+        Assert.Equal((decimal?)maximum, criteria.MaxPrice);
+    }
+
+    [Fact]
+    public void ShortAnswersRetainTheDestinationAndBudget()
+    {
+        var history = new[] { SearchTurn("user", "Tìm phòng ở Cần Thơ dưới 800 nghìn"), SearchTurn("user", "2 khách") };
+        var filters = AiHelper.ExtractConversationCriteria(new LocationLookupService(), "Tối nay 1 đêm", history);
+        Assert.Equal("92", filters.ProvinceCode);
+        Assert.Equal(2, filters.MinGuests);
+        Assert.Equal(800_000m, filters.MaxPrice);
+        Assert.Equal(AiHelper.GetVietnamToday(), filters.CheckIn);
+        Assert.Equal(filters.CheckIn?.AddDays(1), filters.CheckOut);
+    }
+
     /// <summary>Checks that a follow-up replaces a prior landmark, party size, budget and stay dates.</summary>
     [Fact]
     public void LatestTurnOverridesAllOlderExplicitSearchCriteria()
@@ -181,6 +207,32 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.Null(query.TouristZoneSlug);
         Assert.Null(query.DestinationKeyword);
         Assert.Equal(landmark.TouristZoneSlug, response.ExtractedFilters.TouristZoneSlug);
+    }
+
+    /// <summary>Checks landmark punctuation, price/radius separation and exclusion of expanded matches.</summary>
+    [Theory]
+    [InlineData("Tìm phòng gần Hồ Gươm, Hà Nội trong bán kính 1 km cho 2 khách, dưới 5 triệu đồng một đêm", 1000)]
+    [InlineData("Ho Guom, Ha Noi duoi 500m cho 2 khach, ngan sach 5 trieu", 500)]
+    [InlineData("Gần Hồ Gươm trong 1,5 km cho 2 người, tối đa 5 triệu", 1500)]
+    public async Task SmartSearchRespectsExplicitLandmarkRadiusAndBudget(string prompt, double radius)
+    {
+        var within = new PublicPropertyDto { Name = "At limit", DistanceMeters = radius, StartingPrice = 3_200_000m };
+        var sender = new SmartSearchSender(within,
+            new PublicPropertyDto { Name = "Outside", DistanceMeters = radius + 1, StartingPrice = 2_000_000m, IsExpandedNearbySuggestion = true },
+            new PublicPropertyDto { Name = "Unknown distance", StartingPrice = 1_500_000m });
+        var handler = new ProcessAiSmartSearchQueryHandler(sender, new LocationLookupService());
+
+        var result = await handler.Handle(new ProcessAiSmartSearchQuery(prompt), CancellationToken.None);
+
+        var query = Assert.Single(sender.Queries);
+        Assert.Equal("ho-hoan-kiem", query.LandmarkSlug);
+        Assert.Equal("01", query.ProvinceCode);
+        Assert.Equal(2, query.Guests);
+        Assert.Equal(radius, query.MaxDistanceMeters);
+        Assert.Equal(5_000_000m, query.MaxPrice);
+        Assert.Same(within, Assert.Single(result.Properties));
+        Assert.Contains($"bán kính {radius} m", result.SummaryMessage);
+        Assert.Contains("5.000.000đ", result.SummaryMessage);
     }
 
     /// <summary>Checks that non-location criteria never become a destination and that unsupported prices cannot survive the ceiling.</summary>

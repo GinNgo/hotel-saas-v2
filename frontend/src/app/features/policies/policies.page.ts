@@ -77,7 +77,7 @@ interface ErrorWithMessage {
           </div>
 
           <!-- Timezone Indicator -->
-          <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/60 text-[11px] text-slate-500 border border-slate-200/60" title="Múi giờ Asia/Ho_Chi_Minh">
+          <div class="hidden lg:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-100/60 text-[11px] text-slate-600 border border-slate-200/60" title="Múi giờ Asia/Ho_Chi_Minh">
             <i class="pi pi-clock text-slate-400"></i>
             <span>UTC+7</span>
           </div>
@@ -90,7 +90,7 @@ interface ErrorWithMessage {
               [disabled]="isSaving() || isLoading() || !propertyId() || loadedPropertyId() !== propertyId()"
               aria-label="Lưu thay đổi chính sách"
               title="Lưu thay đổi chính sách"
-              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
+              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
             >
               @if (isSaving()) {
                 <i class="pi pi-spin pi-spinner text-sm"></i>
@@ -182,7 +182,7 @@ interface ErrorWithMessage {
                 </div>
                 <div>
                   <h2 class="text-sm font-bold text-slate-800">Khung giờ nhận / trả phòng & Vận hành</h2>
-                  <p class="text-[11px] text-slate-400">Áp dụng cho đặt phòng lưu trú qua đêm và tính phụ thu</p>
+                  <p class="text-[11px] text-slate-600">Áp dụng cho đặt phòng lưu trú qua đêm và tính phụ thu</p>
                 </div>
               </div>
             </div>
@@ -190,12 +190,13 @@ interface ErrorWithMessage {
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
               <!-- Giờ nhận phòng -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-checkInTime" class="block text-xs font-semibold text-slate-700">
                   Giờ nhận phòng tiêu chuẩn <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
                   <input
                     type="time"
+                    id="policy-checkInTime"
                     formControlName="checkInTime"
                     [readonly]="!canUpdate()"
                     aria-label="Giờ nhận phòng tiêu chuẩn"
@@ -203,17 +204,18 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all font-mono"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Mặc định: 12:00 (Asia/Ho_Chi_Minh)</p>
+                <p class="text-[10px] text-slate-600">Mặc định: 12:00 (Asia/Ho_Chi_Minh)</p>
               </div>
 
               <!-- Giờ trả phòng -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-checkOutTime" class="block text-xs font-semibold text-slate-700">
                   Giờ trả phòng tiêu chuẩn <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
                   <input
                     type="time"
+                    id="policy-checkOutTime"
                     formControlName="checkOutTime"
                     [readonly]="!canUpdate()"
                     aria-label="Giờ trả phòng tiêu chuẩn"
@@ -221,12 +223,12 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all font-mono"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Mặc định: 12:00 (Asia/Ho_Chi_Minh)</p>
+                <p class="text-[10px] text-slate-600">Mặc định: 12:00 (Asia/Ho_Chi_Minh)</p>
               </div>
 
               <!-- Thời gian đệm dọn phòng (bufferMinutes) -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-bufferMinutes" class="block text-xs font-semibold text-slate-700">
                   Thời gian đệm dọn phòng (phút) <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
@@ -234,6 +236,7 @@ interface ErrorWithMessage {
                     type="number"
                     min="30"
                     step="5"
+                    id="policy-bufferMinutes"
                     formControlName="bufferMinutes"
                     [readonly]="!canUpdate()"
                     aria-label="Thời gian đệm dọn phòng (phút)"
@@ -241,12 +244,12 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Tối thiểu: 30 phút (Turnover buffer)</p>
+                <p class="text-[10px] text-slate-600">Tối thiểu: 30 phút (Turnover buffer)</p>
               </div>
 
               <!-- Giới hạn thuê theo giờ (maxHourlyHours) -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-maxHourlyHours" class="block text-xs font-semibold text-slate-700">
                   Giới hạn thuê theo giờ (giờ) <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
@@ -255,6 +258,7 @@ interface ErrorWithMessage {
                     min="1"
                     max="24"
                     step="1"
+                    id="policy-maxHourlyHours"
                     formControlName="maxHourlyHours"
                     [readonly]="!canUpdate()"
                     aria-label="Giới hạn thuê theo giờ (giờ)"
@@ -262,12 +266,12 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Quyết định D14: Từ 1 đến 24 giờ</p>
+                <p class="text-[10px] text-slate-600">Quyết định D14: Từ 1 đến 24 giờ</p>
               </div>
 
               <!-- Thuế VAT (%) -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-taxRatePercent" class="block text-xs font-semibold text-slate-700">
                   Thuế VAT (%) <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
@@ -276,6 +280,7 @@ interface ErrorWithMessage {
                     min="0"
                     max="100"
                     step="0.5"
+                    id="policy-taxRatePercent"
                     formControlName="taxRatePercent"
                     [readonly]="!canUpdate()"
                     aria-label="Thuế VAT phần trăm"
@@ -283,12 +288,12 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Áp dụng xuất hóa đơn điện tử / in hóa đơn (0% – 100%)</p>
+                <p class="text-[10px] text-slate-600">Áp dụng xuất hóa đơn điện tử / in hóa đơn (0% – 100%)</p>
               </div>
 
               <!-- Phí dịch vụ (%) -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-semibold text-slate-700">
+                <label for="policy-serviceFeeRatePercent" class="block text-xs font-semibold text-slate-700">
                   Phí dịch vụ (%) <span class="text-rose-500">*</span>
                 </label>
                 <div class="relative">
@@ -297,6 +302,7 @@ interface ErrorWithMessage {
                     min="0"
                     max="100"
                     step="0.5"
+                    id="policy-serviceFeeRatePercent"
                     formControlName="serviceFeeRatePercent"
                     [readonly]="!canUpdate()"
                     aria-label="Phí dịch vụ phần trăm"
@@ -304,7 +310,7 @@ interface ErrorWithMessage {
                     class="w-full px-3 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-xs text-slate-800 transition-all"
                   />
                 </div>
-                <p class="text-[10px] text-slate-400">Service charge trích trên hóa đơn thanh toán (0% – 100%)</p>
+                <p class="text-[10px] text-slate-600">Service charge trích trên hóa đơn thanh toán (0% – 100%)</p>
               </div>
             </div>
           </div>
@@ -318,7 +324,7 @@ interface ErrorWithMessage {
                 </div>
                 <div>
                   <h2 class="text-sm font-bold text-slate-800">Quy tắc Phụ thu (Early Check-In & Late Check-Out)</h2>
-                  <p class="text-[11px] text-slate-400">Tự động cộng thêm phụ thu khi khách check-in sớm hoặc check-out muộn (hỗ trợ đủ khung 24/24)</p>
+                  <p class="text-[11px] text-slate-600">Tự động cộng thêm phụ thu khi khách check-in sớm hoặc check-out muộn (hỗ trợ đủ khung 24/24)</p>
                 </div>
               </div>
 
@@ -353,7 +359,7 @@ interface ErrorWithMessage {
               <div class="py-8 text-center bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
                 <i class="pi pi-info-circle text-slate-400 text-xl mb-1.5"></i>
                 <p class="text-xs text-slate-500 font-medium">Chưa cấu hình khung giờ phụ thu nào</p>
-                <p class="text-[11px] text-slate-400 mt-0.5">Nhấn "Thêm khung phụ thu" để thiết lập mức phụ thu nhận sớm hoặc trả muộn.</p>
+                <p class="text-[11px] text-slate-600 mt-0.5">Nhấn "Thêm khung phụ thu" để thiết lập mức phụ thu nhận sớm hoặc trả muộn.</p>
               </div>
             } @else {
               <div class="space-y-3" formArrayName="surcharges">
@@ -403,8 +409,9 @@ interface ErrorWithMessage {
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3 sm:gap-4">
                       <!-- Loại phụ thu -->
                       <div class="space-y-1">
-                        <label class="block text-[11px] font-medium text-slate-600">Loại phụ thu</label>
+                        <label for="policy-surchargeType-{{ $index }}" class="block text-[11px] font-medium text-slate-600">Loại phụ thu</label>
                         <select
+                          id="policy-surchargeType-{{ $index }}"
                           formControlName="surchargeType"
                           [disabled]="!canUpdate()"
                           aria-label="Loại phụ thu"
@@ -418,8 +425,9 @@ interface ErrorWithMessage {
 
                       <!-- Từ giờ -->
                       <div class="space-y-1">
-                        <label class="block text-[11px] font-medium text-slate-600">Từ giờ</label>
+                        <label for="policy-fromTime-{{ $index }}" class="block text-[11px] font-medium text-slate-600">Từ giờ</label>
                         <input
+                          id="policy-fromTime-{{ $index }}"
                           type="time"
                           formControlName="fromTime"
                           [readonly]="!canUpdate()"
@@ -431,8 +439,9 @@ interface ErrorWithMessage {
 
                       <!-- Đến giờ -->
                       <div class="space-y-1">
-                        <label class="block text-[11px] font-medium text-slate-600">Đến giờ</label>
+                        <label for="policy-toTime-{{ $index }}" class="block text-[11px] font-medium text-slate-600">Đến giờ</label>
                         <input
+                          id="policy-toTime-{{ $index }}"
                           type="time"
                           formControlName="toTime"
                           [readonly]="!canUpdate()"
@@ -444,8 +453,9 @@ interface ErrorWithMessage {
 
                       <!-- Phương thức tính -->
                       <div class="space-y-1">
-                        <label class="block text-[11px] font-medium text-slate-600">Cách tính</label>
+                        <label for="policy-calculationMethod-{{ $index }}" class="block text-[11px] font-medium text-slate-600">Cách tính</label>
                         <select
+                          id="policy-calculationMethod-{{ $index }}"
                           formControlName="calculationMethod"
                           [disabled]="!canUpdate()"
                           aria-label="Phương thức tính phụ thu"
@@ -459,7 +469,7 @@ interface ErrorWithMessage {
 
                       <!-- Giá trị phụ thu -->
                       <div class="space-y-1">
-                        <label class="block text-[11px] font-medium text-slate-600">
+                        <label for="policy-charge-{{ $index }}" class="block text-[11px] font-medium text-slate-600">
                           @if (item.get('calculationMethod')?.value === 1) {
                             Mức phụ thu (%)
                           } @else {
@@ -472,6 +482,7 @@ interface ErrorWithMessage {
                               type="number"
                               min="1"
                               max="100"
+                              id="policy-charge-{{ $index }}"
                               formControlName="percentage"
                               [readonly]="!canUpdate()"
                               placeholder="30"
@@ -479,7 +490,7 @@ interface ErrorWithMessage {
                               title="Mức phụ thu theo phần trăm"
                               class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                             />
-                            <span class="absolute right-2.5 top-1.5 text-xs text-slate-400 font-semibold">%</span>
+                            <span class="absolute right-2.5 top-1.5 text-xs text-slate-600 font-semibold">%</span>
                           </div>
                         } @else {
                           <div class="relative">
@@ -487,6 +498,7 @@ interface ErrorWithMessage {
                               type="number"
                               min="0"
                               step="10000"
+                              id="policy-charge-{{ $index }}"
                               formControlName="flatAmount"
                               [readonly]="!canUpdate()"
                               placeholder="100000"
@@ -494,7 +506,7 @@ interface ErrorWithMessage {
                               title="Mức phụ thu theo số tiền cố định"
                               class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-800 focus:outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
                             />
-                            <span class="absolute right-2.5 top-1.5 text-[10px] text-slate-400 font-medium">đ</span>
+                            <span class="absolute right-2.5 top-1.5 text-[10px] text-slate-600 font-medium">đ</span>
                           </div>
                         }
                       </div>
@@ -514,7 +526,7 @@ interface ErrorWithMessage {
                 </div>
                 <div>
                   <h2 class="text-sm font-bold text-slate-800">Chính sách Hủy phòng bậc thang (POL-C03) & Đặt cọc 30%</h2>
-                  <p class="text-[11px] text-slate-400">Hệ thống áp dụng tỷ lệ giữ chỗ tối thiểu 30% tổng giá trị đơn và tự động tính phí hủy theo mốc thời gian trước giờ Check-in</p>
+                  <p class="text-[11px] text-slate-600">Hệ thống áp dụng tỷ lệ giữ chỗ tối thiểu 30% tổng giá trị đơn và tự động tính phí hủy theo mốc thời gian trước giờ Check-in</p>
                 </div>
               </div>
               <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
@@ -555,7 +567,7 @@ interface ErrorWithMessage {
                 [disabled]="isSaving() || isLoading() || !propertyId() || loadedPropertyId() !== propertyId()"
                 aria-label="Lưu thay đổi chính sách"
                 title="Lưu thay đổi chính sách"
-                class="inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
+                class="inline-flex items-center gap-2 min-h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold text-xs transition-all shadow-xs cursor-pointer disabled:cursor-not-allowed"
               >
                 @if (isSaving()) {
                   <i class="pi pi-spin pi-spinner text-sm"></i>
@@ -579,7 +591,7 @@ interface ErrorWithMessage {
                 </div>
                 <div>
                   <h2 class="text-sm font-bold text-slate-800">Cấu hình Mẫu In Hóa đơn, Voucher & VietQR</h2>
-                  <p class="text-[11px] text-slate-400">Thông tin pháp nhân, ngân hàng thụ hưởng tạo mã QR tự động và khổ giấy máy in thu ngân (A4 / K80)</p>
+                  <p class="text-[11px] text-slate-600">Thông tin pháp nhân, ngân hàng thụ hưởng tạo mã QR tự động và khổ giấy máy in thu ngân (A4 / K80)</p>
                 </div>
               </div>
 
@@ -603,8 +615,9 @@ interface ErrorWithMessage {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="sm:col-span-2 space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Tên đơn vị / Khách sạn in trên đầu phiếu</label>
+                <label for="policy-headerCompanyName" class="block text-xs font-semibold text-slate-700">Tên đơn vị / Khách sạn in trên đầu phiếu</label>
                 <input
+                  id="policy-headerCompanyName"
                   type="text"
                   formControlName="headerCompanyName"
                   placeholder="VD: Khách sạn Grand Hotel Sài Gòn"
@@ -613,8 +626,9 @@ interface ErrorWithMessage {
               </div>
 
               <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Mã số thuế</label>
+                <label for="policy-taxNumber" class="block text-xs font-semibold text-slate-700">Mã số thuế</label>
                 <input
+                  id="policy-taxNumber"
                   type="text"
                   formControlName="taxNumber"
                   placeholder="0318928374"
@@ -623,8 +637,9 @@ interface ErrorWithMessage {
               </div>
 
               <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Hotline lễ tân / CSKH</label>
+                <label for="policy-hotline" class="block text-xs font-semibold text-slate-700">Hotline lễ tân / CSKH</label>
                 <input
+                  id="policy-hotline"
                   type="text"
                   formControlName="hotline"
                   placeholder="1900 6868"
@@ -633,8 +648,9 @@ interface ErrorWithMessage {
               </div>
 
               <div class="sm:col-span-3 space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Địa chỉ in trên hóa đơn</label>
+                <label for="policy-headerAddress" class="block text-xs font-semibold text-slate-700">Địa chỉ in trên hóa đơn</label>
                 <input
+                  id="policy-headerAddress"
                   type="text"
                   formControlName="headerAddress"
                   placeholder="123 Đồng Khởi, Phường Bến Nghé, Quận 1, TP. Hồ Chí Minh"
@@ -643,8 +659,9 @@ interface ErrorWithMessage {
               </div>
 
               <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Khổ giấy in mặc định</label>
+                <label for="policy-defaultPaperSize" class="block text-xs font-semibold text-slate-700">Khổ giấy in mặc định</label>
                 <select
+                  id="policy-defaultPaperSize"
                   formControlName="defaultPaperSize"
                   class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:border-indigo-500"
                 >
@@ -673,8 +690,9 @@ interface ErrorWithMessage {
 
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div class="space-y-1">
-                  <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Ngân hàng (Mã BIN / Tên NH)</label>
+                  <label for="policy-bankName" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Ngân hàng (Mã BIN / Tên NH)</label>
                   <input
+                    id="policy-bankName"
                     type="text"
                     formControlName="bankName"
                     list="vietqr-banks-list"
@@ -688,8 +706,9 @@ interface ErrorWithMessage {
                   </datalist>
                 </div>
                 <div class="space-y-1">
-                  <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Số tài khoản nhận tiền</label>
+                  <label for="policy-bankAccountNumber" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Số tài khoản nhận tiền</label>
                   <input
+                    id="policy-bankAccountNumber"
                     type="text"
                     formControlName="bankAccountNumber"
                     placeholder="999988887777"
@@ -697,8 +716,9 @@ interface ErrorWithMessage {
                   />
                 </div>
                 <div class="space-y-1">
-                  <label class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Tên chủ tài khoản</label>
+                  <label for="policy-bankAccountHolder" class="block text-[11px] font-medium text-slate-600 dark:text-slate-300">Tên chủ tài khoản</label>
                   <input
+                    id="policy-bankAccountHolder"
                     type="text"
                     formControlName="bankAccountHolder"
                     placeholder="CTY CP KHACH SAN..."
@@ -750,7 +770,7 @@ interface ErrorWithMessage {
                         data-testid="toggle-sepay-key-visibility-btn"
                         (click)="toggleSepayApiKeyVisibility()"
                         [attr.aria-label]="showSepayApiKey() ? 'Ẩn SePay API Key' : 'Hiện SePay API Key'"
-                        class="min-h-11 min-w-11 absolute right-0 top-0 bottom-0 flex items-center justify-center text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
+                        class="min-h-11 min-w-11 absolute right-0 top-0 bottom-0 flex items-center justify-center text-slate-600 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
                       >
                         <i class="pi text-xs" [ngClass]="showSepayApiKey() ? 'pi-eye-slash' : 'pi-eye'"></i>
                       </button>
@@ -795,7 +815,7 @@ interface ErrorWithMessage {
                         (click)="copySepayWebhookUrl()"
                         class="min-h-11 px-3 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/80 hover:bg-indigo-100 dark:hover:bg-indigo-900 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                       >
-                        <i class="pi text-xs" [ngClass]="isWebhookUrlCopied() ? 'pi-check text-emerald-600' : 'pi-copy'"></i>
+                        <i class="pi text-xs" [ngClass]="isWebhookUrlCopied() ? 'pi-check text-emerald-700' : 'pi-copy'"></i>
                         <span>Sao chép URL Webhook</span>
                       </button>
                     </div>
@@ -809,16 +829,18 @@ interface ErrorWithMessage {
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Lưu ý quy định Check-in trên Voucher</label>
+                <label for="policy-checkInPolicyText" class="block text-xs font-semibold text-slate-700">Lưu ý quy định Check-in trên Voucher</label>
                 <input
+                  id="policy-checkInPolicyText"
                   type="text"
                   formControlName="checkInPolicyText"
                   class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800"
                 />
               </div>
               <div class="space-y-1">
-                <label class="block text-xs font-semibold text-slate-700">Lời cảm ơn chân trang Hóa đơn</label>
+                <label for="policy-footerNote" class="block text-xs font-semibold text-slate-700">Lời cảm ơn chân trang Hóa đơn</label>
                 <input
+                  id="policy-footerNote"
                   type="text"
                   formControlName="footerNote"
                   class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs text-slate-800"
