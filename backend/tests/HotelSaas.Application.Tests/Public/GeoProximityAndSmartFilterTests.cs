@@ -208,6 +208,53 @@ public sealed class GeoProximityAndSmartFilterTests
     // ── 5. SMART RADIUS FALLBACK IN GETPUBLICPROPERTIESQUERY ─────────────────
 
     [Fact]
+    public async Task GetPublicProperties_RadiusUsesExactDistanceBeforeRoundingDisplay()
+    {
+        // At constant longitude the arc length is R times the latitude difference in radians.
+        const double latitude = 10.7769;
+        const double longitude = 106.7009;
+        Property Hotel(string code, double metres) => new()
+        {
+            Id = Guid.NewGuid(),
+            Name = code,
+            Code = code,
+            Slug = code,
+            Address = "Hồ Chí Minh",
+            City = "Hồ Chí Minh",
+            Status = PropertyStatus.Active,
+            Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
+            Longitude = longitude
+        };
+
+        var inside = Hotel("near", 499.6);
+        var outside = Hotel("far", 500.4);
+        var context = new GetPublicPropertiesSyntheticTests.TestApplicationDbContext(new[] { outside, inside });
+        var handler = new GetPublicPropertiesQueryHandler(context, _locationService);
+
+        var results = await handler.Handle(new GetPublicPropertiesQuery(
+            UserLatitude: latitude, UserLongitude: longitude, MaxDistanceMeters: 500), CancellationToken.None);
+
+        Assert.Equal(2, results.Count);
+        var nearby = results.Single(r => r.Id == inside.Id);
+        var expanded = results.Single(r => r.Id == outside.Id);
+        Assert.Equal(500.0, nearby.DistanceMeters);
+        Assert.Equal(500.0, expanded.DistanceMeters);
+        Assert.Equal("Cách 500m", nearby.DistanceFormatted);
+        Assert.Equal(nearby.DistanceFormatted, expanded.DistanceFormatted);
+        Assert.False(nearby.IsExpandedNearbySuggestion);
+        Assert.True(expanded.IsExpandedNearbySuggestion);
+    }
+
+    [Fact]
+    public void LandmarkAndGpsDistances_UseTheSameEarthRadius()
+    {
+        // Same meridian, one degree north.
+        var expectedKm = 6_371 * Math.PI / 180;
+        var actualKm = GetPublicPropertiesQueryHandler.CalculateDistanceKm(10.0, 106.0, 11.0, 106.0);
+        Assert.Equal(expectedKm, actualKm, 8);
+    }
+
+    [Fact]
     public async Task GetPublicProperties_TriggersSmartRadiusFallback_WhenNarrowRadiusYieldsLessThan2Properties()
     {
         // Target landmark: Bãi Sau Vũng Tàu (~10.3340, 107.0890)
@@ -346,7 +393,7 @@ public sealed class GeoProximityAndSmartFilterTests
         var item = Assert.Single(results);
         Assert.Equal(propNoCoords.Id, item.Id);
         Assert.NotNull(item.DistanceMeters);
-        Assert.False(string.IsNullOrWhiteSpace(item.DistanceFormatted));
+        Assert.Equal("Cùng khu vực (vị trí ước tính)", item.DistanceFormatted);
         Assert.Null(item.Latitude);
         Assert.Null(item.Longitude);
     }

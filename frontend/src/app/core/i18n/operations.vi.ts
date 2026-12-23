@@ -34,7 +34,7 @@ export const OPERATIONS_VI: TranslationDictionary = {
   'payments.summary.completedCount': '{count} giao dịch hoàn tất',
 
   // Guests & GuestProfile CRM
-  'guests.title': 'Quản lý Khách hàng & Hồ sơ Lưu trú (Guest CRM)',
+  'guests.title': 'Khách hàng và lịch sử lưu trú',
   'guests.subtitle': 'Tra cứu lịch sử đặt phòng, quản lý hồ sơ GuestProfile, hạng thành viên và cảnh báo lễ tân.',
   'guests.searchPlaceholder': 'Tìm theo tên khách, số điện thoại, CCCD...',
   'guests.totalGuests': 'Tổng khách hàng',

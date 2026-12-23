@@ -116,20 +116,20 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
     ContextSelectorDialogComponent
   ],
   template: `
-    <div class="max-w-7xl mx-auto space-y-6">
+    <div class="max-w-7xl mx-auto space-y-3 sm:space-y-6">
       <!-- Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-2 border-b border-slate-200/80">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quản lý Đặt phòng</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quản lý đặt phòng</h1>
             @if (activeProperty(); as prop) {
-              <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
+              <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                 {{ prop.name }}
               </span>
             }
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Theo dõi danh sách đặt phòng, kiểm tra tồn phòng theo khoảng thời gian và tạo booking nội bộ với báo giá chính sách thật.
+          <p class="hidden sm:block sm:text-sm text-slate-500 mt-1">
+            Kiểm tra phòng trống, xem báo giá và tạo đặt phòng cho khách.
           </p>
         </div>
 
@@ -143,7 +143,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               [class.bg-white]="viewMode() === 'table'"
               [class.text-slate-800]="viewMode() === 'table'"
               [class.shadow-xs]="viewMode() === 'table'"
-              [class.text-slate-500]="viewMode() !== 'table'"
+              [class.text-slate-600]="viewMode() !== 'table'"
               title="Xem danh sách bảng đặt phòng"
             >
               <i class="pi pi-list"></i>
@@ -156,11 +156,11 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               [class.bg-white]="viewMode() === 'timeline'"
               [class.text-slate-800]="viewMode() === 'timeline'"
               [class.shadow-xs]="viewMode() === 'timeline'"
-              [class.text-slate-500]="viewMode() !== 'timeline'"
-              title="Xem sơ đồ lịch phòng theo thời gian (Timeline Gantt Grid)"
+              [class.text-slate-600]="viewMode() !== 'timeline'"
+              title="Xem phòng theo ngày"
             >
               <i class="pi pi-calendar"></i>
-              <span>Sơ đồ Timeline</span>
+              <span>Lịch phòng</span>
             </button>
           </div>
 
@@ -190,7 +190,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             <button
               type="button"
               (click)="openCreateModal()"
-              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 transition shadow-xs shadow-emerald-600/30 cursor-pointer"
+              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-800 transition shadow-xs shadow-emerald-600/30 cursor-pointer"
             >
               <i class="pi pi-plus"></i>
               <span>Tạo đặt phòng mới</span>
@@ -201,11 +201,11 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
 
       @if (viewMode() === 'table') {
         <!-- Filters & Search Bar -->
-        <div class="bg-white p-4 rounded-xl border border-slate-200/80 shadow-xs space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <div class="bg-white p-2.5 sm:p-4 rounded-xl border border-slate-200/80 shadow-xs space-y-1 sm:space-y-3">
+        <div class="grid grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-3 items-end">
           <!-- Search box -->
-          <div class="lg:col-span-3">
-            <label for="reservationSearchInput" class="block text-xs font-medium text-slate-600 mb-1">Tìm kiếm (/ hoặc Ctrl+K)</label>
+          <div class="col-span-2 sm:col-span-1 lg:col-span-3">
+            <label for="reservationSearchInput" class="sr-only sm:not-sr-only sm:block text-xs font-medium text-slate-600 mb-1">Tìm kiếm <span class="hidden sm:inline">(/ hoặc Ctrl+K)</span></label>
             <div class="relative">
               <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
               <input
@@ -216,18 +216,18 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 (input)="onDebouncedSearchInput($event)"
                 (keydown.enter)="onSearchInput($event)"
                 aria-label="Tìm kiếm đơn đặt phòng theo mã, tên khách, số điện thoại hoặc số phòng"
-                placeholder="Mã đơn, tên khách, SĐT, số phòng..."
-                class="w-full min-h-11 pl-8 pr-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600"
+                placeholder="Mã đơn, tên khách, SĐT, phòng"
+                class="w-full min-h-11 pl-8 pr-3 py-2 text-xs rounded-lg placeholder:text-slate-600 placeholder:opacity-100 border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
               />
             </div>
           </div>
 
           <!-- Status filter -->
-          <div class="lg:col-span-3">
-            <label for="reservationStatusFilter" class="block text-xs font-medium text-slate-600 mb-1">Trạng thái</label>
+          <div class="min-w-0 lg:col-span-3">
+            <label for="reservationStatusFilter" class="sr-only sm:not-sr-only sm:block text-xs font-medium text-slate-600 mb-1">Trạng thái</label>
             <select
               id="reservationStatusFilter"
-              [value]="selectedStatus() ?? ''"
+              [ngModel]="selectedStatus() ?? ''" [ngModelOptions]="{standalone: true}"
               (change)="onStatusChange($event)"
               aria-label="Lọc đặt phòng theo trạng thái"
               class="w-full min-h-11 px-3 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white"
@@ -242,8 +242,16 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             </select>
           </div>
 
-          <!-- Formatted Date Range Filter Component -->
-          <div class="sm:col-span-2 lg:col-span-6">
+          <button type="button" class="sm:hidden flex items-center justify-between min-h-11 gap-1 px-1 text-xs font-semibold text-emerald-800 focus-visible:outline-2"
+              aria-controls="stayDateFilters" [attr.aria-expanded]="showStayDates()"
+              (click)="showStayDates.set(!showStayDates())">
+              <span>{{ showStayDates() ? 'Ẩn lọc ngày' : 'Ngày lưu trú' }}
+                @if (!showStayDates() && (dateFrom() || dateTo())) { · Đang lọc }
+              </span>
+              <i aria-hidden="true" class="pi" [ngClass]="showStayDates() ? 'pi-chevron-up' : 'pi-chevron-down'"></i>
+            </button>
+            <!-- Formatted Date Range Filter Component -->
+          <div id="stayDateFilters" class="col-span-2 sm:block lg:col-span-6" [class.hidden]="!showStayDates()">
             <app-date-range-filter
               label="Ngày lưu trú"
               [initialFromDate]="dateFrom()"
@@ -321,20 +329,19 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
 
                 <div class="grid grid-cols-2 gap-2 rounded-lg bg-slate-50 p-2.5 border border-slate-100 text-xs">
                   <div>
-                    <span class="text-[10px] text-slate-400 block">Phòng</span>
-                    <span class="font-bold text-slate-800">{{ res.roomNumber }}</span>
-                    <span class="text-slate-600 ml-1">{{ res.roomTypeName }}</span>
+                    <span class="block text-xs font-bold text-slate-800" data-testid="reservation-room-number">{{ res.roomNumber ? 'Phòng ' + res.roomNumber : 'Chưa xếp phòng' }}</span>
+                    <span class="text-slate-600 [overflow-wrap:anywhere]">Hạng phòng · {{ res.roomTypeName || 'Chưa có thông tin' }}</span>
                   </div>
                   <div class="text-right">
-                    <span class="text-[10px] text-slate-400 block">Tổng tiền</span>
+                    <span class="text-[10px] text-slate-600 block">Tổng tiền</span>
                     <span class="font-bold text-slate-900 tabular-nums">{{ res.totalAmount | vndCurrency }}</span>
                   </div>
                   <div class="col-span-2 text-[11px] text-slate-600 tabular-nums flex items-center gap-1">
                     <span>{{ res.checkInDate | businessDate }}</span>
                     @if (res.rentalType !== RentalType.Hourly) {
-                      <i class="pi pi-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
+                      <i class="pi pi-arrow-right text-[10px] text-slate-600" aria-hidden="true"></i>
                       <span>{{ res.checkOutDate | businessDate }}</span>
-                      <span class="text-slate-400 ml-1">({{ getNightCount(res.checkInDate, res.checkOutDate) }} đêm)</span>
+                      <span class="text-slate-600 ml-1">({{ getNightCount(res.checkInDate, res.checkOutDate) }} đêm)</span>
                     } @else {
                       <span class="text-slate-500 ml-1">({{ formatUtcTime(res.startAtUtc) }} – {{ formatUtcTime(res.endAtUtc) }})</span>
                     }
@@ -403,13 +410,13 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <th scope="col" class="py-2 px-4" [attr.aria-sort]="getAriaSort('confirmationCode')">
                       <button type="button" (click)="toggleSort('confirmationCode')" class="min-h-11 inline-flex items-center gap-1 font-semibold uppercase tracking-wider cursor-pointer hover:text-slate-900">
                         <span>Mã đặt phòng</span>
-                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'confirmationCode' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-400'" aria-hidden="true"></i>
+                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'confirmationCode' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-600'" aria-hidden="true"></i>
                       </button>
                     </th>
                     <th scope="col" class="py-2 px-4" [attr.aria-sort]="getAriaSort('guestName')">
                       <button type="button" (click)="toggleSort('guestName')" class="min-h-11 inline-flex items-center gap-1 font-semibold uppercase tracking-wider cursor-pointer hover:text-slate-900">
                         <span>Khách hàng</span>
-                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'guestName' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-400'" aria-hidden="true"></i>
+                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'guestName' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-600'" aria-hidden="true"></i>
                       </button>
                     </th>
                     <th scope="col" class="py-3 px-4">Phòng & Loại phòng</th>
@@ -417,19 +424,19 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <th scope="col" class="py-2 px-4" [attr.aria-sort]="getAriaSort('checkInDate')">
                       <button type="button" (click)="toggleSort('checkInDate')" class="min-h-11 inline-flex items-center gap-1 font-semibold uppercase tracking-wider cursor-pointer hover:text-slate-900">
                         <span>Thời gian</span>
-                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'checkInDate' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-400'" aria-hidden="true"></i>
+                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'checkInDate' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-600'" aria-hidden="true"></i>
                       </button>
                     </th>
                     <th scope="col" class="py-2 px-4 text-right" [attr.aria-sort]="getAriaSort('totalAmount')">
                       <button type="button" (click)="toggleSort('totalAmount')" class="min-h-11 inline-flex items-center justify-end gap-1 font-semibold uppercase tracking-wider cursor-pointer hover:text-slate-900">
                         <span>Tổng tiền</span>
-                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'totalAmount' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-400'" aria-hidden="true"></i>
+                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'totalAmount' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-600'" aria-hidden="true"></i>
                       </button>
                     </th>
                     <th scope="col" class="py-2 px-4 text-center" [attr.aria-sort]="getAriaSort('status')">
                       <button type="button" (click)="toggleSort('status')" class="min-h-11 inline-flex items-center justify-center gap-1 font-semibold uppercase tracking-wider cursor-pointer hover:text-slate-900">
                         <span>Trạng thái</span>
-                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'status' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-400'" aria-hidden="true"></i>
+                        <i class="pi text-[10px]" [ngClass]="sortColumn() === 'status' ? (sortDirection() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down') : 'pi-sort-alt text-slate-600'" aria-hidden="true"></i>
                       </button>
                     </th>
                     <th scope="col" class="py-3 px-4 text-center">Thao tác</th>
@@ -453,9 +460,9 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       <td class="py-3 px-4">
                         <div class="flex items-center gap-1.5">
                           <span class="font-bold text-slate-800 px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-[11px]">
-                            {{ res.roomNumber }}
+                            {{ res.roomNumber || 'Chưa xếp phòng' }}
                           </span>
-                          <span class="text-slate-600">{{ res.roomTypeName }}</span>
+                          <span class="text-slate-600">Hạng phòng · {{ res.roomTypeName || 'Chưa có thông tin' }}</span>
                         </div>
                       </td>
 
@@ -484,7 +491,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         } @else {
                           <div class="inline-flex items-center gap-1">
                             <span>{{ res.checkInDate | businessDate }}</span>
-                            <i class="pi pi-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
+                            <i class="pi pi-arrow-right text-[10px] text-slate-600" aria-hidden="true"></i>
                             <span>{{ res.checkOutDate | businessDate }}</span>
                           </div>
                           <div class="text-[11px] text-slate-500">{{ getNightCount(res.checkInDate, res.checkOutDate) }} đêm</div>
@@ -632,30 +639,36 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
           }
 
           <!-- Pagination Footer -->
-          <div class="flex items-center justify-between px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
-            <div class="tabular-nums">
-              Hiển thị <span class="font-semibold">{{ reservations().length }}</span> / <span class="font-semibold">{{ totalCount() }}</span> đơn đặt phòng
+          @if (totalPages() > 1 || currentPage() > 1) {
+            <div class="flex flex-wrap gap-2 items-center justify-between px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
+              <div class="tabular-nums">
+                Hiển thị <span class="font-semibold">{{ reservations().length }}</span> / <span class="font-semibold">{{ totalCount() }}</span> đơn đặt phòng
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  [disabled]="currentPage() <= 1"
+                  (click)="goToPage(currentPage() - 1)"
+                  class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  Trước
+                </button>
+                <span class="font-medium text-slate-700 tabular-nums">Trang {{ currentPage() }} / {{ totalPages() }}</span>
+                <button
+                  type="button"
+                  [disabled]="currentPage() >= totalPages()"
+                  (click)="goToPage(currentPage() + 1)"
+                  class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  Sau
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-2">
-              <button
-                type="button"
-                [disabled]="currentPage() <= 1"
-                (click)="goToPage(currentPage() - 1)"
-                class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-              >
-                Trước
-              </button>
-              <span class="font-medium text-slate-700 tabular-nums">Trang {{ currentPage() }} / {{ totalPages() }}</span>
-              <button
-                type="button"
-                [disabled]="currentPage() >= totalPages()"
-                (click)="goToPage(currentPage() + 1)"
-                class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-              >
-                Sau
-              </button>
+          } @else {
+            <div class="border-t border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-600 dark:text-slate-300" role="status">
+              {{ totalCount() }} đơn đặt phòng
             </div>
-          </div>
+          }
         </div>
       }
       }
@@ -996,7 +1009,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     @if (detail.rentalType === RentalType.Hourly) {
                       <span>({{ formatUtcTime(detail.startAtUtc) }} – {{ formatUtcTime(detail.endAtUtc) }})</span>
                     } @else {
-                      <i class="pi pi-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
+                      <i class="pi pi-arrow-right text-[10px] text-slate-600" aria-hidden="true"></i>
                       <span>{{ detail.checkOutDate | businessDate }}</span>
                     }
                   </div>
@@ -1270,7 +1283,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                             <button
                               type="submit"
                               [disabled]="paymentForm.invalid || isSubmittingPayment() || isLoadingFolio()"
-                              class="min-h-11 px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                              class="min-h-11 px-4 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                             >
                               <i class="pi pi-check" [class.animate-spin]="isSubmittingPayment()"></i>
                               <span>Xác nhận thu tiền</span>
@@ -1506,7 +1519,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         type="button"
                         [disabled]="isActionLoading()"
                         (click)="openCheckInModal(detail)"
-                        class="min-h-11 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
+                        class="min-h-11 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <i class="pi pi-sign-in" [class.animate-spin]="isActionLoading()"></i>
                         <span>Nhận phòng</span>
@@ -1865,7 +1878,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         Chọn phòng vật lý cụ thể *
                         <span class="text-[11px] font-normal text-slate-500">({{ availableCount() }} phòng khả dụng)</span>
                       </label>
-                      <span class="text-[10px] text-slate-400">Gom nhóm theo tầng lầu</span>
+                      <span class="text-[10px] text-slate-600">Gom nhóm theo tầng lầu</span>
                     </div>
 
                     <div class="space-y-2.5">
@@ -1993,7 +2006,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                       <span>Tỉnh / Thành phố</span>
                       @if (isLoadingProvinces()) {
-                        <i class="pi pi-spin pi-spinner text-slate-400 text-[10px]"></i>
+                        <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
                       }
                     </label>
                     <select
@@ -2012,7 +2025,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
                       <span>Phường / Xã</span>
                       @if (isLoadingWards()) {
-                        <i class="pi pi-spin pi-spinner text-slate-400 text-[10px]"></i>
+                        <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
                       }
                     </label>
                     <select
@@ -2063,7 +2076,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 <button
                   type="submit"
                   [disabled]="isSubmitting() || !canSubmitCreate()"
-                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
+                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
                 >
                   <i class="pi pi-check" [class.animate-spin]="isSubmitting()"></i>
                   <span>Xác nhận tạo đặt phòng</span>
@@ -2117,7 +2130,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <span>Thời gian:</span>
                   <span class="font-medium text-slate-800">{{ targetRes.checkInDate | businessDate }}</span>
                   @if (isMultiDayRentalType(targetRes.rentalType)) {
-                    <i class="pi pi-arrow-right text-[10px] text-slate-400" aria-hidden="true"></i>
+                    <i class="pi pi-arrow-right text-[10px] text-slate-600" aria-hidden="true"></i>
                     <span class="font-medium text-slate-800">{{ targetRes.checkOutDate | businessDate }}</span>
                   }
                 </div>
@@ -2307,7 +2320,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   type="button"
                   [disabled]="isActionLoading() || !isIdentityVerified()"
                   (click)="confirmCheckInModal()"
-                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
+                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
                 >
                   <i class="pi pi-check" [class.animate-spin]="isActionLoading()"></i>
                   <span>Xác nhận nhận phòng</span>
@@ -2398,7 +2411,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   } @else if (checkOutFolio(); as f) {
                     <div class="grid grid-cols-3 gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
                       <div>
-                        <span class="text-[10px] text-slate-400 font-medium block">Tổng tiền phòng</span>
+                        <span class="text-[10px] text-slate-600 font-medium block">Tổng tiền phòng</span>
                         <span class="text-xs font-bold text-slate-800 font-mono tabular-nums">{{ f.totalAmount | vndCurrency }}</span>
                       </div>
                       <div>
@@ -2457,7 +2470,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         />
                       </div>
                       <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lý do điều chỉnh (Audit Log)</label>
+                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lý do điều chỉnh</label>
                         <input
                           type="text"
                           [value]="checkOutOverrideReason()"
@@ -2501,7 +2514,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       type="button"
                       [disabled]="isActionLoading() || isSubmittingPayment() || isLoadingCheckOutFolio()"
                       (click)="payAndCheckOut(res, checkOutFolio()!)"
-                      class="min-h-11 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer tabular-nums"
+                      class="min-h-11 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer tabular-nums"
                     >
                       <i class="pi pi-wallet" [class.animate-spin]="isSubmittingPayment()"></i>
                       <span>Thu đủ ({{ checkOutFolio()!.remainingBalance | vndCurrency }}) & Trả phòng</span>
@@ -2655,7 +2668,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <button
                     type="button"
                     (click)="retrySummary()"
-                    class="min-h-11 px-4 py-2 text-xs font-medium text-white bg-emerald-600 hover:bg-emerald-700 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
+                    class="min-h-11 px-4 py-2 text-xs font-medium text-white bg-emerald-700 hover:bg-emerald-800 rounded-lg transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
                   >
                     <i class="pi pi-refresh text-xs"></i>
                     <span>Thử lại</span>
@@ -2825,6 +2838,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   // Filters & Sorting
   readonly searchQuery = signal<string>('');
   readonly selectedStatus = signal<number | null>(null);
+  readonly showStayDates = signal(false);
   readonly dateFrom = signal<string>('');
   readonly dateTo = signal<string>('');
   readonly sortColumn = signal<'confirmationCode' | 'guestName' | 'checkInDate' | 'totalAmount' | 'status' | null>(null);
@@ -3045,6 +3059,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private currentPaymentIdempotencyKey: string | null = null;
   private lastPaymentFingerprint: string | null = null;
 
+  private loadedPropertyId: string | null | undefined;
+
   constructor() {
     this.initCreateForm();
     this.initPaymentForm();
@@ -3053,7 +3069,9 @@ export class ReservationsPage implements OnInit, OnDestroy {
     try {
       effect(() => {
         const propId = this.authService.activePropertyId();
-        untracked(() => this.handlePropertyContextChange(propId));
+        if (this.loadedPropertyId !== undefined && propId !== this.loadedPropertyId) {
+          untracked(() => this.handlePropertyContextChange(propId));
+        }
       });
     } catch {
       // Ignored in headless tests
@@ -3075,6 +3093,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
         this.cdr?.markForCheck();
       });
 
+    let initializing = true;
     if (this.route?.queryParams) {
       this.queryParamsSub = this.route.queryParams
         .pipe(takeUntilDestroyed(this.destroyRef))
@@ -3088,7 +3107,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
             if (this.activeProperty()?.id) {
               this.loadTimelineData();
             }
-          } else if (rawCode || rawResId) {
+          } else if (rawCode || rawResId || params['status'] === 'pending-payment') {
             this.viewMode.set('table');
           }
 
@@ -3104,15 +3123,25 @@ export class ReservationsPage implements OnInit, OnDestroy {
               code: rawCode || undefined,
               reservationId: rawResId || undefined
             };
-            if (this.activeProperty()?.id) {
+            if (!initializing && this.activeProperty()?.id) {
               this.loadReservations();
             }
+          } else if (view !== 'timeline' && params['status'] === 'pending-payment') {
+            this.pendingAutoOpenReservation = null;
+            this.searchQuery.set('');
+            this.dateFrom.set('');
+            this.dateTo.set('');
+            this.currentPage.set(1);
+            this.selectedStatus.set(ReservationStatus.PendingPayment);
+            if (!initializing && this.activeProperty()?.id) this.loadReservations();
           }
           this.cdr?.markForCheck();
         });
     }
+    initializing = false;
 
     const propId = this.activeProperty()?.id ?? null;
+    this.loadedPropertyId = propId;
     if (propId) {
       this.loadReservations();
       this.loadRoomTypes();
@@ -3188,6 +3217,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   handlePropertyContextChange(newPropertyId: string | null): void {
+    this.loadedPropertyId = newPropertyId;
     this.resetPmsPinReveal();
     this.cancelPendingRequests();
 
@@ -3449,6 +3479,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   onStatusChange(event: Event): void {
     const val = (event.target as HTMLSelectElement).value;
     this.selectedStatus.set(val ? parseInt(val, 10) : null);
+    if (this.selectedStatus() !== ReservationStatus.PendingPayment) this.clearDashboardStatus();
     this.currentPage.set(1);
     this.loadReservations();
   }
@@ -3479,7 +3510,16 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.loadReservations();
   }
 
+  private clearDashboardStatus(): void {
+    if (this.router && this.route?.snapshot?.queryParams?.['status'] === 'pending-payment') {
+      void this.router.navigate([], {
+        relativeTo: this.route, queryParams: { status: null }, queryParamsHandling: 'merge', replaceUrl: true
+      });
+    }
+  }
+
   resetFilters(): void {
+    this.clearDashboardStatus();
     this.searchQuery.set('');
     this.selectedStatus.set(null);
     this.dateFrom.set('');
@@ -5170,4 +5210,3 @@ export class ReservationsPage implements OnInit, OnDestroy {
     });
   }
 }
-

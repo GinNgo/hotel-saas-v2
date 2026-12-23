@@ -216,6 +216,10 @@ public sealed class WebhooksController : ControllerBase
     /// </summary>
     private decimal? ResolveSepayOverrideAmountVnd()
     {
+        // Keep settlement aligned with VietQrService even if production inherits staging settings.
+        if (!_environment.IsStaging() && !_environment.IsDevelopment())
+            return null;
+
         var raw = _configuration["Payment:Sepay:OverrideAmountVnd"];
         return decimal.TryParse(
             raw,

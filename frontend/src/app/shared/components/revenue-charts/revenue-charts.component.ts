@@ -21,7 +21,7 @@ type DoughnutChartInstance = Chart<'doughnut', number[], string>;
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <section class="space-y-5" aria-label="Biểu đồ doanh thu và công suất phòng">
+    <section class="space-y-5" [attr.aria-label]="collections() ? 'Biểu đồ tiền thu và công suất phòng' : 'Biểu đồ doanh thu và công suất phòng'">
       @if (loading()) {
         <div role="status" aria-busy="true" class="rounded-xl border border-slate-200 dark:border-slate-700 p-6 text-center text-sm text-slate-600 dark:text-slate-300">
           Đang tải dữ liệu biểu đồ...
@@ -35,18 +35,18 @@ type DoughnutChartInstance = Chart<'doughnut', number[], string>;
       @if (!loading() && hasPerformanceData()) {
         <article class="min-w-0 rounded-2xl border border-slate-200 dark:border-slate-700/80 bg-white dark:bg-slate-900 p-4 sm:p-5 shadow-xs">
           <div class="mb-4">
-            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Doanh thu và công suất phòng</h2>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ collections() ? 'Tiền thu và công suất phòng' : 'Doanh thu và công suất phòng' }}</h2>
             <p class="mt-1 text-xs text-slate-600 dark:text-slate-400">{{ performanceDescription() }}</p>
           </div>
           <div class="relative h-72 min-w-0" data-testid="revenue-occupancy-chart">
-            <canvas #performanceCanvas role="img" aria-label="Biểu đồ kết hợp doanh thu và tỷ lệ lấp đầy"></canvas>
+            <canvas #performanceCanvas role="img" [attr.aria-label]="collections() ? 'Biểu đồ tiền thu và tỷ lệ lấp đầy' : 'Biểu đồ kết hợp doanh thu và tỷ lệ lấp đầy'"></canvas>
           </div>
           <details class="mt-3 text-xs text-slate-700 dark:text-slate-200">
             <summary class="min-h-11 inline-flex cursor-pointer items-center font-semibold text-indigo-700 dark:text-indigo-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500">Xem bảng số liệu</summary>
             <div class="overflow-x-auto">
               <table class="w-full border-collapse text-left" data-testid="performance-data-table">
-                <caption class="sr-only">Doanh thu và công suất phòng</caption>
-                <thead><tr><th scope="col" class="p-2">Chi nhánh</th><th scope="col" class="p-2">Doanh thu (₫)</th><th scope="col" class="p-2">Công suất (%)</th></tr></thead>
+                <caption class="sr-only">{{ collections() ? 'Tiền thu và công suất phòng' : 'Doanh thu và công suất phòng' }}</caption>
+                <thead><tr><th scope="col" class="p-2">Chi nhánh</th><th scope="col" class="p-2">{{ collections() ? 'Tiền thu' : 'Doanh thu' }} (₫)</th><th scope="col" class="p-2">Công suất (%)</th></tr></thead>
                 <tbody>
                   @for (label of performanceLabels(); track $index) {
                     <tr class="border-t border-slate-200 dark:border-slate-700"><th scope="row" class="p-2">{{ label }}</th><td class="p-2 tabular-nums">{{ performanceRevenue()[$index] }}</td><td class="p-2 tabular-nums">{{ performanceOccupancy()[$index] }}</td></tr>
@@ -104,6 +104,7 @@ export class RevenueChartsComponent {
   private readonly themeService = inject(ThemeService, { optional: true });
   private readonly domDarkMode = signal(this.readDomDarkMode());
 
+  readonly collections = input(false);
   readonly performanceLabels = input<readonly string[]>([]);
   readonly performanceDescription = input('So sánh doanh thu (₫) và tỷ lệ lấp đầy (%) theo cùng kỳ báo cáo.');
   readonly performanceRevenue = input<readonly number[]>([]);
@@ -169,7 +170,7 @@ export class RevenueChartsComponent {
   ): RevenueChartInstance {
     const { textColor, gridColor } = this.themeColors(dark);
     const datasets: ChartDataset<'bar' | 'line', number[]>[] = [
-      { type: 'bar', label: 'Doanh thu', data: [...revenue], yAxisID: 'revenue', backgroundColor: '#059669', borderColor: '#047857', borderWidth: 1, borderRadius: 6 },
+      { type: 'bar', order: 1, label: this.collections() ? 'Tiền thu' : 'Doanh thu', data: [...revenue], yAxisID: 'revenue', backgroundColor: '#059669', borderColor: '#047857', borderWidth: 1, borderRadius: 6 },
       { type: 'line', label: 'Công suất (%)', data: [...occupancy], yAxisID: 'occupancy', borderColor: '#4f46e5', backgroundColor: '#4f46e5', borderWidth: 3, pointRadius: 3, tension: 0.25 },
     ];
     const config: ChartConfiguration<'bar' | 'line', number[], string> = {
@@ -178,6 +179,7 @@ export class RevenueChartsComponent {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         plugins: {
           legend: { position: 'bottom', labels: { color: textColor } },
           tooltip: { callbacks: { label: context => {
@@ -217,6 +219,7 @@ export class RevenueChartsComponent {
       options: {
         responsive: true,
         maintainAspectRatio: false,
+        animation: false,
         plugins: {
           legend: { position: 'bottom', labels: { color: textColor } },
           tooltip: { backgroundColor: tooltipBackground, callbacks: { label: context => {

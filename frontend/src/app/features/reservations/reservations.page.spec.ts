@@ -2,6 +2,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { FormBuilder } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError, Subject } from 'rxjs';
 import { ReservationsPage, getTodayVnDateString, addDaysToDateString, formatVnDateDisplay } from './reservations.page';
@@ -353,9 +354,10 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     };
   });
 
-  function createComponent(): ReservationsPage {
+  function createComponent(queryParams: Record<string, string> = {}): ReservationsPage {
     const injector = Injector.create({
       providers: [
+        { provide: ActivatedRoute, useValue: { queryParams: of(queryParams) } },
         { provide: FormBuilder, useClass: FormBuilder },
         { provide: ReservationService, useValue: mockReservationService },
         { provide: RoomTypeService, useValue: mockRoomTypeService },
@@ -369,6 +371,20 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     });
     return runInInjectionContext(injector, () => new ReservationsPage());
   }
+
+  it('opens pending payments for this property directly from the shift dashboard and clears the filter', () => {
+    const comp = createComponent({ status: 'pending-payment' });
+    comp.ngOnInit();
+    expect(comp.viewMode()).toBe('table');
+    expect(comp.selectedStatus()).toBe(ReservationStatus.PendingPayment);
+    expect(mockReservationService.getReservations).toHaveBeenCalledTimes(1);
+    expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+      propertyId: 'prop-123', page: 1, status: ReservationStatus.PendingPayment
+    }));
+    comp.resetFilters();
+    expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({ status: undefined }));
+    comp.ngOnDestroy();
+  });
 
   it('keeps the create dialog open when unrelated modal state changes', () => {
     const comp = createComponent();

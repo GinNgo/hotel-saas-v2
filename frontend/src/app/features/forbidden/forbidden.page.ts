@@ -26,7 +26,7 @@ const MANAGEMENT_ROLES = new Set(['SuperAdmin', 'TenantStaff', 'TenantOwner', 'O
         <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
           <a
             [routerLink]="primaryRoute()"
-            class="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors shadow-2xs"
+            class="inline-flex items-center justify-center gap-1.5 min-h-11 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-medium text-sm transition-colors shadow-2xs"
           >
             <i class="pi pi-home text-xs" aria-hidden="true"></i>
             <span>{{ primaryLabel() }}</span>

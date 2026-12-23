@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" color="#FAD786" fill="currentColor">
+  <title>LuxeStay</title>
+  <path d="M33 9Q45 19 50 2Q55 19 67 9L62 21Q50 18 38 21Z"/>
+  <path d="M37 25H56V27Q47 27 47 33V45L39 40V31Q39 27 34 27H32V25ZM39 53L47 58V75Q62 78 75 67Q72 82 54 80Q42 78 30 82V80Q39 78 39 71Z"/>
+  <path d="M49 31Q65 29 65 37Q65 40 61 43Q65 32 49 34ZM37 34C14 48 58 54 54 66Q53 70 49 71V74C82 62 23 47 37 37ZM36 60C21 69 24 75 36 76V73Q24 71 36 62Z"/>
+  <defs>
+    <g id="branch">
+      <path fill="none" stroke="currentColor" stroke-width="2.5" d="M22 29Q2 71 47 92C58 98 63 85 54 89L46 95Q40 99 36 93"/>
+      <path d="M20 34Q19 23 32 18Q29 29 20 34ZM16 46Q7 40 12 28Q19 36 16 46ZM16 51Q16 41 27 37Q26 46 16 51ZM15 62Q4 58 3 45Q15 51 15 62ZM20 71Q14 63 22 53Q26 63 20 71ZM24 78Q11 79 5 66Q18 68 24 78ZM38 88Q25 94 17 82Q29 81 38 88Z"/>
+    </g>
+  </defs>
+  <use href="#branch"/>
+  <use href="#branch" transform="translate(100 0) scale(-1 1)"/>
+</svg>

@@ -130,6 +130,16 @@ describe('I18nService & TranslatePipe', () => {
   });
 
   describe('Locale state, persistence, and DOM sync', () => {
+    it('selects local copy reactively without altering either string', () => {
+      const service = TestBed.inject(I18nService);
+      service.setLocale('vi');
+      expect(service.pick('Nhận phòng', 'Check-in')).toBe('Nhận phòng');
+      service.toggleLocale();
+      expect(service.pick('Nhận phòng', 'Check-in')).toBe('Check-in');
+      service.setLocale('vi');
+      expect(service.pick('Trả phòng', 'Check-out')).toBe('Trả phòng');
+    });
+
     it('defaults to Vietnamese ("vi") and syncs document.documentElement.lang', () => {
       TestBed.configureTestingModule({});
       const service = TestBed.inject(I18nService);

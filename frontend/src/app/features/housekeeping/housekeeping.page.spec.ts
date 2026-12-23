@@ -111,6 +111,7 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
     };
 
     mockAlertService = {
+      confirmAction: vi.fn().mockResolvedValue(true),
       toastSuccess: vi.fn(),
       toastWarning: vi.fn(),
       toastError: vi.fn()
@@ -686,6 +687,90 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       return { comp, mockHkService };
     }
 
+    it('formats the arrival in Vietnam time and leaves an unknown handover time blank', () => {
+      const { comp } = createWithHousekeepingService([]);
+      expect(comp.formatNextCheckIn('2027-01-16T07:30:00Z')).toContain('14:30');
+      const nextDay = comp.formatNextCheckIn('2027-01-16T18:15:00Z');
+      expect(nextDay).toContain('01:15');
+      expect(nextDay).toMatch(/\b17[-/]01\b/);
+      expect(comp.formatNextCheckIn(null)).toBe('');
+      expect(comp.formatNextCheckIn('invalid')).toBe('');
+    });
+
+    it('distinguishes a failed queue from an empty result and clears filters in one request', () => {
+      const { comp, mockHkService } = createWithHousekeepingService([]);
+      comp.taskAssignedToMe.set(true);
+      comp.taskPriorityFilter.set(HousekeepingPriority.High);
+      expect(comp.extraFilterCount()).toBe(2);
+      mockHkService.getTasks.mockReturnValueOnce(throwError(() => new Error('offline')));
+      comp.onTaskStatusFilterChange(HousekeepingTaskStatus.Pending);
+      expect(comp.tasksError()).toBe(true);
+      expect(comp.hasTaskFilters()).toBe(true);
+      comp.resetTaskFilters();
+      expect(comp.extraFilterCount()).toBe(0);
+      expect(mockHkService.getTasks).toHaveBeenCalledTimes(2);
+      expect(mockHkService.getTasks).toHaveBeenLastCalledWith('prop-1', {
+        status: null, priority: null, assignedToMe: null
+      });
+      expect(comp.tasksError()).toBe(false);
+      expect(comp.hasTaskFilters()).toBe(false);
+      expect(comp.unassignedTasksCount()).toBe(1);
+      comp.tasks.set([{ ...sampleTask, status: HousekeepingTaskStatus.Completed }]);
+      expect(comp.unassignedTasksCount()).toBe(0);
+      expect(comp.completedTasksCount()).toBe(1);
+      comp.ngOnDestroy();
+    });
+
+    it('keeps task completion independent of room readiness and reloads missing status safely', async () => {
+      const { comp, mockHkService } = createWithHousekeepingService([]);
+      const unknown = { ...sampleTask, roomStatus: null };
+      mockHkService.getTasks.mockReturnValueOnce(of([unknown]));
+      comp.loadTasks();
+      expect(comp.getStatusLabel(comp.tasks()[0].roomStatus)).toBe('Chưa rõ trạng thái');
+      expect(comp.getTaskStatusLabel(HousekeepingTaskStatus.Completed)).toBe('Đã dọn xong');
+      expect(comp.getStatusLabel(RoomStatus.Clean)).toBe('Sẵn sàng');
+      for (const roomStatus of [null, RoomStatus.Occupied, RoomStatus.OutOfService]) {
+        const blocked = { ...sampleTask, roomStatus };
+        comp.startTask(blocked);
+        comp.completeTask(blocked);
+        comp.assignTask(blocked, 'staff');
+        comp.claimTask(blocked);
+      }
+      expect(mockHkService.startTask).not.toHaveBeenCalled();
+      expect(mockHkService.completeTask).not.toHaveBeenCalled();
+      expect(mockHkService.assignTask).not.toHaveBeenCalled();
+      expect(mockHkService.claimTask).not.toHaveBeenCalled();
+      comp.loadTasks();
+      expect(comp.canWorkOnTask(comp.tasks()[0])).toBe(true);
+      const reload = vi.spyOn(comp, 'loadRooms').mockImplementation(() => {});
+      mockHkService.completeTask.mockReturnValueOnce(of({ ...unknown, status: HousekeepingTaskStatus.Completed }));
+      await comp.completeTask(comp.tasks()[0]);
+      expect(mockAlertService.confirmAction).toHaveBeenCalledWith(expect.objectContaining({
+        text: expect.stringContaining('Phòng 102')
+      }));
+      expect(reload).toHaveBeenCalledTimes(1);
+      expect(comp.tasks()[0].roomStatus).toBeNull();
+      expect(comp.completedTasksCount()).toBe(1);
+      comp.ngOnDestroy();
+    });
+
+    it('keeps the note on cancellation and rejects a changed room while confirming a claimed task', async () => {
+      const { comp, mockHkService } = createWithHousekeepingService([]);
+      const claimed = { ...sampleTask, status: HousekeepingTaskStatus.Claimed };
+      comp.tasks.set([claimed]);
+      comp.setTaskQuickNote(claimed.id, 'Cô Lan');
+      mockAlertService.confirmAction.mockResolvedValueOnce(false);
+      await comp.completeTask(claimed);
+      expect(mockHkService.completeTask).not.toHaveBeenCalled();
+      expect(comp.getTaskQuickNote(claimed.id)).toBe('Cô Lan');
+      const pending = comp.completeTask(claimed);
+      comp.tasks.set([{ ...claimed, roomStatus: RoomStatus.Occupied }]);
+      await pending;
+      expect(mockHkService.completeTask).not.toHaveBeenCalled();
+      expect(mockAlertService.toastWarning).toHaveBeenCalledOnce();
+      comp.ngOnDestroy();
+    });
+
     it('detects direct receptionist mode when no Housekeeper accounts exist', () => {
       const { comp } = createWithHousekeepingService([
         { userId: 'u-rec', fullName: 'Lễ Tân Lan', staffRole: 'Receptionist' }
@@ -706,6 +791,7 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       comp.ngOnInit();
 
       comp.setTaskQuickNote(sampleTask.id, '  Cô Lan đang dọn  ');
+      expect(mockHkService.assignTask).not.toHaveBeenCalled();
       comp.startTask(sampleTask);
 
       expect(mockHkService.startTask).toHaveBeenCalledWith('task-101', 'prop-1', 'Cô Lan đang dọn');
@@ -716,6 +802,7 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       comp.completeTask(comp.tasks()[0]);
 
       expect(mockHkService.completeTask).toHaveBeenCalledWith('task-101', 'prop-1', 'Cô Lan đã dọn xong');
+      expect(mockAlertService.confirmAction).not.toHaveBeenCalled();
       expect(comp.getTaskQuickNote(sampleTask.id)).toBe('');
       expect(comp.tasks()[0].status).toBe(HousekeepingTaskStatus.Completed);
       comp.ngOnDestroy();

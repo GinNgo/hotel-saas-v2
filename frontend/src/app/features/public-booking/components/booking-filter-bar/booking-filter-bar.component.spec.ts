@@ -33,6 +33,57 @@ describe('Destination picker dismissal', () => {
     return fixture;
   }
 
+  it('updates labels and existing errors in place without changing the booking search', () => {
+    const fixture = setup();
+    const component = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    const searches: PublicBookingSearchFilter[] = [];
+    component.filterChange.subscribe(filter => searches.push(filter));
+    component.destinationKeyword.set('Đà Lạt');
+    component.guests.set(3);
+    component.checkInDate.set('2099-10-22');
+    component.checkOutDate.set('2099-10-20');
+    component.emitSearch();
+    const locale = component.i18n.locale();
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(root.querySelector('[role="combobox"]')?.getAttribute('aria-label')).toBe('Destination, landmark or property');
+      expect(root.textContent).toContain('3 guests');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Check-out must be after check-in.');
+      component.i18n.setLocale('vi');
+      fixture.detectChanges();
+      expect(root.textContent).toContain('3 khách');
+      expect(root.querySelector('[role="alert"]')?.textContent).toContain('Ngày trả phòng');
+      expect(component.destinationKeyword()).toBe('Đà Lạt');
+      expect(component.checkInDate()).toBe('2099-10-22');
+      expect(component.checkOutDate()).toBe('2099-10-20');
+      expect(searches).toEqual([]);
+    } finally {
+      component.i18n.setLocale(locale);
+    }
+  });
+
+  it('uses the province or landmark as destination without labeling its center as device GPS', () => {
+    const component = setup().componentInstance;
+    const searches: PublicBookingSearchFilter[] = [];
+    component.filterChange.subscribe(filter => searches.push(filter));
+    component.userCoords.set({ lat: 10, lng: 106 });
+    component.selectSuggestion({
+      id: '48', type: 'Province', name: 'Thành phố Đà Nẵng', slug: 'da-nang',
+      provinceCode: '48', provinceName: 'Thành phố Đà Nẵng', latitude: 16.05, longitude: 108.2,
+    });
+    expect(searches[0]).toMatchObject({
+      provinceCode: '48', landmarkSlug: null, userLatitude: null, userLongitude: null, sortBy: 'recommended',
+    });
+    component.selectQuickLandmark({
+      name: 'Chợ Bến Thành', slug: 'cho-ben-thanh', provinceCode: '79', latitude: 10.77, longitude: 106.69,
+    });
+    expect(searches[1]).toMatchObject({
+      provinceCode: '79', landmarkSlug: 'cho-ben-thanh', userLatitude: null, userLongitude: null,
+    });
+  });
+
   it('closes on outside pointer down without submitting a search', () => {
     const fixture = setup();
     const searches: unknown[] = [];
@@ -78,6 +129,47 @@ describe('Destination picker dismissal', () => {
     expect(fixture.componentInstance.userCoords()).toBeNull();
   });
 
+  it('ignores composition keystrokes and drops the highlighted suggestion on Escape', () => {
+    const fixture = setup();
+    const cmp = fixture.componentInstance;
+    const emitted: PublicBookingSearchFilter[] = [];
+    cmp.filterChange.subscribe(filter => emitted.push(filter));
+    cmp.onDestinationInput('Đà');
+    cmp.onDestinationKeydown(new window.KeyboardEvent('keydown', { key: 'ArrowDown' }));
+    cmp.onDestinationKeydown(new window.KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+    expect(cmp.destinationKeyword()).toBe('Đà');
+    expect(emitted).toHaveLength(0);
+    cmp.dismissDestination();
+    expect(cmp.activeSuggestion()).toBe(-1);
+  });
+
+  it('retains a manually typed destination when GPS finishes late', () => {
+    const fixture = setup();
+    const cmp = fixture.componentInstance;
+    const previous = Object.getOwnPropertyDescriptor(navigator, 'geolocation');
+    const callbacks: PositionCallback[] = [];
+    const emitted: PublicBookingSearchFilter[] = [];
+    cmp.filterChange.subscribe(filter => emitted.push(filter));
+    Object.defineProperty(navigator, 'geolocation', {
+      configurable: true,
+      value: { getCurrentPosition: (success: PositionCallback) => callbacks.push(success) },
+    });
+    try {
+      cmp.useCurrentLocation();
+      cmp.useCurrentLocation();
+      expect(callbacks).toHaveLength(1);
+      cmp.onDestinationInput('Đà Nẵng');
+      callbacks[0]({ coords: { latitude: 10.77, longitude: 106.69 } } as GeolocationPosition);
+      expect(cmp.destinationKeyword()).toBe('Đà Nẵng');
+      expect(cmp.isLocating()).toBe(false);
+      expect(cmp.userCoords()).toBeNull();
+      expect(emitted).toHaveLength(0);
+    } finally {
+      if (previous) Object.defineProperty(navigator, 'geolocation', previous);
+      else Reflect.deleteProperty(navigator, 'geolocation');
+    }
+  });
+
   it('rejects invalid stay dates before emitting a search', () => {
     const fixture = setup();
     const searches: unknown[] = [];
@@ -94,6 +186,19 @@ describe('Destination picker dismissal', () => {
     expect(alertEl?.className).toContain('var(--status-danger-bg)');
     expect(alertEl?.className).toContain('var(--status-danger-border)');
     expect(el.innerHTML).not.toContain('rose-');
+  });
+
+  it('does not reuse stale place filters for a recent keyword', () => {
+    const fixture = setup();
+    const cmp = fixture.componentInstance;
+    const emitted: PublicBookingSearchFilter[] = [];
+    cmp.filterChange.subscribe(filter => emitted.push(filter));
+    cmp.selectedProvinceCode.set('79');
+    cmp.selectedLandmarkSlug.set('cho-ben-thanh');
+    cmp.selectRecentSearch({ id: 'recent', keyword: 'Nha Trang', label: 'Nha Trang', timestamp: 1 });
+    expect(emitted[0]).toMatchObject({
+      destinationKeyword: 'Nha Trang', provinceCode: null, landmarkSlug: null, touristZoneSlug: null,
+    });
   });
 
   it('starts ArrowUp at the last suggestion', () => {
@@ -412,15 +517,23 @@ describe('Destination picker dismissal', () => {
     const hint = el.querySelector('[data-testid="filter-mobile-mode-window-hint"]');
     expect(hint).not.toBeNull();
     expect(hint?.className).toContain('md:hidden');
-    expect(hint?.textContent?.trim()).toBe('Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau');
+    expect(hint?.textContent?.trim()).toBe('Nhận từ 14:00 · Trả trước 12:00 · 1 đêm');
+    cmp.onCheckOutDateChange('2099-05-10');
+    cmp.onCheckInDateChange('2099-05-07');
+    fixture.detectChanges();
+    expect(hint?.textContent?.trim()).toBe('Nhận từ 14:00 · Trả trước 12:00 · 3 đêm');
 
     cmp.selectRentalType('Hourly');
     fixture.detectChanges();
-    expect(hint?.textContent?.trim()).toBe('Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ');
+    expect(hint?.textContent).toContain('14:00 → Trả 16:00 (2 giờ)');
+    cmp.checkInTime.set('23:00');
+    fixture.detectChanges();
+    expect(hint?.textContent).toContain('23:00 → Trả 01:00 (hôm sau) (2 giờ)');
 
     cmp.selectRentalType('Overnight');
     fixture.detectChanges();
-    expect(hint?.textContent?.trim()).toBe('Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau');
+    expect(hint?.textContent?.trim()).toBe('Nhận từ 21:00 · Trả trước 10:00 hôm sau');
+    expect(el.querySelector('app-booking-date-picker output')?.textContent).toContain('Trước 10:00');
 
     const submitBtn = Array.from(el.querySelectorAll('button')).find(b => b.textContent?.includes('Tìm phòng'));
     expect(submitBtn).not.toBeUndefined();

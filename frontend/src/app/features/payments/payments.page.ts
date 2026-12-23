@@ -310,6 +310,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
             <div class="flex items-center gap-2">
               <label for="summaryDateInput" class="text-xs text-slate-500 font-medium">Ngày (VN):</label>
               <p-datepicker
+                class="summary-date-picker"
                 inputId="summaryDateInput"
                 [(ngModel)]="summaryDateObj"
                 (ngModelChange)="onSummaryDateObjChange($event)"
@@ -318,7 +319,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 [maxDate]="todayDate"
                 [touchUI]="isMobile()"
                 appendTo="body"
-                [inputStyleClass]="'w-full text-xs pr-10'"
+                [inputStyleClass]="'w-full text-xs'"
               />
               <button
                 type="button"
@@ -485,7 +486,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 [maxDate]="todayDate"
                 [touchUI]="isMobile()"
                 appendTo="body"
-                [inputStyleClass]="'w-full text-xs pr-10'"
+                [inputStyleClass]="'w-full text-xs'"
               />
               <button
                 type="button"
@@ -1346,7 +1347,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 [touchUI]="isMobile()"
                 appendTo="body"
                 placeholder="Chọn ngày"
-                [inputStyleClass]="'w-full text-xs pr-10'"
+                [inputStyleClass]="'w-full text-xs'"
               />
             </div>
 
@@ -1362,7 +1363,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 [touchUI]="isMobile()"
                 appendTo="body"
                 placeholder="Chọn ngày"
-                [inputStyleClass]="'w-full text-xs pr-10'"
+                [inputStyleClass]="'w-full text-xs'"
               />
             </div>
 

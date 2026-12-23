@@ -42,6 +42,12 @@ export interface SuggestedRoomCardDto {
   /** Bookable units for the requested stay, omitted when availability is unknown. */
   availableRooms?: number | null;
   nightlyPrice?: number | null;
+  hourlyPackage?: {
+    rateDate: string;
+    firstHours: number;
+    firstHoursPrice: number;
+    additionalHourPrice: number;
+  } | null;
   /** Estimated stay total in VND, or the reference nightly price without stay dates. */
   estimatedPrice?: number | null;
   bedType?: string | null;

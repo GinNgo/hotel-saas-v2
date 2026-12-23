@@ -61,7 +61,7 @@ import { AlertService } from '../../core/services/alert.service';
         <button
           type="button"
           (click)="openCreateModal()"
-          class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-xs cursor-pointer"
+          class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl shadow-xs cursor-pointer"
         >
           <i class="pi pi-key" aria-hidden="true"></i>
           <span>Cấp quyền Hỗ trợ mới</span>
@@ -75,7 +75,7 @@ import { AlertService } from '../../core/services/alert.service';
         <app-stat-card title="Đã thu hồi / Hết hạn" [value]="inactiveCount()" variant="slate">
           <i icon class="pi pi-history text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Sự kiện Nhật ký Kiểm toán" [value]="auditLogs().length" variant="indigo">
+        <app-stat-card title="Số hoạt động đã ghi nhận" [value]="auditLogs().length" variant="indigo">
           <i icon class="pi pi-list-check text-lg" aria-hidden="true"></i>
         </app-stat-card>
       </div>
@@ -193,14 +193,14 @@ import { AlertService } from '../../core/services/alert.service';
       <!-- Support Audit Log Trail -->
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
         <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Nhật ký Kiểm toán Hỗ trợ (Support Audit Logs)</h2>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Nhật ký hoạt động hỗ trợ</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bản ghi bất biến mọi hành động cấp phép, truy cập chẩn đoán và thu hồi.</p>
         </div>
 
         @if (auditLogs().length === 0) {
           <p class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Chưa có sự kiện nào được ghi nhận.</p>
         } @else {
-          <div class="overflow-x-auto">
+          <div class="overflow-x-auto" role="region" aria-label="Lịch sử ủy quyền hỗ trợ" tabindex="0">
             <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
@@ -326,7 +326,7 @@ import { AlertService } from '../../core/services/alert.service';
               type="button"
               (click)="submitGrant()"
               [disabled]="isSaving()"
-              class="min-h-11 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
+              class="min-h-11 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {{ isSaving() ? 'Đang cấp quyền...' : 'Xác nhận cấp quyền' }}
             </button>
@@ -444,7 +444,7 @@ export class SupportGrantsPage implements OnInit {
         next: () => {
           this.isSaving.set(false);
           this.showCreateModal.set(false);
-          this.alertService.success('Đã cấp quyền hỗ trợ tạm thời và ghi nhật ký kiểm toán.');
+          this.alertService.success('Đã cấp quyền hỗ trợ tạm thời và ghi vào nhật ký hoạt động.');
           this.loadAll();
         },
         error: err => {

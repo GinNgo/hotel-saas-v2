@@ -511,6 +511,26 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
     }
 
     [Fact]
+    public async Task ProvinceFilter_DoesNotMatchNguyenHueStreetInHoChiMinhCityAsHue()
+    {
+        var tenant = new Tenant { Id = Guid.NewGuid(), Name = "Test", Slug = "test", Status = TenantStatus.Active };
+        Property Hotel(string code, string city, string address) => new()
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, Name = code, Code = code,
+            Slug = code, City = city, Address = address, Status = PropertyStatus.Active
+        };
+        var saigon = Hotel("saigon", "TP. Hồ Chí Minh", "22 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh");
+        var hue = Hotel("hue", "Thừa Thiên Huế", "5 Lê Lợi, TP. Huế, Thừa Thiên Huế");
+        var handler = new GetPublicPropertiesQueryHandler(
+            new GeoFakeDbContext(new[] { saigon, hue }, new[] { tenant }), LocationService);
+
+        var filtered = await handler.Handle(new GetPublicPropertiesQuery(ProvinceCode: "46"), CancellationToken.None);
+        Assert.Equal(hue.Id, Assert.Single(filtered).Id);
+        var hcm = await handler.Handle(new GetPublicPropertiesQuery(ProvinceCode: "79"), CancellationToken.None);
+        Assert.Equal(saigon.Id, Assert.Single(hcm).Id);
+    }
+
+    [Fact]
     public async Task GetPublicProperties_ProvinceFilter_MatchesLegacyAndMergedProvinces()
     {
         var tenant = new Tenant
@@ -575,6 +595,10 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
         var singleHoiAn = Assert.Single(daNangResults);
         Assert.Equal(hoiAnProp.Id, singleHoiAn.Id);
         Assert.Equal("48", singleHoiAn.ProvinceCode);
+
+        var fromPicker = await handler.Handle(new GetPublicPropertiesQuery(
+            ProvinceCode: "48", DestinationKeyword: "Thành phố Đà Nẵng"), CancellationToken.None);
+        Assert.Equal(hoiAnProp.Id, Assert.Single(fromPicker).Id);
 
         // Filtering by legacy Quảng Nam ("49") also matches canonical Đà Nẵng ("48")
         var legacy49Results = await handler.Handle(new GetPublicPropertiesQuery(ProvinceCode: "49"), CancellationToken.None);

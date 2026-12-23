@@ -84,6 +84,17 @@ describe('ForgotPasswordPage dual-channel (Email + Phone SMS OTP)', () => {
     });
   }
 
+  it('keeps both recovery channels but omits Google guidance for management', () => {
+    configureWithParams({ portal: 'admin', returnUrl: '/dashboard' });
+    const fixture = TestBed.createComponent(ForgotPasswordPage);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('#forgot-tab-email')).not.toBeNull();
+    expect(el.querySelector('#forgot-tab-phone')).not.toBeNull();
+    expect(el.querySelector('[data-testid="forgot-social-helper-note"]')).toBeNull();
+    expect(el.querySelector('a[href^="/auth/login"]')?.getAttribute('href')).toContain('portal=admin');
+  });
+
   it('supports WAI-ARIA tablist keyboard navigation and submits Email channel cleanly', () => {
     configureWithParams({ portal: 'guest', identifier: 'guest.test@luxestay.vn' });
     const fixture = TestBed.createComponent(ForgotPasswordPage);
@@ -94,6 +105,7 @@ describe('ForgotPasswordPage dual-channel (Email + Phone SMS OTP)', () => {
       fixture.detectChanges();
 
       const emailTab = el.querySelector<HTMLButtonElement>('#forgot-tab-email')!;
+      expect(el.querySelector('[data-testid="forgot-social-helper-note"]')?.textContent).toContain('Google');
       const phoneTab = el.querySelector<HTMLButtonElement>('#forgot-tab-phone')!;
       expect(emailTab.getAttribute('role')).toBe('tab');
       expect(phoneTab.getAttribute('role')).toBe('tab');

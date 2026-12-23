@@ -52,16 +52,16 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
     ContextSelectorDialogComponent
   ],
   template: `
-    <div class="max-w-7xl mx-auto space-y-6">
+    <div class="max-w-7xl mx-auto space-y-2 sm:space-y-5 max-[361px]:space-y-1">
       <!-- Page Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-1">
-        <div>
+      <div class="flex sm:flex-wrap items-center justify-between gap-2 pb-1">
+        <div class="min-w-0">
           <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quản lý Buồng phòng</h1>
+            <h1 class="text-xl max-[361px]:text-base sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">Buồng phòng</h1>
             @if (syncStatus() === 'connected') {
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Đồng bộ thời gian thực từ máy chủ">
+              <span class="inline-flex items-center gap-1.5 px-2.5 max-[361px]:px-1 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200" title="Đồng bộ thời gian thực từ máy chủ">
                 <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-                <span>Máy chủ: Đang kết nối</span>
+                <span>Đã kết nối</span>
                 @if (lastSyncTime()) {
                   <span class="font-normal text-[10px] text-emerald-600 tabular-nums">({{ formatLastSyncTime() }})</span>
                 }
@@ -78,52 +78,52 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               </span>
             }
           </div>
-          <p class="text-xs sm:text-sm text-slate-500 mt-1">
-            Theo dõi, phân luồng dọn dẹp và cập nhật trạng thái phòng vật lý theo State Machine chi nhánh.
-            <span class="inline-block font-medium text-slate-600 ml-1">
-              (KPI thống kê trên trang đang hiển thị)
-            </span>
-          </p>
+          @if (activeViewTab() === 'board') {
+            <p class="text-xs text-[var(--text-muted)] mt-1">Số phòng theo trạng thái trên trang đang hiển thị.</p>
+          }
         </div>
 
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-1.5 shrink-0">
           <button
             type="button"
             (click)="toggleAutoSync()"
-            class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-xl border text-xs font-medium transition-colors shadow-2xs cursor-pointer"
-            [ngClass]="autoSyncEnabled() ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'"
+            [attr.aria-pressed]="autoSyncEnabled()"
+            aria-label="Tự làm mới dữ liệu buồng phòng mỗi 10 giây"
+            class="inline-flex justify-center min-w-11 items-center gap-1.5 min-h-11 px-3 py-2 rounded-xl border text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+            [ngClass]="autoSyncEnabled() ? 'border-emerald-200 bg-emerald-50/70 text-emerald-700 hover:bg-emerald-100' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'"
             [title]="autoSyncEnabled() ? 'Tự động đồng bộ máy chủ đang BẬT (định kỳ 10 giây)' : 'Tự động đồng bộ đang TẮT'"
           >
-            <i class="pi" [ngClass]="autoSyncEnabled() ? 'pi-sync' : 'pi-pause'"></i>
-            <span class="hidden sm:inline">{{ autoSyncEnabled() ? 'Đồng bộ định kỳ (10s): Bật' : 'Đồng bộ định kỳ (10s): Tắt' }}</span>
+            <i class="pi" aria-hidden="true" [ngClass]="autoSyncEnabled() ? 'pi-clock' : 'pi-pause'"></i>
+            <span class="hidden sm:inline lg:hidden">Tự làm mới · {{ autoSyncEnabled() ? 'Bật' : 'Tắt' }}</span>
+            <span class="hidden lg:inline">Tự làm mới {{ autoSyncEnabled() ? 'bật' : 'tắt' }}</span>
           </button>
 
           <button
             type="button"
             (click)="refreshActiveView()"
-            class="inline-flex items-center gap-2 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+            class="inline-flex min-w-11 justify-center items-center gap-2 min-h-[44px] min-w-[44px] px-3 py-2 rounded-xl border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
             title="Làm mới dữ liệu buồng phòng"
             aria-label="Làm mới dữ liệu buồng phòng"
           >
             <i class="pi pi-refresh" [class.animate-spin]="loading() || tasksLoading()"></i>
-            <span class="hidden sm:inline">Làm mới dữ liệu</span>
+            <span class="hidden sm:inline">Làm mới</span>
           </button>
         </div>
       </div>
 
       <!-- View Switcher: Queue vs Room Board -->
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-semibold" role="tablist" aria-label="Chế độ xem Buồng phòng">
+      <div class="flex flex-wrap items-center justify-between gap-1 sm:gap-3">
+        <div class="inline-flex max-w-full rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-semibold" role="tablist" aria-label="Chế độ xem Buồng phòng">
           <button
             type="button"
             role="tab"
             [attr.aria-selected]="activeViewTab() === 'queue'"
             (click)="setViewTab('queue')"
-            class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg transition-colors cursor-pointer"
+            class="inline-flex items-center gap-2 min-h-[44px] px-2 sm:px-4 py-2 rounded-lg transition-colors cursor-pointer"
             [ngClass]="activeViewTab() === 'queue' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
           >
-            <i class="pi pi-list-check text-xs"></i>
-            <span>Hàng đợi Buồng phòng</span>
+            <i class="pi pi-list-check text-xs hidden sm:inline" aria-hidden="true"></i>
+            <span>Hàng đợi</span>
             @if (urgentTasksCount() > 0) {
               <span class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">
                 {{ urgentTasksCount() }}
@@ -135,70 +135,76 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
             role="tab"
             [attr.aria-selected]="activeViewTab() === 'board'"
             (click)="setViewTab('board')"
-            class="inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-lg transition-colors cursor-pointer"
+            class="inline-flex items-center gap-2 min-h-[44px] px-2 sm:px-4 py-2 rounded-lg transition-colors cursor-pointer"
             [ngClass]="activeViewTab() === 'board' ? 'bg-white text-emerald-700 shadow-xs' : 'text-slate-600 hover:text-slate-900'"
           >
-            <i class="pi pi-th-large text-xs"></i>
-            <span>Sơ đồ Phòng theo tầng</span>
+            <i class="pi pi-th-large text-xs hidden sm:inline" aria-hidden="true"></i>
+            <span>Theo tầng</span>
           </button>
         </div>
 
-        @if (activeViewTab() === 'queue' && canCreateTask()) {
+        @if (activeViewTab() === 'queue' && authService.activePropertyId() && canCreateTask()) {
           <button
             type="button"
             (click)="openCreateTaskModal()"
             aria-label="Tạo nhiệm vụ dọn phòng mới"
-            class="inline-flex items-center gap-2 min-h-[44px] min-w-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
+            class="inline-flex items-center gap-2 min-h-[44px] min-w-[44px] px-2 sm:px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors shadow-xs cursor-pointer"
           >
             <i class="pi pi-plus text-xs"></i>
-            <span>Tạo nhiệm vụ dọn phòng</span>
+            <span>Tạo việc</span>
           </button>
         }
       </div>
 
       <!-- TAB 1: HANG DOI BUONG PHONG (TASK QUEUE) -->
       @if (activeViewTab() === 'queue') {
-        <!-- Task Queue KPIs -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <div class="p-3.5 rounded-xl border border-slate-200 bg-white">
-            <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tổng nhiệm vụ</div>
-            <div class="text-xl font-bold text-slate-800 mt-1 tabular-nums">{{ tasks().length }}</div>
-          </div>
-          <div class="p-3.5 rounded-xl border border-rose-200 bg-rose-50/50">
-            <div class="text-[11px] font-semibold text-rose-700 uppercase tracking-wider">Khẩn (Sắp check-in)</div>
-            <div class="text-xl font-bold text-rose-800 mt-1 tabular-nums">{{ urgentTasksCount() }}</div>
-          </div>
-          <div class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50">
-            <div class="text-[11px] font-semibold text-amber-700 uppercase tracking-wider">Chờ / Đang dọn</div>
-            <div class="text-xl font-bold text-amber-800 mt-1 tabular-nums">{{ activeTasksCount() }}</div>
-          </div>
-          <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/50">
-            <div class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Hoàn tất</div>
-            <div class="text-xl font-bold text-emerald-800 mt-1 tabular-nums">{{ completedTasksCount() }}</div>
-          </div>
-        </div>
+        @if (authService.activePropertyId()) {
+          @if (!tasksError() && tasks().length) {
+            <section aria-label="Tiến độ dọn phòng" class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2 sm:p-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <strong class="text-sm sm:text-base text-[var(--text-primary)] tabular-nums">
+                  {{ completedTasksCount() }} / {{ tasks().length }} việc đã xong
+                </strong>
+                <span class="text-xs text-[var(--text-muted)]">{{ hasTaskFilters() ? 'Theo bộ lọc' : 'Tất cả nhiệm vụ' }}</span>
+              </div>
+              <progress class="block w-full h-1.5 my-1 sm:h-2 sm:my-2 accent-[var(--brand-primary)]" aria-label="Nhiệm vụ đã hoàn tất"
+                [value]="completedTasksCount()" [max]="tasks().length"></progress>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
+                <span>{{ activeTasksCount() }} còn lại</span>
+                <span>{{ unassignedTasksCount() }} chờ phân công</span>
+                @if (urgentTasksCount()) {
+                  <strong class="text-[var(--status-danger-fg)]">{{ urgentTasksCount() }} việc khẩn</strong>
+                }
+              </div>
+            </section>
+          }
 
-        <!-- Task Filters -->
-        <div class="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex flex-wrap items-center justify-between gap-3">
-          <div class="flex flex-wrap items-center gap-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="grid grid-cols-2 gap-2 w-full sm:w-auto sm:flex sm:flex-wrap sm:items-center">
             <select
               [ngModel]="taskStatusFilter()"
               (ngModelChange)="onTaskStatusFilterChange($event)"
               aria-label="Lọc theo trạng thái nhiệm vụ dọn phòng"
-              class="min-h-[44px] px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
+              class="min-h-[44px] min-w-0 px-2 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
             >
               <option value="ALL">Tất cả trạng thái</option>
               <option [value]="HousekeepingTaskStatus.Pending">Chờ nhận</option>
               <option [value]="HousekeepingTaskStatus.Claimed">Đã nhận việc</option>
               <option [value]="HousekeepingTaskStatus.InProgress">Đang dọn</option>
-              <option [value]="HousekeepingTaskStatus.Completed">Hoàn tất sạch</option>
+              <option [value]="HousekeepingTaskStatus.Completed">{{ getTaskStatusLabel(HousekeepingTaskStatus.Completed) }}</option>
             </select>
 
+            <button type="button" class="sm:hidden min-h-11 inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-700"
+              [attr.aria-expanded]="extraFiltersOpen()" (click)="extraFiltersOpen.set(!extraFiltersOpen())">
+              <i class="pi pi-filter" aria-hidden="true"></i>
+              Lọc thêm{{ extraFilterCount() ? ' (' + extraFilterCount() + ')' : '' }}
+            </button>
+            <div class="sm:contents" [class]="extraFiltersOpen() ? 'contents' : 'hidden'">
             <select
               [ngModel]="taskPriorityFilter()"
               (ngModelChange)="onTaskPriorityFilterChange($event)"
               aria-label="Lọc theo mức độ ưu tiên"
-              class="min-h-[44px] px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
+              class="min-h-[44px] min-w-0 px-2 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
             >
               <option value="ALL">Tất cả ưu tiên</option>
               <option [value]="HousekeepingPriority.Urgent">Khẩn cấp</option>
@@ -207,7 +213,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               <option [value]="HousekeepingPriority.Low">Thấp</option>
             </select>
 
-            <label class="inline-flex items-center gap-2 min-h-[44px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-xs font-medium text-slate-700 cursor-pointer">
+            <label class="min-h-11 inline-flex items-center gap-2 min-h-[44px] min-w-0 px-2 py-2 rounded-xl border border-slate-200 bg-slate-50/60 text-xs font-medium text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 [ngModel]="taskAssignedToMe()"
@@ -217,18 +223,14 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               />
               <span>Việc của tôi</span>
             </label>
+            </div>
+              @if (hasTaskFilters()) {
+                <button type="button" (click)="resetTaskFilters()" class="min-h-11 text-xs font-semibold text-[var(--brand-primary)]">Xóa bộ lọc</button>
+              }
           </div>
 
-          @if (!hasHousekeeperAccounts()) {
-            <div
-              data-testid="receptionist-direct-mode-pill"
-              class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-teal-50/80 border border-teal-200/90 text-teal-800 text-xs font-medium"
-            >
-              <i class="pi pi-info-circle text-teal-600 text-xs shrink-0" aria-hidden="true"></i>
-              <span>Chế độ Lễ tân điều phối trực tiếp — không cần tạo tài khoản cho người dọn phòng.</span>
-            </div>
-          }
         </div>
+        }
 
         <!-- Task Queue List -->
         @if (tasksLoading() && tasks().length === 0) {
@@ -244,83 +246,98 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               (actionClick)="openContextSelector()"
             />
           </div>
-        } @else if (tasks().length === 0) {
-          <div class="bg-white rounded-2xl border border-slate-200/80 p-10 shadow-2xs">
-            <app-empty-state
-              iconClass="pi pi-sparkles"
-              title="Hàng đợi buồng phòng đang trống"
-              description="Hiện chưa có nhiệm vụ dọn phòng nào khớp bộ lọc. Nhấn 'Tạo nhiệm vụ dọn phòng' hoặc chờ hệ thống tự tạo sau khi khách Check-out."
-            />
+        } @else if (tasksError()) {
+          <div role="alert">
+            <app-empty-state iconClass="pi pi-exclamation-circle" title="Không thể tải hàng đợi"
+              description="Kiểm tra kết nối rồi tải lại danh sách nhiệm vụ." actionLabel="Thử lại"
+              actionIcon="pi pi-refresh" (actionClick)="loadTasks()" />
           </div>
+        } @else if (!tasks().length) {
+          @if (hasTaskFilters()) {
+            <app-empty-state iconClass="pi pi-filter" title="Không có nhiệm vụ phù hợp"
+              description="Xóa bộ lọc để xem mọi nhiệm vụ trong chi nhánh." actionLabel="Xóa bộ lọc"
+              (actionClick)="resetTaskFilters()" />
+          } @else {
+            <app-empty-state iconClass="pi pi-sparkles" title="Hàng đợi buồng phòng đang trống"
+              description="Nhiệm vụ mới sẽ xuất hiện sau khi khách trả phòng."
+              [actionLabel]="canCreateTask() ? 'Tạo nhiệm vụ dọn phòng' : 'Kiểm tra việc mới'"
+              (actionClick)="canCreateTask() ? openCreateTaskModal() : loadTasks()" />
+          }
         } @else {
-          <div class="space-y-3">
+          <div class="space-y-2 sm:space-y-3">
+            <details class="text-sm text-[var(--text-secondary)]">
+              <summary class="cursor-pointer min-h-11 py-3 text-xs font-semibold">Hướng dẫn bàn giao phòng</summary>
+              @if (!hasHousekeeperAccounts()) {
+                <p data-testid="receptionist-direct-mode-pill">Lễ tân trao đổi trực tiếp với người dọn và có thể ghi tên khi bắt đầu hoặc hoàn tất công việc. Ghi chú không tạo phân công.</p>
+              }
+              <p>Nếu chưa thể bàn giao, hãy giữ nhiệm vụ mở và báo ngay cho lễ tân số phòng, lý do và thời gian dự kiến xử lý.</p>
+            </details>
             @for (task of tasks(); track task.id) {
               <div
-                class="bg-white rounded-2xl border p-4 shadow-2xs transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                class="bg-[var(--surface-card)] rounded-2xl border p-3 sm:p-4 [overflow-wrap:anywhere] shadow-2xs transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 [ngClass]="task.hasUpcomingCheckIn || task.effectivePriority === HousekeepingPriority.Urgent ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200/90'"
               >
                 <div class="space-y-2 flex-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-base font-bold text-slate-900">Phòng {{ task.roomNumber }}</span>
+                    <span class="text-base font-bold text-[var(--text-primary)]">Phòng {{ task.roomNumber }}</span>
                     <span class="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-slate-100 text-slate-700">
                       Tầng {{ task.floor }}
                     </span>
-                    <span class="text-xs text-slate-500">{{ task.roomTypeName }}</span>
+                    <span class="text-xs text-slate-700">{{ task.roomTypeName }}</span>
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border" [ngClass]="getTaskStatusBadgeClass(task.status)">
-                      {{ getTaskStatusLabel(task.status) }}
+                      Việc dọn · {{ getTaskStatusLabel(task.status) }}
                     </span>
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border" [ngClass]="getPriorityBadgeClass(task.effectivePriority)">
                       {{ getPriorityLabel(task.effectivePriority) }}
                     </span>
-                    @if (task.hasUpcomingCheckIn) {
-                      <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-600 text-white">
-                        <i class="pi pi-bolt text-[10px]"></i>
-                        <span>Khách sắp nhận phòng{{ task.nextCheckInAtUtc ? ' (' + formatNextCheckIn(task.nextCheckInAtUtc) + ')' : '' }}</span>
+                    @if (formatNextCheckIn(task.nextCheckInAtUtc); as arrivalTime) {
+                      <span class="inline-flex flex-wrap items-center gap-1 text-xs font-bold text-[var(--text-primary)]" data-testid="task-arrival">
+                        <i class="pi pi-clock" aria-hidden="true"></i>
+                        {{ task.status === HousekeepingTaskStatus.Completed ? 'Khách nhận phòng' : 'Bàn giao trước giờ khách đến' }} · {{ arrivalTime }}
+                      </span>
+                    } @else if ((task.hasUpcomingCheckIn || task.effectivePriority === HousekeepingPriority.Urgent) && task.status !== HousekeepingTaskStatus.Completed) {
+                      <span class="text-xs font-semibold text-[var(--text-primary)]" data-testid="task-arrival-unknown">
+                        {{ task.hasUpcomingCheckIn ? 'Khách sắp đến.' : 'Chưa có giờ khách đến.' }} Xác nhận giờ bàn giao với lễ tân.
                       </span>
                     }
                   </div>
 
                   <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600">
                     <span>
-                      Trạng thái phòng: <strong class="text-slate-800">{{ getStatusLabel(task.roomStatus) }}</strong>
+                      Tình trạng phòng · <strong class="text-[var(--text-primary)]">{{ getStatusLabel(task.roomStatus) }}</strong>
+                      @if (task.roomStatus == null) {
+                        <span class="block font-medium text-amber-900">Chờ xác minh trước khi giao phòng cho khách.</span>
+                        <button type="button" class="inline-flex min-h-11 items-center px-2 font-semibold text-[var(--brand-primary)] underline"
+                          [attr.aria-label]="'Tải lại trạng thái phòng ' + task.roomNumber"
+                          [disabled]="tasksLoading()" (click)="loadTasks()">Tải lại</button>
+                      }
                     </span>
                     <span>
-                      Phụ trách: <strong class="text-slate-800">{{ task.assignedToName || 'Chưa phân công' }}</strong>
+                      Phụ trách: <strong class="text-[var(--text-primary)]">{{ task.assignedToName || (task.assignedToUserId ? 'Đã phân công' : 'Chưa phân công') }}</strong>
                     </span>
                     @if (task.notes) {
-                      <span class="text-slate-500 italic">{{ task.notes }}</span>
+                      <span class="text-slate-700 italic">Ghi chú: {{ task.notes }}</span>
                     }
                   </div>
                 </div>
 
                 <!-- Task Controls (>= 44x44px touch targets) -->
-                @if (canUpdate() && task.status !== HousekeepingTaskStatus.Completed) {
-                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                @if (canUpdate() && canWorkOnTask(task)) {
+                  <div class="flex flex-wrap items-center gap-2 min-w-0 lg:max-w-[55%] lg:justify-end">
                     @if (hasHousekeeperAccounts()) {
                       <select
                         [ngModel]="task.assignedToUserId || ''"
                         (ngModelChange)="assignTask(task, $event)"
                         [disabled]="updatingTaskId() === task.id"
                         [attr.aria-label]="'Phân công nhân viên cho phòng ' + task.roomNumber"
-                        class="min-h-[44px] min-w-[44px] px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
+                        class="min-h-[44px] min-w-[44px] max-w-full flex-1 sm:flex-none sm:w-48 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium outline-none focus:border-emerald-500"
                       >
-                        <option value="">-- Phân công nhân viên --</option>
+                        <option value="">Phân công nhân viên</option>
                         @for (staff of housekeepingStaff(); track staff.userId) {
                           <option [value]="staff.userId">{{ staff.fullName }}</option>
                         }
                       </select>
                     }
-
-                    <input
-                      type="text"
-                      [ngModel]="getTaskQuickNote(task.id)"
-                      (ngModelChange)="setTaskQuickNote(task.id, $event)"
-                      [disabled]="updatingTaskId() === task.id"
-                      [attr.aria-label]="'Ghi chú nhanh người dọn phòng ' + task.roomNumber"
-                      data-testid="task-quick-note-input"
-                      placeholder="Người dọn / ghi chú nhanh (VD: Cô Lan)"
-                      class="min-h-[44px] w-full sm:w-56 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 placeholder-slate-400 outline-none focus:border-emerald-500"
-                    />
 
                     @if (hasHousekeeperAccounts() && task.status === HousekeepingTaskStatus.Pending) {
                       <button
@@ -328,10 +345,10 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                         (click)="claimTask(task)"
                         [disabled]="updatingTaskId() === task.id"
                         [attr.aria-label]="'Tự nhận việc phòng ' + task.roomNumber"
-                        class="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-700 text-xs font-semibold transition-colors cursor-pointer"
+                        class="inline-flex flex-1 sm:flex-none items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 sm:px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50 hover:bg-indigo-100 disabled:opacity-50 text-indigo-700 text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <i class="pi pi-hand-point-up text-xs"></i>
-                        <span>Tự nhận việc</span>
+                        <span>Nhận việc</span>
                       </button>
                     }
 
@@ -341,23 +358,44 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                         (click)="startTask(task)"
                         [disabled]="updatingTaskId() === task.id"
                         [attr.aria-label]="'Bắt đầu dọn phòng ' + task.roomNumber"
-                        class="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                        class="inline-flex flex-1 sm:flex-none items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 sm:px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
                       >
                         <i class="pi pi-play text-xs"></i>
                         <span>Bắt đầu dọn</span>
                       </button>
                     }
 
-                    <button
-                      type="button"
-                      (click)="completeTask(task)"
+                    <input
+                      type="text"
+                      [ngModel]="getTaskQuickNote(task.id)"
+                      (ngModelChange)="setTaskQuickNote(task.id, $event)"
                       [disabled]="updatingTaskId() === task.id"
-                      [attr.aria-label]="'Hoàn tất sạch phòng ' + task.roomNumber"
-                      class="inline-flex items-center justify-center gap-2 min-h-[44px] min-w-[44px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
-                    >
-                      <i class="pi pi-check-circle text-xs"></i>
-                      <span>Hoàn tất sạch</span>
-                    </button>
+                      [attr.aria-label]="'Ghi chú bàn giao phòng ' + task.roomNumber + ' (không phân công)'"
+                      data-testid="task-quick-note-input"
+                      placeholder="Ghi chú (không phân công)"
+                      class="min-h-[44px] w-full sm:w-56 min-w-0 px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-slate-700 placeholder:text-slate-600 placeholder:opacity-100 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600"
+                    />
+
+                    @if (task.status === HousekeepingTaskStatus.Pending || task.status === HousekeepingTaskStatus.Claimed) {
+                      <details class="basis-full text-xs text-[var(--text-secondary)] lg:text-right">
+                        <summary class="cursor-pointer py-4">Đã dọn nhưng quên bấm bắt đầu?</summary>
+                        <button type="button" class="min-h-11 px-2 font-semibold underline disabled:opacity-50"
+                          [disabled]="!!updatingTaskId()" (click)="completeTask(task)">
+                          Ghi nhận đã dọn phòng {{ task.roomNumber }}
+                        </button>
+                      </details>
+                    } @else if (task.status === HousekeepingTaskStatus.InProgress) {
+                      <button
+                        type="button"
+                        (click)="completeTask(task)"
+                        [disabled]="!!updatingTaskId()"
+                        [attr.aria-label]="'Hoàn tất dọn phòng ' + task.roomNumber"
+                        class="inline-flex flex-1 sm:flex-none items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-2 sm:px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <i class="pi pi-check-circle text-xs"></i>
+                        <span>Hoàn tất dọn</span>
+                      </button>
+                    }
                   </div>
                 }
               </div>
@@ -380,7 +418,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
           [class.ring-slate-400]="activeStatusFilter() === 'ALL'"
           [class.border-slate-300]="activeStatusFilter() === 'ALL'"
         >
-          <div class="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">Tổng phòng</div>
+          <div class="text-[11px] font-semibold text-slate-700 uppercase tracking-wider">Tổng phòng</div>
           <div class="text-xl font-bold text-slate-800 mt-1 tabular-nums">{{ pageRoomsCount() }}</div>
           <div class="text-[10px] text-slate-400 mt-0.5">Trên trang đang hiển thị</div>
         </button>
@@ -429,7 +467,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
           [class.ring-emerald-500]="activeStatusFilter() === RoomStatus.Clean"
         >
           <div class="flex items-center justify-between">
-            <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Sạch sẽ</span>
+            <span class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Sẵn sàng</span>
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
           </div>
           <div class="text-xl font-bold text-emerald-800 mt-1 tabular-nums">{{ cleanCount() }}</div>
@@ -650,10 +688,10 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                               <button
                                 type="button"
                                 (click)="changeRoomStatus(room, RoomStatus.Clean)"
-                                class="flex-1 min-h-11 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition-colors shadow-2xs text-center cursor-pointer"
-                                title="Dọn xong, phòng sạch sẽ"
+                                class="flex-1 min-h-11 px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] transition-colors shadow-2xs text-center cursor-pointer"
+                                title="Xác nhận phòng sẵn sàng"
                               >
-                                <i class="pi pi-check text-[10px] mr-1"></i> Dọn xong (Sạch)
+                                <i class="pi pi-check text-[10px] mr-1"></i> Xác nhận sẵn sàng
                               </button>
                               <button
                                 type="button"
@@ -826,7 +864,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                 type="button"
                 [disabled]="!newTaskRoomId() || isCreatingTask()"
                 (click)="submitCreateTask()"
-                class="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
+                class="min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
               >
                 Tạo nhiệm vụ
               </button>
@@ -863,11 +901,22 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   activeViewTab = signal<'queue' | 'board'>('queue');
   tasks = signal<HousekeepingTaskDto[]>([]);
   tasksLoading = signal<boolean>(false);
+  readonly tasksError = signal(false);
+  readonly hasTaskFilters = computed(() =>
+    this.taskStatusFilter() !== 'ALL' || this.taskPriorityFilter() !== 'ALL' || this.taskAssignedToMe()
+  );
+  readonly unassignedTasksCount = computed(() =>
+    this.tasks().filter(task => task.status === HousekeepingTaskStatus.Pending && !task.assignedToUserId).length
+  );
   updatingTaskId = signal<string | null>(null);
   housekeepingStaff = signal<HousekeepingStaffOptionDto[]>([]);
   taskStatusFilter = signal<string>('ALL');
   taskPriorityFilter = signal<string>('ALL');
   taskAssignedToMe = signal<boolean>(false);
+  readonly extraFiltersOpen = signal(false);
+  readonly extraFilterCount = computed(() =>
+    Number(this.taskPriorityFilter() !== 'ALL') + Number(this.taskAssignedToMe())
+  );
   isCreateTaskModalOpen = signal<boolean>(false);
   isCreatingTask = signal<boolean>(false);
   newTaskRoomId = signal<string>('');
@@ -1168,6 +1217,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
 
     this.tasksSub?.unsubscribe();
     this.tasksLoading.set(true);
+    this.tasksError.set(false);
     this.tasksSub = this.housekeepingService.getTasks(propId, {
       status: statusFilter !== 'ALL' ? (statusFilter as HousekeepingTaskStatus) : null,
       priority: priorityFilter !== 'ALL' ? (priorityFilter as HousekeepingPriority) : null,
@@ -1180,6 +1230,9 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.cdr?.markForCheck();
       },
       error: () => {
+        if (this.authService.activePropertyId() !== propId) return;
+        this.tasks.set([]);
+        this.tasksError.set(true);
         this.tasksLoading.set(false);
         this.cdr?.markForCheck();
       }
@@ -1204,6 +1257,13 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.cdr?.markForCheck();
       }
     });
+  }
+
+  resetTaskFilters(): void {
+    this.taskStatusFilter.set('ALL');
+    this.taskPriorityFilter.set('ALL');
+    this.taskAssignedToMe.set(false);
+    this.loadTasks();
   }
 
   onTaskStatusFilterChange(value: string): void {
@@ -1263,8 +1323,22 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     });
   }
 
+  canWorkOnTask(task: HousekeepingTaskDto): boolean {
+    return task.status !== HousekeepingTaskStatus.Completed &&
+      (task.roomStatus === RoomStatus.Dirty || task.roomStatus === RoomStatus.Cleaning || task.roomStatus === RoomStatus.Clean);
+  }
+
+  private applyTaskRoomStatus(task: HousekeepingTaskDto): void {
+    const status = task.roomStatus;
+    if (status == null) {
+      this.loadRooms();
+      return;
+    }
+    this.rooms.update(list => list.map(room => room.id === task.roomId ? { ...room, status } : room));
+  }
+
   assignTask(task: HousekeepingTaskDto, assignedToUserId: string): void {
-    if (!this.housekeepingService || !assignedToUserId || this.updatingTaskId()) return;
+    if (!this.housekeepingService || !assignedToUserId || this.updatingTaskId() || !this.canWorkOnTask(task)) return;
     const propId = this.authService.activePropertyId();
     if (!propId) return;
 
@@ -1286,7 +1360,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   }
 
   claimTask(task: HousekeepingTaskDto): void {
-    if (!this.housekeepingService || this.updatingTaskId()) return;
+    if (!this.housekeepingService || this.updatingTaskId() || !this.canWorkOnTask(task)) return;
     const propId = this.authService.activePropertyId();
     if (!propId) return;
 
@@ -1311,7 +1385,8 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   }
 
   startTask(task: HousekeepingTaskDto): void {
-    if (!this.housekeepingService || this.updatingTaskId()) return;
+    if (!this.housekeepingService || !this.canUpdate() || this.updatingTaskId() || !this.canWorkOnTask(task)) return;
+    if (task.status !== HousekeepingTaskStatus.Pending && task.status !== HousekeepingTaskStatus.Claimed) return;
     const propId = this.authService.activePropertyId();
     if (!propId) return;
 
@@ -1326,7 +1401,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.updatingTaskId.set(null);
         this.clearTaskQuickNote(task.id);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
-        this.rooms.update(list => list.map(r => r.id === updated.roomId ? { ...r, status: updated.roomStatus } : r));
+        this.applyTaskRoomStatus(updated);
         this.alertService.toastSuccess(`Bắt đầu dọn phòng ${updated.roomNumber}.`);
         this.cdr?.markForCheck();
       },
@@ -1338,10 +1413,29 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     });
   }
 
-  completeTask(task: HousekeepingTaskDto): void {
-    if (!this.housekeepingService || this.updatingTaskId()) return;
+  async completeTask(task: HousekeepingTaskDto): Promise<void> {
+    if (!this.housekeepingService || !this.canUpdate() || this.updatingTaskId() || !this.canWorkOnTask(task)) return;
     const propId = this.authService.activePropertyId();
     if (!propId) return;
+
+    if (task.status !== HousekeepingTaskStatus.InProgress) {
+      if (task.status !== HousekeepingTaskStatus.Pending && task.status !== HousekeepingTaskStatus.Claimed) return;
+      const confirmed = await this.alertService.confirmAction({
+        title: 'Xác nhận bàn giao phòng?',
+        text: `Phòng ${task.roomNumber} chưa ghi nhận bước bắt đầu dọn. Chỉ xác nhận nếu đã kiểm tra phòng sạch và sẵn sàng đón khách.`,
+        confirmButtonText: 'Đã kiểm tra, hoàn tất dọn',
+        cancelButtonText: 'Quay lại',
+        icon: 'warning'
+      });
+      if (!confirmed || this.isDestroyed || this.authService.activePropertyId() !== propId ||
+          !this.canUpdate() || this.updatingTaskId()) return;
+      const current = this.tasks().find(item => item.id === task.id);
+      if (!current || current.updatedAtUtc !== task.updatedAtUtc || current.status !== task.status ||
+          current.roomStatus !== task.roomStatus || current.assignedToUserId !== task.assignedToUserId) {
+        this.alertService.toastWarning('Nhiệm vụ đã thay đổi. Hãy kiểm tra lại trước khi bàn giao.');
+        return;
+      }
+    }
 
     const quickNote = this.getTaskQuickNote(task.id).trim();
     this.updatingTaskId.set(task.id);
@@ -1354,8 +1448,8 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.updatingTaskId.set(null);
         this.clearTaskQuickNote(task.id);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
-        this.rooms.update(list => list.map(r => r.id === updated.roomId ? { ...r, status: updated.roomStatus } : r));
-        this.alertService.toastSuccess(`Phòng ${updated.roomNumber} đã hoàn tất sạch sẽ!`);
+        this.applyTaskRoomStatus(updated);
+        this.alertService.toastSuccess(`Đã dọn xong phòng ${updated.roomNumber}.`);
         this.cdr?.markForCheck();
       },
       error: (err: HttpErrorResponse) => {
@@ -1407,7 +1501,9 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     if (!utcIso) return '';
     const d = new Date(utcIso);
     if (Number.isNaN(d.getTime())) return '';
-    return d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+    return d.toLocaleString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
+    });
   }
 
   startAutoSync(intervalMs = 10000): void {
@@ -1679,7 +1775,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
           // Cập nhật trạng thái trực tiếp trong danh sách signal
           this.rooms.update(list => list.map(r => r.id === room.id ? { ...r, status: targetStatus } : r));
           this.alertService.toastSuccess(
-            `Phòng ${room.roomNumber}: Chuyển sang "${ROOM_STATUS_LABELS[targetStatus] || targetStatus}"`
+            `Phòng ${room.roomNumber}: Chuyển sang "${this.getStatusLabel(targetStatus)}"`
           );
           this.cdr?.markForCheck();
         },
@@ -1705,7 +1801,9 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   }
 
   // Helpers
-  getStatusLabel(status: string): string {
+  getStatusLabel(status: string | null): string {
+    if (status == null) return 'Chưa rõ trạng thái';
+    if (status === RoomStatus.Clean) return 'Sẵn sàng';
     return ROOM_STATUS_LABELS[status as RoomStatus] || status;
   }
 

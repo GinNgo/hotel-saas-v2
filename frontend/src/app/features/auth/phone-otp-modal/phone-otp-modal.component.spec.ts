@@ -79,6 +79,36 @@ describe('PhoneOtpModalComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('switches the active booking verification dialog without losing input or resending an SMS', () => {
+    const fixture = TestBed.createComponent(PhoneOtpModalComponent);
+    const component = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    component.visible = true;
+    component.mode = 'verify-for-booking';
+    component.step.set('otp');
+    component.countdown.set(37);
+    component.otpCode = '12';
+    component.errorMessage.set('Mã OTP phải bao gồm 6 chữ số.');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Xác thực số điện thoại để giữ phòng');
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(el.textContent).toContain('Verify your phone to hold a room');
+      expect(el.querySelector('[role="alert"]')?.textContent).toContain('Enter the 6-digit verification code.');
+      expect(el.querySelector('button[aria-label="Close verification dialog"]')).not.toBeNull();
+      expect(el.textContent).toContain('Resend code in 37s');
+    } finally {
+      component.i18n.setLocale('vi');
+    }
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Mã OTP phải bao gồm 6 chữ số.');
+    expect(component.otpCode).toBe('12');
+    expect(component.step()).toBe('otp');
+    expect(mockSendPhoneOtp).not.toHaveBeenCalled();
+    expect(mockVerifyPhoneOtp).not.toHaveBeenCalled();
+  });
+
   it('renders dialog semantics, explicit label/input pairs, 44px targets, semantic tokens, and zero developer jargon (F3)', () => {
     const fixture = TestBed.createComponent(PhoneOtpModalComponent);
     fixture.componentInstance.visible = true;
@@ -89,9 +119,9 @@ describe('PhoneOtpModalComponent', () => {
     expect(dialog).not.toBeNull();
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(dialog?.getAttribute('aria-labelledby')).toBe('phone-otp-modal-title');
-    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe('Đăng nhập qua SMS OTP');
+    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe('Đăng nhập bằng mã SMS');
 
-    const closeBtn = el.querySelector('button[aria-label="Đóng hộp thoại xác thực OTP"]');
+    const closeBtn = el.querySelector('button[aria-label="Đóng hộp thoại xác thực số điện thoại"]');
     expect(closeBtn).not.toBeNull();
     expect(closeBtn?.className).toContain('min-h-11');
 
@@ -322,7 +352,7 @@ describe('PhoneOtpModalComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe(
-      'Xác thực SĐT đăng ký tài khoản'
+      'Xác thực số điện thoại để đăng ký'
     );
 
     const dialSelect = el.querySelector<HTMLSelectElement>('select#phone-otp-dial-code');
@@ -342,9 +372,9 @@ describe('PhoneOtpModalComponent', () => {
 
     // Primary CTA button uses high-contrast neutral disabled tokens and international copy without "0đ" for +82 (F15, F21)
     const sendBtn = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Gửi mã xác thực OTP')
+      b.textContent?.includes('Gửi mã qua SMS')
     )!;
-    expect(sendBtn.textContent).toContain('Gửi mã xác thực OTP (Miễn phí SMS)');
+    expect(sendBtn.textContent).toContain('Gửi mã qua SMS (Miễn phí SMS)');
     expect(sendBtn.textContent).not.toContain('0đ');
     expect(sendBtn.className).toContain('disabled:bg-[var(--surface-subtle)]');
     expect(sendBtn.className).toContain('disabled:text-[var(--text-muted)]');

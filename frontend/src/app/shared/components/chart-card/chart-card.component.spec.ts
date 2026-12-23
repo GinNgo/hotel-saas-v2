@@ -123,7 +123,8 @@ describe('ChartCardComponent', () => {
 
     const srTable = el.querySelector('[data-testid="chart-sr-table"]');
     expect(srTable).not.toBeNull();
-    expect(srTable?.classList.contains('sr-only')).toBe(true);
+    expect(srTable?.tagName).toBe('TABLE');
+    expect(srTable?.parentElement?.classList.contains('sr-only')).toBe(true);
     expect(srTable?.textContent).toContain('Tháng 1');
     expect(srTable?.textContent).toContain('₫');
     expect(srTable?.querySelector('td.tabular-nums')).not.toBeNull();

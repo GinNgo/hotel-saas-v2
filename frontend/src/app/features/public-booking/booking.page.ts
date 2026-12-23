@@ -1,3 +1,5 @@
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { SavePropertyComponent } from './save-property.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -7,12 +9,13 @@ import {
   OnInit,
   signal,
 } from '@angular/core';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import {
   formatVnIsoDate,
   isElapsedHourlySlot,
@@ -67,6 +70,17 @@ import {
   GalleryPhotoItem,
 } from '../../shared';
 
+const ENGLISH_PROPERTY_TYPES: Readonly<Record<string, string>> = {
+  'Khách sạn & Lưu trú': 'Accommodation',
+  'Khách sạn': 'Hotel',
+  'Resort nghỉ dưỡng': 'Resort',
+  'Biệt thự': 'Villa',
+  'Căn hộ dịch vụ': 'Serviced apartment',
+  'Khách sạn Boutique': 'Boutique hotel',
+  'Nhà khách (B&B)': 'Bed and breakfast',
+  'Nhà nghỉ': 'Motel',
+};
+
 interface TenantBrandFacet {
   tenantId: string;
   tenantBrandName: string;
@@ -100,6 +114,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
   selector: 'app-booking-page',
   standalone: true,
   imports: [
+    SavePropertyComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -114,249 +129,104 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
     VndCurrencyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styleUrl: './booking.page.css',
   template: `
-    <div class="min-h-screen overflow-x-clip bg-[var(--surface-canvas)] pb-24 font-sans text-[var(--text-primary)]">
-      <!-- 1. HERO BANNER & THANH TÌM KIẾM ĐA NĂNG -->
-      <section
-        class="bg-gradient-to-b from-[var(--surface-card)] via-[var(--surface-subtle)] to-[var(--surface-canvas)] dark:from-[var(--surface-card)] dark:via-[var(--surface-subtle)] dark:to-[var(--surface-canvas)] text-[var(--text-primary)] py-2 sm:py-10 px-4 sm:px-6 lg:px-8 relative z-20 border-b border-[var(--border-subtle)]"
-      >
-        <!-- Subtle ambient radial warm glow (clipped inside dedicated backdrop wrapper so typeahead dropdown extends freely below hero) -->
-        <div class="absolute inset-0 overflow-hidden pointer-events-none" aria-hidden="true">
-          <div class="absolute top-0 right-1/4 w-[500px] h-[350px] bg-amber-500/5 blur-[120px] rounded-full pointer-events-none"></div>
-          <div class="absolute bottom-0 left-10 w-[350px] h-[250px] bg-teal-500/5 blur-[100px] rounded-full pointer-events-none"></div>
+    <div class="min-h-screen overflow-x-clip bg-[var(--surface-canvas)] pb-8 sm:pb-16 font-sans text-[var(--text-primary)]">
+      <section class="relative z-20 bg-gradient-to-b from-[var(--surface-subtle)] to-[var(--surface-canvas)] dark:to-[var(--surface-canvas)]" [attr.aria-label]="i18n.pick('Tìm chỗ nghỉ', 'Find a stay')">
+        <div class="stay-hero relative isolate text-white" role="group" [attr.aria-label]="i18n.pick('Chỗ nghỉ gợi ý', 'Suggested stays')">
+          @if (activeHero(); as slide) {
+            @if (slide.image && !brokenHeroImages().has(slide.image)) {
+              <img
+                [src]="slide.image"
+                alt=""
+                width="1600"
+                height="500"
+                decoding="sync"
+                fetchpriority="high"
+                (error)="onHeroImageError(slide.image)"
+                class="absolute inset-0 w-full h-full object-cover -z-20"
+              />
+            }
+          }
+          <div class="stay-scrim absolute inset-0 -z-10" aria-hidden="true"></div>
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
+            @if (activeHero(); as slide) {
+              @let heroProp = slide.property;
+              <div class="flex flex-wrap justify-between items-center gap-2.5 text-xs font-semibold">
+                <div data-testid="hero-showcase-province" class="flex items-center gap-2 uppercase tracking-widest min-w-0">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>
+                  <span class="truncate">{{ getDisplayProvinceName(heroProp) }}</span>
+                </div>
+              </div>
+            } @else if (isLoading()) {
+              <p data-testid="hero-showcase-skeleton" role="status" aria-live="polite" class="text-xs font-medium">
+                {{ i18n.pick('Đang tải dữ liệu chỗ nghỉ...', 'Loading stays...') }}
+              </p>
+            } @else {
+              <p class="text-xs font-semibold tracking-widest uppercase">{{ i18n.pick('Hệ Thống Đặt Phòng Trực Tuyến', 'Online booking') }}</p>
+            }
+            <h1 class="stay-title font-display font-bold tracking-tight">{{ i18n.pick('Khám phá', 'Explore') }} <span class="block">{{ i18n.pick('Di Sản Việt Nam', 'Vietnamese heritage') }}</span></h1>
+            <div class="grid grid-cols-1 lg:grid-cols-12 items-end gap-2 relative">
+              @if (activeHero(); as slide) {
+                @let heroProp = slide.property;
+                <div class="lg:col-span-7 min-w-0" aria-live="polite" aria-atomic="true">
+                  <a
+                    [routerLink]="['/booking/properties', heroProp.slug]"
+                    [queryParams]="detailQueryParams()"
+                    class="stay-link min-h-11 inline-flex items-center gap-2 text-sm font-semibold max-w-full"
+                    [attr.aria-label]="i18n.pick('Xem phòng tại ', 'View rooms at ') + heroProp.name"
+                  >
+                    <span class="truncate underline underline-offset-4">{{ heroProp.name }}</span>
+                    <i class="pi pi-arrow-right shrink-0" aria-hidden="true"></i>
+                  </a>
+                  <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm tabular-nums">
+                    @if (heroProp.startingPriceForSelectedMode > 0) {
+                      <span>{{ i18n.pick('Từ', 'From') }} <strong>{{ heroProp.startingPriceForSelectedMode | vndCurrency }}</strong> / {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
+                    } @else {
+                      <span>{{ i18n.pick('Liên hệ báo giá', 'Contact for rates') }}</span>
+                    }
+                    @if (heroProp.reviewCount > 0 && heroProp.ratingAverage > 0) {
+                      <span><i class="pi pi-star-fill text-xs text-amber-300" aria-hidden="true"></i>
+                        {{ heroProp.ratingAverage | number:'1.1-1' }}/5 ({{ heroProp.reviewCount }} {{ i18n.pick('đánh giá', 'reviews') }})</span>
+                    }
+                  </div>
+                </div>
+                <div class="lg:col-span-5 stay-controls flex items-center justify-end gap-2">
+                  <span class="hidden lg:inline-flex px-3 py-1.5 text-xs font-semibold rounded-full bg-black/50 shadow-sm">
+                    {{ getCardTypeBadgeLabel(heroProp) }}
+                  </span>
+                  @if (heroSlides().length > 1) {
+                    <button type="button" [attr.aria-label]="i18n.pick('Chỗ nghỉ trước', 'Previous stay')" (click)="moveHero(-1)">
+                      <i class="pi pi-arrow-left" aria-hidden="true"></i>
+                    </button>
+                    <span class="hidden sm:inline tabular-nums text-sm font-semibold" aria-hidden="true">
+                      {{ heroPosition() + 1 }} / {{ heroSlides().length }}
+                    </span>
+                    <button type="button" [attr.aria-label]="i18n.pick('Chỗ nghỉ tiếp theo', 'Next stay')" (click)="moveHero(1)">
+                      <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                    </button>
+                  }
+                </div>
+              } @else {
+                <a routerLink="/booking/destinations" class="stay-link lg:col-span-7 inline-flex items-center gap-2 min-h-11 text-sm font-semibold justify-self-start">
+                  {{ i18n.pick('Khám phá điểm đến', 'Explore destinations') }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                </a>
+              }
+            </div>
+          </div>
         </div>
 
-        <div class="max-w-7xl mx-auto relative z-10">
-          <!-- 2-COLUMN HERO HEADER & VISUAL SHOWCASE -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-10 items-center mb-2 sm:mb-8">
-
-            <!-- LEFT COLUMN: EDITORIAL HEADLINE & DESTINATION PILLS -->
-            <div class="lg:col-span-7 min-w-0 space-y-2 sm:space-y-4">
-              <div>
-                <h1 class="font-display text-2xl sm:text-5xl lg:text-[52px] font-bold text-[var(--text-primary)] tracking-tight leading-[1.14] text-balance">
-                  Khám Phá Kỳ Nghỉ Tinh Hoa Giữa Lòng <span class="text-[var(--brand-primary)] font-display">Di Sản Việt Nam</span>
-                </h1>
-              </div>
-
-              <p class="hidden sm:block text-base text-[var(--text-secondary)] max-w-xl font-sans leading-relaxed text-pretty">
-                Khám phá khách sạn, homestay, villa và resort tại 34 tỉnh thành Việt Nam. Minh bạch phòng trống thực tế và hỗ trợ giữ phòng trực tuyến.
-              </p>
-
-              <!-- Quick Category Tags (desktop/tablet above search; placed compactly below search on mobile so Tìm phòng clears fold & FAB) -->
-              <div class="hidden sm:flex flex-wrap items-center gap-2 text-xs pt-0.5">
-                <span class="text-[var(--text-secondary)] text-xs font-semibold mr-1 shrink-0 whitespace-nowrap">Gợi ý điểm đến:</span>
-                <button
-                  type="button"
-                  (click)="selectCategoryQuickTag('Đà Lạt')"
-                  class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-                >
-                  <i class="pi pi-sun text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Đà Lạt</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  (click)="selectCategoryQuickTag('Phú Quốc')"
-                  class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-                >
-                  <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Phú Quốc</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  (click)="selectCategoryQuickTag('Đà Nẵng')"
-                  class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer flex items-center gap-1.5 shrink-0 whitespace-nowrap"
-                >
-                  <i class="pi pi-map-marker text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Đà Nẵng</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                </button>
-              </div>
-
-              <!-- Quick Trust Indicators Strip (desktop/tablet above search; duplicated compactly below search on mobile) -->
-              <div class="hidden sm:flex pt-3 flex-wrap items-center gap-4 sm:gap-6 text-xs text-[var(--text-secondary)] font-medium border-t border-[var(--border-subtle)]">
-                <span class="flex items-center gap-1.5">
-                  <i class="pi pi-clock text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                  <span>Giữ phòng tạm thời 15 phút</span>
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <i class="pi pi-check-circle text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                  <span>Kiểm tra phòng trống trực tiếp</span>
-                </span>
-                <span class="flex items-center gap-1.5">
-                  <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                  <span>Xem trước chính sách hủy rõ ràng</span>
-                </span>
-              </div>
-            </div>
-
-            <!-- RIGHT COLUMN: LIVE FEATURED PROPERTY SHOWCASE CARD (NO HARDCODED MOCK DATA) -->
-            <div class="lg:col-span-5 hidden lg:block">
-              <div class="relative group">
-                @if (featuredProperty(); as heroProp) {
-                  <div class="relative bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-3.5 shadow-sm hover:shadow-md transition-shadow overflow-hidden">
-                    <div class="relative h-[270px] rounded-2xl overflow-hidden bg-[var(--surface-subtle)]">
-                      @if (heroShowcaseImageUrl(heroProp); as heroImgUrl) {
-                        <img
-                          [src]="heroImgUrl"
-                          [alt]="heroProp.name"
-                          width="560"
-                          height="270"
-                          decoding="sync"
-                          fetchpriority="high"
-                          (error)="onHeroImageError()"
-                          class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
-                        />
-                        <div class="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/40 to-transparent"></div>
-                      } @else {
-                        <div class="w-full h-full flex flex-col items-center justify-center bg-[var(--surface-subtle)] text-[var(--text-secondary)] gap-2 pb-16">
-                          <span class="w-12 h-12 rounded-2xl bg-[var(--brand-primary-50)] border border-[var(--border-subtle)] text-[var(--brand-primary)] font-display text-base font-bold tracking-wider flex items-center justify-center">
-                            {{ getPropertyMonogram(heroProp.name) }}
-                          </span>
-                          <span class="text-xs font-medium text-[var(--text-secondary)]">
-                            Chưa có ảnh thực tế từ cơ sở
-                          </span>
-                        </div>
-                      }
-
-                      <div class="absolute top-3 left-3 right-3 flex items-start justify-between pointer-events-none gap-2">
-                        <div class="flex flex-col items-start gap-1.5 min-w-0">
-                          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold shadow-xs max-w-full truncate">
-                            <i class="pi pi-building text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                            <span class="truncate">{{ heroProp.tenantBrandName || 'Cơ sở lưu trú' }}</span>
-                          </span>
-                        </div>
-                        <span
-                          class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold shadow-xs shrink-0 tabular-nums"
-                          [class]="getPropertyTypeBadgeClass(heroProp.propertyType)"
-                        >
-                          <span>{{ getCardTypeBadgeLabel(heroProp) }}</span>
-                        </span>
-                      </div>
-
-                      <div
-                        class="absolute bottom-3 left-3 right-3 space-y-1"
-                        [class]="heroShowcaseImageUrl(heroProp) ? 'text-white' : 'text-[var(--text-primary)]'"
-                      >
-                        <div
-                          data-testid="hero-showcase-province"
-                          class="text-xs font-semibold tracking-wider flex items-center gap-1"
-                          [class]="heroShowcaseImageUrl(heroProp) ? 'text-white' : 'text-[var(--text-secondary)]'"
-                        >
-                          <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
-                          <span>{{ getDisplayProvinceName(heroProp) }}</span>
-                        </div>
-                        <p
-                          class="font-display text-lg font-bold tracking-tight leading-snug line-clamp-1 text-balance"
-                          [class]="heroShowcaseImageUrl(heroProp) ? 'text-white' : 'text-[var(--text-primary)]'"
-                        >
-                          {{ heroProp.name }}
-                        </p>
-                        <div class="flex items-center justify-between pt-1">
-                          <div
-                            class="text-xs font-semibold"
-                            [class]="heroShowcaseImageUrl(heroProp) ? 'text-white' : 'text-[var(--text-primary)]'"
-                          >
-                            @if (heroProp.startingPriceForSelectedMode > 0) {
-                              <span>Giá từ: </span>
-                              <span
-                                class="font-sans font-bold text-base tabular-nums whitespace-nowrap"
-                                [class]="heroShowcaseImageUrl(heroProp) ? 'text-white' : 'text-[var(--text-primary)]'"
-                              >
-                                {{ heroProp.startingPriceForSelectedMode | vndCurrency }}
-                              </span>
-                              <span class="text-xs font-semibold whitespace-nowrap">
-                                / {{ getPriceUnitShort(searchFilter().rentalType) }}
-                              </span>
-                            } @else {
-                              <span class="italic opacity-90">Liên hệ báo giá</span>
-                            }
-                          </div>
-                          <a
-                            [routerLink]="['/booking/properties', heroProp.slug]"
-                            [queryParams]="searchFilter()"
-                            class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-bold text-xs transition-colors cursor-pointer shadow-xs flex items-center gap-1"
-                          >
-                            <span>Xem phòng</span>
-                            <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div class="px-2 pt-3 pb-1 flex items-center justify-between gap-2.5 flex-wrap text-xs text-[var(--text-secondary)]">
-                      @if (heroProp.reviewCount > 0 && heroProp.ratingAverage > 0) {
-                        <div class="flex items-center gap-2">
-                          <div class="flex items-center text-amber-500 text-xs">
-                            @for (star of [1, 2, 3, 4, 5]; track star) {
-                              <i class="pi" [class.pi-star-fill]="star <= Math.round(heroProp.ratingAverage)" [class.pi-star]="star > Math.round(heroProp.ratingAverage)" aria-hidden="true"></i>
-                            }
-                          </div>
-                          <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ heroProp.ratingAverage | number:'1.1-1' }}/5</span>
-                          <span class="text-[var(--text-muted)] text-xs tabular-nums">({{ heroProp.reviewCount }} đánh giá)</span>
-                        </div>
-                      } @else {
-                        <span class="text-[var(--text-secondary)] text-xs font-medium">Giá &amp; phòng trống trực tiếp</span>
-                      }
-                      <span class="text-[var(--brand-primary)] text-xs font-bold flex items-center gap-1">
-                        <i class="pi pi-check-circle text-xs" aria-hidden="true"></i> Điểm nhấn nổi bật · Đặt giữ chỗ trực tiếp
-                      </span>
-                    </div>
-                  </div>
-                } @else if (isLoading()) {
-                  <div
-                    data-testid="hero-showcase-skeleton"
-                    role="status"
-                    aria-live="polite"
-                    class="relative bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-3xl p-3.5 shadow-sm hover:shadow-md transition-shadow overflow-hidden animate-pulse motion-reduce:animate-none space-y-3"
-                  >
-                    <div class="h-[270px] rounded-2xl bg-[var(--surface-subtle)] flex items-center justify-center">
-                      <span class="text-xs font-medium text-[var(--text-secondary)]">Đang tải dữ liệu chỗ nghỉ...</span>
-                    </div>
-                    <div class="px-2 pt-1 pb-1 flex items-center justify-between gap-3" aria-hidden="true">
-                      <div class="h-4 w-36 rounded bg-[var(--surface-subtle)]"></div>
-                      <div class="h-4 w-28 rounded bg-[var(--surface-subtle)]"></div>
-                    </div>
-                  </div>
-                } @else {
-                  <div class="relative bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-5 shadow-sm hover:shadow-md transition-shadow overflow-hidden space-y-4">
-                    <div class="h-[220px] rounded-2xl bg-[var(--surface-subtle)] p-6 flex flex-col justify-between text-[var(--text-primary)]">
-                      <span class="inline-flex w-fit items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-bold">
-                        <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
-                        <span>34 Tỉnh Thành Việt Nam</span>
-                      </span>
-                      <div class="space-y-1.5">
-                        <p class="font-display text-xl font-bold text-[var(--text-primary)] text-balance">Hệ Thống Đặt Phòng Trực Tuyến</p>
-                        <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                          Dữ liệu cơ sở lưu trú, giá phòng và lịch trống được cập nhật trực tiếp từ các cơ sở lưu trú đối tác.
-                        </p>
-                      </div>
-                    </div>
-                    <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                      <span>Hỗ trợ thuê theo giờ, qua đêm &amp; theo ngày</span>
-                      <a routerLink="/booking/explore" class="min-h-11 inline-flex items-center gap-1 font-bold text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)]">
-                        <span>Khám phá</span>
-                        <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                      </a>
-                    </div>
-                  </div>
-                }
-              </div>
-            </div>
-
-          </div>
-
-          <!-- Mobile Compact Search Launcher (collapsed below sm for above-the-fold clarity at 390x844) -->
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-16">
+          <!-- Keep a compact summary available after guests collapse the full form. -->
           @if (!mobileSearchExpanded()) {
             <div class="sm:hidden mb-1.5">
               <div
                 data-testid="home-mobile-rental-mode-strip"
                 class="grid grid-cols-3 gap-1.5 bg-[var(--surface-subtle)] p-1 rounded-xl border border-[var(--border-subtle)]"
                 role="group"
-                aria-label="Chọn hình thức lưu trú"
+                [attr.aria-label]="i18n.pick('Chọn hình thức lưu trú', 'Choose a stay type')"
               >
-                @for (mode of rentalModeQuickOptions; track mode.type) {
+                @for (mode of rentalModeQuickOptions(); track mode.type) {
                   <button
                     type="button"
                     (click)="selectMobileRentalType(mode.type)"
@@ -403,7 +273,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                   <circle cx="11" cy="11" r="8" />
                   <path d="m21 21-4.3-4.3" />
                 </svg>
-                <span>Tìm / Đổi lịch</span>
+                <span>{{ i18n.pick('Sửa tìm kiếm', 'Edit search') }}</span>
               </button>
             </div>
           }
@@ -418,7 +288,8 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
               (filterChange)="onFilterBarChange($event)"
             />
             @if (mobileSearchExpanded()) {
-              <div class="sm:hidden flex justify-end">
+              <div class="sm:hidden flex justify-between items-center gap-2" data-testid="mobile-trust-micro-chips">
+                <span class="text-xs text-[var(--text-secondary)]"><i class="pi pi-clock" aria-hidden="true"></i> {{ i18n.pick('Giữ phòng 15 phút', '15-minute hold') }}</span>
                 <button
                   type="button"
                   data-testid="home-mobile-search-collapse"
@@ -426,101 +297,63 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                   class="min-h-11 px-4 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <i class="pi pi-chevron-up text-xs" aria-hidden="true"></i>
-                  <span>Thu gọn</span>
+                  <span>{{ i18n.pick('Thu gọn', 'Collapse') }}</span>
                 </button>
               </div>
             }
           </div>
 
-          <!-- Mobile Quick Category Tags & Trust Strip (hidden while collapsed on < sm) -->
-          @if (mobileSearchExpanded()) {
-            <div data-testid="mobile-quick-destination-tags" class="flex sm:hidden flex-col gap-2 text-xs mt-3">
-              <span class="text-[var(--text-secondary)] text-xs font-semibold">Gợi ý điểm đến:</span>
-              <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center justify-between gap-3 mt-1 sm:mt-3" [attr.data-testid]="mobileSearchExpanded() ? 'mobile-quick-destination-tags' : null">
+            <div class="flex items-center gap-x-5 sm:gap-x-6 text-xs sm:text-sm overflow-x-auto min-w-0 whitespace-nowrap [scrollbar-width:none]">
+              <span class="hidden sm:inline font-semibold">{{ i18n.pick('Tìm nhanh', 'Quick search') }}</span>
+              @for (place of quickDestinations; track place) {
                 <button
                   type="button"
-                  (click)="selectCategoryQuickTag('Đà Lạt')"
-                  class="min-h-11 px-3.5 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+                  class="min-h-11 text-[var(--brand-primary)] hover:underline underline-offset-4 font-medium px-0.5"
+                  (click)="onPopularDestinationClick(place)"
                 >
-                  <i class="pi pi-sun text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Đà Lạt</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+                  {{ place }}
                 </button>
-                <button
-                  type="button"
-                  (click)="selectCategoryQuickTag('Phú Quốc')"
-                  class="min-h-11 px-3.5 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Phú Quốc</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                </button>
-                <button
-                  type="button"
-                  (click)="selectCategoryQuickTag('Đà Nẵng')"
-                  class="min-h-11 px-3.5 py-1.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] active:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all border border-[var(--border-subtle)] shadow-2xs cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <i class="pi pi-map-marker text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                  <span>Đà Nẵng</span>
-                  <i class="pi pi-arrow-right text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
-                </button>
-              </div>
+              }
             </div>
-
-            <div data-testid="mobile-trust-micro-chips" class="flex sm:hidden flex-wrap items-center gap-x-4 gap-y-1.5 mt-2.5 pt-2.5 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] font-medium">
-              <span class="flex items-center gap-1.5">
-                <i class="pi pi-clock text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                <span>Giữ phòng tạm thời 15 phút</span>
-              </span>
-              <span class="flex items-center gap-1.5">
-                <i class="pi pi-check-circle text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                <span>Kiểm tra phòng trống trực tiếp</span>
-              </span>
-              <span class="flex items-center gap-1.5">
-                <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                <span>Xem trước chính sách hủy rõ ràng</span>
-              </span>
-            </div>
-          }
+            <a class="hidden md:inline-flex gap-2 items-center shrink-0 text-sm hover:underline min-h-11 text-[var(--text-secondary)]"
+               routerLink="/booking/deals" [queryParams]="detailQueryParams()">
+              <i class="pi pi-tag text-sm" aria-hidden="true"></i> {{ i18n.pick('Xem ưu đãi', 'View offers') }}
+              <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+            </a>
+          </div>
         </div>
       </section>
 
       <!-- 2. NỘI DUNG CHÍNH (STREAMLINED & CUSTOMER FOCUS) -->
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3.5 sm:pt-10 space-y-12">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 sm:pt-5 space-y-6 md:space-y-12">
 
         <!-- SECTION 1: BỘ SƯU TẬP CƠ SỞ NGHỈ DƯỠNG NỔI BẬT (FOCUS CHÍNH CỦA KHÁCH HÀNG) -->
-        <section id="featuredAccommodationsSection" class="scroll-mt-20" aria-label="Khách sạn và khu nghỉ dưỡng nổi bật">
-          <div class="mb-3 sm:mb-6 border-b border-[var(--border-subtle)] pb-2.5 sm:pb-4 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 sm:gap-4">
+        <section id="featuredAccommodationsSection" class="scroll-mt-20" [attr.aria-label]="i18n.pick('Khách sạn và khu nghỉ dưỡng nổi bật', 'Featured hotels and resorts')">
+          <div class="mb-3 sm:mb-4 flex flex-wrap items-center justify-between gap-x-3">
             <div class="min-w-0">
               <h2 class="text-xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight font-display text-balance">
-                Khu Nghỉ Dưỡng &amp; Khách Sạn Nổi Bật
+                {{ i18n.pick('Chỗ nghỉ nổi bật', 'Featured stays') }}
               </h2>
-              <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl leading-relaxed text-pretty">
-                @if (properties().length > 0) {
-                  <span class="font-semibold text-[var(--text-primary)] tabular-nums">{{ activeModePropertiesCount() }} cơ sở lưu trú</span> đã kiểm định phòng trống trên 34 tỉnh thành — hỗ trợ thuê theo giờ, qua đêm và theo ngày.
-                } @else {
-                  Khám phá đa dạng loại hình lưu trú từ Khách sạn, Resort, Homestay đến Villa, Căn hộ dịch vụ và Nhà nghỉ với chính sách giữ phòng tức thì 15 phút.
-                }
-              </p>
             </div>
 
             @if (selectedPropertyType() !== 'ALL' || selectedTenantId() || searchFilter().propertyTypes.length > 0 || tenantBrandFacets().length > 0) {
-              <div class="flex items-center gap-3 shrink-0">
+              <div class="flex items-center flex-wrap gap-x-3">
                 @if (selectedPropertyType() !== 'ALL' || selectedTenantId() || searchFilter().propertyTypes.length > 0) {
                   <button
                     type="button"
                     (click)="resetSidebarFilters()"
                     class="min-h-11 px-2 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer whitespace-nowrap"
                   >
-                    Đặt lại bộ lọc
+                    {{ i18n.pick('Đặt lại bộ lọc', 'Reset filters') }}
                   </button>
                 }
                 @if (tenantBrandFacets().length > 0) {
                   <a
                     routerLink="/booking/brands"
-                    class="hidden sm:inline-flex min-h-11 text-xs font-semibold text-[var(--brand-primary)] hover:underline items-center gap-1 whitespace-nowrap"
+                    class="inline-flex min-h-11 text-xs font-semibold text-[var(--brand-primary)] hover:underline items-center gap-1 whitespace-nowrap"
                   >
-                    <span>Khám phá thương hiệu</span>
+                    <span class="hidden sm:inline">{{ i18n.pick('Khám phá thương hiệu', 'Explore brands') }}</span><span class="sm:hidden">{{ i18n.pick('Thương hiệu', 'Brands') }}</span>
                     <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                   </a>
                 }
@@ -529,29 +362,34 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
           </div>
 
           <!-- Compact Brand Chip Strip (Tất cả + <= 2 brands + +N link, or Tất cả + <= 3 brands = strictly <= 4 interactive pills) -->
-          @if (visibleBrandFacets().length > 0) {
+          @if (visibleBrandFacets().length > 0 && (
+                visibleBrandFacets().length > 1 || selectedTenantId() || searchFilter().tenantSlug ||
+                visibleBrandFacets()[0].branchCount !== activeModePropertiesCount() || remainingBrandCount() > 0
+              )) {
             <div class="relative mb-2.5 sm:mb-6 max-w-full">
               <div
                 data-testid="home-brand-chip-strip"
                 class="flex flex-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden pb-1 pr-10 sm:pr-0 sm:pb-0 sm:flex-wrap items-center gap-2 max-w-full min-w-0"
                 role="group"
-                aria-label="Lọc nhanh theo thương hiệu đối tác"
+                [attr.aria-label]="i18n.pick('Lọc nhanh theo thương hiệu đối tác', 'Filter by brand')"
               >
                 <button
                   type="button"
                   (click)="filterByTenantBrandInline(null)"
+                  [attr.aria-pressed]="!selectedTenantId() && !searchFilter().tenantSlug"
                   class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer tabular-nums shrink-0 whitespace-nowrap"
                   [class]="!selectedTenantId() && !searchFilter().tenantSlug
                     ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)] shadow-2xs'
                     : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'"
                 >
-                  Tất cả ({{ activeModePropertiesCount() }})
+                  {{ i18n.pick('Tất cả', 'All') }} ({{ activeModePropertiesCount() }})
                 </button>
 
                 @for (brand of visibleBrandFacets(); track brand.tenantId) {
                   <button
                     type="button"
                     (click)="filterByTenantBrandInline(brand)"
+                    [attr.aria-pressed]="isBrandFacetActive(brand)"
                     class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border transition-all cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap"
                     [class]="isBrandFacetActive(brand)
                       ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)] shadow-2xs'
@@ -573,7 +411,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                     data-testid="home-more-brands-pill"
                     class="min-h-11 px-3.5 py-2 rounded-full text-xs font-semibold border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--surface-card)] text-[var(--brand-primary)] hover:border-[var(--brand-primary)] transition-all cursor-pointer inline-flex items-center gap-1.5 shrink-0 whitespace-nowrap tabular-nums"
                   >
-                    <span>+{{ remainingBrandCount() }} thương hiệu</span>
+                    <span>+{{ remainingBrandCount() }} {{ i18n.pick('thương hiệu', remainingBrandCount() === 1 ? 'brand' : 'brands') }}</span>
                     <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                   </a>
                 }
@@ -588,10 +426,10 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 
           <!-- Grid các thẻ khách sạn nổi bật -->
           @if (isLoading()) {
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+              @for (item of compactHome() ? [1, 2] : [1, 2, 3, 4, 5, 6]; track item) {
                 <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-xs animate-pulse motion-reduce:animate-none">
-                  <div class="h-48 bg-[var(--surface-subtle)]"></div>
+                  <div class="h-48 max-md:max-h-40 md:h-52 bg-[var(--surface-subtle)]"></div>
                   <div class="p-5 space-y-3">
                     <div class="h-4 bg-[var(--surface-subtle)] rounded w-1/3"></div>
                     <div class="h-6 bg-[var(--surface-subtle)] rounded w-3/4"></div>
@@ -611,28 +449,28 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             >
               <app-empty-state
                 icon="pi-exclamation-triangle"
-                title="Không thể tải danh sách cơ sở lưu trú"
-                description="Hệ thống tạm thời gián đoạn hoặc thông tin tìm kiếm chưa hợp lệ. Vui lòng thử tải lại."
-                actionLabel="Thử lại"
+                [title]="i18n.pick('Không thể tải danh sách cơ sở lưu trú', 'Unable to load properties')"
+                [description]="i18n.pick('Hệ thống tạm thời gián đoạn hoặc thông tin tìm kiếm chưa hợp lệ. Vui lòng thử tải lại.', 'The service may be temporarily unavailable or the search details may be invalid. Please try again.')"
+                [actionLabel]="i18n.pick('Thử lại', 'Try again')"
                 actionIcon="pi pi-refresh"
                 (actionClick)="retryProperties()"
               />
             </div>
           } @else if (displayedProperties().length > 0) {
-            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              @for (property of displayedProperties(); track property.propertyId; let cardIndex = $index) {
+            <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
+              @for (property of previewProperties(); track property.propertyId; let cardIndex = $index) {
                 <article
-                  class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-2xs hover:shadow-md hover:border-[var(--border-strong)] transition-all duration-200 flex flex-col group"
+                  class="min-w-0 bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-2xs hover:shadow-md hover:border-[var(--border-strong)] transition-all duration-200 flex flex-col group"
                 >
                   <!-- Ảnh Thumbnail (<= 2 overlays: loại hình + sao + Xem ảnh) -->
-                  <div class="relative h-48 sm:h-52 w-full overflow-hidden bg-[var(--surface-subtle)]">
+                  <div class="relative h-48 max-md:max-h-40 md:h-52 w-full overflow-hidden bg-[var(--surface-subtle)]">
                     @if (getCardThumbnailUrl(property, cardIndex); as cardThumbUrl) {
                       <img
                         [src]="cardThumbUrl"
                         [alt]="property.name"
                         width="400"
                         height="208"
-                        class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+                        class="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500 ease-out"
                         [attr.loading]="$index < 6 ? 'eager' : 'lazy'"
                         [attr.decoding]="$index < 6 ? 'sync' : 'async'"
                         (error)="onPropertyImageError($event, property)"
@@ -650,13 +488,14 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                           {{ getPropertyMonogram(property.name) }}
                         </span>
                         <span class="text-xs font-medium text-[var(--text-secondary)]">
-                          Chưa có ảnh thực tế từ cơ sở
+                          {{ i18n.pick('Chưa có ảnh thực tế từ cơ sở', 'No property photos yet') }}
                         </span>
                       </div>
                     }
 
                     <!-- Top Badge (Property Type + Star Rating) -->
-                    <div class="absolute top-3 left-3 flex items-center">
+                    <app-save-property class="absolute top-2 right-2 z-10" [property]="property" [mode]="searchFilter().rentalType" />
+                    <div class="absolute top-3 left-3 max-w-[calc(100%-4.5rem)] flex items-center">
                       <span
                         class="px-2.5 py-1 rounded-full text-xs font-semibold shadow-2xs tabular-nums"
                         [class]="getPropertyTypeBadgeClass(property.propertyType)"
@@ -670,26 +509,21 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                       <button
                         type="button"
                         (click)="openPhotoGallery(property)"
+                        [attr.aria-label]="i18n.pick('Xem ảnh ', 'View photos of ') + property.name"
                         class="min-h-11 absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-slate-900/80 hover:bg-slate-900/90 backdrop-blur-xs text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
-                        title="Xem toàn bộ album ảnh"
+                        [title]="i18n.pick('Xem toàn bộ album ảnh', 'View all photos')"
                       >
                         <i class="pi pi-images text-xs" aria-hidden="true"></i>
-                        <span>Xem ảnh</span>
+                        <span>{{ i18n.pick('Xem ảnh', 'View photos') }}</span>
                       </button>
                     }
                   </div>
 
                   <!-- Nội dung Thẻ Khách Sạn -->
-                  <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between space-y-3 sm:space-y-4">
+                  <div class="p-3 sm:p-5 flex-1 flex flex-col justify-between space-y-2 sm:space-y-4">
                     <div class="space-y-1">
                       <div class="flex items-start justify-between gap-2">
                         <div class="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 min-w-0 text-xs font-semibold text-[var(--text-muted)]">
-                          @if (property.tenantBrandName) {
-                            <span class="uppercase tracking-wider leading-normal py-0.5 truncate max-w-full">{{ property.tenantBrandName }}</span>
-                            @if (property.provinceName || property.city || property.addressLine || property.address) {
-                              <span aria-hidden="true">·</span>
-                            }
-                          }
                           @if (property.provinceName || property.city || property.addressLine || property.address) {
                             <span data-testid="featured-card-province-badge" class="text-[var(--text-secondary)] truncate max-w-full">
                               {{ getDisplayProvinceName(property) }}
@@ -705,11 +539,11 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                         }
                       </div>
 
-                      <h3 class="font-display text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors line-clamp-1 text-balance">
+                      <h3 class="font-display text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors break-words">
                         <a
                           [routerLink]="['/booking/properties', property.slug]"
-                          [queryParams]="searchFilter()"
-                          class="inline-flex items-center min-h-11 leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
+                          [queryParams]="detailQueryParams()"
+                          class="flex items-center min-h-11 leading-snug focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-md"
                         >
                           {{ property.name }}
                         </a>
@@ -722,11 +556,11 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                     </div>
 
                     <!-- Chân thẻ: Giá & Nút Đặt Phòng -->
-                    <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                    <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <span class="text-xs text-[var(--text-muted)] block uppercase font-medium">Giá chỉ từ</span>
                         @if (property.startingPriceForSelectedMode > 0) {
-                          <div class="flex items-baseline gap-1">
+                          <span class="text-xs text-[var(--text-secondary)] block font-medium">{{ i18n.pick('Giá từ', 'From') }}</span>
+                          <div class="flex flex-wrap items-baseline gap-1">
                             <span class="font-sans text-lg font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                               {{ property.startingPriceForSelectedMode | vndCurrency }}
                             </span>
@@ -735,16 +569,16 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                             </span>
                           </div>
                         } @else {
-                          <span class="text-xs text-[var(--text-muted)] italic">Liên hệ xem phòng</span>
+                          <span class="text-xs text-[var(--text-muted)] italic">{{ i18n.pick('Liên hệ xem phòng', 'Contact for availability') }}</span>
                         }
                       </div>
 
                       <a
                         [routerLink]="['/booking/properties', property.slug]"
-                        [queryParams]="searchFilter()"
+                        [queryParams]="detailQueryParams()"
                         class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors cursor-pointer shadow-2xs shrink-0 flex items-center gap-1"
                       >
-                        <span>Xem phòng</span>
+                        <span>{{ i18n.pick('Xem phòng', 'View rooms') }}<span class="sr-only"> {{ i18n.pick('tại', 'at') }} {{ property.name }}</span></span>
                         <i class="pi pi-chevron-right text-xs" aria-hidden="true"></i>
                       </a>
                     </div>
@@ -754,13 +588,12 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             </div>
 
             <!-- Thanh điều hướng sang Explore -->
-            <div class="mt-8 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] px-5 py-4 shadow-2xs">
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-2">
               <p class="text-xs text-[var(--text-secondary)] font-medium tabular-nums">
-                Đang hiển thị
-                <span class="font-bold text-[var(--text-primary)]">{{ displayedProperties().length }}</span>
+                <span class="font-bold text-[var(--text-primary)]">{{ previewProperties().length }}</span>
                 /
                 <span class="font-bold text-[var(--text-primary)]">{{ filteredProperties().length }}</span>
-                cơ sở lưu trú phù hợp
+                {{ i18n.pick('chỗ nghỉ', 'stays') }}
               </p>
 
               <div class="flex flex-wrap items-center gap-3">
@@ -769,7 +602,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                   [queryParams]="detailQueryParams()"
                   class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--brand-primary)] bg-[var(--surface-card)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary-50)] text-xs font-bold transition-all cursor-pointer"
                 >
-                  <span>Xem tất cả trên bộ lọc &amp; bản đồ</span>
+                  <span>{{ i18n.pick('Xem tất cả trên bộ lọc & bản đồ', 'View all with filters and map') }}</span>
                   <i class="pi pi-map text-xs" aria-hidden="true"></i>
                 </a>
               </div>
@@ -778,9 +611,9 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-2xs">
               <app-empty-state
                 icon="pi-search"
-                title="Chưa tìm thấy cơ sở lưu trú phù hợp"
-                description="Chưa có cơ sở nào khớp với tiêu chí lọc hiện tại. Hãy thử thay đổi điểm đến hoặc đặt lại bộ lọc."
-                actionLabel="Đặt lại bộ lọc tìm kiếm"
+                [title]="i18n.pick('Chưa tìm thấy chỗ nghỉ', 'No stays found')"
+                [description]="i18n.pick('Chưa có cơ sở nào khớp với tiêu chí lọc hiện tại. Hãy thử thay đổi điểm đến hoặc đặt lại bộ lọc.', 'No stays match your filters. Change the destination or reset your filters.')"
+                [actionLabel]="i18n.pick('Đặt lại bộ lọc tìm kiếm', 'Reset search filters')"
                 actionIcon="pi pi-refresh"
                 (actionClick)="resetSidebarFilters()"
               />
@@ -788,18 +621,31 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
           }
         </section>
 
-        <!-- SECTION 2: ĐIỂM ĐẾN & KHU DU LỊCH NỔI BẬT (34 TỈNH THÀNH) -->
-        <app-popular-destinations (selectDestination)="onPopularDestinationClick($event)" />
-
-        <!-- SECTION 3: BENTO GRID KHÁM PHÁ THEO PHONG CÁCH NGHỈ DƯỠNG -->
-        <app-curated-bento-grid (selectCategory)="onSelectCuratedCategory($event)" />
-
-        <!-- SECTION 4: ƯU ĐÃI FLASH DEALS & VOUCHER MÙA NGHỈ DƯỠNG -->
         <app-flash-deals-banner (applyCode)="onApplyPromoCode($event)" />
 
-        <!-- SECTION 5: TRỤ CỘT CAM KẾT DỊCH VỤ & AN TÂM LƯU TRÚ -->
-        <app-trust-pillars />
-
+        <div class="home-discovery">
+          <details [open]="!compactHome()">
+            <summary>
+              <span>{{ i18n.pick('Tìm theo tỉnh, thành phố', 'Search by province or city') }}</span>
+              <i class="pi pi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <app-popular-destinations (selectDestination)="onPopularDestinationClick($event)" />
+          </details>
+          <details [open]="!compactHome()">
+            <summary>
+              <span>{{ i18n.pick('Khám phá theo loại chỗ nghỉ', 'Explore by property type') }}</span>
+              <i class="pi pi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <app-curated-bento-grid (selectCategory)="onSelectCuratedCategory($event)" />
+          </details>
+          <details [open]="!compactHome()">
+            <summary>
+              <span>{{ i18n.pick('Giữ phòng 15 phút, giá và chính sách hủy', '15-minute holds, rates and cancellation policies') }}</span>
+              <i class="pi pi-chevron-down" aria-hidden="true"></i>
+            </summary>
+            <app-trust-pillars />
+          </details>
+        </div>
       </div>
 
       <!-- MODAL BỘ SƯU TẬP ẢNH CƠ SỞ -->
@@ -823,14 +669,21 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
   `,
 })
 export class BookingPageComponent implements OnInit {
-  protected readonly Math = Math;
+  readonly i18n = inject(I18nService);
   readonly stayTypes: readonly PropertyType[] = ALL_PROPERTY_TYPES;
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
 
   // --- SIGNALS TRẠNG THÁI TRANG ---
-  readonly mobileSearchExpanded = signal<boolean>(false);
+  readonly compactHome = toSignal(
+    inject(BreakpointObserver).observe('(max-width: 767.98px)').pipe(map(state => state.matches)),
+    { initialValue: false },
+  );
+  readonly previewProperties = computed(() =>
+    this.compactHome() ? this.displayedProperties().slice(0, 2) : this.displayedProperties()
+  );
+  readonly mobileSearchExpanded = signal(true);
   readonly isLoading = signal<boolean>(false);
   readonly properties = signal<PublicPropertyDto[]>([]);
   readonly liveBrands = signal<TenantBrandFacet[]>([]);
@@ -881,15 +734,14 @@ export class BookingPageComponent implements OnInit {
     pageSize: 10,
   });
 
-  readonly rentalModeQuickOptions: ReadonlyArray<{ type: RentalType; label: string }> = [
-    { type: 'Daily', label: 'Theo ngày' },
-    { type: 'Hourly', label: 'Theo giờ' },
-    { type: 'Overnight', label: 'Qua đêm' },
-  ];
+  readonly rentalModeQuickOptions = computed<ReadonlyArray<{ type: RentalType; label: string }>>(() => [
+    { type: 'Daily', label: this.i18n.pick('Theo ngày', 'Daily') },
+    { type: 'Hourly', label: this.i18n.pick('Theo giờ', 'Hourly') },
+    { type: 'Overnight', label: this.i18n.pick('Qua đêm', 'Overnight') },
+  ]);
 
   // --- COMPUTED SIGNALS ---
   readonly brokenCardImageKeys = signal<ReadonlySet<string>>(new Set());
-  readonly heroImageBroken = signal<boolean>(false);
 
   readonly getPropertyMonogram = getPropertyMonogram;
 
@@ -899,11 +751,11 @@ export class BookingPageComponent implements OnInit {
       'provinceName' | 'city' | 'wardName' | 'districtName' | 'address' | 'addressLine' | 'touristZoneName'
     >
   ): string {
-    return formatPropertyLocationBadge(prop) || 'Việt Nam';
+    return formatPropertyLocationBadge(prop) || this.i18n.pick('Việt Nam', 'Vietnam');
   }
 
   readonly featuredProperty = computed<PublicPropertyDto | null>(() => {
-    const props = this.properties();
+    const props = this.filteredProperties();
     if (!props.length) return null;
     return (
       props.find((p) => Boolean(this.resolveCandidateCardMedia(p).imageUrl)) ??
@@ -977,7 +829,7 @@ export class BookingPageComponent implements OnInit {
   }
 
   getCardTypeBadgeLabel(prop: PublicPropertyDto): string {
-    const typeLabel = formatCanonicalPropertyTypeLabel(prop.propertyTypeName || prop.propertyType);
+    const typeLabel = this.getPropertyTypeLabel(prop.propertyTypeName || prop.propertyType);
     return prop.starRating && prop.starRating > 0
       ? `${typeLabel} · ${prop.starRating}★`
       : typeLabel;
@@ -992,9 +844,6 @@ export class BookingPageComponent implements OnInit {
   }
 
   private computeHeroShowcaseImage(prop: PublicPropertyDto, firstCardImage: string): string {
-    if (this.heroImageBroken()) {
-      return '';
-    }
     const locationContext = this.buildLocationContext(prop);
     const detPrimary = this.resolveCandidateCardMedia(prop).imageUrl;
     const isLiveCatalogProp = isLiveSeededCatalogPropertySlug(prop.slug);
@@ -1051,8 +900,46 @@ export class BookingPageComponent implements OnInit {
     return '';
   }
 
-  onHeroImageError(): void {
-    this.heroImageBroken.set(true);
+  readonly quickDestinations = ['Đà Nẵng', 'Đà Lạt', 'Hà Nội', 'Nha Trang', 'Phú Quốc', 'TP. Hồ Chí Minh'];
+  readonly brokenHeroImages = signal<ReadonlySet<string>>(new Set());
+  private readonly heroIndex = signal(0);
+
+  // Keep the grid stable when browsing the hero. Never present another property's
+  // thumbnail as a gallery photo or duplicate the current grid's images.
+  readonly heroSlides = computed(() => {
+    const slides: { property: PublicPropertyDto; image: string }[] = [];
+    const first = this.featuredProperty();
+    if (!first || this.isLoading()) return slides;
+
+    const seen = new Set(this.displayedCardThumbnails());
+    const append = (property: PublicPropertyDto, image: string) => {
+      slides.push({ property, image });
+      seen.add(image);
+    };
+    const firstImage = this.heroShowcaseImageUrl(first);
+    append(first, seen.has(firstImage) ? '' : firstImage);
+    for (const property of this.filteredProperties()) {
+      if (property === first) continue;
+      const thumbnail = this.resolveCandidateCardMedia(property).imageUrl;
+      const image = thumbnail && !seen.has(thumbnail)
+        ? thumbnail
+        : this.computeHeroShowcaseImage(property, thumbnail);
+      if (image && !seen.has(image)) append(property, image);
+      if (slides.length === 3) break;
+    }
+    return slides;
+  });
+
+  readonly heroPosition = computed(() => this.heroIndex() % (this.heroSlides().length || 1));
+  readonly activeHero = computed(() => this.heroSlides()[this.heroPosition()]);
+
+  moveHero(direction: 1 | -1): void {
+    const count = this.heroSlides().length;
+    if (count > 1) this.heroIndex.set((this.heroPosition() + direction + count) % count);
+  }
+
+  onHeroImageError(image: string): void {
+    this.brokenHeroImages.update(images => new Set([...images, image]));
   }
 
   onPropertyImageError(_event: Event, prop: PublicPropertyDto): void {
@@ -1107,24 +994,24 @@ export class BookingPageComponent implements OnInit {
   readonly mobileRentalModeWindowHint = computed<string>(() => {
     const mode = this.searchFilter().rentalType;
     if (mode === 'Hourly') {
-      return 'Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ';
+      return this.i18n.pick('Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ', 'Choose a check-in time for a short stay by the hour');
     }
     if (mode === 'Overnight') {
-      return 'Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau';
+      return this.i18n.pick('Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau', 'Check in from 21:00 · Check out before 10:00 the next morning');
     }
-    return 'Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau';
+    return this.i18n.pick('Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau', 'Check in from 14:00 · Check out before noon the next day');
   });
 
   readonly mobileSearchDestinationSummary = computed<string>(() => {
     const keyword = this.searchFilter().destinationKeyword.trim();
-    return keyword || 'Tất cả điểm đến';
+    return keyword || this.i18n.pick('Tất cả điểm đến', 'All destinations');
   });
 
   readonly mobileSearchStaySummary = computed<string>(() => {
     const f = this.searchFilter();
-    const guests = `${f.guests} khách`;
+    const guests = `${f.guests} ${this.i18n.pick('khách', f.guests === 1 ? 'guest' : 'guests')}`;
     if (f.rentalType === 'Hourly') {
-      return `${f.durationHours} giờ (${f.checkInTime}) · ${guests}`;
+      return `${f.durationHours} ${this.i18n.pick('giờ', 'hr')} (${f.checkInTime}) · ${guests}`;
     }
     if (f.rentalType === 'Overnight') {
       return `${this.formatShortDayMonth(f.checkInDate)} · ${guests}`;
@@ -1135,14 +1022,14 @@ export class BookingPageComponent implements OnInit {
       Number.isFinite(startMs) && Number.isFinite(endMs)
         ? Math.max(1, Math.round((endMs - startMs) / 86400000))
         : 1;
-    return `${this.formatShortDayMonth(f.checkInDate)} - ${this.formatShortDayMonth(f.checkOutDate)} · ${nights} đêm · ${guests}`;
+    return `${this.formatShortDayMonth(f.checkInDate)} - ${this.formatShortDayMonth(f.checkOutDate)} · ${nights} ${this.i18n.pick('đêm', nights === 1 ? 'night' : 'nights')} · ${guests}`;
   });
 
   readonly currentRentalModeLabel = computed<string>(() => {
     const mode = this.searchFilter().rentalType;
-    if (mode === 'Hourly') return `Theo giờ (${this.searchFilter().durationHours} giờ)`;
-    if (mode === 'Overnight') return 'Qua đêm';
-    return 'Theo ngày/đêm';
+    if (mode === 'Hourly') return `${this.i18n.pick('Theo giờ', 'Hourly')} (${this.searchFilter().durationHours} ${this.i18n.pick('giờ', 'hr')})`;
+    if (mode === 'Overnight') return this.i18n.pick('Qua đêm', 'Overnight');
+    return this.i18n.pick('Theo ngày/đêm', 'Daily');
   });
 
   readonly activeModePropertiesCount = computed<number>(() => {
@@ -1476,12 +1363,15 @@ export class BookingPageComponent implements OnInit {
   }
 
   onPopularDestinationClick(destinationKeyword: string): void {
+    this.maxDistanceMeters.set(null);
     this.searchFilter.update((prev) => ({
       ...prev,
       destinationKeyword,
       provinceCode: null,
       touristZoneSlug: null,
       landmarkSlug: null,
+      gpsAccuracyMeters: null,
+      page: 1,
       userLatitude: null,
       userLongitude: null,
     }));
@@ -1615,14 +1505,14 @@ export class BookingPageComponent implements OnInit {
     if (keyword) {
       chips.push({
         id: 'chip-near-1km',
-        label: `Gần ${keyword} (< 1km)`,
+        label: `${this.i18n.pick('Gần', 'Near')} ${keyword} (< 1km)`,
         category: 'nearby',
         filterKey: 'maxDistanceMeters',
         filterValue: 1000,
       });
       chips.push({
         id: 'chip-near-3km',
-        label: `Bán kính ${keyword} (< 3km)`,
+        label: `${this.i18n.pick('Bán kính', 'Around')} ${keyword} (< 3km)`,
         category: 'nearby',
         filterKey: 'maxDistanceMeters',
         filterValue: 3000,
@@ -1660,7 +1550,7 @@ export class BookingPageComponent implements OnInit {
       if (this.searchFilter().rentalType === 'Hourly') {
         chips.push({
           id: 'chip-price-hourly-120k',
-          label: 'Dưới 120k / 2h',
+          label: this.i18n.pick('Dưới 120k / 2h', 'Under 120k / 2h'),
           category: 'price',
           filterKey: 'maxPrice',
           filterValue: 120000,
@@ -1668,14 +1558,14 @@ export class BookingPageComponent implements OnInit {
       } else {
         chips.push({
           id: 'chip-price-350k',
-          label: 'Dưới 350k / đêm',
+          label: this.i18n.pick('Dưới 350k / đêm', 'Under 350k / night'),
           category: 'price',
           filterKey: 'maxPrice',
           filterValue: 350000,
         });
         chips.push({
           id: 'chip-price-600k',
-          label: 'Dưới 600k / đêm',
+          label: this.i18n.pick('Dưới 600k / đêm', 'Under 600k / night'),
           category: 'price',
           filterKey: 'maxPrice',
           filterValue: 600000,
@@ -1687,7 +1577,7 @@ export class BookingPageComponent implements OnInit {
     if (this.searchFilter().rentalType !== 'Hourly' && props.some((p) => p.allowedRentalTypes.includes('Hourly'))) {
       chips.push({
         id: 'chip-mode-hourly',
-        label: 'Có cho thuê theo giờ',
+        label: this.i18n.pick('Có cho thuê theo giờ', 'Hourly stays available'),
         category: 'rentalType',
         filterKey: 'rentalType',
         filterValue: 'Hourly',
@@ -1696,7 +1586,7 @@ export class BookingPageComponent implements OnInit {
     if (this.searchFilter().rentalType !== 'Overnight' && props.some((p) => p.allowedRentalTypes.includes('Overnight'))) {
       chips.push({
         id: 'chip-mode-overnight',
-        label: 'Thuê qua đêm',
+        label: this.i18n.pick('Thuê qua đêm', 'Overnight stays'),
         category: 'rentalType',
         filterKey: 'rentalType',
         filterValue: 'Overnight',
@@ -1728,24 +1618,25 @@ export class BookingPageComponent implements OnInit {
   getRoomPriceUnitLabel(roomType: PublicRoomTypeAvailabilityDto): string {
     const mode = this.searchFilter().rentalType;
     if (mode === 'Hourly') {
+      if (this.i18n.isEnglish()) return `Estimated rate for ${this.searchFilter().durationHours} hr, confirmed at booking`;
       return `Giá tham khảo ${this.searchFilter().durationHours} giờ; xác nhận khi đặt`;
     }
     if (mode === 'Overnight') {
-      return 'Giá qua đêm; giờ nhận/trả theo cơ sở';
+      return this.i18n.pick('Giá qua đêm; giờ nhận/trả theo cơ sở', 'Overnight rate, check-in and check-out times vary by property');
     }
-    return 'Giá mỗi đêm; tổng thanh toán xác nhận khi đặt';
+    return this.i18n.pick('Giá mỗi đêm; tổng thanh toán xác nhận khi đặt', 'Nightly rate, total confirmed at booking');
   }
 
   getPropertyAddress(property: PublicPropertyDto): string {
     return (
       formatDedupedAddress([property.addressLine || property.address, property.wardName, property.provinceName || property.city]) ||
-      'Chưa công bố địa chỉ'
+      this.i18n.pick('Chưa công bố địa chỉ', 'Address unavailable')
     );
   }
 
   getRoomMetadata(room: PublicRoomTypeAvailabilityDto): string {
     return [room.bedConfiguration, room.areaSqm ? `${room.areaSqm} m²` : '',
-      room.maxGuests > 0 ? `Tối đa ${room.maxGuests} khách` : ''].filter(Boolean).join(' • ') || 'Chưa công bố thông tin phòng';
+      room.maxGuests > 0 ? this.i18n.pick(`Tối đa ${room.maxGuests} khách`, `Up to ${room.maxGuests} ${room.maxGuests === 1 ? 'guest' : 'guests'}`) : ''].filter(Boolean).join(' • ') || this.i18n.pick('Chưa công bố thông tin phòng', 'Room details unavailable');
   }
 
   // --- ACTIONS: XEM CHI TIẾT & GIỮ PHÒNG (GUEST HOLD) ---
@@ -1771,10 +1662,10 @@ export class BookingPageComponent implements OnInit {
 
   openPhotoGallery(property: PublicPropertyDto): void {
     if (!property.galleryUrls?.length && !property.thumbnailUrl) return;
-    const categoryLabel = formatCanonicalPropertyTypeLabel(property.propertyTypeName || property.propertyType);
+    const categoryLabel = this.getPropertyTypeLabel(property.propertyTypeName || property.propertyType);
     const photos: GalleryPhotoItem[] = (property.galleryUrls ?? []).map((url, i) => ({
       url,
-      title: `${property.name} - Ảnh ${i + 1}`,
+      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${i + 1}`,
       category: categoryLabel,
     }));
     this.selectedGalleryTitle.set(property.name);
@@ -1812,7 +1703,8 @@ export class BookingPageComponent implements OnInit {
 
   // --- UI FORMATTERS ---
   getPropertyTypeLabel(type?: PropertyType | string | null): string {
-    return formatCanonicalPropertyTypeLabel(type);
+    const label = formatCanonicalPropertyTypeLabel(type);
+    return this.i18n.pick(label, ENGLISH_PROPERTY_TYPES[label] ?? label);
   }
 
   getPropertyTypeBadgeClass(_type?: PropertyType): string {
@@ -1828,22 +1720,22 @@ export class BookingPageComponent implements OnInit {
   getRentalModeTag(mode: RentalType): string {
     switch (mode) {
       case 'Hourly':
-        return 'Nhận theo giờ';
+        return this.i18n.pick('Nhận theo giờ', 'Hourly stays');
       case 'Overnight':
-        return 'Nhận qua đêm';
+        return this.i18n.pick('Nhận qua đêm', 'Overnight stays');
       case 'Daily':
-        return 'Nhận theo ngày';
+        return this.i18n.pick('Nhận theo ngày', 'Daily stays');
     }
   }
 
   getPriceUnitShort(mode: RentalType): string {
     switch (mode) {
       case 'Hourly':
-        return 'giờ';
+        return this.i18n.pick('giờ', 'hour');
       case 'Overnight':
-        return 'đêm qua đêm';
+        return this.i18n.pick('đêm qua đêm', 'overnight stay');
       default:
-        return 'đêm';
+        return this.i18n.pick('đêm', 'night');
     }
   }
 
@@ -1863,7 +1755,8 @@ export class BookingPageComponent implements OnInit {
     this.isLoading.set(true);
     this.loadError.set(false);
     this.brokenCardImageKeys.set(new Set());
-    this.heroImageBroken.set(false);
+    this.heroIndex.set(0);
+    this.brokenHeroImages.set(new Set());
     const filter = this.searchFilter();
 
     const serviceFilter = {
@@ -1907,7 +1800,7 @@ export class BookingPageComponent implements OnInit {
               )
               .map((l, idx) => ({
                 landmarkId: l.landmarkId || `lm-${idx}`,
-                landmarkName: l.name || l.landmarkName || 'Địa danh',
+                landmarkName: l.name || l.landmarkName || this.i18n.pick('Địa danh', 'Landmark'),
                 landmarkSlug: l.slug || l.landmarkSlug || 'dia-danh',
                 category: l.category || 'Center',
                 distanceMeters: l.distanceMeters ?? Math.round((l.distanceKm ?? 0) * 1000),
@@ -1982,7 +1875,7 @@ export class BookingPageComponent implements OnInit {
               availableRoomTypes: (p.availableRoomTypes && p.availableRoomTypes.length > 0)
                 ? p.availableRoomTypes.map((rt) => ({
                     roomTypeId: rt.roomTypeId || rt.id || '',
-                    name: rt.name || rt.roomTypeName || 'Hạng phòng chưa công bố tên',
+                    name: rt.name || rt.roomTypeName || this.i18n.pick('Hạng phòng chưa công bố tên', 'Unnamed room type'),
                     roomTypeName: rt.roomTypeName || rt.name,
                     code: rt.code,
                     maxGuests: rt.maxGuests ?? rt.maxOccupancy ?? 0,
@@ -2095,13 +1988,6 @@ export class BookingPageComponent implements OnInit {
         loadedProps
       )
     );
-  }
-
-  selectCategoryQuickTag(tag: string): void {
-    this.onFilterBarChange({
-      ...this.searchFilter(),
-      destinationKeyword: tag
-    });
   }
 
   selectStayTheme(type: PropertyType): void {

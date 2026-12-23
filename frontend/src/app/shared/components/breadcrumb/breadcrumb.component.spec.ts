@@ -4,6 +4,7 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { provideRouter, Router } from '@angular/router';
 import { JSDOM } from 'jsdom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { I18nService } from '../../../core/i18n';
 import { BreadcrumbComponent } from './breadcrumb.component';
 import { PaginationComponent } from '../pagination/pagination.component';
 
@@ -22,6 +23,24 @@ try {
 
 describe('BreadcrumbComponent (F25)', () => {
   afterEach(() => TestBed.resetTestingModule());
+
+  it('updates monitoring navigation on locale changes without navigating again', () => {
+    TestBed.configureTestingModule({ imports: [BreadcrumbComponent], providers: [provideRouter([])] });
+    vi.spyOn(TestBed.inject(Router), 'url', 'get').mockReturnValue('/platform-monitoring?tab=trace');
+    const i18n = TestBed.inject(I18nService);
+    const fixture = TestBed.createComponent(BreadcrumbComponent);
+    const host: HTMLElement = fixture.nativeElement;
+    i18n.setLocale('en');
+    fixture.detectChanges();
+    expect(host.querySelector('a')?.textContent?.trim()).toBe('Home');
+    expect(host.querySelector('[aria-current]')?.textContent?.trim()).toBe('4-tier tracing');
+    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Go back to the previous page');
+    i18n.setLocale('vi');
+    fixture.detectChanges();
+    expect(host.querySelector('a')?.textContent?.trim()).toBe('Trang chủ');
+    expect(host.querySelector('[aria-current]')?.textContent?.trim()).toBe('Truy vết 4 tầng');
+    expect(host.querySelector('button')?.getAttribute('aria-label')).toBe('Quay lại trang trước');
+  });
 
   it('wraps the chevron separator inside each subsequent item container so > wraps together with its item text', () => {
     TestBed.configureTestingModule({

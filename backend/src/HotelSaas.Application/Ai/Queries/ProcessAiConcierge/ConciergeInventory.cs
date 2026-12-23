@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using HotelSaas.Application.Ai.Common;
 using HotelSaas.Application.Ai.DTOs;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
@@ -119,12 +120,13 @@ internal sealed class ConciergeInventory
                              match.Property.TouristZoneSlug == landmark.TouristZoneSlug))
             .ToDictionary(match => match.Property.Id);
         var policy = matches.Count == 1 ? matches.Values.Single().Property : null;
-        if (matches.Count == 0 || (criteria.CheckIn.HasValue && criteria.CheckOut <= criteria.CheckIn))
+        var rental = criteria.RentalType ?? RentalType.Overnight;
+        if (matches.Count == 0 || criteria.CheckOut < criteria.CheckIn ||
+            (rental != RentalType.Hourly && criteria.CheckIn.HasValue && criteria.CheckOut == criteria.CheckIn))
         {
             return (new(), intent == "PolicyInquiry" ? policy : null);
         }
 
-        var rental = criteria.RentalType ?? RentalType.Overnight;
         var hasStay = rental != RentalType.Hourly && criteria.CheckIn.HasValue && criteria.CheckOut.HasValue;
         var propertyIds = matches.Keys.ToArray();
         var roomTypes = await Scope(_context.RoomTypes, isPublic)
@@ -144,6 +146,25 @@ internal sealed class ConciergeInventory
         }
 
         var typeIds = eligibleTypes.Select(type => type.Id).ToArray();
+        var rateDate = criteria.CheckIn ?? AiHelper.GetVietnamToday();
+        var hourlyRates = rental == RentalType.Hourly
+            ? await Scope(_context.RoomTypeRates, isPublic)
+                .Where(rate => typeIds.Contains(rate.RoomTypeId) && propertyIds.Contains(rate.PropertyId) &&
+                    rate.IsActive && rate.EffectiveFrom <= rateDate && rateDate < rate.EffectiveTo)
+                .Select(rate => new { rate.TenantId, rate.PropertyId, rate.RoomTypeId, rate.Currency,
+                    rate.FirstHours, rate.FirstHoursPrice, rate.AdditionalHourPrice })
+                .ToListAsync(cancellationToken)
+            : null;
+        var packages = hourlyRates?.GroupBy(rate => (rate.TenantId, rate.PropertyId, rate.RoomTypeId))
+            // Ambiguous overlapping schedules cannot support a reliable package price.
+            .Where(group => group.Count() == 1)
+            .Select(group => group.Single())
+            .Where(rate => rate.Currency == "VND" && rate.FirstHours > 0 &&
+                rate.FirstHoursPrice > 0 && rate.AdditionalHourPrice >= 0)
+            .ToDictionary(rate => (rate.TenantId, rate.PropertyId, rate.RoomTypeId),
+                rate => new HourlyPackageDto(rateDate, rate.FirstHours,
+                    Math.Round(rate.FirstHoursPrice, MidpointRounding.AwayFromZero),
+                    Math.Round(rate.AdditionalHourPrice, MidpointRounding.AwayFromZero)));
         var physicalRooms = await Scope(_context.Rooms, isPublic)
             .Where(room => typeIds.Contains(room.RoomTypeId) && propertyIds.Contains(room.PropertyId) &&
                            room.IsActive && room.Status != RoomStatus.OutOfService)
@@ -183,13 +204,21 @@ internal sealed class ConciergeInventory
                 continue;
             }
 
-            var (nightly, total, maximumNight) = await GetPricesAsync(
-                property, type, criteria, rental, hasStay, startUtc, endUtc, cancellationToken);
-            if (criteria.MaxPrice is { } budget && (maximumNight == null || maximumNight > budget))
+            var package = packages?.GetValueOrDefault((property.TenantId, property.Id, type.Id));
+            if (rental == RentalType.Hourly && (package == null || package.FirstHours > property.MaxHourlyHours))
             {
                 continue;
             }
-            if (criteria.MinPrice is { } minimum && (nightly == null || nightly < minimum))
+
+            var (nightly, total, minimumNight, maximumNight) = await GetPricesAsync(
+                property, type, criteria, rental, hasStay, startUtc, endUtc, cancellationToken);
+            var upper = package?.FirstHoursPrice ?? maximumNight;
+            var lower = package?.FirstHoursPrice ?? minimumNight;
+            if (criteria.MaxPrice is { } budget && (upper == null || upper > budget))
+            {
+                continue;
+            }
+            if (criteria.MinPrice is { } minimum && (lower == null || lower < minimum))
             {
                 continue;
             }
@@ -213,6 +242,7 @@ internal sealed class ConciergeInventory
                 ImageUrl = type.ImageUrl,
                 AvailableRooms = available,
                 NightlyPrice = nightly,
+                HourlyPackage = package,
                 EstimatedPrice = total,
                 BedType = type.BedType,
                 SquareMeters = type.SquareMeters,
@@ -285,8 +315,8 @@ internal sealed class ConciergeInventory
     /// <param name="startUtc">The start of the stay in UTC, when specified.</param>
     /// <param name="endUtc">The end of the stay in UTC, when specified.</param>
     /// <param name="cancellationToken">Cancels pricing queries.</param>
-    /// <returns>The nightly reference, estimated total and highest quoted nightly rate used for budget filtering.</returns>
-    private async Task<(decimal? Nightly, decimal? Total, decimal? MaximumNight)> GetPricesAsync(
+    /// <returns>The first nightly price, stay total and full range of quoted nightly rates.</returns>
+    private async Task<(decimal? Nightly, decimal? Total, decimal? MinimumNight, decimal? MaximumNight)> GetPricesAsync(
         Property property, RoomType type, AiSmartExtractedFiltersDto criteria, RentalType rental,
         bool hasStay, DateTime startUtc, DateTime endUtc, CancellationToken cancellationToken)
     {
@@ -299,19 +329,20 @@ internal sealed class ConciergeInventory
                 var nightlyRates = quote.Breakdown.Where(item => item.Category == "Room")
                     .Select(item => item.UnitPrice)
                     .ToList();
-                return (nightlyRates.Count > 0 ? nightlyRates[0] : null, quote.TotalAmount,
-                    nightlyRates.Count > 0 ? nightlyRates.Max() : null);
+                return nightlyRates.Count == 0
+                    ? (null, quote.TotalAmount, null, null)
+                    : (nightlyRates[0], quote.TotalAmount, nightlyRates.Min(), nightlyRates.Max());
             }
             catch (UnprocessableEntityException exception) when (
                 exception.ErrorCode is "ERR_PRICING_NOT_CONFIGURED" or "ERR_INVALID_QUOTE_TOTAL")
             {
                 // A legacy base price remains a reference. Without a rate for every night, no stay total is quoted.
-                return (type.BasePrice > 0 ? type.BasePrice : null, null, null);
+                return (type.BasePrice > 0 ? type.BasePrice : null, null, null, null);
             }
         }
 
         decimal? reference = rental != RentalType.Hourly && type.BasePrice > 0 ? type.BasePrice : null;
-        return (reference, reference, reference);
+        return (reference, reference, reference, reference);
     }
 
     /// <summary>Checks the property's configured booking modes.</summary>
