@@ -30,6 +30,108 @@ describe('Authoritative property availability and quote', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
   function setup() { const fixture = TestBed.createComponent(PropertyDetailPageComponent); fixture.componentInstance.ngOnInit(); return fixture.componentInstance; }
+  const suite = { ...room, roomTypeId: 'suite', name: 'Suite', calculatedQuoteTotal: 8888888 };
+  const suitePrice = { ...price, roomTypeId: 'suite', totalAmount: 2345000 };
+
+  it('requests one comparison on demand with the same stay and promo and retains the chosen room for checkout', () => {
+    const route = TestBed.inject(ActivatedRoute);
+    route.snapshot.queryParams = { ...route.snapshot.queryParams, promoCode: 'SUMMER20' };
+    const pending = new Subject<QuoteDto>();
+    service.getAvailability.mockReturnValue(of([{ ...room, name: 'Studio' }, suite, { ...suite, roomTypeId: 'small', maxGuests: 2 }]));
+    service.calculateQuote.mockClear().mockReturnValueOnce(of(price)).mockReturnValueOnce(pending);
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const panel = () => el.querySelector('[data-testid="room-comparison"]');
+    const buttons = el.querySelectorAll<HTMLButtonElement>('[data-testid="compare-room"]');
+    expect(buttons.length).toBe(1);
+    expect(service.calculateQuote).toHaveBeenCalledTimes(1);
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(buttons[0].getAttribute('aria-expanded')).toBe('true');
+    expect(panel()?.textContent).toContain('Đang lấy báo giá');
+    expect(panel()?.textContent).not.toContain('8.888.888');
+    expect(service.calculateQuote).toHaveBeenCalledTimes(2);
+    expect(service.calculateQuote.mock.calls[1][0]).toEqual({
+      ...service.calculateQuote.mock.calls[0][0], roomTypeId: 'suite', promoCode: 'SUMMER20'
+    });
+    pending.next(suitePrice);
+    fixture.detectChanges();
+    for (const part of ['Studio', 'Suite', '2 đêm', '4 khách', '1.234.000', '2.345.000']) {
+      expect(panel()?.textContent).toContain(part);
+    }
+    fixture.componentInstance.proceedToHold();
+    expect(navigate).toHaveBeenCalledWith(['/booking/hold'], { queryParams: expect.objectContaining({ roomTypeId: 'r' }) });
+    buttons[0].click();
+    fixture.detectChanges();
+    expect(panel()).toBeNull();
+  });
+
+  it('cancels outdated comparisons when switching candidates and editing an hourly stay', () => {
+    const route = TestBed.inject(ActivatedRoute);
+    route.snapshot.queryParams = { ...route.snapshot.queryParams, rentalType: 'Hourly', checkInTime: '15:30', durationHours: 3 };
+    const villa = { ...suite, roomTypeId: 'villa' };
+    service.getAvailability.mockReturnValue(of([room, suite, villa]));
+    const component = setup();
+    const first = new Subject<QuoteDto>();
+    const second = new Subject<QuoteDto>();
+    service.calculateQuote.mockClear().mockReturnValueOnce(first).mockReturnValueOnce(second);
+    component.compareRoom(room);
+    component.compareRoom(suite);
+    component.compareRoom(suite);
+    component.compareRoom(villa);
+    expect(service.calculateQuote).toHaveBeenCalledTimes(2);
+    expect(service.calculateQuote).toHaveBeenLastCalledWith(expect.objectContaining({
+      roomTypeId: 'villa', startAtUtc: '2099-10-20T08:30:00.000Z', endAtUtc: '2099-10-20T11:30:00.000Z'
+    }));
+    first.next(suitePrice);
+    expect(component.comparison()).toEqual({ room: villa, pending: true });
+    component.updateStay('durationHours', 4);
+    second.next({ ...suitePrice, roomTypeId: 'villa' });
+    expect(component.comparison()).toBeNull();
+  });
+
+  it('isolates comparison errors, rejects invalid totals and expires a genuine zero without automatic retries', () => {
+    vi.useFakeTimers();
+    try {
+      service.getAvailability.mockReturnValue(of([room, suite]));
+      const component = setup();
+      service.calculateQuote.mockClear().mockReturnValueOnce(throwError(() => new Error('offline')))
+        .mockReturnValueOnce(of(price))
+        .mockReturnValueOnce(of({ ...suitePrice, totalAmount: -1 }))
+        .mockReturnValueOnce(of({ ...suitePrice, expiresAtUtc: 'invalid' }))
+        .mockReturnValueOnce(of({ ...suitePrice, totalAmount: 0, expiresAtUtc: new Date(Date.now() + 2000).toISOString() }));
+      for (let i = 0; i < 4; i++) {
+        component.compareRoom(suite);
+        expect(component.comparison()?.price).toBeUndefined();
+        expect(component.comparison()?.pending).toBe(false);
+        expect(component.quote()).toBe(price);
+        expect(component.error()).toBe('');
+      }
+      component.compareRoom(suite);
+      expect(component.comparison()?.price?.totalAmount).toBe(0);
+      vi.advanceTimersByTime(2000);
+      expect(component.comparison()?.expired).toBe(true);
+      expect(component.comparison()?.price).toBeUndefined();
+      expect(service.calculateQuote).toHaveBeenCalledTimes(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps an incomplete quote out of the total and blocks checkout until the retry succeeds', () => {
+    service.calculateQuote.mockReturnValue(of({ ...price, totalAmount: undefined }));
+    const component = setup();
+    component.selectRoom(room);
+    expect(component.quote()).toBeNull();
+    expect(component.error()).toContain('Chưa có tổng tiền');
+    component.proceedToHold();
+    expect(navigate).not.toHaveBeenCalled();
+    service.calculateQuote.mockReturnValue(of(price));
+    component.selectRoom(room);
+    expect(component.quote()?.totalAmount).toBe(price.totalAmount);
+  });
+
   it('restores schedule, filters capacity and obtains quote from server', () => {
     const component = setup(); component.selectRoom(room);
     expect(service.getAvailability).toHaveBeenCalledWith('hotel', expect.objectContaining({ rentalType: 3, startAtUtc: '2099-10-20T07:00:00.000Z' }));
@@ -968,6 +1070,11 @@ describe('Authoritative property availability and quote', () => {
     fixture.detectChanges();
     expect(stickyBar?.querySelector('[data-testid="mobile-sticky-quote-loading"]')).toBeNull();
     expect(stickyBar?.textContent).toContain('Giữ phòng ngay');
+    expect(stickyBar?.textContent).toContain('Trong 15 phút');
+    expect(stickyBar?.textContent).toContain('Đổi hạng');
+    const roomName = stickyBar?.querySelector('[data-testid="mobile-selected-room-name"]');
+    expect(roomName?.classList.contains('truncate')).toBe(false);
+    expect(roomName?.classList.contains('whitespace-normal')).toBe(true);
     expect(stickyBar?.textContent).not.toContain('Giữ Phòng Ngay');
 
     // F5 & F6: exact GPS present + primary & fallback OSM tile hosts both fail -> shows offline pill (never "Bản đồ khu vực")
@@ -1448,5 +1555,49 @@ describe('Authoritative property availability and quote', () => {
         promoCode: 'HOURLY10',
       }),
     });
+  });
+
+  it('distinguishes a full stay estimate from a nightly rate and displays the actual balance after deposit', () => {
+    service.getAvailability.mockReturnValue(of([{ ...room, calculatedQuoteTotal: 2000000 }]));
+    service.calculateQuote.mockReturnValue(of({ ...price, depositRequired: 400000, promoDiscountAmount: 180000 }));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="room-base-price-unit"]')).toBeNull();
+    expect(el.querySelector('[data-testid="room-quoted-total"]')?.textContent).toContain('1.234.000');
+    expect(el.querySelector('[data-testid="sticky-quote-balance-row"]')?.textContent).toContain('834.000');
+    expect(el.querySelector('[data-testid="mobile-sticky-quote-bar"]')?.textContent).toContain('400.000');
+    expect(el.querySelector('article button[aria-pressed]')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('lets a guest refresh an expired quote on mobile without creating a hold', () => {
+    service.calculateQuote.mockReturnValueOnce(of({ ...price, expiresAtUtc: '2000-01-01T00:00:00Z' }));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const refresh = el.querySelector<HTMLButtonElement>('[data-testid="mobile-refresh-quote"]');
+    expect(refresh).not.toBeNull();
+    expect(el.querySelector<HTMLButtonElement>('aside button[disabled]')?.textContent).toContain('Tiếp tục giữ phòng');
+    refresh?.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mobile-refresh-quote"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mobile-sticky-quote-bar"]')?.textContent).toContain('Giữ phòng ngay');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('uses the room thumbnail for zoom without changing the hotel gallery or requesting another quote', () => {
+    service.getAvailability.mockReturnValue(of([{ ...room, name: 'Hạng đôi', images: ['/uploads/rooms/twin.webp'], amenities: ['Máy lạnh'] }]));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const component = fixture.componentInstance;
+    const original = component.galleryPhotos();
+    const requests = service.calculateQuote.mock.calls.length;
+    el.querySelector<HTMLButtonElement>('[data-testid="room-photo-zoom"]')?.click();
+    expect(component.galleryPhotos()[0]?.url).toBe('/uploads/rooms/twin.webp');
+    expect(el.querySelector('article details')?.textContent).toContain('Máy lạnh');
+    component.openGallery();
+    expect(component.galleryPhotos()).toEqual(original);
+    expect(service.calculateQuote.mock.calls.length).toBe(requests);
   });
 });

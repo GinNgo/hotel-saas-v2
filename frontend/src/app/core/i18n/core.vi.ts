@@ -103,7 +103,7 @@ export const CORE_VI = {
   'nav.groupDailyOps': 'Vận hành hằng ngày',
   'nav.dashboard': 'Tổng quan',
   'nav.reservations': 'Đặt phòng',
-  'nav.rooms': 'Quản lý phòng',
+  'nav.rooms': 'Sơ đồ phòng',
   'nav.housekeeping': 'Buồng phòng',
   'nav.payments': 'Thu ngân & Giao dịch',
   'nav.groupPropertySetup': 'Thiết lập cơ sở',

@@ -1,3 +1,4 @@
+import { SavePropertyComponent } from './save-property.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -75,6 +76,7 @@ import {
   BreadcrumbComponent,
   PaginationComponent,
   PhotoGalleryModalComponent,
+  EmptyStateComponent,
   VndCurrencyPipe,
   GalleryPhotoItem,
 } from '../../shared';
@@ -108,6 +110,7 @@ export type ExploreSmartChip =
   selector: 'app-explore-search-page',
   standalone: true,
   imports: [
+    SavePropertyComponent,
     CommonModule,
     FormsModule,
     RouterLink,
@@ -115,12 +118,39 @@ export type ExploreSmartChip =
     BookingFilterBarComponent,
     AiSmartSearchBarComponent,
     BreadcrumbComponent,
+    EmptyStateComponent,
     PaginationComponent,
     PhotoGalleryModalComponent,
     VndCurrencyPipe,
     OsmTileMapComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    .stay-card { overflow-wrap: anywhere; }
+    .stay-card h3 { font-size: clamp(1.125rem, 1rem + .4vw, 1.375rem); }
+    .stay-card h3 a { max-width: 100%; }
+    .stay-card .stay-media { isolation: isolate; }
+    .stay-media > img { position: absolute; inset: 0; }
+    .stay-card .stay-footer { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+    .stay-card .stay-actions { margin-inline-start: auto; flex-wrap: wrap; justify-content: end; }
+    .stay-card .stay-price { font-size: clamp(1.125rem, 1rem + .35vw, 1.375rem); }
+    .result-count { font: 700 clamp(1.125rem, 1rem + .4vw, 1.375rem)/1.3 var(--font-display); }
+    @media (min-width: 768px) {
+      .stay-card .stay-media {
+        margin: .75rem 0 .75rem .75rem;
+        border-radius: var(--radius-md);
+        width: 32%;
+        min-height: 13rem;
+      }
+    }
+    @media (max-width: 639px) {
+      .view-actions { width: 100%; justify-content: space-between; flex-wrap: wrap; }
+      .stay-card .stay-media { height: clamp(10rem, 44vw, 13rem); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .stay-card:hover .stay-media > img { transform: none; scale: none; }
+    }
+  `],
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] font-sans pb-20">
       <!-- 1. TOP HEADER & SEARCH BAR BANNER (3-bar compressed chrome F2, F3, F21) -->
@@ -133,13 +163,13 @@ export type ExploreSmartChip =
 
           <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-4">
             <div class="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0 flex-1">
-              <h1 class="w-full sm:w-auto font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
+              <h1 class="w-full [overflow-wrap:anywhere] sm:w-auto font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight leading-tight">
                 {{ pageTitle() }}
               </h1>
               <p class="hidden sm:block text-xs text-[var(--text-secondary)] shrink-0">
                 @if (isLoading()) {
                   <span data-testid="header-loading-count">Đang tìm chỗ nghỉ phù hợp…</span>
-                } @else {
+                } @else if (!loadError()) {
                   <span class="tabular-nums font-semibold text-[var(--text-primary)]">{{ totalResultCount() }}</span> cơ sở lưu trú phù hợp
                 }
               </p>
@@ -182,7 +212,7 @@ export type ExploreSmartChip =
                 @if (mobileSearchExpanded()) {
                   Thu gọn
                 } @else {
-                  Tìm / Đổi lịch
+                  Sửa tìm kiếm
                 }
               </span>
             </span>
@@ -197,6 +227,7 @@ export type ExploreSmartChip =
           <!-- Component Thanh Tìm Kiếm (collapsible on < lg) -->
           <div
             data-testid="explore-search-controls-wrapper"
+            #searchControls
             [class.max-lg:hidden]="!mobileSearchExpanded()"
           >
             <app-booking-filter-bar
@@ -624,7 +655,13 @@ export type ExploreSmartChip =
                 (click)="closeMobileFilters()"
                 class="w-full min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer transition-colors"
               >
-                Xem {{ totalResultCount() }} kết quả
+                  @if (isLoading()) {
+                    Đóng bộ lọc · Đang tìm…
+                  } @else if (loadError()) {
+                    Đóng bộ lọc
+                  } @else {
+                    Xem {{ totalResultCount() }} kết quả
+                  }
               </button>
             </div>
           </aside>
@@ -750,11 +787,13 @@ export type ExploreSmartChip =
                 data-testid="explore-toolbar-actions"
                 class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-x-2 gap-y-2 sm:gap-3"
               >
-                <div class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
+                <div role="status" aria-atomic="true" class="flex flex-wrap items-center gap-x-1.5 gap-y-1 min-w-0">
                   @if (isLoading()) {
                     <span class="text-xs sm:text-sm font-semibold text-[var(--text-secondary)] whitespace-nowrap" data-testid="toolbar-loading-count">
                       Đang tìm chỗ nghỉ phù hợp…
                     </span>
+                  } @else if (loadError()) {
+                    <span class="text-sm font-semibold text-[var(--text-secondary)]">Chưa tải được kết quả</span>
                   } @else if (hasStrictRadiusFilter()) {
                     <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums" data-testid="strict-radius-count">
                       {{ directFilteredProperties().length }} cơ sở lưu trú trong bán kính {{ formatRadiusLabel(maxDistanceMeters()!) }}
@@ -780,7 +819,7 @@ export type ExploreSmartChip =
                       </span>
                     }
                   } @else {
-                    <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
+                    <span class="result-count text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                       Tìm thấy {{ totalResultCount() }} chỗ nghỉ
                     </span>
                   }
@@ -791,7 +830,7 @@ export type ExploreSmartChip =
                 </div>
 
                 <!-- Mobile Filter Drawer Trigger + Symmetric List/Map Switcher -->
-                <div class="flex items-center gap-1.5 shrink-0 sm:ml-auto">
+                <div class="view-actions flex items-center gap-1.5 shrink-0 sm:ml-auto">
                   <button
                     #mobileFiltersToggleBtn
                     type="button"
@@ -885,7 +924,7 @@ export type ExploreSmartChip =
                 </div>
               </div>
 
-              @if (smartFilterChips().length > 0) {
+              @if (!loadError() && smartFilterChips().length > 0) {
                 <div
                   data-testid="smart-filter-chips-bar"
                   class="hidden sm:flex items-center gap-2 pt-2.5 mt-2.5 border-t border-[var(--border-subtle)] overflow-x-auto"
@@ -991,36 +1030,31 @@ export type ExploreSmartChip =
                 }
               </div>
             } @else if (loadError()) {
-              <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--status-danger-border)] p-12 text-center space-y-3">
+              <div role="alert" data-testid="explore-load-error" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--status-danger-border)] p-5 sm:p-10 text-center space-y-3">
                 <i class="pi pi-exclamation-circle text-[var(--status-danger-fg)] text-3xl" aria-hidden="true"></i>
                 <h3 class="text-base font-bold text-[var(--text-primary)]">Không thể tải dữ liệu tìm kiếm</h3>
                 <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto text-pretty">
-                  Đã có lỗi xảy ra trong quá trình truy vấn hệ thống. Vui lòng thử lại sau giây&nbsp;lát.
+                  Lịch lưu trú và bộ lọc của bạn vẫn được giữ nguyên. Vui lòng thử lại sau giây&nbsp;lát.
                 </p>
                 <button
                   type="button"
-                  (click)="loadPublicProperties()"
+                  data-testid="retry-search" (click)="loadPublicProperties()"
                   class="min-h-11 px-4 py-2 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] cursor-pointer"
                 >
                   Tải lại
                 </button>
               </div>
             } @else if (filteredProperties().length === 0) {
-              <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-12 text-center space-y-4">
-                <div class="w-16 h-16 rounded-full bg-[var(--surface-subtle)] text-[var(--brand-primary)] flex items-center justify-center mx-auto text-2xl">
-                  <i class="pi pi-building text-2xl" aria-hidden="true"></i>
-                </div>
-                <h3 class="text-base font-bold text-[var(--text-primary)]">Chưa tìm thấy cơ sở phù hợp</h3>
-                <p class="text-xs text-[var(--text-muted)] max-w-md mx-auto leading-relaxed">
-                  Không có phòng nào đáp ứng trọn vẹn bộ lọc của bạn trong khoảng thời gian hoặc khu vực đã chọn. Quý khách vui lòng thử nới rộng bán kính, chọn ngày khác hoặc xóa bớt bộ lọc.
-                </p>
-                <button
-                  type="button"
-                  (click)="resetSidebarFilters()"
-                  class="min-h-11 px-4 py-2.5 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs font-bold rounded-xl hover:bg-[var(--brand-primary-hover)] transition-colors cursor-pointer"
-                >
-                  Xóa bộ lọc &amp; Xem tất cả
-                </button>
+              <div data-testid="explore-empty" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)]">
+                <app-empty-state
+                  icon="pi pi-building"
+                  title="Chưa tìm thấy cơ sở phù hợp"
+                  [description]="activeSidebarFilterCount()
+                    ? 'Thử bỏ bớt bộ lọc. Điểm đến và lịch lưu trú của bạn sẽ được giữ nguyên.'
+                    : 'Thử thay đổi điểm đến, ngày lưu trú hoặc số khách để tìm thêm chỗ nghỉ.'"
+                  [actionLabel]="activeSidebarFilterCount() ? 'Xóa bộ lọc' : 'Đổi tìm kiếm'"
+                  (actionClick)="activeSidebarFilterCount() ? resetSidebarFilters() : editSearch()"
+                />
               </div>
             } @else {
               <ng-template #strictRadiusNoticeTemplate>
@@ -1061,10 +1095,10 @@ export type ExploreSmartChip =
 
               <ng-template #propertyListCard let-property let-cardIndex="index">
                     <article
-                      class="bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-2xs hover:shadow-md hover:border-[var(--brand-primary)] transition-all flex flex-col md:flex-row group"
+                      class="stay-card bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden hover:shadow-md hover:border-[var(--brand-primary)] transition-all flex flex-col md:flex-row group"
                     >
                       <!-- Ảnh đại diện -->
-                      <div class="relative md:w-64 h-40 sm:h-52 md:h-auto shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
+                      <div class="stay-media relative md:w-64 h-40 sm:h-52 md:h-auto shrink-0 overflow-hidden bg-[var(--surface-subtle)]">
                         @if (getCardThumbnailUrl(property); as cardThumb) {
                           <img
                             [src]="cardThumb"
@@ -1100,7 +1134,8 @@ export type ExploreSmartChip =
                             </div>
                           </div>
                         }
-                        <div class="absolute top-3 left-3">
+                        <app-save-property class="absolute top-2 right-2 z-10" [property]="property" [mode]="searchFilter().rentalType" />
+                        <div class="absolute top-3 left-3 max-w-[calc(100%-4.5rem)]">
                           <span
                             data-testid="property-type-badge"
                             class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-subtle)] shadow-2xs"
@@ -1116,7 +1151,7 @@ export type ExploreSmartChip =
                               data-testid="property-view-gallery-btn"
                               (click)="openGalleryModal(property)"
                               class="min-h-11 absolute bottom-3 right-3 px-3 py-1.5 rounded-lg bg-black/75 hover:bg-black/90 backdrop-blur-xs text-white text-xs font-semibold flex items-center gap-1 cursor-pointer transition-colors"
-                              title="Xem toàn bộ ảnh"
+                              [attr.aria-label]="'Xem ảnh ' + property.name" title="Xem toàn bộ ảnh"
                             >
                               <i class="pi pi-images text-xs" aria-hidden="true"></i>
                               <span>Xem ảnh</span>
@@ -1126,10 +1161,10 @@ export type ExploreSmartChip =
                       </div>
 
                       <!-- Thông tin chi tiết (<= 4 clusters: Title+Rating, Single Location+Distance, Price+CTA) -->
-                      <div class="p-3.5 sm:p-5 flex-1 flex flex-col justify-between space-y-2 sm:space-y-2.5">
+                      <div class="p-3.5 sm:p-5 flex-1 min-w-0 flex flex-col justify-between space-y-2 sm:space-y-2.5">
                         <div>
                           <!-- Cluster 2: Property Title + Rating -->
-                          <div class="flex items-start justify-between gap-2">
+                          <div class="flex flex-wrap items-start justify-between gap-2">
                             <h3 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] group-hover:text-[var(--brand-primary)] transition-colors min-w-0">
                               <a
                                 [routerLink]="['/booking/properties', property.slug]"
@@ -1140,7 +1175,7 @@ export type ExploreSmartChip =
                               </a>
                             </h3>
 
-                            <div class="shrink-0 text-right pt-2">
+                            <div class="text-right self-center">
                               @if (property.reviewCount > 0 && property.ratingAverage > 0) {
                                 <span class="inline-flex items-center gap-1 text-xs font-bold text-[var(--text-primary)] bg-[var(--surface-subtle)] px-2 py-0.5 rounded-md border border-[var(--border-subtle)] tabular-nums">
                                   <i class="pi pi-star-fill text-amber-500 text-xs" aria-hidden="true"></i>
@@ -1157,13 +1192,13 @@ export type ExploreSmartChip =
                           @if (getPropertyPrimaryDistanceLabel(property) || getPropertyCompactLocation(property) || property.isExpandedNearbySuggestion) {
                             <div
                               data-testid="property-meta-row"
-                              class="mt-1 flex items-center gap-1.5 text-xs text-[var(--text-secondary)] min-w-0 truncate"
+                              class="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--text-secondary)] min-w-0"
                             >
                               <i class="pi pi-map-marker text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
                               @if (getPropertyPrimaryDistanceLabel(property); as distLabel) {
                                 <span
                                   data-testid="property-distance-badge"
-                                  class="font-semibold text-[var(--text-primary)] tabular-nums shrink-0"
+                                  class="font-semibold text-[var(--text-primary)] tabular-nums min-w-0 [overflow-wrap:anywhere]"
                                 >
                                   {{ distLabel }}
                                 </span>
@@ -1172,7 +1207,7 @@ export type ExploreSmartChip =
                                 <span class="text-[var(--text-muted)] shrink-0" aria-hidden="true"> · </span>
                               }
                               @if (getPropertyCompactLocation(property); as compactLoc) {
-                                <span class="truncate min-w-0">{{ compactLoc }}</span>
+                                <span class="min-w-0 [overflow-wrap:anywhere]">{{ compactLoc }}</span>
                               }
                               @if (property.isExpandedNearbySuggestion) {
                                 <span
@@ -1197,28 +1232,25 @@ export type ExploreSmartChip =
                         </div>
 
                         <!-- Cluster 4: Clean Price & Primary CTA footer -->
-                        <div class="pt-2.5 sm:pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between gap-2 sm:gap-3">
+                        <div class="pt-2.5 sm:pt-3 border-t border-[var(--border-subtle)] stay-footer">
                           <div class="min-w-0">
-                            <span class="text-xs text-[var(--text-muted)] block">
-                              @if (searchFilter().rentalType === 'Daily') {
-                                Giá khởi điểm
-                              } @else {
-                                Giá khởi điểm ({{ getRentalModeLabel(searchFilter().rentalType) }})
-                              }
-                            </span>
-                            <div class="flex items-baseline gap-1">
-                              @if (property.startingPriceForSelectedMode > 0) {
-                                <span class="text-lg sm:text-xl font-sans tabular-nums font-bold tracking-tight text-[var(--text-primary)] whitespace-nowrap">
+                            @if (property.startingPriceForSelectedMode > 0) {
+                              <span class="text-xs text-[var(--text-muted)] block">Giá khởi điểm</span>
+                              <div class="flex flex-wrap items-baseline gap-x-1">
+                                <span class="stay-price font-sans tabular-nums font-bold tracking-tight text-[var(--text-primary)]">
                                   {{ property.startingPriceForSelectedMode | vndCurrency }}
                                 </span>
-                                <span class="text-xs text-[var(--text-muted)] whitespace-nowrap">/ {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
-                              } @else {
-                                <span class="text-sm font-semibold text-[var(--text-secondary)]">Liên hệ báo giá</span>
-                              }
-                            </div>
+                                <span class="text-xs text-[var(--text-muted)]">/ {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
+                              </div>
+                            } @else {
+                              <span class="text-sm font-semibold text-[var(--text-secondary)]">Liên hệ báo giá</span>
+                            }
+                            <span data-testid="stay-context" class="block text-xs tabular-nums text-[var(--text-secondary)] mt-1">
+                              {{ stayContext() }}
+                            </span>
                           </div>
 
-                          <div class="flex items-center gap-2 shrink-0">
+                          <div class="stay-actions flex items-center gap-2">
                             <button
                               type="button"
                               (click)="selectPropertyForMap(property); switchViewMode('map')"
@@ -1231,10 +1263,10 @@ export type ExploreSmartChip =
                             <a
                               [routerLink]="['/booking/properties', property.slug]"
                               [queryParams]="propertyLinkQueryParams()"
-                              data-testid="property-card-cta-link"
+                              [attr.aria-label]="'Xem phòng tại ' + property.name" data-testid="property-card-cta-link"
                               class="min-h-11 px-3.5 sm:px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-all cursor-pointer shadow-2xs hover:shadow-xs inline-flex items-center gap-1.5 whitespace-nowrap"
                             >
-                              <span>Xem phòng<span class="hidden sm:inline"> &amp; Đặt ngay</span></span>
+                              <span>Xem phòng</span>
                               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                             </a>
                           </div>
@@ -1406,7 +1438,7 @@ export type ExploreSmartChip =
                         <div class="pt-2.5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2">
                           <span class="text-xs font-sans tabular-nums font-bold text-[var(--brand-primary)] whitespace-nowrap">
                             @if (property.startingPriceForSelectedMode > 0) {
-                              {{ property.startingPriceForSelectedMode | vndCurrency }}
+                              Từ {{ property.startingPriceForSelectedMode | vndCurrency }}
                               <span data-testid="map-card-price-unit" class="text-[var(--text-muted)] font-normal"> / {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
                             } @else {
                               Báo giá
@@ -1672,6 +1704,17 @@ export class ExploreSearchPageComponent implements OnInit {
     { label: '< 10 km', value: 10000 },
   ];
   private readonly mobileFiltersToggleBtn = viewChild<ElementRef<HTMLButtonElement>>('mobileFiltersToggleBtn');
+  private readonly searchControls = viewChild<ElementRef<HTMLElement>>('searchControls');
+
+  protected editSearch(): void {
+    this.mobileSearchExpanded.set(true);
+    // Wait for the collapsed search panel to become visible before focusing.
+    this.document.defaultView?.requestAnimationFrame?.(() => {
+      const panel = this.searchControls()?.nativeElement;
+      panel?.scrollIntoView?.({ block: 'center' });
+      panel?.querySelector<HTMLElement>('input:not([type="hidden"]):not(:disabled), button:not(:disabled)')?.focus({ preventScroll: true });
+    });
+  }
 
   constructor() {
     this.registerMapViewportListeners();
@@ -2133,6 +2176,18 @@ export class ExploreSearchPageComponent implements OnInit {
     const start = formatShort(filter.checkInDate);
     const end = formatShort(filter.checkOutDate);
     return [start, end].filter(Boolean).join(' - ');
+  });
+
+  // List prices are per unit. Only the room quote can confirm the total for a stay.
+  readonly stayContext = computed(() => {
+    const stay = this.searchFilter();
+    const nights = (Date.parse(stay.checkOutDate) - Date.parse(stay.checkInDate)) / 86_400_000;
+    const duration = stay.rentalType === 'Hourly'
+      ? `${stay.durationHours} giờ`
+      : stay.rentalType === 'Overnight'
+        ? 'Qua đêm'
+        : Number.isInteger(nights) && nights > 0 ? `${nights} đêm` : 'Theo ngày';
+    return `${duration} · ${stay.guests} khách`;
   });
 
   readonly mobileSummarySecondLine = computed<string>(() => {
@@ -2855,6 +2910,10 @@ export class ExploreSearchPageComponent implements OnInit {
         error: () => {
           this.isLoading.set(false);
           this.loadError.set(true);
+          this.properties.set([]);
+          this.serverTotalCount.set(null);
+          this.serverFacets.set(null);
+          this.smartFilterChips.set([]);
         },
       });
   }
@@ -3336,7 +3395,7 @@ export class ExploreSearchPageComponent implements OnInit {
   getPriceUnitShort(mode: RentalType): string {
     switch (mode) {
       case 'Hourly': return 'giờ';
-      case 'Overnight': return 'đêm qua đêm';
+      case 'Overnight': return 'lượt qua đêm';
       default: return 'đêm';
     }
   }

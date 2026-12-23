@@ -89,9 +89,9 @@ describe('PhoneOtpModalComponent', () => {
     expect(dialog).not.toBeNull();
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(dialog?.getAttribute('aria-labelledby')).toBe('phone-otp-modal-title');
-    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe('Đăng nhập qua SMS OTP');
+    expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe('Đăng nhập bằng mã SMS');
 
-    const closeBtn = el.querySelector('button[aria-label="Đóng hộp thoại xác thực OTP"]');
+    const closeBtn = el.querySelector('button[aria-label="Đóng hộp thoại xác thực số điện thoại"]');
     expect(closeBtn).not.toBeNull();
     expect(closeBtn?.className).toContain('min-h-11');
 
@@ -322,7 +322,7 @@ describe('PhoneOtpModalComponent', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe(
-      'Xác thực SĐT đăng ký tài khoản'
+      'Xác thực số điện thoại để đăng ký'
     );
 
     const dialSelect = el.querySelector<HTMLSelectElement>('select#phone-otp-dial-code');
@@ -342,9 +342,9 @@ describe('PhoneOtpModalComponent', () => {
 
     // Primary CTA button uses high-contrast neutral disabled tokens and international copy without "0đ" for +82 (F15, F21)
     const sendBtn = Array.from(el.querySelectorAll('button')).find((b) =>
-      b.textContent?.includes('Gửi mã xác thực OTP')
+      b.textContent?.includes('Gửi mã qua SMS')
     )!;
-    expect(sendBtn.textContent).toContain('Gửi mã xác thực OTP (Miễn phí SMS)');
+    expect(sendBtn.textContent).toContain('Gửi mã qua SMS (Miễn phí SMS)');
     expect(sendBtn.textContent).not.toContain('0đ');
     expect(sendBtn.className).toContain('disabled:bg-[var(--surface-subtle)]');
     expect(sendBtn.className).toContain('disabled:text-[var(--text-muted)]');

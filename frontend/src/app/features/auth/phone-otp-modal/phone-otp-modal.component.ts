@@ -84,7 +84,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
             <button
               type="button"
               (click)="closeModal()"
-              aria-label="Đóng hộp thoại xác thực OTP"
+              aria-label="Đóng hộp thoại xác thực số điện thoại"
               class="min-h-11 min-w-11 flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer transition-colors shrink-0"
             >
               <i class="pi pi-times text-xs" aria-hidden="true"></i>
@@ -95,7 +95,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
           @if (isBookingVerifyMode) {
             <div class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5">
               <i class="pi pi-shield text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-              <span class="text-pretty">Cần xác thực số điện thoại qua tin nhắn SMS OTP để cấp quyền giữ chỗ và mã PIN khóa&nbsp;phòng.</span>
+              <span class="text-pretty">Xác thực số điện thoại bằng mã SMS để giữ chỗ và nhận mã PIN khóa&nbsp;phòng.</span>
             </div>
           }
 
@@ -261,7 +261,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
 
               <div>
                 <label for="phone-otp-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5 text-center">
-                  Nhập mã OTP gồm 6 chữ số <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+                  Nhập mã gồm 6 chữ số <span class="text-[var(--auth-alert-danger-fg)]" aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
                 </label>
                 <div class="flex justify-center">
                   <input
@@ -291,7 +291,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     [disabled]="loading()"
                     class="min-h-11 px-3 text-xs text-[var(--brand-primary)] hover:text-[var(--brand-primary-hover)] font-bold hover:underline cursor-pointer"
                   >
-                    Gửi lại mã OTP mới
+                    Gửi lại mã qua SMS
                   </button>
                 }
               </div>
@@ -422,8 +422,8 @@ export class PhoneOtpModalComponent implements OnChanges {
 
   get sendOtpActionLabel(): string {
     return this.selectedDialCode === '+84'
-      ? 'Gửi mã xác thực OTP (0đ SMS)'
-      : 'Gửi mã xác thực OTP (Miễn phí SMS)';
+      ? 'Gửi mã qua SMS (0đ SMS)'
+      : 'Gửi mã qua SMS (Miễn phí SMS)';
   }
 
   get isBookingVerifyMode(): boolean {
@@ -436,11 +436,11 @@ export class PhoneOtpModalComponent implements OnChanges {
 
   get modalTitle(): string {
     if (this.step() === 'complete-profile') return 'Chào mừng thành viên mới';
-    if (this.mode === 'register') return 'Xác thực SĐT đăng ký tài khoản';
-    if (this.mode === 'link') return 'Liên kết Số Điện Thoại';
-    if (this.mode === 'reset-password') return 'Xác thực SĐT đặt lại mật khẩu';
-    if (this.isBookingVerifyMode) return 'Xác thực SĐT Giữ Phòng';
-    return 'Đăng nhập qua SMS OTP';
+    if (this.mode === 'register') return 'Xác thực số điện thoại để đăng ký';
+    if (this.mode === 'link') return 'Liên kết số điện thoại';
+    if (this.mode === 'reset-password') return 'Xác thực số điện thoại để đặt lại mật khẩu';
+    if (this.isBookingVerifyMode) return 'Xác thực số điện thoại để giữ phòng';
+    return 'Đăng nhập bằng mã SMS';
   }
 
   get modalSubtitle(): string {
@@ -450,9 +450,9 @@ export class PhoneOtpModalComponent implements OnChanges {
 
   get verifyActionLabel(): string {
     if (this.mode === 'reset-password') return 'Xác nhận mã & Đặt lại mật khẩu';
-    if (this.isBookingVerifyMode) return 'Xác thực & Tiến hành Giữ phòng';
+    if (this.isBookingVerifyMode) return 'Xác thực và giữ phòng';
     if (this.mode === 'register') return 'Xác nhận & Hoàn tất đăng ký';
-    if (this.mode === 'link') return 'Xác nhận & Liên kết SĐT';
+    if (this.mode === 'link') return 'Xác nhận và liên kết số điện thoại';
     return 'Xác nhận & Đăng nhập';
   }
 
@@ -699,7 +699,7 @@ export class PhoneOtpModalComponent implements OnChanges {
       }
       this.clearRecaptchaState();
       this.loading.set(false);
-      const msg = err instanceof Error && err.message ? err.message : 'Không thể gửi mã SMS OTP. Vui lòng thử lại sau.';
+      const msg = err instanceof Error && err.message ? err.message : 'Không thể gửi mã qua SMS. Vui lòng thử lại sau.';
       this.errorMessage.set(msg);
     }
   }
@@ -710,7 +710,7 @@ export class PhoneOtpModalComponent implements OnChanges {
     }
     const trimmedOtp = this.otpCode.trim();
     if (trimmedOtp.length < 6) {
-      this.errorMessage.set('Mã OTP phải bao gồm 6 chữ số.');
+      this.errorMessage.set('Mã xác thực phải gồm 6 chữ số.');
       return;
     }
 
@@ -772,7 +772,7 @@ export class PhoneOtpModalComponent implements OnChanges {
       });
     } catch (verifyErr: unknown) {
       this.loading.set(false);
-      const msg = verifyErr instanceof Error && verifyErr.message ? verifyErr.message : 'Mã OTP không hợp lệ hoặc đã hết hạn.';
+      const msg = verifyErr instanceof Error && verifyErr.message ? verifyErr.message : 'Mã xác thực không đúng hoặc đã hết hạn. Hãy kiểm tra lại hoặc yêu cầu mã mới.';
       this.errorMessage.set(msg);
     }
   }

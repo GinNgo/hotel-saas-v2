@@ -77,19 +77,70 @@ export interface RecentSearchItem {
   standalone: true,
   imports: [CommonModule, FormsModule, BookingDatePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    :host { display: block; min-width: 0; }
+    .search-fields > div { min-width: 0; }
+    .stay-modes button[aria-pressed="true"] {
+      background-color: var(--brand-primary);
+      color: var(--brand-primary-fg);
+    }
+    .stay-modes button:focus-visible, .search-fields button:focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+    .search-fields label, :host ::ng-deep .booking-date-picker-root label {
+      text-transform: none;
+      letter-spacing: normal;
+      color: var(--text-primary);
+    }
+    /* Only the embedded compact picker uses the two-column phone layout.
+       PrimeNG appends its calendar to body, outside this scoped selector. */
+    :host ::ng-deep .booking-date-picker-root .grid > div,
+    :host ::ng-deep .booking-date-picker-root .p-datepicker-input { min-width: 0; }
+    :host ::ng-deep .booking-date-picker-root .items-baseline > span { display: none; }
+    :host ::ng-deep .overnight .booking-date-picker-root output > span:last-child { display: none; }
+    :host ::ng-deep .overnight .booking-date-picker-root label { white-space: normal; }
+    :host ::ng-deep .overnight .booking-date-picker-root .grid { align-items: end; }
+    @media (max-width: 639px) {
+      :host ::ng-deep .booking-date-picker-root .grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: .5rem;
+      }
+      :host ::ng-deep .hourly .booking-date-picker-root .grid > div:first-child { grid-column: 1 / -1; }
+      :host ::ng-deep .booking-date-picker-root .p-datepicker-input {
+        padding-inline: 1.875rem .25rem !important;
+        font-size: .875rem;
+      }
+      :host ::ng-deep .booking-date-picker-root p-datepicker + i { left: .5rem; }
+      :host ::ng-deep .overnight .booking-date-picker-root output { padding-inline: .5rem; }
+      .search-fields { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+    }
+    @media (max-width: 359px) {
+      .search-fields { grid-template-columns: 1fr; }
+      .search-fields > div { grid-column: 1 / -1; }
+      .search-action > div { display: none; }
+      :host ::ng-deep .booking-date-picker-root .grid { grid-template-columns: 1fr; }
+    }
+    @media (min-width: 1024px) and (max-width: 1160px) {
+      .search-fields { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.35fr) 10rem 8.5rem; }
+      .search-fields > div { grid-column: auto; }
+      .near-label { display: none; }
+      :host ::ng-deep .booking-date-picker-root .p-datepicker-input { padding-inline-end: .25rem !important; }
+    }
+  `],
   template: `
     <section
       [class.compact-filter-bar]="!showSecondaryChips"
-      class="bg-[var(--surface-card)] rounded-2xl shadow-xl border border-[var(--border-subtle)] p-2.5 sm:p-3 md:px-4 md:py-2 transition-all"
+      class="bg-[var(--surface-card)] rounded-2xl shadow-card border border-[var(--border-subtle)] p-2.5 sm:p-3 md:px-4 md:py-3"
       aria-label="Bộ lọc tìm kiếm đặt phòng"
     >
       <!-- 1. TABS CHỌN HÌNH THỨC LƯU TRÚ (THEO NGÀY / THEO GIỜ / QUA ĐÊM) -->
       <div
-        class="flex flex-wrap items-center justify-between gap-2 pb-1.5 mb-1.5 border-b border-[var(--border-subtle)]"
+        class="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2 border-b border-[var(--border-subtle)]"
       >
         <div class="w-full md:w-auto">
           <div
-            class="grid grid-cols-3 sm:inline-flex gap-1 p-1 bg-[var(--surface-subtle)] border border-[var(--border-subtle)] rounded-xl w-full sm:w-auto"
+            class="stay-modes grid grid-cols-3 sm:inline-flex gap-1 w-full sm:w-auto"
             role="group"
             aria-label="Chọn hình thức lưu trú"
           >
@@ -98,33 +149,22 @@ export interface RecentSearchItem {
                 type="button"
                 [attr.aria-pressed]="rentalType() === tab.type"
                 (click)="selectRentalType(tab.type)"
-                class="min-h-11 flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 px-2 sm:px-3 py-1 rounded-lg text-xs sm:text-sm font-semibold transition-all cursor-pointer"
+                class="min-w-0 min-h-11 flex items-center justify-center gap-2 px-1 sm:px-4 py-1 rounded-lg text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
                 [class.bg-[var(--brand-primary)]]="rentalType() === tab.type"
                 [class.text-[var(--brand-primary-fg)]]="rentalType() === tab.type"
                 [class.shadow-sm]="rentalType() === tab.type"
                 [class.text-[var(--text-primary)]]="rentalType() !== tab.type"
                 [class.hover:bg-[var(--surface-card)]]="rentalType() !== tab.type"
               >
-                <i [class]="tab.icon + ' text-sm sm:text-base shrink-0'" aria-hidden="true"></i>
-                <div class="text-left min-w-0 leading-tight">
-                  <div class="flex items-center gap-1.5">
-                    <span class="truncate">{{ tab.label }}</span>
-                  </div>
-                  <p
-                    class="text-xs leading-tight font-normal hidden md:block"
-                    [ngClass]="rentalType() === tab.type
-                      ? 'text-[var(--brand-primary-fg)]'
-                      : 'text-[var(--text-secondary)]'"
-                  >
-                    {{ tab.subLabel }}
-                  </p>
-                </div>
+                <i class="hidden sm:inline-flex" aria-hidden="true"><i [class]="tab.icon"></i></i>
+                <span>{{ tab.label }}</span>
+                <span class="sr-only">{{ tab.subLabel }}</span>
               </button>
             }
           </div>
           <p
             data-testid="filter-mobile-mode-window-hint"
-            class="md:hidden text-xs text-[var(--text-secondary)] mt-1.5 px-1"
+            class="md:hidden text-center text-xs text-[var(--text-secondary)] mt-1.5 px-1" aria-live="polite"
           >
             {{ mobileModeWindowHint() }}
           </p>
@@ -133,24 +173,24 @@ export interface RecentSearchItem {
         <!-- Tóm tắt khung giờ nhận - trả phòng tự động -->
         <div
           data-testid="filter-stay-summary"
-          class="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]"
+          class="hidden md:flex items-center gap-1.5 text-xs text-[var(--text-secondary)]" aria-live="polite"
         >
           <i class="pi pi-clock text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-          <span class="tabular-nums">{{ computedStaySummary() }}</span>
+          <span class="tabular-nums">{{ rentalType() === 'Hourly' ? computedStaySummary() : mobileModeWindowHint() }}</span>
         </div>
       </div>
 
       <!-- 2. LƯỚI INPUT TÌM KIẾM CHÍNH -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-2.5 items-start">
+      <div class="search-fields grid sm:grid-cols-2 lg:grid-cols-12 gap-2 sm:gap-2.5 items-start">
         <!-- Cột 1: Điểm đến / Địa danh / Khu du lịch / Tên cơ sở (3 cột khi Hourly, 4 cột khi Daily/Overnight trên lg) -->
         <div
           #destinationGroup
-          class="sm:col-span-2 relative flex flex-col"
+          class="col-span-2 relative flex flex-col"
           [ngClass]="rentalType() === 'Hourly' ? 'lg:col-span-3' : 'lg:col-span-4'"
         >
           <div class="flex items-center justify-between mb-1 min-h-6">
             <label for="booking-destination" class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap">
-              Điểm đến
+              Điểm đến hoặc tên chỗ nghỉ
             </label>
           </div>
           <div class="flex items-center gap-1.5">
@@ -173,10 +213,12 @@ export interface RecentSearchItem {
                 [attr.aria-expanded]="showSuggestionsDropdown() && filteredSuggestions().length > 0"
                 [attr.aria-controls]="showSuggestionsDropdown() && filteredSuggestions().length > 0 ? 'destination-options' : null"
                 [attr.aria-activedescendant]="showSuggestionsDropdown() && activeSuggestion() >= 0 ? 'destination-option-' + activeSuggestion() : null"
-                placeholder="Tìm điểm đến, khách sạn..."
+                placeholder="Bạn muốn đi đâu?"
+                enterkeyhint="search"
+                autocomplete="off"
                 [class.pr-11]="!!destinationKeyword()"
                 [class.pr-3]="!destinationKeyword()"
-                class="w-full h-11 pl-9 sm:pl-10 rounded-xl border border-[var(--border-strong)] text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-card)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 hover:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
+                class="w-full h-11 pl-9 sm:pl-10 rounded-xl border border-[var(--border-strong)] text-base sm:text-sm font-medium text-[var(--text-primary)] bg-[var(--surface-card)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 hover:border-[var(--brand-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] shadow-2xs transition-colors"
               />
               @if (destinationKeyword()) {
                 <button
@@ -194,19 +236,21 @@ export interface RecentSearchItem {
               type="button"
               data-testid="locate-near-me-btn"
               (click)="useCurrentLocation()"
+              [disabled]="isLocating()"
+              [attr.aria-busy]="isLocating()"
               [attr.aria-label]="isLocating() ? 'Đang định vị... vị trí của bạn' : 'Gần tôi — Tìm cơ sở lưu trú gần vị trí của bạn'"
               class="min-w-11 min-h-11 h-11 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs text-[var(--brand-primary)] hover:underline font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
               title="Tìm cơ sở lưu trú gần vị trí của tôi"
             >
-              <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-map-marker'" aria-hidden="true"></i>
-              <span class="sr-only sm:not-sr-only">{{ isLocating() ? 'Đang định vị...' : 'Gần tôi' }}</span>
+              <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-crosshairs'" aria-hidden="true"></i>
+              <span class="near-label sr-only min-[380px]:not-sr-only sm:not-sr-only">Gần tôi</span>
             </button>
           </div>
 
           <!-- Dropdown Gợi ý Phân nhóm & Lịch sử tìm kiếm -->
-          @if (showSuggestionsDropdown() && (filteredSuggestions().length > 0 || recentSearches().length > 0)) {
+          @if (showSuggestionsDropdown() && (filteredSuggestions().length > 0 || (!destinationKeyword().trim() && recentSearches().length > 0))) {
             <div
-              class="absolute z-40 left-0 right-0 top-full mt-1.5 bg-[var(--surface-card)] rounded-2xl shadow-2xl border border-[var(--border-subtle)] max-h-96 overflow-y-auto divide-y divide-[var(--border-subtle)]"
+              class="absolute z-40 left-0 right-0 top-full mt-1.5 bg-[var(--surface-card)] rounded-2xl shadow-2xl border border-[var(--border-subtle)] max-h-[min(24rem,48dvh)] overflow-y-auto overscroll-contain divide-y divide-[var(--border-subtle)]"
             >
               <!-- 1. LỊCH SỬ TÌM KIẾM GẦN ĐÂY -->
               @if (!destinationKeyword().trim() && recentSearches().length > 0) {
@@ -265,7 +309,7 @@ export interface RecentSearchItem {
                   <span>{{ destinationKeyword().trim() ? 'Gợi ý tìm kiếm' : 'Điểm đến thịnh hành (34 tỉnh thành)' }}</span>
                   <button
                     type="button"
-                    (click)="showSuggestionsDropdown.set(false)"
+                    (click)="dismissDestination()"
                     class="min-h-11 px-3 inline-flex items-center text-[var(--brand-primary)] font-semibold hover:underline cursor-pointer"
                   >
                     Đóng
@@ -307,7 +351,7 @@ export interface RecentSearchItem {
                     </div>
 
                     <span
-                      class="text-xs font-semibold px-2 py-0.5 rounded-full shrink-0"
+                      class="sr-only sm:not-sr-only sm:text-xs sm:font-semibold sm:px-2 sm:py-0.5 sm:rounded-full shrink-0"
                       [ngClass]="getSuggestionTypePillClass(item.type)"
                     >
                       {{ getSuggestionTypeLabel(item.type) }}
@@ -325,7 +369,9 @@ export interface RecentSearchItem {
 
         <!-- Cột 2: Bộ chọn Ngày / Giờ linh hoạt theo Chế độ Lưu trú (5 cột khi Hourly, 4 cột khi Daily/Overnight trên lg) -->
         <div
-          class="sm:col-span-2"
+          class="col-span-2"
+          [class.hourly]="rentalType() === 'Hourly'"
+          [class.overnight]="rentalType() === 'Overnight'"
           [ngClass]="rentalType() === 'Hourly' ? 'lg:col-span-5' : 'lg:col-span-4'"
           (pointerdown)="showSuggestionsDropdown.set(false)"
           (mousedown)="showSuggestionsDropdown.set(false)"
@@ -335,6 +381,7 @@ export interface RecentSearchItem {
           <app-booking-date-picker
             [compact]="true"
             [showCaptions]="showSecondaryChips"
+            [checkOutTimeHint]="rentalType() === 'Overnight' ? '10:00' : '12:00'"
             [rentalType]="rentalType()"
             [checkInDate]="checkInDate()"
             [checkOutDate]="checkOutDate()"
@@ -356,19 +403,19 @@ export interface RecentSearchItem {
             >
               Số khách
             </label>
-            <span class="text-xs text-[var(--text-secondary)] shrink-0">1 phòng</span>
+            <span class="hidden sm:inline text-xs text-[var(--text-secondary)] shrink-0">1 phòng</span>
           </div>
-          <div class="flex items-center border border-[var(--border-strong)] rounded-xl px-0.5 h-11 bg-[var(--surface-card)] hover:border-[var(--brand-primary)] transition-colors" role="group" aria-label="Số khách, một phòng">
+          <div class="flex items-center border border-[var(--border-strong)] rounded-xl h-11 bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] transition-colors" role="group" aria-label="Số khách, một phòng">
             <button
               type="button"
               (click)="adjustGuests(-1)"
               [disabled]="guests() <= 1"
               aria-label="Giảm số khách"
-              class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="min-w-11 min-h-11 w-11 h-11 rounded-lg hover:bg-[var(--border-subtle)] text-[var(--brand-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               -
             </button>
-            <output id="booking-guests-value" class="flex-1 text-center text-xs font-semibold text-[var(--text-primary)] whitespace-nowrap px-1 tabular-nums" aria-live="polite" aria-atomic="true">
+            <output id="booking-guests-value" class="flex-1 text-center text-xs font-semibold text-[var(--text-primary)] tabular-nums" aria-live="polite" aria-atomic="true">
               {{ guests() }} khách
             </output>
             <button
@@ -376,7 +423,7 @@ export interface RecentSearchItem {
               (click)="adjustGuests(1)"
               [disabled]="guests() >= 20"
               aria-label="Tăng số khách"
-              class="min-w-11 min-h-11 w-11 h-11 rounded-lg bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              class="min-w-11 min-h-11 w-11 h-11 rounded-lg hover:bg-[var(--border-subtle)] text-[var(--brand-primary)] font-bold flex items-center justify-center cursor-pointer transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               +
             </button>
@@ -387,14 +434,14 @@ export interface RecentSearchItem {
         </div>
 
         <!-- Cột 4: Nút Tìm kiếm (2 cột trên lg) -->
-        <div class="sm:col-span-1 lg:col-span-2 flex flex-col">
-          <div class="hidden sm:flex items-center mb-1 min-h-6 invisible" aria-hidden="true">
+        <div class="search-action sm:col-span-1 lg:col-span-2 flex flex-col">
+          <div class="flex items-center mb-1 min-h-6 invisible" aria-hidden="true">
             <span class="block text-xs font-semibold uppercase leading-normal py-0.5">Tìm kiếm</span>
           </div>
           <button
             type="button"
             (click)="emitSearch()"
-            class="w-full h-11 px-4 bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold rounded-xl shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
+            class="w-full min-h-11 px-1 sm:px-2 text-sm bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold rounded-xl transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
             <i class="pi pi-search" aria-hidden="true"></i>
             <span>Tìm phòng</span>
@@ -479,6 +526,7 @@ export class BookingFilterBarComponent {
   readonly gpsDisplayLabel = signal<string>('');
 
   onDestinationKeydown(event: KeyboardEvent): void {
+    if (event.isComposing) return;
     const suggestions = this.filteredSuggestions();
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
@@ -488,6 +536,10 @@ export class BookingFilterBarComponent {
         this.activeSuggestion.set(this.activeSuggestion() < 0
           ? (direction === 1 ? 0 : suggestions.length - 1)
           : (this.activeSuggestion() + direction + suggestions.length) % suggestions.length);
+        const option = this.destinationGroup?.nativeElement.querySelector<HTMLElement>(
+          '#destination-option-' + this.activeSuggestion()
+        );
+        option?.scrollIntoView?.({ block: 'nearest' });
       }
     } else if (event.key === 'Enter') {
       event.preventDefault();
@@ -508,12 +560,13 @@ export class BookingFilterBarComponent {
       return;
     }
     if (!this.destinationGroup?.nativeElement.contains(target)) {
-      this.showSuggestionsDropdown.set(false);
+      this.dismissDestination();
     }
   }
 
   @HostListener('keydown.escape')
   dismissDestination(): void {
+    this.activeSuggestion.set(-1);
     this.showSuggestionsDropdown.set(false);
   }
 
@@ -616,12 +669,12 @@ export class BookingFilterBarComponent {
   readonly mobileModeWindowHint = computed<string>(() => {
     const mode = this.rentalType();
     if (mode === 'Hourly') {
-      return 'Chọn giờ nhận linh hoạt · Nghỉ ngắn trong ngày theo số giờ';
+      return this.computedStaySummary();
     }
     if (mode === 'Overnight') {
-      return 'Nhận phòng từ 21:00 tối · Trả phòng trước 10:00 sáng hôm sau';
+      return 'Nhận từ 21:00 · Trả trước 10:00 hôm sau';
     }
-    return 'Nhận phòng từ 14:00 · Trả phòng trước 12:00 trưa hôm sau';
+    return `Nhận từ 14:00 · Trả trước 12:00 · ${this.nightCount()} đêm`;
   });
 
   readonly computedStaySummary = computed<string>(() => {
@@ -911,9 +964,7 @@ export class BookingFilterBarComponent {
       this.checkInTime.set('21:00');
       this.checkOutDate.set(this.addDays(this.checkInDate(), 1));
     } else {
-      if (prevType === 'Overnight' && this.checkInTime() === '21:00') {
-        this.checkInTime.set('14:00');
-      }
+      this.checkInTime.set('14:00');
       if (this.checkOutDate() <= this.checkInDate()) {
         this.checkOutDate.set(this.addDays(this.checkInDate(), 1));
       }
@@ -922,6 +973,8 @@ export class BookingFilterBarComponent {
   }
 
   onDestinationInput(value: string): void {
+    this.cancelLocationRequest();
+    this.searchError.set('');
     this.activeSuggestion.set(-1);
     if (!value.trim()) {
       this.userCoords.set(null);
@@ -936,6 +989,8 @@ export class BookingFilterBarComponent {
   }
 
   clearDestination(): void {
+    this.cancelLocationRequest();
+    this.searchError.set('');
     this.userCoords.set(null);
     this.gpsAccuracyMeters.set(null);
     this.gpsDisplayLabel.set('');
@@ -1017,7 +1072,7 @@ export class BookingFilterBarComponent {
   }
 
   selectRecentSearch(item: RecentSearchItem): void {
-    this.destinationKeyword.set(item.keyword);
+    this.onDestinationInput(item.keyword);
     this.userCoords.set(null);
     this.gpsAccuracyMeters.set(null);
     this.gpsDisplayLabel.set('');
@@ -1137,7 +1192,17 @@ export class BookingFilterBarComponent {
     this.notifyToggleChange();
   }
 
+  // A late browser callback must not replace a destination the guest has since edited.
+  private locationRequest = 0;
+
+  private cancelLocationRequest(): void {
+    this.locationRequest++;
+    this.isLocating.set(false);
+  }
+
   useCurrentLocation(): void {
+    if (this.isLocating()) return;
+    this.dismissDestination();
     this.searchError.set('');
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       this.searchError.set('Trình duyệt của bạn không hỗ trợ hoặc chưa bật định vị GPS.');
@@ -1145,8 +1210,11 @@ export class BookingFilterBarComponent {
     }
 
     this.isLocating.set(true);
+    const request = ++this.locationRequest;
+    const isCurrent = () => !this.destroyRef.destroyed && request === this.locationRequest;
 
     const onSuccess = (pos: GeolocationPosition): void => {
+      if (!isCurrent()) return;
       const lat = pos.coords.latitude;
       const lng = pos.coords.longitude;
       const acc = Number.isFinite(pos.coords.accuracy) ? Math.round(pos.coords.accuracy) : null;
@@ -1161,14 +1229,16 @@ export class BookingFilterBarComponent {
       this.selectedTouristZoneSlug.set(null);
       this.selectedLandmarkSlug.set(null);
       this.showSuggestionsDropdown.set(false);
-      this.emitSearch();
+      this.submitFilter();
 
+      if (!isCurrent()) return;
       this.locationService
         ?.reverseGeocode(lat, lng)
         ?.pipe(takeUntilDestroyed(this.destroyRef))
         ?.subscribe((info) => {
           const current = this.userCoords();
-          if (!current || current.lat !== lat || current.lng !== lng) return;
+          if (!isCurrent() || !current || current.lat !== lat || current.lng !== lng ||
+              this.destinationKeyword() !== this.gpsDisplayLabel()) return;
           if (info?.displayLabel) {
             const enriched = info.displayLabel.trim();
             this.gpsDisplayLabel.set(enriched);
@@ -1178,6 +1248,7 @@ export class BookingFilterBarComponent {
     };
 
     const onFinalError = (err: GeolocationPositionError): void => {
+      if (!isCurrent()) return;
       this.isLocating.set(false);
       console.warn('Geolocation error:', err);
       if (err.code === 1) {
@@ -1198,6 +1269,7 @@ export class BookingFilterBarComponent {
     navigator.geolocation.getCurrentPosition(
       onSuccess,
       (stage1Err) => {
+        if (!isCurrent()) return;
         if (stage1Err.code === 2 || stage1Err.code === 3) {
           navigator.geolocation.getCurrentPosition(onSuccess, onFinalError, {
             enableHighAccuracy: false,
@@ -1255,11 +1327,17 @@ export class BookingFilterBarComponent {
       this.emitSearch();
       return;
     }
-    this.showSuggestionsDropdown.set(false);
+    this.dismissDestination();
     this.draftFilterChange.emit(this.buildFilterPayload());
   }
 
   emitSearch(): void {
+    this.cancelLocationRequest();
+    this.submitFilter();
+  }
+
+  private submitFilter(): void {
+    this.dismissDestination();
     try {
       readPublicStay({
         rentalType: this.rentalType(),
@@ -1275,7 +1353,6 @@ export class BookingFilterBarComponent {
       this.searchError.set(error instanceof Error ? error.message : 'Thông tin tìm kiếm không hợp lệ.');
       return;
     }
-    this.showSuggestionsDropdown.set(false);
     const payload = this.buildFilterPayload();
     if (payload.destinationKeyword) {
       this.saveSearchToHistory(payload.destinationKeyword);

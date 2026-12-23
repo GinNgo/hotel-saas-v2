@@ -4,7 +4,6 @@ import {
   Component,
   DestroyRef,
   ElementRef,
-  NgZone,
   OnInit,
   computed,
   effect,
@@ -27,7 +26,7 @@ import { Title } from '@angular/platform-browser';
 import { Password } from 'primeng/password';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
-import { ThemeService } from '../../../core/services/theme.service';
+import { GoogleAuthButtonComponent } from '../google-auth-button.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { LoginResponse, RegisterResponse } from '../../../core/models/auth.model';
@@ -85,18 +84,11 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 
 export type RegisterTab = 'email' | 'phone';
 
-const GOOGLE_GIS_BUTTON_OPTIONS = {
-  text: 'continue_with' as const,
-  locale: 'vi',
-  shape: 'rectangular' as const,
-  size: 'large' as const
-};
-
 /**
  * Trang Đăng ký tài khoản Hội viên Khách lưu trú (Guest Portal Registration) phân hệ kép:
  * - Tab 1: Đăng ký bằng Email (Tinh gọn: Họ tên, Email, Mật khẩu — không ép nhập SĐT ngay).
  * - Tab 2: Đăng ký bằng Số điện thoại (SMS OTP Firebase — đăng ký 1-chạm không cần nhớ mật khẩu).
- * - Phía dưới: Đăng ký / Đăng nhập 1-chạm qua Google OAuth (Mở popup native).
+ * - Google OAuth dùng chung nút với trang đăng nhập.
  */
 @Component({
   selector: 'app-register',
@@ -108,6 +100,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
     ReactiveFormsModule,
     RouterLink,
     Password,
+    GoogleAuthButtonComponent,
     PhoneOtpModalComponent
   ],
   styles: [`
@@ -116,21 +109,50 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       color: var(--text-muted);
       opacity: 1;
     }
+      @media (max-height: 46rem) and (max-width: 47.99rem) {
+        .registration-title { margin-bottom: .5rem; }
+        .registration-title p { display: none; }
+        .registration-methods { margin-block: .25rem; }
+        .auth-tabs { margin-bottom: .5rem; }
+        form > :not(:last-child) { margin-bottom: .375rem; }
+        form .app-field-label { margin-bottom: .1875rem; }
+      }
   `],
   template: `
     <div class="w-full">
-      <div class="text-center mb-5">
+      <div class="registration-title text-center mb-3">
         <h1 class="font-display text-2xl font-bold text-[var(--text-primary)] text-balance">Tạo tài khoản hội viên</h1>
         <p class="text-xs text-[var(--text-secondary)] mt-1.5 max-w-xs mx-auto leading-relaxed text-pretty">
-          Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận&nbsp;nhanh
+          Quản lý đặt phòng và tích điểm sau mỗi kỳ lưu trú.
         </p>
+      </div>
+
+      @if (errorMessage()) {
+        <div
+          role="alert"
+          class="[overflow-wrap:anywhere] mb-5 p-3.5 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
+        >
+          <i class="pi pi-exclamation-triangle text-base text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
+          <span>{{ errorMessage() }}</span>
+        </div>
+      }
+
+      <app-google-auth-button
+        [busy]="loading()"
+        (credential)="handleGoogleCredential($event)"
+        (fallback)="registerWithGoogle()"
+      />
+      <div class="registration-methods flex items-center gap-3 my-2 text-xs text-[var(--text-muted)]" aria-hidden="true">
+        <span class="flex-1 border-t border-[var(--border-subtle)]"></span>
+        hoặc
+        <span class="flex-1 border-t border-[var(--border-subtle)]"></span>
       </div>
 
       <!-- 1. BỘ CHUYỂN TAB ĐĂNG KÝ (EMAIL vs SỐ ĐIỆN THOẠI) -->
       <div
         role="tablist"
         aria-label="Phương thức đăng ký"
-        class="auth-tabs mb-5"
+        class="auth-tabs mb-3"
       >
         <button
           #emailTabBtn
@@ -152,7 +174,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             [ngClass]="activeTab() === 'email' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
             aria-hidden="true"
           ></i>
-          <span class="text-balance">Đăng ký bằng&nbsp;Email</span>
+          <span class="text-balance">Email</span>
         </button>
 
         <button
@@ -175,19 +197,9 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             [ngClass]="activeTab() === 'phone' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
             aria-hidden="true"
           ></i>
-          <span class="text-balance">Đăng ký bằng Số&nbsp;điện&nbsp;thoại</span>
+          <span class="text-balance">Điện thoại</span>
         </button>
       </div>
-
-      @if (errorMessage()) {
-        <div
-          role="alert"
-          class="mb-5 p-3.5 rounded-xl bg-[var(--auth-alert-danger-bg)] border border-[var(--auth-alert-danger-border)] text-[var(--auth-alert-danger-fg)] text-sm flex items-start gap-2.5 animate-fade-in"
-        >
-          <i class="pi pi-exclamation-triangle text-base text-[var(--auth-alert-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
-          <span>{{ errorMessage() }}</span>
-        </div>
-      }
 
       <div
         id="register-tabpanel"
@@ -201,7 +213,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           (ngSubmit)="onEmailSubmit()"
           [attr.aria-busy]="loading()"
           novalidate
-          class="space-y-4"
+          class="space-y-3"
         >
           <!-- Full Name Field -->
           <div class="app-form-field">
@@ -226,13 +238,15 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Email Field -->
           <div class="app-form-field">
             <label for="email" id="email-label" class="app-field-label">
-              Email nhận thông báo &amp; vé phòng <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              Email nhận phiếu xác nhận <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <input
               id="email"
               formControlName="email"
               type="email"
               autocomplete="email"
+                autocapitalize="none"
+                spellcheck="false"
               placeholder="ten@vidu.vn"
               class="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [attr.aria-invalid]="emailError ? 'true' : null"
@@ -251,22 +265,25 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             <p-password
               inputId="password"
               formControlName="password"
-              [feedback]="true"
+              [feedback]="false"
               [toggleMask]="true"
-              placeholder="Nhập mật khẩu của bạn"
-              promptLabel="Nhập mật khẩu an toàn"
-              weakLabel="Yếu"
-              mediumLabel="Trung bình"
-              strongLabel="Mạnh"
+              placeholder="Tạo mật khẩu mới"
               autocomplete="new-password"
               styleClass="w-full"
               inputStyleClass="app-form-control placeholder:text-[var(--text-muted)] placeholder:opacity-100"
               [invalid]="!!passwordError"
               [pt]="{ pcInputText: { root: { 'aria-describedby': passwordDescribedBy, 'aria-invalid': passwordError ? 'true' : undefined } } }"
             />
-            <p id="password-rules-hint" class="text-xs text-[var(--text-secondary)] mt-1.5 leading-relaxed text-pretty">
-              Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký&nbsp;tự&nbsp;đặc&nbsp;biệt
-            </p>
+            <ul id="password-rules-hint" aria-label="Yêu cầu mật khẩu" class="grid grid-cols-[auto_auto_1fr] gap-x-2 gap-y-1 mt-1.5 text-xs leading-4 text-pretty text-[var(--text-secondary)]">
+              @for (rule of passwordRules; track rule.key) {
+                @let missing = !emailRegisterForm.controls.password.value || emailRegisterForm.controls.password.hasError(rule.key);
+                <li [attr.data-met]="!missing" class="inline-flex gap-0.5 items-center last:col-span-2 data-[met=true]:text-[var(--brand-primary)]">
+                  <span aria-hidden="true" class="w-3 shrink-0 text-center font-bold">{{ missing ? '–' : '✓' }}</span>
+                  <span class="sr-only">{{ missing ? 'Còn thiếu' : 'Đã đạt' }}</span>
+                  {{ rule.label }}
+                </li>
+              }
+            </ul>
             @if (passwordError) {
               <p id="password-error" role="alert" class="app-field-error">{{ passwordError }}</p>
             }
@@ -291,17 +308,15 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
             />
             @if (confirmPasswordError) {
               <p id="confirmPassword-error" role="alert" class="app-field-error">{{ confirmPasswordError }}</p>
-            }
+            } @else if (emailRegisterForm.controls.confirmPassword.value && emailRegisterForm.controls.confirmPassword.valid && emailRegisterForm.controls.password.valid) {
+                <p role="status" class="text-xs text-[var(--brand-primary)] mt-1">
+                  <i class="pi pi-check-circle" aria-hidden="true"></i> Mật khẩu trùng khớp
+                </p>
+              }
           </div>
 
-          <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
-          <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
-            <i class="pi pi-info-circle text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-            <span class="text-pretty">Bạn không cần nhập số điện thoại lúc này. Khi đặt giữ phòng, hệ thống sẽ kích hoạt xác thực SMS&nbsp;OTP&nbsp;nhanh&nbsp;gọn.</span>
-          </p>
-
           <!-- Submit Button -->
-          <div class="pt-2">
+          <div class="pt-1">
             <button
               type="submit"
               [disabled]="loading()"
@@ -316,6 +331,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               }
             </button>
           </div>
+          <p class="text-center text-xs text-[var(--text-secondary)]">Bạn có thể xác thực số điện thoại khi giữ phòng.</p>
         </form>
       }
 
@@ -324,7 +340,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
         <form
           (ngSubmit)="startPhoneRegistration()"
           novalidate
-          class="space-y-4"
+          class="space-y-3"
         >
           <!-- Full Name Field (Optional) -->
           <div class="app-form-field">
@@ -345,7 +361,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Phone Number with Country Code -->
           <div class="app-form-field">
             <label for="regPhoneNumber" class="app-field-label">
-              Số điện thoại nhận mã OTP <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
+              Số điện thoại nhận mã SMS <span aria-hidden="true">*</span><span class="sr-only"> (bắt buộc)</span>
             </label>
             <div class="flex gap-2 items-center">
               <div class="relative shrink-0">
@@ -382,7 +398,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
               </div>
             </div>
             <p id="regPhoneNumber-hint" class="text-xs text-[var(--text-muted)] mt-1.5 leading-relaxed text-pretty">
-              Hệ thống sẽ gửi mã SMS OTP 6 chữ số để xác&nbsp;thực&nbsp;tức&nbsp;thì.
+              Bạn sẽ nhận mã xác thực gồm 6 chữ số qua SMS.
             </p>
             @if (phoneError()) {
               <p id="regPhoneNumber-error" role="alert" class="app-field-error">{{ phoneError() }}</p>
@@ -392,62 +408,22 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
           <!-- Progressive Profiling Notice (flat subtle background without nested card border/shadow) -->
           <p class="px-3 py-2.5 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2">
             <i class="pi pi-bolt text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
-            <span class="text-pretty">Đăng ký 1-chạm không cần mật khẩu! Sau khi đăng nhập, hệ thống sẽ gợi ý thêm Email để nhận vé phòng và Hóa đơn lưu trú&nbsp;PDF.</span>
+            <span class="text-pretty">Bạn có thể bổ sung email sau để nhận phiếu xác nhận và Hóa đơn lưu trú&nbsp;PDF.</span>
           </p>
 
           <!-- Action Button: Open SMS OTP Modal -->
-          <div class="pt-2">
+          <div class="pt-1">
             <button
               type="submit"
               [disabled]="loading()"
               class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
             >
               <i class="pi pi-send text-sm" aria-hidden="true"></i>
-              <span>Gửi mã SMS OTP xác thực</span>
+              <span>Nhận mã qua SMS</span>
             </button>
           </div>
         </form>
       }
-      </div>
-
-      <!-- 3. SOCIAL REGISTRATION ONE-TAP BUTTON (GOOGLE OAUTH POPUP - G0-02) -->
-      <div class="mt-5 space-y-3">
-        <div class="relative flex items-center justify-center py-1">
-          <div class="absolute inset-0 flex items-center" aria-hidden="true">
-            <div class="w-full border-t border-[var(--border-subtle)]"></div>
-          </div>
-          <span class="relative z-10 bg-[var(--surface-card)] px-3 text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider whitespace-nowrap">
-            Hoặc tiếp tục với
-          </span>
-        </div>
-
-        <!-- Reserved 44px wrapper so fallback button and async Google GIS iframe share identical geometry -->
-        <div class="w-full min-h-11 flex items-center justify-center">
-          <div
-            #googleBtnContainer
-            data-testid="google-gis-button-container"
-            class="w-full flex items-center justify-center overflow-hidden"
-            [class.hidden]="!googleGisRendered()"
-            [class.min-h-11]="googleGisRendered()"
-          ></div>
-
-          @if (!googleGisRendered()) {
-            <button
-              type="button"
-              (click)="registerWithGoogle()"
-              [disabled]="loading()"
-              class="w-full min-h-11 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-[var(--text-primary)] text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border-[var(--border-subtle)] disabled:cursor-not-allowed"
-            >
-              <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.261 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
-              </svg>
-              <span>Tiếp tục với Google</span>
-            </button>
-          }
-        </div>
       </div>
 
       <!-- 4. FOOTER LINKS -->
@@ -479,6 +455,7 @@ const GOOGLE_GIS_BUTTON_OPTIONS = {
       [visible]="showPhoneOtpModal()"
       (visibleChange)="showPhoneOtpModal.set($event)"
       [mode]="'register'"
+      [rememberMe]="false"
       [dialCode]="selectedDialCode"
       [initialFullName]="phoneFullName"
       [initialPhoneNumber]="formattedPhoneForModal"
@@ -494,18 +471,13 @@ export class RegisterPage implements OnInit {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly notification = inject(NotificationService);
-  private readonly themeService = inject(ThemeService);
   private readonly titleService = inject(Title);
-  private readonly ngZone = inject(NgZone);
   private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly element: ElementRef<HTMLElement> = inject(ElementRef);
 
   readonly emailTabBtn = viewChild<ElementRef<HTMLButtonElement>>('emailTabBtn');
   readonly phoneTabBtn = viewChild<ElementRef<HTMLButtonElement>>('phoneTabBtn');
-  readonly googleBtnContainer = viewChild<ElementRef<HTMLElement>>('googleBtnContainer');
-  readonly googleGisRendered = signal(false);
-  private googleRenderVersion = 0;
 
   activeTab = signal<RegisterTab>('email');
   loading = signal(false);
@@ -542,8 +514,16 @@ export class RegisterPage implements OnInit {
     this.rawPhoneNumber = formatLocalPhoneForDisplay(trimmed, this.selectedDialCode);
   }
 
+  readonly passwordRules = [
+    { key: 'minlength', label: 'Từ 8 ký tự' },
+    { key: 'requiresUppercase', label: 'Chữ hoa' },
+    { key: 'requiresLowercase', label: 'Chữ thường' },
+    { key: 'requiresDigit', label: 'Chữ số' },
+    { key: 'requiresSpecialChar', label: 'Ký tự đặc biệt' },
+  ] as const;
+
   emailRegisterForm = this.fb.group({
-    fullName: ['', [Validators.required, Validators.maxLength(100)]],
+    fullName: ['', [Validators.required, Validators.pattern(/\S/), Validators.maxLength(100)]],
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required, Validators.minLength(8), passwordComplexityValidator]],
     confirmPassword: ['', [Validators.required]]
@@ -552,7 +532,7 @@ export class RegisterPage implements OnInit {
   get fullNameError(): string {
     const control = this.emailRegisterForm.controls.fullName;
     if (!control.touched) return '';
-    if (control.hasError('required')) return 'Họ tên không được để trống';
+    if (control.hasError('required') || control.hasError('pattern')) return 'Họ tên không được để trống';
     if (control.hasError('maxlength')) return 'Họ tên tối đa 100 ký tự';
     return '';
   }
@@ -593,40 +573,6 @@ export class RegisterPage implements OnInit {
     effect(() => {
       this.portalParam();
       this.titleService.setTitle('Đăng ký tài khoản — LuxeStay');
-    });
-
-    effect(() => {
-      const containerRef = this.googleBtnContainer();
-      const isDark = this.themeService.isDark();
-      const version = ++this.googleRenderVersion;
-      if (!containerRef?.nativeElement) {
-        this.googleGisRendered.set(false);
-        return;
-      }
-
-      const container = containerRef.nativeElement;
-      container.innerHTML = '';
-      const measuredWidth = container.clientWidth || container.parentElement?.clientWidth || 360;
-      const width = Math.min(400, Math.max(240, Math.floor(measuredWidth)));
-
-      this.googleGisRendered.set(false);
-      void this.socialAuth
-        .renderGoogleButton(
-          container,
-          idToken => {
-            this.ngZone.run(() => this.handleGoogleCredential(idToken));
-          },
-          {
-            ...GOOGLE_GIS_BUTTON_OPTIONS,
-            width,
-            theme: isDark ? 'filled_black' : 'outline'
-          }
-        )
-        .then(rendered => {
-          if (version === this.googleRenderVersion && !this.destroyRef.destroyed) {
-            this.googleGisRendered.set(rendered);
-          }
-        });
     });
   }
 
@@ -715,8 +661,8 @@ export class RegisterPage implements OnInit {
           } else {
             void this.router.navigate(['/auth/login']);
           }
-        } else if (response?.message) {
-          this.errorMessage.set(response.message);
+        } else {
+          this.errorMessage.set(response?.message || 'Đăng ký không thành công. Vui lòng thử lại.');
         }
       },
       error: (err: HttpErrorResponse) => {
@@ -780,7 +726,7 @@ export class RegisterPage implements OnInit {
     }
   }
 
-  private handleGoogleCredential(idToken: string): void {
+  handleGoogleCredential(idToken: string): void {
     if (!idToken || this.loading()) return;
     this.loading.set(true);
     this.errorMessage.set(null);
@@ -788,7 +734,7 @@ export class RegisterPage implements OnInit {
   }
 
   private submitGoogleIdToken(idToken: string): void {
-    this.authService.googleLogin(idToken).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.authService.googleLogin(idToken, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.loading.set(false);
         this.notification.success(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`);
@@ -808,11 +754,13 @@ export class RegisterPage implements OnInit {
 
     try {
       const user = await this.socialAuth.signInWithGoogle();
+      if (this.destroyRef.destroyed) return;
       const idToken = user.idToken;
       if (!idToken) throw new Error('Không nhận được mã xác thực Google.');
 
       this.submitGoogleIdToken(idToken);
     } catch (err: unknown) {
+      if (this.destroyRef.destroyed) return;
       this.loading.set(false);
       this.errorMessage.set(err instanceof Error && err.message ? err.message : 'Đăng ký Google không thành công.');
     }

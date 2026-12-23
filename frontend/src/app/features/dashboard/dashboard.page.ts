@@ -12,7 +12,6 @@ import {
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { Button } from 'primeng/button';
 import { AuthService } from '../../core/services/auth.service';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -39,7 +38,7 @@ import { AdminSubscriptionPlanDto } from '../../core/models/admin-plan.model';
 import { TenantContractDto } from '../../core/models/admin-contract.model';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
 import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
-import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
+import { BusinessDatePipe, BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import {
   computePlatformMetrics,
   computeChainHqMetrics,
@@ -67,7 +66,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
   selector: 'app-dashboard',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, RouterLink, Button, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, VndCurrencyPipe, TranslatePipe],
+  imports: [CommonModule, RouterLink, ChartCardComponent, RevenueChartsComponent, BusinessDatePipe, BusinessDateTimePipe, VndCurrencyPipe, TranslatePipe],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-10">
       <!-- ════════════════════════════════════════════════════════════════════════
@@ -387,23 +386,24 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
         <!-- ════════════════════════════════════════════════════════════════════════
              THANH CHUYỂN ĐỔI NGỮ CẢNH CHO CHỦ CƠ SỞ / QUẢN LÝ CHUỖI (HQ vs PROPERTY)
              ════════════════════════════════════════════════════════════════════════ -->
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 p-2.5 sm:p-3 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl overflow-x-auto">
+        @if (canViewChainHq() || branchMemberships().length > 1) {
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 min-w-0">
+          <div role="group" aria-label="Phạm vi tổng quan" class="flex items-stretch gap-1.5 p-1 bg-slate-100 dark:bg-slate-800 rounded-xl min-w-0 max-w-full max-sm:w-full max-sm:[&>button]:flex-1 max-sm:[&>button]:justify-center">
             @if (canViewChainHq()) {
               <button
                 type="button"
                 (click)="setViewMode('HQ')"
                 [attr.aria-pressed]="viewMode() === 'HQ'"
-                class="min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+                class="min-h-11 flex items-center gap-2 px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer min-w-0 text-left [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
                 [ngClass]="viewMode() === 'HQ'
                   ? 'bg-indigo-600 text-white shadow-xs'
                   : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60 dark:hover:bg-slate-700'"
               >
                 <i class="pi pi-sitemap text-xs" aria-hidden="true"></i>
-                <span>Cơ sở tổng (Chuỗi HQ)</span>
+                <span>Toàn chuỗi</span>
                 <span
-                  class="px-1.5 py-0.5 rounded text-xs tabular-nums"
-                  [ngClass]="viewMode() === 'HQ' ? 'bg-indigo-500 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
+                  class="hidden sm:inline px-1.5 py-0.5 rounded text-xs tabular-nums shrink-0"
+                  [ngClass]="viewMode() === 'HQ' ? 'bg-indigo-700 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200'"
                 >
                   {{ chainMetrics().totalProperties || branchMemberships().length || 1 }} CN
                 </span>
@@ -414,19 +414,19 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
               type="button"
               (click)="setViewMode('PROPERTY')"
               [attr.aria-pressed]="viewMode() === 'PROPERTY'"
-              class="min-h-11 flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              class="min-h-11 flex items-center gap-2 px-2 sm:px-3.5 py-2 rounded-lg text-xs font-bold transition-all cursor-pointer min-w-0 text-left [overflow-wrap:anywhere] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngClass]="viewMode() === 'PROPERTY'
                 ? 'bg-emerald-700 text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 hover:bg-white/60 dark:hover:bg-slate-700'"
             >
               <i class="pi pi-building text-xs" aria-hidden="true"></i>
-              <span>Chi nhánh: {{ authService.activePropertyName() || 'Hiện tại' }}</span>
-              @if (authService.activePropertyCode()) {
+              <span class="min-w-0">Chi nhánh</span>
+              @if (authService.activePropertyCode() || authService.activePropertyName()) {
                 <span
-                  class="px-1.5 py-0.5 rounded text-xs font-mono"
+                  class="hidden sm:inline min-w-0 px-1.5 py-0.5 rounded text-xs font-mono [overflow-wrap:anywhere]"
                   [ngClass]="viewMode() === 'PROPERTY' ? 'bg-emerald-700 text-white' : 'bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300'"
                 >
-                  {{ authService.activePropertyCode() }}
+                  {{ authService.activePropertyCode() || authService.activePropertyName() }}
                 </span>
               }
             </button>
@@ -442,6 +442,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                 <button
                   type="button"
                   (click)="quickSwitchBranch(m.propertyId!)"
+                  [attr.aria-pressed]="viewMode() === 'PROPERTY' && authService.activePropertyId()?.toLowerCase() === m.propertyId?.toLowerCase()"
                   [disabled]="switchingBranchId() !== null"
                   class="min-h-11 px-3 py-1.5 rounded-lg text-xs font-semibold border transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   [ngClass]="authService.activePropertyId()?.toLowerCase() === m.propertyId?.toLowerCase() && viewMode() === 'PROPERTY'
@@ -459,6 +460,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             </div>
           }
         </div>
+        }
 
         <!-- ════════════════════════════════════════════════════════════════════════
              PHÂN HỆ 2: DASHBOARD CHỦ CƠ SỞ & CƠ SỞ TỔNG (CHAIN HQ OVERVIEW)
@@ -562,7 +564,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
 
             <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
               <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Doanh thu Hôm nay (HQ)</span>
+                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Doanh thu toàn chuỗi hôm nay</span>
                 <div class="w-10 h-10 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 flex items-center justify-center border border-rose-100 dark:border-rose-800">
                   <i class="pi pi-dollar text-lg" aria-hidden="true"></i>
                 </div>
@@ -592,7 +594,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs space-y-4">
               <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800 flex-wrap gap-2">
                 <div>
-                  <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Danh sách Cơ sở & Chi nhánh Trực thuộc</h2>
+                  <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Danh sách chi nhánh</h2>
                   <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Nhấn "Vào vận hành" để chuyển ngữ cảnh làm việc sang từng cơ sở</p>
                 </div>
                 <a routerLink="/properties" class="min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
@@ -785,7 +787,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
                           {{ getAuditSummary(log) }}
                         </p>
                         <div class="flex items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                          <span class="truncate">{{ log.propertyName || 'Toàn chuỗi (HQ)' }}</span>
+                          <span class="truncate">{{ log.propertyName || 'Toàn chuỗi' }}</span>
                           <span class="shrink-0 truncate">{{ log.userFullName || log.userEmail || 'Hệ thống' }}</span>
                         </div>
                       </div>
@@ -799,65 +801,67 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
           <!-- ════════════════════════════════════════════════════════════════════════
                PHÂN HỆ 3: DASHBOARD VẬN HÀNH CƠ SỞ / CHI NHÁNH (PROPERTY MODE)
                ════════════════════════════════════════════════════════════════════════ -->
-          <!-- Welcome Header Banner -->
-          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 sm:p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+          @let canBook = authService.hasPermission('RESERVATIONS', 1);
+          @let canClean = authService.hasPermission('HOUSEKEEPING', 1);
+          @let canPay = authService.hasPermission('PAYMENTS', 1);
+          @let summary = propertySummary();
+          <header class="flex flex-wrap gap-3 items-center justify-between [overflow-wrap:anywhere]">
             <div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
-                  {{ 'dashboard.property.branchPrefix' | t }} {{ authService.activePropertyCode() || ('dashboard.property.unselected' | t) }}
-                </span>
-                <span class="text-xs text-slate-400" aria-hidden="true">&bull;</span>
-                <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                  {{ authService.activePropertyName() || ('dashboard.property.allBranches' | t) }}
-                </span>
-              </div>
-              <h1 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 mt-1.5 tracking-tight">
-                {{ 'dashboard.property.greeting' | t: { name: currentUser()?.fullName || 'Nhân viên' } }}
-              </h1>
-              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap">
-                <span class="capitalize">{{ todayDateString() }}</span>
-                <span class="text-slate-300" aria-hidden="true">&bull;</span>
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 tabular-nums">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                  {{ 'dashboard.property.readyRate' | t: { rate: readyRate() } }}
-                </span>
+              <p class="text-xs font-semibold text-[var(--text-muted)]">
+                {{ summary?.businessDate ? (summary?.businessDate | businessDate) : todayDateString() }}
+                @if (!authService.activePropertyName()) {
+                  · {{ 'dashboard.property.unselected' | t }}
+                } @else if (!canViewChainHq() || authService.activePropertyCode()) {
+                  · {{ authService.activePropertyName() }}
+                }
               </p>
+              <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[var(--text-primary)] mt-1">Ca trực</h1>
             </div>
-
-            <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
-              @if (canViewChainHq()) {
-                <button
-                  type="button"
-                  (click)="setViewMode('HQ')"
-                  class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50/80 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-800 dark:text-indigo-300 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  <i class="pi pi-sitemap text-xs" aria-hidden="true"></i>
-                  <span>{{ 'dashboard.property.chainOverview' | t }}</span>
-                </button>
-              }
-              @if (canManageRooms()) {
-                <a routerLink="/rooms">
-                  <p-button
-                    [label]="'dashboard.property.roomMap' | t"
-                    icon="pi pi-th-large"
-                    styleClass="p-button-success min-h-11"
-                  />
+            <div class="flex flex-wrap items-center gap-2 text-sm font-semibold">
+              @if (canBook) {
+                <a routerLink="/reservations" [queryParams]="{view: 'timeline'}"
+                  class="inline-flex gap-2 items-center min-h-11 rounded-xl px-4 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)]">
+                  <i class="pi pi-calendar" aria-hidden="true"></i>Lịch đặt phòng
                 </a>
               }
-              @if (canManageRoomTypes()) {
-                <a routerLink="/room-types">
-                  <p-button
-                    [label]="'dashboard.property.roomTypes' | t"
-                    icon="pi pi-tags"
-                    [outlined]="true"
-                    severity="secondary"
-                    styleClass="min-h-11"
-                  />
+              @if (canClean && !(summary && summary.dirtyRooms > 0 && authService.hasPermission('DASHBOARD', 1))) {
+                <a routerLink="/housekeeping" class="inline-flex items-center gap-2 min-h-11 rounded-xl px-3 bg-[var(--surface-card)] border border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]">
+                  <i class="pi pi-list-check" aria-hidden="true"></i>Buồng phòng
                 </a>
               }
+              <button type="button" (click)="loadDashboardData()" class="min-h-11 min-w-11 rounded-xl border border-[var(--border-strong)] hover:bg-[var(--surface-subtle)]"
+                aria-label="Làm mới dữ liệu ca trực" title="Làm mới dữ liệu ca trực">
+                <i class="pi pi-refresh" aria-hidden="true"></i>
+              </button>
             </div>
-          </div>
+          </header>
 
+          @if (summary && authService.hasPermission('DASHBOARD', 1)) {
+            <dl aria-label="Tình hình ca trực" class="grid grid-cols-2 lg:grid-cols-4 gap-px bg-[var(--border-subtle)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden tabular-nums">
+              @for (item of shiftMetrics(); track item.label) {
+                <div class="bg-[var(--surface-card)] py-4 px-3 sm:p-5">
+                  <dt class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-[var(--text-secondary)]">
+                    <i class="pi text-[var(--brand-primary)]" [ngClass]="item.icon" aria-hidden="true"></i>{{ item.label }}
+                  </dt>
+                  <dd class="mt-1.5 font-bold text-2xl text-[var(--text-primary)]">{{ item.count ?? '—' }}</dd>
+                </div>
+              }
+            </dl>
+            @if (shiftActions().length) {
+              <nav aria-label="Việc cần xử lý trong ca" class="grid gap-2 md:grid-cols-[repeat(auto-fit,minmax(17rem,1fr))]">
+                @for (action of shiftActions(); track action.route) {
+                  <a [routerLink]="action.route" [queryParams]="action.queryParams" class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 min-h-11 px-4 py-3 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)] text-sm hover:underline">
+                    <span>{{ action.message }}</span>
+                    <span class="inline-flex items-center gap-2 font-semibold">{{ action.label }} <i class="pi pi-arrow-right" aria-hidden="true"></i></span>
+                  </a>
+                }
+              </nav>
+            }
+          } @else if (summaryFailed()) {
+            <p role="alert" class="text-sm text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] p-3 rounded-xl">
+              Chưa tải được số liệu tổng hợp. Hãy làm mới dữ liệu ca trực.
+            </p>
+          }
           <!-- Error Banner -->
           @if (error()) {
             <div role="alert" class="rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50/70 dark:bg-rose-950/40 p-4 text-xs text-rose-800 dark:text-rose-200 flex items-center justify-between gap-3">
@@ -875,90 +879,110 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             </div>
           }
 
-          <!-- Real Metrics Grid -->
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng số phòng</span>
-                <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-100 dark:border-emerald-800">
-                  <i class="pi pi-building text-lg" aria-hidden="true"></i>
-                </div>
-              </div>
-              <div class="mt-3">
-                @if (loading()) {
-                  <div class="h-8 w-16 bg-slate-200 dark:bg-slate-700 animate-pulse motion-reduce:animate-none rounded"></div>
-                } @else {
-                  <div class="text-3xl font-extrabold text-slate-800 dark:text-slate-100 tracking-tight font-mono tabular-nums">{{ totalRooms() }}</div>
-                  <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 tabular-nums">
-                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                    <span>{{ occupiedRooms() }} phòng đang có khách</span>
-                  </div>
+          <div class="grid grid-cols-1 xl:grid-cols-5 gap-4 items-start [overflow-wrap:anywhere]">
+            @if (canBook || canPay) {
+              <div class="space-y-4 min-w-0" [ngClass]="canManageRooms() ? 'xl:col-span-3' : 'xl:col-span-5'">
+                @if (canBook) {
+                  <section class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden">
+                    <div class="px-4 py-2 flex gap-2 items-center justify-between">
+                      <h2 class="font-bold">Đặt phòng gần đây</h2>
+                      <a routerLink="/reservations" class="inline-flex shrink-0 min-h-11 items-center gap-2 font-semibold text-sm text-[var(--brand-primary)] hover:underline">
+                        Tất cả <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                      </a>
+                    </div>
+                    @if (loadingOperational()) {
+                      <p role="status" class="p-4 text-sm">Đang tải đặt phòng…</p>
+                    } @else if (reservationsFailed()) {
+                      <p role="alert" class="p-4 text-sm">Chưa tải được đặt phòng. Hãy làm mới dữ liệu ca trực.</p>
+                    } @else {
+                      @for (res of recentReservations(); track res.id) {
+                        <a routerLink="/reservations" [queryParams]="{code: res.confirmationCode, reservationId: res.id}"
+                          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 border-t border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]">
+                          <div class="space-y-1">
+                            <p class="text-sm font-semibold">{{ res.guestName }}</p>
+                            <p class="text-xs text-[var(--text-muted)]">{{ res.confirmationCode }} · {{ res.roomNumber ? 'Phòng ' + res.roomNumber : res.roomTypeName }}</p>
+                            <p class="text-xs text-[var(--text-secondary)]">
+                              @if (res.status === checkedInStatus) {
+                                Trả {{ res.endAtUtc | businessDateTime }}
+                              } @else {
+                                Nhận {{ res.startAtUtc ? (res.startAtUtc | businessDateTime) : (res.checkInDate | businessDate) }}
+                              }
+                            </p>
+                          </div>
+                          <div class="text-right text-xs space-y-1.5 max-w-32">
+                            <span class="inline-block px-2 py-1 rounded-lg font-semibold" [ngClass]="getReservationBadgeClass(res.status)">{{ getReservationStatusLabel(res.status) }}</span>
+                            <p class="font-semibold tabular-nums">{{ res.totalAmount | vndCurrency }}</p>
+                          </div>
+                        </a>
+                      } @empty {
+                        <p class="p-4 text-sm text-[var(--text-muted)]">Chưa có đặt phòng tại chi nhánh.</p>
+                      }
+                    }
+                  </section>
+                }
+                @if (canPay) {
+                  <section class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-4 space-y-2 text-sm tabular-nums">
+                    <div class="flex justify-between items-center gap-2">
+                      <h2 class="font-bold text-base">Thu ngân</h2>
+                      <a routerLink="/payments" class="inline-flex min-h-11 items-center gap-2 text-[var(--brand-primary)] font-semibold hover:underline">Sổ quỹ <i class="pi pi-arrow-right" aria-hidden="true"></i></a>
+                    </div>
+                    @if (paymentSummary(); as cash) {
+                      <p>Thực thu {{ cash.date | businessDate }} · {{ cash.completedCount }} giao dịch</p>
+                      <p class="text-2xl font-bold">{{ cash.totalCollected | vndCurrency }}</p>
+                      <p class="flex flex-wrap justify-between gap-1">Tiền mặt <strong>{{ cash.cashCollected | vndCurrency }}</strong></p>
+                      <p class="flex flex-wrap justify-between gap-1">Chuyển khoản / QR <strong>{{ cash.bankTransferCollected | vndCurrency }}</strong></p>
+                      <p class="flex flex-wrap justify-between gap-1">Thẻ <strong>{{ cash.creditCardCollected | vndCurrency }}</strong></p>
+                    } @else {
+                      <p role="status">{{ paymentFailed() ? 'Chưa tải được số liệu thu ngân. Hãy làm mới dữ liệu ca trực.' : 'Đang tải số liệu thu ngân…' }}</p>
+                    }
+                    @if (summary && canBook && summary.totalBookingRevenue != null) {
+                      <p class="flex flex-wrap justify-between gap-1">Tổng giá trị đặt phòng <strong>{{ summary.totalBookingRevenue | vndCurrency }}</strong></p>
+                    }
+                    @if (authService.hasPermission('REPORTS', 1)) {
+                      <a routerLink="/reports" class="inline-flex items-center min-h-11 font-semibold text-[var(--brand-primary)] hover:underline">Xem báo cáo doanh thu</a>
+                    }
+                  </section>
                 }
               </div>
-            </div>
-
-            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Phòng sạch (Sẵn sàng)</span>
-                <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center border border-teal-100 dark:border-teal-800">
-                  <i class="pi pi-check-circle text-lg" aria-hidden="true"></i>
+            }
+            @if (canManageRooms()) {
+              <section class="min-w-0 bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden"
+                [ngClass]="canBook || canPay ? 'xl:col-span-2' : 'xl:col-span-5'">
+                <div class="flex flex-wrap items-center justify-between px-4 py-2 gap-x-2">
+                  <h2 class="font-bold">Tình trạng phòng</h2>
+                  <a routerLink="/rooms" class="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--brand-primary)] hover:underline">
+                    {{ 'dashboard.property.roomMap' | t }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                  </a>
                 </div>
-              </div>
-              <div class="mt-3">
-                @if (loading()) {
-                  <div class="h-8 w-16 bg-slate-200 dark:bg-slate-700 animate-pulse motion-reduce:animate-none rounded"></div>
-                } @else {
-                  <div class="text-3xl font-extrabold text-teal-700 dark:text-teal-400 tracking-tight font-mono tabular-nums">{{ cleanRooms() }}</div>
-                  <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    Đạt {{ readyRate() }}% tổng quỹ phòng
-                  </div>
+                @if (loadingRooms()) {
+                  <p role="status" class="p-4 text-sm">Đang tải phòng…</p>
+                } @else if (!error()) {
+                  @for (room of rooms(); track room.id) {
+                    <div class="px-4 py-3 flex items-center justify-between gap-3 border-t border-[var(--border-subtle)]">
+                      <div>
+                        <p class="text-sm font-semibold">Phòng {{ room.roomNumber }} @if (room.floor != null) { · Tầng {{ room.floor }} }</p>
+                        <p class="text-xs text-[var(--text-muted)] mt-1">{{ room.roomTypeName }} · {{ room.basePrice | vndCurrency }}</p>
+                      </div>
+                      <span class="text-xs px-2 py-1 rounded-lg font-medium shrink-0" [ngClass]="getStatusBadgeClass(room.status)">{{ getStatusLabel(room.status) }}</span>
+                    </div>
+                  } @empty {
+                    <p class="p-4 text-sm text-[var(--text-muted)]">Chưa có phòng để hiển thị.</p>
+                  }
                 }
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Cần dọn / Đang dọn</span>
-                <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center border border-amber-100 dark:border-amber-800">
-                  <i class="pi pi-sparkles text-lg" aria-hidden="true"></i>
-                </div>
-              </div>
-              <div class="mt-3">
-                @if (loading()) {
-                  <div class="h-8 w-16 bg-slate-200 dark:bg-slate-700 animate-pulse motion-reduce:animate-none rounded"></div>
-                } @else {
-                  <div class="text-3xl font-extrabold text-amber-600 dark:text-amber-400 tracking-tight font-mono tabular-nums">{{ dirtyRooms() + cleaningRooms() }}</div>
-                  <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {{ dirtyRooms() }} cần dọn &bull; {{ cleaningRooms() }} đang dọn
-                  </div>
+                @if (canManageRoomTypes()) {
+                  <a routerLink="/room-types" class="flex min-h-11 items-center px-4 text-sm font-semibold text-[var(--brand-primary)] hover:underline">{{ 'dashboard.property.roomTypes' | t }}</a>
                 }
-              </div>
-            </div>
-
-            <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Đơn đặt phòng</span>
-                <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
-                  <i class="pi pi-calendar text-lg" aria-hidden="true"></i>
-                </div>
-              </div>
-              <div class="mt-3">
-                @if (loadingOperational()) {
-                  <div class="h-8 w-16 bg-slate-200 dark:bg-slate-700 animate-pulse motion-reduce:animate-none rounded"></div>
-                } @else {
-                  <div class="text-3xl font-extrabold text-indigo-900 dark:text-indigo-300 tracking-tight font-mono tabular-nums">{{ totalReservationsCount() }}</div>
-                  <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-                    {{ checkedInCount() }} đang ở &bull; {{ upcomingConfirmedCount() }} sắp đến
-                  </div>
-                }
-              </div>
-            </div>
+              </section>
+            } @else if (canManageRoomTypes()) {
+              <a routerLink="/room-types" class="flex min-h-11 items-center px-4 text-sm font-semibold text-[var(--brand-primary)] hover:underline">{{ 'dashboard.property.roomTypes' | t }}</a>
+            }
           </div>
 
+          @if (summary || (canManageRooms() && rooms().length > 0 && rooms().length === totalRooms())) {
           <!-- Room Readiness ChartCard (Replaces hand-coded CSS progress bars) -->
           <app-chart-card
-            title="Tỷ lệ vận hành buồng phòng thực tế"
-            [subtitle]="'Sẵn sàng đón khách ' + readyRate() + '% (' + cleanRooms() + '/' + totalRooms() + ' phòng sạch)'"
+            title="Trạng thái phòng"
+            [subtitle]="cleanRooms() + '/' + totalRooms() + ' phòng sẵn sàng (' + readyRate() + '%)'"
             chartType="doughnut"
             [labels]="propertyRoomChartLabels()"
             [datasets]="propertyRoomChartDatasets()"
@@ -970,182 +994,7 @@ type PlatformContractSortField = 'contractNumber' | 'tenantName' | 'contractValu
             emptyDescription="Thêm phòng để theo dõi biểu đồ tình trạng buồng phòng trực tiếp."
             (retry)="loadDashboardData()"
           />
-
-          <!-- Main Grid: Rooms Snapshot (2 cols) + Live Reservations & Revenue (1 col) -->
-          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <!-- Left: Real Rooms Snapshot (2 cols) -->
-            <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
-              <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
-                <div>
-                  <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Hiện trạng phòng chi nhánh</h2>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Danh sách phòng thực tế từ cơ sở dữ liệu</p>
-                </div>
-                <a routerLink="/rooms" class="min-h-11 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 hover:underline">
-                  <span>Mở sơ đồ Rack</span>
-                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                </a>
-              </div>
-
-              @if (loading()) {
-                <div role="status" aria-live="polite" class="py-12 flex flex-col items-center justify-center text-slate-600 dark:text-slate-400 space-y-2">
-                  <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
-                  <span class="text-xs">Đang tải danh sách phòng...</span>
-                </div>
-              } @else if (rooms().length === 0) {
-                <div class="py-12 text-center text-slate-600 dark:text-slate-400">
-                  <i class="pi pi-building text-3xl text-slate-300 mb-2" aria-hidden="true"></i>
-                  <p class="text-sm font-medium text-slate-600 dark:text-slate-300">Chi nhánh này chưa có phòng nào.</p>
-                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Hãy thêm loại phòng và phòng mới để bắt đầu quản lý.</p>
-                  <div class="mt-4">
-                    <a routerLink="/rooms">
-                      <p-button label="Thêm phòng ngay" icon="pi pi-plus" size="small" styleClass="p-button-success min-h-11" />
-                    </a>
-                  </div>
-                </div>
-              } @else {
-                <div class="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                  @for (r of rooms(); track r.id) {
-                    <div class="p-3 rounded-xl border border-slate-200/80 dark:border-slate-700 transition-colors bg-[var(--surface-subtle,#fbfbfa)] dark:bg-slate-800/60 hover:border-emerald-300">
-                      <div class="flex items-center justify-between">
-                        <span class="text-base font-bold text-slate-800 dark:text-slate-100 font-mono tabular-nums">Phòng {{ r.roomNumber }}</span>
-                        <span class="text-xs text-slate-500 dark:text-slate-400 font-medium font-mono tabular-nums">T{{ r.floor }}</span>
-                      </div>
-                      <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 truncate font-medium">
-                        {{ r.roomTypeName }}
-                      </div>
-                      <div class="mt-2.5 flex items-center justify-between gap-1">
-                        <span
-                          class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold"
-                          [ngClass]="getStatusBadgeClass(r.status)"
-                        >
-                          {{ getStatusLabel(r.status) }}
-                        </span>
-                        <span class="text-xs font-mono text-slate-500 dark:text-slate-400 tabular-nums">{{ r.basePrice | vndCurrency }}</span>
-                      </div>
-                    </div>
-                  }
-                </div>
-              }
-            </div>
-
-            <!-- Right: Live Reservations & Cashier Summary (1 col) -->
-            <div class="space-y-5">
-              <!-- Live Card 1: Hoạt động Đặt phòng -->
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-100 dark:border-emerald-800">
-                      <i class="pi pi-calendar-plus text-sm" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Đặt phòng gần đây</h3>
-                      <span class="text-xs text-slate-500 dark:text-slate-400">Dữ liệu trực tiếp từ phân hệ Lễ tân</span>
-                    </div>
-                  </div>
-                  <a routerLink="/reservations" class="min-h-11 inline-flex items-center text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">
-                    Tất cả <i class="pi pi-arrow-right ml-1 text-xs" aria-hidden="true"></i>
-                  </a>
-                </div>
-
-                @if (loadingOperational()) {
-                  <div class="space-y-2.5 animate-pulse motion-reduce:animate-none">
-                    <div class="h-12 bg-slate-100 dark:bg-slate-800 rounded-xl"></div>
-                    <div class="h-12 bg-slate-100 dark:bg-slate-800 rounded-xl"></div>
-                  </div>
-                } @else if (recentReservations().length === 0) {
-                  <div class="py-6 text-center bg-slate-50/70 dark:bg-slate-800/50 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 p-4">
-                    <i class="pi pi-calendar text-slate-300 text-xl mb-1.5" aria-hidden="true"></i>
-                    <p class="text-xs font-semibold text-slate-600 dark:text-slate-300">Chưa có đơn đặt phòng tại chi nhánh</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bấm để tạo đặt phòng hoặc nhận khách Walk-in</p>
-                    <a
-                      routerLink="/reservations"
-                      class="mt-3 min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-                    >
-                      <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-                      <span>Tạo đặt phòng</span>
-                    </a>
-                  </div>
-                } @else {
-                  <div class="space-y-2.5">
-                    @for (res of recentReservations().slice(0, 4); track res.id) {
-                      <div class="p-3 rounded-xl border border-slate-100 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:bg-slate-50 transition-colors flex items-center justify-between gap-2">
-                        <div class="min-w-0">
-                          <div class="flex items-center gap-1.5">
-                            <span class="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">{{ res.guestName }}</span>
-                            <span class="text-xs font-mono text-emerald-700 dark:text-emerald-300 font-semibold bg-emerald-50 dark:bg-emerald-950 px-1.5 py-0.5 rounded border border-emerald-200 dark:border-emerald-800">
-                              {{ res.confirmationCode }}
-                            </span>
-                          </div>
-                          <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate tabular-nums">
-                            {{ res.roomNumber ? 'Phòng ' + res.roomNumber : res.roomTypeName }} &bull; {{ res.checkInDate | businessDate }}
-                          </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                          <div class="text-xs font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">{{ res.totalAmount | vndCurrency }}</div>
-                          <span class="inline-block text-xs font-semibold px-1.5 py-0.5 rounded" [ngClass]="getReservationBadgeClass(res.status)">
-                            {{ getReservationStatusLabel(res.status) }}
-                          </span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-
-              <!-- Live Card 2: Thu ngân & Doanh thu -->
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs space-y-4">
-                <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-                  <div class="flex items-center gap-2">
-                    <div class="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
-                      <i class="pi pi-wallet text-sm" aria-hidden="true"></i>
-                    </div>
-                    <div>
-                      <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Thu ngân & Doanh thu</h3>
-                      <span class="text-xs text-slate-500 dark:text-slate-400">Tổng hợp giao dịch tại chi nhánh</span>
-                    </div>
-                  </div>
-                  <a routerLink="/payments" class="min-h-11 inline-flex items-center text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
-                    Sổ quỹ <i class="pi pi-arrow-right ml-1 text-xs" aria-hidden="true"></i>
-                  </a>
-                </div>
-
-                <div class="p-4 rounded-xl bg-slate-900 text-white space-y-1">
-                  <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Thực thu ca hôm nay</span>
-                  <div class="text-2xl font-extrabold font-mono text-emerald-400 tabular-nums">
-                    {{ (paymentSummary()?.totalCollected || 0) | vndCurrency }}
-                  </div>
-                  <div class="text-xs text-slate-300 flex items-center justify-between pt-1 tabular-nums">
-                    <span>Giao dịch hoàn tất:</span>
-                    <span class="font-mono font-bold">{{ paymentSummary()?.completedCount || 0 }} phiếu thu</span>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-2.5 text-xs tabular-nums">
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
-                    <span class="text-xs text-slate-500 dark:text-slate-400 block">Tiền mặt</span>
-                    <span class="font-mono font-bold text-slate-800 dark:text-slate-100">{{ (paymentSummary()?.cashCollected || 0) | vndCurrency }}</span>
-                  </div>
-                  <div class="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700">
-                    <span class="text-xs text-slate-500 dark:text-slate-400 block">Chuyển khoản / QR</span>
-                    <span class="font-mono font-bold text-slate-800 dark:text-slate-100">{{ (paymentSummary()?.bankTransferCollected || 0) | vndCurrency }}</span>
-                  </div>
-                </div>
-
-                <div class="pt-1 flex items-center justify-between text-xs border-t border-slate-100 dark:border-slate-800 tabular-nums">
-                  <span class="text-slate-500 dark:text-slate-400">Tổng giá trị booking:</span>
-                  <span class="font-mono font-bold text-emerald-700 dark:text-emerald-400">{{ totalBookingRevenue() | vndCurrency }}</span>
-                </div>
-
-                <a
-                  routerLink="/reports"
-                  class="w-full min-h-11 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 font-semibold text-xs flex items-center justify-center gap-1.5 transition-colors"
-                >
-                  <i class="pi pi-chart-bar text-xs text-emerald-600 dark:text-emerald-400" aria-hidden="true"></i>
-                  <span>Xem báo cáo phân tích doanh thu</span>
-                </a>
-              </div>
-            </div>
-          </div>
+          }
         }
       }
     </div>
@@ -1278,9 +1127,48 @@ export class DashboardPage implements OnInit {
   readonly canManageRooms = computed(() => this.authService.hasPermission('ROOMS', 1));
   readonly canManageRoomTypes = computed(() => this.authService.hasPermission('ROOM_TYPES', 1));
 
+  readonly checkedInStatus = ReservationStatus.CheckedIn;
+  readonly summaryFailed = signal(false);
+  readonly reservationsFailed = signal(false);
+  readonly paymentFailed = signal(false);
+  readonly loadingRooms = signal(false);
+  readonly shiftMetrics = computed(() => {
+    const summary = this.propertySummary();
+    if (!summary) return [];
+    return [
+      { label: 'Nhận hôm nay', count: summary.todayCheckInsCount, icon: 'pi-sign-in' },
+      { label: 'Trả hôm nay', count: summary.todayCheckOutsCount, icon: 'pi-sign-out' },
+      { label: 'Cần dọn', count: summary.dirtyRooms, icon: 'pi-list-check' },
+      { label: 'Chờ thanh toán', count: summary.pendingDepositsCount, icon: 'pi-wallet' }
+    ];
+  });
+
+  readonly shiftActions = computed(() => {
+    const summary = this.propertySummary();
+    if (!summary || !this.authService.hasPermission('DASHBOARD', 1)) return [];
+    const actions: { route: string; queryParams?: { status: string }; message: string; label: string }[] = [];
+    if (summary.dirtyRooms > 0 && this.authService.hasPermission('HOUSEKEEPING', 1)) {
+      actions.push({
+        route: '/housekeeping',
+        message: `${summary.dirtyRooms} phòng cần dọn · ${summary.cleanRooms} phòng sẵn sàng`,
+        label: 'Xem nhiệm vụ'
+      });
+    }
+    if ((summary.pendingDepositsCount ?? 0) > 0 && this.authService.hasPermission('RESERVATIONS', 1)) {
+      actions.push({
+        route: '/reservations',
+        queryParams: { status: 'pending-payment' },
+        message: `${summary.pendingDepositsCount} đặt phòng chờ thanh toán`,
+        label: 'Xem đơn chờ thanh toán'
+      });
+    }
+    return actions;
+  });
+
   readonly todayDateString = computed(() => {
     const now = new Date();
     return now.toLocaleDateString('vi-VN', {
+      timeZone: 'Asia/Ho_Chi_Minh',
       weekday: 'long',
       year: 'numeric',
       month: 'long',
@@ -1301,7 +1189,7 @@ export class DashboardPage implements OnInit {
 
   readonly readyRate = computed(() => {
     const summary = this.propertySummary();
-    if (summary) return Math.round(summary.readyRatePercent);
+    if (summary && Number.isFinite(summary.readyRatePercent)) return Math.round(summary.readyRatePercent);
     const total = this.totalRooms();
     if (total <= 0) return 0;
     return Math.round((this.cleanRooms() / total) * 100);
@@ -1309,7 +1197,7 @@ export class DashboardPage implements OnInit {
 
   readonly propertyRoomChartLabels = computed<readonly string[]>(() => {
     if (this.totalRooms() <= 0) return [];
-    return ['Sạch sẵn sàng', 'Đang có khách', 'Đang dọn dẹp', 'Cần dọn ngay', 'Ngưng phục vụ'];
+    return [RoomStatus.Clean, RoomStatus.Occupied, RoomStatus.Cleaning, RoomStatus.Dirty, RoomStatus.OutOfService].map(status => this.getStatusLabel(status));
   });
 
   readonly propertyRoomChartDatasets = computed<readonly ChartCardDataset[]>(() => {
@@ -1557,6 +1445,10 @@ export class DashboardPage implements OnInit {
   }
 
   loadRoomsData(): void {
+    this.propertySummary.set(null);
+    this.rooms.set([]);
+    this.loadingRooms.set(false);
+    this.summaryFailed.set(false);
     const propId = this.authService.activePropertyId();
     if (!propId) {
       this.propertySummary.set(null);
@@ -1597,6 +1489,8 @@ export class DashboardPage implements OnInit {
           error: () => {
             if (this.authService.activePropertyId() !== propId) return;
             this.propertySummary.set(null);
+            this.summaryFailed.set(true);
+            this.loading.set(false);
           }
         });
     } else {
@@ -1604,12 +1498,14 @@ export class DashboardPage implements OnInit {
     }
 
     if (canReadRooms) {
+      this.loadingRooms.set(true);
       this.roomService
         .getRooms({ page: 1, pageSize: 12 })
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: res => {
             if (this.authService.activePropertyId() !== propId) return;
+            this.loadingRooms.set(false);
             this.loading.set(false);
             const items = res.items || [];
             this.rooms.set(items);
@@ -1625,10 +1521,9 @@ export class DashboardPage implements OnInit {
           },
           error: err => {
             if (this.authService.activePropertyId() !== propId) return;
+            this.loadingRooms.set(false);
             this.loading.set(false);
-            if (!this.propertySummary()) {
-              this.error.set(err?.error?.message || 'Không thể tải dữ liệu phòng. Vui lòng thử lại.');
-            }
+            this.error.set(err?.error?.message || 'Không thể tải dữ liệu phòng. Vui lòng thử lại.');
           }
         });
     } else {
@@ -1638,6 +1533,10 @@ export class DashboardPage implements OnInit {
   }
 
   loadOperationalMetrics(): void {
+    this.reservationsFailed.set(false);
+    this.paymentFailed.set(false);
+    this.recentReservations.set([]);
+    this.paymentSummary.set(null);
     const propId = this.authService.activePropertyId();
     if (!propId) {
       this.recentReservations.set([]);
@@ -1668,6 +1567,7 @@ export class DashboardPage implements OnInit {
           },
           error: () => {
             if (this.authService.activePropertyId() !== propId) return;
+            this.reservationsFailed.set(true);
             this.loadingOperational.set(false);
           }
         });
@@ -1692,6 +1592,7 @@ export class DashboardPage implements OnInit {
           },
           error: () => {
             if (this.authService.activePropertyId() !== propId) return;
+            this.paymentFailed.set(true);
             this.paymentSummary.set(null);
           }
         });
@@ -1701,7 +1602,7 @@ export class DashboardPage implements OnInit {
   }
 
   getStatusLabel(status: RoomStatus): string {
-    return ROOM_STATUS_LABELS[status] || status;
+    return status === RoomStatus.Clean ? 'Sẵn sàng' : ROOM_STATUS_LABELS[status] || status;
   }
 
   getStatusBadgeClass(status: RoomStatus): string {
@@ -1733,6 +1634,8 @@ export class DashboardPage implements OnInit {
         return 'Đã trả';
       case ReservationStatus.Cancelled:
         return 'Đã hủy';
+      case ReservationStatus.NoShow:
+        return 'Vắng mặt';
       default:
         return 'Khác';
     }

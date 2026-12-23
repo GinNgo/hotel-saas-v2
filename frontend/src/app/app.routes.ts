@@ -261,7 +261,7 @@ export const routes: Routes = [
       },
       {
         path: 'rooms',
-        title: 'Quản lý phòng & Sơ đồ Rack — LuxeStay',
+        title: 'Sơ đồ và lịch phòng — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'ROOMS', action: 1 },
         loadComponent: () => import('./features/rooms/rooms.page').then(m => m.RoomsPage)

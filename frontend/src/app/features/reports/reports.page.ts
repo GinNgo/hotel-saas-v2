@@ -48,78 +48,57 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-8 max-w-7xl mx-auto pb-12 font-sans">
-      <!-- Header & Action Bar -->
-      <div class="space-y-2">
-        <div class="flex items-center gap-2">
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-            <i class="pi pi-chart-line text-xs" aria-hidden="true"></i> {{ 'reports.badge' | t }}
-          </span>
-          <span class="text-xs text-slate-600 dark:text-slate-400 font-medium">{{ 'reports.standardLabel' | t }}</span>
-        </div>
-
+    <div class="space-y-3 sm:space-y-5 max-w-7xl mx-auto pb-12 font-sans">
         <app-page-header
           [title]="'reports.title' | t"
-          [subtitle]="'reports.subtitle' | t"
         >
-          <div class="flex flex-wrap items-center gap-2">
-            <div class="flex flex-wrap items-center gap-2" role="group" [attr.aria-label]="'reports.period.quickGroupAria' | t">
-              <button type="button" (click)="selectCalendarPeriod('week')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.week' | t }}</button>
-              <button type="button" (click)="selectCalendarPeriod('month')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.month' | t }}</button>
-              <button type="button" (click)="selectCalendarPeriod('quarter')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.quarter' | t }}</button>
-              <button type="button" (click)="selectCalendarPeriod('year')" class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.year' | t }}</button>
-            </div>
-            <div class="flex flex-wrap items-center gap-2" role="group" [attr.aria-label]="'reports.export.groupAria' | t">
+            <div class="grid grid-cols-3 gap-1.5 w-full sm:w-auto" role="group" [attr.aria-label]="'reports.export.groupAria' | t">
               <button
                 type="button"
                 (click)="exportPdf()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+                class="min-h-11 inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-700/40 hover:bg-emerald-50 dark:hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer disabled:opacity-60"
               >
-                <i class="pi pi-file-pdf" [class.pi-spin]="isExporting()" aria-hidden="true"></i>
-                <span>{{ (isExporting() ? 'reports.export.pdfLoading' : 'reports.export.pdf') | t }}</span>
+                <i class="hidden sm:inline-block pi" [class.pi-file-pdf]="exportingFormat() !== 'pdf'" [class.pi-spinner]="exportingFormat() === 'pdf'" [class.pi-spin]="exportingFormat() === 'pdf'" aria-hidden="true"></i>
+                <span>{{ (exportingFormat() === 'pdf' ? 'reports.export.pdfLoading' : 'reports.export.pdf') | t }}</span>
               </button>
               <button
                 type="button"
                 (click)="exportExcel()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="min-h-11 inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-700/40 hover:bg-emerald-50 dark:hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer disabled:opacity-60"
               >
-                <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" aria-hidden="true"></i>
-                <span>{{ (isExporting() ? 'reports.export.excelLoading' : 'reports.export.excel') | t }}</span>
+                <i class="hidden sm:inline-block pi" [class.pi-file-excel]="exportingFormat() !== 'excel'" [class.pi-spinner]="exportingFormat() === 'excel'" [class.pi-spin]="exportingFormat() === 'excel'" aria-hidden="true"></i>
+                <span>{{ (exportingFormat() === 'excel' ? 'reports.export.excelLoading' : 'reports.export.excel') | t }}</span>
               </button>
               <button
                 type="button"
                 (click)="exportCsv()"
                 [disabled]="isExporting()"
-                class="min-h-11 inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-2xs cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                class="min-h-11 inline-flex items-center justify-center gap-1.5 px-1.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-800 dark:text-emerald-200 bg-white dark:bg-slate-900 border border-emerald-700/40 hover:bg-emerald-50 dark:hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 cursor-pointer disabled:opacity-60"
               >
-                <i class="pi pi-file-excel" [class.pi-spin]="isExporting()" [class.pi-spinner]="isExporting()" aria-hidden="true"></i>
-                <span>{{ (isExporting() ? 'reports.export.csvLoading' : 'reports.export.csv') | t }}</span>
+                <i class="hidden sm:inline-block pi" [class.pi-file-excel]="exportingFormat() !== 'csv'" [class.pi-spinner]="exportingFormat() === 'csv'" [class.pi-spin]="exportingFormat() === 'csv'" aria-hidden="true"></i>
+                <span>{{ (exportingFormat() === 'csv' ? 'reports.export.csvLoading' : 'reports.export.csv') | t }}</span>
               </button>
             </div>
-          </div>
         </app-page-header>
-      </div>
 
-      <!-- Navigation Tabs: Branch Level vs Multi-Property Group Portfolio -->
-      <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-700 overflow-x-auto" role="tablist" [attr.aria-label]="'reports.tab.scopeAria' | t">
+      <div class="flex items-stretch gap-1 rounded-xl bg-slate-100 dark:bg-slate-800 p-1" role="tablist" (keydown)="onReportTabKey($event)" [attr.aria-label]="'reports.tab.scopeAria' | t">
         @if (authService.isTenantWide) {
           <button
             type="button"
             role="tab"
             [attr.aria-selected]="activeTab() === 'group'"
+          [attr.tabindex]="activeTab() === 'group' ? 0 : -1"
             (click)="switchTab('group')"
-            class="min-h-11 flex items-center gap-2 px-5 py-3 border-b-2 font-bold text-sm transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
-            [class.border-indigo-600]="activeTab() === 'group'"
-            [class.text-indigo-600]="activeTab() === 'group'"
-            [class.dark:text-indigo-400]="activeTab() === 'group'"
-            [class.border-transparent]="activeTab() !== 'group'"
-            [class.text-slate-500]="activeTab() !== 'group'"
+          class="min-w-0 flex-1 min-h-11 flex items-center justify-center gap-2 p-1.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          [class.bg-emerald-700]="activeTab() === 'group'"
+          [class.text-white]="activeTab() === 'group'"
+          [class.text-slate-700]="activeTab() !== 'group'"
+          [class.dark:text-slate-200]="activeTab() !== 'group'"
           >
-            <i class="pi pi-building text-base" aria-hidden="true"></i>
+            <i class="hidden sm:inline-block pi pi-building text-base" aria-hidden="true"></i>
             <span>{{ 'reports.tab.group' | t }}</span>
-            <span class="px-2 py-0.5 rounded-full text-xs font-extrabold bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300">{{ 'reports.tab.groupBadgeNew' | t }}</span>
           </button>
         }
 
@@ -127,15 +106,15 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           type="button"
           role="tab"
           [attr.aria-selected]="activeTab() === 'branch'"
+          [attr.tabindex]="activeTab() === 'branch' ? 0 : -1"
           (click)="switchTab('branch')"
-          class="min-h-11 flex items-center gap-2 px-5 py-3 border-b-2 font-bold text-sm transition-all cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          [class.border-emerald-600]="activeTab() === 'branch'"
-          [class.text-emerald-700]="activeTab() === 'branch'"
-          [class.dark:text-emerald-400]="activeTab() === 'branch'"
-          [class.border-transparent]="activeTab() !== 'branch'"
-          [class.text-slate-500]="activeTab() !== 'branch'"
+          class="min-w-0 flex-1 min-h-11 flex items-center justify-center gap-2 p-1.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          [class.bg-emerald-700]="activeTab() === 'branch'"
+          [class.text-white]="activeTab() === 'branch'"
+          [class.text-slate-700]="activeTab() !== 'branch'"
+          [class.dark:text-slate-200]="activeTab() !== 'branch'"
         >
-          <i class="pi pi-home text-base" aria-hidden="true"></i>
+          <i class="hidden sm:inline-block pi pi-home text-base" aria-hidden="true"></i>
           <span>{{ 'reports.tab.branch' | t }}</span>
         </button>
 
@@ -143,29 +122,28 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
           type="button"
           role="tab"
           [attr.aria-selected]="activeTab() === 'invoices'"
+          [attr.tabindex]="activeTab() === 'invoices' ? 0 : -1"
           (click)="switchTab('invoices')"
-          class="min-h-11 px-4 py-3 text-sm font-bold flex items-center gap-2 border-b-2 transition-colors whitespace-nowrap cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-          [class.border-emerald-600]="activeTab() === 'invoices'"
-          [class.text-emerald-700]="activeTab() === 'invoices'"
-          [class.dark:text-emerald-400]="activeTab() === 'invoices'"
-          [class.border-transparent]="activeTab() !== 'invoices'"
-          [class.text-slate-500]="activeTab() !== 'invoices'"
+          class="min-w-0 flex-1 min-h-11 flex items-center justify-center gap-2 p-1.5 rounded-lg text-xs sm:text-sm font-semibold cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+          [class.bg-emerald-700]="activeTab() === 'invoices'"
+          [class.text-white]="activeTab() === 'invoices'"
+          [class.text-slate-700]="activeTab() !== 'invoices'"
+          [class.dark:text-slate-200]="activeTab() !== 'invoices'"
         >
-          <i class="pi pi-receipt text-base" aria-hidden="true"></i>
+          <i class="hidden sm:inline-block pi pi-receipt text-base" aria-hidden="true"></i>
           <span>{{ 'reports.tab.invoices' | t }}</span>
         </button>
       </div>
 
-      <!-- Date Range Filter Bar -->
-      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-4 sm:p-5 shadow-xs flex flex-wrap items-center justify-between gap-4">
-        <div class="flex flex-wrap items-center gap-2">
+      <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-2 sm:p-4 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 w-full sm:w-auto" role="group" [attr.aria-label]="'reports.period.quickGroupAria' | t">
           <span class="text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mr-2">{{ 'reports.period.quickLabel' | t }}</span>
           <button
             type="button"
             (click)="selectQuickPeriod(7)"
             [attr.aria-pressed]="selectedDays() === 7"
-            class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            [class.bg-slate-900]="selectedDays() === 7"
+            class="min-h-11 flex-1 sm:flex-auto px-1 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            [class.bg-emerald-700]="selectedDays() === 7"
             [class.text-white]="selectedDays() === 7"
             [class.bg-slate-100]="selectedDays() !== 7"
             [class.text-slate-700]="selectedDays() !== 7"
@@ -176,8 +154,8 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
             type="button"
             (click)="selectQuickPeriod(14)"
             [attr.aria-pressed]="selectedDays() === 14"
-            class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            [class.bg-slate-900]="selectedDays() === 14"
+            class="min-h-11 flex-1 sm:flex-auto px-1 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            [class.bg-emerald-700]="selectedDays() === 14"
             [class.text-white]="selectedDays() === 14"
             [class.bg-slate-100]="selectedDays() !== 14"
             [class.text-slate-700]="selectedDays() !== 14"
@@ -188,8 +166,8 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
             type="button"
             (click)="selectQuickPeriod(30)"
             [attr.aria-pressed]="selectedDays() === 30"
-            class="min-h-11 px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-            [class.bg-slate-900]="selectedDays() === 30"
+            class="min-h-11 flex-1 sm:flex-auto px-1 sm:px-3 py-2 rounded-xl text-xs font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            [class.bg-emerald-700]="selectedDays() === 30"
             [class.text-white]="selectedDays() === 30"
             [class.bg-slate-100]="selectedDays() !== 30"
             [class.text-slate-700]="selectedDays() !== 30"
@@ -197,21 +175,12 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
             30 ngày qua
           </button>
         </div>
-
-        <div class="w-full lg:w-auto">
-          <app-date-range-filter
-            label="Khoảng ngày"
-            [initialFromDate]="fromDate"
-            [initialToDate]="toDate"
-            (filterChange)="onReportDateFilterChange($event)"
-          />
-        </div>
         @if (activeTab() === 'branch') {
-          <label for="report-room-type-select" class="flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-            <span>Loại phòng</span>
+          <label for="report-room-type-select" class="flex items-center gap-2 text-sm min-w-0 w-full sm:w-auto text-slate-700 dark:text-slate-300">
+            <span class="shrink-0">Hạng phòng</span>
             <select
               id="report-room-type-select"
-              class="min-h-11 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+              class="min-h-11 min-w-0 flex-1 sm:flex-auto rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 px-3 py-2 text-sm text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngModel]="selectedRoomTypeId()"
               (ngModelChange)="onRoomTypeChange($event)"
             >
@@ -222,6 +191,31 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
             </select>
           </label>
         }
+        <details class="w-full group">
+          <summary class="min-h-11 cursor-pointer flex items-center justify-between gap-2 rounded-lg text-sm font-semibold text-emerald-800 dark:text-emerald-200 px-1 hover:bg-emerald-50 dark:hover:bg-emerald-950">
+            <span>{{ 'reports.period.quickLabel' | t }}</span>
+            <span class="flex items-center gap-1.5 tabular-nums text-xs sm:text-sm">
+              {{ reportDateRange }}
+              <i class="pi pi-chevron-down group-open:rotate-180 transition-transform" aria-hidden="true"></i>
+            </span>
+          </summary>
+          <div class="space-y-2 pt-2">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5" role="group" [attr.aria-label]="'reports.period.quickGroupAria' | t">
+              <button type="button" (click)="selectCalendarPeriod('week')" class="min-h-11 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.week' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('month')" class="min-h-11 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.month' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('quarter')" class="min-h-11 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.quarter' | t }}</button>
+              <button type="button" (click)="selectCalendarPeriod('year')" class="min-h-11 px-2 py-2 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500">{{ 'reports.period.year' | t }}</button>
+            </div>
+        <div class="w-full lg:w-auto">
+          <app-date-range-filter
+            label="Khoảng ngày"
+            [initialFromDate]="fromDate"
+            [initialToDate]="toDate"
+            (filterChange)="onReportDateFilterChange($event)"
+          />
+        </div>
+          </div>
+        </details>
       </div>
 
       @if (loadError(); as errorMsg) {
@@ -800,7 +794,8 @@ export class ReportsPage implements OnInit {
 
   activeTab = signal<ReportsTab>(this.resolveInitialTab());
   isLoading = signal(false);
-  isExporting = signal(false);
+  readonly exportingFormat = signal<'pdf' | 'excel' | 'csv' | null>(null);
+  readonly isExporting = computed(() => this.exportingFormat() !== null);
   loadError = signal<string | null>(null);
   aiSummary = signal<AiRevenueSummaryDto | null>(null);
   isLoadingAiSummary = signal(false);
@@ -811,6 +806,11 @@ export class ReportsPage implements OnInit {
 
   readonly propertySortField = signal<PropertySortField>('revenue');
   readonly propertySortDirection = signal<'asc' | 'desc'>('desc');
+
+  get reportDateRange(): string {
+    const display = (value: string) => value.split('-').reverse().join('/');
+    return [this.fromDate, this.toDate].filter(Boolean).map(display).join(' – ');
+  }
 
   fromDate = '';
   toDate = '';
@@ -921,6 +921,19 @@ export class ReportsPage implements OnInit {
   onRoomTypeChange(roomTypeId: string): void {
     this.selectedRoomTypeId.set(roomTypeId);
     this.loadData();
+  }
+
+  onReportTabKey(event: KeyboardEvent): void {
+    const keys = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const tabs = Array.from((event.currentTarget as HTMLElement).querySelectorAll<HTMLButtonElement>('[role="tab"]'));
+    const active = tabs.findIndex(tab => tab === event.target);
+    if (active === -1) return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+      : (active + (event.key === 'ArrowLeft' ? -1 : 1) + tabs.length) % tabs.length;
+    tabs[next].focus();
+    tabs[next].click();
   }
 
   switchTab(tab: ReportsTab): void {
@@ -1094,13 +1107,14 @@ export class ReportsPage implements OnInit {
   }
 
   exportCsv(): void {
-    this.isExporting.set(true);
+    if (this.isExporting()) return;
+    this.exportingFormat.set('csv');
     this.reportService
       .exportCsv(this.fromDate, this.toDate, this.getScopedPropertyId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -1112,43 +1126,45 @@ export class ReportsPage implements OnInit {
           this.alertService.toastSuccess('File CSV (UTF-8 BOM) đã được tải về máy tính, sẵn sàng mở bằng Excel.', 'Xuất file thành công');
         },
         error: () => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           this.alertService.toastError('Không thể tạo file báo cáo. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
         }
       });
   }
 
   exportExcel(): void {
-    this.isExporting.set(true);
+    if (this.isExporting()) return;
+    this.exportingFormat.set('excel');
     this.reportService
       .exportExcel(this.fromDate, this.toDate, this.getScopedPropertyId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           this.downloadBlob(blob, `BaoCao_DoanhThu_${this.fromDate}_${this.toDate}.xlsx`);
           this.alertService.toastSuccess('Báo cáo Excel đã được tải về.', 'Xuất file thành công');
         },
         error: () => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           this.alertService.toastError('Không thể tạo file Excel. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
         }
       });
   }
 
   exportPdf(): void {
-    this.isExporting.set(true);
+    if (this.isExporting()) return;
+    this.exportingFormat.set('pdf');
     this.reportService
       .exportPdf(this.fromDate, this.toDate, this.getScopedPropertyId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           this.downloadBlob(blob, `BaoCao_DoanhThu_${this.fromDate}_${this.toDate}.pdf`);
           this.alertService.toastSuccess('Báo cáo PDF đã được tải về.', 'Xuất file thành công');
         },
         error: () => {
-          this.isExporting.set(false);
+          this.exportingFormat.set(null);
           this.alertService.toastError('Không thể tạo file PDF. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
         }
       });

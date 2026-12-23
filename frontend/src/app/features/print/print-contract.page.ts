@@ -44,7 +44,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
               CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM
             </div>
             <div class="text-xs font-semibold text-slate-700">Độc lập - Tự do - Hạnh phúc</div>
-            <div class="text-[11px] text-slate-400">---***---</div>
+            <div class="text-[11px] text-slate-600">---***---</div>
             <div class="pt-4">
               <h1 class="text-xl sm:text-2xl font-black text-slate-900 uppercase tracking-tight">
                 HỢP ĐỒNG CUNG CẤP & SỬ DỤNG DỊCH VỤ PHẦN MỀM SAAS
@@ -154,7 +154,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             <div>
               <div class="font-bold text-slate-900 uppercase tracking-wider">ĐẠI DIỆN BÊN B (KHÁCH SẠN)</div>
               @if (isContractSigned(c)) {
-                <div class="text-[11px] text-slate-400 italic">(Đã ký xác nhận điện tử)</div>
+                <div class="text-[11px] text-slate-600 italic">(Đã ký xác nhận điện tử)</div>
                 <div class="h-20 flex items-center justify-center">
                   <div class="border-2 border-emerald-600 rounded-lg p-2 text-emerald-700 font-mono text-[10px] text-left">
                     [DIGITALLY SIGNED]<br>
@@ -163,9 +163,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                   </div>
                 </div>
               } @else {
-                <div class="text-[11px] text-slate-400 italic">(Chưa ký — Ký và ghi rõ họ tên)</div>
+                <div class="text-[11px] text-slate-600 italic">(Chưa ký — Ký và ghi rõ họ tên)</div>
                 <div class="h-20 flex items-center justify-center">
-                  <span class="text-[11px] text-slate-400 italic">Chờ ký xác nhận</span>
+                  <span class="text-[11px] text-slate-600 italic">Chờ ký xác nhận</span>
                 </div>
               }
               <div class="font-semibold text-slate-800">{{ c.tenantRepresentative }}</div>
@@ -174,16 +174,16 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             <div>
               <div class="font-bold text-slate-900 uppercase tracking-wider">ĐẠI DIỆN BÊN A (NỀN TẢNG SAAS)</div>
               @if (isContractSigned(c)) {
-                <div class="text-[11px] text-slate-400 italic">(Ký số & con dấu điện tử)</div>
+                <div class="text-[11px] text-slate-600 italic">(Ký số & con dấu điện tử)</div>
                 <div class="h-20 flex items-center justify-center">
                   <div class="border-2 border-dashed border-indigo-600 rounded-full px-4 py-2 text-indigo-700 font-bold uppercase text-[10px] rotate-[-4deg]">
                     HOTEL SAAS PLATFORM<br>AUTHORIZED SIGNATURE
                   </div>
                 </div>
               } @else {
-                <div class="text-[11px] text-slate-400 italic">(Chưa ký — Ký tên & đóng dấu)</div>
+                <div class="text-[11px] text-slate-600 italic">(Chưa ký — Ký tên & đóng dấu)</div>
                 <div class="h-20 flex items-center justify-center">
-                  <span class="text-[11px] text-slate-400 italic">Chờ phát hành chữ ký</span>
+                  <span class="text-[11px] text-slate-600 italic">Chờ phát hành chữ ký</span>
                 </div>
               }
               <div class="font-semibold text-slate-800">{{ c.platformRepresentative }}</div>

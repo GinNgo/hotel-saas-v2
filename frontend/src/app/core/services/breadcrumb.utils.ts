@@ -15,7 +15,7 @@ export const ROUTE_SEGMENT_MAP: Record<string, { label: string; icon?: string }>
 
   // Operational Modules
   properties: { label: 'Cơ sở & Chi nhánh', icon: 'pi pi-building' },
-  rooms: { label: 'Quản lý phòng', icon: 'pi pi-th-large' },
+  rooms: { label: 'Sơ đồ phòng', icon: 'pi pi-th-large' },
   'room-types': { label: 'Loại phòng', icon: 'pi pi-tags' },
   housekeeping: { label: 'Buồng phòng', icon: 'pi pi-sparkles' },
   policies: { label: 'Chính sách & Mẫu in', icon: 'pi pi-sliders-h' },

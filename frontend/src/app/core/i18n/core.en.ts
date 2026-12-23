@@ -101,7 +101,7 @@ export const CORE_EN = {
   'nav.groupDailyOps': 'Daily Operations',
   'nav.dashboard': 'Overview',
   'nav.reservations': 'Reservations',
-  'nav.rooms': 'Room Management',
+  'nav.rooms': 'Room overview',
   'nav.housekeeping': 'Housekeeping',
   'nav.payments': 'Cashier & Transactions',
   'nav.groupPropertySetup': 'Property Setup',

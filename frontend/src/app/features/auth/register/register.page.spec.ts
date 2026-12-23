@@ -90,6 +90,59 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
     });
   }
 
+  it('rejects whitespace-only names before registration', () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.emailRegisterForm.patchValue({ fullName: '   ' });
+    page.onEmailSubmit();
+    expect(page.fullNameError).toBe('Họ tên không được để trống');
+    expect(mockRegister).not.toHaveBeenCalled();
+  });
+
+  it('keeps Google above both signup methods and maintains a usable fallback when the SDK renders nothing', async () => {
+    mockRenderGoogleButton.mockResolvedValueOnce(true);
+    const fixture = TestBed.createComponent(RegisterPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const google = el.querySelector<HTMLButtonElement>('[data-testid="google-fallback-btn"]')!;
+    const tabs = el.querySelector('[role="tablist"]')!;
+    expect(google.textContent).toContain('Tiếp tục với Google');
+    expect(google.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    el.querySelector<HTMLButtonElement>('#register-tab-phone')!.click();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="google-fallback-btn"]')).toBe(google);
+    fixture.componentInstance.loading.set(true);
+    fixture.detectChanges();
+    expect(google.disabled).toBe(true);
+    expect(mockRenderGoogleButton).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows exactly the unmet registration rules and clears match feedback when passwords diverge', () => {
+    const fixture = TestBed.createComponent(RegisterPage);
+    const el: HTMLElement = fixture.nativeElement;
+    const controls = fixture.componentInstance.emailRegisterForm.controls;
+    fixture.detectChanges();
+    controls.password.setValue('Example1');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    const missing = el.querySelectorAll('#password-rules-hint [data-met="false"]');
+    expect(missing).toHaveLength(1);
+    expect(missing[0].textContent).toContain('Ký tự đặc biệt');
+    controls.password.setValue('Example1!');
+    controls.confirmPassword.setValue('Example1!');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('#password-rules-hint [data-met="true"]')).toHaveLength(5);
+    expect(el.textContent).toContain('Mật khẩu trùng khớp');
+    controls.password.setValue('Example2!');
+    fixture.changeDetectorRef.markForCheck();
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Mật khẩu trùng khớp');
+  });
+
   it('treats bare RegisterResponse { userId, message } as success without setting errorMessage', () => {
     mockRegister.mockReturnValue(
       of({ userId: 'usr-bare-001', message: 'Đăng ký thành công' })
@@ -160,6 +213,8 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
       const h1 = el.querySelector('h1');
       expect(h1?.textContent?.trim()).toBe('Tạo tài khoản hội viên');
       expect(h1?.className).toContain('font-display');
+      expect(el.querySelector('label[for="email"]')?.textContent).toContain('Email nhận phiếu xác nhận');
+      expect(el.textContent).not.toContain('vé phòng');
       expect(h1?.className).toContain('text-balance');
       expect(el.textContent).not.toContain('HỘI VIÊN CHUỖI DI SẢN');
       expect(el.textContent).not.toContain('50 điểm thưởng');
@@ -167,7 +222,7 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
       const subtitle = h1?.nextElementSibling as HTMLElement | null;
       expect(subtitle?.className).toContain('text-pretty');
       expect(subtitle?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
-        'Đăng ký để tích điểm thưởng sau mỗi kỳ lưu trú, quản lý đặt phòng và nhận phiếu xác nhận nhanh'
+        'Quản lý đặt phòng và tích điểm sau mỗi kỳ lưu trú.'
       );
 
       expect(el.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-|text-\[(9|10|11)px\]/);
@@ -230,12 +285,11 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
       const confirmInput = el.querySelector<HTMLInputElement>('input#confirmPassword');
       expect(passwordInput).not.toBeNull();
       expect(confirmInput).not.toBeNull();
-      expect(passwordInput?.getAttribute('placeholder')).toBe('Nhập mật khẩu của bạn');
+      expect(passwordInput?.getAttribute('placeholder')).toBe('Tạo mật khẩu mới');
       expect(passwordInput?.getAttribute('aria-describedby')).toBe('password-rules-hint');
-      expect(el.querySelector('#password-rules-hint')?.className).toContain('text-pretty');
-      expect(el.querySelector('#password-rules-hint')?.textContent?.replace(/\s+/g, ' ').trim()).toContain(
-        'Tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt'
-      );
+      const requirements = el.querySelectorAll('#password-rules-hint li');
+      expect(requirements).toHaveLength(5);
+      expect(requirements[0].textContent).toContain('8 ký tự');
 
       const submitBtn = el.querySelector<HTMLButtonElement>('#register-tabpanel form button[type="submit"]')!;
       expect(submitBtn.disabled).toBe(false);
@@ -363,7 +417,7 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
 
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('#phone-otp-modal-title')?.textContent?.trim()).toBe(
-      'Xác thực SĐT đăng ký tài khoản'
+      'Xác thực số điện thoại để đăng ký'
     );
     expect(el.textContent).not.toContain('Đăng nhập qua SMS OTP');
     // Auto-send lands user directly on 6-digit OTP entry step

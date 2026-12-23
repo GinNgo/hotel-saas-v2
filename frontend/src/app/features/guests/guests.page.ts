@@ -50,7 +50,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        [title]="'Quản lý Khách hàng & Hồ sơ Lưu trú (Guest CRM)'"
+        [title]="'Khách hàng và lịch sử lưu trú'"
         subtitle="Tra cứu lịch sử đặt phòng của khách, quản lý sở thích, hạng thành viên tích điểm và ghi chú chăm sóc khách hàng."
         badgeLabel="Khách quen & Thẻ thành viên"
         badgeColor="emerald"
@@ -77,12 +77,12 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Khách VIP</div>
           <div class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{{ countVip() }}</div>
-          <div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">Chi tiêu cao &amp; Đặt nhiều</div>
+          <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">Chi tiêu cao &amp; Đặt nhiều</div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Khách quay lại</div>
           <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ countReturning() }}</div>
-          <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">&ge; 2 lượt lưu trú</div>
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">&ge; 2 lượt lưu trú</div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Doanh thu tích lũy</div>
@@ -136,7 +136,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
       <!-- Guests Directory -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-xs overflow-hidden">
         @if (loading()) {
-          <div class="p-8 text-center text-slate-400 space-y-2">
+          <div class="p-8 text-center text-slate-600 space-y-2">
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
             <div class="text-xs">Đang tải danh bạ khách hàng...</div>
           </div>
@@ -294,7 +294,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                               </span>
                             }
                           </div>
-                          <div class="text-[11px] text-slate-400">
+                          <div class="text-[11px] text-slate-600">
                             {{ guest.email || (guest.idCardNumber ? 'CCCD: ' + guest.idCardNumber : 'Chưa có email') }}
                           </div>
                         </div>
@@ -319,7 +319,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                     <!-- Stays Count -->
                     <td class="px-5 py-3.5 text-center tabular-nums">
                       <span class="font-bold text-slate-800 dark:text-slate-100">{{ guest.completedStays }}</span>
-                      <span class="text-slate-400 text-[11px]">/ {{ guest.totalBookings }} đơn</span>
+                      <span class="text-slate-600 text-[11px]">/ {{ guest.totalBookings }} đơn</span>
                     </td>
 
                     <!-- Total Spent -->
@@ -420,17 +420,17 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
             <!-- Guest Overview Metrics -->
             <div class="grid grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700 text-center">
               <div>
-                <div class="text-[10px] uppercase font-bold text-slate-400">Đã hoàn tất</div>
+                <div class="text-[10px] uppercase font-bold text-slate-600">Đã hoàn tất</div>
                 <div class="text-base font-bold text-slate-800 dark:text-slate-100 mt-0.5 tabular-nums">{{ selectedGuest()!.completedStays }} kỳ lưu trú</div>
               </div>
               <div>
-                <div class="text-[10px] uppercase font-bold text-slate-400">Tổng chi tiêu</div>
+                <div class="text-[10px] uppercase font-bold text-slate-600">Tổng chi tiêu</div>
                 <div class="text-base font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 tabular-nums">
                   {{ selectedGuest()!.totalSpent | vndCurrency }}
                 </div>
               </div>
               <div>
-                <div class="text-[10px] uppercase font-bold text-slate-400">Hạng thẻ</div>
+                <div class="text-[10px] uppercase font-bold text-slate-600">Hạng thẻ</div>
                 <div class="text-base font-bold text-purple-700 dark:text-purple-400 mt-0.5">{{ selectedGuest()!.loyaltyTier }}</div>
               </div>
             </div>
@@ -473,7 +473,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                   type="button"
                   (click)="saveGuestNotes()"
                   [disabled]="savingNote()"
-                  class="min-h-11 px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
+                  class="min-h-11 px-4 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   @if (savingNote()) {
                     <i class="pi pi-spin pi-spinner mr-1" aria-hidden="true"></i>
@@ -490,11 +490,11 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
               </h3>
 
               @if (loadingHistory()) {
-                <div class="py-6 text-center text-slate-400 text-xs">
-                  <i class="pi pi-spin pi-spinner mr-1 text-emerald-600" aria-hidden="true"></i> Đang tải lịch sử lưu trú...
+                <div class="py-6 text-center text-slate-600 text-xs">
+                  <i class="pi pi-spin pi-spinner mr-1 text-emerald-700" aria-hidden="true"></i> Đang tải lịch sử lưu trú...
                 </div>
               } @else if (bookingHistory().length === 0) {
-                <div class="py-4 text-center text-slate-400 text-xs">
+                <div class="py-4 text-center text-slate-600 text-xs">
                   Chưa có lịch sử đặt phòng chi tiết.
                 </div>
               } @else {
@@ -653,7 +653,7 @@ export class GuestsPage implements OnInit {
   }
 
   getSortIcon(field: GuestSortField): string {
-    if (this.sortField() !== field) return 'pi-sort-alt text-slate-400';
+    if (this.sortField() !== field) return 'pi-sort-alt text-slate-600';
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-emerald-600' : 'pi-sort-amount-down text-emerald-600';
   }
 

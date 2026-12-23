@@ -17,7 +17,7 @@ import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ThemeService } from '../../core/services/theme.service';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 import { ContextSelectorDialogComponent } from '../../features/auth/context-selector/context-selector.dialog';
 import { NotificationBellComponent } from '../../shared/components/notification-bell/notification-bell.component';
 import { BreadcrumbComponent } from '../../shared/components/breadcrumb/breadcrumb.component';
@@ -98,20 +98,21 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         [class.lg:translate-x-0]="true"
       >
         <!-- Logo Header -->
-        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
+        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--brand-surface)]">
           <app-brand-logo
             size="md"
+            [variant]="themeService.isDark() ? 'light' : 'dark'"
             [showWordmark]="false"
             [showTagline]="false"
             [linkTarget]="isSuperAdmin() ? '/platform/tenants' : '/dashboard'"
           />
           <div class="min-w-0">
-            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">{{ 'nav.brandTitle' | t }}</span>
+            <span class="text-base font-bold text-[var(--text-primary)] tracking-tight">LuxeStay Cloud</span>
             <span
               class="block text-xs font-medium"
               [class]="isSuperAdmin() ? 'text-indigo-600 dark:text-indigo-400' : 'text-emerald-700 dark:text-emerald-400'"
             >
-              {{ (isSuperAdmin() ? 'nav.platformGovernance' : 'nav.licenseSubtitle') | t }}
+              {{ (isSuperAdmin() ? 'nav.platformGovernance' : 'header.managementPortal') | t }}
             </span>
           </div>
           <button
@@ -205,7 +206,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   >
                     <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>{{ 'nav.properties' | t }}</span>
-                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">HQ</span>
+                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">{{ chainLabel() }}</span>
                   </a>
                 }
 
@@ -556,27 +557,37 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 type="button"
                 data-testid="admin-branch-switcher-btn"
                 (click)="openBranchSwitcher()"
-                class="group flex items-center gap-1.5 sm:gap-2.5 min-h-11 px-2 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-full sm:max-w-[320px] lg:max-w-none min-w-0 overflow-hidden"
+                class="group flex items-center gap-1.5 sm:gap-2.5 min-h-11 max-[360px]:min-w-11 max-[360px]:justify-center max-[360px]:px-1 px-2 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-full sm:max-w-[320px] lg:max-w-none min-w-0 overflow-hidden"
                 [title]="'header.switchBranchAria' | t"
               >
-                <div class="flex items-center justify-center min-w-[26px] max-w-full px-1.5 h-6 sm:h-7 rounded-lg bg-emerald-700 text-white text-xs font-bold shrink-0 whitespace-nowrap shadow-xs">
-                  <span class="truncate">{{ authService.activePropertyCode() || 'HQ' }}</span>
+                <div aria-hidden="true" class="flex items-center justify-center min-w-[26px] max-w-full max-[360px]:max-w-8 px-1.5 gap-1 h-6 sm:h-7 rounded-lg bg-emerald-700 text-white text-xs font-bold sm:shrink-0 whitespace-nowrap shadow-xs">
+                  @if (authService.activePropertyCode(); as code) {
+                    <span class="truncate">{{ code }}</span>
+                  } @else {
+                    <i class="pi pi-building shrink-0" aria-hidden="true"></i>
+                    <span class="sm:hidden max-[360px]:hidden min-w-0 truncate">{{ authService.activePropertyId() ? (switchLabel()) : chainLabel() }}</span>
+                  }
                 </div>
                 <div class="hidden sm:block min-w-0 pr-1 truncate">
                   <div class="flex items-center gap-1.5 truncate">
-                    <span class="text-xs font-extrabold uppercase text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-500/20 px-1.5 py-0.2 rounded shrink-0">
-                      {{ tenantBrandName }}
-                    </span>
+                    @if (tenantBrandName) {
+                      <span class="text-xs font-bold text-emerald-800 dark:text-emerald-300 bg-emerald-100/90 dark:bg-emerald-500/20 px-1.5 rounded max-w-[45%] truncate">
+                        {{ tenantBrandName }}
+                      </span>
+                    }
                     <span class="text-xs font-semibold text-[var(--text-primary)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
-                      {{ authService.activePropertyName() || ('header.hqMode' | t) }}
+                      {{ scopeLabel() }}
                     </span>
                   </div>
                   <div class="text-xs text-[var(--text-muted)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
                     {{ 'header.switchBranchHint' | t }}
                   </div>
                 </div>
-                <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
-                <span class="sr-only"> — {{ 'header.switchBranchAria' | t }}</span>
+                <i class="pi pi-chevron-down max-[360px]:hidden text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
+                <span class="sr-only">
+                  <span class="sm:hidden">{{ scopeLabel() }}</span>
+                  — {{ 'header.switchBranchAria' | t }}
+                </span>
               </button>
             }
           </div>
@@ -622,7 +633,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 <div class="hidden md:block text-right">
                   <div class="text-xs font-semibold text-[var(--text-primary)] leading-tight">{{ user.fullName }}</div>
                   <div class="text-xs text-[var(--text-muted)] leading-tight">
-                    {{ authService.activeRoleName() || user.globalRole || ('header.staffRoleFallback' | t) }}
+                    {{ roleLabel() || ('header.staffRoleFallback' | t) }}
                   </div>
                 </div>
               </div>
@@ -645,9 +656,17 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         </header>
 
         <!-- Main Page View Container -->
-        <main id="admin-main-content" tabindex="-1" class="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 bg-[var(--surface-canvas)] focus:outline-none">
+        <main id="admin-main-content" tabindex="-1" class="flex-1 overflow-y-auto px-4 pt-2 pb-4 sm:p-6 lg:p-8 bg-[var(--surface-canvas)] focus:outline-none">
           <app-system-banner-bar />
-          <app-breadcrumb class="block mb-4 sm:mb-6" />
+          <div class="flex items-center gap-2 mb-2 sm:block sm:mb-6">
+            <app-breadcrumb class="block shrink-0 sm:shrink" [compactOnMobile]="true" />
+            @if (authService.activePropertyId() && authService.activePropertyName()) {
+              <p data-testid="mobile-active-branch" class="sm:hidden flex min-w-0 items-start gap-1.5 text-xs font-semibold text-[var(--text-secondary)] [overflow-wrap:anywhere]">
+                <i class="pi pi-building mt-0.5 shrink-0" aria-hidden="true"></i>
+                <span>{{ scopeLabel() }}</span>
+              </p>
+            }
+          </div>
           <router-outlet></router-outlet>
         </main>
       </div>
@@ -783,9 +802,31 @@ export class AdminLayoutComponent {
     }
   }
 
+  private readonly i18n = inject(I18nService);
+  readonly chainLabel = computed(() => this.i18n.isVietnamese() ? 'Toàn chuỗi' : 'All branches');
+  readonly switchLabel = computed(() => this.i18n.isVietnamese() ? 'Cơ sở' : 'Branch');
+  readonly scopeLabel = computed(() => {
+    if (!this.authService.activePropertyId()) return this.chainLabel();
+    const name = this.authService.activePropertyName();
+    const branch = this.i18n.isVietnamese() ? 'Chi nhánh' : 'Branch';
+    return name ? branch + ' · ' + name : branch;
+  });
+  readonly roleLabel = computed(() => {
+    const role = this.authService.activeRoleName() || this.currentUser()?.globalRole;
+    if (!role || role === 'TenantStaff') return null;
+    if (!this.i18n.isVietnamese()) return role;
+    switch (role) {
+      case 'SuperAdmin': return 'Quản trị nền tảng';
+      case 'Owner': return 'Chủ cơ sở';
+      case 'Manager': return 'Quản lý';
+      case 'Receptionist': return 'Lễ tân';
+      case 'Housekeeping': return 'Buồng phòng';
+      default: return role;
+    }
+  });
+
   get tenantBrandName(): string {
-    const membership = this.memberships()[0];
-    return membership?.tenantName || 'HQ Chuỗi';
+    return this.memberships().find(m => m.tenantId === this.currentUser()?.tenantId)?.tenantName || '';
   }
 
   get activeTenantId(): string | null {

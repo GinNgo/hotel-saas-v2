@@ -216,7 +216,7 @@ describe('Public and management route boundaries', () => {
 
     const titleByAdminPath = new Map(adminChildren.map(route => [route.path, route.title]));
     expect(titleByAdminPath.get('dashboard')).toBe('Tổng quan vận hành — LuxeStay');
-    expect(titleByAdminPath.get('rooms')).toBe('Quản lý phòng & Sơ đồ Rack — LuxeStay');
+    expect(titleByAdminPath.get('rooms')).toBe('Sơ đồ và lịch phòng — LuxeStay');
     expect(titleByAdminPath.get('rates')).toBe('Bảng giá phòng & Lịch sử hiệu lực — LuxeStay');
     expect(titleByAdminPath.get('reports')).toBe('Báo cáo & Thống kê — LuxeStay');
     expect(titleByAdminPath.get('room-types')).toBe('Danh mục loại phòng — LuxeStay');

@@ -27,7 +27,7 @@ import { PrintVoucherDto } from '../../core/models/print-document.model';
           <button
             type="button"
             (click)="windowPrint()"
-            class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-sm cursor-pointer"
+            class="inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm cursor-pointer"
           >
             <i class="pi pi-print"></i> In Phiếu Xác Nhận (Voucher)
           </button>
@@ -53,7 +53,7 @@ import { PrintVoucherDto } from '../../core/models/print-document.model';
               <div class="text-2xl font-black font-mono text-indigo-700 tracking-wider mt-0.5">
                 {{ v.confirmationCode }}
               </div>
-              <div class="text-xs text-emerald-600 font-medium flex sm:justify-end items-center gap-1 mt-1">
+              <div class="text-xs text-emerald-700 font-medium flex sm:justify-end items-center gap-1 mt-1">
                 <i class="pi pi-check text-[11px]"></i> Trạng thái: {{ getStatusLabel(v.status) }}
               </div>
             </div>
@@ -67,7 +67,7 @@ import { PrintVoucherDto } from '../../core/models/print-document.model';
                 <div><span class="text-slate-500">Khách hàng:</span> <strong class="text-slate-900 ml-1 text-sm">{{ v.guestName }}</strong></div>
                 <div><span class="text-slate-500">Số điện thoại:</span> <span class="font-semibold text-slate-800 ml-1">{{ v.guestPhone || '—' }}</span></div>
                 @if (v.guestEmail) {
-                  <div><span class="text-slate-500">Email:</span> <span class="text-slate-800 ml-1">{{ v.guestEmail }}</span></div>
+                  <div><span class="text-slate-500">Email:</span> <span class="text-slate-800 ml-1 [overflow-wrap:anywhere]">{{ v.guestEmail }}</span></div>
                 }
                 <div><span class="text-slate-500">Số khách:</span> <span class="font-semibold text-slate-800 ml-1">{{ v.numberOfGuests }} người</span></div>
               </div>
@@ -77,7 +77,14 @@ import { PrintVoucherDto } from '../../core/models/print-document.model';
               <div class="text-xs font-bold text-slate-900 uppercase tracking-wider">Lịch Trình Lưu Trú</div>
               <div class="p-4 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
                 <div><span class="text-slate-500">Hạng phòng:</span> <strong class="text-indigo-700 ml-1 text-sm">{{ v.roomTypeName }}</strong> · <span class="text-slate-700">{{ v.roomNumber }}</span></div>
-                <div><span class="text-slate-500">Thông số:</span> <span class="text-slate-700 ml-1">{{ v.bedType }} · {{ v.squareMeters }} m²</span></div>
+                @if (v.bedType || v.squareMeters) {
+                  <div>
+                    <span class="text-slate-500">Thông số:</span>
+                    <span class="text-slate-700 ml-1">
+                      {{ v.bedType }}@if (v.bedType && v.squareMeters) { · }@if (v.squareMeters) { {{ v.squareMeters }} m² }
+                    </span>
+                  </div>
+                }
                 @if (v.rentalType) {
                   <div><span class="text-slate-500">Chế độ thuê:</span> <span class="font-semibold text-slate-800 ml-1">{{ getRentalTypeLabel(v.rentalType) }}</span></div>
                 }

@@ -1,14 +1,16 @@
+import { SavePropertyComponent } from './save-property.component';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, OnInit, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, convertToParamMap, ParamMap, Params, Router } from '@angular/router';
 import { SafeResourceUrl, Title } from '@angular/platform-browser';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { combineLatest, of } from 'rxjs';
+import { combineLatest, of, Subscription, first, timeout } from 'rxjs';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { PublicPropertyDto, PublicQuoteDto, PublicRoomTypeAvailabilityDto, RentalType, PropertyReviewsSummaryDto, GuestReviewDto } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
+import { hasQuoteTotal } from './public-quote.util';
 import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent } from '../../shared';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
@@ -34,14 +36,14 @@ import {
 @Component({
   selector: 'app-property-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, BreadcrumbComponent, PhotoGalleryModalComponent, BookingDatePickerComponent, VndCurrencyPipe, OsmTileMapComponent],
+  imports: [SavePropertyComponent, CommonModule, FormsModule, BreadcrumbComponent, PhotoGalleryModalComponent, BookingDatePickerComponent, VndCurrencyPipe, OsmTileMapComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="min-h-screen bg-[var(--surface-canvas)] pt-2 sm:pt-4 pb-28 lg:pb-24 font-sans text-[var(--text-primary)]">
+    <div class="min-h-screen bg-[var(--surface-canvas)] pt-2 sm:pt-4 pb-40 lg:pb-24 font-sans text-[var(--text-primary)]">
       <main class="max-w-7xl mx-auto px-4 sm:px-6 space-y-3 sm:space-y-4">
       <!-- 1. TOP NAV: BREADCRUMB -->
       <div class="pb-1.5 sm:pb-2 border-b border-[var(--border-subtle)]">
-        <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="true" [backQueryParams]="returnQueryParams()" />
+        <app-breadcrumb [compactOnMobile]="true" [customItems]="breadcrumbItems()" [showBackButton]="true" [backQueryParams]="returnQueryParams()" />
       </div>
 
       <!-- ALERT MESSAGE NẾU CÓ LỖI -->
@@ -126,8 +128,10 @@ import {
 
       @if (property(); as hotel) {
         <!-- 2. HOTEL HEADER: EDITORIAL TYPOGRAPHY & RATINGS -->
-        <header class="space-y-1.5 sm:space-y-2">
+        <header class="flex flex-wrap lg:flex-nowrap items-center gap-x-6 gap-y-1 [overflow-wrap:anywhere]">
+          <div class="flex-1 min-w-0 basis-full lg:basis-auto space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
+            <app-save-property class="order-last ml-auto" [property]="hotel" />
             @if (hotel.tenantBrandName) {
               <span class="text-xs font-extrabold text-[var(--brand-primary)] uppercase tracking-widest">
                 {{ hotel.tenantBrandName }}
@@ -156,7 +160,7 @@ import {
             @if (formatLocationBadge(hotel); as locationBadge) {
               <span
                 data-testid="property-location-badge"
-                class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-semibold"
+                [class]="formatPropertyAddress(hotel).includes(locationBadge) ? 'max-sm:hidden' : ''" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-semibold"
               >
                 <i class="pi pi-compass text-xs" aria-hidden="true"></i>
                 <span>{{ locationBadge }}</span>
@@ -178,18 +182,34 @@ import {
               </span>
               <i class="pi pi-external-link text-xs text-[var(--text-muted)] group-hover:text-[var(--brand-primary)]" aria-hidden="true"></i>
             </a>
-            @if (hotel.reviewCount > 0 && hotel.ratingAverage > 0) {
-              <span class="text-[var(--border-strong)] hidden sm:inline">&bull;</span>
-              <p class="flex items-center gap-1 text-[var(--text-primary)] font-semibold tabular-nums">
-                <i class="pi pi-star-fill text-amber-500 text-xs" aria-hidden="true"></i>
-                <span>{{ hotel.ratingAverage | number:'1.1-1' }}</span>
-                <span class="text-[var(--text-muted)] font-normal">({{ hotel.reviewCount }} đánh giá xác thực)</span>
-              </p>
-            } @else {
-              <span class="text-[var(--border-strong)] hidden sm:inline">&bull;</span>
+          </div>
+          </div>
+          <div class="flex shrink-0 flex-wrap max-w-full items-center gap-x-4 gap-y-2">
+            @if ((reviewsSummary()?.totalReviews ?? hotel.reviewCount) > 0 && (reviewsSummary()?.averageRating ?? hotel.ratingAverage) > 0) {
+              <button type="button" (click)="scrollToSection('reviews-section-title')"
+                data-testid="property-review-link"
+                class="min-h-11 inline-flex items-center gap-2 text-sm text-[var(--text-primary)] hover:underline underline-offset-4">
+                <span class="inline-flex items-center gap-1 rounded-lg rounded-bl-none px-2 py-1.5 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] font-bold tabular-nums">
+                  <i class="pi pi-star-fill text-xs" aria-hidden="true"></i>
+                  {{ (reviewsSummary()?.averageRating ?? hotel.ratingAverage) | number:'1.1-1' }}
+                </span>
+                <span>{{ reviewsSummary()?.totalReviews ?? hotel.reviewCount }} đánh giá xác thực</span>
+                <i class="pi pi-angle-right text-[var(--brand-primary)]" aria-hidden="true"></i>
+              </button>
+            } @else if (!reviewsLoading()) {
               <p class="text-xs text-[var(--text-muted)]">Chưa có đánh giá</p>
             }
+            <button type="button" (click)="scrollToSection('location-map-title')"
+              class="min-h-11 inline-flex items-center gap-1.5 text-sm font-semibold text-[var(--brand-primary)] hover:underline underline-offset-4">
+              <i class="pi pi-map" aria-hidden="true"></i>Bản đồ
+            </button>
           </div>
+          @if (rooms().length) {
+            <button type="button" (click)="scrollToRoomsSection()"
+              class="hidden lg:inline-flex items-center justify-center gap-2 px-5 min-h-12 text-sm rounded-xl font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)]">
+              Chọn phòng <i class="pi pi-angle-down" aria-hidden="true"></i>
+            </button>
+          }
         </header>
 
         <!-- 3. HONEST EDITORIAL GALLERY MOSAIC (NO STOCK PLACEHOLDERS) -->
@@ -335,11 +355,10 @@ import {
                       class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                       loading="lazy"
                     />
-                    @if (auxIdx === galleryUrls.slice(1, 5).length - 1 && galleryUrls.length > 2) {
-                      <div class="absolute inset-0 bg-black/65 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-2 text-center group-hover:bg-black/80 transition-colors">
-                        <i class="pi pi-images text-xl mb-1 text-amber-300" aria-hidden="true"></i>
-                        <span class="text-xs font-bold uppercase tracking-wider">Xem tất cả {{ galleryUrls.length }} ảnh</span>
-                      </div>
+                    @if (auxIdx === 3 && galleryUrls.length > 5) {
+                      <span class="absolute bottom-2 right-2 bg-black/70 rounded-lg text-white px-3 py-2 text-xs font-bold">
+                        +{{ galleryUrls.length - 5 }} ảnh
+                      </span>
                     }
                   </button>
                 }
@@ -369,6 +388,26 @@ import {
         <div class="grid lg:grid-cols-3 gap-5 lg:gap-7 items-start pt-0">
           <!-- CỘT TRÁI: STAY BAR & ROOM LIST (2 CỘT) -->
           <div class="lg:col-span-2 min-w-0 space-y-4">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <h2 id="rooms-title" tabindex="-1" class="scroll-mt-24 font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+                  Chọn hạng phòng
+                </h2>
+                @if (rooms().length > 0 && !stayDirtySinceCheck() && !availabilityLoading()) {
+                  <span class="text-xs font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border-subtle)] tabular-nums">
+                    {{ rooms().length }} hạng phù hợp
+                  </span>
+                }
+              </div>
+                  @if (selectedRoom(); as selected) {
+                    @if (selected.amenities?.length) {
+                      <div data-testid="selected-room-features" class="flex flex-wrap gap-x-3 gap-y-1 text-xs text-[var(--text-secondary)] lg:hidden">
+                        <span class="font-semibold [overflow-wrap:anywhere]">{{ selected.name || selected.roomTypeName || selected.code }}</span>
+                        @for (feature of (selected.amenities || []).slice(0, 3); track $index) {
+                          <span class="inline-flex items-center gap-1 [overflow-wrap:anywhere]"><i aria-hidden="true" class="pi pi-check text-[var(--brand-primary)]"></i>{{ feature }}</span>
+                        }
+                      </div>
+                    }
+                  }
             <!-- COMPACT 1-LINE STAY SUMMARY BAR / INLINE EDITOR -->
             @if (!isStayEditorOpen()) {
               <section
@@ -559,17 +598,6 @@ import {
 
             <!-- ROOMS LISTING -->
             <section aria-labelledby="rooms-title" class="space-y-3">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <h2 id="rooms-title" class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-                  Hạng Phòng Sẵn Sàng Đón Khách
-                </h2>
-                @if (rooms().length > 0) {
-                  <span class="text-xs font-semibold text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-3 py-1 rounded-full border border-[var(--border-subtle)] tabular-nums">
-                    {{ rooms().length }} hạng phòng trống
-                  </span>
-                }
-              </div>
-
               @if (rooms().length > 0) {
                 <!-- Chính sách giữ chỗ & hủy phòng minh bạch (hiển thị 1 lần cho toàn bộ hạng phòng) -->
                 <div
@@ -649,24 +677,24 @@ import {
 
               @for (room of rooms(); track room.roomTypeId) {
                 <article
-                  class="p-5 sm:p-6 bg-[var(--surface-card)] rounded-3xl border transition-all space-y-4 shadow-2xs"
+                  class="p-3.5 sm:p-4 bg-[var(--surface-card)] rounded-2xl border transition-all space-y-4 shadow-2xs"
                   [class.border-[var(--brand-primary)]]="selectedRoom()?.roomTypeId === room.roomTypeId"
                   [class.ring-1]="selectedRoom()?.roomTypeId === room.roomTypeId"
                   [class.ring-[var(--brand-primary)]]="selectedRoom()?.roomTypeId === room.roomTypeId"
                   [class.border-[var(--border-subtle)]]="selectedRoom()?.roomTypeId !== room.roomTypeId"
                 >
                   <div class="flex flex-col sm:flex-row items-start gap-4">
-                    <div class="w-full sm:w-44 h-32 rounded-xl overflow-hidden shrink-0 bg-[var(--surface-subtle)]">
+                    <div class="w-full sm:w-40 h-40 sm:h-32 rounded-xl overflow-hidden shrink-0 bg-[var(--surface-subtle)]">
                       @if (getRoomPhoto(room, $index); as roomPhotoUrl) {
-                        <img
-                          [src]="roomPhotoUrl"
-                          [alt]="room.name || room.roomTypeName"
-                          (error)="onImageError(roomPhotoUrl)"
-                          width="176"
-                          height="128"
-                          class="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                          loading="lazy"
-                        />
+                        <button type="button" (click)="openRoomGallery(room, roomPhotoUrl)"
+                          data-testid="room-photo-zoom"
+                          [attr.aria-label]="'Phóng to ảnh ' + (room.name || room.roomTypeName || 'phòng')"
+                          class="relative block w-full h-full cursor-zoom-in group">
+                          <img [src]="roomPhotoUrl" [alt]="room.name || room.roomTypeName"
+                            (error)="onImageError(roomPhotoUrl)" width="176" height="128" loading="lazy"
+                            class="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500" />
+                          <i class="pi pi-search-plus absolute right-2 bottom-2 p-2 rounded-lg bg-black/60 text-white" aria-hidden="true"></i>
+                        </button>
                       } @else {
                         <div
                           data-testid="room-monogram-fallback"
@@ -683,17 +711,16 @@ import {
                         </div>
                       }
                     </div>
-                    <div class="flex-1 flex flex-col sm:flex-row sm:items-start justify-between gap-3 w-full">
-                    <div class="space-y-1">
+                    <div class="flex-1 min-w-0 w-full space-y-2 [overflow-wrap:anywhere]">
                       <div class="flex items-center gap-2 flex-wrap">
                         <h3 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
                           {{ room.name || room.roomTypeName }}
                         </h3>
                         <span class="text-xs font-bold px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] tabular-nums">
-                          Còn {{ room.availableRoomsCount }} phòng trống
+                          Còn {{ room.availableRoomsCount ?? room.availableRooms }} phòng trống
                         </span>
                       </div>
-                      <p class="text-xs text-[var(--text-muted)] flex flex-wrap items-center gap-1.5">
+                      <p class="text-sm text-[var(--text-secondary)] flex flex-wrap items-center gap-1.5">
                         @if (room.maxGuests || room.maxOccupancy) {
                           <span class="inline-flex items-center gap-1">
                             <i class="pi pi-users text-[var(--text-muted)]" aria-hidden="true"></i>
@@ -709,43 +736,52 @@ import {
                           <span>{{ room.bedConfiguration || room.bedType }}</span>
                         }
                       </p>
-                    </div>
-
-                    @if (startingPrice(room) !== null) {
-                      <div class="sm:text-right">
-                        <span class="text-xs text-[var(--text-muted)] uppercase font-semibold tracking-wider block">Giá cơ bản:</span>
-                        <div class="flex items-baseline sm:justify-end gap-1">
-                          <span class="text-lg sm:text-xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                            {{ startingPrice(room) | vndCurrency }}
-                          </span>
-                          <span data-testid="room-base-price-unit" class="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">{{ stayUnitLabel() }}</span>
-                        </div>
-                      </div>
-                    } @else {
-                      <div class="sm:text-right text-xs text-[var(--text-muted)] font-medium">Báo giá theo lịch</div>
-                    }
-                  </div>
-                  </div>
-
-                  <!-- Tiện nghi phòng -->
-                  @if (room.amenities?.length) {
-                    <div class="flex flex-wrap items-center gap-1.5 pt-1">
-                      @for (amenity of room.amenities; track amenity) {
-                        <span class="text-xs px-2.5 py-1 rounded-lg bg-[var(--surface-subtle)] text-[var(--text-secondary)] font-medium">
-                          {{ amenity }}
-                        </span>
+                      @if (room.amenities?.length || room.description) {
+                        <details class="text-sm">
+                          <summary class="inline-flex items-center gap-2 cursor-pointer min-h-11 text-[var(--brand-primary)] font-semibold hover:underline">
+                            <i class="pi pi-info-circle text-xs" aria-hidden="true"></i>
+                            {{ room.amenities?.length ? 'Xem tiện nghi (' + room.amenities.length + ')' : 'Chi tiết phòng' }}
+                          </summary>
+                          @if (room.description) {
+                            <p class="text-[var(--text-secondary)] mb-2">{{ room.description }}</p>
+                          }
+                          <ul class="flex flex-wrap gap-2 text-[var(--text-secondary)]">
+                            @for (amenity of room.amenities; track $index) {
+                              <li class="inline-flex items-center gap-1.5"><i class="pi pi-check text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>{{ amenity }}</li>
+                            }
+                          </ul>
+                        </details>
                       }
                     </div>
-                  }
-
-                  <!-- Chọn phòng button -->
+                  </div>
                   <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span class="text-xs text-[var(--text-muted)]">Giá cuối cùng được tính theo lịch lưu trú bạn chọn</span>
+                    <div class="min-w-0 space-y-1">
+                      @if (!stayDirtySinceCheck() && !availabilityLoading()) {
+                        @if (quote()?.roomTypeId === room.roomTypeId && !quoteExpired()) {
+                          <div data-testid="room-quoted-total" class="flex flex-wrap items-baseline gap-x-2">
+                            <span class="text-lg font-bold tabular-nums">{{ quote()?.totalAmount | vndCurrency }}</span>
+                            <span class="text-xs text-[var(--text-secondary)]">{{ stayTotalClarityLabel() }}</span>
+                          </div>
+                        }
+                        @if (startingPrice(room); as basePrice) {
+                          <p class="text-xs text-[var(--text-muted)] tabular-nums">
+                            Giá cơ bản {{ basePrice | vndCurrency }}
+                            <span data-testid="room-base-price-unit">{{ roomPriceUnit(room) }}</span>
+                          </p>
+                        } @else if (room.calculatedQuoteTotal > 0 && quote()?.roomTypeId !== room.roomTypeId) {
+                          <p class="text-sm font-medium tabular-nums">Tạm tính cả kỳ nghỉ {{ room.calculatedQuoteTotal | vndCurrency }}</p>
+                        } @else if (quote()?.roomTypeId !== room.roomTypeId) {
+                          <p class="text-sm text-[var(--text-muted)]">Báo giá theo lịch</p>
+                        }
+                      }
+                    </div>
                     <button
                       type="button"
                       (click)="onUserSelectRoom(room)"
-                      [disabled]="availabilityLoading()"
-                      class="min-h-11 px-5 py-2.5 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                      [attr.aria-pressed]="selectedRoom()?.roomTypeId === room.roomTypeId"
+                      [attr.aria-label]="(selectedRoom()?.roomTypeId === room.roomTypeId ? 'Đang chọn hạng phòng này' : 'Chọn phòng & xem báo giá') + ' · ' + (room.name || room.roomTypeName || room.code || '')"
+                      [disabled]="availabilityLoading() || stayDirtySinceCheck()"
+                      class="min-h-11 sm:shrink-0 px-4 py-2.5 rounded-xl text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:cursor-not-allowed"
                       [class.bg-[var(--brand-primary)]]="selectedRoom()?.roomTypeId === room.roomTypeId"
                       [class.text-[var(--brand-primary-fg)]]="selectedRoom()?.roomTypeId === room.roomTypeId"
                       [class.shadow-sm]="selectedRoom()?.roomTypeId === room.roomTypeId"
@@ -763,6 +799,63 @@ import {
                       }
                     </button>
                   </div>
+                  @if (selectedRoom(); as chosen) {
+                    @if (chosen.roomTypeId !== room.roomTypeId && availabilityChecked() && !stayDirtySinceCheck() && !availabilityLoading()) {
+                      @let comparing = comparison()?.room === room;
+                      <div class="border-t border-[var(--border-subtle)] text-sm text-[var(--text-primary)]">
+                        <button type="button" data-testid="compare-room"
+                          class="min-h-11 text-[var(--brand-primary)] font-semibold hover:underline underline-offset-4 focus-visible:outline-2 focus-visible:-outline-offset-2 mb-1"
+                          [attr.aria-expanded]="comparing"
+                          [attr.aria-label]="(comparing ? 'Ẩn so sánh' : 'So sánh tổng giá') + ' · ' + (room.name || room.roomTypeName || room.code) + ' và ' + (chosen.name || chosen.roomTypeName || chosen.code)"
+                          (click)="comparing ? clearComparison() : compareRoom(room)">
+                          {{ comparing ? 'Ẩn so sánh' : 'So sánh tổng giá với phòng đang chọn' }}
+                        </button>
+                        <div role="status" aria-atomic="true">
+                          @if (comparing) {
+                            <div data-testid="room-comparison" class="pb-2 space-y-2">
+                              <p class="text-xs text-[var(--text-secondary)] tabular-nums">Tổng tiền · {{ stayWindowSummary() }} · {{ stayGuestsSummary() }}</p>
+                              @if (quoteInterval(); as interval) {
+                                <p class="text-xs text-[var(--text-secondary)] tabular-nums">
+                                  Nhận {{ interval.startAtUtc | date:'HH:mm dd/MM':'+0700' }} · Trả {{ interval.endAtUtc | date:'HH:mm dd/MM':'+0700' }}
+                                </p>
+                              }
+                              <dl class="grid grid-cols-2 gap-x-3 gap-y-1 [overflow-wrap:anywhere]">
+                                <dt>{{ chosen.name || chosen.roomTypeName || chosen.code }} (đang chọn)</dt>
+                                <dd class="row-start-2 col-start-1 font-bold tabular-nums">
+                                  @if (quoteLoading()) {
+                                    Đang lấy báo giá…
+                                  } @else if (quote() && !quoteExpired()) {
+                                    {{ quote()?.totalAmount | vndCurrency }}
+                                  } @else {
+                                    {{ quoteExpired() ? 'Báo giá hết hạn' : 'Chưa có báo giá' }}
+                                    <button type="button" class="block min-h-11 underline text-[var(--brand-primary)]" (click)="refreshSelectedQuote()">Lấy lại giá phòng đang chọn</button>
+                                  }
+                                </dd>
+                                <dt class="col-start-2 row-start-1">{{ room.name || room.roomTypeName || room.code }}</dt>
+                                <dd class="row-start-2 col-start-2 font-bold tabular-nums">
+                                  @if (comparison()?.pending) {
+                                    Đang lấy báo giá…
+                                  } @else if (comparison()?.price; as alternative) {
+                                    {{ alternative.totalAmount | vndCurrency }}
+                                  } @else {
+                                    {{ comparison()?.expired ? 'Báo giá hết hạn' : 'Chưa có báo giá' }}
+                                    <button type="button" class="block min-h-11 underline text-[var(--brand-primary)]" (click)="compareRoom(room)">Thử lại</button>
+                                  }
+                                </dd>
+                              </dl>
+                              @if (comparison()?.price) {
+                                <button type="button" data-testid="choose-compared-room"
+                                  class="min-h-11 w-full px-3 py-2 border border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold rounded-xl"
+                                  (click)="onUserSelectRoom(room)">
+                                  Chọn {{ room.name || room.roomTypeName || room.code }}
+                                </button>
+                              }
+                            </div>
+                          }
+                        </div>
+                      </div>
+                    }
+                  }
                 </article>
               }
             </section>
@@ -778,7 +871,7 @@ import {
                     <i class="pi pi-map" aria-hidden="true"></i>
                   </div>
                   <div class="min-w-0">
-                    <h2 id="location-map-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
+                    <h2 tabindex="-1" id="location-map-title" class="scroll-mt-24 font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">
                       Vị trí &amp; bản đồ
                     </h2>
                     <p class="text-xs text-[var(--text-muted)]" data-testid="property-location-address">
@@ -903,7 +996,7 @@ import {
                     <i class="pi pi-star-fill text-amber-500" aria-hidden="true"></i>
                   </div>
                   <div>
-                    <h2 id="reviews-section-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
+                    <h2 tabindex="-1" id="reviews-section-title" class="scroll-mt-24 font-display text-base sm:text-lg font-bold text-[var(--text-primary)] flex items-center gap-2 flex-wrap">
                       <span>Đánh Giá Từ Khách Hàng Lưu Trú Thực Tế</span>
                       <span class="text-xs px-2 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] whitespace-nowrap">
                         Đã xác thực
@@ -1111,14 +1204,14 @@ import {
           </div>
 
           <!-- CỘT PHẢI: STICKY LIVE QUOTE SUMMARY (ASIDE) (1 CỘT) -->
-          <aside id="propertyQuoteAside" class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-3xl p-6 space-y-5 shadow-xs lg:sticky lg:top-24" aria-label="Báo giá">
+          <aside tabindex="-1" id="propertyQuoteAside" class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl scroll-mt-24 min-w-0 p-4 sm:p-5 space-y-4 shadow-xs lg:sticky lg:top-24 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto [overflow-wrap:anywhere]" aria-label="Báo giá">
             <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
               <div class="w-9 h-9 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] flex items-center justify-center font-bold text-sm">
                 <i class="pi pi-receipt" aria-hidden="true"></i>
               </div>
               <div>
-                <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">Báo Giá Từ Cơ Sở</h2>
-                <p class="text-xs text-[var(--text-muted)]">Tính toán minh bạch, không phí ẩn</p>
+                <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)]">Chi phí lưu trú</h2>
+                <p class="text-xs text-[var(--text-muted)]">{{ stayWindowSummary() }} · {{ stayGuestsSummary() }}</p>
               </div>
             </div>
 
@@ -1131,7 +1224,11 @@ import {
                   <i class="pi pi-ticket text-xs" aria-hidden="true"></i>
                   <span>Mã ưu đãi: <strong class="font-mono uppercase">{{ activePromo }}</strong></span>
                 </span>
-                <span class="text-xs font-medium">Áp dụng tự động</span>
+                @if ((quote()?.promoDiscountAmount ?? 0) > 0) {
+                  <span class="font-semibold tabular-nums">Giảm {{ quote()?.promoDiscountAmount | vndCurrency }}</span>
+                } @else {
+                  <span>{{ quote() ? 'Chưa giảm giá' : 'Chờ báo giá' }}</span>
+                }
               </div>
             }
 
@@ -1150,13 +1247,13 @@ import {
               <div class="space-y-4">
                 <div class="pb-3 border-b border-[var(--border-subtle)]">
                   <div class="text-xs uppercase font-semibold text-[var(--text-muted)] tracking-wider">Hạng phòng đã chọn</div>
-                  <div class="text-sm font-bold text-[var(--text-primary)] mt-0.5 font-display">{{ price.roomTypeName }}</div>
+                  <div class="text-sm font-bold text-[var(--text-primary)] mt-0.5 font-display">{{ price.roomTypeName || (!stale ? selectedRoom()?.name : null) }}</div>
                 </div>
 
                 <div class="space-y-1.5 text-xs divide-y divide-[var(--border-subtle)]">
                   @for (line of price.breakdown; track $index) {
                     <div class="flex justify-between items-center text-[var(--text-secondary)] pt-1.5">
-                      <span class="truncate pr-2">{{ formatBreakdownDescription(line.description) }}</span>
+                      <span class="min-w-0 pr-2">{{ formatBreakdownDescription(line.description) }}</span>
                       <span class="font-sans font-semibold text-[var(--text-primary)] shrink-0 tabular-nums whitespace-nowrap">{{ line.amount | vndCurrency }}</span>
                     </div>
                   }
@@ -1170,6 +1267,10 @@ import {
                   <div data-testid="sticky-quote-deposit-row" class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)] text-xs">
                     <span class="font-semibold text-[var(--text-secondary)]">Đặt cọc giữ chỗ ({{ price.depositRatePercent ?? 30 }}%):</span>
                     <span class="font-sans font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ computeQuoteDeposit(price) | vndCurrency }}</span>
+                  </div>
+                  <div data-testid="sticky-quote-balance-row" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+                    <span>Còn lại sau khi đặt cọc</span>
+                    <span class="font-bold tabular-nums">{{ Math.max(0, price.totalAmount - computeQuoteDeposit(price)) | vndCurrency }}</span>
                   </div>
                   @if ((hotel.taxRatePercent ?? 0) > 0 || (hotel.serviceFeeRatePercent ?? 0) > 0) {
                     <p class="text-xs text-[var(--text-muted)] tabular-nums">
@@ -1257,6 +1358,11 @@ import {
                 <i class="pi pi-spin pi-spinner text-xl text-[var(--brand-primary)]" aria-hidden="true"></i>
                 <span>{{ availabilityLoading() ? 'Đang cập nhật phòng trống & báo giá…' : 'Đang tính giá phòng…' }}</span>
               </div>
+            } @else if (selectedRoom() && error() && !stayDirtySinceCheck()) {
+              <div class="text-sm space-y-2 text-[var(--status-danger-fg)]">
+                <p>{{ error() }}</p>
+                <button type="button" (click)="refreshSelectedQuote()" class="min-h-11 text-[var(--brand-primary)] font-bold underline">Thử lại báo giá</button>
+              </div>
             } @else {
               <div class="p-6 rounded-xl bg-[var(--surface-subtle)] text-center space-y-2.5">
                 <i class="pi pi-info-circle text-xl text-[var(--text-muted)]" aria-hidden="true"></i>
@@ -1277,8 +1383,8 @@ import {
                     (click)="scrollToRoomsSection()"
                     class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <span>Chọn hạng phòng bên dưới</span>
-                    <i class="pi pi-arrow-down text-xs" aria-hidden="true"></i>
+                    <span>Chọn hạng phòng</span>
+                    <i class="pi pi-arrow-up text-xs" aria-hidden="true"></i>
                   </button>
                 }
               </div>
@@ -1287,8 +1393,8 @@ import {
             <button
               type="button"
               (click)="proceedToHold()"
-              [disabled]="!quote() || quoteLoading() || availabilityLoading()"
-              class="hidden lg:flex w-full min-h-12 px-4 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm shadow-sm hover:shadow transition-all items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+              [disabled]="!quote() || quoteExpired() || stayDirtySinceCheck() || quoteLoading() || availabilityLoading()"
+              class="hidden lg:flex sticky bottom-0 w-full min-h-12 px-4 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm shadow-sm hover:shadow transition-all items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
             >
               <span>Tiếp tục giữ phòng &amp; đặt ngay</span>
               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
@@ -1299,7 +1405,7 @@ import {
         <!-- MOBILE STICKY QUOTE & CTA BAR -->
         <div
           data-testid="mobile-sticky-quote-bar"
-          class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] px-4 py-3 shadow-luxury"
+          class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] px-3 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))] shadow-luxury"
         >
           <div class="max-w-7xl mx-auto space-y-2">
             @if (autoSwitchedRoomNotice(); as roomNotice) {
@@ -1309,81 +1415,77 @@ import {
                 class="flex items-start gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-xs font-medium text-[var(--status-info-fg)]"
               >
                 <i class="pi pi-info-circle text-xs shrink-0 mt-0.5" aria-hidden="true"></i>
-                <span>{{ roomNotice }}</span>
+                <span class="line-clamp-2 [overflow-wrap:anywhere]">{{ roomNotice }}</span>
               </div>
             }
-            <div class="flex items-center justify-between gap-2.5">
-              <div class="min-w-0 flex-1">
-                @if (quoteLoading() || availabilityLoading()) {
-                  <div role="status" data-testid="mobile-sticky-quote-loading" class="space-y-0.5">
-                    <p class="text-xs font-bold text-[var(--text-primary)] inline-flex items-center gap-1.5 truncate">
-                      <i class="pi pi-spin pi-spinner text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
-                      <span>Đang tính giá trực tiếp...</span>
-                    </p>
-                    <p class="text-xs text-[var(--text-muted)] truncate">
-                      {{ selectedRoom()?.roomTypeName || 'Đang đồng bộ phòng trống & biểu giá' }}
-                    </p>
-                  </div>
-                } @else if (quote(); as price) {
-                  <p class="text-xs text-[var(--text-muted)] truncate">{{ price.roomTypeName }}</p>
-                  <div class="flex items-baseline gap-1.5 flex-wrap">
-                    <p class="text-base font-sans font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                      {{ price.totalAmount | vndCurrency }}
-                    </p>
-                    <span data-testid="mobile-sticky-quote-duration" class="text-xs font-medium text-[var(--text-muted)] whitespace-nowrap">
-                      {{ stayTotalClarityLabel() }}
-                    </span>
-                  </div>
-                } @else if (stayDirtySinceCheck()) {
-                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">Lịch lưu trú vừa thay đổi</p>
-                  <p class="text-xs text-[var(--text-muted)] truncate">Kiểm tra lại để tính báo giá</p>
-                } @else if (lowestAvailableRoomPrice(); as minRoomPrice) {
-                  <p class="text-xs text-[var(--text-muted)]">Giá phòng từ</p>
-                  <p class="text-base font-sans font-bold text-[var(--text-primary)] tabular-nums whitespace-nowrap">
-                    {{ minRoomPrice | vndCurrency }}
-                    <span data-testid="mobile-sticky-base-price-unit" class="text-xs font-medium text-[var(--text-muted)]">{{ stayUnitLabel() }}</span>
-                  </p>
-                } @else {
-                  <p class="text-xs font-bold text-[var(--text-primary)] truncate">Chọn hạng phòng</p>
-                  <p class="text-xs text-[var(--text-muted)] truncate">Xem báo giá theo lịch của bạn</p>
-                }
-              </div>
-            </div>
-
-            <div class="flex items-center gap-2">
-              <a
-                href="#propertyQuoteAside"
-                data-testid="mobile-scroll-to-quote-btn"
+            <div class="flex items-center gap-2.5">
+                <div class="flex-1 min-w-0">
+                  @if (selectedRoom(); as selected) {
+                    <button type="button" data-testid="mobile-selected-room" class="flex w-full min-h-11 items-center justify-between gap-1 text-left text-xs font-semibold text-[var(--text-primary)]"
+                      (click)="scrollToRoomsSection()" [attr.aria-label]="'Xem hoặc đổi hạng phòng · ' + (selected.name || selected.roomTypeName || selected.code)">
+                      <span data-testid="mobile-selected-room-name" class="min-w-0 whitespace-normal [overflow-wrap:anywhere] leading-4">{{ selected.name || selected.roomTypeName || selected.code }}</span>
+                      <span class="shrink-0 text-xs font-semibold underline underline-offset-2">Đổi hạng</span>
+                    </button>
+                  }
+              <a href="#propertyQuoteAside" data-testid="mobile-scroll-to-quote-btn"
                 (click)="scrollToQuoteAside($event)"
-                class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <span>Xem chi tiết giá</span>
+                class="w-full min-w-0 min-h-11 text-left inline-flex flex-col justify-center gap-0.5 cursor-pointer">
+                @if (quoteLoading() || availabilityLoading() || isRecheckScheduled()) {
+                  <span role="status" data-testid="mobile-sticky-quote-loading" class="text-xs text-[var(--text-muted)]">
+                    {{ isRecheckScheduled() ? 'Lịch lưu trú vừa thay đổi' : 'Đang tính giá trực tiếp...' }}
+                  </span>
+                } @else if (quoteExpired()) {
+                  <span class="text-sm font-semibold text-[var(--status-danger-fg)]">Báo giá đã hết hạn</span>
+                } @else if (quote(); as price) {
+                  <span class="flex items-center gap-1 text-xs text-[var(--text-secondary)]">
+                    <span data-testid="mobile-sticky-quote-duration">{{ stayTotalClarityLabel() }}</span>
+                    <i aria-hidden="true" class="pi pi-angle-up"></i>
+                  </span>
+                  <span class="text-base sm:text-lg font-bold tabular-nums">{{ price.totalAmount | vndCurrency }}</span>
+                  <span class="text-xs text-[var(--brand-primary)] font-semibold tabular-nums">
+                    Cọc {{ computeQuoteDeposit(price) | vndCurrency }}
+                  </span>
+                } @else if (stayDirtySinceCheck()) {
+                  <span class="text-xs font-bold">Lịch vừa thay đổi</span>
+                } @else if (selectedRoom() && error()) {
+                  <span class="text-xs font-bold text-[var(--status-danger-fg)]">Chưa có báo giá</span>
+                } @else if (lowestAvailableRoomPrice(); as minRoomPrice) {
+                  <span class="text-xs text-[var(--text-muted)]">Giá phòng từ</span>
+                  <span class="text-sm font-bold tabular-nums">
+                    {{ minRoomPrice | vndCurrency }}
+                    <span data-testid="mobile-sticky-base-price-unit" class="text-xs font-medium text-[var(--text-muted)]">{{ roomPriceUnit(lowestPricedRoom()) }}</span>
+                  </span>
+                } @else {
+                  <span class="text-xs font-bold">{{ rooms().length ? 'Chọn hạng phòng' : 'Chưa có phòng phù hợp' }}</span>
+                }
+                <span [class.sr-only]="!!quote()" class="text-xs font-semibold text-[var(--brand-primary)]">Xem chi tiết giá</span>
               </a>
+                </div>
 
-              @if (quoteLoading() || availabilityLoading()) {
-                <button
-                  type="button"
-                  disabled
-                  data-testid="mobile-sticky-loading-cta"
-                  class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-muted)] text-xs font-bold justify-center cursor-not-allowed inline-flex items-center gap-1.5 whitespace-nowrap"
-                >
-                  <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                  <span>Đang cập nhật...</span>
+              @if (quoteLoading() || availabilityLoading() || isRecheckScheduled()) {
+                <button type="button" disabled data-testid="mobile-sticky-loading-cta"
+                  class="min-h-12 w-[47%] p-2 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-muted)] text-xs font-bold">
+                  Đang cập nhật...
+                </button>
+              } @else if (quoteExpired() || (selectedRoom() && error() && !stayDirtySinceCheck())) {
+                <button type="button" data-testid="mobile-refresh-quote" (click)="refreshSelectedQuote()"
+                  class="min-h-12 w-[47%] p-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold">
+                  Làm mới báo giá
                 </button>
               } @else if (quote()) {
                 <button
                   type="button"
                   (click)="proceedToHold()"
                   [disabled]="!quote() || quoteLoading() || availabilityLoading()"
-                  class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:cursor-not-allowed"
+                  class="min-h-12 w-[47%] px-2 py-2.5 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] text-sm font-bold inline-flex items-center justify-center cursor-pointer  disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:cursor-not-allowed"
                 >
-                  Giữ phòng ngay
+                  <span>Giữ phòng ngay<span class="block text-xs font-medium">Trong 15 phút</span></span>
                 </button>
               } @else if (stayDirtySinceCheck()) {
                 <button
                   type="button"
                   (click)="checkAvailability()"
-                  class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                  class="min-h-12 w-[47%] px-2 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold inline-flex items-center justify-center cursor-pointer "
                 >
                   Kiểm tra lại
                 </button>
@@ -1391,9 +1493,9 @@ import {
                 <button
                   type="button"
                   (click)="scrollToRoomsSection()"
-                  class="min-h-11 flex-1 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center cursor-pointer whitespace-nowrap"
+                  class="min-h-12 w-[47%] px-2 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold inline-flex items-center justify-center cursor-pointer "
                 >
-                  Chọn phòng
+                  {{ rooms().length ? 'Chọn phòng' : 'Đổi lịch & khách' }}
                 </button>
               }
             </div>
@@ -1401,13 +1503,15 @@ import {
         </div>
 
         <!-- FULL-SCREEN PHOTO GALLERY MODAL -->
-        <app-photo-gallery-modal
-          [isOpen]="galleryOpen()"
-          [activeIndex]="galleryActiveIndex()"
-          [photos]="galleryPhotos()"
-          [title]="hotel.name"
-          (close)="galleryOpen.set(false)"
-        />
+        @if (galleryOpen()) {
+          <app-photo-gallery-modal
+            [isOpen]="true"
+            [photos]="galleryPhotos()"
+            [activeIndex]="galleryActiveIndex()"
+            [title]="roomPhoto()?.title || hotel.name"
+            (close)="galleryOpen.set(false)"
+          />
+        }
       }
       </main>
     </div>
@@ -1519,6 +1623,15 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly rooms = signal<PublicRoomTypeAvailabilityDto[]>([]);
   readonly selectedRoom = signal<PublicRoomTypeAvailabilityDto | null>(null);
   readonly quote = signal<PublicQuoteDto | null>(null);
+  readonly comparison = signal<{
+    room: PublicRoomTypeAvailabilityDto;
+    pending: boolean;
+    price?: PublicQuoteDto;
+    expired?: boolean;
+  } | null>(null);
+  private comparisonRequest?: Subscription;
+  readonly quoteInterval = signal<ReturnType<typeof publicStayInterval> | null>(null);
+  private comparisonTimer?: ReturnType<typeof setInterval>;
   readonly stalePreviewQuote = signal<PublicQuoteDto | null>(null);
   readonly loading = signal(false);
   readonly availabilityLoading = signal(false);
@@ -1548,6 +1661,7 @@ export class PropertyDetailPageComponent implements OnInit {
   });
   readonly isMobileViewport = signal<boolean>(this.detectMobileViewport());
   readonly quoteRemainingSeconds = signal<number>(0);
+  readonly quoteExpired = computed(() => this.quote() !== null && this.quoteRemainingSeconds() <= 0);
   readonly stayModeLabel = computed<string>(() => {
     switch (this.stay().rentalType) {
       case 'Hourly':
@@ -1658,16 +1772,23 @@ export class PropertyDetailPageComponent implements OnInit {
       this.updateStay('durationHours', parsed);
     }
   }
-  readonly lowestAvailableRoomPrice = computed<number | null>(() => {
-    const prices = this.rooms()
-      .map(r => this.startingPrice(r))
-      .filter((p): p is number => p !== null && p > 0);
-    return prices.length > 0 ? Math.min(...prices) : null;
+  readonly lowestPricedRoom = computed(() => {
+    let lowest: PublicRoomTypeAvailabilityDto | null = null;
+    for (const room of this.rooms()) {
+      const base = this.startingPrice(room);
+      if (base !== null && (!lowest || base < (this.startingPrice(lowest) ?? Infinity))) lowest = room;
+    }
+    return lowest;
+  });
+  readonly lowestAvailableRoomPrice = computed(() => {
+    const room = this.lowestPricedRoom();
+    return room ? this.startingPrice(room) : null;
   });
 
   constructor() {
     this.registerViewportListeners();
     this.destroyRef.onDestroy(() => {
+      this.clearComparison();
       this.clearStayRecheckTimer();
       this.clearQuoteCountdownTimer();
     });
@@ -1905,8 +2026,14 @@ export class PropertyDetailPageComponent implements OnInit {
     const mode = this.stay().rentalType;
     const price = (mode === 'Hourly' ? room.hourlyBasePrice ?? room.hourlyRate
       : mode === 'Overnight' ? room.overnightPrice ?? room.overnightRate
-      : room.dailyPrice ?? room.dailyRate) ?? (room.calculatedQuoteTotal && room.calculatedQuoteTotal > 0 ? room.calculatedQuoteTotal : undefined) ?? room.estimatedPrice;
+      : room.dailyPrice ?? room.dailyRate);
     return typeof price === 'number' && Number.isFinite(price) && price > 0 ? price : null;
+  }
+
+  roomPriceUnit(room: PublicRoomTypeAvailabilityDto | null): string {
+    return this.stay().rentalType === 'Hourly' && room?.hourlyBaseHours && room.hourlyBaseHours > 0
+      ? `/ ${room.hourlyBaseHours} giờ đầu`
+      : this.stayUnitLabel();
   }
 
   isFallbackHeroImage(url?: string | null): boolean {
@@ -1935,11 +2062,18 @@ export class PropertyDetailPageComponent implements OnInit {
     return normalized;
   }
 
-  galleryPhotos(): GalleryPhotoItem[] {
+  readonly roomPhoto = signal<GalleryPhotoItem | null>(null);
+  readonly galleryPhotos = computed<GalleryPhotoItem[]>(() => {
+    const photo = this.roomPhoto();
+    if (photo) return [photo];
     const hotel = this.property();
-    if (!hotel) return [];
-    const urls = this.propertyGalleryUrls(hotel);
-    return urls.map(url => ({ url, title: hotel.name }));
+    return hotel ? this.propertyGalleryUrls(hotel).map(url => ({ url, title: hotel.name })) : [];
+  });
+
+  openRoomGallery(room: PublicRoomTypeAvailabilityDto, url: string): void {
+    this.roomPhoto.set({ url, title: room.name || room.roomTypeName || 'Ảnh phòng', category: 'room' });
+    this.galleryActiveIndex.set(0);
+    this.galleryOpen.set(true);
   }
 
   getPhotoUrl(hotel: PublicPropertyDto, index: number): string {
@@ -1951,15 +2085,21 @@ export class PropertyDetailPageComponent implements OnInit {
     return this.propertyGalleryUrls(hotel).length;
   }
 
-  scrollToRoomsSection(): void {
+  scrollToSection(id: string): void {
     if (typeof document === 'undefined') return;
-    document.getElementById('rooms-title')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const target = document.getElementById(id);
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ behavior: reduced ? 'instant' : 'smooth', block: 'start' });
+  }
+
+  scrollToRoomsSection(): void {
+    this.scrollToSection('rooms-title');
   }
 
   scrollToQuoteAside(event?: Event): void {
     event?.preventDefault();
-    if (typeof document === 'undefined') return;
-    document.getElementById('propertyQuoteAside')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    this.scrollToSection('propertyQuoteAside');
   }
 
   returnQueryParams(): Params {
@@ -1984,6 +2124,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   openGallery(index: number = 0): void {
+    this.roomPhoto.set(null);
     this.galleryActiveIndex.set(index);
     this.galleryOpen.set(true);
   }
@@ -2029,6 +2170,9 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   refresh(): void {
+    this.clearComparison();
+    this.galleryOpen.set(false);
+    this.roomPhoto.set(null);
     this.clearStayRecheckTimer();
     this.clearQuoteCountdownTimer();
     this.quoteRemainingSeconds.set(0);
@@ -2108,6 +2252,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   updateStay(key: keyof PublicStayContext, value: string | number): void {
+    this.clearComparison();
     const prevRoomId = this.selectedRoom()?.roomTypeId ?? this.preferredRoomTypeId ?? this.requestedRoomTypeId;
     this.preferredRoomTypeId = prevRoomId;
     this.requestedRoomTypeId = null;
@@ -2151,6 +2296,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   checkAvailability(options?: { seedFromPropertyRooms?: boolean }): void {
+    this.clearComparison();
     this.clearStayRecheckTimer();
     const property = this.property();
     if (!property) return;
@@ -2285,8 +2431,72 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   onUserSelectRoom(room: PublicRoomTypeAvailabilityDto): void {
+    if (this.availabilityLoading() || this.stayDirtySinceCheck()) return;
+    if (this.quote()?.roomTypeId === room.roomTypeId && !this.quoteExpired()) {
+      this.scrollToQuoteAside();
+      return;
+    }
     this.autoSwitchedRoomNotice.set(null);
     this.selectRoom(room);
+  }
+
+  clearComparison(): void {
+    this.comparisonRequest?.unsubscribe();
+    clearInterval(this.comparisonTimer);
+    this.comparison.set(null);
+  }
+
+  private requestQuote(property: PublicPropertyDto, room: PublicRoomTypeAvailabilityDto, interval: ReturnType<typeof publicStayInterval>) {
+    const promo = this.promoCode();
+    return this.service.calculateQuote({
+      propertySlug: property.slug,
+      roomTypeId: room.roomTypeId,
+      ...interval,
+      ...(promo ? { promoCode: promo } : {})
+    });
+  }
+
+  private matchesQuote(price: PublicQuoteDto, property: PublicPropertyDto, room: PublicRoomTypeAvailabilityDto): boolean {
+    return hasQuoteTotal(price) && price.roomTypeId === room.roomTypeId &&
+      (!price.propertyId || price.propertyId === property.propertyId) &&
+      (!price.currency || price.currency === 'VND');
+  }
+
+  compareRoom(room: PublicRoomTypeAvailabilityDto): void {
+    const property = this.property();
+    const selected = this.selectedRoom();
+    const interval = this.quoteInterval();
+    if (!property || !selected || !interval || selected.roomTypeId === room.roomTypeId ||
+        !this.availabilityChecked() || this.availabilityLoading() || this.stayDirtySinceCheck() ||
+        !this.rooms().includes(room) || room.availableRoomsCount <= 0 ||
+        (room.maxGuests || room.maxOccupancy || 0) < this.stay().guests ||
+        (this.comparison()?.room === room && this.comparison()?.pending)) return;
+
+    this.clearComparison();
+    this.comparison.set({ room, pending: true });
+    const failed = () => this.comparison.set({ room, pending: false });
+    try {
+      this.comparisonRequest = this.requestQuote(property, room, interval)
+        .pipe(timeout(15000), first(), takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: price => {
+            if (!this.matchesQuote(price, property, room)) return failed();
+            const expiry = Date.parse(price.expiresAtUtc);
+            const expire = () => {
+              if (expiry > Date.now()) return false;
+              clearInterval(this.comparisonTimer);
+              this.comparison.set({ room, pending: false, expired: true });
+              return true;
+            };
+            if (expire()) return;
+            this.comparison.set({ room, pending: false, price });
+            this.comparisonTimer = setInterval(expire, 1000);
+          },
+          error: failed,
+        });
+    } catch {
+      failed();
+    }
   }
 
   selectRoom(room: PublicRoomTypeAvailabilityDto): void {
@@ -2298,6 +2508,7 @@ export class PropertyDetailPageComponent implements OnInit {
       this.error.set('Cơ sở không hỗ trợ hình thức thuê đã chọn.');
       return;
     }
+    if (room.roomTypeId !== this.selectedRoom()?.roomTypeId) this.clearComparison();
     this.preferredRoomTypeId = room.roomTypeId;
     const generation = ++this.quoteGeneration;
     this.selectedRoom.set(room);
@@ -2310,15 +2521,19 @@ export class PropertyDetailPageComponent implements OnInit {
     this.error.set('');
 
     try {
-      const promo = this.promoCode();
-      this.service.calculateQuote({
-        propertySlug: property.slug,
-        roomTypeId: room.roomTypeId,
-        ...publicStayInterval(this.stay(), property),
-        ...(promo ? { promoCode: promo } : {})
-      }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      // Same-day arrivals can shift with the clock. Compare the precise interval sent for the selected room.
+      const interval = publicStayInterval(this.stay(), property);
+      if (this.quoteInterval()?.startAtUtc !== interval.startAtUtc) this.clearComparison();
+      this.quoteInterval.set(interval);
+      this.requestQuote(property, room, interval).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: quote => {
           if (generation !== this.quoteGeneration) return;
+          if (!this.matchesQuote(quote, property, room)) {
+            this.stalePreviewQuote.set(null);
+            this.quoteLoading.set(false);
+            this.error.set('Chưa có tổng tiền cho phòng này. Vui lòng chọn lại phòng để thử lại.');
+            return;
+          }
           this.quote.set(quote);
           this.stalePreviewQuote.set(null);
           this.quoteLoading.set(false);
@@ -2345,7 +2560,7 @@ export class PropertyDetailPageComponent implements OnInit {
 
   proceedToHold(): void {
     const price = this.quote(), property = this.property(), room = this.selectedRoom();
-    if (!price || !property || !room || this.quoteLoading() || this.availabilityLoading()) return;
+    if (!price || !property || !room || this.stayDirtySinceCheck() || this.quoteLoading() || this.availabilityLoading()) return;
     if (!this.supportedModes().includes(this.stay().rentalType) || !this.rooms().some(candidate => candidate.roomTypeId === room.roomTypeId)) {
       this.quote.set(null);
       this.stalePreviewQuote.set(null);

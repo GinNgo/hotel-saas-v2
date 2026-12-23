@@ -583,6 +583,47 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
     expect(component.remainingSeconds()).toBe(0);
   });
 
+  it('blocks a missing total on hold preview and accepts a valid zero on retry', () => {
+    mockBookingService.calculateQuote.mockReturnValueOnce(of({ ...sampleQuote, totalAmount: undefined }));
+    component.loadPreview();
+    expect(component.loading()).toBe(false);
+    expect(component.quote()).toBeNull();
+    expect(component.error()).toContain('Chưa có tổng tiền');
+    mockBookingService.calculateQuote.mockReturnValueOnce(of({ ...sampleQuote, totalAmount: 0, depositRequired: 0 }));
+    component.loadPreview();
+    expect(component.quote()?.totalAmount).toBe(0);
+    expect(component.error()).toBe('');
+  });
+
+  it('waits for the current promotion before submitting and ignores late failures after a refresh', () => {
+    const pending = new Subject<QuoteDto>();
+    component.loadPreview();
+    fillValidContactForm();
+    component.promoCodeInput.set('SUMMER');
+    mockBookingService.calculateQuote.mockReturnValueOnce(pending);
+    component.applyPromoCode();
+    component.confirmBooking();
+    expect(component.isApplyingPromo()).toBe(true);
+    expect(mockBookingService.createHold).not.toHaveBeenCalled();
+    component.loadPreview();
+    pending.error(new Error('old quote'));
+    expect(component.isApplyingPromo()).toBe(false);
+    expect(component.promoError()).toBe('');
+    expect(component.quote()?.totalAmount).toBe(sampleQuote.totalAmount);
+  });
+
+  it('retains the quoted total and applied code if repricing returns invalid data', () => {
+    component.loadPreview();
+    const previous = component.quote();
+    component.promoCodeInput.set('NEW');
+    mockBookingService.calculateQuote.mockReturnValueOnce(of({ ...sampleQuote, totalAmount: -1, promoCode: 'NEW' }));
+    component.applyPromoCode();
+    expect(component.isApplyingPromo()).toBe(false);
+    expect(component.appliedPromoCode()).not.toBe('NEW');
+    expect(component.quote()).toBe(previous);
+    expect(component.promoError()).toContain('Chưa có tổng tiền mới');
+  });
+
   // 11. Chống stale late response ghi đè dữ liệu mới
   it('11. should discard stale late responses from outdated request generations', () => {
     const quoteSubjectA = new Subject<QuoteDto>();
@@ -1316,7 +1357,25 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(policyBox?.textContent).toMatch(/300[.,]000/);
     });
 
-    it('should render prominent one-tap SePay VietQR CTA after hold creation', () => {
+    it('shows only the unpaid part of the deposit and no payment action on a closed hold', () => {
+      const partial = { ...sampleBookingDetail, paidAmount: 200000, remainingBalance: 1300000 };
+      component.booking.set(partial);
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const panel = () => el.querySelector('[data-testid="post-hold-vietqr-cta"]');
+      expect(panel()?.textContent).toContain('250.000 ₫');
+      expect(panel()?.textContent).toContain('1.050.000 ₫');
+      for (const status of ['Expired', 'Cancelled', 'CheckedOut']) {
+        component.booking.set({ ...partial, status });
+        component.startHoldCountdown(partial.holdExpiresAtUtc, status);
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(el.textContent).toContain(component.statusLabel(status));
+        expect(component.secondsRemaining()).toBe(0);
+      }
+    });
+
+    it('shows the held stay before the VietQR deposit action', () => {
       component.booking.set(sampleBookingDetail);
       component.isExpired.set(false);
       fixture.detectChanges();
@@ -1324,7 +1383,15 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       const compiled = fixture.nativeElement as HTMLElement;
       const postHoldCta = compiled.querySelector('[data-testid="post-hold-vietqr-cta"]');
       expect(postHoldCta).not.toBeNull();
-      expect(postHoldCta?.textContent).toContain('SePay VietQR');
+      const summary = compiled.querySelector('[data-testid="held-stay"]');
+      expect(compiled.querySelector('h2')?.textContent).toContain(sampleBookingDetail.propertyName);
+      expect(summary?.textContent).toContain(sampleBookingDetail.roomTypeName);
+      expect(summary?.textContent).toContain('2 khách');
+      expect(summary?.textContent).toContain('14:00 20/10/2099');
+      expect(summary?.textContent).toContain('12:00 22/10/2099');
+      expect(summary!.compareDocumentPosition(postHoldCta!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(compiled.textContent).toContain('Hết hạn lúc 14:15:00 20/10/2099');
+      expect(postHoldCta?.textContent).toContain('Đặt cọc qua VietQR');
       expect(postHoldCta?.textContent).toContain('Mở hướng dẫn VietQR');
       expect(postHoldCta?.textContent).toMatch(/450[.,]000/);
       const link = postHoldCta?.querySelector('a');
@@ -1333,7 +1400,24 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(link?.textContent).toContain('Mở hướng dẫn VietQR');
     });
 
-    it('should display 2-step OTP -> VietQR banner and restyle SePay VietQR method card in calm Indochine Jade (F13)', () => {
+    it('summarizes the stay before contact entry only with a quote', () => {
+      component.booking.set(null);
+      fillValidContactForm();
+      component.property.set(sampleProperty);
+      component.quote.set(sampleQuote);
+      fixture.detectChanges();
+      const root = fixture.nativeElement as HTMLElement;
+      const summary = root.querySelector('[data-testid="hold-mobile-summary"]');
+      expect(summary?.textContent).toContain(sampleProperty.name);
+      expect(summary?.textContent).toContain(sampleQuote.roomTypeName);
+      expect(summary?.textContent).toMatch(/1[.,]500[.,]000/);
+      expect(summary?.nextElementSibling?.querySelector('form')).toBeTruthy();
+      component.quote.set(null);
+      fixture.detectChanges();
+      expect(root.querySelector('[data-testid="hold-mobile-summary"]')).toBeNull();
+    });
+
+    it('should explain phone verification without promising a fixed hold duration and restyle SePay VietQR method card in calm Indochine Jade (F13)', () => {
       component.booking.set(null);
       fillValidContactForm();
       fixture.detectChanges();
@@ -1342,7 +1426,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       const stepBanner = compiled.querySelector('[data-testid="hold-two-step-banner"]');
       expect(stepBanner).not.toBeNull();
       expect(stepBanner?.textContent?.replace(/\s+/g, ' ')).toContain(
-        'Bước 1: Nhập thông tin & xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15 phút'
+        'Điền thông tin và xác thực số điện thoại để giữ phòng.'
       );
       expect(stepBanner?.className).not.toContain('border');
 
@@ -1380,13 +1464,13 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
 
       // F11 Option 2A: single-CTA calm helper copy without competing mid-form OTP button
       expect(compiled.textContent?.replace(/\s+/g, ' ')).toContain(
-        'Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ phòng'
+        'Khi bạn tiếp tục, chúng tôi sẽ gửi mã gồm 6 chữ số qua SMS để xác thực số điện thoại.'
       );
       const formButtons = Array.from(compiled.querySelectorAll('form button'));
       expect(formButtons.some(b => b.textContent?.includes('Xác thực SĐT (OTP)'))).toBe(false);
 
       const submitBtn = compiled.querySelector('button[type="submit"]');
-      expect(submitBtn?.textContent).toContain('Tiếp tục xác thực OTP & giữ phòng');
+      expect(submitBtn?.textContent).toContain('Nhận mã SMS để giữ phòng');
       expect(submitBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
       expect(submitBtn?.className).toContain('disabled:text-[var(--text-muted)]');
       expect(submitBtn?.className).toContain('disabled:border-[var(--border-subtle)]');
@@ -1426,7 +1510,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
         expect(compiled.querySelector('.pi-bed')).toBeNull();
         expect(compiled.querySelector('.pi-home')).not.toBeNull();
         expect(compiled.textContent?.replace(/\s+/g, ' ')).toContain(
-          'Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ phòng'
+          'Khi bạn tiếp tục, chúng tôi sẽ gửi mã gồm 6 chữ số qua SMS để xác thực số điện thoại.'
         );
 
         component.guestName = 'Trần Minh Anh';
@@ -1933,7 +2017,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(depositOption?.textContent).toMatch(/1[.,]050[.,]000/);
       expect(fullOption?.textContent?.replace(/\s+/g, ' ')).toContain('Thanh toán trước 100%');
       expect(fullOption?.textContent).toMatch(/1[.,]500[.,]000/);
-      expect(fullOption?.textContent).toContain('Tất toán trọn gói lưu trú, không cần đóng thêm tiền phòng tại quầy');
+      expect(fullOption?.textContent).toContain('Trả đủ tiền phòng, chưa bao gồm dịch vụ phát sinh');
 
       // Toggle to 'full' and submit createHold
       fullOption?.click();
@@ -1955,7 +2039,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       component.booking.set({ ...sampleBookingDetail, preferFullPayment: true });
       fixture.detectChanges();
       const postHoldCta = el.querySelector('[data-testid="post-hold-vietqr-cta"]');
-      expect(postHoldCta?.textContent).toContain('Thanh toán 100% SePay VietQR 24/7');
+      expect(postHoldCta?.textContent).toContain('Thanh toán toàn bộ qua VietQR');
       expect(postHoldCta?.textContent).toMatch(/1[.,]500[.,]000/);
 
       // Toggle back to 'deposit' when returning to pre-hold form
@@ -2151,7 +2235,7 @@ describe('BookingHoldPageComponent (Logged-in Account Card, Book-for-other & Ret
     expect(el.querySelector('[data-testid="hold-special-requests-details"]')).not.toBeNull();
 
     const submitBtn = el.querySelector<HTMLButtonElement>('form button[type="submit"]');
-    expect(submitBtn?.textContent).toContain('Tiếp tục xác thực OTP & giữ phòng');
+    expect(submitBtn?.textContent).toContain('Nhận mã SMS để giữ phòng');
   });
 
   it('(b) logged-in complete verified user sees hold-verified-account-card, hides manual inputs by default, and submits createHold without opening PhoneOtpModal', () => {
@@ -2253,7 +2337,7 @@ describe('BookingHoldPageComponent (Logged-in Account Card, Book-for-other & Ret
     expect(component.guestName).toBe('');
     expect(component.guestPhone).toBe('');
     expect(component.guestEmail).toBe('');
-    expect(el.textContent).toContain('đặt phòng hộ không cần xác thực SMS OTP lại');
+    expect(el.textContent).toContain('Khi đặt phòng hộ, bạn không cần nhận mã SMS lần nữa.');
 
     // Fill recipient details and submit -> bypasses PhoneOtpModal
     component.guestName = 'Lê Văn Người Nhận';

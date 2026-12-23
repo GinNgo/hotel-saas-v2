@@ -362,6 +362,14 @@ describe('Admin sidebar permission boundaries', () => {
     await expectRoute(fixture, '/staff', '/forbidden');
   });
 
+  it('identifies the chain scope and shows a staff label without a named role', () => {
+    const layout: HTMLElement = renderMenu({ permissions: '[]' }, []).nativeElement;
+    expect(layout.textContent).toContain('LuxeStay Cloud');
+    expect(layout.textContent).toContain('Nhân viên');
+    expect(layout.textContent).not.toContain('TenantStaff');
+    expect(layout.querySelector('[data-testid="admin-branch-switcher-btn"]')?.textContent).toContain('Toàn chuỗi');
+  });
+
   /** @returns Nothing. Verifies BUG-W10-03 mobile topbar containment, AA emerald-700 badge contrast, and WCAG 2.5.3 label parity. */
   it('keeps mobile topbar branch switcher non-overlapping with AA contrast and accessible name parity (BUG-W10-03)', () => {
     const fixture = renderMenu({

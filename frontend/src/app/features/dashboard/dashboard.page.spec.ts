@@ -256,6 +256,47 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     expect(page.recentReservations()).toEqual([]);
   });
 
+  it('uses branch counts for the shift instead of extrapolating from the first page', () => {
+    const { page, platformGovernanceService } = createDashboard(new Set(['DASHBOARD']));
+    platformGovernanceService.getDashboardSummary.mockReturnValueOnce(of({
+      totalRooms: 40, cleanRooms: 10, occupiedRooms: 20, dirtyRooms: 8, cleaningRooms: 2,
+      outOfServiceRooms: 0, totalActiveReservations: 35, todayCheckInsCount: 13,
+      todayCheckOutsCount: 0, pendingDepositsCount: 7
+    }));
+    page.loadDashboardData();
+    expect(page.propertyRoomChartLabels()[0]).toBe('Sẵn sàng');
+    expect(page.shiftMetrics().map(item => item.count)).toEqual([13, 0, 8, 7]);
+    expect(page.shiftActions()).toEqual([]);
+  });
+
+  it('shows only outstanding shift actions for authorized teams', () => {
+    const { page, platformGovernanceService } = createDashboard(new Set(['DASHBOARD', 'HOUSEKEEPING', 'RESERVATIONS']));
+    platformGovernanceService.getDashboardSummary.mockReturnValueOnce(of({
+      occupiedRooms: 0, cleaningRooms: 0, outOfServiceRooms: 0, totalActiveReservations: 0,
+      totalRooms: 10, dirtyRooms: 3, cleanRooms: 7, pendingDepositsCount: 2
+    }));
+    page.loadDashboardData();
+    expect(page.shiftActions().map(action => action.route)).toEqual(['/housekeeping', '/reservations']);
+    expect(page.shiftActions()[1].queryParams).toEqual({ status: 'pending-payment' });
+    page.propertySummary.update(summary => summary && { ...summary, dirtyRooms: 0, pendingDepositsCount: 0 });
+    expect(page.shiftActions()).toEqual([]);
+  });
+
+  it('drops the previous shift while the next branch is loading and distinguishes failure from an empty list', () => {
+    const { page, reservationSubject, activePropertyId, reservationService } = createDashboard(new Set(['RESERVATIONS', 'PAYMENTS']));
+    page.loadOperationalMetrics();
+    expect(page.recentReservations()).toHaveLength(1);
+    activePropertyId.set(PROP_B);
+    reservationService.getReservations.mockReturnValueOnce(reservationSubject.asObservable() as never);
+    page.loadOperationalMetrics();
+    expect(page.recentReservations()).toEqual([]);
+    expect(page.reservationsFailed()).toBe(false);
+    reservationSubject.error(new Error('offline'));
+    expect(page.reservationsFailed()).toBe(true);
+    page.loadOperationalMetrics();
+    expect(page.reservationsFailed()).toBe(false);
+  });
+
   it('fails closed when permissions are not loaded yet (empty permission set)', () => {
     const { page, reservationService, paymentService, roomService, platformGovernanceService } = createDashboard(new Set());
 

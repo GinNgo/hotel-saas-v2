@@ -54,8 +54,8 @@ describe('Marketplace guest header', () => {
     expect(header?.classList).toContain('top-0');
     expect(header?.classList).toContain('z-40');
     expect(header?.classList).toContain('shadow-sm');
-    expect(header?.classList).toContain('bg-[var(--surface-card)]');
-    expect(header?.className).not.toContain('bg-[var(--surface-card)]/');
+    expect(header?.classList).toContain('bg-[var(--brand-surface)]');
+    expect(header?.className).not.toContain('bg-[var(--brand-surface)]/');
     expect(header?.className).not.toContain('backdrop-blur');
     expect(element.querySelector('[data-testid="guest-utility-bar"]')).toBeNull();
   }, 20_000);

@@ -153,15 +153,6 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   {{ userInitials() }}
                 </div>
               }
-              <button
-                type="button"
-                (click)="startEditing()"
-                aria-label="Thay đổi ảnh đại diện hoặc họ tên"
-                class="absolute -bottom-2 -right-2 min-w-11 min-h-11 w-11 h-11 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-2 border-[var(--surface-card)] flex items-center justify-center text-xs cursor-pointer shadow-xs transition-transform hover:scale-105"
-                title="Thay đổi ảnh đại diện hoặc họ tên"
-              >
-                <i class="pi pi-pencil"></i>
-              </button>
             </div>
 
             <div class="space-y-1.5 min-w-0">
@@ -172,10 +163,6 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 @if (isEmailVerified()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                     <i class="pi pi-verified text-xs"></i> Đã xác thực
-                  </span>
-                } @else if (profileLoaded() && !isSyntheticEmail()) {
-                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                    <i class="pi pi-exclamation-circle text-xs"></i> Email chưa xác thực
                   </span>
                 }
               </div>
@@ -191,13 +178,24 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             </div>
           </div>
           <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <button
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="startEditing()"
+                aria-label="Sửa hồ sơ, thay đổi ảnh đại diện hoặc họ tên"
+                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] px-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-primary-50)] cursor-pointer"
+                title="Thay đổi ảnh đại diện hoặc họ tên"
+              >
+                <i class="pi pi-pencil" aria-hidden="true"></i> Sửa hồ sơ
+              </button>
+              <button
               type="button"
               (click)="logout()"
               class="min-h-11 px-4 py-2.5 bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-xl hover:bg-[var(--surface-canvas)] text-xs font-semibold transition-colors cursor-pointer"
             >
               <i class="pi pi-sign-out mr-1 text-xs"></i> Đăng xuất
             </button>
+            </div>
           </div>
         </section>
 
@@ -367,14 +365,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <!-- Avatar Picker -->
                   <div>
                     <label for="profile-avatar-url" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-                      Ảnh đại diện (Avatar)
+                      Ảnh đại diện
                     </label>
                     <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                       <div class="relative shrink-0">
                         @if (editAvatarUrl) {
                           <img
                             [src]="editAvatarUrl"
-                            alt="Avatar preview"
+                            alt="Ảnh đại diện xem trước"
                             width="64"
                             height="64"
                             loading="lazy"

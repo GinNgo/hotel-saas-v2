@@ -8,6 +8,7 @@ import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-log
 import { AiConciergeChatComponent } from '../../shared/components/ai-concierge-chat/ai-concierge-chat.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
 import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
+import { SavedPropertiesComponent } from '../../features/public-booking/saved-properties.component';
 import { toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
@@ -22,7 +23,8 @@ import { toSignal } from '@angular/core/rxjs-interop';
     BrandLogoComponent,
     AiConciergeChatComponent,
     SystemBannerBarComponent,
-    LanguageSwitcherComponent
+    LanguageSwitcherComponent,
+    SavedPropertiesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
@@ -32,19 +34,35 @@ import { toSignal } from '@angular/core/rxjs-interop';
     }
     .skip-link { position: absolute; top: 0; left: 1rem; z-index: 50; padding: 1rem; background: var(--surface-card); color: var(--text-primary); transform: translateY(-110%); }
     .skip-link:focus { transform: translateY(0); }
+    nav[aria-label="Điều hướng chính"] a[aria-current="page"] {
+      color: var(--brand-primary);
+      background: var(--brand-primary-50);
+    }
+    @media (max-width: 430px), (min-width: 640px) and (max-width: 740px) {
+      [data-testid="guest-menu-toggle"] span, [data-testid="header-ai-concierge-btn"] span { display: none; }
+      [data-testid="guest-menu-toggle"], [data-testid="header-ai-concierge-btn"] { padding-inline: 0; }
+    }
+    @media (max-width: 359px) {
+      [data-testid="guest-main-bar"] { padding-inline: .5rem; gap: 0; }
+      [data-testid="guest-main-bar"] > div:last-child { gap: 0; }
+    }
+    @media (min-width: 1024px) and (max-width: 1150px) {
+      nav[aria-label="Điều hướng chính"] i { display: none; }
+      [data-testid="guest-main-bar"] { padding-inline: 1rem; }
+    }
   `],
   template: `
     <div [attr.data-shell]="'marketplace'" class="min-h-screen overflow-x-clip flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)] font-sans transition-colors duration-200">
       <a href="#booking-content" class="skip-link">Đến nội dung chính</a>
       <!-- 2. LIGHT/DARK LUXURY ARCHITECTURAL HEADER -->
-      <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
+      <header class="bg-[var(--brand-surface)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Main Navigation Bar -->
         <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
-          <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit unclipped at 360-390px -->
-          <div class="shrink-0 sm:hidden">
+          <!-- Brand Logo: reserve space for the action buttons until the tablet breakpoint -->
+          <div class="shrink-0 md:hidden">
             <app-brand-logo size="sm" [showTagline]="false" [showCloudBadge]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
-          <div class="shrink-0 hidden sm:block">
+          <div class="shrink-0 hidden md:block">
             <app-brand-logo size="md" [showCloudBadge]="false" tagline="Đặt phòng &amp; Nghỉ dưỡng" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
 
@@ -52,6 +70,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
           <nav aria-label="Điều hướng chính" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <a
               routerLink="/booking/explore"
+              ariaCurrentWhenActive="page"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
@@ -60,6 +79,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
             </a>
             <a
               routerLink="/booking/destinations"
+              ariaCurrentWhenActive="page"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
@@ -68,6 +88,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
             </a>
             <a
               routerLink="/booking/deals"
+              ariaCurrentWhenActive="page"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
@@ -76,6 +97,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
             </a>
             <a
               routerLink="/booking/lookup"
+              ariaCurrentWhenActive="page"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
@@ -86,6 +108,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 
           <!-- Right Action Buttons -->
           <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
+            <app-saved-properties />
             <!-- Docked AI Concierge Trigger (replaces floating FAB so it never overlaps cards/reviews/bars) -->
             <button
               #headerAiBtn

@@ -78,14 +78,14 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
             <div><span class="text-slate-500">Họ và tên:</span> <span class="font-bold text-slate-900 text-sm ml-1">{{ inv.guestName }}</span></div>
             <div><span class="text-slate-500">Số điện thoại:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.guestPhone || '—' }}</span></div>
             @if (inv.guestEmail) {
-              <div><span class="text-slate-500">Email:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.guestEmail }}</span></div>
+              <div><span class="text-slate-500">Email:</span> <span class="font-semibold text-slate-800 ml-1"><span class="[overflow-wrap:anywhere]">{{ inv.guestEmail }}</span></span></div>
             }
             <div><span class="text-slate-500">Cơ sở chi nhánh:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.propertyName || inv.headerCompanyName }}</span></div>
           </div>
 
           <div class="space-y-1.5 p-3 rounded-xl bg-slate-50/70 border border-slate-100">
             <div class="font-bold text-slate-900 uppercase tracking-wider text-xs mb-1">Thông tin Phòng lưu trú</div>
-            <div class="flex justify-between">
+            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1">
               <div><span class="text-slate-500">Số phòng:</span> <span class="font-extrabold text-[var(--brand-primary)] text-sm ml-1">{{ inv.roomNumber || '—' }}</span></div>
               <div><span class="text-slate-500">Hạng:</span> <span class="font-semibold text-slate-800 ml-1">{{ inv.roomTypeName || '—' }}</span></div>
             </div>
@@ -97,30 +97,32 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
         <!-- Charges Breakdown Table -->
         <div class="py-6">
           <div class="text-xs font-bold text-slate-900 uppercase tracking-wider mb-3">Chi tiết tiền phòng &amp; dịch vụ</div>
-          <table class="w-full text-xs text-left border border-slate-200 rounded-xl overflow-hidden">
-            <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-xs">
-              <tr>
-                <th class="py-2.5 px-3">STT</th>
-                <th class="py-2.5 px-3">Nội dung thanh toán</th>
-                <th class="py-2.5 px-3 text-center">Số lượng</th>
-                <th class="py-2.5 px-3 text-right">Đơn giá</th>
-                <th class="py-2.5 px-3 text-right">Thành tiền (VND)</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              @for (item of inv.items; track $index) {
+          <div class="max-w-full overflow-x-auto print:overflow-visible focus-visible:outline-2" role="region" aria-label="Chi tiết tiền phòng và dịch vụ" tabindex="0">
+            <table class="w-full min-w-[32rem] print:min-w-0 text-xs text-left border border-slate-200 rounded-xl overflow-hidden">
+              <thead class="bg-slate-100 text-slate-700 font-bold uppercase text-xs">
                 <tr>
-                  <td class="py-2.5 px-3 text-slate-500 text-center">{{ $index + 1 }}</td>
-                  <td class="py-2.5 px-3">
-                    <div class="font-semibold text-slate-900">{{ item.description }}</div>
-                  </td>
-                  <td class="py-2.5 px-3 text-center tabular-nums">{{ item.quantity }}</td>
-                  <td class="py-2.5 px-3 text-right tabular-nums">{{ item.unitPrice | vndCurrency }}</td>
-                  <td class="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">{{ item.amount | vndCurrency }}</td>
+                  <th class="py-2.5 px-3">STT</th>
+                  <th class="py-2.5 px-3">Nội dung thanh toán</th>
+                  <th class="py-2.5 px-3 text-center">Số lượng</th>
+                  <th class="py-2.5 px-3 text-right">Đơn giá</th>
+                  <th class="py-2.5 px-3 text-right">Thành tiền (VND)</th>
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                @for (item of inv.items; track $index) {
+                  <tr>
+                    <td class="py-2.5 px-3 text-slate-500 text-center">{{ $index + 1 }}</td>
+                    <td class="py-2.5 px-3">
+                      <div class="font-semibold text-slate-900">{{ item.description }}</div>
+                    </td>
+                    <td class="py-2.5 px-3 text-center tabular-nums">{{ item.quantity }}</td>
+                    <td class="py-2.5 px-3 text-right tabular-nums">{{ item.unitPrice | vndCurrency }}</td>
+                    <td class="py-2.5 px-3 text-right font-bold text-slate-900 tabular-nums">{{ item.amount | vndCurrency }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         </div>
 
         <!-- Totals and VietQR Section -->
@@ -161,38 +163,38 @@ export type PrintableInvoiceView = PrintInvoiceDto & {
 
           <!-- Right: Subtotal, VAT, Grand Total -->
           <div class="space-y-2 text-xs">
-            <div class="flex justify-between py-1 text-slate-600">
+            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-slate-600">
               <span>Tiền phòng &amp; Dịch vụ (trước thuế):</span>
-              <span class="font-semibold text-slate-800 tabular-nums">{{ inv.subTotal | vndCurrency }}</span>
+              <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ inv.subTotal | vndCurrency }}</span>
             </div>
-            <div class="flex justify-between py-1 text-slate-600 border-t border-slate-100">
+            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-slate-600 border-t border-slate-100">
               <span>Thuế GTGT (VAT {{ inv.vatRate }}%):</span>
-              <span class="font-semibold text-slate-800 tabular-nums">{{ inv.vatAmount | vndCurrency }}</span>
+              <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ inv.vatAmount | vndCurrency }}</span>
             </div>
             @if ((inv.serviceFeeAmount ?? 0) > 0) {
-              <div class="flex justify-between py-1 text-slate-600 border-t border-slate-100" data-testid="invoice-service-fee-row">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-slate-600 border-t border-slate-100" data-testid="invoice-service-fee-row">
                 <span>Phí dịch vụ:</span>
-                <span class="font-semibold text-slate-800 tabular-nums">{{ inv.serviceFeeAmount | vndCurrency }}</span>
+                <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ inv.serviceFeeAmount | vndCurrency }}</span>
               </div>
             }
             @if ((inv.discountAmount ?? 0) > 0) {
-              <div class="flex justify-between py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-discount-row">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-[var(--status-success-fg)] border-t border-slate-100" data-testid="invoice-discount-row">
                 <span>Giảm giá / Điểm thưởng:</span>
-                <span class="font-semibold text-[var(--status-success-fg)] tabular-nums">-{{ inv.discountAmount | vndCurrency }}</span>
+                <span class="font-semibold text-[var(--status-success-fg)] tabular-nums whitespace-nowrap">-{{ inv.discountAmount | vndCurrency }}</span>
               </div>
             }
-            <div class="flex justify-between py-2 text-sm border-t-2 border-slate-900 font-black">
+            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2 text-sm border-t-2 border-slate-900 font-black">
               <span class="text-slate-900 uppercase">TỔNG THANH TOÁN:</span>
-              <span class="text-[var(--brand-primary)] text-base tabular-nums">{{ inv.totalAmount | vndCurrency }}</span>
+              <span class="text-[var(--brand-primary)] text-base tabular-nums whitespace-nowrap">{{ inv.totalAmount | vndCurrency }}</span>
             </div>
-            <div class="flex justify-between py-1 text-slate-600">
+            <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-slate-600">
               <span>Đã thanh toán:</span>
-              <span class="font-bold text-[var(--status-success-fg)] tabular-nums">{{ inv.paidAmount | vndCurrency }}</span>
+              <span class="font-bold text-[var(--status-success-fg)] tabular-nums whitespace-nowrap">{{ inv.paidAmount | vndCurrency }}</span>
             </div>
             @if (inv.remainingAmount > 0) {
-              <div class="flex justify-between py-1 text-[var(--status-danger-fg)] font-bold">
+              <div class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-1 text-[var(--status-danger-fg)] font-bold">
                 <span>Còn lại cần thanh toán:</span>
-                <span class="tabular-nums">{{ inv.remainingAmount | vndCurrency }}</span>
+                <span class="tabular-nums whitespace-nowrap">{{ inv.remainingAmount | vndCurrency }}</span>
               </div>
             }
           </div>
@@ -245,6 +247,7 @@ export class InvoicePrintSheetComponent {
   /** Maps backend payment status token to a Vietnamese label. */
   getStatusLabel(status?: string | null): string {
     switch ((status || '').toLowerCase()) {
+      case 'confirmed': return 'Đã xác nhận';
       case 'paid': return 'Đã thanh toán';
       case 'partiallypaid': return 'Thanh toán một phần';
       case 'pending':

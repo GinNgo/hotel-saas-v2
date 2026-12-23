@@ -274,6 +274,29 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     component = fixture.componentInstance;
   });
 
+  it('moves focus between report tabs and wraps without selecting an unavailable scope', () => {
+    fixture.detectChanges();
+    const tabs: HTMLButtonElement[] = Array.from(fixture.nativeElement.querySelectorAll('[role="tablist"] [role="tab"]'));
+    expect(tabs.length).toBeGreaterThanOrEqual(2);
+    const last = tabs[tabs.length - 1];
+    const press = (tab: HTMLButtonElement, key: string) => {
+      tab.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    press(tabs[0], 'End');
+    expect(document.activeElement).toBe(last);
+    expect(component.activeTab()).toBe('invoices');
+    expect(last.tabIndex).toBe(0);
+    press(last, 'ArrowRight');
+    expect(document.activeElement).toBe(tabs[0]);
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    expect(last.tabIndex).toBe(-1);
+    press(tabs[0], 'ArrowLeft');
+    expect(document.activeElement).toBe(last);
+    press(last, 'Home');
+    expect(document.activeElement).toBe(tabs[0]);
+  });
+
   it('1. should mount with default activeTab as "group" and 30 selected days', () => {
     expect(component.activeTab()).toBe('group');
     expect(component.selectedDays()).toBe(30);
@@ -408,7 +431,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     branchFixture.detectChanges();
 
     expect(branchComponent.activeTab()).toBe('branch');
-    expect(branchFixture.nativeElement.textContent).not.toContain('Toàn bộ Chuỗi Khách sạn');
+    expect(branchFixture.nativeElement.textContent).not.toContain('Toàn chuỗi');
     expect(mockReportService.getGroupAnalytics).not.toHaveBeenCalled();
     expect(mockReportService.getPmsKpi).toHaveBeenCalledWith(
       branchComponent.fromDate,
@@ -437,7 +460,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     scopedFixture.detectChanges();
 
     expect(scopedComponent.activeTab()).toBe('branch');
-    expect(scopedFixture.nativeElement.textContent).toContain('Toàn bộ Chuỗi Khách sạn');
+    expect(scopedFixture.nativeElement.textContent).toContain('Toàn chuỗi');
     expect(mockReportService.getPmsKpi).toHaveBeenCalledWith(
       scopedComponent.fromDate,
       scopedComponent.toDate,

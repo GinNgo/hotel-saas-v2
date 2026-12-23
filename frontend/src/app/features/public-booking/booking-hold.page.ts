@@ -9,6 +9,7 @@ import { LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/service
 import { AlertService } from '../../core/services/alert.service';
 import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetailDto, GuestHoldDto, PublicPropertyDto, PublicQuoteDto } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
+import { hasQuoteTotal } from './public-quote.util';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -61,7 +62,7 @@ type QuoteWithPromo = PublicQuoteDto;
     `,
   ],
   template: `
-    <div class="bg-[var(--surface-canvas)] min-h-screen py-8 px-4 sm:px-6 lg:px-8 relative text-[var(--text-primary)]">
+    <div class="bg-[var(--surface-canvas)] min-h-screen py-4 sm:py-8 px-4 sm:px-6 lg:px-8 relative text-[var(--text-primary)]">
       <!-- TOAST THÔNG BÁO HỆ THỐNG (LUXESTAY TOAST — VỊ TRÍ GÓC DƯỚI KHÔNG CHE HEADER/NAV) -->
       @if (toast(); as t) {
         @if (!(t.type === 'error' && holdError())) {
@@ -127,7 +128,7 @@ type QuoteWithPromo = PublicQuoteDto;
         }
       }
 
-      <main class="max-w-5xl mx-auto space-y-6">
+      <main class="max-w-5xl mx-auto space-y-4 lg:space-y-6">
         <!-- Navigation Breadcrumb -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <a
@@ -139,20 +140,15 @@ type QuoteWithPromo = PublicQuoteDto;
             <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
             <span>{{ propertySlug() ? 'Quay lại chọn hạng phòng' : 'Quay lại danh sách chỗ nghỉ' }}</span>
           </a>
-          <span class="text-xs text-[var(--text-muted)] font-medium flex items-center gap-1.5">
-            <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-            <span>Thủ tục giữ phòng được mã hóa và bảo vệ an toàn</span>
-          </span>
         </div>
 
         <div>
           <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
-            {{ booking() ? 'Giữ phòng thành công!' : 'Kiểm Tra & Xác Nhận Giữ Chỗ' }}
+            {{ booking() ? 'Thông tin đặt phòng' : 'Kiểm tra và xác nhận giữ chỗ' }}
           </h1>
-          <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-1 text-pretty">
-            {{ booking()
-                ? 'Thông tin giữ chỗ tạm thời của bạn đã được ghi nhận. Vui lòng hoàn tất bước tiếp theo trước khi thời hạn giữ chỗ kết thúc.'
-                : 'Xác nhận thông tin lưu trú, nhập thông tin liên lạc để hệ thống cấp mã giữ\u00a0phòng.' }}
+          <p [class.hidden]="!booking() && !!quote()" class="lg:block text-xs sm:text-sm text-[var(--text-muted)] mt-1 text-pretty">
+            {{ booking() ? 'Lưu mã tra cứu để kiểm tra trạng thái đơn và khoản tiền đã nhận.'
+                         : 'Kiểm tra lịch lưu trú, chi phí và thông tin người nhận phòng trước khi giữ chỗ.' }}
           </p>
         </div>
 
@@ -187,37 +183,26 @@ type QuoteWithPromo = PublicQuoteDto;
         }
 
         @if (booking(); as detail) {
-          <!-- VOUCHER THÀNH CÔNG SAU KHI TẠO GIỮ PHÒNG -->
-          <section class="bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center text-xl shrink-0 border border-[var(--status-success-border)]">
-                  <i class="pi pi-check-circle" aria-hidden="true"></i>
-                </div>
-                <div>
-                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">Đã giữ phòng tạm thời</div>
-                  <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)]">{{ detail.propertyName }}</h2>
-                </div>
-              </div>
+          <section class="bg-[var(--surface-card)] rounded-3xl p-4 sm:p-8 border border-[var(--border-strong)] shadow-sm space-y-4 sm:space-y-6">
+            <div class="flex flex-wrap items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words min-w-0">{{ detail.propertyName }}</h2>
+              @let state = isHoldExpired() ? 'Expired' : detail.status;
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
+                    [ngClass]="statusBadgeClass(state)">
+                <i class="pi pi-tag text-xs" aria-hidden="true"></i> {{ statusLabel(state) }}
+              </span>
+            </div>
 
-              <div class="text-left sm:text-right space-y-1">
-                <span
-                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
-                  [ngClass]="statusBadgeClass(detail.status)"
-                >
-                  <i class="pi pi-tag text-xs" aria-hidden="true"></i> {{ statusLabel(detail.status) }}
-                </span>
-                @if (detail.status === 'PendingPayment') {
-                  <p class="text-xs text-[var(--status-warning-fg)] font-medium">
-                    Phòng đang được giữ tạm thời, chưa xác nhận thanh toán
-                  </p>
-                }
+            <div data-testid="held-stay" class="space-y-1 text-sm text-[var(--text-secondary)]">
+              <p class="font-semibold text-[var(--text-primary)] break-words">{{ detail.roomTypeName }} · {{ detail.numberOfGuests }} khách</p>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span>Nhận phòng {{ detail.startAtUtc | date:'HH:mm dd/MM/yyyy':'+0700' }}</span>
+                <span>Trả phòng {{ detail.endAtUtc | date:'HH:mm dd/MM/yyyy':'+0700' }}</span>
               </div>
             </div>
 
-            <!-- BANNER THỜI HẠN GIỮ PHÒNG NỔI BẬT -->
-            @if (!isHoldExpired() && detail.holdExpiresAtUtc) {
-              <div class="p-4 sm:p-5 rounded-2xl bg-[var(--status-warning-bg)] border-2 border-[var(--status-warning-border)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            @if (detail.status === 'PendingPayment' && !isHoldExpired() && detail.holdExpiresAtUtc) {
+              <div class="p-3 sm:p-5 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-start sm:items-center gap-3.5">
                   <div class="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
                     <i class="pi pi-clock" aria-hidden="true"></i>
@@ -236,9 +221,6 @@ type QuoteWithPromo = PublicQuoteDto;
                         </span>
                       }
                     </div>
-                    <p class="text-xs sm:text-sm text-[var(--text-primary)] font-medium mt-0.5">
-                      Vui lòng hoàn tất thanh toán cọc trước khi thời hạn giữ phòng kết thúc.
-                    </p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0 self-start sm:self-center">
@@ -247,7 +229,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       {{ formattedTimeRemaining() }}
                     </div>
                     <div class="text-xs text-[var(--text-secondary)] tabular-nums">
-                      Hết hạn lúc: {{ detail.holdExpiresAtUtc | date:'HH:mm:ss dd/MM':'+0700' }}
+                      Hết hạn lúc {{ detail.holdExpiresAtUtc | date:'HH:mm:ss dd/MM/yyyy':'+0700' }}
                     </div>
                   </div>
                 </div>
@@ -324,26 +306,22 @@ type QuoteWithPromo = PublicQuoteDto;
                   <span>Tìm phòng mới</span>
                 </a>
               </div>
-            } @else {
+            } @else if (detail.status === 'PendingPayment' && holdAmountDue() > 0) {
               <div
                 data-testid="post-hold-vietqr-cta"
-                class="p-5 rounded-2xl bg-[var(--status-success-bg)] border-2 border-[var(--brand-primary)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
-                <div class="space-y-1">
-                  <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">
-                    <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
-                    <span>{{ paymentScope() === 'full' ? 'Bước cuối: Thanh toán 100% SePay VietQR 24/7' : 'Bước cuối: Thanh toán cọc SePay VietQR 24/7' }}</span>
+                <div class="space-y-2 min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-[var(--text-secondary)]">
+                    {{ selectedPaymentMethod === 'VNPay' ? 'Thanh toán qua VNPay'
+                       : paymentScope() === 'full' ? 'Thanh toán toàn bộ qua VietQR' : 'Đặt cọc qua VietQR' }}
                   </div>
-                  <p class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                    @if (paymentScope() === 'full') {
-                      Cần thanh toán {{ (detail.remainingBalance || detail.totalAmount) | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
-                    } @else {
-                      Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
-                    }
-                  </p>
-                  <p class="text-xs text-[var(--text-secondary)] text-pretty">
-                    Nếu hết thời hạn giữ phòng 15&nbsp;phút trước khi chuyển khoản, vui lòng đặt lại trước khi thanh toán (nếu đã lỡ chuyển sau khi hết hạn, liên hệ Hotline&nbsp;1900&nbsp;6868 để được đối soát hoàn&nbsp;tiền).
-                  </p>
+                  <div class="text-2xl font-bold text-[var(--text-primary)] tabular-nums">{{ holdAmountDue() | vndCurrency }}</div>
+                  <div class="flex flex-wrap gap-x-3 text-sm text-[var(--text-secondary)]">
+                    <span>Còn trả tại chỗ nghỉ sau khi thanh toán</span>
+                    <strong class="tabular-nums">{{ (detail.remainingBalance - holdAmountDue()) | vndCurrency }}</strong>
+                  </div>
+                  <p class="text-xs text-[var(--text-muted)]">Phòng chỉ được xác nhận khi hệ thống ghi nhận đủ tiền. Nếu đã chuyển khoản, hãy kiểm tra trạng thái trước khi thanh toán thêm.</p>
                 </div>
                 <a
                   [routerLink]="['/booking/status', detail.lookupToken]"
@@ -355,6 +333,14 @@ type QuoteWithPromo = PublicQuoteDto;
                   <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                 </a>
               </div>
+            } @else {
+              @if (detail.status === 'PendingPayment') {
+                <p role="status" class="text-sm text-[var(--text-secondary)]">Đang chờ xác nhận. Vui lòng không chuyển thêm tiền.</p>
+              }
+              <a [routerLink]="['/booking/status', detail.lookupToken]"
+                 class="inline-flex items-center min-h-11 gap-2 font-semibold text-[var(--brand-primary)]">
+                Kiểm tra trạng thái đơn <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
             }
 
             <!-- Mã tra cứu & Hướng dẫn sao chép an toàn -->
@@ -390,28 +376,8 @@ type QuoteWithPromo = PublicQuoteDto;
               </div>
 
               <p class="text-xs text-[var(--text-muted)] leading-relaxed">
-                Mã tra cứu dùng để mở lại đơn đặt phòng và hoàn tất thanh toán. Vui lòng lưu lại và bảo mật mã này.
+                Giữ mã này riêng tư. Chỉ sử dụng trên trang tra cứu đặt phòng của LuxeStay.
               </p>
-            </div>
-
-            <!-- Lưới chi tiết đặt phòng -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)]">
-              <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Hạng phòng</span>
-                <span class="text-sm font-bold text-[var(--text-primary)]">{{ detail.roomTypeName }}</span>
-              </div>
-              <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Số lượng khách</span>
-                <span class="text-sm font-bold text-[var(--text-primary)] tabular-nums">{{ detail.numberOfGuests }} khách</span>
-              </div>
-              <div class="sm:col-span-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Thời gian lưu trú</span>
-                <span class="text-xs sm:text-sm font-bold text-[var(--brand-primary)] tabular-nums inline-flex items-center gap-1.5 flex-wrap">
-                  <span>{{ detail.startAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
-                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                  <span>{{ detail.endAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
-                </span>
-              </div>
             </div>
 
             <!-- Tổng tiền & Cọc yêu cầu -->
@@ -427,11 +393,9 @@ type QuoteWithPromo = PublicQuoteDto;
                 }
               </div>
               <div class="sm:text-right">
-                <div class="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wide">
-                  {{ paymentScope() === 'full' ? 'Mức thanh toán đã chọn (100%)' : 'Đặt cọc yêu cầu theo quy định' }}
-                </div>
+                <div class="text-xs text-[var(--text-secondary)] font-semibold">Đã thanh toán</div>
                 <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">
-                  {{ (paymentScope() === 'full' ? (detail.remainingBalance || detail.totalAmount) : detail.depositRequired) | vndCurrency }}
+                  {{ detail.paidAmount | vndCurrency }}
                 </div>
               </div>
             </div>
@@ -463,62 +427,62 @@ type QuoteWithPromo = PublicQuoteDto;
             </div>
           </section>
         } @else {
+          @if (quote(); as price) {
+            @if (stay(); as trip) {
+              <section data-testid="hold-mobile-summary" aria-label="Lịch ở và tổng tiền"
+                       class="lg:hidden border-l-2 border-[var(--brand-primary)] pl-3 text-sm space-y-1 [overflow-wrap:anywhere]">
+                <p class="font-semibold">{{ property()?.name }} · {{ price.roomTypeName }}</p>
+                <p class="text-[var(--text-secondary)] tabular-nums">
+                  {{ formatDisplayDate(trip.checkInDate) }}
+                  @if (trip.rentalType === 'Hourly') {
+                    từ {{ trip.checkInTime }} · {{ trip.durationHours }} giờ
+                  } @else {
+                    – {{ formatDisplayDate(trip.checkOutDate) }} · {{ numberOfNights() }} đêm
+                  }
+                  · {{ trip.guests ?? 1 }} khách
+                </p>
+                <div class="flex flex-wrap gap-x-2 justify-between font-semibold" role="status">
+                  @if (isQuoteExpired()) {
+                    <span class="text-[var(--status-danger-fg)]">Báo giá đã hết hạn</span>
+                  } @else {
+                    <span>Tổng tiền lưu trú</span>
+                    <strong class="text-[var(--brand-primary)] tabular-nums">{{ quoteTotal() | vndCurrency }}</strong>
+                  }
+                </div>
+              </section>
+            }
+          }
           <!-- FORM CHECKOUT & TÓM TẮT ĐƠN ĐẶT PHÒNG -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <!-- Cột Trái: Thông tin Người nhận phòng (7 cột) -->
             <form
               (ngSubmit)="confirmBooking()"
               [attr.aria-busy]="isSubmitting()"
-              class="lg:col-span-7 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6"
+              class="lg:col-span-7 min-w-0 bg-[var(--surface-card)] rounded-3xl p-4 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-4 sm:space-y-6"
             >
               <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
                 <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
                   <i class="pi pi-user" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Thông tin Khách nhận phòng</h2>
-                  <p class="text-xs text-[var(--text-muted)] text-pretty">Dùng để cấp mã giữ phòng và liên hệ xác&nbsp;nhận</p>
+                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Thông tin khách nhận phòng</h2>
+                  <p data-testid="hold-two-step-banner" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    @if (hasVerifiedAccountPhone()) {
+                      Số điện thoại đã xác thực. Hãy kiểm tra thông tin trước khi giữ phòng.
+                    } @else {
+                      Điền thông tin và xác thực số điện thoại để giữ phòng.
+                    }
+                  </p>
                 </div>
               </div>
 
-              <div
-                data-testid="hold-two-step-banner"
-                class="p-3.5 rounded-2xl bg-[var(--brand-primary-50)] text-xs text-[var(--text-primary)] flex items-center gap-2.5"
-              >
-                <i
-                  class="pi text-[var(--brand-primary)] text-sm shrink-0"
-                  [ngClass]="hasVerifiedAccountPhone() ? 'pi-verified' : 'pi-list-check'"
-                  aria-hidden="true"
-                ></i>
-                <p class="font-semibold leading-relaxed text-pretty">
-                  @if (hasVerifiedAccountPhone()) {
-                    Bước 1: Kiểm tra thông tin &amp; nhấn xác nhận (đã xác thực SĐT) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
-                  } @else {
-                    Bước 1: Nhập thông tin &amp; xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
-                  }
-                </p>
-              </div>
-
               @if (!isLoggedIn()) {
-                <div
-                  data-testid="hold-guest-signin-callout"
-                  class="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div class="flex items-start gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                      <i class="pi pi-user text-xs" aria-hidden="true"></i>
-                    </div>
-                    <div class="min-w-0">
-                      <p class="text-xs font-bold text-[var(--text-primary)]">Đã có tài khoản LuxeStay?</p>
-                      <p class="text-xs text-[var(--text-secondary)] mt-0.5 text-pretty">
-                        Đăng nhập để tự động điền hồ sơ, dùng điểm thưởng và bỏ qua bước SMS&nbsp;OTP.
-                      </p>
-                    </div>
-                  </div>
+                <div data-testid="hold-guest-signin-callout" class="flex flex-wrap items-center justify-between gap-x-2">
+                  <span class="text-xs text-[var(--text-secondary)]">Đã có tài khoản LuxeStay?</span>
                   <a
                     routerLink="/auth/login"
                     [queryParams]="{ portal: 'guest', returnUrl: currentHoldReturnUrl() }"
-                    class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--brand-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                    class="min-h-11 px-1 underline underline-offset-4 text-[var(--brand-primary)] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
                   >
                     <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
                     <span>Đăng nhập ngay</span>
@@ -552,7 +516,7 @@ type QuoteWithPromo = PublicQuoteDto;
                     } @else {
                       <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
                         <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
-                        <span>Chưa xác thực SĐT</span>
+                        <span>Chưa xác thực số điện thoại</span>
                       </span>
                     }
                   </div>
@@ -624,7 +588,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <app-form-field
                     #phoneField
                     controlId="hold-phone"
-                    [label]="bookingForSomeoneElse() ? 'Số điện thoại khách nhận phòng' : 'Số điện thoại nhận tin nhắn & OTP giữ phòng'"
+                    [label]="bookingForSomeoneElse() ? 'Số điện thoại khách nhận phòng' : 'Số điện thoại nhận mã xác thực'"
                     [required]="true"
                     [error]="fieldError('phone', phoneControl.touched)"
                   >
@@ -676,9 +640,9 @@ type QuoteWithPromo = PublicQuoteDto;
                         <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
                         <span>
                           @if (bookingForSomeoneElse() && isAccountPhoneVerified()) {
-                            Tài khoản của bạn đã xác thực SĐT — đặt phòng hộ không cần xác thực SMS OTP lại
+                            Bạn đã xác thực số điện thoại. Khi đặt phòng hộ, bạn không cần nhận mã SMS lần nữa.
                           } @else if (isPhoneOtpVerified()) {
-                            Số điện thoại đã xác thực an toàn qua SMS OTP
+                            Số điện thoại đã xác thực qua SMS
                           } @else {
                             Số điện thoại tài khoản đã được xác thực
                           }
@@ -687,7 +651,7 @@ type QuoteWithPromo = PublicQuoteDto;
                     } @else {
                       <p class="text-xs text-[var(--text-secondary)] flex items-center gap-1.5 mt-1.5 text-pretty">
                         <i class="pi pi-shield text-[var(--brand-primary)] text-xs shrink-0" aria-hidden="true"></i>
-                        <span>Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ&nbsp;phòng</span>
+                        <span>Khi bạn tiếp tục, chúng tôi sẽ gửi mã gồm 6 chữ số qua SMS để xác thực số điện thoại.</span>
                       </p>
                     }
                   </app-form-field>
@@ -759,7 +723,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       [class.ring-2]="selectedPaymentMethod === 'VietQR'" [class.ring-amber-500]="selectedPaymentMethod === 'VietQR'"
                       class="min-h-11 text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 hover:border-amber-400 transition-colors cursor-pointer">
                       <span class="block text-xs font-bold text-[var(--text-primary)]">Chuyển khoản VietQR 24/7 (SePay)</span>
-                      <span class="block text-xs text-[var(--text-muted)] mt-1">Tự động xác nhận đặt phòng sau 2–5 giây chuyển khoản.</span>
+                      <span class="block text-xs text-[var(--text-muted)] mt-1">Kiểm tra trạng thái đơn sau khi chuyển khoản.</span>
                     </button>
                     <button type="button" (click)="selectPaymentMethod('VNPay')"
                       [class.ring-2]="selectedPaymentMethod === 'VNPay'" [class.ring-blue-600]="selectedPaymentMethod === 'VNPay'"
@@ -777,7 +741,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   class="space-y-2.5"
                 >
                   <legend class="text-sm font-bold text-[var(--text-primary)]">
-                    Mức thanh toán ngay qua VietQR
+                    {{ selectedPaymentMethod === 'VNPay' ? 'Mức thanh toán ngay qua VNPay' : 'Mức thanh toán ngay qua VietQR' }}
                   </legend>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label
@@ -839,7 +803,7 @@ type QuoteWithPromo = PublicQuoteDto;
                           </span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                          Tất toán trọn gói lưu trú, không cần đóng thêm tiền phòng tại quầy
+                        Trả đủ tiền phòng, chưa bao gồm dịch vụ phát sinh
                         </p>
                       </div>
                     </label>
@@ -853,12 +817,16 @@ type QuoteWithPromo = PublicQuoteDto;
                   data-testid="mobile-hold-policy-reminder"
                   class="lg:hidden p-3.5 rounded-2xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] space-y-1"
                 >
+                  <div class="flex flex-wrap justify-between gap-x-2 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                    <span>Tổng tiền lưu trú</span>
+                    <span>{{ quoteTotal() | vndCurrency }}</span>
+                  </div>
                   <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
                     <span>{{ paymentScope() === 'full' ? 'Thanh toán trước 100%:' : 'Đặt cọc giữ chỗ (' + effectiveDepositRatePercent() + '%):' }}</span>
                     <span class="font-sans text-sm text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}</span>
                   </div>
                   <p class="leading-relaxed text-pretty">
-                    Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} giờ</strong> &bull; Hủy lượt giữ phòng chưa thanh toán <strong class="text-[var(--status-success-fg)]">0đ</strong> &bull; VietQR SePay xác nhận 2–5&nbsp;giây.
+                    Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} giờ</strong> &bull; Hủy lượt giữ phòng chưa thanh toán <strong class="text-[var(--status-success-fg)]">0đ</strong>.
                   </p>
                 </div>
               }
@@ -877,7 +845,7 @@ type QuoteWithPromo = PublicQuoteDto;
               } @else {
                 <button
                   type="submit"
-                  [disabled]="loading() || isSubmitting() || !quote()"
+                  [disabled]="loading() || isSubmitting() || isApplyingPromo() || !quote()"
                   class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   @if (isSubmitting()) {
@@ -885,7 +853,7 @@ type QuoteWithPromo = PublicQuoteDto;
                     <span>Đang xử lý giữ phòng…</span>
                   } @else if (!isPhoneOtpVerified() && !isAccountPhoneVerified()) {
                     <i class="pi pi-shield text-base" aria-hidden="true"></i>
-                    <span>Tiếp tục xác thực OTP &amp; giữ phòng</span>
+                    <span>Nhận mã SMS để giữ phòng</span>
                   } @else {
                     <i class="pi pi-check text-base" aria-hidden="true"></i>
                     <span>Xác nhận giữ phòng ngay</span>
@@ -1200,15 +1168,12 @@ type QuoteWithPromo = PublicQuoteDto;
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                           <i class="pi pi-qrcode text-[var(--brand-primary)] text-sm" aria-hidden="true"></i>
-                          <span>Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)</span>
-                        </span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
-                          <i class="pi pi-bolt text-xs" aria-hidden="true"></i>
-                          <span>Xác nhận 2–5&nbsp;giây</span>
+                          <span>{{ paymentScope() === 'full' ? 'Thanh toán toàn bộ qua VietQR 24/7 (SePay)' : 'Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)' }}</span>
                         </span>
                       </div>
                       <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                        Hỗ trợ mọi Ngân hàng &amp; Ví điện tử 24/7. Giữ phòng tạm 15&nbsp;phút; xác nhận tự động sau 2–5&nbsp;giây chuyển khoản (cần hỗ trợ hoàn tiền sau hết hạn gọi Hotline&nbsp;1900&nbsp;6868).
+                        Kiểm tra tên người nhận, số tiền và nội dung trước khi chuyển. Nếu cần hỗ trợ, gọi
+                        <a class="font-semibold underline" href="tel:19006868">Hotline&nbsp;1900&nbsp;6868</a>.
                       </p>
                     </div>
                   }
@@ -1614,7 +1579,18 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   readonly isExtendingHold = signal(false);
   readonly extendHoldError = signal('');
-  readonly isHoldExpired = computed(() => this.isExpired() || this.booking()?.status === 'Expired');
+  readonly isHoldExpired = computed(() => {
+    const status = this.booking()?.status;
+    return status === 'Expired' || (status === 'PendingPayment' && this.isExpired());
+  });
+
+  readonly holdAmountDue = computed(() => {
+    const detail = this.booking();
+    if (!detail || detail.status !== 'PendingPayment' || detail.isFullyPaid || this.isHoldExpired()) return 0;
+    const outstanding = Math.max(0, detail.remainingBalance);
+    if (this.paymentScope() === 'full' || detail.depositRequired <= 0) return outstanding;
+    return Math.min(outstanding, Math.max(0, detail.depositRequired - detail.paidAmount));
+  });
   readonly isHoldExtended = computed(() => (this.booking()?.holdExtensionCount ?? 0) >= 1);
   readonly isExpiringSoon = computed(() => {
     const b = this.booking();
@@ -2020,12 +1996,21 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     }
   }
 
+  private acceptPreviewPrice(price: PublicQuoteDto): boolean {
+    if (hasQuoteTotal(price)) return true;
+    this.quote.set(null);
+    this.loading.set(false);
+    this.error.set('Chưa có tổng tiền cho phòng này. Vui lòng kiểm tra lại giá.');
+    return false;
+  }
+
   loadPreview(): void {
     if (this.isSubmitting()) return;
     const generation = ++this.requestGeneration;
     this.error.set('');
     this.holdError.set(null);
     this.promoError.set('');
+    this.isApplyingPromo.set(false);
     this.quote.set(null);
     this.isQuoteExpired.set(false);
     this.quoteRemainingSeconds.set(0);
@@ -2077,10 +2062,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         takeUntilDestroyed(this.destroyRef),
       ).subscribe({
         next: price => {
-          if (generation !== this.requestGeneration) {
-            this.loading.set(false);
-            return;
-          }
+          if (generation !== this.requestGeneration || !this.acceptPreviewPrice(price)) return;
           const typedPrice = price as QuoteWithPromo;
           if (typedPrice.promoCode) {
             this.appliedPromoCode.set(typedPrice.promoCode);
@@ -2091,10 +2073,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           this.startQuoteCountdown(price.expiresAtUtc);
         },
         error: err => {
-          if (generation !== this.requestGeneration) {
-            this.loading.set(false);
-            return;
-          }
+          if (generation !== this.requestGeneration) return;
           if (activePromo && err instanceof HttpErrorResponse && err.status === 400) {
             const msg = this.extractPromoErrorMessage(err);
             this.appliedPromoCode.set(null);
@@ -2107,12 +2086,13 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
                 ...publicStayInterval(stay, property)
               }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
                 next: fallbackPrice => {
-                  if (generation !== this.requestGeneration) return;
+                  if (generation !== this.requestGeneration || !this.acceptPreviewPrice(fallbackPrice)) return;
                   this.quote.set(fallbackPrice);
                   this.loading.set(false);
                   this.startQuoteCountdown(fallbackPrice.expiresAtUtc);
                 },
                 error: () => {
+                  if (generation !== this.requestGeneration) return;
                   this.loading.set(false);
                   this.error.set('Chưa kiểm tra được giá. Vui lòng thử lại hoặc chọn lại phòng.');
                 }
@@ -2148,6 +2128,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   private requoteWithPromo(promoCode: string | null): void {
+    if (this.isApplyingPromo() || this.isSubmitting() || this.loading()) return;
     const property = this.property();
     const stay = this.stay();
     const params = Object.keys(this.currentQueryParams || {}).length > 0
@@ -2174,8 +2155,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: price => {
-        if (generation !== this.requestGeneration) {
+        if (generation !== this.requestGeneration) return;
+        if (!hasQuoteTotal(price)) {
           this.isApplyingPromo.set(false);
+          this.promoError.set('Chưa có tổng tiền mới. Báo giá trước vẫn được giữ nguyên.');
           return;
         }
         const typedPrice = price as QuoteWithPromo;
@@ -2197,6 +2180,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         }
       },
       error: err => {
+        if (generation !== this.requestGeneration) return;
         this.isApplyingPromo.set(false);
         this.promoError.set(this.extractPromoErrorMessage(err));
       }
@@ -2280,10 +2264,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   startHoldCountdown(holdExpiresAtUtc?: string, status?: string): void {
     this.clearHoldTimer();
 
-    if (status === 'Expired') {
+    if (status && status !== 'PendingPayment') {
       this.remainingSeconds.set(0);
       this.secondsRemaining.set(0);
-      this.isExpired.set(true);
+      this.isExpired.set(status === 'Expired');
       return;
     }
 
@@ -2383,12 +2367,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   confirmBooking(): void {
-    if (this.isSubmitting() || this.loading() || this.booking() || this.isQuoteExpired()) return;
+    if (this.isSubmitting() || this.loading() || this.isApplyingPromo() || this.booking() || this.isQuoteExpired()) return;
     if (!this.validateForm()) return;
 
     const price = this.quote();
     const quoteExpiresMs = price?.expiresAtUtc ? new Date(price.expiresAtUtc).getTime() : NaN;
-    if (!price || !Number.isFinite(quoteExpiresMs) || quoteExpiresMs <= Date.now() || this.isQuoteExpired()) {
+    if (!hasQuoteTotal(price) || !Number.isFinite(quoteExpiresMs) || quoteExpiresMs <= Date.now() || this.isQuoteExpired()) {
       this.quote.set(null);
       this.isQuoteExpired.set(true);
       const expiredMsg = 'Giá chưa có hoặc đã hết hiệu lực. Vui lòng kiểm tra lại giá.';

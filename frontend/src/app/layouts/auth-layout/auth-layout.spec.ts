@@ -48,6 +48,28 @@ describe('AuthLayoutComponent', () => {
     document.body.removeAttribute('data-shell');
   });
 
+  it('shows the matching guest photograph without changing the staff or partner layout', async () => {
+    const fixture = TestBed.createComponent(AuthLayoutComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    for (const [url, photo] of [
+      ['/auth/login?returnUrl=%2Fbooking', '/images/dalat-pine-resort.webp'],
+      ['/register', '/images/danang-ocean-suites.webp'],
+      ['/auth/login?portal=admin', null],
+      ['/auth/partner-register', null]
+    ] as const) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      const img = el.querySelector('.entry-photo img');
+      expect(el.querySelector('footer a[href="tel:19006868"]')?.textContent?.trim() ?? null)
+        .toBe(photo ? 'Gọi hỗ trợ 1900 6868' : null);
+      expect(!!el.querySelector('.entry-photo.compact')).toBe(url === '/register');
+      expect(img?.getAttribute('src') ?? null).toBe(photo);
+      expect(el.querySelector('main')?.classList.contains('guest-entry')).toBe(!!photo);
+    }
+  });
+
   it('defaults to marketplace shell and LuxeStay B2C brand without Cloud on guest auth routes', async () => {
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(AuthLayoutComponent);

@@ -174,7 +174,7 @@ export interface StatusErrorState {
                     type="button"
                     data-testid="copy-email-phrase-btn"
                     (click)="copyEmailSearchPhrase()"
-                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 text-center whitespace-normal cursor-pointer transition-colors"
                   >
                     <i class="pi text-xs" [ngClass]="isEmailPhraseCopied() ? 'pi-check' : 'pi-copy'" aria-hidden="true"></i>
                     <span>{{ isEmailPhraseCopied() ? 'Đã sao chép cụm từ!' : 'Sao chép cụm từ tìm email' }}</span>
@@ -195,7 +195,7 @@ export interface StatusErrorState {
                     routerLink="/auth/login"
                     [queryParams]="{ portal: 'guest', returnUrl: '/booking/profile' }"
                     data-testid="lookup-login-recovery-link"
-                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 text-center whitespace-normal transition-colors"
                   >
                     <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
                     <span>Xem đơn theo Email/SĐT</span>
@@ -447,15 +447,15 @@ export interface StatusErrorState {
             <!-- B. BOOKING STATUS HERO (DUY NHẤT 1 CARD CHÍNH THEO TRẠNG THÁI NGHIỆP VỤ) -->
             @if (detail.status === 'PendingPayment') {
               <!-- GIỮ PHÒNG TẠM THỜI — DUY NHẤT 1 HERO CARD VÀ 1 ĐỒNG HỒ COUNTDOWN -->
-              <div class="mx-6 sm:mx-8 my-6 p-6 sm:p-7 bg-[var(--brand-primary-50)] rounded-2xl text-[var(--text-primary)] space-y-5">
+              <div class="mx-3 sm:mx-8 my-4 p-4 sm:p-6 bg-[var(--brand-primary-50)] rounded-2xl text-[var(--text-primary)] space-y-5">
                 <!-- Hàng trên: Thông tin giữ phòng & Countdown Timer -->
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <!-- Cột trái: Badges, Title, Mô tả, Tiền cọc -->
                   <div class="space-y-2.5 max-w-2xl flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--surface-card)] text-[var(--brand-primary)] border border-[var(--border-subtle)]">
                         <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                        <span>Chờ thanh toán</span>
+                      <span>{{ isHoldExpired() ? 'Đã hết hạn' : 'Chờ thanh toán' }}</span>
                       </span>
                       @if (isExpiringSoon()) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] animate-pulse">
@@ -471,40 +471,27 @@ export interface StatusErrorState {
                       }
                     </div>
 
-                    <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-                      Phòng của bạn đang được giữ tạm thời
-                    </h2>
-
-                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-medium leading-relaxed text-pretty">
-                      Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.
-                    </p>
-
-                    @if (detail.depositRequired > 0) {
-                      <div class="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                        <span class="text-[var(--text-secondary)] font-semibold">Khoản đặt cọc yêu cầu:</span>
-                        <span class="font-sans font-bold text-[var(--brand-primary)] text-sm sm:text-base bg-[var(--surface-card)] px-3 py-1 rounded-xl tabular-nums">
-                          {{ detail.depositRequired | vndCurrency }}
-                        </span>
-                        @if (getRemainingDeposit(detail) > 0 && detail.paidAmount > 0) {
-                          <span class="text-[var(--text-secondary)] font-medium text-xs tabular-nums">
-                            (Còn thiếu: <strong class="font-sans tabular-nums font-bold text-[var(--text-primary)]">{{ getRemainingDeposit(detail) | vndCurrency }}</strong>)
-                          </span>
+                    @if (!isHoldExpired()) {
+                      <h2 class="font-display text-lg sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+                        Phòng của bạn đang được giữ tạm thời
+                      </h2>
+                      <p class="text-sm text-[var(--text-secondary)]">
+                        @if (getSelectedTargetAmount(detail) <= 0) {
+                          Đang chờ xác nhận từ cơ sở. Vui lòng không chuyển thêm tiền.
+                        } @else if (paymentScope() === 'full') {
+                          Thanh toán số dư tiền phòng trước khi hết thời gian giữ chỗ.
+                        } @else {
+                          Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.
                         }
-                      </div>
+                      </p>
                     }
                   </div>
 
                   <!-- Cột phải: Countdown Box cố định kích thước, không bị chèn ép -->
-                  @if (detail.holdExpiresAtUtc) {
-                    <div class="shrink-0 self-start lg:self-center">
-                      @if (isHoldExpired()) {
-                        <div class="px-6 py-4 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-extrabold text-center min-w-[200px]">
-                          <i class="pi pi-exclamation-triangle text-lg block mb-1" aria-hidden="true"></i>
-                          <span>Đã hết hạn giữ phòng</span>
-                        </div>
-                      } @else {
+                  @if (detail.holdExpiresAtUtc && !isHoldExpired()) {
+                    <div class="w-full lg:w-auto shrink-0 lg:self-center">
                         <div
-                          class="px-6 py-4 rounded-xl text-center flex flex-col items-center justify-center min-w-[200px] transition-all"
+                          class="px-3 py-2 sm:px-6 sm:py-4 rounded-xl text-center flex flex-wrap gap-x-2 lg:flex-col items-center justify-between lg:justify-center transition-colors"
                           [ngClass]="isExpiringSoon() ? 'bg-[var(--status-danger-bg)] ring-1 ring-[var(--status-danger-border)]' : 'bg-[var(--surface-card)]'"
                         >
                           <span
@@ -514,19 +501,18 @@ export interface StatusErrorState {
                             Thời gian giữ phòng còn lại
                           </span>
                           <span
-                            class="font-sans text-3xl font-black block mt-1 tracking-wider tabular-nums"
+                            class="font-sans text-xl lg:text-3xl font-bold block tabular-nums break-all"
                             [ngClass]="isExpiringSoon() ? 'text-[var(--status-danger-fg)]' : 'text-[var(--brand-primary)]'"
                           >
                             {{ formatCountdown(remainingSeconds()) }}
                           </span>
                           <span
-                            class="text-xs font-semibold mt-0.5"
+                            class="hidden lg:block text-xs font-semibold mt-0.5"
                             [ngClass]="isExpiringSoon() ? 'text-[var(--status-danger-fg)] opacity-85' : 'text-[var(--text-muted)]'"
                           >
                             phút : giây
                           </span>
                         </div>
-                      }
                     </div>
                   }
                 </div>
@@ -601,13 +587,13 @@ export interface StatusErrorState {
                 }
               </div>
 
-              <!-- B1. CỔNG THANH TOÁN SEPAY VIETQR ƯU TIÊN ĐẦU TRANG (KHI PENDING PAYMENT) -->
+              @if (!isHoldExpired() && getSelectedTargetAmount(detail) > 0) {
               <section
                 data-testid="pending-payment-hub"
-                aria-label="Thanh toán đặt cọc SePay VietQR"
-                class="mx-6 sm:mx-8 mb-6 print:hidden"
+                aria-label="Thanh toán đặt phòng"
+                class="mx-3 sm:mx-8 mb-6 print:hidden"
               >
-                <div class="p-5 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-5 text-[var(--text-primary)]">
+                <div class="p-3 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4 text-[var(--text-primary)]">
                   <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-sm shrink-0">
@@ -622,9 +608,6 @@ export interface StatusErrorState {
                         </p>
                       </div>
                     </div>
-                    <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] shrink-0">
-                      <i class="pi pi-shield text-xs" aria-hidden="true"></i> An Toàn 100%
-                    </span>
                   </div>
 
                   <div class="grid grid-cols-1 gap-4">
@@ -666,17 +649,13 @@ export interface StatusErrorState {
 
                     <!-- Option 2: VietQR NAPAS 24/7 / Chuyển khoản ngân hàng (SePay tự động xác nhận) -->
                     <div
-                      class="p-4 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-4"
+                      class="min-w-0 p-2 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-4"
                       [class.ring-1]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                       [class.ring-[var(--brand-primary)]]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                     >
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-bold uppercase tracking-wider">
                           {{ selectedPaymentMethod() === 'BankTransfer' ? 'CHUYỂN KHOẢN / VIETQR' : 'VIETQR 24/7 (SEPAY)' }}
-                        </span>
-                        <span class="text-xs font-semibold text-[var(--status-success-fg)] inline-flex items-center gap-1.5">
-                          <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
-                          <span>Tự động xác nhận (2–5s)</span>
                         </span>
                       </div>
 
@@ -692,7 +671,7 @@ export interface StatusErrorState {
                             <label
                               data-testid="status-payment-scope-deposit"
                               (click)="selectPaymentScope('deposit')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'deposit'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -708,7 +687,7 @@ export interface StatusErrorState {
                                 />
                                 <span class="text-xs font-bold text-[var(--text-primary)]">Đặt cọc giữ chỗ</span>
                               </span>
-                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
                                 {{ getRemainingDeposit(detail) | vndCurrency }}
                               </span>
                             </label>
@@ -716,7 +695,7 @@ export interface StatusErrorState {
                             <label
                               data-testid="status-payment-scope-full"
                               (click)="selectPaymentScope('full')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'full'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -732,7 +711,7 @@ export interface StatusErrorState {
                                 />
                                 <span class="text-xs font-bold text-[var(--text-primary)]">Thanh toán toàn bộ 100%</span>
                               </span>
-                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
                                 {{ detail.remainingBalance | vndCurrency }}
                               </span>
                             </label>
@@ -740,7 +719,11 @@ export interface StatusErrorState {
                         </fieldset>
                       }
 
-                      <div class="p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
+                      <div data-testid="status-payment-outlook" role="status" class="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+                        <span>Còn trả tại chỗ nghỉ sau khi thanh toán</span>
+                        <strong class="tabular-nums">{{ (detail.remainingBalance - getSelectedTargetAmount(detail)) | vndCurrency }}</strong>
+                      </div>
+                      <div class="p-2 sm:p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
                         @if (vietQr(); as qr) {
                           <div class="bg-[#ffffff] p-2 rounded-lg border border-[var(--border-strong)] shrink-0 shadow-2xs">
                             <img
@@ -757,8 +740,8 @@ export interface StatusErrorState {
                             <i class="pi text-2xl" [class.pi-spin]="isVietQrLoading()" [class.pi-spinner]="isVietQrLoading()" [class.pi-credit-card]="!isVietQrLoading()" aria-hidden="true"></i>
                           </div>
                         }
-                        <div class="text-xs space-y-1.5 min-w-0 flex-1 w-full">
-                          <div class="font-bold text-sm text-[var(--text-primary)] truncate">
+                        <div class="text-xs space-y-1.5 break-words min-w-0 flex-1 w-full">
+                          <div class="font-bold text-sm text-[var(--text-primary)] break-words">
                             {{ vietQr()?.bankName || (vietQrError() ? 'Chưa cấu hình ngân hàng' : 'Đang tạo thông tin thanh toán…') }}
                           </div>
                           <div class="text-[var(--text-secondary)] text-xs">
@@ -834,7 +817,7 @@ export interface StatusErrorState {
                         </div>
                       </div>
                       <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay. Vui lòng giữ đúng số tiền và nội dung chuyển khoản (tự động kiểm tra mỗi 5 giây).
+                        Kiểm tra người nhận, số tiền và nội dung trước khi chuyển. Nếu đã chuyển khoản, hãy chờ hệ thống cập nhật trạng thái và không quét mã lần nữa.
                       </p>
                       @if (devMode) {
                         <div class="pt-2 border-t border-[var(--border-subtle)]">
@@ -859,6 +842,7 @@ export interface StatusErrorState {
                   </div>
                 </div>
               </section>
+              }
             } @else if (detail.status === 'Confirmed') {
               <!-- ĐÃ XÁC NHẬN: CONFIRMATION HERO (MÃ ĐẶT PHÒNG NỔI BẬT & GIAO DIỆN TỐI GIẢN) -->
               <div class="mx-6 sm:mx-8 my-6 p-6 sm:p-7 bg-[var(--status-success-bg)] border border-[var(--status-success-border)] rounded-2xl sm:rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
@@ -1492,7 +1476,7 @@ export interface StatusErrorState {
                       <span class="font-sans font-bold tabular-nums">{{ detail.paidAmount | vndCurrency }}</span>
                     </div>
 
-                    @if (detail.status === 'PendingPayment' && getRemainingDeposit(detail) > 0) {
+                    @if (detail.status === 'PendingPayment' && !isHoldExpired() && !detail.isFullyPaid && detail.remainingBalance > 0 && getRemainingDeposit(detail) > 0) {
                       <div class="flex justify-between items-center text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] rounded-xl p-2.5 border border-[var(--status-warning-border)] font-semibold">
                         <span class="flex items-center gap-1.5">
                           <i class="pi pi-exclamation-circle text-xs"></i>
@@ -1502,10 +1486,12 @@ export interface StatusErrorState {
                       </div>
                     }
 
-                    <div class="flex justify-between items-center text-[var(--brand-primary)] font-black text-sm pt-2.5 border-t border-[var(--border-subtle)]">
-                      <span>Tổng còn phải thanh toán:</span>
-                      <span class="font-sans text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
-                    </div>
+                @if (detail.status !== 'Cancelled' && detail.status !== 'Expired' && (detail.status !== 'PendingPayment' || !isHoldExpired())) {
+                      <div class="flex justify-between items-center text-[var(--brand-primary)] font-black text-sm pt-2.5 border-t border-[var(--border-subtle)]">
+                        <span>Tổng còn phải thanh toán:</span>
+                        <span class="font-sans text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
+                      </div>
+                }
 
                     @if (detail.isFullyPaid) {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
@@ -1898,7 +1884,7 @@ export interface StatusErrorState {
               </div>
             } @else if (cancelPreview(); as prev) {
               <!-- A. Hold expired notice while modal is open -->
-              @if (booking()?.status === 'PendingPayment' && isHoldExpired()) {
+              @if (booking()?.status === 'Expired' || (booking()?.status === 'PendingPayment' && isHoldExpired())) {
                 <div class="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] space-y-1.5">
                   <div class="flex items-center gap-2 font-bold">
                     <i class="pi pi-clock"></i>
@@ -2112,7 +2098,7 @@ export interface StatusErrorState {
               type="button"
               data-testid="confirm-cancel-booking-btn"
               (click)="confirmCancellation()"
-              [disabled]="isCancelling() || isLoadingCancelPreview() || !cancelPreview()?.canCancel || (booking()?.status === 'PendingPayment' && isHoldExpired())"
+              [disabled]="isCancelling() || isLoadingCancelPreview() || !cancelPreview()?.canCancel || booking()?.status === 'Expired' || (booking()?.status === 'PendingPayment' && isHoldExpired())"
               class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--status-danger-fg)] hover:opacity-90 active:opacity-80 disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none text-[var(--surface-card)] font-bold text-xs transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
             >
               @if (isCancelling()) {
@@ -2558,11 +2544,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           takeUntilDestroyed(this.destroyRef)
         ).subscribe({
           next: (fresh) => {
-            if (this.isDestroyed || gen !== this.fetchGeneration) return;
-            this.applyBookingDetail(fresh);
-            if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc && !this.isHoldExpired()) {
+            if (this.isDestroyed || gen !== this.fetchGeneration || this.booking() !== b) return;
+            this.syncPaymentDetail(fresh);
+            if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc) {
               this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
-              this.startPolling(token);
+              if (!this.isHoldExpired()) this.startPolling(token);
             } else {
               this.clearTimer();
               this.remainingSeconds.set(0);
@@ -2573,6 +2559,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             }
           },
           error: () => {
+            if (this.isDestroyed || gen !== this.fetchGeneration || this.booking() !== b) return;
             if (b.holdExpiresAtUtc) {
               this.startHoldCountdown(b.holdExpiresAtUtc, b.status);
             }
@@ -2967,9 +2954,9 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.isSearching.set(false);
         this.applyBookingDetail(b);
         this.loadVietQr(b);
-        if (b.status === 'PendingPayment' && b.holdExpiresAtUtc && !this.isHoldExpired()) {
+        if (b.status === 'PendingPayment' && b.holdExpiresAtUtc) {
           this.startHoldCountdown(b.holdExpiresAtUtc, b.status);
-          this.startPolling(token);
+          if (!this.isHoldExpired()) this.startPolling(token);
         } else {
           this.clearTimer();
           this.remainingSeconds.set(0);
@@ -3103,7 +3090,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: (updated) => {
-          if (this.isDestroyed || pollGen !== this.fetchGeneration) return;
+          if (this.isDestroyed || pollGen !== this.fetchGeneration || this.booking() !== b || this.isHoldExpired()) return;
           if (updated.status !== 'PendingPayment') {
             this.booking.set(updated);
             this.stopPolling();
@@ -3111,12 +3098,14 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             this.remainingSeconds.set(0);
             this.isHoldExpired.set(updated.status === 'Expired');
           } else if (
+            updated.depositRequired !== b.depositRequired ||
+            updated.isFullyPaid !== b.isFullyPaid ||
             updated.paidAmount !== b.paidAmount ||
             updated.remainingBalance !== b.remainingBalance ||
             updated.holdExpiresAtUtc !== b.holdExpiresAtUtc ||
             updated.holdExtensionCount !== b.holdExtensionCount
           ) {
-            this.booking.set(updated);
+            this.syncPaymentDetail(updated);
             if (updated.holdExpiresAtUtc && updated.holdExpiresAtUtc !== b.holdExpiresAtUtc) {
               this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
             }
@@ -3341,13 +3330,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   }
 
   getSelectedTargetAmount(detail?: GuestBookingDetailDto | null): number {
-    if (!detail) return 0;
+    if (!detail || detail.isFullyPaid || !(detail.remainingBalance > 0)) return 0;
     const deposit = this.getRemainingDeposit(detail);
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
-    if (this.paymentScope() === 'full' || deposit <= 0) {
-      return fullAmount;
-    }
-    return deposit;
+    if (this.paymentScope() === 'full' || deposit <= 0) return detail.remainingBalance;
+    return Math.min(deposit, detail.remainingBalance);
   }
 
   getExpectedTransferDescription(detail: GuestBookingDetailDto): string {
@@ -3397,17 +3383,17 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const generation = ++this.vietQrGeneration;
     this.vietQr.set(null);
     this.vietQrError.set('');
-    if (detail.status !== 'PendingPayment') return;
+    this.isVietQrLoading.set(false);
+    if (detail.status !== 'PendingPayment' || (detail.holdExpiresAtUtc && Date.parse(detail.holdExpiresAtUtc) <= Date.now())) return;
     if (typeof this.publicBookingService.generateVietQr !== 'function') return;
     const deposit = this.getRemainingDeposit(detail);
     if (deposit <= 0 && this.paymentScope() !== 'full') {
       this.paymentScope.set('full');
     }
-    const isFull = this.paymentScope() === 'full' || deposit <= 0;
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
-    const amount = isFull ? fullAmount : (deposit > 0 ? deposit : fullAmount);
+    const amount = this.getSelectedTargetAmount(detail);
+    if (amount <= 0) return;
     const code = detail.confirmationCode || detail.lookupToken;
-    const description = isFull ? `THANHTOAN ${code}` : `DATCOC ${code}`;
+    const description = this.getExpectedTransferDescription(detail);
     this.isVietQrLoading.set(true);
     this.publicBookingService.generateVietQr({
       amount,
@@ -3498,6 +3484,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (typeof this.publicBookingService.simulateSepayWebhook !== 'function') return;
 
     const amount = this.getSelectedTargetAmount(detail);
+    if (amount <= 0 || this.isHoldExpired() || detail.status !== 'PendingPayment') return;
     this.isSimulatingSepay.set(true);
 
     this.publicBookingService
@@ -3532,11 +3519,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   payWithVnpay(): void {
     // T03: Kiểm tra điều kiện gate — chưa có bằng chứng phê duyệt cấu hình sandbox từ An, không phát request thanh toán
     const detail = this.booking();
-    if (!detail || this.isVnpayRedirecting()) return;
+    if (!detail || detail.status !== 'PendingPayment' || this.isHoldExpired() || this.isVnpayRedirecting()) return;
+    const targetAmount = this.getSelectedTargetAmount(detail);
+    if (targetAmount <= 0) return;
 
     this.isVnpayRedirecting.set(true);
     const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/booking/status/${detail.lookupToken}` : undefined;
-    const targetAmount = this.getSelectedTargetAmount(detail);
 
     this.publicBookingService.createVnpayPaymentUrl(
       detail.reservationId,
@@ -3776,6 +3764,17 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     });
   }
 
+  private syncPaymentDetail(fresh: GuestBookingDetailDto): void {
+    const before = this.booking();
+    const previousAmount = this.getSelectedTargetAmount(before);
+    const previousDescription = before && this.getExpectedTransferDescription(before);
+    this.applyBookingDetail(fresh);
+    if (fresh.status !== 'PendingPayment' || previousAmount !== this.getSelectedTargetAmount(fresh) ||
+        previousDescription !== this.getExpectedTransferDescription(fresh)) {
+      this.loadVietQr(fresh);
+    }
+  }
+
   private applyBookingDetail(detail: GuestBookingDetailDto): void {
     if (this.initializedScopeForReservationId !== detail.reservationId) {
       this.initializedScopeForReservationId = detail.reservationId;
@@ -3865,6 +3864,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         const freshExpireMs = fresh.holdExpiresAtUtc ? new Date(fresh.holdExpiresAtUtc).getTime() : NaN;
         if (Number.isFinite(freshExpireMs) && freshExpireMs > Date.now()) {
           this.booking.set(fresh);
+          this.loadVietQr(fresh);
           this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
           this.startPolling(token);
         } else {
@@ -3888,10 +3888,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     ).subscribe({
       next: fresh => {
         if (this.isDestroyed || gen !== this.fetchGeneration || this.booking()?.lookupToken !== token) return;
-        this.applyBookingDetail(fresh);
+        this.syncPaymentDetail(fresh);
         if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc) {
           this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
-          this.startPolling(token);
+          if (!this.isHoldExpired()) this.startPolling(token);
         } else {
           this.clearTimer();
           this.stopPolling();
@@ -4208,7 +4208,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const prev = this.cancelPreview();
     if (!b?.lookupToken || !prev?.canCancel || this.isCancelling()) return;
 
-    if (b.status === 'PendingPayment' && this.isHoldExpired()) {
+    if (b.status === 'Expired' || (b.status === 'PendingPayment' && this.isHoldExpired())) {
       this.cancelError.set('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.');
       return;
     }

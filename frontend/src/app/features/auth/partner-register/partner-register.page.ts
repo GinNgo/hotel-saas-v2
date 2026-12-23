@@ -658,7 +658,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 
           <!-- Phần 5: Định vị Tọa độ Bản đồ -->
           <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5">
                 <div
                   class="w-8 h-8 rounded-lg bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] flex items-center justify-center font-bold text-xs shrink-0"
@@ -673,14 +673,14 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   </p>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0">
                 @if (selectedLatitude() !== null && selectedLongitude() !== null) {
-                  <span class="text-xs text-[var(--status-success-fg)] font-semibold bg-[var(--status-success-bg)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5 tabular-nums">
+                  <span class="text-xs text-[var(--status-success-fg)] font-semibold bg-[var(--status-success-bg)] px-2.5 py-1 rounded-full max-w-full inline-flex items-center gap-1.5 tabular-nums">
                     <i class="pi pi-compass text-xs" aria-hidden="true"></i>
                     <span>{{ selectedLatitude() | number:'1.4-4' }}, {{ selectedLongitude() | number:'1.4-4' }}</span>
                   </span>
                 }
-                <span class="text-xs text-[var(--text-secondary)] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5">
+                <span class="text-xs text-[var(--text-secondary)] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-full max-w-full inline-flex items-center gap-1.5">
                   <i class="pi pi-sparkles text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                   <span>Tự động điền biểu mẫu</span>
                 </span>
