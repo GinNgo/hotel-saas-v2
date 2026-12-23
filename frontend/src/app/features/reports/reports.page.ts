@@ -74,6 +74,9 @@ export class ReportsPage implements OnInit {
   aiSummary = signal<AiRevenueSummaryDto | null>(null);
   isLoadingAiSummary = signal(false);
   aiSummaryError = signal<string | null>(null);
+  readonly prioritizing = signal(false);
+  readonly canPrioritize = computed(() => this.authService.hasPermission('AI_FEATURES', 1));
+  readonly priorityStatus = signal<'reports.summary.priorityFailed' | 'reports.summary.priorityUnavailable' | null>(null);
   selectedDays = signal(30);
   roomTypes = signal<Array<{ id: string; name: string }>>([]);
   selectedRoomTypeId = signal('');
@@ -293,7 +296,7 @@ export class ReportsPage implements OnInit {
     const data = this.overview();
     if (!data) return [];
     const comparison = this.aiSummary()?.comparison;
-    const metrics = {
+    const metrics = this.aiSummary()?.metrics ?? {
       revenue: data.totalRevenue,
       occupancy: data.occupancyRate,
       adr: data.averageDailyRate,
@@ -325,6 +328,8 @@ export class ReportsPage implements OnInit {
   loadData(): void {
     this.cancelData.next();
     this.cancelComparison.next();
+    this.prioritizing.set(false);
+    this.priorityStatus.set(null);
     this.kpi.set(null);
     this.revenueSummary.set(null);
     this.groupAnalytics.set(null);
@@ -383,24 +388,34 @@ export class ReportsPage implements OnInit {
   }
 
   /** Loads the AI period-comparison narrative and KPI deltas independently of raw chart queries. */
-  loadAiSummary(): void {
+  loadAiSummary(prioritize = false): void {
+    if (prioritize && (this.prioritizing() || !this.canPrioritize() || this.activeTab() === 'invoices')) return;
     this.cancelComparison.next();
     const isGroupTab = this.activeTab() === 'group' && this.authService.isTenantWide;
     const propertyId = isGroupTab ? undefined : (this.authService.activePropertyId() || undefined);
     const roomTypeId = isGroupTab ? undefined : (this.selectedRoomTypeId() || undefined);
 
-    this.isLoadingAiSummary.set(true);
+    this.prioritizing.set(prioritize);
+    this.priorityStatus.set(null);
+    this.isLoadingAiSummary.set(!prioritize);
     this.aiSummaryError.set(null);
 
     this.reportService
-      .getAiRevenueSummary(this.fromDate, this.toDate, propertyId, roomTypeId)
+      .getAiRevenueSummary(this.fromDate, this.toDate, propertyId, roomTypeId, prioritize)
       .pipe(takeUntil(this.cancelComparison), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: summary => {
           this.aiSummary.set(summary);
+          this.prioritizing.set(false);
+          if (prioritize && summary.isFallback) this.priorityStatus.set('reports.summary.priorityUnavailable');
           this.isLoadingAiSummary.set(false);
         },
         error: () => {
+          this.prioritizing.set(false);
+          if (prioritize && this.aiSummary()) {
+            this.priorityStatus.set('reports.summary.priorityFailed');
+            return;
+          }
           this.aiSummary.set(null);
           this.aiSummaryError.set(this.i18n.t('reports.summary.compareError'));
           this.isLoadingAiSummary.set(false);

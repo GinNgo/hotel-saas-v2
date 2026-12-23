@@ -184,7 +184,11 @@
       <p class="hint">{{ data.cancelledBookings }} {{ 'reports.summary.cancelled' | t }} · {{ 'reports.summary.relative' | t }}</p>
       @if (aiSummary(); as ai) {
         <details class="analysis">
-          <summary>{{ 'reports.summary.analysis' | t }}</summary>
+          <summary>{{ 'reports.summary.analysis' | t }}
+            @if (canPrioritize() && ai.recommendations.length > 1) {
+              <span class="hint"> · {{ (ai.isFallback ? 'reports.summary.priorityOption' : 'reports.summary.prioritySelected') | t }}</span>
+            }
+          </summary>
           <p>{{ ai.summary }}</p>
           <ul>
             @for (highlight of ai.highlights; track $index) { <li>{{ highlight }}</li> }
@@ -192,10 +196,23 @@
           @if (ai.recommendations.length) {
             <h3>{{ 'reports.summary.recommendations' | t }}</h3>
             <ul>
-              @for (rec of ai.recommendations; track $index) { <li>{{ rec }}</li> }
+              @for (rec of ai.recommendations; track $index; let first = $first) {
+                <li>@if (first && !ai.isFallback) { <strong>{{ rec }}</strong> } @else { {{ rec }} }</li>
+              }
             </ul>
           }
-          <p class="hint">{{ ai.isFallback ? ('reports.summary.ruleBased' | t) : ai.modelUsed }}</p>
+          @if (canPrioritize() && ai.isFallback && ai.recommendations.length > 1) {
+            <p class="hint" id="priority-scope">{{ 'reports.summary.priorityScope' | t }}</p>
+            <button type="button" class="action primary mt-3" aria-describedby="priority-scope"
+              [disabled]="prioritizing()" (click)="loadAiSummary(true)">
+              {{ (prioritizing() ? 'reports.summary.prioritizing' : 'reports.summary.prioritize') | t }}
+            </button>
+          }
+          <p class="hint" role="status">
+            @if (priorityStatus(); as status) { {{ status | t }} }
+            @else if (ai.isFallback) { {{ 'reports.summary.ruleBased' | t }} }
+            @else { {{ 'reports.summary.priorityBy' | t }} {{ ai.modelUsed }} }
+          </p>
         </details>
       }
     </section>

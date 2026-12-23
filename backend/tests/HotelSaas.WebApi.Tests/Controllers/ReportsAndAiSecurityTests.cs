@@ -43,6 +43,22 @@ namespace HotelSaas.WebApi.Tests.Controllers;
 
 public sealed class ReportsAndAiSecurityTests
 {
+    [Fact]
+    public void RevenuePriorityRequiresReportAndAiAccessWhileOrdinaryComparisonRemainsAvailable()
+    {
+        var controller = typeof(ReportsController);
+        var prioritize = controller.GetMethod(nameof(ReportsController.PrioritizeRevenueActions))!;
+        var compare = controller.GetMethod(nameof(ReportsController.GetAiRevenueSummary))!;
+        Assert.Contains(controller.GetCustomAttributes<RequirePermissionAttribute>(),
+            p => p.FunctionCode == "REPORTS" && p.RequiredAction == PermissionAction.Read);
+        Assert.Contains(prioritize.GetCustomAttributes<RequirePermissionAttribute>(),
+            p => p.FunctionCode == "AI_FEATURES" && p.RequiredAction == PermissionAction.Read);
+        Assert.DoesNotContain(compare.GetCustomAttributes<RequirePermissionAttribute>(),
+            p => p.FunctionCode == "AI_FEATURES");
+        Assert.Equal("ai-chat", prioritize.GetCustomAttribute<Microsoft.AspNetCore.RateLimiting.EnableRateLimitingAttribute>()?.PolicyName);
+        Assert.Empty(prioritize.GetCustomAttributes<AllowAnonymousAttribute>());
+    }
+
     private static readonly LocationLookupService LocationService = new();
 
     #region In-Memory EF & Service Test Stubs

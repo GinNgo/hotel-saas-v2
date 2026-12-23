@@ -121,6 +121,8 @@ internal sealed class ConciergeInventory
             .ToDictionary(match => match.Property.Id);
         var policy = matches.Count == 1 ? matches.Values.Single().Property : null;
         var rental = criteria.RentalType ?? RentalType.Overnight;
+        var compareWithNight = rental == RentalType.Hourly &&
+            System.Text.RegularExpressions.Regex.IsMatch(normalizedPrompt, @"\b(?:theo dem|qua dem|gia dem|moi dem|per night|overnight|nightly)\b");
         if (matches.Count == 0 || criteria.CheckOut < criteria.CheckIn ||
             (rental != RentalType.Hourly && criteria.CheckIn.HasValue && criteria.CheckOut == criteria.CheckIn))
         {
@@ -152,7 +154,7 @@ internal sealed class ConciergeInventory
                 .Where(rate => typeIds.Contains(rate.RoomTypeId) && propertyIds.Contains(rate.PropertyId) &&
                     rate.IsActive && rate.EffectiveFrom <= rateDate && rateDate < rate.EffectiveTo)
                 .Select(rate => new { rate.TenantId, rate.PropertyId, rate.RoomTypeId, rate.Currency,
-                    rate.FirstHours, rate.FirstHoursPrice, rate.AdditionalHourPrice })
+                    rate.FirstHours, rate.FirstHoursPrice, rate.AdditionalHourPrice, rate.NightlyPrice })
                 .ToListAsync(cancellationToken)
             : null;
         var packages = hourlyRates?.GroupBy(rate => (rate.TenantId, rate.PropertyId, rate.RoomTypeId))
@@ -162,9 +164,9 @@ internal sealed class ConciergeInventory
             .Where(rate => rate.Currency == "VND" && rate.FirstHours > 0 &&
                 rate.FirstHoursPrice > 0 && rate.AdditionalHourPrice >= 0)
             .ToDictionary(rate => (rate.TenantId, rate.PropertyId, rate.RoomTypeId),
-                rate => new HourlyPackageDto(rateDate, rate.FirstHours,
+                rate => (Package: new HourlyPackageDto(rateDate, rate.FirstHours,
                     Math.Round(rate.FirstHoursPrice, MidpointRounding.AwayFromZero),
-                    Math.Round(rate.AdditionalHourPrice, MidpointRounding.AwayFromZero)));
+                    Math.Round(rate.AdditionalHourPrice, MidpointRounding.AwayFromZero)), rate.NightlyPrice));
         var physicalRooms = await Scope(_context.Rooms, isPublic)
             .Where(room => typeIds.Contains(room.RoomTypeId) && propertyIds.Contains(room.PropertyId) &&
                            room.IsActive && room.Status != RoomStatus.OutOfService)
@@ -204,7 +206,8 @@ internal sealed class ConciergeInventory
                 continue;
             }
 
-            var package = packages?.GetValueOrDefault((property.TenantId, property.Id, type.Id));
+            var schedule = packages?.GetValueOrDefault((property.TenantId, property.Id, type.Id));
+            var package = schedule?.Package;
             if (rental == RentalType.Hourly && (package == null || package.FirstHours > property.MaxHourlyHours))
             {
                 continue;
@@ -212,6 +215,10 @@ internal sealed class ConciergeInventory
 
             var (nightly, total, minimumNight, maximumNight) = await GetPricesAsync(
                 property, type, criteria, rental, hasStay, startUtc, endUtc, cancellationToken);
+            if (compareWithNight && property.AllowOvernightBooking && schedule?.NightlyPrice is > 0m)
+            {
+                nightly = Math.Round(schedule.Value.NightlyPrice, MidpointRounding.AwayFromZero);
+            }
             var upper = package?.FirstHoursPrice ?? maximumNight;
             var lower = package?.FirstHoursPrice ?? minimumNight;
             if (criteria.MaxPrice is { } budget && (upper == null || upper > budget))

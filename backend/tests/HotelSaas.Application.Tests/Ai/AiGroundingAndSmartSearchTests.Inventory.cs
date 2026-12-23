@@ -125,6 +125,14 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.Null(card.AvailableRooms);
         Assert.Null(card.EstimatedPrice);
         Assert.Null(card.NightlyPrice);
+        var compare = new ProcessAiConciergeQuery("Báo giá theo đêm và theo giờ ngày 2030-07-04");
+        var compared = Assert.Single((await handler.Handle(compare, default)).RecommendedRooms);
+        Assert.Equal(950_000m, compared.NightlyPrice);
+        Assert.Equal(package, compared.HourlyPackage);
+        Assert.Null(compared.EstimatedPrice);
+        Assert.Null(compared.AvailableRooms);
+        property.AllowOvernightBooking = false;
+        Assert.Null(Assert.Single((await handler.Handle(compare, default)).RecommendedRooms).NightlyPrice);
         Assert.Contains("gói giờ đầu", result.Reply);
         Assert.Empty((await handler.Handle(new("Phòng theo giờ ngày 2030-07-04 dưới 249k"), default)).RecommendedRooms);
         Assert.Empty((await handler.Handle(new("Phòng theo giờ ngày 2030-07-06"), default)).RecommendedRooms);

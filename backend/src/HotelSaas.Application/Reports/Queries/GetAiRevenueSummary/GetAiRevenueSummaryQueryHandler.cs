@@ -1,4 +1,6 @@
 using System.Globalization;
+using System.Text.Json;
+using HotelSaas.Application.Ai.Common;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Common;
@@ -14,7 +16,8 @@ namespace HotelSaas.Application.Reports.Queries.GetAiRevenueSummary;
 /// </summary>
 public sealed class GetAiRevenueSummaryQueryHandler(
     IApplicationDbContext context,
-    ICurrentUserContext currentUser) : IRequestHandler<GetAiRevenueSummaryQuery, AiRevenueSummaryDto>
+    ICurrentUserContext currentUser,
+    IGeminiAiClient? gemini = null) : IRequestHandler<GetAiRevenueSummaryQuery, AiRevenueSummaryDto>
 {
     private static readonly CultureInfo Vietnamese = CultureInfo.GetCultureInfo("vi-VN");
 
@@ -31,7 +34,7 @@ public sealed class GetAiRevenueSummaryQueryHandler(
             throw new ForbiddenException("ERR_PROPERTY_FORBIDDEN", "Bạn không có quyền xem báo cáo của chi nhánh này.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = AiHelper.GetVietnamToday();
         var from = request.FromDate ?? today.AddDays(-29);
         var to = request.ToDate ?? today;
         var days = to.DayNumber - from.DayNumber + 1;
@@ -86,8 +89,48 @@ public sealed class GetAiRevenueSummaryQueryHandler(
             Change(current.Bookings, previous.Bookings),
             Change(current.CancellationRate, previous.CancellationRate));
 
-        return CreateSummary(from, to, current, new AiRevenueComparisonDto(previous, change));
+        var comparison = new AiRevenueComparisonDto(previous, change);
+        var actions = GetActions(current, previous);
+        var summary = CreateSummary(from, to, current, comparison, actions.Values.ToArray());
+        if (!request.Prioritize || gemini?.IsAvailable != true || actions.Count < 2)
+        {
+            return summary;
+        }
+
+        // Only categorical trends leave the server. No identifiers, dates, amounts or free text.
+        static string Trend(decimal now, decimal before) => now == before ? "flat" : now > before ? "up" : "down";
+        var trends = JsonSerializer.Serialize(new
+        {
+            revenue = Trend(current.Revenue, previous.Revenue),
+            occupancy = Trend(current.Occupancy, previous.Occupancy),
+            adr = Trend(current.Adr, previous.Adr),
+            revPar = Trend(current.RevPar, previous.RevPar),
+            bookings = Trend(current.Bookings, previous.Bookings),
+            cancellations = Trend(current.CancellationRate, previous.CancellationRate)
+        });
+        var schema = JsonSerializer.SerializeToElement(new
+        {
+            type = "OBJECT",
+            properties = new { priority = new { type = "STRING", @enum = actions.Keys.ToArray() } },
+            required = new[] { "priority" }
+        });
+        var call = await gemini.GenerateStructuredJsonAsync<PrioritySelection>(new GeminiStructuredRequest(
+            "Choose the single most relevant hotel management action from the allowed codes based on changes vs the previous period. Prefer addressing deteriorating KPIs. Return only the required JSON.",
+            trends, schema), cancellationToken);
+        var code = call.Value?.Priority;
+        var accepted = call.Success && code != null && actions.ContainsKey(code) && !string.IsNullOrWhiteSpace(call.ModelUsed);
+        await AiHelper.TryRecordAiUsageAsync(context, currentUser, tenantId, "RevenuePriority",
+            "Select priority", accepted ? code! : "fallback", accepted ? call.ModelUsed : "deterministic",
+            cancellationToken, call.InputTokens, call.OutputTokens, call.DurationMs, accepted);
+        return accepted ? summary with
+        {
+            Recommendations = actions.OrderByDescending(action => action.Key == code).Select(action => action.Value).ToArray(),
+            IsFallback = false,
+            ModelUsed = call.ModelUsed
+        } : summary;
     }
+
+    private sealed record PrioritySelection(string? Priority);
 
     private static AiRevenueMetricsDto CalculateMetrics(
         IReadOnlyList<StayTotals> stays, int from, int toExclusive, int roomCount)
@@ -139,7 +182,8 @@ public sealed class GetAiRevenueSummaryQueryHandler(
         previous == 0 ? null : Math.Round((current - previous) * 100m / previous, 1);
 
     private static AiRevenueSummaryDto CreateSummary(
-        DateOnly from, DateOnly to, AiRevenueMetricsDto metrics, AiRevenueComparisonDto comparison)
+        DateOnly from, DateOnly to, AiRevenueMetricsDto metrics, AiRevenueComparisonDto comparison,
+        IReadOnlyList<string> recommendations)
     {
         var period = string.Create(Vietnamese, $"{from:dd/MM/yyyy}–{to:dd/MM/yyyy}");
         var summary = metrics.Bookings == 0
@@ -157,26 +201,39 @@ public sealed class GetAiRevenueSummaryQueryHandler(
             string.Create(Vietnamese, $"Tỷ lệ hủy đặt phòng là {metrics.CancellationRate:N1}%.")
         };
 
-        var recommendations = new List<string>();
+        return new AiRevenueSummaryDto(summary, highlights, recommendations, metrics, comparison, "deterministic", true);
+    }
+
+    private static Dictionary<string, string> GetActions(AiRevenueMetricsDto metrics, AiRevenueMetricsDto previous)
+    {
+        var actions = new Dictionary<string, string>();
+        if (metrics.CancellationRate > previous.CancellationRate)
+        {
+            actions.Add("review_cancellations", "Rà soát lý do hủy và thời hạn đặt cọc của các đơn trong kỳ.");
+        }
         if (metrics.Bookings == 0)
         {
-            recommendations.Add("Kiểm tra lịch mở bán và tình trạng hiển thị phòng trên các kênh đặt phòng.");
+            actions.Add("check_distribution", "Kiểm tra lịch mở bán và tình trạng hiển thị phòng trên các kênh đặt phòng.");
+            return actions;
         }
-        else if (revenueChange < 0)
+        if (metrics.Occupancy < previous.Occupancy)
         {
-            recommendations.Add("Đối chiếu công suất và giá phòng bình quân theo hạng phòng để xác định phần doanh thu giảm.");
+            actions.Add("recover_occupancy", "Tìm các ngày có công suất giảm và kiểm tra số phòng còn mở bán theo từng kênh.");
         }
-        else
+        if (metrics.Adr < previous.Adr)
         {
-            recommendations.Add("Theo dõi công suất và RevPAR theo ngày để xác định thời điểm phù hợp điều chỉnh giá phòng.");
+            actions.Add("review_discounts", "Đối chiếu giá bán sau ưu đãi theo hạng phòng để tìm nguyên nhân giá bình quân giảm.");
         }
-
-        if (metrics.CancellationRate > comparison.PreviousPeriod.CancellationRate)
+        if (metrics.Bookings < previous.Bookings)
         {
-            recommendations.Add("Rà soát lý do hủy và thời hạn đặt cọc của các đơn trong kỳ.");
+            actions.Add("check_booking_channels", "So sánh lượt đặt theo kênh và kiểm tra ngày ngừng nhận đặt phòng.");
         }
-
-        return new AiRevenueSummaryDto(summary, highlights, recommendations, metrics, comparison, "deterministic", true);
+        if (actions.Count == 0)
+        {
+            actions.Add("check_room_mix", "So sánh doanh thu từng hạng phòng để xác định hạng đóng góp nhiều nhất.");
+        }
+        actions.Add("monitor_revpar", "Theo dõi công suất và RevPAR theo ngày trước khi điều chỉnh giá phòng.");
+        return actions;
     }
 
     private sealed record StayTotals(
