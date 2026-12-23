@@ -33,7 +33,7 @@ describe('BrandLogoComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('renders Aurelia inline SVG crest, contiguous Lora LuxeStay wordmark, and accessible Champagne Gold accent', () => {
+  it('renders a decorative mark next to the accessible LuxeStay wordmark', () => {
     const fixture = TestBed.createComponent(BrandLogoComponent);
     fixture.detectChanges();
     const el: HTMLElement = fixture.nativeElement;
@@ -42,19 +42,18 @@ describe('BrandLogoComponent', () => {
     expect(link?.getAttribute('href')).toBe('/booking');
     expect(link?.getAttribute('aria-label')).toBeNull();
 
-    const svg = el.querySelector('svg');
-    expect(svg).not.toBeNull();
-    expect(svg?.getAttribute('viewBox')).toBe('0 0 120 120');
-    expect(svg?.getAttribute('aria-hidden')).toBe('true');
-    expect(el.innerHTML).not.toContain('stroke-dasharray');
+    const mark = el.querySelector('img');
+    expect(mark?.getAttribute('src')).toBe('luxestay-mark.svg');
+    expect(mark?.getAttribute('alt')).toBe('');
+    expect(mark?.classList.contains('w-10')).toBe(true);
 
-    const wordmarkSpan = el.querySelector('span.font-serif');
+    const wordmarkSpan = el.querySelector('span.sr-only');
     expect(wordmarkSpan).not.toBeNull();
     expect(wordmarkSpan?.textContent).toBe('LuxeStay');
     expect(el.textContent).toContain('Đặt phòng & Nghỉ dưỡng');
     expect(el.textContent).not.toContain('Cloud');
-    expect(el.innerHTML).toContain('text-[#9A6508]');
-    expect(el.innerHTML).toContain('dark:text-[#F3CF7A]');
+    expect(link?.style.color).toBe('rgb(136, 96, 31)');
+    expect(el.querySelector('.wordmark')?.getAttribute('aria-hidden')).toBe('true');
     expect(el.innerHTML).not.toMatch(/\bslate-|\bbg-white\b|\bemerald-|\bindigo-/);
     expect(el.innerHTML).not.toMatch(/text-\[(9|10|11)px\]/);
   });
@@ -70,29 +69,31 @@ describe('BrandLogoComponent', () => {
     const el: HTMLElement = fixture.nativeElement;
 
     expect(el.querySelector('a')?.getAttribute('href')).toBe('/dashboard');
-    expect(el.querySelector('div.w-12.h-12')).not.toBeNull();
+    expect(el.querySelector('img.w-12.h-12')).not.toBeNull();
     expect(el.textContent).toContain('LuxeStay');
     expect(el.textContent).toContain('Cloud');
     expect(el.textContent).toContain('Cloud PMS');
-    expect(el.innerHTML).toContain('text-[#FBF9F5]');
-    expect(el.innerHTML).toContain('text-[#F5D487]');
+    expect(el.querySelector('a')?.style.color).toBe('rgb(250, 215, 134)');
+    expect(el.querySelector('img')?.getAttribute('src')).toBe('luxestay-mark-light.svg');
   });
 
-  it('adds accessible aria-label when wordmark is hidden and generates unique SVG defs IDs across instances', () => {
-    const first = TestBed.createComponent(BrandLogoComponent);
-    first.componentRef.setInput('showWordmark', false);
-    first.componentRef.setInput('showTagline', false);
-    first.detectChanges();
+  it('keeps an accessible name and the compact size when switching themes without a wordmark', () => {
+    const fixture = TestBed.createComponent(BrandLogoComponent);
+    fixture.componentRef.setInput('showWordmark', false);
+    fixture.componentRef.setInput('size', 'sm');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const link = el.querySelector('a');
+    const mark = el.querySelector('img');
 
-    const second = TestBed.createComponent(BrandLogoComponent);
-    second.detectChanges();
+    expect(link?.getAttribute('aria-label')).toBe('LuxeStay');
+    expect(link?.textContent?.trim()).toBe('');
+    expect(mark?.getAttribute('src')).toBe('luxestay-mark.svg');
 
-    const firstLink = (first.nativeElement as HTMLElement).querySelector('a');
-    expect(firstLink?.getAttribute('aria-label')).toBe('LuxeStay');
-    expect((first.nativeElement as HTMLElement).textContent?.trim()).toBe('');
-
-    expect(first.componentInstance.jadeBackdropGradId).not.toBe(second.componentInstance.jadeBackdropGradId);
-    expect(first.componentInstance.archRibbonGradId).not.toBe(second.componentInstance.archRibbonGradId);
-    expect(first.componentInstance.monogramSunlitGradId).not.toBe(second.componentInstance.monogramSunlitGradId);
+    fixture.componentRef.setInput('variant', 'light');
+    fixture.detectChanges();
+    expect(mark?.getAttribute('src')).toBe('luxestay-mark-light.svg');
+    expect(mark?.classList.contains('w-8')).toBe(true);
+    expect(link?.getAttribute('aria-label')).toBe('LuxeStay');
   });
 });

@@ -37,14 +37,14 @@ import { toSignal } from '@angular/core/rxjs-interop';
     <div [attr.data-shell]="'marketplace'" class="min-h-screen overflow-x-clip flex flex-col bg-[var(--surface-canvas)] text-[var(--text-primary)] font-sans transition-colors duration-200">
       <a href="#booking-content" class="skip-link">Đến nội dung chính</a>
       <!-- 2. LIGHT/DARK LUXURY ARCHITECTURAL HEADER -->
-      <header class="bg-[var(--surface-card)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
+      <header class="bg-[var(--brand-surface)] text-[var(--text-primary)] border-b border-[var(--border-subtle)] sticky top-0 z-40 shadow-sm transition-colors duration-200">
         <!-- Main Navigation Bar -->
         <div data-testid="guest-main-bar" class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-16 flex flex-nowrap items-center justify-between gap-1.5 sm:gap-2 xl:gap-4 min-w-0">
-          <!-- Brand Logo: compact (no tagline) below sm so actions + hamburger always fit unclipped at 360-390px -->
-          <div class="shrink-0 sm:hidden">
+          <!-- Brand Logo: reserve space for the action buttons until the tablet breakpoint -->
+          <div class="shrink-0 md:hidden">
             <app-brand-logo size="sm" [showTagline]="false" [showCloudBadge]="false" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
-          <div class="shrink-0 hidden sm:block">
+          <div class="shrink-0 hidden md:block">
             <app-brand-logo size="md" [showCloudBadge]="false" tagline="Đặt phòng &amp; Nghỉ dưỡng" [variant]="themeService.isDark() ? 'light' : 'dark'" />
           </div>
 

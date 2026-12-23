@@ -98,9 +98,10 @@ import { UserMembershipDto } from '../../core/models/auth.model';
         [class.lg:translate-x-0]="true"
       >
         <!-- Logo Header -->
-        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--surface-card)]">
+        <div class="flex items-center gap-3 px-4 lg:px-6 h-16 border-b border-[var(--border-subtle)] bg-[var(--brand-surface)]">
           <app-brand-logo
             size="md"
+            [variant]="themeService.isDark() ? 'light' : 'dark'"
             [showWordmark]="false"
             [showTagline]="false"
             [linkTarget]="isSuperAdmin() ? '/platform/tenants' : '/dashboard'"

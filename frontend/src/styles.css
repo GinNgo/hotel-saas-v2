@@ -11,6 +11,7 @@
 [data-theme="light"],
 body.light-theme {
   color-scheme: light;
+  --brand-surface: #FAF7F0;
 
   /* Layer 1: Typography, Scale, Touch, Motion & Z-Index */
   --font-sans: 'Be Vietnam Pro', 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
@@ -125,6 +126,7 @@ body.light-theme {
 [data-theme="dark"],
 body.dark-theme {
   color-scheme: dark;
+  --brand-surface: #062B25;
 
   /* Layer 2: Semantic Dark Surfaces, Text & Borders */
   --surface-canvas: #0F172A;
