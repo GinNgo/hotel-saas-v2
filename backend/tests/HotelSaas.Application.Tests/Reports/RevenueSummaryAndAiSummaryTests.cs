@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
@@ -453,5 +454,72 @@ public sealed class RevenueSummaryAndAiSummaryTests
             branchHandler.Handle(
                 new GetAiRevenueSummaryQuery(new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 11), PropertyId: branchBId),
                 CancellationToken.None));
+    }
+
+    /// <summary>Only eligible priority codes can reorder scoped actions, without altering financial metrics.</summary>
+    [Theory]
+    [InlineData("monitor_revpar", true)]
+    [InlineData("review_cancellations", false)]
+    [InlineData(null, false)]
+    public async Task PriorityIsExplicitScopedAndAllowListed(string? priority, bool valid)
+    {
+        var tenantId = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var room = new Room { Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = branch, RoomNumber = "101" };
+        var db = new FakeReportsDbContext();
+        db.RoomsSet.Add(room);
+        var start = new DateOnly(2026, 11, 10);
+        db.ReservationsSet.AddRange(new Reservation
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = branch, RoomId = room.Id,
+            CheckInDate = start, CheckOutDate = start.AddDays(1),
+            Status = ReservationStatus.CheckedOut, TotalAmount = 968_000m
+        });
+        var client = new PriorityClient(priority);
+        var handler = new GetAiRevenueSummaryQueryHandler(db,
+            new FakeCurrentUserContext { TenantId = tenantId, PropertyId = branch, IsTenantWide = false }, client);
+        var query = new GetAiRevenueSummaryQuery(start, start);
+        var baseline = await handler.Handle(query, default);
+        await Assert.ThrowsAsync<ForbiddenException>(() => handler.Handle(
+            query with { Prioritize = true, PropertyId = Guid.NewGuid() }, default));
+        var empty = await handler.Handle(new(start.AddDays(3), start.AddDays(3), Prioritize: true), default);
+        Assert.True(empty.IsFallback);
+        Assert.Null(client.Request);
+
+        var result = await handler.Handle(query with { Prioritize = true }, default);
+        var request = Assert.IsType<GeminiStructuredRequest>(client.Request);
+        using var trends = JsonDocument.Parse(request.Prompt);
+        Assert.Equal(6, trends.RootElement.EnumerateObject().Count());
+        Assert.All(trends.RootElement.EnumerateObject(), field => Assert.Contains(field.Value.GetString(), new[] { "up", "flat", "down" }));
+        Assert.DoesNotContain("review_cancellations", request.ResponseSchema.ToString());
+        Assert.Equal(baseline.Metrics, result.Metrics);
+        Assert.Equal(baseline.Comparison, result.Comparison);
+        Assert.Equal(baseline.Summary, result.Summary);
+        Assert.Equal(!valid, result.IsFallback);
+        Assert.Equal(valid ? "gemini-test" : "deterministic", result.ModelUsed);
+        Assert.Equal(valid ? baseline.Recommendations.Reverse().ToArray() : baseline.Recommendations.ToArray(),
+            result.Recommendations.ToArray());
+    }
+
+    private sealed class PriorityClient(string? priority) : IGeminiAiClient
+    {
+        public bool IsAvailable => true;
+        public GeminiStructuredRequest? Request { get; private set; }
+
+        public Task<GeminiCallResult<T>> GenerateStructuredJsonAsync<T>(
+            GeminiStructuredRequest request, CancellationToken cancellationToken = default)
+        {
+            Request = request;
+            return Task.FromResult(new GeminiCallResult<T>
+            {
+                ModelUsed = "gemini-test",
+                Success = priority != null,
+                Value = JsonSerializer.Deserialize<T>(JsonSerializer.Serialize(new { priority }), JsonSerializerOptions.Web)
+            });
+        }
+
+        public Task<GeminiCallResult> GenerateGroundedReplyAsync(
+            GeminiReplyRequest request, CancellationToken cancellationToken = default) =>
+            throw new InvalidOperationException("A financial report must never accept free-form model output.");
     }
 }

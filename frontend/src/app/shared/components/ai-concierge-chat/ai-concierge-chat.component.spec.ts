@@ -200,7 +200,7 @@ describe('AiConciergeChatComponent', () => {
     sendChatMessage.mockReturnValue(of({
       ...reply,
       recommendedRooms: [{
-        ...room, availableRooms: null, estimatedPrice: null, distanceFormatted: '850 m',
+        ...room, nightlyPrice: null, availableRooms: null, estimatedPrice: null, distanceFormatted: '850 m',
         hourlyPackage: { rateDate: '2099-12-24', firstHours: 3, firstHoursPrice: 290000, additionalHourPrice: 50000 },
       }],
       extractedFilters: { rentalType: 1, checkIn: '2099-12-24' },
@@ -209,6 +209,7 @@ describe('AiConciergeChatComponent', () => {
     const card = getElement('article');
     expect(card.textContent).toContain('290.000 ₫ / 3 giờ đầu');
     expect(card.textContent).toContain('50.000 ₫ / giờ tiếp theo');
+    expect(card.textContent).toContain('Bảng giá ngày 24/12/2099');
     expect(card.textContent).toContain('850 m');
     expect(card.textContent).not.toContain('800.000');
     expect(card.querySelector('a[href^="/booking/hold"]')).toBeNull();
@@ -217,6 +218,23 @@ describe('AiConciergeChatComponent', () => {
     expect(TestBed.inject(Router).parseUrl(link.getAttribute('href') ?? '').queryParams).toEqual({
       ...bookingParams, rentalType: 'Hourly', checkOutDate: '2099-12-24', durationHours: '3', guests: '2',
     });
+  });
+
+  it('compares the night rate from the same hourly schedule without inferring a stay total', () => {
+    sendChatMessage.mockReturnValue(of({
+      ...reply,
+      recommendedRooms: [{
+        ...room, nightlyPrice: 950000, availableRooms: null, estimatedPrice: null,
+        hourlyPackage: { rateDate: '2099-12-24', firstHours: 2, firstHoursPrice: 250000, additionalHourPrice: 75000 },
+      }],
+      extractedFilters: { rentalType: 1, checkIn: '2099-12-24' },
+    }));
+    submitMessage('Báo giá theo đêm và theo giờ');
+    const card = getElement('article');
+    expect(card.textContent).toContain('250.000 ₫ / 2 giờ đầu');
+    expect(card.textContent).toContain('950.000 ₫ / đêm tham khảo');
+    expect(card.textContent).not.toContain('Tổng ước tính');
+    expect(card.querySelector('a[href^="/booking/hold"]')).toBeNull();
   });
 
   it.each([{ availableRooms: 0 }, { availableRooms: 1, estimatedPrice: null }])('requires both availability and a quote before presenting a hold', partial => {

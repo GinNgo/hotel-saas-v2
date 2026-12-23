@@ -331,6 +331,10 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                           @if (stay.rentalType === 'Hourly' && room.hourlyPackage; as rate) {
                             <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ rate.firstHoursPrice | vndCurrency }} / {{ i18n.pick(rate.firstHours + ' giờ đầu', 'first ' + rate.firstHours + (rate.firstHours === 1 ? ' hour' : ' hours')) }}</p>
                             <p class="text-[var(--text-secondary)] tabular-nums">{{ rate.additionalHourPrice | vndCurrency }} / {{ i18n.pick('giờ tiếp theo', 'additional hour') }}</p>
+                            @if (room.nightlyPrice != null && room.nightlyPrice > 0) {
+                              <p class="mt-1 font-semibold tabular-nums">{{ room.nightlyPrice | vndCurrency }} {{ i18n.pick('/ đêm tham khảo', '/ night (indicative)') }}</p>
+                            }
+                            <p class="mt-1 text-[var(--text-secondary)]">{{ i18n.pick('Bảng giá ngày', 'Rates for') }} {{ rate.rateDate | date:'dd/MM/yyyy' }}</p>
                           } @else if (stay.rentalType !== 'Hourly' && nightlyPrice > 0) {
                             <p class="mt-1 font-semibold text-[var(--brand-primary)] tabular-nums">{{ nightlyPrice | vndCurrency }} {{ canHold ? i18n.pick('/ đêm đầu', '/ first night') : i18n.pick('/ đêm tham khảo', '/ night (indicative)') }}</p>
                           } @else {

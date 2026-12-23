@@ -166,7 +166,7 @@ public sealed class ProcessAiConciergeQueryHandler : IRequestHandler<ProcessAiCo
         var guests = criteria.MinGuests.HasValue ? $" cho {criteria.MinGuests.Value} khách" : string.Empty;
         if (criteria.RentalType == Domain.Enums.RentalType.Hourly)
         {
-            return $"Em tìm thấy {roomCount} hạng phòng theo giờ{guests}. Giá trên thẻ là giá gói giờ đầu. Chọn giờ nhận và thời lượng để kiểm tra phòng trống và tổng tiền.";
+            return $"Em tìm thấy {roomCount} hạng phòng theo giờ{guests}. Mỗi thẻ ghi giá gói giờ đầu và phụ phí từng giờ. Chọn giờ nhận và thời lượng để kiểm tra phòng trống và tổng tiền.";
         }
 
         var schedule = checkedAvailability

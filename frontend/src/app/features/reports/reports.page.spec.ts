@@ -46,6 +46,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
   };
 
   let mockAuthService: {
+    hasPermission: ReturnType<typeof vi.fn>;
     isTenantWide: boolean;
     activePropertyId: ReturnType<typeof signal<string | null>>;
     activePropertyName: ReturnType<typeof signal<string | null>>;
@@ -254,6 +255,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     };
 
     mockAuthService = {
+      hasPermission: vi.fn().mockReturnValue(true),
       isTenantWide: true,
       activePropertyId: signal<string | null>(null),
       activePropertyName: signal<string | null>(null)
@@ -490,6 +492,71 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
 
     expect(component.aiSummaryError()).toBeNull();
     expect(component.aiSummary()).toEqual(sampleAiSummary);
+  });
+
+  it('shows six KPIs and keeps the report usable when optional prioritization fails', () => {
+    mockReportService.getAiRevenueSummary.mockReturnValue(of({
+      ...sampleAiSummary, recommendations: ['Kiểm tra giá', 'So sánh công suất'],
+    }));
+    fixture.detectChanges();
+    const card: HTMLDetailsElement = fixture.nativeElement.querySelector('details.analysis');
+    card.open = true;
+    const rows = fixture.nativeElement.querySelectorAll('.comparison tbody tr');
+    expect(rows).toHaveLength(6);
+    expect(rows[5].lastElementChild.className).toContain('emerald');
+    expect(mockReportService.getAiRevenueSummary.mock.lastCall?.at(-1)).toBe(false);
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(throwError(() => new Error('429')));
+    card.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(mockReportService.getAiRevenueSummary.mock.lastCall?.at(-1)).toBe(true);
+    expect(card.textContent).toContain('Không thể chọn ưu tiên');
+    expect(card.textContent).toContain(sampleAiSummary.summary);
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(of({ ...sampleAiSummary, modelUsed: 'gemini-test', isFallback: false }));
+    card.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(card.textContent).toContain('Ưu tiên bởi gemini-test');
+    expect(card.querySelector('button')).toBeNull();
+  });
+
+  it('keeps all six metrics but prevents a model request for a reports-only reader', () => {
+    mockAuthService.hasPermission.mockReturnValue(false);
+    mockReportService.getAiRevenueSummary.mockReturnValue(of({
+      ...sampleAiSummary, recommendations: ['Kiểm tra giá', 'So sánh công suất'],
+    }));
+    fixture.detectChanges();
+    expect(mockAuthService.hasPermission).toHaveBeenCalledWith('AI_FEATURES', 1);
+    expect(fixture.nativeElement.querySelectorAll('.comparison tbody tr')).toHaveLength(6);
+    expect(fixture.nativeElement.querySelector('.analysis button')).toBeNull();
+    component.loadAiSummary(true);
+    expect(mockReportService.getAiRevenueSummary).toHaveBeenCalledTimes(1);
+    expect(component.prioritizing()).toBe(false);
+  });
+
+  it('keeps the original order when the server cannot get a valid selection', () => {
+    const fallback = { ...sampleAiSummary, recommendations: ['Kiểm tra giá', 'So sánh công suất'] };
+    mockReportService.getAiRevenueSummary.mockReturnValue(of(fallback));
+    fixture.detectChanges();
+    component.loadAiSummary(true);
+    fixture.detectChanges();
+    expect(component.aiSummary()?.recommendations).toEqual(fallback.recommendations);
+    expect(fixture.nativeElement.querySelector('.analysis [role="status"]').textContent)
+      .toContain('AI chưa chọn được ưu tiên');
+    expect(fixture.nativeElement.querySelector('.analysis button').disabled).toBe(false);
+  });
+
+  it('discards a delayed model selection after switching periods', () => {
+    fixture.detectChanges();
+    const stale = new Subject<AiRevenueSummaryDto>();
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(stale);
+    component.loadAiSummary(true);
+    expect(component.prioritizing()).toBe(true);
+    component.loadAiSummary(true);
+    expect(mockReportService.getAiRevenueSummary).toHaveBeenCalledTimes(2);
+    component.selectQuickPeriod(7);
+    stale.next({ ...sampleAiSummary, summary: 'stale' });
+    expect(stale.observed).toBe(false);
+    expect(component.prioritizing()).toBe(false);
+    expect(component.aiSummary()?.summary).toBe(sampleAiSummary.summary);
   });
 
   it('12. should switch to "invoices" tab, render InvoiceLedgerComponent, and skip KPI queries', async () => {
