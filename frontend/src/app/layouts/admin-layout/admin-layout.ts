@@ -469,7 +469,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 routerLinkActive="bg-indigo-50 text-indigo-800 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold border-l-4 border-indigo-600 shadow-2xs"
                 (click)="onNavItemClick()"
                 data-testid="sidebar-platform-monitoring-link"
-                [attr.aria-label]="'nav.platformMonitoring' | t"
+                [attr.aria-label]="('nav.platformMonitoring' | t) + ' 4-Tier'"
                 class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
               >
                 <i class="pi pi-sitemap text-base text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
