@@ -27,6 +27,7 @@ using HotelSaas.Application.Reviews.Queries.GetPropertyReviews;
 using HotelSaas.Domain.Enums;
 using HotelSaas.WebApi.Authorization;
 using HotelSaas.WebApi.Models;
+using HotelSaas.Application.Reviews.Queries.GetReviewPhoto;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -555,9 +556,13 @@ public sealed class PublicController : ControllerBase
         string slug,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
+        [FromQuery] Guid? roomTypeId = null,
+        [FromQuery] int? rating = null,
+        [FromQuery] bool withPhotos = false,
         CancellationToken cancellationToken = default)
     {
-        var result = await _mediator.Send(new GetPropertyReviewsQuery(slug, page, pageSize), cancellationToken);
+        var result = await _mediator.Send(
+            new GetPropertyReviewsQuery(slug, page, pageSize, roomTypeId, rating, withPhotos), cancellationToken);
         return Ok(result);
     }
 
@@ -591,6 +596,45 @@ public sealed class PublicController : ControllerBase
         var result = await _mediator.Send(command, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, result);
     }
+
+    [HttpPost("bookings/{lookupToken}/review/with-photos")]
+    [AllowAnonymous]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ReviewPhotoUpload.MaxCount * ReviewPhotoUpload.MaxBytes + 128 * 1024)]
+    [RequestFormLimits(ValueCountLimit = 16, ValueLengthLimit = 8192)]
+    [ProducesResponseType(typeof(GuestReviewDto), StatusCodes.Status201Created)]
+    public async Task<IActionResult> SubmitReviewWithPhotos(string lookupToken,
+        [FromForm] SubmitReviewForm form, CancellationToken cancellationToken)
+    {
+        var files = form.Photos.Select(f => new ReviewPhotoUpload(f.Length, f.OpenReadStream)).ToArray();
+        var result = await _mediator.Send(new SubmitGuestReviewCommand(
+            lookupToken, form.Rating, form.CleanlinessRating, form.LocationRating,
+            form.ServiceRating, form.ValueRating, form.Comment, files), cancellationToken);
+        return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    [HttpGet("reviews/photos/{id:guid}")]
+    [AllowAnonymous]
+    [Produces("image/jpeg")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetReviewPhoto(Guid id, [FromQuery] bool thumbnail = false,
+        CancellationToken cancellationToken = default)
+    {
+        var photo = await _mediator.Send(new GetReviewPhotoQuery(id, thumbnail, Staff: false), cancellationToken);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(photo, "image/jpeg");
+    }
+}
+
+public sealed class SubmitReviewForm
+{
+    public int Rating { get; init; }
+    public int? CleanlinessRating { get; init; }
+    public int? LocationRating { get; init; }
+    public int? ServiceRating { get; init; }
+    public int? ValueRating { get; init; }
+    public string? Comment { get; init; }
+    public IFormFile[] Photos { get; init; } = [];
 }
 
 public sealed record SubmitReviewApiRequest(

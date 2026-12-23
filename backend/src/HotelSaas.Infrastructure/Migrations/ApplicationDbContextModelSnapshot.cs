@@ -497,11 +497,66 @@ namespace HotelSaas.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ReservationId");
+                    b.HasIndex("ReservationId")
+                        .IsUnique()
+                        .HasDatabaseName("UX_GuestReviews_ReservationId");
 
                     b.HasIndex("UserId");
 
                     b.ToTable("GuestReviews");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReviewPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GuestReviewId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GuestReviewId", "Position")
+                        .IsUnique();
+
+                    b.ToTable("GuestReviewPhotos", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_GuestReviewPhotos_Position", "\"Position\" BETWEEN 0 AND 4");
+                        });
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReviewPhotoContent", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Thumbnail")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GuestReviewPhotoContent");
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.HousekeepingTask", b =>
@@ -2650,6 +2705,24 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("User");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReviewPhoto", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.GuestReview", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("GuestReviewId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReviewPhotoContent", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.GuestReviewPhoto", null)
+                        .WithOne("Content")
+                        .HasForeignKey("HotelSaas.Domain.Entities.GuestReviewPhotoContent", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.HousekeepingTask", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.User", "AssignedTo")
@@ -3346,6 +3419,17 @@ namespace HotelSaas.Infrastructure.Migrations
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>
                 {
                     b.Navigation("Transactions");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReview", b =>
+                {
+                    b.Navigation("Photos");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestReviewPhoto", b =>
+                {
+                    b.Navigation("Content")
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.Invoice", b =>

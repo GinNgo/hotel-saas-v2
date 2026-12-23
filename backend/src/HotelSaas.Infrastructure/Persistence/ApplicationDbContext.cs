@@ -245,6 +245,11 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
         {
             if (TryGetPostgresUniqueViolation(ex, out var constraintName))
             {
+                if (string.Equals(constraintName, "UX_GuestReviews_ReservationId", StringComparison.Ordinal))
+                {
+                    throw new ConflictException("ERR_ALREADY_REVIEWED", "Đơn đặt phòng này đã được đánh giá.");
+                }
+
                 if (string.Equals(constraintName, "UX_Room_PropertyId_RoomNumber", StringComparison.OrdinalIgnoreCase))
                 {
                     throw new ConflictException("ERR_CONFLICT", "Số phòng đã tồn tại trong chi nhánh này.");

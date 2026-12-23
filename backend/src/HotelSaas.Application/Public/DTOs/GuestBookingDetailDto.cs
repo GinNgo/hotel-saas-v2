@@ -60,6 +60,7 @@ public sealed class GuestBookingDetailDto
 /// </summary>
 public sealed class GuestBookingReviewSummaryDto
 {
+    public Guid[] PhotoIds { get; set; } = [];
     public Guid Id { get; set; }
     public int Rating { get; set; }
     public int? CleanlinessRating { get; set; }

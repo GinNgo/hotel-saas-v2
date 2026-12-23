@@ -45,6 +45,7 @@ public sealed class ToggleReviewVisibilityCommandHandler
 
         var review = await _context.GuestReviews
             .IgnoreQueryFilters()
+            .Include(r => r.Photos)
             .Include(r => r.Reservation)
                 .ThenInclude(res => res!.Property)
             .Include(r => r.Reservation)

@@ -18,6 +18,8 @@ import {
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { BreadcrumbComponent } from '../../shared';
+import { ReviewPhotosComponent } from '../../shared/components/review-photos/review-photos.component';
+import { ReviewPhotoPickerComponent } from './review-photo-picker.component';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { environment } from '../../../environments/environment';
 import { formatBreakdownDescription } from './public-booking-display.util';
@@ -36,7 +38,7 @@ export interface StatusErrorState {
 @Component({
   selector: 'app-booking-status',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent],
+  imports: [CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent, ReviewPhotoPickerComponent, ReviewPhotosComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] py-6 sm:py-8 font-sans text-[var(--text-primary)]">
@@ -1189,6 +1191,10 @@ export interface StatusErrorState {
                       </div>
                     }
 
+                    @if (existing?.photoIds; as photoIds) {
+                      <app-review-photos [photoIds]="photoIds" />
+                    }
+
                     @if (existing?.ownerReply) {
                       <div class="p-4 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1224,6 +1230,7 @@ export interface StatusErrorState {
                       </span>
                     </div>
 
+                    <fieldset class="min-w-0 space-y-5" [disabled]="reviewSubmitting()" aria-label="Nội dung đánh giá">
                     <!-- 1. Overall Rating -->
                     <div class="space-y-2">
                       <label class="block text-xs font-bold text-[var(--text-secondary)]">
@@ -1375,6 +1382,9 @@ export interface StatusErrorState {
                       ></textarea>
                     </div>
 
+                    <app-review-photo-picker #picker [busy]="reviewSubmitting()" />
+                    </fieldset>
+
                     <!-- Error Alert -->
                     @if (reviewError()) {
                       <div role="alert" class="p-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2">
@@ -1388,7 +1398,7 @@ export interface StatusErrorState {
                       <button
                         type="button"
                         (click)="submitGuestReview()"
-                        [disabled]="reviewSubmitting()"
+                        [disabled]="reviewSubmitting() || !!picker.error()"
                         class="min-h-[44px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer flex items-center gap-2"
                       >
                         @if (reviewSubmitting()) {
@@ -2634,6 +2644,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   readonly reviewService = signal<number>(5);
   readonly reviewValue = signal<number>(5);
   private readonly editedSubRatings = new Set<'cleanliness' | 'location' | 'service' | 'value'>();
+  readonly reviewPhotoPicker = viewChild(ReviewPhotoPickerComponent);
   readonly reviewComment = signal<string>('');
   readonly reviewSubmitting = signal<boolean>(false);
   readonly reviewSubmitted = signal<boolean>(false);
@@ -2886,6 +2897,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (!tokenOrCode || this.isDestroyed || typeof this.publicBookingService.getBookingByToken !== 'function') {
       return;
     }
+    this.resetReviewState();
     const gen = ++this.fetchGeneration;
     this.publicBookingService.getBookingByToken(tokenOrCode).pipe(
       take(1),
@@ -2956,17 +2968,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.vnpayReturnResult.set(null);
     this.vnpayVerifyError.set('');
     // Reset review state
-    this.editedSubRatings.clear();
-    this.reviewRating.set(5);
-    this.reviewCleanliness.set(5);
-    this.reviewLocation.set(5);
-    this.reviewService.set(5);
-    this.reviewValue.set(5);
-    this.reviewComment.set('');
-    this.reviewSubmitting.set(false);
-    this.reviewSubmitted.set(false);
-    this.reviewError.set('');
-    this.submittedReview.set(null);
+    this.resetReviewState();
 
     // Reset cancel & reschedule modal state
     this.isCancelModalOpen.set(false);
@@ -3058,17 +3060,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.lastFetchedToken = token;
 
     // Reset review state for new booking lookup
-    this.editedSubRatings.clear();
-    this.reviewRating.set(5);
-    this.reviewCleanliness.set(5);
-    this.reviewLocation.set(5);
-    this.reviewService.set(5);
-    this.reviewValue.set(5);
-    this.reviewComment.set('');
-    this.reviewSubmitting.set(false);
-    this.reviewSubmitted.set(false);
-    this.reviewError.set('');
-    this.submittedReview.set(null);
+    this.resetReviewState();
 
     const currentGen = ++this.fetchGeneration;
 
@@ -3831,9 +3823,26 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     }
   }
 
+  private resetReviewState(): void {
+    this.editedSubRatings.clear();
+    this.reviewRating.set(5);
+    this.reviewCleanliness.set(5);
+    this.reviewLocation.set(5);
+    this.reviewService.set(5);
+    this.reviewValue.set(5);
+    this.reviewPhotoPicker()?.reset();
+    this.reviewComment.set('');
+    this.reviewSubmitting.set(false);
+    this.reviewSubmitted.set(false);
+    this.reviewError.set('');
+    this.submittedReview.set(null);
+  }
+
   submitGuestReview(): void {
     const b = this.booking();
-    if (!b || this.reviewSubmitting() || this.isAlreadyReviewed()) return;
+    const picker = this.reviewPhotoPicker();
+    if (!b || this.reviewSubmitting() || this.isAlreadyReviewed() || picker?.error()) return;
+    const generation = this.fetchGeneration;
     const rating = this.reviewRating();
     if (rating < 1 || rating > 5) {
       this.reviewError.set('Vui lòng chọn số sao từ 1 đến 5.');
@@ -3851,8 +3860,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       serviceRating: this.reviewService(),
       valueRating: this.reviewValue(),
       comment: this.reviewComment().trim() || undefined
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    }, picker?.photos().map(photo => photo.file)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (createdReview) => {
+        if (generation !== this.fetchGeneration || b.reservationId !== this.booking()?.reservationId) return;
+        picker?.reset();
         this.reviewSubmitting.set(false);
         this.reviewSubmitted.set(true);
         const createdObj = createdReview as unknown as {
@@ -3861,6 +3872,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         } | null;
         const summary: GuestBookingReviewSummaryDto = {
           id: createdReview?.id ?? '',
+          photoIds: createdReview?.photoIds,
           rating: createdReview?.rating ?? this.reviewRating(),
           cleanlinessRating: createdReview?.cleanlinessRating ?? this.reviewCleanliness(),
           locationRating: createdReview?.locationRating ?? this.reviewLocation(),
@@ -3876,9 +3888,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.alertService.success('Đánh giá của bạn đã được ghi nhận thành công! Cảm ơn bạn đã phản hồi.', 'Gửi đánh giá thành công');
       },
       error: (err) => {
+        if (generation !== this.fetchGeneration || b.reservationId !== this.booking()?.reservationId) return;
         this.reviewSubmitting.set(false);
         const errorCode = err?.error?.errorCode || err?.error?.code;
-        const msg = err?.error?.message || err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại sau.';
+        const msg = err?.status === 413
+          ? 'Dung lượng ảnh quá lớn. Hãy giảm kích thước hoặc chọn ít ảnh hơn rồi thử lại.'
+          : err?.error?.message || err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại sau.';
         this.reviewError.set(msg);
         if (errorCode === 'ERR_ALREADY_REVIEWED' || /đã được gửi đánh giá/i.test(String(msg))) {
           this.reviewSubmitted.set(true);

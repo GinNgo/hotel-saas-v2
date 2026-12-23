@@ -484,6 +484,7 @@ export interface GuestBookingDetailDto {
 }
 
 export interface GuestBookingReviewSummaryDto {
+  photoIds?: string[];
   id: string;
   rating: number;
   cleanlinessRating?: number | null;
@@ -586,6 +587,8 @@ export interface PropertyPolicyDto {
 }
 
 export interface GuestReviewDto {
+  photoIds?: string[];
+  roomTypeId?: string | null;
   id: string;
   propertyId: string;
   guestName: string;
@@ -603,7 +606,18 @@ export interface GuestReviewDto {
   repliedAt?: string;
 }
 
+export interface PropertyReviewFilters {
+  roomTypeId?: string;
+  rating?: number;
+  withPhotos?: boolean;
+  page?: number;
+  pageSize?: number;
+}
+
 export interface PropertyReviewsSummaryDto {
+  roomTypes?: { id: string; name: string }[];
+  matchedReviews?: number;
+  galleryPhotoIds?: string[];
   propertyId: string;
   propertyName: string;
   propertySlug: string;

@@ -10,6 +10,7 @@ public sealed class PmsGuestReviewItemDto
 {
     public Guid Id { get; set; }
     public Guid ReservationId { get; set; }
+    public Guid[] PhotoIds { get; set; } = [];
     public string ConfirmationCode { get; set; } = string.Empty;
     public Guid PropertyId { get; set; }
     public string PropertyName { get; set; } = string.Empty;

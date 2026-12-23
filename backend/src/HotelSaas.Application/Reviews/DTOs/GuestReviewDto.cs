@@ -1,5 +1,4 @@
 using System;
-using HotelSaas.Domain.Enums;
 
 namespace HotelSaas.Application.Reviews.DTOs;
 
@@ -22,5 +21,7 @@ public sealed class GuestReviewDto
     public DateTime? RepliedAt { get; set; }
     public DateTime CreatedAt { get; set; }
     public string RentalType { get; set; } = "Daily";
+    public Guid? RoomTypeId { get; set; }
+    public Guid[] PhotoIds { get; set; } = [];
     public string? RoomTypeName { get; set; }
 }

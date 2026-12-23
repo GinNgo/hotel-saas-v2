@@ -7,6 +7,7 @@ using HotelSaas.Application.Reviews.Commands.ToggleReviewVisibility;
 using HotelSaas.Application.Reviews.DTOs;
 using HotelSaas.Application.Reviews.Queries.GetPmsPropertyReviews;
 using HotelSaas.WebApi.Authorization;
+using HotelSaas.Application.Reviews.Queries.GetReviewPhoto;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
@@ -60,6 +61,18 @@ public sealed class ReviewsController : ControllerBase
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse.Ok(result));
+    }
+
+    [HttpGet("photos/{id:guid}")]
+    [RequirePermission("REVIEWS", PermissionAction.Read)]
+    [Produces("image/jpeg")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetReviewPhoto(Guid id, [FromQuery] bool thumbnail = false,
+        CancellationToken cancellationToken = default)
+    {
+        var photo = await _mediator.Send(new GetReviewPhotoQuery(id, thumbnail, Staff: true), cancellationToken);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(photo, "image/jpeg");
     }
 
     /// <summary>

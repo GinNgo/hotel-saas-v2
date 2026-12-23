@@ -126,6 +126,7 @@ public sealed class GetPmsPropertyReviewsQueryHandler
         var query = _context.GuestReviews
             .IgnoreQueryFilters()
             .AsNoTracking()
+            .Include(r => r.Photos)
             .Include(r => r.Reservation)
                 .ThenInclude(res => res!.Property)
             .Include(r => r.Reservation)

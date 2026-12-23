@@ -2177,6 +2177,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
         hasReviewed: true,
         existingReview: {
           id: 'rev-existing-1',
+          photoIds: ['existing-photo'],
           rating: 4,
           cleanlinessRating: 5,
           locationRating: 4,
@@ -2198,6 +2199,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isAlreadyReviewed()).toBe(true);
       expect(compiled.textContent).toContain('Cảm ơn bạn đã gửi đánh giá!');
       expect(compiled.textContent).toContain('4/5 sao');
+      expect(compiled.querySelector('app-review-photos')).not.toBeNull();
       expect(compiled.textContent).toContain('Phòng sạch, nhân viên thân thiện.');
       expect(compiled.textContent).toContain('Phản hồi từ cơ sở lưu trú');
       expect(compiled.textContent).toContain('Cảm ơn quý khách đã ghé thăm LuxeStay!');
@@ -2225,6 +2227,103 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.querySelector('#review-section')).not.toBeNull();
       expect(compiled.textContent).toContain('Đánh giá kỳ nghỉ của bạn');
       expect(compiled.textContent).toContain('Gửi đánh giá xác thực');
+    });
+
+    describe('Guest review photos', () => {
+      const createUrl = vi.fn();
+      const revokeUrl = vi.fn();
+      let input: HTMLInputElement;
+      let root: HTMLElement;
+
+      function select(...files: File[]): void {
+        Object.defineProperty(input, 'files', { value: files, configurable: true });
+        input.dispatchEvent(new window.Event('change', { bubbles: true }));
+        fixture.detectChanges();
+      }
+
+      function jpeg(name: string): File {
+        return new File(['jpeg'], name, { type: 'image/jpeg' });
+      }
+
+      beforeEach(() => {
+        createUrl.mockReset().mockImplementation((file: File) => 'blob:' + file.name);
+        revokeUrl.mockReset();
+        vi.stubGlobal('URL', class extends URL {
+          static override createObjectURL = createUrl;
+          static override revokeObjectURL = revokeUrl;
+        });
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut' }));
+        mockBookingService.submitReview = vi.fn();
+        fixture.detectChanges();
+        root = fixture.nativeElement;
+        input = root.querySelector<HTMLInputElement>('app-review-photo-picker input')!;
+      });
+
+      afterEach(() => {
+        fixture.destroy();
+        vi.unstubAllGlobals();
+      });
+
+      it('previews, removes, sends selected images, and renders the published IDs', () => {
+        const photo = new File(['webp'], 'balcony.webp', { type: 'image/webp' });
+        select(jpeg('room.jpg'), photo);
+        expect(root.querySelectorAll('app-review-photo-picker img')).toHaveLength(2);
+        root.querySelector<HTMLButtonElement>('[aria-label="Xóa ảnh 1"]')!.click();
+        fixture.detectChanges();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:room.jpg');
+        const request = new Subject<{ id: string; photoIds: string[] }>();
+        mockBookingService.submitReview.mockReturnValue(request);
+        component.submitGuestReview();
+        fixture.detectChanges();
+        expect(input.disabled).toBe(true);
+        expect(mockBookingService.submitReview).toHaveBeenCalledWith(
+          expect.objectContaining({ lookupToken: sampleBookingB.lookupToken }), [photo]
+        );
+        request.next({ id: 'rev-new', photoIds: ['photo-one'] });
+        fixture.detectChanges();
+        expect(component.booking()?.existingReview?.photoIds).toEqual(['photo-one']);
+        expect(root.querySelector('app-review-photos')).not.toBeNull();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:balcony.webp');
+        expect(revokeUrl).toHaveBeenCalledTimes(2);
+      });
+
+      it('rejects invalid batches and keeps previously accepted photos for retry', () => {
+        select(jpeg('one.jpg'));
+        select(new File(['bad'], 'file.svg', { type: 'image/svg+xml' }));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('JPEG');
+        select(new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('4 MB');
+        select(...Array.from({ length: 5 }, (_, i) => jpeg(i + '.jpg')));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('4 ảnh');
+        expect(createUrl).toHaveBeenCalledTimes(1);
+        component.submitGuestReview();
+        expect(mockBookingService.submitReview).not.toHaveBeenCalled();
+        select(jpeg('two.jpg'));
+        mockBookingService.submitReview.mockReturnValue(throwError(() => ({ status: 413 })));
+        component.submitGuestReview();
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Dung lượng ảnh quá lớn');
+        expect(root.querySelectorAll('app-review-photo-picker img')).toHaveLength(2);
+        expect(input.disabled).toBe(false);
+        fixture.destroy();
+        expect(revokeUrl).toHaveBeenCalledTimes(2);
+      });
+
+      it('clears the preview on a new lookup and ignores a delayed response for the old reservation', () => {
+        select(jpeg('previous.jpg'));
+        const request = new Subject<{ id: string; photoIds: string[] }>();
+        mockBookingService.submitReview.mockReturnValue(request);
+        component.submitGuestReview();
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, status: 'CheckedIn' }));
+        component.fetchBooking(sampleBookingA.lookupToken);
+        request.next({ id: 'stale', photoIds: ['previous-photo'] });
+        fixture.detectChanges();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:previous.jpg');
+        expect(component.booking()?.reservationId).toBe(sampleBookingA.reservationId);
+        expect(component.isAlreadyReviewed()).toBe(false);
+        expect(root.querySelector('app-review-photo-picker img')).toBeNull();
+        expect(mockAlertService.success).not.toHaveBeenCalled();
+      });
     });
 
     it('should sync booking state when submitGuestReview fails with ERR_ALREADY_REVIEWED', () => {
