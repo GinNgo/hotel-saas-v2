@@ -23,7 +23,8 @@ public sealed record SubmitGuestReviewCommand(
     int? LocationRating = null,
     int? ServiceRating = null,
     int? ValueRating = null,
-    string? Comment = null
+    string? Comment = null,
+    IReadOnlyList<ReviewPhotoUpload>? Photos = null
 ) : IRequest<GuestReviewDto>;
 
 public sealed class SubmitGuestReviewCommandHandler : IRequestHandler<SubmitGuestReviewCommand, GuestReviewDto>
@@ -32,17 +33,20 @@ public sealed class SubmitGuestReviewCommandHandler : IRequestHandler<SubmitGues
     private readonly ICurrentTenantService _tenantService;
     private readonly ICurrentPropertyService _propertyService;
     private readonly ICurrentUserContext? _userContext;
+    private readonly IReviewPhotoProcessor? _photos;
 
     public SubmitGuestReviewCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService tenantService,
         ICurrentPropertyService propertyService,
-        ICurrentUserContext? userContext = null)
+        ICurrentUserContext? userContext = null,
+        IReviewPhotoProcessor? photos = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
         _userContext = userContext;
+        _photos = photos;
     }
 
     public async Task<GuestReviewDto> Handle(SubmitGuestReviewCommand request, CancellationToken cancellationToken)
@@ -76,6 +80,7 @@ public sealed class SubmitGuestReviewCommandHandler : IRequestHandler<SubmitGues
         var snapshot = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
         bool isTokenMatch = snapshot != null &&
                             !snapshot.IsTokenRevoked &&
+                            snapshot.TokenExpiresAtUtc > DateTime.UtcNow &&
                             !string.IsNullOrWhiteSpace(snapshot.LookupToken) &&
                             string.Equals(snapshot.LookupToken, token, StringComparison.OrdinalIgnoreCase);
 
@@ -152,6 +157,38 @@ public sealed class SubmitGuestReviewCommandHandler : IRequestHandler<SubmitGues
             UpdatedAtUtc = DateTime.UtcNow
         };
 
+        if (request.Photos is { } uploads)
+        {
+            if (uploads.Count is < 1 or > ReviewPhotoUpload.MaxCount ||
+                uploads.Any(file => file.Length is < 1 or > ReviewPhotoUpload.MaxBytes))
+            {
+                throw new BadRequestException("ERR_REVIEW_PHOTO_LIMIT",
+                    "Vui lòng chọn từ 1 đến 5 ảnh, mỗi ảnh tối đa 4 MB.");
+            }
+
+            var processor = _photos ?? throw new InvalidOperationException("Missing review photo processor.");
+            // Check eligibility before opening any files. Save the full review in one transaction.
+            foreach (var upload in uploads)
+            {
+                var bytes = await processor.ProcessAsync(upload, cancellationToken);
+                var photoId = Guid.NewGuid();
+                review.Photos.Add(new GuestReviewPhoto
+                {
+                    Id = photoId,
+                    GuestReviewId = review.Id,
+                    TenantId = review.TenantId,
+                    Position = review.Photos.Count,
+                    Content = new GuestReviewPhotoContent
+                    {
+                        Id = photoId,
+                        TenantId = review.TenantId,
+                        Image = bytes.Image,
+                        Thumbnail = bytes.Thumbnail
+                    }
+                });
+            }
+        }
+
         _context.GuestReviews.Add(review);
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -164,6 +201,8 @@ public sealed class SubmitGuestReviewCommandHandler : IRequestHandler<SubmitGues
         return new GuestReviewDto
         {
             Id = review.Id,
+            PhotoIds = review.Photos.Select(p => p.Id).ToArray(),
+            RoomTypeId = reservation.Room?.RoomTypeId,
             PropertyId = reservation.PropertyId,
             PropertyName = reservation.Property?.Name ?? "Cơ sở lưu trú",
             GuestName = maskedName,

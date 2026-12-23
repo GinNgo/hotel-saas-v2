@@ -35,7 +35,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
             <div class="flex items-center flex-wrap gap-2">
               <span class="inline-flex items-center gap-1.5 text-xs font-extrabold text-indigo-950 dark:text-indigo-200">
                 <i class="pi pi-shield text-indigo-600 dark:text-indigo-400 text-xs" aria-hidden="true"></i>
-                <span>Ma trận Phân quyền Chức năng (CRUD):</span>
+                <span>Bảng phân quyền theo chức năng</span>
               </span>
               <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-600 text-white">
                 Tự động kế thừa quyền Xem
@@ -58,7 +58,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
             <div>
               <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quyền đang bật</div>
               <div class="text-sm font-extrabold text-indigo-700 dark:text-indigo-400 mt-0.5 tabular-nums">
-                {{ totalCheckedActions() }} quyền CRUD
+                {{ totalCheckedActions() }} quyền
               </div>
             </div>
           </div>
@@ -137,7 +137,7 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
         }
       </div>
 
-      <!-- 3. Bảng Ma trận Cấp quyền CRUD (Permissions Matrix Grid) -->
+      <!-- 3. Bảng Ma trận Cấp quyền (Permissions Matrix Grid) -->
       <div class="border border-slate-200/90 dark:border-slate-700 rounded-2xl overflow-hidden bg-white dark:bg-slate-900 shadow-2xs">
         <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
           <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300 border-collapse" data-testid="permissions-matrix-table">

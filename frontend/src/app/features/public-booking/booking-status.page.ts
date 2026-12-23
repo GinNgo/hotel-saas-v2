@@ -1,3 +1,4 @@
+import { I18nService } from '../../core/i18n/i18n.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -18,6 +19,8 @@ import {
 } from '../../core/models/public-booking.model';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { BreadcrumbComponent } from '../../shared';
+import { ReviewPhotosComponent } from '../../shared/components/review-photos/review-photos.component';
+import { ReviewPhotoPickerComponent } from './review-photo-picker.component';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
 import { environment } from '../../../environments/environment';
 import { formatBreakdownDescription } from './public-booking-display.util';
@@ -36,7 +39,7 @@ export interface StatusErrorState {
 @Component({
   selector: 'app-booking-status',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent],
+  imports: [CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent, ReviewPhotoPickerComponent, ReviewPhotosComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] py-6 sm:py-8 font-sans text-[var(--text-primary)]">
@@ -53,17 +56,17 @@ export interface StatusErrorState {
             <div class="space-y-1.5">
               <h1 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2.5">
                 <i class="pi pi-ticket text-[var(--brand-primary)] text-lg" aria-hidden="true"></i>
-                <span>Theo dõi trạng thái đơn đặt phòng</span>
+                <span>{{ i18n.pick('Theo dõi trạng thái đơn đặt phòng', 'Track your booking') }}</span>
               </h1>
               <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed text-pretty">
-                Nhập mã đặt phòng hoặc mã tra cứu bảo mật nhận được khi giữ chỗ để kiểm tra trạng thái thời gian thực.
+                {{ i18n.pick('Nhập mã đặt phòng hoặc mã tra cứu bảo mật nhận được khi giữ chỗ để kiểm tra trạng thái thời gian thực.', 'Enter your booking reference or secure lookup code to view your booking status in real time.') }}
               </p>
             </div>
 
             <form (ngSubmit)="onSearch()" novalidate class="space-y-3 pt-1">
               <div>
                 <label for="status-token-input" class="block text-xs font-bold text-[var(--text-secondary)] mb-1.5">
-                  Mã đặt phòng hoặc mã tra cứu bảo mật <span class="text-[var(--status-danger-fg)]">*</span>
+                  {{ i18n.pick('Mã đặt phòng hoặc mã tra cứu bảo mật', 'Booking reference or secure lookup code') }} <span class="text-[var(--status-danger-fg)]">*</span>
                 </label>
                 <div class="flex flex-col sm:flex-row gap-3">
                   <input
@@ -73,7 +76,7 @@ export interface StatusErrorState {
                     [(ngModel)]="searchToken"
                     name="searchToken"
                     (input)="clearTokenError()"
-                    placeholder="Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ"
+                    placeholder="{{ i18n.pick('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ', 'Enter LS-2026... or your secure lookup code') }}"
                     [attr.aria-invalid]="tokenError() ? 'true' : null"
                     [attr.aria-describedby]="tokenError() ? 'status-token-error lookup-token-hint' : 'lookup-token-hint'"
                     class="min-h-11 flex-1 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] font-mono text-xs sm:text-sm text-[var(--text-primary)] placeholder:font-sans placeholder:text-[var(--text-muted)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:outline-[var(--focus-ring)] transition-all"
@@ -87,18 +90,18 @@ export interface StatusErrorState {
                     class="min-h-11 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:border disabled:border-[var(--border-strong)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-100 disabled:shadow-none transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-2 whitespace-nowrap"
                   >
                     <i class="pi pi-search text-xs" aria-hidden="true"></i>
-                    <span>Tra cứu ngay</span>
+                    <span>{{ i18n.pick('Tra cứu ngay', 'Look up booking') }}</span>
                   </button>
                 </div>
 
                 @if (tokenError()) {
                   <p id="status-token-error" role="alert" class="text-xs text-[var(--status-danger-fg)] font-medium mt-1.5 flex items-center gap-1.5">
                     <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
-                    <span>{{ tokenError() }}</span>
+                    <span>{{ localizeMessage(tokenError()) }}</span>
                   </p>
                 }
                 <p id="lookup-token-hint" class="mt-2 text-xs text-[var(--text-muted)] leading-relaxed">
-                  Nhập mã đặt phòng (VD: <span class="font-mono font-semibold text-[var(--text-secondary)]">LS-2026...</span>) hoặc mã tra cứu bảo mật từ trang xác nhận / email giữ phòng rồi bấm <strong class="text-[var(--text-secondary)]">Tra cứu ngay</strong>.
+                  {{ i18n.pick('Nhập mã đặt phòng (VD:', 'Enter your booking reference (e.g.') }} <span class="font-mono font-semibold text-[var(--text-secondary)]">LS-2026...</span>{{ i18n.pick(') hoặc mã tra cứu bảo mật từ trang xác nhận / email giữ phòng rồi bấm', ') or the secure code from the confirmation page or email, then select') }} <strong class="text-[var(--text-secondary)]">{{ i18n.pick('Tra cứu ngay', 'Look up booking') }}</strong>.
                 </p>
               </div>
             </form>
@@ -119,8 +122,8 @@ export interface StatusErrorState {
                       aria-hidden="true"
                     ></i>
                     <div>
-                      <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--status-danger-fg)]">{{ err.title }}</h2>
-                      <p class="text-xs text-[var(--status-danger-fg)] opacity-90 mt-0.5 leading-relaxed">{{ err.message }}</p>
+                      <h2 class="text-xs font-bold uppercase tracking-wider text-[var(--status-danger-fg)]">{{ localizeMessage(err.title) }}</h2>
+                      <p class="text-xs text-[var(--status-danger-fg)] opacity-90 mt-0.5 leading-relaxed">{{ localizeMessage(err.message) }}</p>
                       @if (err.isRetryable) {
                         <div class="pt-2">
                           <button
@@ -129,7 +132,7 @@ export interface StatusErrorState {
                             class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--status-danger-fg)] hover:opacity-90 text-[var(--surface-card)] text-xs font-semibold cursor-pointer transition-opacity"
                           >
                             <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
-                            <span>Thử lại</span>
+                            <span>{{ i18n.pick('Thử lại', 'Try again') }}</span>
                           </button>
                         </div>
                       }
@@ -139,8 +142,8 @@ export interface StatusErrorState {
                     type="button"
                     (click)="dismissSearchError()"
                     class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--status-danger-fg)] opacity-75 hover:opacity-100 p-2 -mr-2 -mt-2 rounded-lg cursor-pointer shrink-0"
-                    title="Đóng thông báo"
-                    aria-label="Đóng thông báo"
+                    title="{{ i18n.pick('Đóng thông báo', 'Dismiss notification') }}"
+                    aria-label="{{ i18n.pick('Đóng thông báo', 'Dismiss notification') }}"
                   >
                     <i class="pi pi-times text-xs" aria-hidden="true"></i>
                   </button>
@@ -152,10 +155,10 @@ export interface StatusErrorState {
               <div class="space-y-1">
                 <h2 class="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                   <i class="pi pi-question-circle text-[var(--brand-primary)] text-sm" aria-hidden="true"></i>
-                  <span>Quên hoặc mất mã tra cứu?</span>
+                  <span>{{ i18n.pick('Quên hoặc mất mã tra cứu?', 'Lost your lookup code?') }}</span>
                 </h2>
                 <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                  Tìm lại mã đặt phòng từ email xác nhận hoặc tra cứu nhanh qua tài khoản và tổng đài hỗ&nbsp;trợ&nbsp;24/7:
+                  {{ i18n.pick('Tìm lại mã đặt phòng từ email xác nhận hoặc tra cứu nhanh qua tài khoản và tổng đài hỗ trợ 24/7:', 'Find your code in your confirmation email, check your account or contact our 24/7 support team.') }}
                 </p>
               </div>
 
@@ -164,20 +167,20 @@ export interface StatusErrorState {
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                       <i class="pi pi-envelope text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                      <span>Tìm trong Email / SMS</span>
+                      <span>{{ i18n.pick('Tìm trong Email / SMS', 'Search email or SMS') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                      Tìm cụm từ <strong class="font-sans font-semibold text-[var(--text-primary)]">"Xác nhận đặt phòng LuxeStay"</strong> trong Gmail, Outlook hoặc tin&nbsp;nhắn giữ&nbsp;chỗ.
+                      {{ i18n.pick('Tìm cụm từ', 'Search for') }} <strong class="font-sans font-semibold text-[var(--text-primary)]">"Xác nhận đặt phòng LuxeStay"</strong> {{ i18n.pick('trong Gmail, Outlook hoặc tin nhắn giữ chỗ.', 'in Gmail, Outlook or your text messages.') }}
                     </p>
                   </div>
                   <button
                     type="button"
                     data-testid="copy-email-phrase-btn"
                     (click)="copyEmailSearchPhrase()"
-                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
+                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 text-center whitespace-normal cursor-pointer transition-colors"
                   >
                     <i class="pi text-xs" [ngClass]="isEmailPhraseCopied() ? 'pi-check' : 'pi-copy'" aria-hidden="true"></i>
-                    <span>{{ isEmailPhraseCopied() ? 'Đã sao chép cụm từ!' : 'Sao chép cụm từ tìm email' }}</span>
+                    <span>{{ isEmailPhraseCopied() ? i18n.pick('Đã sao chép cụm từ!', 'Search phrase copied!') : i18n.pick('Sao chép cụm từ tìm email', 'Copy email search phrase') }}</span>
                   </button>
                 </div>
 
@@ -185,20 +188,20 @@ export interface StatusErrorState {
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                       <i class="pi pi-user text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                      <span>Đã đăng nhập?</span>
+                      <span>{{ i18n.pick('Đã đăng nhập?', 'Already have an account?') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                      Đăng nhập tài khoản bằng Email hoặc SĐT để xem toàn bộ đơn đặt phòng và trạng thái VietQR&nbsp;24/7.
+                      {{ i18n.pick('Đăng nhập tài khoản bằng Email hoặc SĐT để xem toàn bộ đơn đặt phòng và trạng thái VietQR 24/7.', 'Sign in with your email or phone number to view all your bookings and VietQR payment statuses at any time.') }}
                     </p>
                   </div>
                   <a
                     routerLink="/auth/login"
                     [queryParams]="{ portal: 'guest', returnUrl: '/booking/profile' }"
                     data-testid="lookup-login-recovery-link"
-                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors"
+                    class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 text-center whitespace-normal transition-colors"
                   >
                     <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
-                    <span>Xem đơn theo Email/SĐT</span>
+                    <span>{{ i18n.pick('Xem đơn theo Email/SĐT', 'View bookings by email or phone') }}</span>
                   </a>
                 </div>
 
@@ -206,10 +209,10 @@ export interface StatusErrorState {
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
                       <i class="pi pi-headphones text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                      <span>Cần hỗ trợ?</span>
+                      <span>{{ i18n.pick('Cần hỗ trợ?', 'Need help?') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                      Hỏi Trợ lý AI để được hướng dẫn nhanh hoặc gọi <strong class="tabular-nums text-[var(--text-primary)]">1900&nbsp;6868</strong> tra&nbsp;cứu theo&nbsp;SĐT.
+                      {{ i18n.pick('Hỏi Trợ lý AI để được hướng dẫn nhanh hoặc gọi', 'Ask the AI assistant for guidance or call') }} <strong class="tabular-nums text-[var(--text-primary)]">1900&nbsp;6868</strong> {{ i18n.pick('tra cứu theo SĐT.', 'to look up your booking by phone number.') }}
                     </p>
                   </div>
                   <div class="flex flex-col gap-2">
@@ -220,12 +223,12 @@ export interface StatusErrorState {
                       class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--brand-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer transition-colors"
                     >
                       <i class="pi pi-sparkles text-xs" aria-hidden="true"></i>
-                      <span>Hỏi Trợ lý AI</span>
+                      <span>{{ i18n.pick('Hỏi Trợ lý AI', 'Ask the AI assistant') }}</span>
                     </button>
                     <a
                       href="tel:19006868"
                       data-testid="lookup-hotline-recovery-link"
-                      aria-label="Gọi tổng đài hỗ trợ 1900 6868"
+                      aria-label="{{ i18n.pick('Gọi tổng đài hỗ trợ 1900 6868', 'Call support on 1900 6868') }}"
                       class="min-h-11 w-full px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--border-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] inline-flex items-center justify-center gap-1.5 whitespace-nowrap tabular-nums transition-colors"
                     >
                       <i class="pi pi-phone text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
@@ -245,51 +248,51 @@ export interface StatusErrorState {
           >
             <div class="space-y-1">
               <h2 id="guest-faq-heading" class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
-                Câu hỏi thường gặp về Đặt phòng, VietQR &amp; Hoàn hủy
+                {{ i18n.pick('Câu hỏi thường gặp về Đặt phòng, VietQR & Hoàn hủy', 'Booking, VietQR and refund FAQs') }}
               </h2>
               <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed text-pretty">
-                Giải đáp nhanh các quy định giữ chỗ, đối soát thanh toán tự động và chính sách nhận&nbsp;phòng.
+                {{ i18n.pick('Giải đáp nhanh các quy định giữ chỗ, đối soát thanh toán tự động và chính sách nhận phòng.', 'Learn about room holds, automatic payment confirmation and check-in requirements.') }}
               </p>
             </div>
 
             <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]">
               <details class="group py-3.5 last:pb-0">
                 <summary class="min-h-11 flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-xs sm:text-sm text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors">
-                  <span>1. Thời gian giữ phòng tạm thời là bao lâu và có thể gia hạn không?</span>
+                  <span>{{ i18n.pick('1. Thời gian giữ phòng tạm thời là bao lâu và có thể gia hạn không?', '1. How long is my room held and can I extend the hold?') }}</span>
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
                 <p class="pt-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
-                  Mỗi yêu cầu được giữ phòng tạm thời trong <strong class="font-semibold text-[var(--text-primary)] tabular-nums">15 phút</strong> để hoàn tất đặt cọc. Khi thời gian còn dưới 3 phút, bạn có thể bấm gia hạn thêm <strong class="font-semibold text-[var(--text-primary)] tabular-nums">+5 phút</strong> (tối đa 1 lần cho mỗi&nbsp;đơn).
+                  {{ i18n.pick('Mỗi yêu cầu được giữ phòng tạm thời trong', 'Your room is held for') }} <strong class="font-semibold text-[var(--text-primary)] tabular-nums">{{ i18n.pick('15 phút', '15 minutes') }}</strong> {{ i18n.pick('để hoàn tất đặt cọc. Khi thời gian còn dưới 3 phút, bạn có thể bấm gia hạn thêm', 'while you pay the deposit. When fewer than 3 minutes remain, you can add') }} <strong class="font-semibold text-[var(--text-primary)] tabular-nums">{{ i18n.pick('+5 phút', '5 minutes') }}</strong> {{ i18n.pick('(tối đa 1 lần cho mỗi đơn).', '(once per booking).') }}
                 </p>
               </details>
 
               <details class="group py-3.5 last:pb-0">
                 <summary class="min-h-11 flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-xs sm:text-sm text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors">
-                  <span>2. Chuyển khoản cọc qua SePay VietQR bao lâu thì được xác nhận?</span>
+                  <span>{{ i18n.pick('2. Chuyển khoản cọc qua SePay VietQR bao lâu thì được xác nhận?', '2. How long does SePay VietQR take to confirm my deposit?') }}</span>
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
                 <p class="pt-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
-                  Khi quét đúng mã VietQR hoặc giữ nguyên nội dung chuyển khoản trên trang giữ chỗ, hệ thống SePay VietQR tự động đối soát trong <strong class="font-semibold text-[var(--text-primary)] tabular-nums">2–5 giây</strong> và cập nhật đơn sang trạng thái <strong class="font-semibold text-[var(--text-primary)]">Đã xác nhận</strong> ngay lập&nbsp;tức.
+                  {{ i18n.pick('Khi quét đúng mã VietQR hoặc giữ nguyên nội dung chuyển khoản trên trang giữ chỗ, hệ thống SePay VietQR tự động đối soát trong', 'Scan the correct VietQR code or use the exact transfer reference shown on the hold page. SePay VietQR checks your payment within') }} <strong class="font-semibold text-[var(--text-primary)] tabular-nums">{{ i18n.pick('2–5 giây', '2–5 seconds') }}</strong> {{ i18n.pick('và cập nhật đơn sang trạng thái', 'and updates the booking status to') }} <strong class="font-semibold text-[var(--text-primary)]">{{ i18n.pick('Đã xác nhận', 'Confirmed') }}</strong> {{ i18n.pick('ngay lập tức.', 'immediately.') }}
                 </p>
               </details>
 
               <details class="group py-3.5 last:pb-0">
                 <summary class="min-h-11 flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-xs sm:text-sm text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors">
-                  <span>3. Nhận phòng Theo giờ / Qua đêm cần xuất trình giấy tờ gì?</span>
+                  <span>{{ i18n.pick('3. Nhận phòng Theo giờ / Qua đêm cần xuất trình giấy tờ gì?', '3. What ID do I need for an hourly or overnight stay?') }}</span>
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
                 <p class="pt-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
-                  Dù đặt phòng Theo giờ, Qua đêm hay Theo ngày, tất cả khách lưu trú cần xuất trình <strong class="font-semibold text-[var(--text-primary)]">CCCD gắn chip / VNeID định danh mức 2</strong> hoặc Hộ chiếu còn hạn kèm Mã đặt phòng tại quầy lễ&nbsp;tân.
+                  {{ i18n.pick('Dù đặt phòng Theo giờ, Qua đêm hay Theo ngày, tất cả khách lưu trú cần xuất trình', 'For all stays, present your booking reference and a') }} <strong class="font-semibold text-[var(--text-primary)]">{{ i18n.pick('CCCD gắn chip / VNeID định danh mức 2', 'chip-based national ID card, level 2 VNeID') }}</strong> {{ i18n.pick('hoặc Hộ chiếu còn hạn kèm Mã đặt phòng tại quầy lễ tân.', 'or a valid passport at reception.') }}
                 </p>
               </details>
 
               <details class="group py-3.5 last:pb-0">
                 <summary class="min-h-11 flex items-center justify-between gap-3 cursor-pointer list-none font-semibold text-xs sm:text-sm text-[var(--text-primary)] hover:text-[var(--brand-primary)] transition-colors">
-                  <span>4. Chính sách hủy phòng và thời gian hoàn tiền được xử lý thế nào?</span>
+                  <span>{{ i18n.pick('4. Chính sách hủy phòng và thời gian hoàn tiền được xử lý thế nào?', '4. What are the cancellation and refund policies?') }}</span>
                   <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                 </summary>
                 <p class="pt-2 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
-                  Lượt giữ phòng chưa thanh toán được hủy miễn phí <strong class="font-semibold text-[var(--text-primary)] tabular-nums">0đ</strong>. Với đơn đã đặt cọc, hệ thống hiển thị trước mức phí hủy theo khung giờ miễn phí của cơ sở; khoản hoàn dự kiến được cơ sở đối soát và chuyển trả trong <strong class="font-semibold text-[var(--text-primary)] tabular-nums">3–7 ngày</strong> làm&nbsp;việc.
+                  {{ i18n.pick('Lượt giữ phòng chưa thanh toán được hủy miễn phí', 'Cancellation fee for an unpaid hold:') }} <strong class="font-semibold text-[var(--text-primary)] tabular-nums">{{ i18n.pick('0đ', 'VND 0') }}</strong>{{ i18n.pick('. Với đơn đã đặt cọc, hệ thống hiển thị trước mức phí hủy theo khung giờ miễn phí của cơ sở; khoản hoàn dự kiến được cơ sở đối soát và chuyển trả trong', '. If you paid a deposit, you can preview the fee based on the free cancellation window. The property checks and processes refunds within') }} <strong class="font-semibold text-[var(--text-primary)] tabular-nums">{{ i18n.pick('3–7 ngày', '3–7') }}</strong> {{ i18n.pick('làm việc.', 'business days.') }}
                 </p>
               </details>
             </div>
@@ -304,7 +307,7 @@ export interface StatusErrorState {
                 <div class="flex items-center gap-2">
                   <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--brand-primary)]">
                     <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                    <span>Đang đối soát trạng thái đơn đặt phòng thời gian thực...</span>
+                    <span>{{ i18n.pick('Đang đối soát trạng thái đơn đặt phòng thời gian thực...', 'Checking your booking status…') }}</span>
                   </span>
                 </div>
                 <div class="h-7 w-2/3 max-w-sm rounded-xl bg-[var(--surface-card)] animate-pulse motion-reduce:animate-none"></div>
@@ -329,7 +332,7 @@ export interface StatusErrorState {
         @if (isVerifyingVnpay()) {
           <div role="status" class="bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--status-info-fg)] rounded-2xl p-4 flex items-center gap-3 text-xs font-semibold print:hidden">
             <i class="pi pi-spin pi-spinner text-base"></i>
-            <span>Đang xác thực chữ ký giao dịch VNPay từ máy chủ...</span>
+            <span>{{ i18n.pick('Đang xác thực chữ ký giao dịch VNPay từ máy chủ...', 'Verifying your VNPay transaction signature…') }}</span>
           </div>
         } @else if (vnpayReturnResult(); as vnpRes) {
           <div
@@ -346,14 +349,14 @@ export interface StatusErrorState {
               </div>
               <div class="space-y-1">
                 <div class="font-bold text-sm">
-                  {{ vnpRes.success ? 'Thanh toán VNPay hợp lệ' : 'Kết quả thanh toán VNPay chưa thành công' }}
+                  {{ vnpRes.success ? i18n.pick('Thanh toán VNPay hợp lệ', 'VNPay payment verified') : i18n.pick('Kết quả thanh toán VNPay chưa thành công', 'VNPay payment unsuccessful') }}
                 </div>
-                <p class="leading-relaxed">{{ vnpRes.message }}</p>
+                <p class="leading-relaxed">{{ localizeMessage(vnpRes.message || '') }}</p>
                 @if (vnpRes.txnRef || vnpRes.transactionNo) {
                   <div class="font-mono text-xs opacity-90 flex flex-wrap gap-3 pt-0.5">
-                    @if (vnpRes.txnRef) { <span>Mã GD: {{ vnpRes.txnRef }}</span> }
+                    @if (vnpRes.txnRef) { <span>{{ i18n.pick('Mã GD:', 'Transaction ID:') }} {{ vnpRes.txnRef }}</span> }
                     @if (vnpRes.transactionNo) { <span>VNPay No: {{ vnpRes.transactionNo }}</span> }
-                    @if (vnpRes.amount) { <span class="font-sans tabular-nums">Số tiền: {{ vnpRes.amount | vndCurrency }}</span> }
+                    @if (vnpRes.amount) { <span class="font-sans tabular-nums">{{ i18n.pick('Số tiền:', 'Amount:') }} {{ vnpRes.amount | vndCurrency }}</span> }
                   </div>
                 }
               </div>
@@ -361,7 +364,7 @@ export interface StatusErrorState {
             <button
               type="button"
               (click)="vnpayReturnResult.set(null)"
-              aria-label="Đóng thông báo VNPay"
+              aria-label="{{ i18n.pick('Đóng thông báo VNPay', 'Dismiss VNPay notification') }}"
               class="min-h-11 min-w-11 inline-flex items-center justify-center p-2 -mr-2 -mt-2 rounded-lg opacity-75 hover:opacity-100 cursor-pointer shrink-0"
             >
               <i class="pi pi-times text-xs"></i>
@@ -371,9 +374,9 @@ export interface StatusErrorState {
           <div role="alert" class="bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] rounded-2xl p-4 flex items-center justify-between gap-3 text-xs font-medium print:hidden">
             <div class="flex items-center gap-2.5">
               <i class="pi pi-exclamation-triangle"></i>
-              <span>{{ vnpayVerifyError() }}</span>
+              <span>{{ localizeMessage(vnpayVerifyError()) }}</span>
             </div>
-            <button type="button" (click)="vnpayVerifyError.set('')" aria-label="Đóng cảnh báo VNPay" class="min-h-11 min-w-11 inline-flex items-center justify-center p-2 -mr-2 rounded-lg cursor-pointer shrink-0">
+            <button type="button" (click)="vnpayVerifyError.set('')" aria-label="{{ i18n.pick('Đóng cảnh báo VNPay', 'Dismiss VNPay warning') }}" class="min-h-11 min-w-11 inline-flex items-center justify-center p-2 -mr-2 rounded-lg cursor-pointer shrink-0">
               <i class="pi pi-times text-xs"></i>
             </button>
           </div>
@@ -395,7 +398,7 @@ export interface StatusErrorState {
                   </span>
                   @if (detail.status !== 'Confirmed') {
                     <span class="text-xs text-[var(--brand-primary-fg)] font-mono font-bold bg-black/15 dark:bg-white/25 px-3 py-1 rounded-lg border border-current/25 backdrop-blur-xs">
-                      Mã đơn: {{ detail.confirmationCode }}
+                      {{ i18n.pick('Mã đơn:', 'Booking reference:') }} {{ detail.confirmationCode }}
                     </span>
                   }
                 </div>
@@ -418,7 +421,7 @@ export interface StatusErrorState {
                     class="min-h-11 px-3.5 py-2.5 rounded-xl border border-current/30 bg-black/10 dark:bg-white/15 hover:bg-black/20 dark:hover:bg-white/25 text-xs font-semibold text-[var(--brand-primary-fg)] flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
                     <i class="pi pi-directions text-xs" aria-hidden="true"></i>
-                    <span>Chỉ đường</span>
+                    <span>{{ i18n.pick('Chỉ đường', 'Directions') }}</span>
                   </a>
                 }
 
@@ -438,7 +441,7 @@ export interface StatusErrorState {
                     class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-xs font-bold text-[var(--text-primary)] flex items-center gap-2 cursor-pointer shadow-xs transition-colors"
                   >
                     <i class="pi pi-file text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                    <span>In phiếu xác nhận (Voucher)</span>
+                    <span>{{ i18n.pick('In phiếu xác nhận (Voucher)', 'Print confirmation voucher') }}</span>
                   </a>
                 }
               </div>
@@ -447,86 +450,72 @@ export interface StatusErrorState {
             <!-- B. BOOKING STATUS HERO (DUY NHẤT 1 CARD CHÍNH THEO TRẠNG THÁI NGHIỆP VỤ) -->
             @if (detail.status === 'PendingPayment') {
               <!-- GIỮ PHÒNG TẠM THỜI — DUY NHẤT 1 HERO CARD VÀ 1 ĐỒNG HỒ COUNTDOWN -->
-              <div class="mx-6 sm:mx-8 my-6 p-6 sm:p-7 bg-[var(--brand-primary-50)] rounded-2xl text-[var(--text-primary)] space-y-5">
+              <div class="mx-3 sm:mx-8 my-4 p-4 sm:p-6 bg-[var(--brand-primary-50)] rounded-2xl text-[var(--text-primary)] space-y-5">
                 <!-- Hàng trên: Thông tin giữ phòng & Countdown Timer -->
-                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+                <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                   <!-- Cột trái: Badges, Title, Mô tả, Tiền cọc -->
                   <div class="space-y-2.5 max-w-2xl flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--surface-card)] text-[var(--brand-primary)] border border-[var(--border-subtle)]">
                         <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                        <span>Chờ thanh toán</span>
+                      <span>{{ isHoldExpired() ? i18n.pick('Đã hết hạn', 'Expired') : i18n.pick('Chờ thanh toán', 'Awaiting payment') }}</span>
                       </span>
                       @if (isExpiringSoon()) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] animate-pulse">
                           <i class="pi pi-exclamation-triangle text-xs" aria-hidden="true"></i>
-                          <span>Sắp hết hạn</span>
+                          <span>{{ i18n.pick('Sắp hết hạn', 'Expiring soon') }}</span>
                         </span>
                       }
                       @if (isHoldExtended() && !isHoldExpired()) {
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                           <i class="pi pi-history text-xs" aria-hidden="true"></i>
-                          <span>Đã gia hạn (+5 phút)</span>
+                          <span>{{ i18n.pick('Đã gia hạn (+5 phút)', 'Extended (+5 minutes)') }}</span>
                         </span>
                       }
                     </div>
 
-                    <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
-                      Phòng của bạn đang được giữ tạm thời
-                    </h2>
-
-                    <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-medium leading-relaxed text-pretty">
-                      Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.
-                    </p>
-
-                    @if (detail.depositRequired > 0) {
-                      <div class="pt-1 flex flex-wrap items-center gap-2 text-xs sm:text-sm">
-                        <span class="text-[var(--text-secondary)] font-semibold">Khoản đặt cọc yêu cầu:</span>
-                        <span class="font-sans font-bold text-[var(--brand-primary)] text-sm sm:text-base bg-[var(--surface-card)] px-3 py-1 rounded-xl tabular-nums">
-                          {{ detail.depositRequired | vndCurrency }}
-                        </span>
-                        @if (getRemainingDeposit(detail) > 0 && detail.paidAmount > 0) {
-                          <span class="text-[var(--text-secondary)] font-medium text-xs tabular-nums">
-                            (Còn thiếu: <strong class="font-sans tabular-nums font-bold text-[var(--text-primary)]">{{ getRemainingDeposit(detail) | vndCurrency }}</strong>)
-                          </span>
+                    @if (!isHoldExpired()) {
+                      <h2 class="font-display text-lg sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+                        {{ i18n.pick('Phòng của bạn đang được giữ tạm thời', 'Your room is on hold') }}
+                      </h2>
+                      <p class="text-sm text-[var(--text-secondary)]">
+                        @if (getSelectedTargetAmount(detail) <= 0) {
+                          {{ i18n.pick('Đang chờ xác nhận từ cơ sở. Vui lòng không chuyển thêm tiền.', 'Waiting for property confirmation. Please do not transfer any more money.') }}
+                        } @else if (paymentScope() === 'full') {
+                          {{ i18n.pick('Thanh toán số dư tiền phòng trước khi hết thời gian giữ chỗ.', 'Pay the outstanding balance before the hold expires.') }}
+                        } @else {
+                          {{ i18n.pick('Vui lòng hoàn tất đặt cọc trước khi thời hạn giữ phòng kết thúc để xác nhận đặt phòng ngay.', 'Pay the deposit before the hold expires to confirm your booking.') }}
                         }
-                      </div>
+                      </p>
                     }
                   </div>
 
                   <!-- Cột phải: Countdown Box cố định kích thước, không bị chèn ép -->
-                  @if (detail.holdExpiresAtUtc) {
-                    <div class="shrink-0 self-start lg:self-center">
-                      @if (isHoldExpired()) {
-                        <div class="px-6 py-4 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-extrabold text-center min-w-[200px]">
-                          <i class="pi pi-exclamation-triangle text-lg block mb-1" aria-hidden="true"></i>
-                          <span>Đã hết hạn giữ phòng</span>
-                        </div>
-                      } @else {
+                  @if (detail.holdExpiresAtUtc && !isHoldExpired()) {
+                    <div class="w-full lg:w-auto shrink-0 lg:self-center">
                         <div
-                          class="px-6 py-4 rounded-xl text-center flex flex-col items-center justify-center min-w-[200px] transition-all"
+                          class="px-3 py-2 sm:px-6 sm:py-4 rounded-xl text-center flex flex-wrap gap-x-2 lg:flex-col items-center justify-between lg:justify-center transition-colors"
                           [ngClass]="isExpiringSoon() ? 'bg-[var(--status-danger-bg)] ring-1 ring-[var(--status-danger-border)]' : 'bg-[var(--surface-card)]'"
                         >
                           <span
                             class="text-xs uppercase font-bold tracking-wider block"
                             [ngClass]="isExpiringSoon() ? 'text-[var(--status-danger-fg)]' : 'text-[var(--text-secondary)]'"
                           >
-                            Thời gian giữ phòng còn lại
+                            {{ i18n.pick('Thời gian giữ phòng còn lại', 'Time left on hold') }}
                           </span>
                           <span
-                            class="font-sans text-3xl font-black block mt-1 tracking-wider tabular-nums"
+                            class="font-sans text-xl lg:text-3xl font-bold block tabular-nums break-all"
                             [ngClass]="isExpiringSoon() ? 'text-[var(--status-danger-fg)]' : 'text-[var(--brand-primary)]'"
                           >
                             {{ formatCountdown(remainingSeconds()) }}
                           </span>
                           <span
-                            class="text-xs font-semibold mt-0.5"
+                            class="hidden lg:block text-xs font-semibold mt-0.5"
                             [ngClass]="isExpiringSoon() ? 'text-[var(--status-danger-fg)] opacity-85' : 'text-[var(--text-muted)]'"
                           >
-                            phút : giây
+                            {{ i18n.pick('phút : giây', 'min : sec') }}
                           </span>
                         </div>
-                      }
                     </div>
                   }
                 </div>
@@ -543,9 +532,9 @@ export interface StatusErrorState {
                           <i class="pi pi-exclamation-triangle text-base" aria-hidden="true"></i>
                         </div>
                         <div>
-                          <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-danger-fg)]">Cảnh báo sắp hết hạn</div>
+                          <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-danger-fg)]">{{ i18n.pick('Cảnh báo sắp hết hạn', 'Your hold is about to expire') }}</div>
                           <p class="text-xs sm:text-sm font-semibold text-[var(--status-danger-fg)] mt-0.5 leading-snug">
-                            Thời gian giữ phòng sắp hết. Vui lòng hoàn tất đặt phòng để tránh mất phòng.
+                            {{ i18n.pick('Thời gian giữ phòng sắp hết. Vui lòng hoàn tất đặt phòng để tránh mất phòng.', 'Complete your booking soon to keep your room.') }}
                           </p>
                         </div>
                       </div>
@@ -560,15 +549,15 @@ export interface StatusErrorState {
                           >
                             @if (isExtendingHold()) {
                               <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                              <span>Đang gia hạn...</span>
+                              <span>{{ i18n.pick('Đang gia hạn...', 'Extending…') }}</span>
                             } @else {
                               <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
-                              <span>Gia hạn thêm 5 phút</span>
+                              <span>{{ i18n.pick('Gia hạn thêm 5 phút', 'Add 5 minutes') }}</span>
                             }
                           </button>
                         } @else if (isHoldExtended()) {
                           <span class="text-xs font-bold text-[var(--brand-primary)] bg-[var(--surface-card)] px-3 py-1.5 rounded-xl">
-                            <i class="pi pi-check text-xs mr-1" aria-hidden="true"></i>Đã sử dụng 1/1 lượt gia hạn
+                            <i class="pi pi-check text-xs mr-1" aria-hidden="true"></i>{{ i18n.pick('Đã sử dụng 1/1 lượt gia hạn', 'Extension used (1/1)') }}
                           </span>
                         }
                       </div>
@@ -579,9 +568,9 @@ export interface StatusErrorState {
                     <div role="alert" class="w-full p-3.5 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-semibold flex items-center justify-between gap-2">
                       <div class="flex items-center gap-2">
                         <i class="pi pi-exclamation-circle shrink-0" aria-hidden="true"></i>
-                        <span>{{ extendHoldError() }}</span>
+                        <span>{{ localizeMessage(extendHoldError()) }}</span>
                       </div>
-                      <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 inline-flex items-center justify-center opacity-75 hover:opacity-100 p-2 -mr-2 rounded-lg cursor-pointer shrink-0" aria-label="Đóng thông báo lỗi gia hạn">
+                      <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 inline-flex items-center justify-center opacity-75 hover:opacity-100 p-2 -mr-2 rounded-lg cursor-pointer shrink-0" aria-label="{{ i18n.pick('Đóng thông báo lỗi gia hạn', 'Dismiss extension error') }}">
                         <i class="pi pi-times text-xs" aria-hidden="true"></i>
                       </button>
                     </div>
@@ -592,22 +581,22 @@ export interface StatusErrorState {
                   <div role="alert" class="w-full p-4 rounded-xl bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] text-xs font-semibold flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="flex items-center gap-2.5">
                       <i class="pi pi-clock text-base" aria-hidden="true"></i>
-                      <span>Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại để thực hiện đặt chỗ mới.</span>
+                      <span>{{ i18n.pick('Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại để thực hiện đặt chỗ mới.', 'Your hold has expired. Search again and select a room to make a new booking.') }}</span>
                     </div>
                     <a routerLink="/booking" class="min-h-11 inline-flex items-center justify-center px-4 py-2 rounded-xl bg-[var(--status-danger-fg)] hover:opacity-90 text-[var(--surface-card)] text-xs font-bold text-center shrink-0 transition-opacity">
-                      Tìm phòng lại
+                      {{ i18n.pick('Tìm phòng lại', 'Search again') }}
                     </a>
                   </div>
                 }
               </div>
 
-              <!-- B1. CỔNG THANH TOÁN SEPAY VIETQR ƯU TIÊN ĐẦU TRANG (KHI PENDING PAYMENT) -->
+              @if (!isHoldExpired() && getSelectedTargetAmount(detail) > 0) {
               <section
                 data-testid="pending-payment-hub"
-                aria-label="Thanh toán đặt cọc SePay VietQR"
-                class="mx-6 sm:mx-8 mb-6 print:hidden"
+                aria-label="{{ i18n.pick('Thanh toán đặt phòng', 'Booking payment') }}"
+                class="mx-3 sm:mx-8 mb-6 print:hidden"
               >
-                <div class="p-5 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-5 text-[var(--text-primary)]">
+                <div class="p-3 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4 text-[var(--text-primary)]">
                   <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-sm shrink-0">
@@ -615,16 +604,13 @@ export interface StatusErrorState {
                       </div>
                       <div class="min-w-0">
                         <h3 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">
-                          {{ showVnpay ? 'Thanh toán qua VietQR NAPAS 24/7 hoặc VNPay' : 'Thanh toán qua VietQR NAPAS 24/7 (SePay)' }}
+                          {{ showVnpay ? i18n.pick('Thanh toán qua VietQR NAPAS 24/7 hoặc VNPay', 'Pay via VietQR NAPAS 24/7 or VNPay') : i18n.pick('Thanh toán qua VietQR NAPAS 24/7 (SePay)', 'Pay via VietQR NAPAS 24/7 (SePay)') }}
                         </h3>
                         <p class="text-xs text-[var(--text-secondary)]">
-                          Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay
+                          {{ i18n.pick('Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay', 'SePay automatically confirms successful transfers within 2–5 seconds.') }}
                         </p>
                       </div>
                     </div>
-                    <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] shrink-0">
-                      <i class="pi pi-shield text-xs" aria-hidden="true"></i> An Toàn 100%
-                    </span>
                   </div>
 
                   <div class="grid grid-cols-1 gap-4">
@@ -636,15 +622,15 @@ export interface StatusErrorState {
                           <span class="px-2 py-0.5 rounded-md bg-blue-700 text-white text-xs font-black uppercase tracking-wider">
                             {{ devMode ? 'VNPAY SANDBOX' : 'VNPAY' }}
                           </span>
-                          <span class="text-xs font-semibold text-[var(--status-info-fg)]">Tự động xác nhận (IPN)</span>
+                          <span class="text-xs font-semibold text-[var(--status-info-fg)]">{{ i18n.pick('Tự động xác nhận (IPN)', 'Automatic confirmation (IPN)') }}</span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                          Thẻ ATM nội địa (NCB, Vietcombank...), Thẻ quốc tế Visa/Mastercard hoặc VNPAY-QR.
+                          {{ i18n.pick('Thẻ ATM nội địa (NCB, Vietcombank...), Thẻ quốc tế Visa/Mastercard hoặc VNPAY-QR.', 'Domestic ATM cards (NCB, Vietcombank, etc.), Visa, Mastercard or VNPAY-QR.') }}
                         </p>
                         @if (devMode) {
                           <div class="p-2 rounded-lg bg-[var(--surface-card)] text-xs text-[var(--text-secondary)] space-y-0.5" data-testid="vnpay-sandbox-test-card">
-                            <div>Thẻ test: <strong class="text-[var(--text-primary)]">NCB</strong> &bull; Số: <strong class="font-mono tabular-nums text-[var(--text-primary)]">9704198526191432198</strong></div>
-                            <div>Tên: <strong class="text-[var(--text-primary)]">NGUYEN VAN A</strong> &bull; OTP: <strong class="font-mono tabular-nums text-[var(--text-primary)]">123456</strong></div>
+                            <div>{{ i18n.pick('Thẻ test:', 'Test card:') }} <strong class="text-[var(--text-primary)]">NCB</strong> {{ i18n.pick('• Số:', '• Number:') }} <strong class="font-mono tabular-nums text-[var(--text-primary)]">9704198526191432198</strong></div>
+                            <div>{{ i18n.pick('Tên:', 'Name:') }} <strong class="text-[var(--text-primary)]">NGUYEN VAN A</strong> &bull; OTP: <strong class="font-mono tabular-nums text-[var(--text-primary)]">123456</strong></div>
                           </div>
                         }
                         <button
@@ -655,10 +641,10 @@ export interface StatusErrorState {
                         >
                           @if (isVnpayRedirecting()) {
                             <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                            <span>Đang chuyển hướng VNPay…</span>
+                            <span>{{ i18n.pick('Đang chuyển hướng VNPay…', 'Redirecting to VNPay…') }}</span>
                           } @else {
                             <i class="pi pi-external-link text-xs" aria-hidden="true"></i>
-                            <span>Thanh toán Cổng VNPAY</span>
+                            <span>{{ i18n.pick('Thanh toán Cổng VNPAY', 'Pay with VNPAY') }}</span>
                           }
                         </button>
                       </div>
@@ -666,17 +652,13 @@ export interface StatusErrorState {
 
                     <!-- Option 2: VietQR NAPAS 24/7 / Chuyển khoản ngân hàng (SePay tự động xác nhận) -->
                     <div
-                      class="p-4 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-4"
+                      class="min-w-0 p-2 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-4"
                       [class.ring-1]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                       [class.ring-[var(--brand-primary)]]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                     >
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-bold uppercase tracking-wider">
-                          {{ selectedPaymentMethod() === 'BankTransfer' ? 'CHUYỂN KHOẢN / VIETQR' : 'VIETQR 24/7 (SEPAY)' }}
-                        </span>
-                        <span class="text-xs font-semibold text-[var(--status-success-fg)] inline-flex items-center gap-1.5">
-                          <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
-                          <span>Tự động xác nhận (2–5s)</span>
+                          {{ selectedPaymentMethod() === 'BankTransfer' ? i18n.pick('CHUYỂN KHOẢN / VIETQR', 'BANK TRANSFER / VIETQR') : 'VIETQR 24/7 (SEPAY)' }}
                         </span>
                       </div>
 
@@ -686,13 +668,13 @@ export interface StatusErrorState {
                           class="space-y-2"
                         >
                           <legend class="text-xs font-bold text-[var(--text-secondary)]">
-                            Chọn mức thanh toán VietQR
+                            {{ i18n.pick('Chọn mức thanh toán VietQR', 'Choose a VietQR payment amount') }}
                           </legend>
                           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                             <label
                               data-testid="status-payment-scope-deposit"
                               (click)="selectPaymentScope('deposit')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'deposit'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -706,9 +688,9 @@ export interface StatusErrorState {
                                   (change)="selectPaymentScope('deposit')"
                                   class="w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
                                 />
-                                <span class="text-xs font-bold text-[var(--text-primary)]">Đặt cọc giữ chỗ</span>
+                                <span class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt cọc giữ chỗ', 'Pay a deposit') }}</span>
                               </span>
-                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
                                 {{ getRemainingDeposit(detail) | vndCurrency }}
                               </span>
                             </label>
@@ -716,7 +698,7 @@ export interface StatusErrorState {
                             <label
                               data-testid="status-payment-scope-full"
                               (click)="selectPaymentScope('full')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 select-none"
+                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'full'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -730,9 +712,9 @@ export interface StatusErrorState {
                                   (change)="selectPaymentScope('full')"
                                   class="w-4 h-4 accent-[var(--brand-primary)] cursor-pointer shrink-0 focus:ring-[var(--focus-ring)]"
                                 />
-                                <span class="text-xs font-bold text-[var(--text-primary)]">Thanh toán toàn bộ 100%</span>
+                                <span class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Thanh toán toàn bộ 100%', 'Pay in full (100%)') }}</span>
                               </span>
-                              <span class="font-sans tabular-nums text-xs sm:text-sm font-bold text-[var(--brand-primary)] whitespace-nowrap">
+                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
                                 {{ detail.remainingBalance | vndCurrency }}
                               </span>
                             </label>
@@ -740,12 +722,16 @@ export interface StatusErrorState {
                         </fieldset>
                       }
 
-                      <div class="p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
+                      <div data-testid="status-payment-outlook" role="status" class="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
+                        <span>{{ i18n.pick('Còn trả tại chỗ nghỉ sau khi thanh toán', 'Due at the property after payment') }}</span>
+                        <strong class="tabular-nums">{{ (detail.remainingBalance - getSelectedTargetAmount(detail)) | vndCurrency }}</strong>
+                      </div>
+                      <div class="p-2 sm:p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
                         @if (vietQr(); as qr) {
                           <div class="bg-[#ffffff] p-2 rounded-lg border border-[var(--border-strong)] shrink-0 shadow-2xs">
                             <img
                               [src]="qr.qrImageUrl"
-                              alt="Mã thanh toán VietQR"
+                              alt="{{ i18n.pick('Mã thanh toán VietQR', 'VietQR payment code') }}"
                               width="176"
                               height="176"
                               loading="eager"
@@ -757,39 +743,42 @@ export interface StatusErrorState {
                             <i class="pi text-2xl" [class.pi-spin]="isVietQrLoading()" [class.pi-spinner]="isVietQrLoading()" [class.pi-credit-card]="!isVietQrLoading()" aria-hidden="true"></i>
                           </div>
                         }
-                        <div class="text-xs space-y-1.5 min-w-0 flex-1 w-full">
-                          <div class="font-bold text-sm text-[var(--text-primary)] truncate">
-                            {{ vietQr()?.bankName || (vietQrError() ? 'Chưa cấu hình ngân hàng' : 'Đang tạo thông tin thanh toán…') }}
+                        <div class="text-xs space-y-1.5 break-words min-w-0 flex-1 w-full">
+                          <div class="font-bold text-sm text-[var(--text-primary)] break-words">
+                            {{ vietQr()?.bankName || (vietQrError() ? i18n.pick('Chưa có mã VietQR', 'VietQR unavailable') : i18n.pick('Đang tạo thông tin thanh toán…', 'Generating payment details…')) }}
                           </div>
                           <div class="text-[var(--text-secondary)] text-xs">
-                            CTK: <strong class="text-[var(--text-primary)]">{{ vietQr()?.accountName || '—' }}</strong>
+                            {{ i18n.pick('CTK:', 'Account holder:') }} <strong class="text-[var(--text-primary)]">{{ vietQr()?.accountName || '—' }}</strong>
                           </div>
                           @if (vietQr(); as qrAmountInfo) {
                             @if (qrAmountInfo.isDemoOverride && qrAmountInfo.targetAmount) {
                               <div data-testid="vietqr-demo-amount" class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
-                                Số tiền quét thử (Demo): {{ qrAmountInfo.amount | vndCurrency }}
+                                {{ i18n.pick('Số tiền quét thử (Demo):', 'Test transfer amount (demo):') }} {{ qrAmountInfo.amount | vndCurrency }}
                               </div>
                               <div
                                 data-testid="vietqr-demo-override-pill"
                                 class="inline-flex items-start sm:items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--status-info-fg)] text-xs font-semibold font-sans tabular-nums leading-snug"
                               >
                                 <i class="pi pi-info-circle text-xs shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
-                                <span>Chế độ Demo Đồ án: quét {{ qrAmountInfo.amount | vndCurrency }} tự động đối soát tròn {{ qrAmountInfo.targetAmount | vndCurrency }} ({{ paymentScope() === 'full' ? '100% đơn' : 'tiền cọc' }})</span>
+                                <span>
+                                  {{ i18n.pick('Ghi nhận mô phỏng:', 'Simulated credit:') }} {{ qrAmountInfo.targetAmount | vndCurrency }} ({{ paymentScope() === 'full' ? i18n.pick('100% đơn', 'full booking amount') : i18n.pick('tiền cọc', 'deposit') }}).
+                                  {{ i18n.pick('Còn lại sau khi xác nhận:', 'Balance after confirmation:') }} {{ (detail.remainingBalance - qrAmountInfo.targetAmount) | vndCurrency }}.
+                                </span>
                               </div>
                             } @else {
                               <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
-                                Số tiền: {{ qrAmountInfo.amount | vndCurrency }}
+                                {{ i18n.pick('Số tiền:', 'Amount:') }} {{ qrAmountInfo.amount | vndCurrency }}
                               </div>
                             }
-                          } @else {
-                            <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
-                              Số tiền: {{ getSelectedTargetAmount(detail) | vndCurrency }}
-                            </div>
+                          } @else if (isVietQrLoading()) {
+                            <p role="status" class="text-[var(--text-secondary)]">
+                              {{ i18n.pick('Vui lòng chờ mã QR để biết số tiền cần chuyển.', 'Wait for the QR code to see the amount to transfer.') }}
+                            </p>
                           }
-                          <div class="text-[var(--text-primary)] font-mono font-bold text-xs bg-[var(--surface-subtle)] px-2.5 py-1.5 rounded-lg break-all">
-                            CK: {{ vietQr()?.description || getExpectedTransferDescription(detail) }}
-                          </div>
                           @if (vietQr(); as qr) {
+                            <div class="text-[var(--text-primary)] font-mono font-bold text-xs bg-[var(--surface-subtle)] px-2.5 py-1.5 rounded-lg break-all">
+                              CK: {{ qr.description || getExpectedTransferDescription(detail) }}
+                            </div>
                             <div class="flex items-center flex-wrap gap-2 pt-1.5">
                               <button
                                 type="button"
@@ -798,14 +787,14 @@ export interface StatusErrorState {
                                 class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition-colors shadow-2xs"
                               >
                                 <i class="pi pi-download text-xs" aria-hidden="true"></i>
-                                <span>Tải mã QR</span>
+                                <span>{{ i18n.pick('Tải mã QR', 'Download QR code') }}</span>
                               </button>
                               <button
                                 type="button"
                                 (click)="copyPaymentAccount(qr.accountNumber)"
                                 class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] font-semibold inline-flex items-center cursor-pointer transition-colors"
                               >
-                                Sao chép STK {{ qr.accountNumber }}
+                                {{ i18n.pick('Sao chép STK', 'Copy account number') }} {{ qr.accountNumber }}
                               </button>
                               @if (qr.description) {
                                 <button
@@ -813,13 +802,13 @@ export interface StatusErrorState {
                                   (click)="copyTransferContent(qr.description)"
                                   class="min-h-11 px-3 py-2 rounded-xl bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] font-semibold inline-flex items-center cursor-pointer transition-colors"
                                 >
-                                  Sao chép nội dung CK
+                                  {{ i18n.pick('Sao chép nội dung CK', 'Copy transfer reference') }}
                                 </button>
                               }
                             </div>
                           } @else if (vietQrError()) {
                             <div class="flex items-center justify-between gap-2 flex-wrap pt-1.5">
-                              <p role="alert" class="text-xs text-[var(--status-danger-fg)] font-medium">{{ vietQrError() }}</p>
+                              <p role="alert" class="text-xs text-[var(--status-danger-fg)] font-medium">{{ localizeMessage(vietQrError()) }}</p>
                               <button
                                 type="button"
                                 data-testid="vietqr-retry-btn"
@@ -827,14 +816,14 @@ export interface StatusErrorState {
                                 [disabled]="isVietQrLoading()"
                                 class="min-h-11 px-3 rounded-lg inline-flex items-center text-xs font-bold text-[var(--status-danger-fg)] underline hover:bg-[var(--status-danger-bg)] cursor-pointer shrink-0 disabled:opacity-50"
                               >
-                                Tải lại mã QR
+                                {{ i18n.pick('Tải lại mã QR', 'Refresh QR code') }}
                               </button>
                             </div>
                           }
                         </div>
                       </div>
                       <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                        Hệ thống tự động xác nhận trong 2–5 giây sau khi chuyển khoản thành công qua SePay. Vui lòng giữ đúng số tiền và nội dung chuyển khoản (tự động kiểm tra mỗi 5 giây).
+                        {{ i18n.pick('Kiểm tra người nhận, số tiền và nội dung trước khi chuyển. Nếu đã chuyển khoản, hãy chờ hệ thống cập nhật trạng thái và không quét mã lần nữa.', 'Verify the recipient, amount and transfer reference before paying. If you have already paid, wait for the status to update and do not scan the code again.') }}
                       </p>
                       @if (devMode) {
                         <div class="pt-2 border-t border-[var(--border-subtle)]">
@@ -847,10 +836,10 @@ export interface StatusErrorState {
                           >
                             @if (isSimulatingSepay()) {
                               <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                              <span>Đang giả lập Webhook SePay…</span>
+                              <span>{{ i18n.pick('Đang giả lập Webhook SePay…', 'Simulating SePay webhook…') }}</span>
                             } @else {
                               <i class="pi pi-send text-xs" aria-hidden="true"></i>
-                              <span>Giả lập đã chuyển khoản SePay (Dev Mode)</span>
+                              <span>{{ i18n.pick('Giả lập đã chuyển khoản SePay (Dev Mode)', 'Simulate a SePay transfer (development only)') }}</span>
                             }
                           </button>
                         </div>
@@ -859,6 +848,7 @@ export interface StatusErrorState {
                   </div>
                 </div>
               </section>
+              }
             } @else if (detail.status === 'Confirmed') {
               <!-- ĐÃ XÁC NHẬN: CONFIRMATION HERO (MÃ ĐẶT PHÒNG NỔI BẬT & GIAO DIỆN TỐI GIẢN) -->
               <div class="mx-6 sm:mx-8 my-6 p-6 sm:p-7 bg-[var(--status-success-bg)] border border-[var(--status-success-border)] rounded-2xl sm:rounded-3xl flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs">
@@ -868,10 +858,10 @@ export interface StatusErrorState {
                   </div>
                   <div class="space-y-1.5">
                     <h2 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
-                      Đặt phòng đã được xác nhận
+                      {{ i18n.pick('Đặt phòng đã được xác nhận', 'Booking confirmed') }}
                     </h2>
                     <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-xl">
-                      Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.
+                      {{ i18n.pick('Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.', 'Show your booking reference and ID card or passport at reception to check in and collect your key or room card.') }}
                     </p>
                   </div>
                 </div>
@@ -884,10 +874,10 @@ export interface StatusErrorState {
                       type="button"
                       (click)="copyConfirmationCode(detail.confirmationCode)"
                       class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-bold text-[var(--status-success-fg)] uppercase tracking-wider hover:bg-[var(--status-success-bg)] transition-colors cursor-pointer group"
-                      title="Sao chép mã đặt phòng"
-                      aria-label="Sao chép mã đặt phòng"
+                      title="{{ i18n.pick('Sao chép mã đặt phòng', 'Copy booking reference') }}"
+                      aria-label="{{ i18n.pick('Sao chép mã đặt phòng', 'Copy booking reference') }}"
                     >
-                      <span>MÃ ĐẶT PHÒNG</span>
+                      <span>{{ i18n.pick('MÃ ĐẶT PHÒNG', 'BOOKING REFERENCE') }}</span>
                       <i class="pi text-xs transition-transform group-hover:scale-110" [ngClass]="isCodeCopied() ? 'pi-check' : 'pi-copy'"></i>
                     </button>
                   </div>
@@ -895,13 +885,13 @@ export interface StatusErrorState {
                     type="button"
                     (click)="copyConfirmationCode(detail.confirmationCode)"
                     class="min-h-11 w-full font-mono text-2xl sm:text-3xl font-extrabold text-[var(--brand-primary)] tracking-wider py-1 select-all cursor-pointer hover:text-[var(--brand-primary-hover)] transition-colors text-center"
-                    title="Nhấp để sao chép mã đặt phòng"
-                    aria-label="Sao chép mã đặt phòng {{ detail.confirmationCode }}"
+                    title="{{ i18n.pick('Nhấp để sao chép mã đặt phòng', 'Click to copy booking reference') }}"
+                    aria-label="{{ i18n.pick('Sao chép mã đặt phòng', 'Copy booking reference') }} {{ detail.confirmationCode }}"
                   >
                     {{ detail.confirmationCode }}
                   </button>
                   <p class="text-xs text-[var(--text-muted)] font-medium mt-0.5">
-                    Vui lòng cung cấp mã này tại quầy lễ tân
+                    {{ i18n.pick('Vui lòng cung cấp mã này tại quầy lễ tân', 'Show this reference at reception') }}
                   </p>
                 </div>
               </div>
@@ -913,11 +903,11 @@ export interface StatusErrorState {
                 </div>
                 <div class="space-y-1">
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-[var(--surface-card)] border border-[var(--status-info-border)] text-[var(--status-info-fg)]">
-                    Bạn đang trong kỳ lưu trú
+                    {{ i18n.pick('Bạn đang trong kỳ lưu trú', 'Stay in progress') }}
                   </span>
-                  <h2 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">Quý khách đang trong kỳ lưu trú</h2>
+                  <h2 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Quý khách đang trong kỳ lưu trú', 'You are checked in') }}</h2>
                   <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                    Thủ tục nhận phòng đã hoàn tất thành công. Chúc Quý khách có kỳ nghỉ thoải mái. Nếu cần hỗ trợ thêm bất kỳ dịch vụ nào, vui lòng liên hệ trực tiếp quầy Lễ tân.
+                    {{ i18n.pick('Thủ tục nhận phòng đã hoàn tất thành công. Chúc Quý khách có kỳ nghỉ thoải mái. Nếu cần hỗ trợ thêm bất kỳ dịch vụ nào, vui lòng liên hệ trực tiếp quầy Lễ tân.', 'Check-in is complete. Enjoy your stay! Please contact reception if you need any assistance.') }}
                   </p>
                 </div>
               </div>
@@ -930,11 +920,11 @@ export interface StatusErrorState {
                   </div>
                   <div class="space-y-1">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
-                      Kỳ lưu trú đã hoàn tất
+                      {{ i18n.pick('Kỳ lưu trú đã hoàn tất', 'Stay complete') }}
                     </span>
-                    <h2 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">Kỳ lưu trú đã kết thúc</h2>
+                    <h2 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Kỳ lưu trú đã kết thúc', 'You have checked out') }}</h2>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      Quý khách đã hoàn tất trả phòng. Cảm ơn Quý khách đã sử dụng dịch vụ tại {{ detail.propertyName }}. Hẹn gặp lại Quý khách ở những chuyến đi tiếp theo!
+                      {{ i18n.pick('Quý khách đã hoàn tất trả phòng. Cảm ơn Quý khách đã sử dụng dịch vụ tại', 'Check-out is complete. Thank you for staying at') }} {{ detail.propertyName }}{{ i18n.pick('. Hẹn gặp lại Quý khách ở những chuyến đi tiếp theo!', '. We look forward to seeing you again!') }}
                     </p>
                   </div>
                 </div>
@@ -947,11 +937,11 @@ export interface StatusErrorState {
                 </div>
                 <div class="space-y-1">
                   <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold uppercase bg-[var(--surface-card)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)]">
-                    Đã hết hạn giữ phòng
+                    {{ i18n.pick('Đã hết hạn giữ phòng', 'Hold expired') }}
                   </span>
-                  <h2 class="font-display text-sm sm:text-base font-bold text-[var(--status-danger-fg)]">Thời gian giữ phòng đã hết hạn</h2>
+                  <h2 class="font-display text-sm sm:text-base font-bold text-[var(--status-danger-fg)]">{{ i18n.pick('Thời gian giữ phòng đã hết hạn', 'Your room hold has expired') }}</h2>
                   <p class="text-xs text-[var(--status-danger-fg)] opacity-90 leading-relaxed">
-                    Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại. Yêu cầu giữ chỗ này đã hết hiệu lực và không còn khả dụng để làm thủ tục nhận phòng. Quý khách vui lòng kiểm tra phòng trống và đặt lại đơn mới nếu vẫn có nhu cầu lưu trú.
+                    {{ i18n.pick('Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại. Yêu cầu giữ chỗ này đã hết hiệu lực và không còn khả dụng để làm thủ tục nhận phòng. Quý khách vui lòng kiểm tra phòng trống và đặt lại đơn mới nếu vẫn có nhu cầu lưu trú.', 'This hold is no longer valid for check-in. To book again, check availability and select a room.') }}
                   </p>
                 </div>
               </div>
@@ -965,26 +955,26 @@ export interface StatusErrorState {
                   <div class="space-y-1.5 flex-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-2">
                       <span class="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-xs font-bold uppercase bg-[var(--surface-card)] text-[var(--text-primary)] border border-[var(--border-strong)]">
-                        Đơn đặt phòng đã hủy
+                        {{ i18n.pick('Đơn đặt phòng đã hủy', 'Booking cancelled') }}
                       </span>
                       @if (detail.cancelledAtUtc) {
                         <span class="text-xs text-[var(--text-muted)] font-medium">
-                          Thời điểm hủy: <strong class="text-[var(--text-primary)] font-sans tabular-nums">{{ formatVietnamFullDateTime(detail.cancelledAtUtc) }}</strong>
+                          {{ i18n.pick('Thời điểm hủy:', 'Cancelled at:') }} <strong class="text-[var(--text-primary)] font-sans tabular-nums">{{ formatVietnamFullDateTime(detail.cancelledAtUtc) }}</strong>
                         </span>
                       }
                     </div>
                     <h2 class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
-                      Đơn đặt phòng đã được hủy trên hệ thống
+                      {{ i18n.pick('Đơn đặt phòng đã được hủy trên hệ thống', 'Your booking has been cancelled') }}
                     </h2>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-                      Yêu cầu hủy đặt phòng đã được ghi nhận. Mã đơn này đã ngừng hiệu lực và không còn khả dụng để làm thủ tục nhận phòng.
+                      {{ i18n.pick('Yêu cầu hủy đặt phòng đã được ghi nhận. Mã đơn này đã ngừng hiệu lực và không còn khả dụng để làm thủ tục nhận phòng.', 'We have recorded your cancellation. This booking reference is no longer valid for check-in.') }}
                     </p>
                   </div>
                 </div>
 
                 @if (detail.cancellationReason) {
                   <div class="p-3.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] space-y-1">
-                    <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Lý do hủy đặt phòng:</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">{{ i18n.pick('Lý do hủy đặt phòng:', 'Reason for cancellation:') }}</span>
                     <p class="font-medium text-[var(--text-primary)]">{{ detail.cancellationReason }}</p>
                   </div>
                 }
@@ -992,7 +982,7 @@ export interface StatusErrorState {
                 @if (detail.cancellationFee !== undefined && detail.cancellationFee !== null) {
                   <div class="p-4 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs space-y-2">
                     <div class="flex justify-between items-center text-[var(--text-secondary)]">
-                      <span>Phí hủy phòng áp dụng:</span>
+                      <span>{{ i18n.pick('Phí hủy phòng áp dụng:', 'Cancellation fee:') }}</span>
                       <span class="font-sans font-bold text-[var(--text-primary)] tabular-nums">{{ detail.cancellationFee | vndCurrency }}</span>
                     </div>
 
@@ -1000,33 +990,33 @@ export interface StatusErrorState {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <span class="font-bold text-[var(--status-success-fg)] flex items-center gap-1.5">
                           <i class="pi pi-wallet"></i>
-                          <span>Khoản tiền hoàn dự kiến:</span>
+                          <span>{{ i18n.pick('Khoản tiền hoàn dự kiến:', 'Estimated refund:') }}</span>
                         </span>
                         <div class="flex items-center gap-2">
                           <span class="font-sans font-black text-sm text-[var(--status-success-fg)] tabular-nums">{{ detail.refundableAmount | vndCurrency }}</span>
                           @if (detail.refundStatus === 'Refunded') {
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                               <i class="pi pi-check text-xs"></i>
-                              Đã hoàn tiền (Đã chi trả)
+                              {{ i18n.pick('Đã hoàn tiền (Đã chi trả)', 'Refund paid') }}
                             </span>
                           } @else {
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
                               <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                              Chờ đối soát & duyệt hoàn tiền
+                              {{ i18n.pick('Chờ đối soát & duyệt hoàn tiền', 'Awaiting review and refund approval') }}
                             </span>
                           }
                         </div>
                       </div>
                       <p class="text-xs text-[var(--text-muted)] italic">
                         @if (detail.refundStatus === 'Refunded') {
-                          * Khách sạn đã xác nhận chi trả khoản hoàn tiền cho quý khách theo phương thức hoàn tiền được xác nhận.
+                          {{ i18n.pick('* Khách sạn đã xác nhận chi trả khoản hoàn tiền cho quý khách theo phương thức hoàn tiền được xác nhận.', '* The hotel has confirmed payment using the agreed refund method.') }}
                         } @else {
-                          * Lưu ý: Khoản hoàn tiền đang chờ khách sạn kiểm tra, xác nhận và chưa được chuyển trả thực tế. Quản lý khách sạn sẽ đối soát và thực hiện chi trả theo quy định.
+                          {{ i18n.pick('* Lưu ý: Khoản hoàn tiền đang chờ khách sạn kiểm tra, xác nhận và chưa được chuyển trả thực tế. Quản lý khách sạn sẽ đối soát và thực hiện chi trả theo quy định.', '* The hotel still needs to review and approve the refund. The money has not yet been paid out.') }}
                         }
                       </p>
                     } @else {
                       <div class="pt-2 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
-                        Đơn đặt phòng không có khoản tiền hoàn dư theo chính sách hủy đã áp dụng.
+                        {{ i18n.pick('Đơn đặt phòng không có khoản tiền hoàn dư theo chính sách hủy đã áp dụng.', 'No refund is due under the applicable cancellation policy.') }}
                       </div>
                     }
                   </div>
@@ -1038,7 +1028,7 @@ export interface StatusErrorState {
                     class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold transition-colors shadow-2xs"
                   >
                     <i class="pi pi-search text-xs"></i>
-                    <span>Tìm và đặt phòng khác</span>
+                    <span>{{ i18n.pick('Tìm và đặt phòng khác', 'Find another room') }}</span>
                   </a>
                 </div>
               </div>
@@ -1046,7 +1036,7 @@ export interface StatusErrorState {
 
             <!-- B2. THANH TIẾN TRÌNH ĐẶT PHÒNG 3 BƯỚC (ĐÃ XÁC NHẬN -> NHẬN PHÒNG -> ĐANG LƯU TRÚ) -->
             @if (detail.status === 'Confirmed' || detail.status === 'CheckedIn' || detail.status === 'CheckedOut') {
-              <section aria-label="Tiến trình đặt phòng" class="mx-6 sm:mx-8 mb-6 p-4 sm:p-5 bg-[var(--surface-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-subtle)] shadow-xs print:hidden">
+              <section aria-label="{{ i18n.pick('Tiến trình đặt phòng', 'Booking progress') }}" class="mx-6 sm:mx-8 mb-6 p-4 sm:p-5 bg-[var(--surface-card)] rounded-2xl sm:rounded-3xl border border-[var(--border-subtle)] shadow-xs print:hidden">
                 <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 sm:gap-2">
 
                   <!-- Bước 1: Đã xác nhận -->
@@ -1055,8 +1045,8 @@ export interface StatusErrorState {
                       <i class="pi pi-check text-sm font-bold"></i>
                     </div>
                     <div>
-                      <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] block leading-tight">Đã xác nhận</span>
-                      <span class="text-xs text-[var(--text-muted)] leading-tight">Đặt phòng thành công</span>
+                      <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] block leading-tight">{{ i18n.pick('Đã xác nhận', 'Confirmed') }}</span>
+                      <span class="text-xs text-[var(--text-muted)] leading-tight">{{ i18n.pick('Đặt phòng thành công', 'Booking successful') }}</span>
                     </div>
                   </div>
 
@@ -1081,10 +1071,10 @@ export interface StatusErrorState {
                     </div>
                     <div>
                       <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] block leading-tight">
-                        {{ (detail.status === 'CheckedIn' || detail.status === 'CheckedOut') ? 'Đã nhận phòng' : 'Nhận phòng' }}
+                        {{ (detail.status === 'CheckedIn' || detail.status === 'CheckedOut') ? i18n.pick('Đã nhận phòng', 'Checked in') : i18n.pick('Nhận phòng', 'Check-in') }}
                       </span>
                       <span class="text-xs text-[var(--text-muted)] leading-tight">
-                        {{ (detail.status === 'CheckedIn' || detail.status === 'CheckedOut') ? 'Đã làm thủ tục' : 'Làm thủ tục tại lễ tân' }}
+                        {{ (detail.status === 'CheckedIn' || detail.status === 'CheckedOut') ? i18n.pick('Đã làm thủ tục', 'Check-in complete') : i18n.pick('Làm thủ tục tại lễ tân', 'Check in at reception') }}
                       </span>
                     </div>
                   </div>
@@ -1110,10 +1100,10 @@ export interface StatusErrorState {
                     </div>
                     <div>
                       <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)] block leading-tight">
-                        {{ detail.status === 'CheckedOut' ? 'Đã trả phòng' : 'Đang lưu trú' }}
+                        {{ detail.status === 'CheckedOut' ? i18n.pick('Đã trả phòng', 'Checked out') : i18n.pick('Đang lưu trú', 'Stay') }}
                       </span>
                       <span class="text-xs text-[var(--text-muted)] leading-tight">
-                        {{ detail.status === 'CheckedOut' ? 'Hoàn tất kỳ lưu trú' : (detail.status === 'CheckedIn' ? 'Đang trong kỳ lưu trú' : 'Sử dụng phòng') }}
+                        {{ detail.status === 'CheckedOut' ? i18n.pick('Hoàn tất kỳ lưu trú', 'Stay complete') : (detail.status === 'CheckedIn' ? i18n.pick('Đang trong kỳ lưu trú', 'Stay in progress') : i18n.pick('Sử dụng phòng', 'Enjoy your room')) }}
                       </span>
                     </div>
                   </div>
@@ -1128,16 +1118,16 @@ export interface StatusErrorState {
                 @if (isAlreadyReviewed()) {
                   @let existing = activeExistingReview();
                   @let displayRating = existing?.rating ?? reviewRating();
-                  <section aria-label="Đánh giá đã gửi" class="p-6 rounded-2xl sm:rounded-3xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--text-primary)] space-y-4 shadow-xs">
+                  <section aria-label="{{ i18n.pick('Đánh giá đã gửi', 'Submitted review') }}" class="p-6 rounded-2xl sm:rounded-3xl bg-[var(--status-success-bg)] border border-[var(--status-success-border)] text-[var(--text-primary)] space-y-4 shadow-xs">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div class="flex items-center gap-3">
                         <div class="w-10 h-10 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold text-lg shadow-sm shrink-0">
                           <i class="pi pi-check"></i>
                         </div>
                         <div>
-                          <h3 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">Cảm ơn bạn đã gửi đánh giá!</h3>
+                          <h3 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Cảm ơn bạn đã gửi đánh giá!', 'Thank you for your review!') }}</h3>
                           <p class="text-xs text-[var(--status-success-fg)]">
-                            Đánh giá của bạn đã được đối soát xác thực cho kỳ lưu trú tại {{ detail.propertyName }}.
+                            {{ i18n.pick('Đánh giá của bạn đã được đối soát xác thực cho kỳ lưu trú tại', 'Your review has been verified for your stay at') }} {{ detail.propertyName }}.
                           </p>
                         </div>
                       </div>
@@ -1149,35 +1139,35 @@ export interface StatusErrorState {
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-[var(--status-success-border)] text-xs text-[var(--text-primary)]">
-                      <span class="font-semibold">Điểm bạn đã đánh giá:</span>
+                      <span class="font-semibold">{{ i18n.pick('Điểm bạn đã đánh giá:', 'Your rating:') }}</span>
                       <div class="flex items-center text-amber-500">
                         @for (s of [1,2,3,4,5]; track s) {
                           <i class="pi" [ngClass]="s <= displayRating ? 'pi-star-fill' : 'pi-star text-[var(--border-strong)]'"></i>
                         }
                       </div>
-                      <span class="font-bold">({{ displayRating }}/5 sao - {{ getRatingLabel(displayRating) }})</span>
+                      <span class="font-bold">({{ displayRating }}{{ i18n.pick('/5 sao -', '/5 stars -') }} {{ getRatingLabel(displayRating) }})</span>
                     </div>
 
                     @if (existing && (existing.cleanlinessRating || existing.locationRating || existing.serviceRating || existing.valueRating)) {
                       <div class="flex flex-wrap items-center gap-2 text-xs">
                         @if (existing.cleanlinessRating) {
                           <span class="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] font-semibold">
-                            Vệ sinh: {{ existing.cleanlinessRating }}/5
+                            {{ i18n.pick('Vệ sinh:', 'Cleanliness:') }} {{ existing.cleanlinessRating }}/5
                           </span>
                         }
                         @if (existing.locationRating) {
                           <span class="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] font-semibold">
-                            Vị trí: {{ existing.locationRating }}/5
+                            {{ i18n.pick('Vị trí:', 'Location:') }} {{ existing.locationRating }}/5
                           </span>
                         }
                         @if (existing.serviceRating) {
                           <span class="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] font-semibold">
-                            Dịch vụ: {{ existing.serviceRating }}/5
+                            {{ i18n.pick('Dịch vụ:', 'Service:') }} {{ existing.serviceRating }}/5
                           </span>
                         }
                         @if (existing.valueRating) {
                           <span class="px-2.5 py-1 rounded-lg bg-[var(--surface-card)] border border-[var(--status-success-border)] text-[var(--status-success-fg)] font-semibold">
-                            Đáng giá: {{ existing.valueRating }}/5
+                            {{ i18n.pick('Đáng giá:', 'Value:') }} {{ existing.valueRating }}/5
                           </span>
                         }
                       </div>
@@ -1189,12 +1179,16 @@ export interface StatusErrorState {
                       </div>
                     }
 
+                    @if (existing?.photoIds; as photoIds) {
+                      <app-review-photos [photoIds]="photoIds" />
+                    }
+
                     @if (existing?.ownerReply) {
                       <div class="p-4 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs space-y-1.5">
                         <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                           <span class="font-bold text-[var(--brand-primary)] flex items-center gap-1.5">
                             <i class="pi pi-reply"></i>
-                            <span>Phản hồi từ cơ sở lưu trú</span>
+                            <span>{{ i18n.pick('Phản hồi từ cơ sở lưu trú', 'Property response') }}</span>
                           </span>
                           @if (existing?.repliedAtUtc) {
                             <span class="text-xs font-sans tabular-nums text-[var(--text-muted)]">
@@ -1207,30 +1201,31 @@ export interface StatusErrorState {
                     }
                   </section>
                 } @else {
-                  <section aria-label="Đánh giá kỳ nghỉ" class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs space-y-5">
+                  <section aria-label="{{ i18n.pick('Đánh giá kỳ nghỉ', 'Review your stay') }}" class="p-5 sm:p-6 rounded-2xl sm:rounded-3xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xs space-y-5">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[var(--border-subtle)] pb-3">
                       <div class="space-y-0.5">
                         <h3 class="font-display text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
                           <i class="pi pi-star-fill text-amber-500"></i>
-                          <span>Đánh giá kỳ nghỉ của bạn</span>
+                          <span>{{ i18n.pick('Đánh giá kỳ nghỉ của bạn', 'Review your stay') }}</span>
                         </h3>
                         <p class="text-xs text-[var(--text-muted)]">
-                          Chia sẻ cảm nhận thực tế để hỗ trợ cơ sở hoàn thiện chất lượng và giúp cộng đồng du khách.
+                          {{ i18n.pick('Chia sẻ cảm nhận thực tế để hỗ trợ cơ sở hoàn thiện chất lượng và giúp cộng đồng du khách.', 'Share your experience to help the property improve and other travellers plan their stay.') }}
                         </p>
                       </div>
                       <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] shrink-0 self-start sm:self-auto">
                         <i class="pi pi-shield text-xs"></i>
-                        <span>Đánh giá xác thực 100%</span>
+                        <span>{{ i18n.pick('Đánh giá xác thực 100%', '100% verified review') }}</span>
                       </span>
                     </div>
 
+                    <fieldset class="min-w-0 space-y-5" [disabled]="reviewSubmitting()" aria-label="{{ i18n.pick('Nội dung đánh giá', 'Review content') }}">
                     <!-- 1. Overall Rating -->
                     <div class="space-y-2">
                       <label class="block text-xs font-bold text-[var(--text-secondary)]">
-                        Đánh giá tổng quan <span class="text-[var(--status-danger-fg)]">*</span>
+                        {{ i18n.pick('Đánh giá tổng quan', 'Overall rating') }} <span class="text-[var(--status-danger-fg)]">*</span>
                       </label>
                       <div class="flex flex-wrap items-center gap-3">
-                        <div class="flex items-center gap-1 text-2xl cursor-pointer" role="radiogroup" aria-label="Số sao">
+                        <div class="flex items-center gap-1 text-2xl cursor-pointer" role="radiogroup" aria-label="{{ i18n.pick('Số sao', 'Star rating') }}">
                           @for (star of [1,2,3,4,5]; track star) {
                             <button
                               type="button"
@@ -1238,15 +1233,15 @@ export interface StatusErrorState {
                               [attr.aria-checked]="reviewRating() === star"
                               (click)="setReviewRating(star)"
                               class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center text-amber-400 hover:text-amber-500 hover:scale-110 active:scale-95 transition-all p-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
-                              [title]="star + ' sao'"
-                              [attr.aria-label]="star + ' sao'"
+                              [title]="star + i18n.pick(' sao', star === 1 ? ' star' : ' stars')"
+                              [attr.aria-label]="star + i18n.pick(' sao', star === 1 ? ' star' : ' stars')"
                             >
                               <i class="pi text-2xl" [ngClass]="star <= reviewRating() ? 'pi-star-fill text-amber-500' : 'pi-star text-[var(--border-strong)]'"></i>
                             </button>
                           }
                         </div>
                         <span class="text-xs font-bold px-3 py-1 rounded-lg bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                          {{ reviewRating() }}/5 sao — {{ getRatingLabel(reviewRating()) }}
+                          {{ reviewRating() }}{{ i18n.pick('/5 sao —', '/5 stars —') }} {{ getRatingLabel(reviewRating()) }}
                         </span>
                       </div>
                     </div>
@@ -1259,7 +1254,7 @@ export interface StatusErrorState {
                       <summary class="min-h-11 flex items-center justify-between gap-2 cursor-pointer list-none text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors">
                         <span class="inline-flex items-center gap-1.5">
                           <i class="pi pi-sliders-h text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                          <span>Chấm điểm chi tiết từng hạng mục (tùy chọn)</span>
+                          <span>{{ i18n.pick('Chấm điểm chi tiết từng hạng mục (tùy chọn)', 'Rate individual categories (optional)') }}</span>
                         </span>
                         <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] shrink-0 transition-transform duration-200 group-open:rotate-180" aria-hidden="true"></i>
                       </summary>
@@ -1267,17 +1262,17 @@ export interface StatusErrorState {
                         <!-- Cleanliness -->
                         <div class="p-3 rounded-xl bg-[var(--surface-card)] flex items-center justify-between gap-3">
                           <div class="text-xs">
-                            <span class="font-bold text-[var(--text-primary)] block">Vệ sinh &amp; Sạch sẽ</span>
-                            <span class="text-xs text-[var(--text-muted)]">Phòng ốc, drap giường, phòng tắm</span>
+                            <span class="font-bold text-[var(--text-primary)] block">{{ i18n.pick('Vệ sinh & Sạch sẽ', 'Cleanliness') }}</span>
+                            <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Phòng ốc, drap giường, phòng tắm', 'Rooms, bedding and bathrooms') }}</span>
                           </div>
-                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Vệ sinh">
+                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="{{ i18n.pick('Vệ sinh', 'Cleanliness') }}">
                             @for (s of [1,2,3,4,5]; track s) {
                               <button
                                 type="button"
                                 role="radio"
                                 [attr.aria-checked]="reviewCleanliness() === s"
                                 (click)="setSubRating('cleanliness', s)"
-                                [attr.aria-label]="'Vệ sinh ' + s + ' sao'"
+                                [attr.aria-label]="i18n.pick('Vệ sinh ', 'Cleanliness ') + s + i18n.pick(' sao', s === 1 ? ' star' : ' stars')"
                                 class="min-w-11 min-h-11 inline-flex items-center justify-center text-xs cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
                               >
                                 <i class="pi text-sm" [ngClass]="s <= reviewCleanliness() ? 'pi-star-fill text-amber-500' : 'pi-star text-[var(--border-strong)]'"></i>
@@ -1289,17 +1284,17 @@ export interface StatusErrorState {
                         <!-- Location -->
                         <div class="p-3 rounded-xl bg-[var(--surface-card)] flex items-center justify-between gap-3">
                           <div class="text-xs">
-                            <span class="font-bold text-[var(--text-primary)] block">Vị trí &amp; Cảnh quan</span>
-                            <span class="text-xs text-[var(--text-muted)]">Thuận tiện đi lại, gần điểm đến</span>
+                            <span class="font-bold text-[var(--text-primary)] block">{{ i18n.pick('Vị trí & Cảnh quan', 'Location and surroundings') }}</span>
+                            <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Thuận tiện đi lại, gần điểm đến', 'Transport links and nearby attractions') }}</span>
                           </div>
-                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Vị trí">
+                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="{{ i18n.pick('Vị trí', 'Location') }}">
                             @for (s of [1,2,3,4,5]; track s) {
                               <button
                                 type="button"
                                 role="radio"
                                 [attr.aria-checked]="reviewLocation() === s"
                                 (click)="setSubRating('location', s)"
-                                [attr.aria-label]="'Vị trí ' + s + ' sao'"
+                                [attr.aria-label]="i18n.pick('Vị trí ', 'Location ') + s + i18n.pick(' sao', s === 1 ? ' star' : ' stars')"
                                 class="min-w-11 min-h-11 inline-flex items-center justify-center text-xs cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
                               >
                                 <i class="pi text-sm" [ngClass]="s <= reviewLocation() ? 'pi-star-fill text-amber-500' : 'pi-star text-[var(--border-strong)]'"></i>
@@ -1311,17 +1306,17 @@ export interface StatusErrorState {
                         <!-- Service -->
                         <div class="p-3 rounded-xl bg-[var(--surface-card)] flex items-center justify-between gap-3">
                           <div class="text-xs">
-                            <span class="font-bold text-[var(--text-primary)] block">Dịch vụ &amp; Nhân viên</span>
-                            <span class="text-xs text-[var(--text-muted)]">Thái độ tiếp đón, hỗ trợ lễ tân</span>
+                            <span class="font-bold text-[var(--text-primary)] block">{{ i18n.pick('Dịch vụ & Nhân viên', 'Service and staff') }}</span>
+                            <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Thái độ tiếp đón, hỗ trợ lễ tân', 'Welcome and reception support') }}</span>
                           </div>
-                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Dịch vụ">
+                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="{{ i18n.pick('Dịch vụ', 'Service') }}">
                             @for (s of [1,2,3,4,5]; track s) {
                               <button
                                 type="button"
                                 role="radio"
                                 [attr.aria-checked]="reviewService() === s"
                                 (click)="setSubRating('service', s)"
-                                [attr.aria-label]="'Dịch vụ ' + s + ' sao'"
+                                [attr.aria-label]="i18n.pick('Dịch vụ ', 'Service ') + s + i18n.pick(' sao', s === 1 ? ' star' : ' stars')"
                                 class="min-w-11 min-h-11 inline-flex items-center justify-center text-xs cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
                               >
                                 <i class="pi text-sm" [ngClass]="s <= reviewService() ? 'pi-star-fill text-amber-500' : 'pi-star text-[var(--border-strong)]'"></i>
@@ -1333,17 +1328,17 @@ export interface StatusErrorState {
                         <!-- Value -->
                         <div class="p-3 rounded-xl bg-[var(--surface-card)] flex items-center justify-between gap-3">
                           <div class="text-xs">
-                            <span class="font-bold text-[var(--text-primary)] block">Đáng giá tiền</span>
-                            <span class="text-xs text-[var(--text-muted)]">Mức giá so với chất lượng nhận được</span>
+                            <span class="font-bold text-[var(--text-primary)] block">{{ i18n.pick('Đáng giá tiền', 'Value for money') }}</span>
+                            <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Mức giá so với chất lượng nhận được', 'Quality for the price') }}</span>
                           </div>
-                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="Đáng giá tiền">
+                          <div class="flex items-center gap-0.5" role="radiogroup" aria-label="{{ i18n.pick('Đáng giá tiền', 'Value for money') }}">
                             @for (s of [1,2,3,4,5]; track s) {
                               <button
                                 type="button"
                                 role="radio"
                                 [attr.aria-checked]="reviewValue() === s"
                                 (click)="setSubRating('value', s)"
-                                [attr.aria-label]="'Đáng giá ' + s + ' sao'"
+                                [attr.aria-label]="i18n.pick('Đáng giá ', 'Value ') + s + i18n.pick(' sao', s === 1 ? ' star' : ' stars')"
                                 class="min-w-11 min-h-11 inline-flex items-center justify-center text-xs cursor-pointer hover:scale-110 transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] rounded-lg"
                               >
                                 <i class="pi text-sm" [ngClass]="s <= reviewValue() ? 'pi-star-fill text-amber-500' : 'pi-star text-[var(--border-strong)]'"></i>
@@ -1358,10 +1353,10 @@ export interface StatusErrorState {
                     <div class="space-y-1.5">
                       <div class="flex justify-between items-center text-xs">
                         <label for="review-comment-textarea" class="font-bold text-[var(--text-secondary)]">
-                          Nhận xét chi tiết (tùy chọn)
+                          {{ i18n.pick('Nhận xét chi tiết (tùy chọn)', 'Detailed review (optional)') }}
                         </label>
                         <span class="text-[var(--text-muted)] font-sans text-xs tabular-nums">
-                          {{ reviewComment().length }}/1500 ký tự
+                          {{ reviewComment().length }}{{ i18n.pick('/1500 ký tự', '/1500 characters') }}
                         </span>
                       </div>
                       <textarea
@@ -1370,16 +1365,19 @@ export interface StatusErrorState {
                         maxlength="1500"
                         [ngModel]="reviewComment()"
                         (ngModelChange)="reviewComment.set($event)"
-                        placeholder="Hãy chia sẻ điều bạn ưng ý nhất hoặc góp ý chân thành để cơ sở cải thiện tốt hơn..."
+                        placeholder="{{ i18n.pick('Hãy chia sẻ điều bạn ưng ý nhất hoặc góp ý chân thành để cơ sở cải thiện tốt hơn...', 'What did you like most? What could the property improve?') }}"
                         class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] bg-[var(--surface-subtle)] focus:bg-[var(--surface-card)] focus:outline-[var(--focus-ring)] transition-all resize-y"
                       ></textarea>
                     </div>
+
+                    <app-review-photo-picker #picker [busy]="reviewSubmitting()" />
+                    </fieldset>
 
                     <!-- Error Alert -->
                     @if (reviewError()) {
                       <div role="alert" class="p-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2">
                         <i class="pi pi-exclamation-circle mt-0.5 shrink-0"></i>
-                        <span>{{ reviewError() }}</span>
+                        <span>{{ localizeMessage(reviewError()) }}</span>
                       </div>
                     }
 
@@ -1388,15 +1386,15 @@ export interface StatusErrorState {
                       <button
                         type="button"
                         (click)="submitGuestReview()"
-                        [disabled]="reviewSubmitting()"
+                        [disabled]="reviewSubmitting() || !!picker.error()"
                         class="min-h-[44px] px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed shadow-xs transition-colors cursor-pointer flex items-center gap-2"
                       >
                         @if (reviewSubmitting()) {
                           <i class="pi pi-spin pi-spinner text-xs"></i>
-                          <span>Đang gửi đánh giá...</span>
+                          <span>{{ i18n.pick('Đang gửi đánh giá...', 'Sending review…') }}</span>
                         } @else {
                           <i class="pi pi-send text-xs"></i>
-                          <span>Gửi đánh giá xác thực</span>
+                          <span>{{ i18n.pick('Gửi đánh giá xác thực', 'Submit verified review') }}</span>
                         }
                       </button>
                     </div>
@@ -1412,39 +1410,39 @@ export interface StatusErrorState {
               <div class="space-y-4">
                 <h3 class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
                   <i class="pi pi-building text-[var(--text-muted)]"></i>
-                  <span>Thông tin lưu trú</span>
+                  <span>{{ i18n.pick('Thông tin lưu trú', 'Stay details') }}</span>
                 </h3>
                 <div class="bg-[var(--surface-card)] rounded-2xl p-5 border border-[var(--border-subtle)] shadow-xs space-y-3 text-xs">
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Cơ sở lưu trú:</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Cơ sở lưu trú:', 'Property:') }}</span>
                     <span class="font-bold text-[var(--text-primary)] text-right">{{ detail.propertyName }}</span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Hạng phòng:</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Hạng phòng:', 'Room type:') }}</span>
                     <span class="font-bold text-[var(--text-primary)] text-right">{{ detail.roomTypeName }}</span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Hình thức thuê:</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Hình thức thuê:', 'Stay type:') }}</span>
                     <span class="font-bold text-[var(--brand-primary)]">{{ getRentalTypeLabel(detail.rentalType) }}</span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Nhận phòng (Check-in):</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Nhận phòng (Check-in):', 'Check-in:') }}</span>
                     <span class="font-bold text-[var(--text-primary)] text-right font-sans tabular-nums">
                       {{ formatStayDate(detail.checkInDate, detail.startAtUtc, detail.rentalType) }}
                     </span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Trả phòng (Check-out):</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Trả phòng (Check-out):', 'Check-out:') }}</span>
                     <span class="font-bold text-[var(--text-primary)] text-right font-sans tabular-nums">
                       {{ formatStayDate(detail.checkOutDate, detail.endAtUtc, detail.rentalType) }}
                     </span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Số lượng khách:</span>
-                    <span class="font-semibold text-[var(--text-primary)] tabular-nums">{{ detail.numberOfGuests }} khách</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Số lượng khách:', 'Number of guests:') }}</span>
+                    <span class="font-semibold text-[var(--text-primary)] tabular-nums">{{ detail.numberOfGuests }} {{ i18n.pick('khách', detail.numberOfGuests === 1 ? 'guest' : 'guests') }}</span>
                   </div>
                   <div class="flex justify-between items-center py-1.5 border-b border-[var(--border-subtle)]">
-                    <span class="text-[var(--text-muted)]">Khách lưu trú (đã che một phần thông tin):</span>
+                    <span class="text-[var(--text-muted)]">{{ i18n.pick('Khách lưu trú (đã che một phần thông tin):', 'Guest (partially masked):') }}</span>
                     <span class="font-semibold text-[var(--text-primary)] text-right">
                       {{ detail.maskedGuestName }}
                       @if (detail.maskedGuestEmail) {
@@ -1454,12 +1452,12 @@ export interface StatusErrorState {
                   </div>
                   @if (detail.maskedGuestPhone) {
                     <div class="flex justify-between items-center pt-1">
-                      <span class="text-[var(--text-muted)]">Số điện thoại:</span>
+                      <span class="text-[var(--text-muted)]">{{ i18n.pick('Số điện thoại:', 'Phone number:') }}</span>
                       <div class="flex items-center gap-2">
                         <span class="font-semibold text-[var(--text-primary)] font-mono tabular-nums">{{ detail.maskedGuestPhone }}</span>
                         @if (detail.isPhoneVerified) {
                           <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                            <i class="pi pi-check-circle text-xs"></i> Đã xác thực OTP</span>
+                            <i class="pi pi-check-circle text-xs"></i> {{ i18n.pick('Đã xác thực OTP', 'OTP verified') }}</span>
                         }
                       </div>
                     </div>
@@ -1472,53 +1470,55 @@ export interface StatusErrorState {
                 <div class="space-y-4">
                   <h3 class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5">
                     <i class="pi pi-credit-card text-[var(--text-muted)]"></i>
-                    <span>Chi tiết thanh toán</span>
+                    <span>{{ i18n.pick('Chi tiết thanh toán', 'Payment details') }}</span>
                   </h3>
                   <div data-testid="financial-summary-card" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-5 shadow-xs space-y-3 text-xs">
                     <div class="flex justify-between items-center text-[var(--text-secondary)]">
-                      <span>Tổng tiền lưu trú:</span>
+                      <span>{{ i18n.pick('Tổng tiền lưu trú:', 'Total stay cost:') }}</span>
                       <span class="font-bold text-[var(--text-primary)] font-sans text-sm tabular-nums">{{ detail.totalAmount | vndCurrency }}</span>
                     </div>
 
                     @if (detail.depositRequired > 0) {
                       <div class="flex justify-between items-center text-[var(--text-secondary)]">
-                        <span>Khoản đặt cọc yêu cầu:</span>
+                        <span>{{ i18n.pick('Khoản đặt cọc yêu cầu:', 'Required deposit:') }}</span>
                         <span class="font-sans font-semibold text-[var(--status-warning-fg)] tabular-nums">{{ detail.depositRequired | vndCurrency }}</span>
                       </div>
                     }
 
                     <div class="flex justify-between items-center text-[var(--status-success-fg)] bg-[var(--status-success-bg)] rounded-xl p-2.5 border border-[var(--status-success-border)] font-semibold">
-                      <span>Số tiền đã thanh toán:</span>
+                      <span>{{ i18n.pick('Số tiền đã thanh toán:', 'Amount paid:') }}</span>
                       <span class="font-sans font-bold tabular-nums">{{ detail.paidAmount | vndCurrency }}</span>
                     </div>
 
-                    @if (detail.status === 'PendingPayment' && getRemainingDeposit(detail) > 0) {
+                    @if (detail.status === 'PendingPayment' && !isHoldExpired() && !detail.isFullyPaid && detail.remainingBalance > 0 && getRemainingDeposit(detail) > 0) {
                       <div class="flex justify-between items-center text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] rounded-xl p-2.5 border border-[var(--status-warning-border)] font-semibold">
                         <span class="flex items-center gap-1.5">
                           <i class="pi pi-exclamation-circle text-xs"></i>
-                          <span>Cọc còn thiếu để xác nhận:</span>
+                          <span>{{ i18n.pick('Cọc còn thiếu để xác nhận:', 'Deposit due to confirm:') }}</span>
                         </span>
                         <span class="font-sans font-bold tabular-nums">{{ getRemainingDeposit(detail) | vndCurrency }}</span>
                       </div>
                     }
 
-                    <div class="flex justify-between items-center text-[var(--brand-primary)] font-black text-sm pt-2.5 border-t border-[var(--border-subtle)]">
-                      <span>Tổng còn phải thanh toán:</span>
-                      <span class="font-sans text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
-                    </div>
+                @if (detail.status !== 'Cancelled' && detail.status !== 'Expired' && (detail.status !== 'PendingPayment' || !isHoldExpired())) {
+                      <div class="flex justify-between items-center text-[var(--brand-primary)] font-black text-sm pt-2.5 border-t border-[var(--border-subtle)]">
+                        <span>{{ i18n.pick('Tổng còn phải thanh toán:', 'Outstanding balance:') }}</span>
+                        <span class="font-sans text-base tabular-nums">{{ detail.remainingBalance | vndCurrency }}</span>
+                      </div>
+                }
 
                     @if (detail.isFullyPaid) {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-                        <span class="text-[var(--text-muted)]">Tình trạng thanh toán:</span>
+                        <span class="text-[var(--text-muted)]">{{ i18n.pick('Tình trạng thanh toán:', 'Payment status:') }}</span>
                         <span class="font-bold text-[var(--status-success-fg)] flex items-center gap-1">
                           <i class="pi pi-check text-xs"></i>
-                          <span>Đã thanh toán đủ 100%</span>
+                          <span>{{ i18n.pick('Đã thanh toán đủ 100%', 'Paid in full') }}</span>
                         </span>
                       </div>
                     } @else if (detail.paidAmount > 0) {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
-                        <span class="text-[var(--text-muted)]">Tình trạng thanh toán:</span>
-                        <span class="font-semibold text-[var(--status-warning-fg)]">Đã thanh toán một phần</span>
+                        <span class="text-[var(--text-muted)]">{{ i18n.pick('Tình trạng thanh toán:', 'Payment status:') }}</span>
+                        <span class="font-semibold text-[var(--status-warning-fg)]">{{ i18n.pick('Đã thanh toán một phần', 'Partially paid') }}</span>
                       </div>
                     }
                   </div>
@@ -1529,7 +1529,7 @@ export interface StatusErrorState {
                   <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] p-5 shadow-xs space-y-2 text-xs">
                     <div class="text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider flex items-center gap-1.5 mb-2">
                       <i class="pi pi-list text-[var(--text-muted)]"></i>
-                      <span>Bảng phân rã chi phí</span>
+                      <span>{{ i18n.pick('Bảng phân rã chi phí', 'Cost breakdown') }}</span>
                     </div>
                     <div class="divide-y divide-[var(--border-subtle)]">
                       @for (item of detail.breakdown; track $index) {
@@ -1554,7 +1554,7 @@ export interface StatusErrorState {
                   class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] border border-[var(--border-strong)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] transition-colors cursor-pointer flex items-center gap-1.5 shadow-2xs"
                 >
                   <i class="pi" [ngClass]="isCopied() ? 'pi-check text-[var(--status-success-fg)]' : 'pi-copy'" aria-hidden="true"></i>
-                  <span>{{ isCopied() ? 'Đã sao chép mã' : 'Sao chép mã tra cứu' }}</span>
+                  <span>{{ isCopied() ? i18n.pick('Đã sao chép mã', 'Code copied') : i18n.pick('Sao chép mã tra cứu', 'Copy lookup code') }}</span>
                 </button>
               </div>
 
@@ -1567,7 +1567,7 @@ export interface StatusErrorState {
                       class="min-h-11 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-card)] hover:underline underline-offset-2 transition-colors cursor-pointer inline-flex items-center gap-1.5"
                     >
                       <i class="pi pi-calendar text-xs" aria-hidden="true"></i>
-                      <span>Đổi lịch lưu trú</span>
+                      <span>{{ i18n.pick('Đổi lịch lưu trú', 'Change stay dates') }}</span>
                     </button>
                   }
 
@@ -1576,10 +1576,10 @@ export interface StatusErrorState {
                       type="button"
                       (click)="openCancelModal()"
                       class="min-h-11 px-2.5 py-2 rounded-lg text-xs font-semibold text-[var(--status-danger-fg)] hover:bg-[var(--status-danger-bg)] hover:underline underline-offset-2 transition-colors cursor-pointer inline-flex items-center gap-1.5"
-                      [title]="isUnpaidHold(detail) ? 'Hủy lượt giữ phòng này' : 'Yêu cầu hủy đặt phòng và xem trước chính sách hoàn tiền'"
+                      [title]="isUnpaidHold(detail) ? i18n.pick('Hủy lượt giữ phòng này', 'Cancel this room hold') : i18n.pick('Yêu cầu hủy đặt phòng và xem trước chính sách hoàn tiền', 'Request cancellation and preview the refund policy')"
                     >
                       <i class="pi pi-times text-xs" aria-hidden="true"></i>
-                      <span>{{ isUnpaidHold(detail) ? 'Hủy giữ phòng' : 'Yêu cầu hủy đặt phòng' }}</span>
+                      <span>{{ isUnpaidHold(detail) ? i18n.pick('Hủy giữ phòng', 'Cancel hold') : i18n.pick('Yêu cầu hủy đặt phòng', 'Request cancellation') }}</span>
                     </button>
                   }
 
@@ -1587,7 +1587,7 @@ export interface StatusErrorState {
                     routerLink="/booking"
                     class="min-h-11 px-2.5 py-2 rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:underline underline-offset-2 transition-colors cursor-pointer inline-flex items-center justify-center"
                   >
-                    Tra cứu / Đặt khác
+                    {{ i18n.pick('Tra cứu / Đặt khác', 'Look up / Book again') }}
                   </a>
                 </div>
               } @else {
@@ -1599,7 +1599,7 @@ export interface StatusErrorState {
                       class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold border border-[var(--brand-primary-200)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
                     >
                       <i class="pi pi-calendar text-xs" aria-hidden="true"></i>
-                      <span>Đổi lịch lưu trú</span>
+                      <span>{{ i18n.pick('Đổi lịch lưu trú', 'Change stay dates') }}</span>
                     </button>
                   }
 
@@ -1608,10 +1608,10 @@ export interface StatusErrorState {
                       type="button"
                       (click)="openCancelModal()"
                       class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold border border-[var(--status-danger-border)] bg-[var(--surface-card)] hover:bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] transition-colors cursor-pointer shadow-2xs flex items-center gap-1.5"
-                      [title]="isUnpaidHold(detail) ? 'Hủy lượt giữ phòng này' : 'Yêu cầu hủy đặt phòng và xem trước chính sách hoàn tiền'"
+                      [title]="isUnpaidHold(detail) ? i18n.pick('Hủy lượt giữ phòng này', 'Cancel this room hold') : i18n.pick('Yêu cầu hủy đặt phòng và xem trước chính sách hoàn tiền', 'Request cancellation and preview the refund policy')"
                     >
                       <i class="pi pi-times text-xs" aria-hidden="true"></i>
-                      <span>{{ isUnpaidHold(detail) ? 'Hủy giữ phòng' : 'Yêu cầu hủy đặt phòng' }}</span>
+                      <span>{{ isUnpaidHold(detail) ? i18n.pick('Hủy giữ phòng', 'Cancel hold') : i18n.pick('Yêu cầu hủy đặt phòng', 'Request cancellation') }}</span>
                     </button>
                   }
 
@@ -1620,7 +1620,7 @@ export interface StatusErrorState {
                     (click)="resetToSearch()"
                     class="min-h-11 px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] transition-colors cursor-pointer shadow-2xs inline-flex items-center justify-center"
                   >
-                    Tra cứu mã khác
+                    {{ i18n.pick('Tra cứu mã khác', 'Look up another booking') }}
                   </button>
 
                   @if (detail.status === 'Expired' || detail.status === 'Cancelled') {
@@ -1628,14 +1628,14 @@ export interface StatusErrorState {
                       routerLink="/booking"
                       class="min-h-11 inline-flex items-center justify-center px-5 py-2.5 rounded-xl text-xs font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] transition-colors cursor-pointer shadow-xs"
                     >
-                      Đặt phòng khác
+                      {{ i18n.pick('Đặt phòng khác', 'Make another booking') }}
                     </a>
                   } @else if (detail.status !== 'Confirmed') {
                     <a
                       routerLink="/booking"
                       class="min-h-11 inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-card)] border border-[var(--border-subtle)] hover:bg-[var(--surface-canvas)] text-[var(--text-secondary)] transition-colors cursor-pointer shadow-2xs"
                     >
-                      Đặt phòng khác
+                      {{ i18n.pick('Đặt phòng khác', 'Make another booking') }}
                     </a>
                   }
                 </div>
@@ -1650,7 +1650,7 @@ export interface StatusErrorState {
             <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
               <div>
                 <div class="text-xs font-black tracking-widest text-slate-500 uppercase">
-                  LUXESTAY — XÁC NHẬN ĐẶT PHÒNG
+                  {{ i18n.pick('LUXESTAY — XÁC NHẬN ĐẶT PHÒNG', 'LUXESTAY — BOOKING CONFIRMATION') }}
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
                   {{ getPrintDocumentTitle(detail.status) }}
@@ -1660,7 +1660,7 @@ export interface StatusErrorState {
                 </p>
               </div>
               <div class="text-right shrink-0">
-                <div class="text-xs font-semibold text-slate-500">Mã đặt phòng</div>
+                <div class="text-xs font-semibold text-slate-500">{{ i18n.pick('Mã đặt phòng', 'Booking reference') }}</div>
                 <div class="text-base font-black font-mono tracking-wider text-slate-900">
                   {{ detail.confirmationCode }}
                 </div>
@@ -1668,7 +1668,7 @@ export interface StatusErrorState {
                   {{ getStatusLabel(detail.status) }}
                 </div>
                 <div class="text-xs text-slate-500 mt-1">
-                  Ngày in: {{ getCurrentPrintDate() }}
+                  {{ i18n.pick('Ngày in:', 'Printed on:') }} {{ getCurrentPrintDate() }}
                 </div>
               </div>
             </div>
@@ -1676,10 +1676,10 @@ export interface StatusErrorState {
             <!-- 2. THÔNG BÁO QUY ĐỊNH GIỮ PHÒNG (NẾU PENDING PAYMENT) -->
             @if (detail.status === 'PendingPayment' && detail.holdExpiresAtUtc) {
               <div class="mb-4 p-2.5 border border-amber-300 bg-amber-50/50 rounded-lg text-xs text-amber-950">
-                <span class="font-bold uppercase tracking-wider text-xs">Hạn thanh toán giữ phòng:</span>
+                <span class="font-bold uppercase tracking-wider text-xs">{{ i18n.pick('Hạn thanh toán giữ phòng:', 'Payment deadline:') }}</span>
                 <span class="font-bold ml-1">{{ formatAbsoluteDeadline(detail.holdExpiresAtUtc) }}</span>
                 <span class="block text-xs text-amber-800 mt-0.5">
-                  Vui lòng hoàn tất thanh toán trước thời điểm trên. Sau thời hạn này, phòng sẽ tự động được giải phóng cho khách khác.
+                  {{ i18n.pick('Vui lòng hoàn tất thanh toán trước thời điểm trên. Sau thời hạn này, phòng sẽ tự động được giải phóng cho khách khác.', 'Complete payment before the deadline. If the hold expires, the room will be released automatically.') }}
                 </span>
               </div>
             }
@@ -1689,25 +1689,25 @@ export interface StatusErrorState {
               <!-- Cột trái: Thông tin cơ sở lưu trú -->
               <div class="border border-slate-200 rounded-lg p-3 space-y-2">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">
-                  Cơ sở lưu trú & Hạng phòng
+                  {{ i18n.pick('Cơ sở lưu trú & Hạng phòng', 'Property and room type') }}
                 </div>
                 <div>
-                  <div class="text-xs font-semibold text-slate-500">Tên cơ sở:</div>
-                  <div class="text-xs font-bold text-slate-900">{{ detail.propertyName || 'Chưa cập nhật' }}</div>
+                  <div class="text-xs font-semibold text-slate-500">{{ i18n.pick('Tên cơ sở:', 'Property name:') }}</div>
+                  <div class="text-xs font-bold text-slate-900">{{ detail.propertyName || i18n.pick('Chưa cập nhật', 'Not available') }}</div>
                 </div>
                 @if (detail.propertyAddress) {
                   <div>
-                    <div class="text-xs font-semibold text-slate-500">Địa chỉ:</div>
+                    <div class="text-xs font-semibold text-slate-500">{{ i18n.pick('Địa chỉ:', 'Address:') }}</div>
                     <div class="text-xs text-slate-700 leading-snug">{{ detail.propertyAddress }}</div>
                   </div>
                 }
                 <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
                   <div>
-                    <span class="text-slate-500 text-xs">Hạng phòng:</span>
-                    <div class="font-bold text-slate-800 text-xs">{{ detail.roomTypeName || 'Tiêu chuẩn' }}</div>
+                    <span class="text-slate-500 text-xs">{{ i18n.pick('Hạng phòng:', 'Room type:') }}</span>
+                    <div class="font-bold text-slate-800 text-xs">{{ detail.roomTypeName || i18n.pick('Tiêu chuẩn', 'Standard') }}</div>
                   </div>
                   <div>
-                    <span class="text-slate-500 text-xs">Hình thức thuê:</span>
+                    <span class="text-slate-500 text-xs">{{ i18n.pick('Hình thức thuê:', 'Stay type:') }}</span>
                     <div class="font-bold text-slate-800 text-xs">{{ getRentalTypeLabel(detail.rentalType) }}</div>
                   </div>
                 </div>
@@ -1716,27 +1716,27 @@ export interface StatusErrorState {
               <!-- Cột phải: Thông tin khách & Lịch lưu trú -->
               <div class="border border-slate-200 rounded-lg p-3 space-y-2">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400 border-b border-slate-100 pb-1">
-                  Thông tin khách & Lịch lưu trú
+                  {{ i18n.pick('Thông tin khách & Lịch lưu trú', 'Guest and stay details') }}
                 </div>
                 <div class="grid grid-cols-2 gap-2">
                   <div>
-                    <div class="text-slate-500 text-xs">Khách đại diện:</div>
-                    <div class="font-bold text-slate-900 text-xs">{{ detail.maskedGuestName || 'Khách lưu trú' }}</div>
+                    <div class="text-slate-500 text-xs">{{ i18n.pick('Khách đại diện:', 'Lead guest:') }}</div>
+                    <div class="font-bold text-slate-900 text-xs">{{ detail.maskedGuestName || i18n.pick('Khách lưu trú', 'Guest') }}</div>
                   </div>
                   <div>
-                    <div class="text-slate-500 text-xs">Số lượng khách:</div>
-                    <div class="font-bold text-slate-900 text-xs">{{ detail.numberOfGuests }} khách</div>
+                    <div class="text-slate-500 text-xs">{{ i18n.pick('Số lượng khách:', 'Number of guests:') }}</div>
+                    <div class="font-bold text-slate-900 text-xs">{{ detail.numberOfGuests }} {{ i18n.pick('khách', detail.numberOfGuests === 1 ? 'guest' : 'guests') }}</div>
                   </div>
                 </div>
                 <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
                   <div>
-                    <span class="text-slate-500 text-xs">Nhận phòng (Check-in):</span>
+                    <span class="text-slate-500 text-xs">{{ i18n.pick('Nhận phòng (Check-in):', 'Check-in:') }}</span>
                     <div class="font-bold text-slate-900 text-xs">
                       {{ formatStayDate(detail.checkInDate, detail.startAtUtc, detail.rentalType) }}
                     </div>
                   </div>
                   <div>
-                    <span class="text-slate-500 text-xs">Trả phòng (Check-out):</span>
+                    <span class="text-slate-500 text-xs">{{ i18n.pick('Trả phòng (Check-out):', 'Check-out:') }}</span>
                     <div class="font-bold text-slate-900 text-xs">
                       {{ formatStayDate(detail.checkOutDate, detail.endAtUtc, detail.rentalType) }}
                     </div>
@@ -1744,7 +1744,7 @@ export interface StatusErrorState {
                 </div>
                 @if (detail.maskedGuestPhone || detail.maskedGuestEmail) {
                   <div class="text-xs text-slate-500 pt-1 border-t border-slate-100">
-                    <span>Liên hệ: </span>
+                    <span>{{ i18n.pick('Liên hệ:', 'Contact:') }} </span>
                     @if (detail.maskedGuestPhone) {
                       <span class="font-medium text-slate-700 mr-2">{{ detail.maskedGuestPhone }}</span>
                     }
@@ -1759,30 +1759,30 @@ export interface StatusErrorState {
             <!-- 4. BẢNG CHI TIẾT TÀI CHÍNH -->
             <div class="mb-4 text-xs break-inside-avoid">
               <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                Chi tiết thanh toán & Quyết toán
+                {{ i18n.pick('Chi tiết thanh toán & Quyết toán', 'Payment and settlement details') }}
               </div>
               <table class="w-full border-collapse border border-slate-300 text-left text-xs">
                 <thead>
                   <tr class="bg-slate-100 border-b border-slate-300">
-                    <th class="py-1.5 px-3 font-bold text-slate-700">Khoản mục</th>
-                    <th class="py-1.5 px-3 font-bold text-right text-slate-700 w-44">Số tiền (VNĐ)</th>
+                    <th class="py-1.5 px-3 font-bold text-slate-700">{{ i18n.pick('Khoản mục', 'Item') }}</th>
+                    <th class="py-1.5 px-3 font-bold text-right text-slate-700 w-44">{{ i18n.pick('Số tiền (VNĐ)', 'Amount (VND)') }}</th>
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                   <tr>
-                    <td class="py-1.5 px-3 text-slate-800">Tổng tiền lưu trú (Đã bao gồm thuế & phí)</td>
+                    <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Tổng tiền lưu trú (Đã bao gồm thuế & phí)', 'Total stay cost (including taxes and fees)') }}</td>
                     <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.totalAmount | vndCurrency }}</td>
                   </tr>
                   <tr>
-                    <td class="py-1.5 px-3 text-slate-800">Khoản đặt cọc yêu cầu</td>
+                    <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Khoản đặt cọc yêu cầu', 'Required deposit') }}</td>
                     <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.depositRequired | vndCurrency }}</td>
                   </tr>
                   <tr>
-                    <td class="py-1.5 px-3 text-slate-800">Số tiền đã thanh toán</td>
+                    <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Số tiền đã thanh toán', 'Amount paid') }}</td>
                     <td class="py-1.5 px-3 text-right font-semibold text-[var(--status-success-fg)] tabular-nums">{{ detail.paidAmount | vndCurrency }}</td>
                   </tr>
                   <tr class="bg-slate-50 font-bold">
-                    <td class="py-2 px-3 text-slate-900 uppercase text-xs">Tổng còn phải thanh toán</td>
+                    <td class="py-2 px-3 text-slate-900 uppercase text-xs">{{ i18n.pick('Tổng còn phải thanh toán', 'Outstanding balance') }}</td>
                     <td class="py-2 px-3 text-right text-sm text-slate-900 font-sans tabular-nums font-bold">{{ detail.remainingBalance | vndCurrency }}</td>
                   </tr>
                 </tbody>
@@ -1793,15 +1793,15 @@ export interface StatusErrorState {
             @if (detail.breakdown && detail.breakdown.length > 0) {
               <div class="mb-4 text-xs break-inside-avoid">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                  Bảng phân rã chi tiết các khoản mục
+                  {{ i18n.pick('Bảng phân rã chi tiết các khoản mục', 'Itemised charges') }}
                 </div>
                 <table class="w-full border-collapse border border-slate-200 text-left text-xs">
                   <thead>
                     <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
-                      <th class="py-1 px-2 font-semibold">Mô tả khoản mục</th>
-                      <th class="py-1 px-2 font-semibold text-center w-20">Số lượng</th>
-                      <th class="py-1 px-2 font-semibold text-right w-28">Đơn giá</th>
-                      <th class="py-1 px-2 font-semibold text-right w-28">Thành tiền</th>
+                      <th class="py-1 px-2 font-semibold">{{ i18n.pick('Mô tả khoản mục', 'Description') }}</th>
+                      <th class="py-1 px-2 font-semibold text-center w-20">{{ i18n.pick('Số lượng', 'Quantity') }}</th>
+                      <th class="py-1 px-2 font-semibold text-right w-28">{{ i18n.pick('Đơn giá', 'Unit price') }}</th>
+                      <th class="py-1 px-2 font-semibold text-right w-28">{{ i18n.pick('Thành tiền', 'Subtotal') }}</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-slate-100">
@@ -1821,8 +1821,8 @@ export interface StatusErrorState {
             <!-- 6. GHI CHÚ CHỨNG TỪ & ĐIỀU KHOẢN -->
             <div class="border-t border-slate-200 pt-2.5 text-xs text-slate-500 space-y-1 break-inside-avoid">
               <div class="flex justify-between items-center text-slate-400">
-                <span>Hệ thống đặt phòng LuxeStay</span>
-                <span>Phiếu chứng từ điện tử</span>
+                <span>{{ i18n.pick('Hệ thống đặt phòng LuxeStay', 'LuxeStay booking system') }}</span>
+                <span>{{ i18n.pick('Phiếu chứng từ điện tử', 'Electronic voucher') }}</span>
               </div>
               <p class="leading-relaxed">
                 * Phiếu thông tin này được trích xuất trực tiếp từ hệ thống quản lý đặt phòng LuxeStay. Quý khách vui lòng xuất trình phiếu này kèm giấy tờ tùy thân hợp lệ khi làm thủ tục nhận phòng tại cơ sở lưu trú.
@@ -1856,10 +1856,10 @@ export interface StatusErrorState {
               </div>
               <div>
                 <h2 id="modal-cancel-title" class="font-display text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
-                  {{ isUnpaidHold() ? 'Xác nhận hủy giữ phòng' : 'Xác nhận yêu cầu hủy đặt phòng' }}
+                  {{ isUnpaidHold() ? i18n.pick('Xác nhận hủy giữ phòng', 'Confirm hold cancellation') : i18n.pick('Xác nhận yêu cầu hủy đặt phòng', 'Confirm cancellation request') }}
                 </h2>
                 <p class="text-xs text-[var(--text-muted)] mt-0.5">
-                  Mã đơn: <strong class="font-mono text-[var(--text-primary)]">{{ booking()?.confirmationCode }}</strong> • {{ booking()?.propertyName }}
+                  {{ i18n.pick('Mã đơn:', 'Booking reference:') }} <strong class="font-mono text-[var(--text-primary)]">{{ booking()?.confirmationCode }}</strong> • {{ booking()?.propertyName }}
                 </p>
               </div>
             </div>
@@ -1868,7 +1868,7 @@ export interface StatusErrorState {
               (click)="closeCancelModal()"
               [disabled]="isCancelling()"
               class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] p-2 rounded-xl hover:bg-[var(--surface-subtle)] transition-colors cursor-pointer disabled:opacity-50"
-              aria-label="Đóng cửa sổ"
+              aria-label="{{ i18n.pick('Đóng cửa sổ', 'Close dialog') }}"
             >
               <i class="pi pi-times text-base"></i>
             </button>
@@ -1879,43 +1879,43 @@ export interface StatusErrorState {
             @if (isLoadingCancelPreview()) {
               <div class="p-10 text-center space-y-3">
                 <div class="animate-spin w-8 h-8 border-4 border-[var(--status-danger-fg)] border-t-transparent rounded-full mx-auto"></div>
-                <p class="font-semibold text-[var(--text-secondary)]">Đang đối soát chính sách hủy và tính toán số tiền hoàn dự kiến...</p>
+                <p class="font-semibold text-[var(--text-secondary)]">{{ i18n.pick('Đang đối soát chính sách hủy và tính toán số tiền hoàn dự kiến...', 'Checking the cancellation policy and estimating your refund…') }}</p>
               </div>
             } @else if (cancelPreviewError()) {
               <div class="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] space-y-2">
                 <div class="flex items-center gap-2 font-bold">
                   <i class="pi pi-exclamation-triangle"></i>
-                  <span>Không thể tải chính sách hủy</span>
+                  <span>{{ i18n.pick('Không thể tải chính sách hủy', 'Unable to load the cancellation policy') }}</span>
                 </div>
-                <p>{{ cancelPreviewError() }}</p>
+                <p>{{ localizeMessage(cancelPreviewError()) }}</p>
                 <button
                   type="button"
                   (click)="loadCancelPreview()"
                   class="mt-2 min-h-11 inline-flex items-center px-4 py-2 rounded-lg bg-[var(--status-danger-fg)] text-[var(--surface-card)] font-bold hover:opacity-90 transition-opacity cursor-pointer"
                 >
-                  Thử lại
+                  {{ i18n.pick('Thử lại', 'Try again') }}
                 </button>
               </div>
             } @else if (cancelPreview(); as prev) {
               <!-- A. Hold expired notice while modal is open -->
-              @if (booking()?.status === 'PendingPayment' && isHoldExpired()) {
+              @if (booking()?.status === 'Expired' || (booking()?.status === 'PendingPayment' && isHoldExpired())) {
                 <div class="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] space-y-1.5">
                   <div class="flex items-center gap-2 font-bold">
                     <i class="pi pi-clock"></i>
-                    <span>Thời gian giữ phòng đã hết hạn</span>
+                    <span>{{ i18n.pick('Thời gian giữ phòng đã hết hạn', 'Your room hold has expired') }}</span>
                   </div>
                   <p class="opacity-90 leading-relaxed">
-                    Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.
+                    {{ i18n.pick('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.', 'Your hold has expired and the room has been released automatically.') }}
                   </p>
                 </div>
               } @else if (!prev.canCancel) {
                 <div class="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] space-y-1.5">
                   <div class="flex items-center gap-2 font-bold">
                     <i class="pi pi-lock"></i>
-                    <span>Không thể thực hiện hủy phòng trực tuyến</span>
+                    <span>{{ i18n.pick('Không thể thực hiện hủy phòng trực tuyến', 'Online cancellation unavailable') }}</span>
                   </div>
                   <p class="opacity-90 leading-relaxed">
-                    {{ prev.ineligibilityReason || 'Đơn đặt phòng này hiện không đủ điều kiện hủy trực tuyến theo chính sách của khách sạn. Vui lòng liên hệ trực tiếp quầy Lễ tân để được hỗ trợ.' }}
+                    {{ localizeMessage(prev.ineligibilityReason || '') || i18n.pick('Đơn đặt phòng này hiện không đủ điều kiện hủy trực tuyến theo chính sách của khách sạn. Vui lòng liên hệ trực tiếp quầy Lễ tân để được hỗ trợ.', 'This booking is not eligible for online cancellation under the hotel policy. Please contact reception for assistance.') }}
                   </p>
                 </div>
               }
@@ -1925,7 +1925,7 @@ export interface StatusErrorState {
                 <div class="p-3.5 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] text-xs flex items-start gap-2.5">
                   <i class="pi pi-info-circle text-sm mt-0.5 shrink-0"></i>
                   <div class="leading-relaxed">
-                    Đơn của bạn chưa được xác nhận và chưa phát sinh thanh toán. Bạn có thể hủy lượt giữ phòng này.
+                    {{ i18n.pick('Đơn của bạn chưa được xác nhận và chưa phát sinh thanh toán. Bạn có thể hủy lượt giữ phòng này.', 'Your booking is still unconfirmed and no payment has been made. You can cancel the hold.') }}
                   </div>
                 </div>
               }
@@ -1935,9 +1935,9 @@ export interface StatusErrorState {
                 <div class="flex items-center justify-between pb-1.5 border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
                   <span class="font-bold uppercase tracking-wider text-xs flex items-center gap-1.5">
                     <i class="pi pi-calendar-clock text-[var(--text-muted)]"></i>
-                    Mốc thời gian đối soát
+                    {{ i18n.pick('Mốc thời gian đối soát', 'Cancellation timeline') }}
                   </span>
-                  <span class="text-xs font-medium text-[var(--text-muted)]">Múi giờ Việt Nam (GMT+7)</span>
+                  <span class="text-xs font-medium text-[var(--text-muted)]">{{ i18n.pick('Múi giờ Việt Nam (GMT+7)', 'Vietnam time (GMT+7)') }}</span>
                 </div>
 
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[var(--text-secondary)]">
@@ -1946,7 +1946,7 @@ export interface StatusErrorState {
                       <i class="pi pi-sign-in text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                      <div class="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">Nhận phòng:</div>
+                      <div class="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">{{ i18n.pick('Nhận phòng:', 'Check-in:') }}</div>
                       <div class="font-bold text-[var(--text-primary)] truncate font-sans tabular-nums text-xs">
                         {{ formatTimelineDateTime(prev.startAtUtc || booking()?.startAtUtc) }}
                       </div>
@@ -1958,7 +1958,7 @@ export interface StatusErrorState {
                       <i class="pi pi-clock text-sm"></i>
                     </div>
                     <div class="min-w-0">
-                      <div class="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">Yêu cầu hủy:</div>
+                      <div class="text-xs text-[var(--text-muted)] font-semibold uppercase tracking-wider">{{ i18n.pick('Yêu cầu hủy:', 'Cancellation requested:') }}</div>
                       <div class="font-bold text-[var(--text-primary)] truncate font-sans tabular-nums text-xs">
                         {{ formatTimelineDateTime(cancelRequestTime()) }}
                       </div>
@@ -1974,43 +1974,61 @@ export interface StatusErrorState {
                   <i class="pi text-sm shrink-0" [ngClass]="prev.isFreeCancellation ? 'pi-check-circle' : 'pi-info-circle'"></i>
                   <span class="leading-relaxed">
                     @if (isUnpaidHold()) {
-                      Lượt giữ phòng chưa phát sinh thanh toán — <strong class="font-bold">Miễn phí hủy 100%</strong>.
+                      {{ i18n.pick('Lượt giữ phòng chưa phát sinh thanh toán —', 'Unpaid room hold —') }} <strong class="font-bold">{{ i18n.pick('Miễn phí hủy 100%', 'Free cancellation') }}</strong>.
                     } @else if (prev.hoursUntilCheckIn > 0) {
                       @if (prev.isFreeCancellation) {
-                        Còn <strong class="font-bold underline decoration-[var(--brand-primary)] underline-offset-2">{{ prev.hoursUntilCheckIn }} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold">Miễn phí hủy 100%</strong>.
+                        {{ i18n.pick('Còn', '') }} <strong class="font-bold underline decoration-[var(--brand-primary)] underline-offset-2">{{ prev.hoursUntilCheckIn }} {{ i18n.pick('giờ trước nhận phòng', 'hours until check-in') }}</strong> {{ i18n.pick('— Áp dụng', '—') }} <strong class="font-bold">{{ i18n.pick('Miễn phí hủy 100%', 'Free cancellation') }}</strong>.
                       } @else {
-                        Còn <strong class="font-bold underline decoration-[var(--status-danger-border)] underline-offset-2">{{ prev.hoursUntilCheckIn }} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold bg-[var(--surface-card)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy {{ getCancellationFeePercent(prev) }}%</strong>.
+                        {{ i18n.pick('Còn', '') }} <strong class="font-bold underline decoration-[var(--status-danger-border)] underline-offset-2">{{ prev.hoursUntilCheckIn }} {{ i18n.pick('giờ trước nhận phòng', 'hours until check-in') }}</strong> {{ i18n.pick('— Áp dụng', '—') }} <strong class="font-bold bg-[var(--surface-card)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">{{ i18n.pick('phí hủy', 'Cancellation fee') }} {{ getCancellationFeePercent(prev) }}%</strong>.
                       }
                     } @else {
-                      <strong class="font-bold">Đã qua thời điểm nhận phòng</strong> — Áp dụng <strong class="font-bold bg-[var(--surface-card)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy {{ getCancellationFeePercent(prev) }}%</strong>.
+                      <strong class="font-bold">{{ i18n.pick('Đã qua thời điểm nhận phòng', 'Check-in time has passed') }}</strong> {{ i18n.pick('— Áp dụng', '—') }} <strong class="font-bold bg-[var(--surface-card)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">{{ i18n.pick('phí hủy', 'Cancellation fee') }} {{ getCancellationFeePercent(prev) }}%</strong>.
                     }
                   </span>
                 </div>
               </div>
 
+              @if (booking(); as original) {
+                @if (original.promoCode && prev.canCancel) {
+                  <p data-testid="cancel-voucher" class="p-3 rounded-xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] break-words leading-relaxed">
+                    <strong>Voucher {{ original.promoCode }}</strong>
+                    @if (isVoucherExpired(original)) {
+                      {{ i18n.pick('đã hết hạn vào', 'expired on') }} {{ formatTimelineDateTime(original.promoEndsAtUtc) }}{{ i18n.pick('. Bạn không thể dùng lại mã sau khi hủy.', '. You cannot reuse the code after cancellation.') }}
+                    } @else if (!isUnpaidHold(original) && (!prev.isFreeCancellation || prev.cancellationFee > 0)) {
+                      {{ i18n.pick('không được hoàn lượt khi hủy có phí.', 'cannot be reused after cancellation with a fee.') }}
+                    } @else {
+                      {{ i18n.pick('chỉ được dùng lại nếu mã còn hạn khi hủy miễn phí.', 'can only be reused if still valid at the time of free cancellation.') }}
+                      @if (original.promoEndsAtUtc) {
+                        {{ i18n.pick('Hạn dùng vẫn là', 'Still valid until') }} {{ formatTimelineDateTime(original.promoEndsAtUtc) }}.
+                      }
+                    }
+                  </p>
+                }
+              }
+
               <!-- B. Financial breakdown card -->
               <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-[var(--border-subtle)]">
-                  <span class="font-bold text-[var(--text-secondary)] uppercase tracking-wider text-xs">Đối soát tài chính &amp; Hoàn trả</span>
+                  <span class="font-bold text-[var(--text-secondary)] uppercase tracking-wider text-xs">{{ i18n.pick('Đối soát tài chính & Hoàn trả', 'Charges and refunds') }}</span>
                   @if (prev.isFreeCancellation) {
                     <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                      Miễn phí hủy phòng
+                      {{ i18n.pick('Miễn phí hủy phòng', 'Free cancellation') }}
                     </span>
                   }
                 </div>
 
                 <div class="space-y-2 text-[var(--text-secondary)] tabular-nums">
                   <div class="flex justify-between items-center">
-                    <span>Tổng tiền phòng:</span>
+                    <span>{{ i18n.pick('Tổng tiền phòng:', 'Room total:') }}</span>
                     <span class="font-sans font-semibold text-[var(--text-primary)]">{{ prev.totalAmount | vndCurrency }}</span>
                   </div>
                   <div class="flex justify-between items-center">
-                    <span>Số tiền khách đã thanh toán:</span>
+                    <span>{{ i18n.pick('Số tiền khách đã thanh toán:', 'Amount paid:') }}</span>
                     <span class="font-sans font-semibold text-[var(--text-primary)]">{{ prev.paidAmount | vndCurrency }}</span>
                   </div>
                   <div class="flex justify-between items-center text-[var(--status-danger-fg)]">
                     <span class="font-semibold">
-                      Phí hủy áp dụng
+                      {{ i18n.pick('Phí hủy áp dụng', 'Cancellation fee') }}
                       @if (prev.cancellationFee > 0 && prev.totalAmount > 0) {
                         <strong class="font-bold">({{ getCancellationFeePercent(prev) }}%)</strong>
                       }:
@@ -2019,15 +2037,15 @@ export interface StatusErrorState {
                   </div>
                   @if (prev.pointsRefundable > 0) {
                     <div class="flex justify-between items-center text-[var(--brand-primary)]">
-                      <span>Điểm Loyalty hoàn lại:</span>
-                      <span class="font-sans tabular-nums font-bold">+{{ prev.pointsRefundable | number:'1.0-0' }} điểm</span>
+                      <span>{{ i18n.pick('Điểm Loyalty hoàn lại:', 'Loyalty points returned:') }}</span>
+                      <span class="font-sans tabular-nums font-bold">+{{ prev.pointsRefundable | number:'1.0-0' }} {{ i18n.pick('điểm', 'points') }}</span>
                     </div>
                   }
                 </div>
 
                 <!-- Highlight Refundable Amount -->
                 <div class="pt-3 border-t border-[var(--border-subtle)] flex items-center justify-between font-black text-sm text-[var(--status-success-fg)] bg-[var(--status-success-bg)] -mx-4 -mb-4 p-4 rounded-b-2xl tabular-nums">
-                  <span>Khoản tiền dự kiến hoàn trả:</span>
+                  <span>{{ i18n.pick('Khoản tiền dự kiến hoàn trả:', 'Estimated refund:') }}</span>
                   <span class="font-sans text-base">{{ prev.refundableAmount | vndCurrency }}</span>
                 </div>
               </div>
@@ -2037,7 +2055,7 @@ export interface StatusErrorState {
                 <div class="space-y-1">
                   <div class="font-bold flex items-center gap-1.5">
                     <i class="pi pi-info-circle" aria-hidden="true"></i>
-                    <span>Chính sách hủy áp dụng:</span>
+                    <span>{{ i18n.pick('Chính sách hủy áp dụng:', 'Applicable cancellation policy:') }}</span>
                   </div>
                   <p class="leading-relaxed text-xs text-[var(--text-primary)]">
                     @for (part of getPolicyDescriptionParts(prev.policyDescription); track $index) {@if (part.variant === 'penalty') {<strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">{{ part.text }}</strong>} @else if (part.variant === 'window') {<strong class="font-bold text-[var(--text-primary)] underline decoration-amber-400 underline-offset-2">{{ part.text }}</strong>} @else if (part.variant === 'free') {<strong class="font-bold text-[var(--text-primary)] underline decoration-blue-400 underline-offset-2">{{ part.text }}</strong>} @else {<ng-container>{{ part.text }}</ng-container>}}
@@ -2048,10 +2066,10 @@ export interface StatusErrorState {
                   <div class="pt-2.5 border-t border-[var(--status-info-border)] space-y-1 text-[var(--status-warning-fg)]">
                     <div class="font-bold flex items-center gap-1.5">
                       <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
-                      <span>Quy trình hủy phòng &amp; hoàn tiền:</span>
+                      <span>{{ i18n.pick('Quy trình hủy phòng & hoàn tiền:', 'Cancellation and refund process:') }}</span>
                     </div>
                     <p class="leading-relaxed text-xs font-medium text-[var(--text-primary)]">
-                      Đặt phòng sẽ được hủy sau khi bạn xác nhận. Khoản hoàn dự kiến <strong class="font-bold font-sans tabular-nums">{{ prev.refundableAmount | vndCurrency }}</strong> sẽ được khách sạn kiểm tra và xử lý theo quy trình hoàn tiền. Đây chưa phải khoản tiền đã được hoàn. Khoản hoàn dự kiến sẽ được khách sạn đối soát và xử lý theo phương thức hoàn tiền được xác nhận.
+                      {{ i18n.pick('Đặt phòng sẽ được hủy sau khi bạn xác nhận. Khoản hoàn dự kiến', 'Your booking will be cancelled after you confirm. The estimated refund of') }} <strong class="font-bold font-sans tabular-nums">{{ prev.refundableAmount | vndCurrency }}</strong> {{ i18n.pick('sẽ được khách sạn kiểm tra và xử lý theo quy trình hoàn tiền. Đây chưa phải khoản tiền đã được hoàn. Khoản hoàn dự kiến sẽ được khách sạn đối soát và xử lý theo phương thức hoàn tiền được xác nhận.', 'will be reviewed by the hotel and processed using the agreed refund method. This amount has not yet been paid out.') }}
                     </p>
                   </div>
                 }
@@ -2060,13 +2078,13 @@ export interface StatusErrorState {
               <!-- D. Cancellation Reason (Optional) -->
               <div class="space-y-1.5">
                 <label for="cancel-reason-input" class="block font-bold text-[var(--text-secondary)] text-xs">
-                  Lý do hủy phòng (Tùy chọn):
+                  {{ i18n.pick('Lý do hủy phòng (Tùy chọn):', 'Reason for cancellation (optional):') }}
                 </label>
                 <textarea
                   id="cancel-reason-input"
                   [(ngModel)]="cancelReason"
                   rows="2"
-                  placeholder="Ví dụ: Thay đổi lịch trình chuyến đi, bận việc đột xuất..."
+                  placeholder="{{ i18n.pick('Ví dụ: Thay đổi lịch trình chuyến đi, bận việc đột xuất...', 'For example, a change of plans or an unexpected work commitment…') }}"
                   class="w-full min-h-11 p-3 rounded-xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--status-danger-fg)] focus:ring-2 focus:ring-[var(--status-danger-border)] bg-[var(--surface-subtle)]"
                 ></textarea>
               </div>
@@ -2074,17 +2092,17 @@ export interface StatusErrorState {
               <!-- E. Verification Email / Phone (Optional) -->
               <div class="space-y-1.5">
                 <label for="cancel-verification-input" class="block font-bold text-[var(--text-secondary)] text-xs">
-                  Email hoặc Số điện thoại đối chiếu (Tùy chọn):
+                  {{ i18n.pick('Email hoặc Số điện thoại đối chiếu (Tùy chọn):', 'Email or phone number for verification (optional):') }}
                 </label>
                 <input
                   id="cancel-verification-input"
                   type="text"
                   [(ngModel)]="cancelVerification"
-                  placeholder="Nhập email hoặc số điện thoại đã dùng để đặt phòng"
+                  placeholder="{{ i18n.pick('Nhập email hoặc số điện thoại đã dùng để đặt phòng', 'Enter the email or phone number used for your booking') }}"
                   class="w-full min-h-11 px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--status-danger-fg)] focus:ring-2 focus:ring-[var(--status-danger-border)] bg-[var(--surface-subtle)]"
                 />
                 <p class="text-xs text-[var(--text-muted)]">
-                  Dùng để đối chiếu thông tin người đặt nếu bạn muốn kiểm tra chéo.
+                  {{ i18n.pick('Dùng để đối chiếu thông tin người đặt nếu bạn muốn kiểm tra chéo.', 'Use this field to double-check the guest details.') }}
                 </p>
               </div>
 
@@ -2092,7 +2110,7 @@ export interface StatusErrorState {
               @if (cancelError()) {
                 <div role="alert" class="p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2">
                   <i class="pi pi-exclamation-triangle mt-0.5 shrink-0"></i>
-                  <span>{{ cancelError() }}</span>
+                  <span>{{ localizeMessage(cancelError()) }}</span>
                 </div>
               }
             }
@@ -2106,21 +2124,21 @@ export interface StatusErrorState {
               [disabled]="isCancelling()"
               class="min-h-11 inline-flex items-center px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] text-xs font-semibold transition-colors cursor-pointer disabled:opacity-50"
             >
-              Giữ lại đặt phòng
+              {{ i18n.pick('Giữ lại đặt phòng', 'Keep booking') }}
             </button>
             <button
               type="button"
               data-testid="confirm-cancel-booking-btn"
               (click)="confirmCancellation()"
-              [disabled]="isCancelling() || isLoadingCancelPreview() || !cancelPreview()?.canCancel || (booking()?.status === 'PendingPayment' && isHoldExpired())"
+              [disabled]="isCancelling() || isLoadingCancelPreview() || !cancelPreview()?.canCancel || booking()?.status === 'Expired' || (booking()?.status === 'PendingPayment' && isHoldExpired())"
               class="min-h-11 inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--status-danger-fg)] hover:opacity-90 active:opacity-80 disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none text-[var(--surface-card)] font-bold text-xs transition-all shadow-sm cursor-pointer disabled:cursor-not-allowed"
             >
               @if (isCancelling()) {
                 <i class="pi pi-spin pi-spinner text-xs"></i>
-                <span>{{ isUnpaidHold() ? 'Đang hủy giữ phòng...' : 'Đang hủy đặt phòng...' }}</span>
+                <span>{{ isUnpaidHold() ? i18n.pick('Đang hủy giữ phòng...', 'Cancelling hold…') : i18n.pick('Đang hủy đặt phòng...', 'Cancelling booking…') }}</span>
               } @else {
                 <i class="pi pi-check text-xs"></i>
-                <span>{{ isUnpaidHold() ? 'Xác nhận hủy giữ phòng' : 'Xác nhận hủy đặt phòng' }}</span>
+                <span>{{ isUnpaidHold() ? i18n.pick('Xác nhận hủy giữ phòng', 'Confirm hold cancellation') : i18n.pick('Xác nhận hủy đặt phòng', 'Confirm cancellation') }}</span>
               }
             </button>
           </div>
@@ -2150,15 +2168,15 @@ export interface StatusErrorState {
                 <i class="pi pi-calendar text-base"></i>
               </div>
               <div>
-                <h3 id="reschedule-modal-title" class="font-display text-base font-bold text-[var(--text-primary)]">Đổi lịch lưu trú</h3>
-                <p class="text-xs text-[var(--text-muted)]">Hệ thống sẽ kiểm tra phòng trống và tính lại báo giá tự động</p>
+                <h3 id="reschedule-modal-title" class="font-display text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Đổi lịch lưu trú', 'Change stay dates') }}</h3>
+                <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Lịch hiện tại được giữ nguyên đến khi bạn xác nhận.', 'Your current dates stay in place until you confirm.') }}</p>
               </div>
             </div>
             <button
               type="button"
               (click)="closeRescheduleModal()"
               [disabled]="isRescheduling()"
-              aria-label="Đóng hộp thoại đổi lịch"
+              aria-label="{{ i18n.pick('Đóng hộp thoại đổi lịch', 'Close the date change dialog') }}"
               class="min-h-[44px] min-w-[44px] rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-card)] flex items-center justify-center cursor-pointer transition-colors"
             >
               <i class="pi pi-times text-sm"></i>
@@ -2166,10 +2184,89 @@ export interface StatusErrorState {
           </div>
 
           <div class="p-5 sm:p-6 overflow-y-auto space-y-4 text-xs">
+            @if (reschedulePreview(); as preview) {
+              @let original = preview.original;
+              @let quote = preview.quote;
+              @let difference = quote.totalAmount - original.totalAmount;
+              @let balance = quote.totalAmount - quote.paidAmount;
+              <section data-testid="reschedule-preview" aria-live="polite" class="space-y-3 text-sm tabular-nums break-words">
+                <h4 class="font-bold">{{ i18n.pick('Kiểm tra báo giá mới', 'Review your new quote') }}</h4>
+                <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <dt class="text-[var(--text-muted)]">{{ i18n.pick('Lịch hiện tại', 'Current dates') }}</dt>
+                    <dd>{{ formatTimelineDateTime(original.startAtUtc) }}<br>{{ i18n.pick('đến', 'to') }} {{ formatTimelineDateTime(original.endAtUtc) }}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-[var(--text-muted)]">{{ i18n.pick('Lịch mới', 'New dates') }}</dt>
+                    <dd>{{ formatTimelineDateTime(quote.startAtUtc) }}<br>{{ i18n.pick('đến', 'to') }} {{ formatTimelineDateTime(quote.endAtUtc) }}</dd>
+                  </div>
+                </dl>
+                <dl class="space-y-2 p-3 rounded-xl bg-[var(--surface-subtle)]">
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>{{ i18n.pick('Tổng tiền hiện tại', 'Current total') }}</dt><dd>{{ original.totalAmount | vndCurrency }}</dd>
+                  </div>
+                  @if (original.promoCode) {
+                    <div class="flex flex-wrap justify-between gap-1">
+                      <dt class="min-w-0">Voucher {{ original.promoCode }} {{ i18n.pick('hiện giảm', 'current discount') }}</dt>
+                      <dd>{{ original.promoDiscountAmount | vndCurrency }}</dd>
+                    </div>
+                    <div class="flex flex-wrap justify-between gap-1 text-[var(--brand-primary)]">
+                      <dt>{{ i18n.pick('Giảm theo lịch mới', 'Discount for new dates') }}</dt><dd>{{ quote.promoDiscountAmount | vndCurrency }}</dd>
+                    </div>
+                  }
+                  <div class="flex flex-wrap justify-between gap-1 font-bold">
+                    <dt>{{ i18n.pick('Tổng tiền mới', 'New total') }}</dt><dd>{{ quote.totalAmount | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>{{ i18n.pick('Chênh lệch', 'Difference') }}</dt>
+                    <dd>{{ difference > 0 ? '+' : '' }}{{ difference | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1">
+                    <dt>{{ i18n.pick('Đã thanh toán', 'Paid') }}</dt><dd>{{ quote.paidAmount | vndCurrency }}</dd>
+                  </div>
+                  <div class="flex flex-wrap justify-between gap-1 border-t border-[var(--border-subtle)] pt-2 font-bold">
+                    <dt>{{ balance < 0 ? i18n.pick('Đã trả dư, chờ đối soát', 'Overpayment pending reconciliation') : i18n.pick('Còn phải trả', 'Outstanding balance') }}</dt>
+                    <dd>{{ (balance < 0 ? -balance : balance) | vndCurrency }}</dd>
+                  </div>
+                  @if (quote.status === 'PendingPayment' && quote.depositRequired > quote.paidAmount) {
+                    <div class="flex flex-wrap justify-between gap-1">
+                      <dt>{{ i18n.pick('Cần đặt cọc thêm', 'Additional deposit required') }}</dt><dd>{{ (quote.depositRequired - quote.paidAmount) | vndCurrency }}</dd>
+                    </div>
+                  }
+                </dl>
+                @if (original.promoCode && !quote.promoDiscountAmount) {
+                  <p data-testid="reschedule-voucher-loss" class="p-3 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] leading-relaxed">
+                    {{ i18n.pick('Lịch mới không đủ điều kiện áp dụng voucher', 'Your new dates do not qualify for voucher') }} {{ original.promoCode }}.
+                    @if (isVoucherExpired(original)) {
+                      {{ i18n.pick('Mã đã hết hạn. Nếu xác nhận, bạn sẽ mất khoản giảm và không thể dùng lại mã.', 'This code has expired. Confirming removes the discount and you cannot reuse the code.') }}
+                    } @else {
+                      {{ i18n.pick('Nếu xác nhận, bạn chỉ được hoàn một lượt khi mã vẫn còn hạn. Hạn dùng không thay đổi.', 'If you confirm, you regain one use only if the code is still valid. Its expiry date stays the same.') }}
+                    }
+                  </p>
+                }
+                @if (quote.breakdown && quote.breakdown.length) {
+                  <h5 class="font-semibold">{{ i18n.pick('Chi tiết giá theo lịch mới', 'Price details for new dates') }}</h5>
+                  <ul class="space-y-2 text-xs">
+                    @for (item of quote.breakdown; track $index) {
+                      <li class="flex flex-wrap justify-between gap-1">
+                        <span>
+                          {{ formatBreakdownDescription(item.description) }}
+                          @if (original.promoCode && item.promoEligible != null) {
+                            <span class="block text-[var(--text-muted)]">{{ item.promoEligible ? i18n.pick('Thuộc lịch ưu đãi', 'Eligible for promotion') : i18n.pick('Ngoài lịch ưu đãi', 'Outside promotion period') }}</span>
+                          }
+                        </span>
+                        <span>{{ item.amount | vndCurrency }}</span>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
+            } @else {
+            <fieldset [attr.inert]="isPreviewingReschedule() ? '' : null" [disabled]="isPreviewingReschedule()" class="min-w-0 space-y-4">
             @if (booking()?.rentalType === 'Hourly') {
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label for="reschedule-hourly-date" class="block font-bold text-[var(--text-secondary)] mb-1">Ngày lưu trú</label>
+                  <label for="reschedule-hourly-date" class="block font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Ngày lưu trú', 'Date of stay') }}</label>
                   <p-datepicker
                     inputId="reschedule-hourly-date"
                     name="rescheduleDate"
@@ -2182,30 +2279,30 @@ export interface StatusErrorState {
                     appendTo="body"
                     [firstDayOfWeek]="1"
                     placeholder="dd/mm/yyyy"
-                    ariaLabel="Ngày lưu trú"
+                    ariaLabel="{{ i18n.pick('Ngày lưu trú', 'Date of stay') }}"
                     styleClass="w-full"
                     [inputStyle]="{ paddingInlineStart: '0.875rem', paddingInlineEnd: '0.875rem' }"
                     inputStyleClass="w-full min-h-11 h-11 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-primary)] tabular-nums cursor-pointer"
                   />
                   <p data-testid="reschedule-hourly-date-preview" class="mt-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
-                    Định dạng: {{ formatIsoToDisplayDate(rescheduleDate) }}
+                    {{ i18n.pick('Định dạng:', 'Format:') }} {{ formatIsoToDisplayDate(rescheduleDate) }}
                   </p>
                 </div>
                 <div>
-                  <label for="reschedule-hourly-time" class="block font-bold text-[var(--text-secondary)] mb-1">Giờ nhận phòng</label>
+                  <label for="reschedule-hourly-time" class="block font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Giờ nhận phòng', 'Check-in time') }}</label>
                   <div class="relative">
                     <select
                       id="reschedule-hourly-time"
                       name="rescheduleStartTime"
                       [(ngModel)]="rescheduleStartTime"
-                      aria-label="Giờ nhận phòng"
+                      aria-label="{{ i18n.pick('Giờ nhận phòng', 'Check-in time') }}"
                       class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
                     >
                       @if (rescheduleStartTime && !isStandardRescheduleSlot(rescheduleStartTime)) {
                         <option [value]="rescheduleStartTime">{{ rescheduleStartTime }}</option>
                       }
                       @for (group of rescheduleTimeSlotGroups; track group.label) {
-                        <optgroup [label]="group.label">
+                        <optgroup [label]="i18n.pick(group.label, group.englishLabel)">
                           @for (slot of group.slots; track slot) {
                             <option [value]="slot">{{ slot }}</option>
                           }
@@ -2217,19 +2314,19 @@ export interface StatusErrorState {
                   </div>
                 </div>
                 <div>
-                  <label for="reschedule-hourly-hours" class="block font-bold text-[var(--text-secondary)] mb-1">Số giờ thuê</label>
+                  <label for="reschedule-hourly-hours" class="block font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Số giờ thuê', 'Number of hours') }}</label>
                   <div class="relative">
                     <select
                       id="reschedule-hourly-hours"
                       name="rescheduleHours"
                       [(ngModel)]="rescheduleHours"
-                      aria-label="Số giờ thuê"
+                      aria-label="{{ i18n.pick('Số giờ thuê', 'Number of hours') }}"
                       class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
                     >
                       @for (group of rescheduleDurationGroups; track group.label) {
-                        <optgroup [label]="group.label">
+                        <optgroup [label]="i18n.pick(group.label, group.englishLabel)">
                           @for (h of group.hours; track h) {
-                            <option [ngValue]="h">{{ h }} giờ</option>
+                            <option [ngValue]="h">{{ h }} {{ i18n.pick('giờ', h === 1 ? 'hour' : 'hours') }}</option>
                           }
                         </optgroup>
                       }
@@ -2242,7 +2339,7 @@ export interface StatusErrorState {
             } @else {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label for="reschedule-checkin-date" class="block font-bold text-[var(--text-secondary)] mb-1">Ngày nhận phòng mới</label>
+                  <label for="reschedule-checkin-date" class="block font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Ngày nhận phòng mới', 'New check-in date') }}</label>
                   <p-datepicker
                     inputId="reschedule-checkin-date"
                     name="rescheduleCheckInDate"
@@ -2255,17 +2352,17 @@ export interface StatusErrorState {
                     appendTo="body"
                     [firstDayOfWeek]="1"
                     placeholder="dd/mm/yyyy"
-                    ariaLabel="Ngày nhận phòng mới"
+                    ariaLabel="{{ i18n.pick('Ngày nhận phòng mới', 'New check-in date') }}"
                     styleClass="w-full"
                     [inputStyle]="{ paddingInlineStart: '0.875rem', paddingInlineEnd: '0.875rem' }"
                     inputStyleClass="w-full min-h-11 h-11 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-primary)] tabular-nums cursor-pointer"
                   />
                   <p data-testid="reschedule-checkin-date-preview" class="mt-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
-                    Định dạng: {{ formatIsoToDisplayDate(rescheduleCheckInDate) }}
+                    {{ i18n.pick('Định dạng:', 'Format:') }} {{ formatIsoToDisplayDate(rescheduleCheckInDate) }}
                   </p>
                 </div>
                 <div>
-                  <label for="reschedule-checkout-date" class="block font-bold text-[var(--text-secondary)] mb-1">Ngày trả phòng mới</label>
+                  <label for="reschedule-checkout-date" class="block font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Ngày trả phòng mới', 'New check-out date') }}</label>
                   <p-datepicker
                     inputId="reschedule-checkout-date"
                     name="rescheduleCheckOutDate"
@@ -2278,39 +2375,43 @@ export interface StatusErrorState {
                     appendTo="body"
                     [firstDayOfWeek]="1"
                     placeholder="dd/mm/yyyy"
-                    ariaLabel="Ngày trả phòng mới"
+                    ariaLabel="{{ i18n.pick('Ngày trả phòng mới', 'New check-out date') }}"
                     styleClass="w-full"
                     [inputStyle]="{ paddingInlineStart: '0.875rem', paddingInlineEnd: '0.875rem' }"
                     inputStyleClass="w-full min-h-11 h-11 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-primary)] tabular-nums cursor-pointer"
                   />
                   <p data-testid="reschedule-checkout-date-preview" class="mt-1 text-xs font-medium text-[var(--text-muted)] tabular-nums">
-                    Định dạng: {{ formatIsoToDisplayDate(rescheduleCheckOutDate) }}
+                    {{ i18n.pick('Định dạng:', 'Format:') }} {{ formatIsoToDisplayDate(rescheduleCheckOutDate) }}
                   </p>
                 </div>
               </div>
             }
 
             <div class="space-y-1">
-              <label for="reschedule-reason-input" class="block font-bold text-[var(--text-secondary)]">Lý do đổi lịch (tùy chọn)</label>
+              <label for="reschedule-reason-input" class="block font-bold text-[var(--text-secondary)]">{{ i18n.pick('Lý do đổi lịch (tùy chọn)', 'Reason for changing dates (optional)') }}</label>
               <textarea
                 id="reschedule-reason-input"
                 rows="2"
                 maxlength="500"
                 [(ngModel)]="rescheduleReason"
                 name="rescheduleReason"
-                placeholder="Ví dụ: Thay đổi lịch trình công tác, dời chuyến bay..."
+                placeholder="{{ i18n.pick('Ví dụ: Thay đổi lịch trình công tác, dời chuyến bay...', 'For example, a change in work plans or a rescheduled flight…') }}"
                 class="w-full min-h-11 p-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--focus-ring)]"
               ></textarea>
             </div>
 
+            </fieldset>
             <div data-testid="reschedule-policy-note" class="p-3 rounded-xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] text-xs leading-relaxed">
-              Lưu ý: Chỉ hỗ trợ đổi lịch trong phạm vi 365 ngày kể từ hôm nay và tùy thuộc tình trạng trống của phòng hiện tại. Tổng tiền và {{ depositPercent() ? 'mức đặt cọc (' + depositPercent() + '%)' : 'mức đặt cọc theo chính sách cơ sở' }} sẽ được tính lại theo bảng giá ngày mới.
+              {{ i18n.pick('Lưu ý: Chỉ hỗ trợ đổi lịch trong phạm vi 365 ngày kể từ hôm nay và tùy thuộc tình trạng trống của phòng hiện tại. Tổng tiền và', 'You can change your stay to a date within the next 365 days, subject to room availability. The total and') }} {{ depositPercent() ? i18n.pick('mức đặt cọc (', 'deposit (') + depositPercent() + '%)' : i18n.pick('mức đặt cọc theo chính sách cơ sở', 'deposit set by the property') }} {{ i18n.pick('sẽ được tính lại theo bảng giá ngày mới.', 'will be recalculated using the new rates.') }}
             </div>
 
-            @if (rescheduleError()) {
+            }
+            @if (!canReschedule(booking())) {
+              <p role="alert">{{ i18n.pick('Đơn không còn đủ điều kiện đổi lịch. Vui lòng kiểm tra lại trạng thái đơn.', 'This booking can no longer be rescheduled. Check the booking status again.') }}</p>
+            } @else if (rescheduleError()) {
               <div role="alert" class="p-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs flex items-start gap-2">
                 <i class="pi pi-exclamation-circle mt-0.5 shrink-0"></i>
-                <span>{{ rescheduleError() }}</span>
+                <span>{{ localizeMessage(rescheduleError()) }}</span>
               </div>
             }
           </div>
@@ -2318,24 +2419,29 @@ export interface StatusErrorState {
           <div class="p-4 sm:p-5 bg-[var(--surface-subtle)] border-t border-[var(--border-subtle)] flex items-center justify-end gap-3">
             <button
               type="button"
-              (click)="closeRescheduleModal()"
+              (click)="reschedulePreview() && canReschedule(booking()) ? resetReschedulePreview() : closeRescheduleModal()"
               [disabled]="isRescheduling()"
               class="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] text-xs font-semibold cursor-pointer disabled:opacity-50"
             >
-              Đóng
+              {{ reschedulePreview() && canReschedule(booking()) ? i18n.pick('Sửa lịch', 'Edit dates') : i18n.pick('Đóng', 'Close') }}
             </button>
             <button
               type="button"
               (click)="submitReschedule()"
-              [disabled]="isRescheduling()"
+              [disabled]="isRescheduling() || isPreviewingReschedule() || !canReschedule(booking())"
+              data-testid="reschedule-submit"
               class="min-h-[44px] px-5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer inline-flex items-center gap-2"
             >
               @if (isRescheduling()) {
                 <i class="pi pi-spin pi-spinner text-xs"></i>
-                <span>Đang cập nhật lịch...</span>
-              } @else {
+                <span>{{ i18n.pick('Đang cập nhật lịch...', 'Updating dates…') }}</span>
+              } @else if (isPreviewingReschedule()) {
+                <span>{{ i18n.pick('Đang tính giá…', 'Calculating rate…') }}</span>
+              } @else if (reschedulePreview()) {
                 <i class="pi pi-check text-xs"></i>
-                <span>Xác nhận đổi lịch</span>
+                <span>{{ i18n.pick('Xác nhận đổi lịch', 'Confirm date change') }}</span>
+              } @else {
+                <span>{{ i18n.pick('Xem báo giá mới', 'View new quote') }}</span>
               }
             </button>
           </div>
@@ -2347,6 +2453,67 @@ export interface StatusErrorState {
   `
 })
 export class BookingStatusPage implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService);
+
+  // Keep stored validation errors reactive when the guest switches language.
+  private static readonly englishMessages = new Map<string, string>([
+    ['Không thể xác thực kết quả VNPay lúc này. Hệ thống vẫn hiển thị trạng thái mới nhất từ máy chủ.', 'Unable to verify the VNPay result. The latest booking status from the server is still shown.'],
+    ['Vui lòng nhập mã tra cứu đặt phòng.', 'Enter your booking lookup code.'],
+    ['Không thể kết nối máy chủ', 'Cannot connect to the server'],
+    ['Không thể kết nối đến hệ thống. Vui lòng kiểm tra kết nối mạng rồi thử lại.', 'Check your network connection and try again.'],
+    ['Hệ thống tạm thời gián đoạn', 'Service temporarily unavailable'],
+    ['Máy chủ đang gặp sự cố khi tải dữ liệu đơn. Vui lòng thử lại sau giây lát.', 'We could not load your booking. Please try again shortly.'],
+    ['Không tìm thấy thông tin đặt phòng', 'Booking not found'],
+    ['Không tìm thấy thông tin đặt phòng với mã tra cứu này. Vui lòng kiểm tra lại mã đã nhập.', 'No booking matches this lookup code. Check the code and try again.'],
+    ['Không có số dư hợp lệ để tạo mã QR. Vui lòng kiểm tra lại trạng thái đơn.', 'There is no valid outstanding balance for a QR code. Please check your booking status.'],
+    ['Chưa tạo được mã VietQR. Cơ sở lưu trú có thể chưa cấu hình tài khoản ngân hàng, vui lòng chọn cổng VNPay hoặc thanh toán tại quầy.', 'VietQR unavailable. The property may not have set up a bank account. Use VNPay or pay at reception.'],
+    ['Chưa tạo được mã VietQR. Cơ sở lưu trú có thể chưa cấu hình tài khoản ngân hàng, vui lòng liên hệ lễ tân hoặc thanh toán tại quầy.', 'VietQR unavailable. The property may not have set up a bank account. Contact reception or pay there.'],
+    ['Vui lòng chọn số sao từ 1 đến 5.', 'Select a rating from 1 to 5 stars.'],
+    ['Không thể gửi đánh giá. Vui lòng thử lại sau.', 'Could not submit your review. Please try again later.'],
+    ['Không thể gia hạn thời gian giữ phòng lúc này. Vui lòng hoàn tất đặt phòng hoặc thử lại.', 'Could not extend the hold. Please complete your booking or try again.'],
+    ['Chức năng đổi lịch chưa sẵn sàng.', 'Date changes are currently unavailable.'],
+    ['Vui lòng chọn ngày, giờ nhận phòng và số giờ thuê hợp lệ.', 'Choose a valid date, check-in time and duration.'],
+    ['Ngày hoặc giờ nhận phòng mới không hợp lệ.', 'Invalid check-in date or time.'],
+    ['Thời gian nhận phòng mới phải nằm ở tương lai.', 'Check-in must be in the future.'],
+    ['Chỉ hỗ trợ đổi lịch lưu trú trong phạm vi 365 ngày tới.', 'You may only reschedule within the next 365 days.'],
+    ['Ngày trả phòng mới phải sau ngày nhận phòng mới.', 'Check-out must be after check-in.'],
+    ['Khoảng thời gian lưu trú mới không hợp lệ.', 'Invalid stay dates.'],
+    ['Ngày nhận phòng mới phải nằm ở tương lai.', 'The new check-in date must be in the future.'],
+    ['Không thể đổi lịch lưu trú cho khung thời gian đã chọn. Vui lòng thử lại.', 'Could not change your stay to these dates. Please try again.'],
+    ['Không thể tải chính sách hủy đặt phòng vào lúc này. Vui lòng thử lại.', 'Could not load the cancellation policy. Please try again.'],
+    ['Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.', 'Your hold has expired and the room has been released automatically.'],
+    ['Không thể hủy đặt phòng lúc này. Vui lòng liên hệ trực tiếp khách sạn.', 'Unable to cancel your booking. Contact the hotel directly.'],
+    ['Thông tin xác nhận email hoặc số điện thoại không trùng khớp với hồ sơ đặt phòng.', 'The email or phone number does not match the booking.'],
+    ['Trạng thái đơn đặt phòng đã thay đổi trên hệ thống. Vui lòng kiểm tra lại.', 'The booking status has changed. Please check again.'],
+    ['Mã tra cứu không hợp lệ.', 'Invalid lookup code.'],
+    ['Mã tra cứu đặt phòng không hợp lệ.', 'Invalid booking lookup code.'],
+    ['Mã tra cứu bảo mật không khớp hoặc không hợp lệ.', 'The secure lookup code is incorrect or invalid.'],
+    ['Không tìm thấy thông tin đặt phòng với mã tra cứu này.', 'No booking matches this lookup code.'],
+    ['Mã tra cứu đặt phòng đã hết hạn hoặc không có thời hạn hợp lệ.', 'The booking lookup code has expired or is no longer valid.'],
+    ['Không tìm thấy thông tin đặt phòng.', 'Booking not found.'],
+    ['Không tìm thấy hồ sơ đặt phòng.', 'Booking not found.'],
+    ['Số tiền chuyển khoản không hợp lệ.', 'Invalid transfer amount.'],
+    ['Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận thanh toán VietQR (SePay). Vui lòng liên hệ lễ tân hoặc kiểm tra cấu hình ngân hàng của cơ sở.', 'The property has not set up its VietQR bank account. Please contact reception.'],
+    ['Cơ sở lưu trú chưa cấu hình tên chủ tài khoản ngân hàng nhận thanh toán VietQR.', 'The property has not set up the account holder name for VietQR. Please contact reception.'],
+    ['Đơn đặt phòng đã được xác nhận, không thể gia hạn thời gian giữ phòng.', 'This booking is already confirmed. The hold cannot be extended.'],
+    ['Đơn đặt phòng đã bị hủy, không thể gia hạn thời gian giữ phòng.', 'This booking was cancelled. The hold cannot be extended.'],
+    ['Đơn đặt phòng này không thuộc diện giữ phòng tạm thời trực tuyến.', 'This booking is not an online room hold.'],
+    ['Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại.', 'The hold has expired. Search again and select a room.'],
+    ['Mỗi lượt giữ phòng chỉ được gia hạn tối đa 1 lần (5 phút).', 'You can extend the hold once for 5 minutes.'],
+    ['Chỉ có thể yêu cầu gia hạn thêm 5 phút khi thời gian giữ phòng còn từ 3 phút trở xuống.', 'You can add 5 minutes when 3 minutes or less remain on the hold.'],
+    ['Thời gian giữ phòng tạm thời đã hết hạn, không thể đổi lịch lưu trú.', 'The hold has expired. You can no longer change the dates.'],
+    ['Lý do đổi lịch không được vượt quá 500 ký tự.', 'The reason for changing dates cannot exceed 500 characters.'],
+    ['Lý do hủy không được vượt quá 500 ký tự.', 'The cancellation reason cannot exceed 500 characters.'],
+    ['Không thể hủy đặt phòng khi khách đang lưu trú (CheckedIn). Vui lòng liên hệ trực tiếp quầy lễ tân để thực hiện thủ tục trả phòng.', 'This booking cannot be cancelled after check-in. Please contact reception to check out.'],
+    ['Không thể hủy đặt phòng đã hoàn tất thời gian lưu trú (CheckedOut).', 'This booking cannot be cancelled after check-out.'],
+    ['Giao dịch thanh toán thành công.', 'Payment successful.'],
+    ['Giao dịch thanh toán VNPay không thành công hoặc chữ ký không hợp lệ.', 'VNPay payment failed or the signature is invalid.'],
+  ]);
+
+  localizeMessage(value: string): string {
+    return this.i18n.isEnglish() ? BookingStatusPage.englishMessages.get(value) ?? value : value;
+  }
+
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -2369,14 +2536,14 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const routeTok = this.activeRouteToken();
     if (detail || routeTok) {
       return [
-        { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false },
-        { label: 'Tra cứu', url: '/booking/lookup', icon: 'pi pi-search', isLast: false },
-        { label: 'Trạng thái đặt phòng', url: `/booking/status/${detail?.lookupToken || detail?.confirmationCode || routeTok || 'detail'}`, isLast: true },
+        { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false },
+        { label: this.i18n.pick('Tra cứu', 'Look up'), url: '/booking/lookup', icon: 'pi pi-search', isLast: false },
+        { label: this.i18n.pick('Trạng thái đặt phòng', 'Booking status'), url: `/booking/status/${detail?.lookupToken || detail?.confirmationCode || routeTok || 'detail'}`, isLast: true },
       ];
     }
     return [
-      { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false },
-      { label: 'Tra cứu đặt phòng', url: '/booking/lookup', isLast: true },
+      { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false },
+      { label: this.i18n.pick('Tra cứu đặt phòng', 'Find a booking'), url: '/booking/lookup', isLast: true },
     ];
   });
   readonly isSearching = signal<boolean>(false);
@@ -2419,6 +2586,13 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   // G0-05: Reschedule modal signals
   readonly isRescheduleModalOpen = signal<boolean>(false);
   readonly isRescheduling = signal<boolean>(false);
+  readonly isPreviewingReschedule = signal(false);
+  readonly reschedulePreview = signal<{
+    original: GuestBookingDetailDto;
+    request: RescheduleGuestBookingRequest;
+    quote: GuestBookingDetailDto;
+  } | null>(null);
+  private rescheduleSession = 0;
   readonly rescheduleError = signal<string>('');
   rescheduleCheckInDate = '';
   rescheduleCheckOutDate = '';
@@ -2441,28 +2615,28 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     return null;
   });
 
-  readonly rescheduleTimeSlotGroups: ReadonlyArray<{ label: string; slots: readonly string[] }> = [
+  readonly rescheduleTimeSlotGroups: ReadonlyArray<{ label: string; englishLabel: string; slots: readonly string[] }> = [
     {
-      label: 'Sáng sớm',
+      label: 'Sáng sớm', englishLabel: 'Early morning',
       slots: ['00:00', '00:30', '01:00', '01:30', '02:00', '02:30', '03:00', '03:30', '04:00', '04:30', '05:00', '05:30', '06:00', '06:30'],
     },
     {
-      label: 'Buổi sáng',
+      label: 'Buổi sáng', englishLabel: 'Morning',
       slots: ['07:00', '07:30', '08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'],
     },
     {
-      label: 'Buổi chiều',
+      label: 'Buổi chiều', englishLabel: 'Afternoon',
       slots: ['12:00', '12:30', '13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30'],
     },
     {
-      label: 'Buổi tối',
+      label: 'Buổi tối', englishLabel: 'Evening',
       slots: ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00', '22:30', '23:00', '23:30'],
     },
   ];
 
-  readonly rescheduleDurationGroups: ReadonlyArray<{ label: string; hours: readonly number[] }> = [
-    { label: 'Gói phổ biến (1–4 giờ)', hours: [1, 2, 3, 4] },
-    { label: 'Lưu trú dài hơn (5–12 giờ)', hours: [5, 6, 7, 8, 9, 10, 11, 12] },
+  readonly rescheduleDurationGroups: ReadonlyArray<{ label: string; englishLabel: string; hours: readonly number[] }> = [
+    { label: 'Gói phổ biến (1–4 giờ)', englishLabel: 'Popular options (1–4 hours)', hours: [1, 2, 3, 4] },
+    { label: 'Lưu trú dài hơn (5–12 giờ)', englishLabel: 'Longer stays (5–12 hours)', hours: [5, 6, 7, 8, 9, 10, 11, 12] },
   ];
 
   constructor() {
@@ -2521,6 +2695,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   readonly reviewService = signal<number>(5);
   readonly reviewValue = signal<number>(5);
   private readonly editedSubRatings = new Set<'cleanliness' | 'location' | 'service' | 'value'>();
+  readonly reviewPhotoPicker = viewChild(ReviewPhotoPickerComponent);
   readonly reviewComment = signal<string>('');
   readonly reviewSubmitting = signal<boolean>(false);
   readonly reviewSubmitted = signal<boolean>(false);
@@ -2558,11 +2733,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           takeUntilDestroyed(this.destroyRef)
         ).subscribe({
           next: (fresh) => {
-            if (this.isDestroyed || gen !== this.fetchGeneration) return;
-            this.applyBookingDetail(fresh);
-            if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc && !this.isHoldExpired()) {
+            if (this.isDestroyed || gen !== this.fetchGeneration || this.booking() !== b) return;
+            this.syncPaymentDetail(fresh);
+            if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc) {
               this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
-              this.startPolling(token);
+              if (!this.isHoldExpired()) this.startPolling(token);
             } else {
               this.clearTimer();
               this.remainingSeconds.set(0);
@@ -2573,6 +2748,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             }
           },
           error: () => {
+            if (this.isDestroyed || gen !== this.fetchGeneration || this.booking() !== b) return;
             if (b.holdExpiresAtUtc) {
               this.startHoldCountdown(b.holdExpiresAtUtc, b.status);
             }
@@ -2739,7 +2915,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           const fallbackRef = (result.txnRef || vnpParams['vnp_TxnRef'] || '').trim();
 
           if (result.success) {
-            this.alertService.toastSuccess(result.message || 'Giao dịch thanh toán thành công.');
+            this.alertService.toastSuccess(this.localizeMessage(result.message || '') || this.i18n.pick('Giao dịch thanh toán thành công.', 'Payment successful.'));
             if (activeToken) {
               this.syncHoldStateFromServer(activeToken);
             } else if (fallbackRef && !this.booking()) {
@@ -2748,7 +2924,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             }
           } else {
             this.alertService.toastWarning(
-              result.message || 'Giao dịch thanh toán VNPay không thành công hoặc chữ ký không hợp lệ.'
+              this.localizeMessage(result.message || '') || this.i18n.pick('Giao dịch thanh toán VNPay không thành công hoặc chữ ký không hợp lệ.', 'VNPay payment failed or the signature is invalid.')
             );
             if (!activeToken && fallbackRef && !this.booking()) {
               this.searchToken = fallbackRef;
@@ -2773,6 +2949,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (!tokenOrCode || this.isDestroyed || typeof this.publicBookingService.getBookingByToken !== 'function') {
       return;
     }
+    this.resetReviewState();
     const gen = ++this.fetchGeneration;
     this.publicBookingService.getBookingByToken(tokenOrCode).pipe(
       take(1),
@@ -2843,17 +3020,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.vnpayReturnResult.set(null);
     this.vnpayVerifyError.set('');
     // Reset review state
-    this.editedSubRatings.clear();
-    this.reviewRating.set(5);
-    this.reviewCleanliness.set(5);
-    this.reviewLocation.set(5);
-    this.reviewService.set(5);
-    this.reviewValue.set(5);
-    this.reviewComment.set('');
-    this.reviewSubmitting.set(false);
-    this.reviewSubmitted.set(false);
-    this.reviewError.set('');
-    this.submittedReview.set(null);
+    this.resetReviewState();
 
     // Reset cancel & reschedule modal state
     this.isCancelModalOpen.set(false);
@@ -2865,7 +3032,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.isCancelling.set(false);
     this.isRescheduleModalOpen.set(false);
     this.isRescheduling.set(false);
-    this.rescheduleError.set('');
+    this.resetReschedulePreview();
     this.rescheduleReason = '';
 
     if (syncUrl && this.router && this.router.config?.length) {
@@ -2945,17 +3112,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     this.lastFetchedToken = token;
 
     // Reset review state for new booking lookup
-    this.editedSubRatings.clear();
-    this.reviewRating.set(5);
-    this.reviewCleanliness.set(5);
-    this.reviewLocation.set(5);
-    this.reviewService.set(5);
-    this.reviewValue.set(5);
-    this.reviewComment.set('');
-    this.reviewSubmitting.set(false);
-    this.reviewSubmitted.set(false);
-    this.reviewError.set('');
-    this.submittedReview.set(null);
+    this.resetReviewState();
 
     const currentGen = ++this.fetchGeneration;
 
@@ -2967,9 +3124,9 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.isSearching.set(false);
         this.applyBookingDetail(b);
         this.loadVietQr(b);
-        if (b.status === 'PendingPayment' && b.holdExpiresAtUtc && !this.isHoldExpired()) {
+        if (b.status === 'PendingPayment' && b.holdExpiresAtUtc) {
           this.startHoldCountdown(b.holdExpiresAtUtc, b.status);
-          this.startPolling(token);
+          if (!this.isHoldExpired()) this.startPolling(token);
         } else {
           this.clearTimer();
           this.remainingSeconds.set(0);
@@ -3103,7 +3260,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         takeUntilDestroyed(this.destroyRef)
       ).subscribe({
         next: (updated) => {
-          if (this.isDestroyed || pollGen !== this.fetchGeneration) return;
+          if (this.isDestroyed || pollGen !== this.fetchGeneration || this.booking() !== b || this.isHoldExpired()) return;
           if (updated.status !== 'PendingPayment') {
             this.booking.set(updated);
             this.stopPolling();
@@ -3111,12 +3268,14 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             this.remainingSeconds.set(0);
             this.isHoldExpired.set(updated.status === 'Expired');
           } else if (
+            updated.depositRequired !== b.depositRequired ||
+            updated.isFullyPaid !== b.isFullyPaid ||
             updated.paidAmount !== b.paidAmount ||
             updated.remainingBalance !== b.remainingBalance ||
             updated.holdExpiresAtUtc !== b.holdExpiresAtUtc ||
             updated.holdExtensionCount !== b.holdExtensionCount
           ) {
-            this.booking.set(updated);
+            this.syncPaymentDetail(updated);
             if (updated.holdExpiresAtUtc && updated.holdExpiresAtUtc !== b.holdExpiresAtUtc) {
               this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
             }
@@ -3171,16 +3330,16 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   }
 
   getStatusLabel(status?: string): string {
-    if (!status) return 'Đang cập nhật trạng thái';
+    if (!status) return this.i18n.pick('Đang cập nhật trạng thái', 'Updating status');
     const labels: Record<string, string> = {
-      'PendingPayment': 'Chờ thanh toán',
-      'Expired': 'Đã hết hạn giữ phòng',
-      'Confirmed': 'Đã xác nhận',
-      'CheckedIn': 'Đã nhận phòng',
-      'CheckedOut': 'Đã trả phòng',
-      'Cancelled': 'Đã hủy'
+      'PendingPayment': this.i18n.pick('Chờ thanh toán', 'Awaiting payment'),
+      'Expired': this.i18n.pick('Đã hết hạn giữ phòng', 'Hold expired'),
+      'Confirmed': this.i18n.pick('Đã xác nhận', 'Confirmed'),
+      'CheckedIn': this.i18n.pick('Đã nhận phòng', 'Checked in'),
+      'CheckedOut': this.i18n.pick('Đã trả phòng', 'Checked out'),
+      'Cancelled': this.i18n.pick('Đã hủy', 'Cancelled')
     };
-    return labels[status] ?? 'Đang cập nhật trạng thái';
+    return labels[status] ?? this.i18n.pick('Đang cập nhật trạng thái', 'Updating status');
   }
 
   getStatusIcon(status?: string): string {
@@ -3198,19 +3357,19 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   getNextStepMessage(status?: string): string {
     switch (status) {
       case 'PendingPayment':
-        return 'Đơn đang được giữ tạm thời và chưa xác nhận. Vui lòng hoàn tất khoản đặt cọc theo hướng dẫn hợp lệ trước khi thời hạn giữ phòng kết thúc.';
+        return this.i18n.pick('Đơn đang được giữ tạm thời và chưa xác nhận. Vui lòng hoàn tất khoản đặt cọc theo hướng dẫn hợp lệ trước khi thời hạn giữ phòng kết thúc.', 'Your room is on hold. Pay the deposit as instructed before the hold expires to confirm your booking.');
       case 'Confirmed':
-        return 'Đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.';
+        return this.i18n.pick('Đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.', 'Your booking is confirmed. Show your booking reference and ID card or passport at reception to check in and collect your key or room card.');
       case 'CheckedIn':
-        return 'Bạn đã nhận phòng thành công. Chúc bạn có kỳ lưu trú thuận lợi.';
+        return this.i18n.pick('Bạn đã nhận phòng thành công. Chúc bạn có kỳ lưu trú thuận lợi.', 'You are checked in. Enjoy your stay.');
       case 'CheckedOut':
-        return 'Bạn đã hoàn tất trả phòng. Cảm ơn bạn đã sử dụng dịch vụ.';
+        return this.i18n.pick('Bạn đã hoàn tất trả phòng. Cảm ơn bạn đã sử dụng dịch vụ.', 'You have checked out. Thank you for staying with us.');
       case 'Expired':
-        return 'Thời gian giữ phòng đã kết thúc. Vui lòng kiểm tra lại phòng trống và tạo yêu cầu giữ phòng mới nếu cần.';
+        return this.i18n.pick('Thời gian giữ phòng đã kết thúc. Vui lòng kiểm tra lại phòng trống và tạo yêu cầu giữ phòng mới nếu cần.', 'The hold has expired. Check availability and place a new hold if needed.');
       case 'Cancelled':
-        return 'Đơn đặt phòng đã được hủy.';
+        return this.i18n.pick('Đơn đặt phòng đã được hủy.', 'This booking has been cancelled.');
       default:
-        return 'Đang cập nhật hướng dẫn từ cơ sở lưu trú.';
+        return this.i18n.pick('Đang cập nhật hướng dẫn từ cơ sở lưu trú.', 'Waiting for instructions from the property.');
     }
   }
 
@@ -3226,44 +3385,44 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   }
 
   getPrintButtonLabel(status?: string): string {
-    return this.isConfirmedStatus(status) ? 'In phiếu xác nhận' : 'In thông tin đặt phòng';
+    return this.isConfirmedStatus(status) ? this.i18n.pick('In phiếu xác nhận', 'Print confirmation') : this.i18n.pick('In thông tin đặt phòng', 'Print booking details');
   }
 
   getPrintDocumentTitle(status?: string): string {
     switch (status) {
       case 'PendingPayment':
-        return 'THÔNG TIN ĐẶT PHÒNG — CHỜ THANH TOÁN';
+        return this.i18n.pick('THÔNG TIN ĐẶT PHÒNG — CHỜ THANH TOÁN', 'BOOKING DETAILS — AWAITING PAYMENT');
       case 'Confirmed':
-        return 'PHIẾU XÁC NHẬN ĐẶT PHÒNG';
+        return this.i18n.pick('PHIẾU XÁC NHẬN ĐẶT PHÒNG', 'BOOKING CONFIRMATION');
       case 'CheckedIn':
-        return 'THÔNG TIN LƯU TRÚ — ĐÃ NHẬN PHÒNG';
+        return this.i18n.pick('THÔNG TIN LƯU TRÚ — ĐÃ NHẬN PHÒNG', 'STAY DETAILS — CHECKED IN');
       case 'CheckedOut':
-        return 'THÔNG TIN LƯU TRÚ — ĐÃ TRẢ PHÒNG';
+        return this.i18n.pick('THÔNG TIN LƯU TRÚ — ĐÃ TRẢ PHÒNG', 'STAY DETAILS — CHECKED OUT');
       case 'Expired':
-        return 'THÔNG TIN ĐẶT PHÒNG — ĐÃ HẾT HẠN';
+        return this.i18n.pick('THÔNG TIN ĐẶT PHÒNG — ĐÃ HẾT HẠN', 'BOOKING DETAILS — EXPIRED');
       case 'Cancelled':
-        return 'THÔNG TIN ĐẶT PHÒNG — ĐÃ HỦY';
+        return this.i18n.pick('THÔNG TIN ĐẶT PHÒNG — ĐÃ HỦY', 'BOOKING DETAILS — CANCELLED');
       default:
-        return 'THÔNG TIN ĐẶT PHÒNG';
+        return this.i18n.pick('THÔNG TIN ĐẶT PHÒNG', 'BOOKING DETAILS');
     }
   }
 
   getPrintStatusNote(status?: string): string {
     switch (status) {
       case 'PendingPayment':
-        return 'Đơn đang được giữ phòng tạm thời và chưa được xác nhận chính thức. Vui lòng hoàn tất các điều kiện đặt cọc theo quy định trước khi thời hạn giữ chỗ kết thúc.';
+        return this.i18n.pick('Đơn đang được giữ phòng tạm thời và chưa được xác nhận chính thức. Vui lòng hoàn tất các điều kiện đặt cọc theo quy định trước khi thời hạn giữ chỗ kết thúc.', 'Your booking is on hold. Pay the required deposit before the hold expires to confirm it.');
       case 'Confirmed':
-        return 'Đơn đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.';
+        return this.i18n.pick('Đơn đặt phòng đã được xác nhận. Vui lòng xuất trình mã đặt phòng và giấy tờ tùy thân (CCCD/Hộ chiếu) tại quầy lễ tân để làm thủ tục nhận phòng và nhận chìa khóa / thẻ phòng.', 'Your booking is confirmed. Show your booking reference and ID card or passport at reception to check in and collect your key or room card.');
       case 'CheckedIn':
-        return 'Khách đã hoàn tất thủ tục nhận phòng và đang trong kỳ lưu trú.';
+        return this.i18n.pick('Khách đã hoàn tất thủ tục nhận phòng và đang trong kỳ lưu trú.', 'The guest has checked in and is staying at the property.');
       case 'CheckedOut':
-        return 'Khách đã hoàn tất thủ tục trả phòng tại cơ sở lưu trú.';
+        return this.i18n.pick('Khách đã hoàn tất thủ tục trả phòng tại cơ sở lưu trú.', 'The guest has checked out.');
       case 'Expired':
-        return 'Thời gian giữ phòng tạm thời đã kết thúc. Đơn đặt phòng không còn hiệu lực giữ chỗ.';
+        return this.i18n.pick('Thời gian giữ phòng tạm thời đã kết thúc. Đơn đặt phòng không còn hiệu lực giữ chỗ.', 'The hold has expired. The room is no longer reserved.');
       case 'Cancelled':
-        return 'Đơn đặt phòng đã bị hủy theo yêu cầu hoặc chính sách của cơ sở lưu trú.';
+        return this.i18n.pick('Đơn đặt phòng đã bị hủy theo yêu cầu hoặc chính sách của cơ sở lưu trú.', 'The booking has been cancelled by request or under the property policy.');
       default:
-        return 'Chưa xác định được trạng thái đặt phòng.';
+        return this.i18n.pick('Chưa xác định được trạng thái đặt phòng.', 'Booking status unknown.');
     }
   }
 
@@ -3286,7 +3445,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const yyyy = d.getFullYear();
     const hh = String(d.getHours()).padStart(2, '0');
     const min = String(d.getMinutes()).padStart(2, '0');
-    return `${hh}:${min} ngày ${dd}/${mm}/${yyyy}`;
+    return this.i18n.pick(`${hh}:${min} ngày ${dd}/${mm}/${yyyy}`, `${hh}:${min} on ${dd}/${mm}/${yyyy}`);
   }
 
   getDirectionsUrl(): string {
@@ -3301,10 +3460,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   getRentalTypeLabel(type?: string): string {
     switch (type) {
-      case 'Daily': return 'Thuê theo ngày (Đêm)';
-      case 'Hourly': return 'Thuê theo giờ';
-      case 'Overnight': return 'Thuê qua đêm';
-      default: return type || 'Tiêu chuẩn';
+      case 'Daily': return this.i18n.pick('Thuê theo ngày (Đêm)', 'Daily (per night)');
+      case 'Hourly': return this.i18n.pick('Thuê theo giờ', 'Hourly');
+      case 'Overnight': return this.i18n.pick('Thuê qua đêm', 'Overnight');
+      default: return type || this.i18n.pick('Tiêu chuẩn', 'Standard');
     }
   }
 
@@ -3332,7 +3491,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         return `${dd}/${mm}/${yyyy}`;
       }
     }
-    return 'Theo giờ thỏa thuận';
+    return this.i18n.pick('Theo giờ thỏa thuận', 'As agreed');
   }
 
   getRemainingDeposit(detail?: GuestBookingDetailDto | null): number {
@@ -3341,13 +3500,13 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   }
 
   getSelectedTargetAmount(detail?: GuestBookingDetailDto | null): number {
-    if (!detail) return 0;
+    if (!detail || detail.isFullyPaid || !(detail.remainingBalance > 0)) return 0;
     const deposit = this.getRemainingDeposit(detail);
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
+    const fullAmount = Math.max(0, detail.remainingBalance);
     if (this.paymentScope() === 'full' || deposit <= 0) {
       return fullAmount;
     }
-    return deposit;
+    return Math.min(deposit, fullAmount);
   }
 
   getExpectedTransferDescription(detail: GuestBookingDetailDto): string {
@@ -3397,17 +3556,20 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const generation = ++this.vietQrGeneration;
     this.vietQr.set(null);
     this.vietQrError.set('');
-    if (detail.status !== 'PendingPayment') return;
+    this.isVietQrLoading.set(false);
+    if (detail.status !== 'PendingPayment' || (detail.holdExpiresAtUtc && Date.parse(detail.holdExpiresAtUtc) <= Date.now())) return;
     if (typeof this.publicBookingService.generateVietQr !== 'function') return;
     const deposit = this.getRemainingDeposit(detail);
     if (deposit <= 0 && this.paymentScope() !== 'full') {
       this.paymentScope.set('full');
     }
-    const isFull = this.paymentScope() === 'full' || deposit <= 0;
-    const fullAmount = detail.remainingBalance || detail.totalAmount || 0;
-    const amount = isFull ? fullAmount : (deposit > 0 ? deposit : fullAmount);
+    const amount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      this.vietQrError.set('Không có số dư hợp lệ để tạo mã QR. Vui lòng kiểm tra lại trạng thái đơn.');
+      return;
+    }
     const code = detail.confirmationCode || detail.lookupToken;
-    const description = isFull ? `THANHTOAN ${code}` : `DATCOC ${code}`;
+    const description = this.getExpectedTransferDescription(detail);
     this.isVietQrLoading.set(true);
     this.publicBookingService.generateVietQr({
       amount,
@@ -3437,12 +3599,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   copyPaymentAccount(accountNumber: string): void {
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      this.alertService.toastWarning('Trình duyệt không hỗ trợ sao chép tự động.');
+      this.alertService.toastWarning(this.i18n.pick('Trình duyệt không hỗ trợ sao chép tự động.', 'This browser does not support automatic copying.'));
       return;
     }
     navigator.clipboard.writeText(accountNumber).then(
-      () => this.alertService.toastSuccess('Đã sao chép số tài khoản.'),
-      () => this.alertService.toastWarning('Không thể sao chép số tài khoản.')
+      () => this.alertService.toastSuccess(this.i18n.pick('Đã sao chép số tài khoản.', 'Account number copied.')),
+      () => this.alertService.toastWarning(this.i18n.pick('Không thể sao chép số tài khoản.', 'Could not copy the account number.'))
     );
   }
 
@@ -3454,7 +3616,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
     if (typeof fetch !== 'function' || typeof URL?.createObjectURL !== 'function') {
       window.open(url, '_blank', 'noopener,noreferrer');
-      this.alertService.toastSuccess('Đã mở ảnh mã VietQR trong tab mới.');
+      this.alertService.toastSuccess(this.i18n.pick('Đã mở ảnh mã VietQR trong tab mới.', 'VietQR image opened in a new tab.'));
       return;
     }
 
@@ -3473,23 +3635,23 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         anchor.click();
         anchor.remove();
         setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
-        this.alertService.toastSuccess('Đã tải ảnh mã VietQR.');
+        this.alertService.toastSuccess(this.i18n.pick('Đã tải ảnh mã VietQR.', 'VietQR image downloaded.'));
       })
       .catch(() => {
         window.open(url, '_blank', 'noopener,noreferrer');
-        this.alertService.toastSuccess('Đã mở ảnh mã VietQR trong tab mới để lưu.');
+        this.alertService.toastSuccess(this.i18n.pick('Đã mở ảnh mã VietQR trong tab mới để lưu.', 'VietQR image opened in a new tab for saving.'));
       });
   }
 
   copyTransferContent(content: string): void {
     if (!content) return;
     if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) {
-      this.alertService.toastWarning('Trình duyệt không hỗ trợ sao chép tự động.');
+      this.alertService.toastWarning(this.i18n.pick('Trình duyệt không hỗ trợ sao chép tự động.', 'This browser does not support automatic copying.'));
       return;
     }
     navigator.clipboard.writeText(content).then(
-      () => this.alertService.toastSuccess('Đã sao chép nội dung chuyển khoản.'),
-      () => this.alertService.toastWarning('Không thể sao chép nội dung chuyển khoản.')
+      () => this.alertService.toastSuccess(this.i18n.pick('Đã sao chép nội dung chuyển khoản.', 'Transfer reference copied.')),
+      () => this.alertService.toastWarning(this.i18n.pick('Không thể sao chép nội dung chuyển khoản.', 'Could not copy the transfer reference.'))
     );
   }
 
@@ -3498,6 +3660,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (typeof this.publicBookingService.simulateSepayWebhook !== 'function') return;
 
     const amount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(amount) || amount <= 0 || this.isHoldExpired() || detail.status !== 'PendingPayment') return;
     this.isSimulatingSepay.set(true);
 
     this.publicBookingService
@@ -3511,19 +3674,19 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           this.isSimulatingSepay.set(false);
           if (res?.success) {
             this.alertService.toastSuccess(
-              res.message || 'Đã giả lập nhận tiền SePay thành công! Đang đồng bộ trạng thái & mã PIN...'
+              res.message || this.i18n.pick('Đã giả lập nhận tiền SePay thành công! Đang đồng bộ trạng thái & mã PIN...', 'SePay payment simulated. Updating the booking status…')
             );
             if (detail.lookupToken) {
               this.syncHoldStateFromServer(detail.lookupToken);
             }
           } else {
-            this.alertService.toastWarning(res?.message || 'Không thể giả lập giao dịch SePay.');
+            this.alertService.toastWarning(res?.message || this.i18n.pick('Không thể giả lập giao dịch SePay.', 'Could not simulate the SePay transaction.'));
           }
         },
         error: err => {
           this.isSimulatingSepay.set(false);
           this.alertService.toastWarning(
-            err?.error?.message || 'Endpoint giả lập SePay chỉ hoạt động ở môi trường Development.'
+            err?.error?.message || this.i18n.pick('Endpoint giả lập SePay chỉ hoạt động ở môi trường Development.', 'SePay simulation is only available in development.')
           );
         }
       });
@@ -3532,11 +3695,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
   payWithVnpay(): void {
     // T03: Kiểm tra điều kiện gate — chưa có bằng chứng phê duyệt cấu hình sandbox từ An, không phát request thanh toán
     const detail = this.booking();
-    if (!detail || this.isVnpayRedirecting()) return;
-
+    if (!detail || detail.status !== 'PendingPayment' || this.isHoldExpired() || this.isVnpayRedirecting()) return;
+    const targetAmount = this.getSelectedTargetAmount(detail);
+    if (!Number.isFinite(targetAmount) || targetAmount <= 0) return;
     this.isVnpayRedirecting.set(true);
     const returnUrl = typeof window !== 'undefined' ? `${window.location.origin}/booking/status/${detail.lookupToken}` : undefined;
-    const targetAmount = this.getSelectedTargetAmount(detail);
 
     this.publicBookingService.createVnpayPaymentUrl(
       detail.reservationId,
@@ -3551,12 +3714,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           window.location.href = res.paymentUrl;
         } else {
           this.isVnpayRedirecting.set(false);
-          this.alertService.toastWarning('Không thể tạo liên kết thanh toán VNPay. Vui lòng thử quét mã VietQR chuyển khoản.');
+          this.alertService.toastWarning(this.i18n.pick('Không thể tạo liên kết thanh toán VNPay. Vui lòng thử quét mã VietQR chuyển khoản.', 'Could not create a VNPay link. Try scanning the VietQR code instead.'));
         }
       },
       error: () => {
         this.isVnpayRedirecting.set(false);
-        this.alertService.toastWarning('Kết nối cổng VNPay tạm thời gián đoạn. Vui lòng quét mã VietQR để chuyển khoản trực tiếp.');
+        this.alertService.toastWarning(this.i18n.pick('Kết nối cổng VNPay tạm thời gián đoạn. Vui lòng quét mã VietQR để chuyển khoản trực tiếp.', 'VNPay is temporarily unavailable. Scan the VietQR code to transfer directly.'));
       }
     });
   }
@@ -3583,7 +3746,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.copyCodeTimeout = undefined;
       }, 2000);
 
-      this.alertService.success('Mã đặt phòng đã được sao chép.', 'Sao chép thành công');
+      this.alertService.success(this.i18n.pick('Mã đặt phòng đã được sao chép.', 'Your booking reference has been copied.'), this.i18n.pick('Sao chép thành công', 'Copied'));
     };
 
     const tryExecCommandFallback = () => {
@@ -3621,7 +3784,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       if (this.booking()?.confirmationCode !== code) return;
 
       this.isCodeCopied.set(false);
-      this.alertService.toastWarning('Không thể tự động sao chép mã đặt phòng. Vui lòng chọn và sao chép thủ công.');
+      this.alertService.toastWarning(this.i18n.pick('Không thể tự động sao chép mã đặt phòng. Vui lòng chọn và sao chép thủ công.', 'Select and copy the booking reference manually.'));
     };
 
     if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
@@ -3663,12 +3826,12 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         if (this.booking()?.lookupToken !== contextToken) return;
 
         this.isCopied.set(false);
-        this.alertService.toastWarning('Không thể tự động sao chép mã tra cứu. Vui lòng chọn và sao chép thủ công.');
+        this.alertService.toastWarning(this.i18n.pick('Không thể tự động sao chép mã tra cứu. Vui lòng chọn và sao chép thủ công.', 'Select and copy the lookup code manually.'));
       });
     } else {
       if (this.isDestroyed || opId !== this.copyTokenSessionId) return;
       this.isCopied.set(false);
-      this.alertService.toastWarning('Trình duyệt không hỗ trợ tự động sao chép. Vui lòng chọn và sao chép thủ công.');
+      this.alertService.toastWarning(this.i18n.pick('Trình duyệt không hỗ trợ tự động sao chép. Vui lòng chọn và sao chép thủ công.', 'This browser cannot copy automatically. Select and copy manually.'));
     }
   }
 
@@ -3709,18 +3872,35 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   getRatingLabel(rating: number): string {
     switch (rating) {
-      case 5: return 'Xuất sắc tuyệt vời';
-      case 4: return 'Rất hài lòng';
-      case 3: return 'Bình thường, tạm ổn';
-      case 2: return 'Cần cải thiện chất lượng';
-      case 1: return 'Rất thất vọng';
+      case 5: return this.i18n.pick('Xuất sắc tuyệt vời', 'Excellent');
+      case 4: return this.i18n.pick('Rất hài lòng', 'Very good');
+      case 3: return this.i18n.pick('Bình thường, tạm ổn', 'Average');
+      case 2: return this.i18n.pick('Cần cải thiện chất lượng', 'Needs improvement');
+      case 1: return this.i18n.pick('Rất thất vọng', 'Very disappointing');
       default: return '';
     }
   }
 
+  private resetReviewState(): void {
+    this.editedSubRatings.clear();
+    this.reviewRating.set(5);
+    this.reviewCleanliness.set(5);
+    this.reviewLocation.set(5);
+    this.reviewService.set(5);
+    this.reviewValue.set(5);
+    this.reviewPhotoPicker()?.reset();
+    this.reviewComment.set('');
+    this.reviewSubmitting.set(false);
+    this.reviewSubmitted.set(false);
+    this.reviewError.set('');
+    this.submittedReview.set(null);
+  }
+
   submitGuestReview(): void {
     const b = this.booking();
-    if (!b || this.reviewSubmitting() || this.isAlreadyReviewed()) return;
+    const picker = this.reviewPhotoPicker();
+    if (!b || this.reviewSubmitting() || this.isAlreadyReviewed() || picker?.error()) return;
+    const generation = this.fetchGeneration;
     const rating = this.reviewRating();
     if (rating < 1 || rating > 5) {
       this.reviewError.set('Vui lòng chọn số sao từ 1 đến 5.');
@@ -3738,8 +3918,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       serviceRating: this.reviewService(),
       valueRating: this.reviewValue(),
       comment: this.reviewComment().trim() || undefined
-    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    }, picker?.photos().map(photo => photo.file)).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (createdReview) => {
+        if (generation !== this.fetchGeneration || b.reservationId !== this.booking()?.reservationId) return;
+        picker?.reset();
         this.reviewSubmitting.set(false);
         this.reviewSubmitted.set(true);
         const createdObj = createdReview as unknown as {
@@ -3748,6 +3930,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         } | null;
         const summary: GuestBookingReviewSummaryDto = {
           id: createdReview?.id ?? '',
+          photoIds: createdReview?.photoIds,
           rating: createdReview?.rating ?? this.reviewRating(),
           cleanlinessRating: createdReview?.cleanlinessRating ?? this.reviewCleanliness(),
           locationRating: createdReview?.locationRating ?? this.reviewLocation(),
@@ -3760,20 +3943,34 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         };
         this.submittedReview.set(summary);
         this.booking.update(curr => (curr ? { ...curr, hasReviewed: true, existingReview: summary } : curr));
-        this.alertService.success('Đánh giá của bạn đã được ghi nhận thành công! Cảm ơn bạn đã phản hồi.', 'Gửi đánh giá thành công');
+        this.alertService.success(this.i18n.pick('Đánh giá của bạn đã được ghi nhận thành công! Cảm ơn bạn đã phản hồi.', 'Thank you for your feedback! Your review has been recorded.'), this.i18n.pick('Gửi đánh giá thành công', 'Review submitted'));
       },
       error: (err) => {
+        if (generation !== this.fetchGeneration || b.reservationId !== this.booking()?.reservationId) return;
         this.reviewSubmitting.set(false);
         const errorCode = err?.error?.errorCode || err?.error?.code;
-        const msg = err?.error?.message || err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại sau.';
+        const msg = err?.status === 413
+          ? 'Dung lượng ảnh quá lớn. Hãy giảm kích thước hoặc chọn ít ảnh hơn rồi thử lại.'
+          : err?.error?.message || err?.message || 'Không thể gửi đánh giá. Vui lòng thử lại sau.';
         this.reviewError.set(msg);
         if (errorCode === 'ERR_ALREADY_REVIEWED' || /đã được gửi đánh giá/i.test(String(msg))) {
           this.reviewSubmitted.set(true);
           this.syncHoldStateFromServer(b.lookupToken || this.lastFetchedToken);
         }
-        this.alertService.error(msg, 'Gửi đánh giá thất bại');
+        this.alertService.error(this.localizeMessage(msg), this.i18n.pick('Gửi đánh giá thất bại', 'Review submission failed'));
       }
     });
+  }
+
+  private syncPaymentDetail(fresh: GuestBookingDetailDto): void {
+    const before = this.booking();
+    const previousAmount = this.getSelectedTargetAmount(before);
+    const previousDescription = before && this.getExpectedTransferDescription(before);
+    this.applyBookingDetail(fresh);
+    if (fresh.status !== 'PendingPayment' || previousAmount !== this.getSelectedTargetAmount(fresh) ||
+        previousDescription !== this.getExpectedTransferDescription(fresh)) {
+      this.loadVietQr(fresh);
+    }
   }
 
   private applyBookingDetail(detail: GuestBookingDetailDto): void {
@@ -3826,7 +4023,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
           canExtendHold: false
         });
         this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
-        this.alertService.success('Đã gia hạn thêm 5 phút giữ phòng.', 'Gia hạn thành công');
+        this.alertService.success(this.i18n.pick('Đã gia hạn thêm 5 phút giữ phòng.', 'Your hold was extended by 5 minutes.'), this.i18n.pick('Gia hạn thành công', 'Hold extended'));
       },
       error: err => {
         if (this.isDestroyed || gen !== this.fetchGeneration || this.booking()?.lookupToken !== token) return;
@@ -3865,6 +4062,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         const freshExpireMs = fresh.holdExpiresAtUtc ? new Date(fresh.holdExpiresAtUtc).getTime() : NaN;
         if (Number.isFinite(freshExpireMs) && freshExpireMs > Date.now()) {
           this.booking.set(fresh);
+          this.loadVietQr(fresh);
           this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
           this.startPolling(token);
         } else {
@@ -3888,10 +4086,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     ).subscribe({
       next: fresh => {
         if (this.isDestroyed || gen !== this.fetchGeneration || this.booking()?.lookupToken !== token) return;
-        this.applyBookingDetail(fresh);
+        this.syncPaymentDetail(fresh);
         if (fresh.status === 'PendingPayment' && fresh.holdExpiresAtUtc) {
           this.startHoldCountdown(fresh.holdExpiresAtUtc, fresh.status);
-          this.startPolling(token);
+          if (!this.isHoldExpired()) this.startPolling(token);
         } else {
           this.clearTimer();
           this.stopPolling();
@@ -3955,7 +4153,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const detail = this.booking();
     if (!detail || !this.canReschedule(detail)) return;
 
-    this.rescheduleError.set('');
+    this.resetReschedulePreview();
     this.rescheduleReason = '';
 
     const startDate = detail.startAtUtc ? new Date(detail.startAtUtc) : null;
@@ -3983,14 +4181,54 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   closeRescheduleModal(): void {
     if (this.isRescheduling()) return;
+    this.resetReschedulePreview();
     this.isRescheduleModalOpen.set(false);
+  }
+
+  resetReschedulePreview(): void {
+    this.rescheduleSession++;
+    this.reschedulePreview.set(null);
+    this.isPreviewingReschedule.set(false);
+    this.rescheduleError.set('');
+  }
+
+  isVoucherExpired(detail: GuestBookingDetailDto): boolean {
+    return !!detail.promoEndsAtUtc && Date.parse(detail.promoEndsAtUtc) < Date.now();
+  }
+
+  private isCurrentSchedule(original: GuestBookingDetailDto): boolean {
+    const current = this.booking();
+    return !!current && this.canReschedule(current) &&
+      current.lookupToken === original.lookupToken &&
+      current.reservationId === original.reservationId &&
+      current.status === original.status &&
+      current.startAtUtc === original.startAtUtc && current.endAtUtc === original.endAtUtc &&
+      current.paidAmount === original.paidAmount && current.totalAmount === original.totalAmount &&
+      current.promoCode === original.promoCode && current.promoDiscountAmount === original.promoDiscountAmount;
   }
 
   submitReschedule(): void {
     const detail = this.booking();
-    if (!detail?.lookupToken || this.isRescheduling()) return;
+    if (!detail?.lookupToken || !this.isRescheduleModalOpen() || !this.canReschedule(detail) ||
+        this.isRescheduling() || this.isPreviewingReschedule()) return;
     if (typeof this.publicBookingService.rescheduleBooking !== 'function') {
       this.rescheduleError.set('Chức năng đổi lịch chưa sẵn sàng.');
+      return;
+    }
+
+    const preview = this.reschedulePreview();
+    if (preview) {
+      if (!this.isCurrentSchedule(preview.original)) {
+        this.resetReschedulePreview();
+        this.rescheduleError.set('Đơn đã thay đổi. Vui lòng xem lại báo giá mới.');
+        return;
+      }
+      this.sendReschedule(detail, {
+        ...preview.request,
+        previewOnly: false,
+        expectedTotalAmount: preview.quote.totalAmount,
+        expectedPromoDiscountAmount: preview.quote.promoDiscountAmount ?? 0
+      });
       return;
     }
 
@@ -4059,7 +4297,13 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       };
     }
 
-    this.isRescheduling.set(true);
+    this.sendReschedule(detail, { ...request, previewOnly: true });
+  }
+
+  private sendReschedule(detail: GuestBookingDetailDto, request: RescheduleGuestBookingRequest): void {
+    const session = ++this.rescheduleSession;
+    this.isPreviewingReschedule.set(!!request.previewOnly);
+    this.isRescheduling.set(!request.previewOnly);
     this.rescheduleError.set('');
 
     this.publicBookingService.rescheduleBooking(detail.lookupToken, request).pipe(
@@ -4067,7 +4311,21 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: (updated) => {
+        if (session !== this.rescheduleSession) return;
         this.isRescheduling.set(false);
+        this.isPreviewingReschedule.set(false);
+        if (this.booking()?.lookupToken !== detail.lookupToken || updated?.reservationId !== detail.reservationId ||
+            (request.previewOnly && (!this.isCurrentSchedule(detail) || updated.paidAmount !== detail.paidAmount ||
+              updated.status !== detail.status || !Number.isFinite(updated.totalAmount)))) {
+          this.resetReschedulePreview();
+          this.rescheduleError.set('Thông tin đơn đã thay đổi. Vui lòng tải lại đơn và xem lại báo giá.');
+          return;
+        }
+        if (request.previewOnly) {
+          this.reschedulePreview.set({ original: detail, quote: updated, request });
+          return;
+        }
+        this.resetReschedulePreview();
         this.isRescheduleModalOpen.set(false);
         this.applyBookingDetail(updated);
         if (updated.status === 'PendingPayment') {
@@ -4076,9 +4334,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
             this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
           }
         }
-        this.alertService.toastSuccess('Đã cập nhật lịch lưu trú mới thành công.');
+        this.alertService.toastSuccess(this.i18n.pick('Đã cập nhật lịch lưu trú mới thành công.', 'Your stay dates have been updated.'));
       },
       error: (err) => {
+        if (session !== this.rescheduleSession) return;
+        this.resetReschedulePreview();
         this.isRescheduling.set(false);
         const serverMsg = typeof err?.error?.message === 'string' && !/exception|stacktrace/i.test(err.error.message)
           ? err.error.message
@@ -4208,7 +4468,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const prev = this.cancelPreview();
     if (!b?.lookupToken || !prev?.canCancel || this.isCancelling()) return;
 
-    if (b.status === 'PendingPayment' && this.isHoldExpired()) {
+    if (b.status === 'Expired' || (b.status === 'PendingPayment' && this.isHoldExpired())) {
       this.cancelError.set('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.');
       return;
     }
@@ -4236,16 +4496,16 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         this.stopPolling();
 
         if (isHold) {
-          this.alertService.toastSuccess('Lượt giữ phòng đã được hủy thành công.');
+          this.alertService.toastSuccess(this.i18n.pick('Lượt giữ phòng đã được hủy thành công.', 'Your room hold has been cancelled.'));
         } else {
           const refAmount = updated.refundableAmount ?? prev.refundableAmount ?? 0;
           if (refAmount > 0) {
             const formattedAmount = this.vndCurrency.transform(refAmount);
             this.alertService.toastSuccess(
-              `Đặt phòng đã được hủy thành công. Khoản tiền hoàn dự kiến ${formattedAmount} đã được ghi nhận và đang chờ khách sạn đối soát, xử lý theo phương thức hoàn tiền được xác nhận (chưa chi trả thực tế).`
+              this.i18n.pick(`Đặt phòng đã được hủy thành công. Khoản tiền hoàn dự kiến ${formattedAmount} đã được ghi nhận và đang chờ khách sạn đối soát, xử lý theo phương thức hoàn tiền được xác nhận (chưa chi trả thực tế).`, `Your booking has been cancelled. The estimated refund of ${formattedAmount} is awaiting hotel review and will be processed using the agreed method. It has not yet been paid out.`)
             );
           } else {
-            this.alertService.toastSuccess('Đặt phòng đã được hủy thành công.');
+            this.alertService.toastSuccess(this.i18n.pick('Đặt phòng đã được hủy thành công.', 'Your booking has been cancelled.'));
           }
         }
       },
@@ -4271,7 +4531,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     if (!utcStr) return '';
     const d = new Date(utcStr);
     if (isNaN(d.getTime())) return '';
-    return d.toLocaleString('vi-VN', {
+    return d.toLocaleString(this.i18n.pick('vi-VN', 'en-GB'), {
       timeZone: 'Asia/Ho_Chi_Minh',
       hour: '2-digit',
       minute: '2-digit',
@@ -4287,7 +4547,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
     const d = typeof dateOrUtcStr === 'string' ? new Date(dateOrUtcStr) : dateOrUtcStr;
     if (isNaN(d.getTime())) return '';
     try {
-      const formatter = new Intl.DateTimeFormat('vi-VN', {
+      const formatter = new Intl.DateTimeFormat(this.i18n.pick('vi-VN', 'en-GB'), {
         timeZone: 'Asia/Ho_Chi_Minh',
         day: '2-digit',
         month: '2-digit',
@@ -4316,7 +4576,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   getCancellationTimelineMessage(prev: GuestCancellationPreviewDto): string {
     if (this.isUnpaidHold()) {
-      return 'Lượt giữ phòng chưa phát sinh thanh toán — Miễn phí hủy 100%.';
+      return this.i18n.pick('Lượt giữ phòng chưa phát sinh thanh toán — Miễn phí hủy 100%.', 'Unpaid room hold — Free cancellation.');
     }
 
     const hours = prev.hoursUntilCheckIn;
@@ -4324,11 +4584,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
     if (hours > 0) {
       if (prev.isFreeCancellation) {
-        return `Còn ${hours} giờ trước nhận phòng — Miễn phí hủy 100%.`;
+        return this.i18n.pick(`Còn ${hours} giờ trước nhận phòng — Miễn phí hủy 100%.`, `${hours} hours until check-in — Free cancellation.`);
       }
-      return `Còn ${hours} giờ trước nhận phòng — Áp dụng phí hủy ${penaltyPercent}%.`;
+      return this.i18n.pick(`Còn ${hours} giờ trước nhận phòng — Áp dụng phí hủy ${penaltyPercent}%.`, `${hours} hours until check-in — Cancellation fee of ${penaltyPercent}%.`);
     } else {
-      return `Đã đến hoặc qua thời điểm nhận phòng — Áp dụng phí hủy ${penaltyPercent}%.`;
+      return this.i18n.pick(`Đã đến hoặc qua thời điểm nhận phòng — Áp dụng phí hủy ${penaltyPercent}%.`, `Check-in time has passed — Cancellation fee of ${penaltyPercent}%.`);
     }
   }
 
@@ -4338,7 +4598,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
       navigator.clipboard.writeText(phrase).then(() => {
         if (this.isDestroyed) return;
         this.isEmailPhraseCopied.set(true);
-        this.alertService.toastSuccess('Đã sao chép cụm từ tìm email.');
+        this.alertService.toastSuccess(this.i18n.pick('Đã sao chép cụm từ tìm email.', 'Email search phrase copied.'));
         setTimeout(() => {
           if (!this.isDestroyed) {
             this.isEmailPhraseCopied.set(false);
@@ -4346,10 +4606,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         }, 2000);
       }).catch(() => {
         if (this.isDestroyed) return;
-        this.alertService.toastWarning('Không thể tự động sao chép. Vui lòng tìm kiếm: Xác nhận đặt phòng LuxeStay');
+        this.alertService.toastWarning(this.i18n.pick('Không thể tự động sao chép. Vui lòng tìm kiếm: Xác nhận đặt phòng LuxeStay', 'Copy unavailable. Search your inbox for “Xác nhận đặt phòng LuxeStay”.'));
       });
     } else {
-      this.alertService.toastWarning('Vui lòng tìm kiếm trong hộp thư: Xác nhận đặt phòng LuxeStay');
+      this.alertService.toastWarning(this.i18n.pick('Vui lòng tìm kiếm trong hộp thư: Xác nhận đặt phòng LuxeStay', 'Search your inbox for “Xác nhận đặt phòng LuxeStay”.'));
     }
   }
 
@@ -4366,7 +4626,7 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   getCancellationTimelineFormattedHtml(prev: GuestCancellationPreviewDto): string {
     if (this.isUnpaidHold()) {
-      return 'Lượt giữ phòng chưa phát sinh thanh toán — <strong class="font-bold text-[var(--status-success-fg)]">Miễn phí hủy 100%</strong>.';
+      return this.i18n.pick('Lượt giữ phòng chưa phát sinh thanh toán — <strong class="font-bold text-[var(--status-success-fg)]">Miễn phí hủy 100%</strong>.', 'Unpaid room hold — <strong class="font-bold text-[var(--status-success-fg)]">Free cancellation</strong>.');
     }
 
     const hours = prev.hoursUntilCheckIn;
@@ -4374,11 +4634,11 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
     if (hours > 0) {
       if (prev.isFreeCancellation) {
-        return `Còn <strong class="font-bold underline decoration-[var(--brand-primary)] underline-offset-2">${hours} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-success-fg)]">Miễn phí hủy 100%</strong>.`;
+        return this.i18n.pick(`Còn <strong class="font-bold underline decoration-[var(--brand-primary)] underline-offset-2">${hours} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-success-fg)]">Miễn phí hủy 100%</strong>.`, `<strong class="font-bold underline decoration-[var(--brand-primary)] underline-offset-2">${hours} hours until check-in</strong> — <strong class="font-bold text-[var(--status-success-fg)]">Free cancellation</strong>.`);
       }
-      return `Còn <strong class="font-bold text-[var(--status-danger-fg)] underline decoration-[var(--status-danger-border)] underline-offset-2">${hours} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy ${penaltyPercent}%</strong>.`;
+      return this.i18n.pick(`Còn <strong class="font-bold text-[var(--status-danger-fg)] underline decoration-[var(--status-danger-border)] underline-offset-2">${hours} giờ trước nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy ${penaltyPercent}%</strong>.`, `<strong class="font-bold text-[var(--status-danger-fg)] underline decoration-[var(--status-danger-border)] underline-offset-2">${hours} hours until check-in</strong> — <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">Cancellation fee of ${penaltyPercent}%</strong>.`);
     } else {
-      return `<strong class="font-bold text-[var(--status-danger-fg)]">Đã qua thời điểm nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy ${penaltyPercent}%</strong>.`;
+      return this.i18n.pick(`<strong class="font-bold text-[var(--status-danger-fg)]">Đã qua thời điểm nhận phòng</strong> — Áp dụng <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">phí hủy ${penaltyPercent}%</strong>.`, `<strong class="font-bold text-[var(--status-danger-fg)]">Check-in time has passed</strong> — <strong class="font-bold text-[var(--status-danger-fg)] bg-[var(--status-danger-bg)] px-1.5 py-0.5 rounded border border-[var(--status-danger-border)]">Cancellation fee of ${penaltyPercent}%</strong>.`);
     }
   }
 

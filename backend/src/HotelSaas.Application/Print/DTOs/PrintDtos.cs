@@ -29,6 +29,11 @@ public sealed class PrintableInvoiceDto
     public decimal VatAmount { get; set; }
     public decimal ServiceFeeAmount { get; init; }
     public decimal DiscountAmount { get; init; }
+    public string? PromoCode { get; init; }
+    public decimal PromoDiscountAmount { get; init; }
+    public decimal OtherDiscountAmount { get; init; }
+    public int PointsUsed { get; init; }
+    public decimal PointsDiscountAmount { get; init; }
     public decimal TotalAmount { get; set; }
     public decimal PaidAmount { get; set; }
     public decimal RemainingAmount { get; set; }

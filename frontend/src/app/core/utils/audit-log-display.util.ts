@@ -1,5 +1,5 @@
 /**
- * Tiện ích Việt hóa và chuẩn hóa hiển thị Nhật ký kiểm toán (Audit Logs)
+ * Tiện ích Việt hóa và chuẩn hóa hiển thị Nhật ký hoạt động (Audit Logs)
  * dùng chung cho trang Audit Logs và Dashboard chủ khách sạn.
  */
 
@@ -69,7 +69,7 @@ export function getAuditActionLabel(action?: string | null): string {
     case 'Cancel': return 'Hủy đặt phòng';
     case 'Reschedule': return 'Đổi lịch';
     case 'MarkNoShow': return 'Đánh dấu No-Show';
-    case 'NightAuditAutoNoShow': return 'Night Audit No-Show';
+    case 'NightAuditAutoNoShow': return 'Ghi nhận khách không đến khi chốt ngày';
     case 'RegenerateSmartLockPin': return 'Cấp lại mã PIN khóa thông minh';
     case 'RevokeSmartLockPin': return 'Thu hồi mã PIN khóa thông minh';
     case 'CheckInDepositWarning': return 'Cảnh báo thiếu cọc khi Check-in';

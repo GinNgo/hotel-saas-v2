@@ -1,6 +1,14 @@
 export type PromotionType = 'PercentDiscount' | 'FixedDiscount' | 'FreeNight';
 
-export interface PromotionDto {
+export interface PromotionLimits {
+  maxUsage?: number | null;
+  maxUsagePerUser?: number | null;
+  /** Inclusive local calendar dates. No time-zone conversion on submission. */
+  stayStartsOn?: string | null;
+  stayEndsOn?: string | null;
+}
+
+export interface PromotionDto extends PromotionLimits {
   id: string;
   tenantId: string;
   code: string;
@@ -10,7 +18,7 @@ export interface PromotionDto {
   typeName: string;
   value: number;
   minNights: number;
-  maxUsage?: number | null;
+  heldUsage?: number;
   currentUsage: number;
   startsAtUtc: string;
   endsAtUtc: string;
@@ -19,14 +27,13 @@ export interface PromotionDto {
   updatedAtUtc: string;
 }
 
-export interface CreatePromotionRequest {
+export interface CreatePromotionRequest extends PromotionLimits {
   code: string;
   name: string;
   description?: string | null;
   type: PromotionType;
   value: number;
   minNights: number;
-  maxUsage?: number | null;
   startsAtUtc: string;
   endsAtUtc: string;
   isActive: boolean;

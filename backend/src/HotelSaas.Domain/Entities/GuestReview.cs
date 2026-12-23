@@ -17,6 +17,8 @@ public class GuestReview : BaseEntity, ITenantScopedEntity
     /// </summary>
     public Guid ReservationId { get; set; }
 
+    public ICollection<GuestReviewPhoto> Photos { get; } = new List<GuestReviewPhoto>();
+
     /// <summary>
     /// Navigation property to the reviewed reservation.
     /// </summary>

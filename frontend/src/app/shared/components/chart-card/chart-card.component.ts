@@ -59,7 +59,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
  * - Dùng Chart.js (Bar / Line / Doughnut) với bảo vệ an toàn cho SSR/JSDOM không có Canvas 2D.
  * - Hỗ trợ đủ 4 trạng thái: loading (skeleton), error (alert + retry), empty, và data.
  * - Tích hợp nút chuyển đổi "Xem bảng số liệu" / "Xem biểu đồ" truy cập được bằng bàn phím,
- *   cùng bảng <table class="sr-only"> luôn sẵn sàng cho Screen Reader khi ở chế độ biểu đồ.
+ *   cùng bảng bên trong vùng sr-only luôn sẵn sàng cho Screen Reader khi ở chế độ biểu đồ.
  * - Tự động thích ứng Dark Mode ([data-theme="dark"]) và prefers-reduced-motion.
  */
 @Component({
@@ -195,31 +195,33 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
           </div>
 
           <!-- Always keep an accessible sr-only table in chart mode for Screen Readers -->
-          <table class="sr-only left-0 top-0" data-testid="chart-sr-table">
-            <caption>
-              {{ title() }}@if (valueUnit()) { ({{ valueUnit() }}) }
-            </caption>
-            <thead>
-              <tr>
-                <th scope="col">Danh mục</th>
-                @for (ds of datasets(); track $index) {
-                  <th scope="col">
-                    {{ ds.label }}@if (valueUnit()) { ({{ valueUnit() }}) }
-                  </th>
-                }
-              </tr>
-            </thead>
-            <tbody>
-              @for (label of labels(); track $index; let rowIdx = $index) {
+          <div class="sr-only left-0 top-0">
+            <table data-testid="chart-sr-table">
+              <caption>
+                {{ title() }}@if (valueUnit()) { ({{ valueUnit() }}) }
+              </caption>
+              <thead>
                 <tr>
-                  <th scope="row">{{ label }}</th>
+                  <th scope="col">Danh mục</th>
                   @for (ds of datasets(); track $index) {
-                    <td class="tabular-nums">{{ formatCellValue(ds.data[rowIdx]) }}</td>
+                    <th scope="col">
+                      {{ ds.label }}@if (valueUnit()) { ({{ valueUnit() }}) }
+                    </th>
                   }
                 </tr>
-              }
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                @for (label of labels(); track $index; let rowIdx = $index) {
+                  <tr>
+                    <th scope="row">{{ label }}</th>
+                    @for (ds of datasets(); track $index) {
+                      <td class="tabular-nums">{{ formatCellValue(ds.data[rowIdx]) }}</td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
         } @else {
           <div
             class="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-700"

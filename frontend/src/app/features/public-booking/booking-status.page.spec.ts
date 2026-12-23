@@ -148,6 +148,24 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     TestBed.resetTestingModule();
   });
 
+  it('refreshes the QR after a partial payment in another tab and clears it once settled', () => {
+    fixture.detectChanges();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const refresh = () => document.dispatchEvent(new document.defaultView!.Event('visibilitychange'));
+    const partial = { ...sampleBookingA, paidAmount: 100000, remainingBalance: 1400000 };
+    mockBookingService.getBookingByToken.mockReturnValue(of(partial));
+    refresh();
+    expect(mockBookingService.generateVietQr).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 350000 })
+    );
+    mockBookingService.generateVietQr.mockClear();
+    mockBookingService.getBookingByToken.mockReturnValue(of({ ...partial, isFullyPaid: true, remainingBalance: 0 }));
+    refresh();
+    expect(component.vietQr()).toBeNull();
+    expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+    visibility.mockRestore();
+  });
+
   // 1. Khởi tạo và tự động tải booking theo route param token
   it('1. should automatically fetch and load booking by route token param on init', () => {
     component.ngOnInit();
@@ -1487,6 +1505,87 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       expect(compiled.textContent).toContain('Cảm ơn bạn đã gửi đánh giá!');
     });
 
+  describe('Voucher on reschedule', () => {
+    const current = {
+      ...sampleBookingA, status: 'Confirmed', paidAmount: 450000, promoCode: 'SALE',
+      promoDiscountAmount: 100000, promoEndsAtUtc: '2001-01-01T00:00:00Z'
+    };
+    const revised = {
+      ...current, totalAmount: 1550000, promoDiscountAmount: 50000,
+      breakdown: [true, false].map((promoEligible, i) => ({
+        description: 'Tiền phòng đêm 2027-01-0' + (i + 1),
+        unitPrice: 800000, quantity: 1, amount: 800000, category: 'Room', promoEligible
+      }))
+    };
+
+    beforeEach(() => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(current));
+      mockBookingService.rescheduleBooking = vi.fn().mockReturnValue(of(revised));
+      fixture.detectChanges();
+      component.openRescheduleModal();
+      component.rescheduleCheckInDate = component.dateToIso(new Date(Date.now() + 86400000 * 5));
+      component.rescheduleCheckOutDate = component.dateToIso(new Date(Date.now() + 86400000 * 7));
+    });
+
+    it('previews server totals, paid balance and night eligibility before confirming the reviewed request', () => {
+      component.submitReschedule();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      const summary = page.querySelector('[data-testid="reschedule-preview"]')?.textContent;
+      for (const text of ['1.500.000 ₫', '1.550.000 ₫', '+50.000 ₫', '450.000 ₫', '1.100.000 ₫',
+        '100.000 ₫', 'Thuộc lịch ưu đãi', 'Ngoài lịch ưu đãi', '01/01/2027', '02/01/2027']) {
+        expect(summary).toContain(text);
+      }
+      expect(page.querySelector('[data-testid="reschedule-submit"]')?.textContent).toContain('Xác nhận đổi lịch');
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+      const request = mockBookingService.rescheduleBooking.mock.calls[0][1];
+      expect(request.previewOnly).toBe(true);
+      expect(component.booking()).toEqual(current);
+      expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenLastCalledWith(current.lookupToken, {
+        ...request, previewOnly: false, expectedTotalAmount: 1550000, expectedPromoDiscountAmount: 50000
+      });
+      expect(component.booking()).toEqual(revised);
+      expect(component.isRescheduleModalOpen()).toBe(false);
+    });
+
+    it('warns when the expired voucher no longer applies and blocks stale confirmation after payment', () => {
+      mockBookingService.rescheduleBooking.mockReturnValue(of({ ...revised, promoCode: null, promoDiscountAmount: 0 }));
+      component.submitReschedule();
+      fixture.detectChanges();
+      const page = fixture.nativeElement as HTMLElement;
+      expect(page.querySelector('[data-testid="reschedule-voucher-loss"]')?.textContent).toContain('Mã đã hết hạn');
+      component.booking.set({ ...current, paidAmount: 500000 });
+      component.submitReschedule();
+      expect(component.reschedulePreview()).toBeNull();
+      expect(component.rescheduleError()).toContain('Đơn đã thay đổi');
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+    });
+
+    it('ignores a delayed preview after reopening and requests a new preview after server conflicts', () => {
+      const delayed = new Subject<GuestBookingDetailDto>();
+      mockBookingService.rescheduleBooking.mockReturnValueOnce(delayed);
+      component.submitReschedule();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenCalledTimes(1);
+      const dates = [component.rescheduleCheckInDate, component.rescheduleCheckOutDate];
+      component.closeRescheduleModal();
+      component.openRescheduleModal();
+      delayed.next(revised);
+      expect(component.reschedulePreview()).toBeNull();
+      [component.rescheduleCheckInDate, component.rescheduleCheckOutDate] = dates;
+      component.submitReschedule();
+      mockBookingService.rescheduleBooking.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+      component.submitReschedule();
+      expect(component.reschedulePreview()).toBeNull();
+      expect(component.rescheduleError()).toBeTruthy();
+      component.submitReschedule();
+      expect(mockBookingService.rescheduleBooking).toHaveBeenLastCalledWith(current.lookupToken,
+        expect.objectContaining({ previewOnly: true }));
+    });
+  });
+
 describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
     const samplePreviewFree: any = {
       reservationId: 'res-111-aaa',
@@ -1597,6 +1696,24 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isCancelModalOpen()).toBe(true);
       expect(mockBookingService.getCancellationPreview).toHaveBeenCalledWith('tok-token-aaa');
       expect(component.cancelPreview()).toEqual(samplePreviewFree);
+    });
+
+    it('distinguishes expired, still valid and late cancellation voucher conditions', () => {
+      fixture.detectChanges();
+      component.isCancelModalOpen.set(true);
+      const page = fixture.nativeElement as HTMLElement;
+      const voucher = { ...sampleBookingB, promoCode: 'SALE' };
+      component.booking.set({ ...voucher, promoEndsAtUtc: '2001-01-01T00:00:00Z' });
+      component.cancelPreview.set(samplePreviewFree);
+      fixture.detectChanges();
+      const message = () => page.querySelector('[data-testid="cancel-voucher"]')?.textContent;
+      expect(message()).toContain('đã hết hạn');
+      component.booking.set({ ...voucher, promoEndsAtUtc: '2099-01-01T00:00:00Z' });
+      fixture.detectChanges();
+      expect(message()).toContain('nếu mã còn hạn');
+      component.cancelPreview.set(samplePreviewWithFee);
+      fixture.detectChanges();
+      expect(message()).toContain('không được hoàn lượt');
     });
 
     // 4. Hiển thị thông tin xem trước tài chính minh bạch (total, paid, fee, refundable, points)
@@ -1791,7 +1908,8 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
     // 9e. Vô hiệu hóa và chặn hủy khi lượt giữ phòng hết hạn trong lúc modal đang mở
     it('9e. should guard against cancelling when hold expires while modal is open', () => {
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
-      component.fetchBooking('tok-token-aaa');
+      // Initialize the route before expiring the hold, otherwise the first render reloads it.
+      fixture.detectChanges();
       component.clearTimer();
       component.isCancelModalOpen.set(true);
       component.cancelPreview.set(samplePreviewFree);
@@ -1806,6 +1924,23 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
 
       component.confirmCancellation();
       expect(component.cancelError()).toBe('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.');
+      expect(mockBookingService.cancelBooking).not.toHaveBeenCalled();
+    });
+
+    it('blocks a stale cancellation preview after the server marks the hold expired', () => {
+      fixture.detectChanges();
+      component.clearTimer();
+      component.isCancelModalOpen.set(true);
+      component.cancelPreview.set(samplePreviewFree);
+      component.booking.set({ ...sampleBookingA, status: 'Expired' });
+      component.isHoldExpired.set(true);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="confirm-cancel-booking-btn"]'
+      );
+      expect(button?.disabled).toBe(true);
+      component.confirmCancellation();
+      expect(component.cancelError()).toContain('hết hạn');
       expect(mockBookingService.cancelBooking).not.toHaveBeenCalled();
     });
 
@@ -2078,6 +2213,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
         hasReviewed: true,
         existingReview: {
           id: 'rev-existing-1',
+          photoIds: ['existing-photo'],
           rating: 4,
           cleanlinessRating: 5,
           locationRating: 4,
@@ -2099,6 +2235,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isAlreadyReviewed()).toBe(true);
       expect(compiled.textContent).toContain('Cảm ơn bạn đã gửi đánh giá!');
       expect(compiled.textContent).toContain('4/5 sao');
+      expect(compiled.querySelector('app-review-photos')).not.toBeNull();
       expect(compiled.textContent).toContain('Phòng sạch, nhân viên thân thiện.');
       expect(compiled.textContent).toContain('Phản hồi từ cơ sở lưu trú');
       expect(compiled.textContent).toContain('Cảm ơn quý khách đã ghé thăm LuxeStay!');
@@ -2126,6 +2263,103 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.querySelector('#review-section')).not.toBeNull();
       expect(compiled.textContent).toContain('Đánh giá kỳ nghỉ của bạn');
       expect(compiled.textContent).toContain('Gửi đánh giá xác thực');
+    });
+
+    describe('Guest review photos', () => {
+      const createUrl = vi.fn();
+      const revokeUrl = vi.fn();
+      let input: HTMLInputElement;
+      let root: HTMLElement;
+
+      function select(...files: File[]): void {
+        Object.defineProperty(input, 'files', { value: files, configurable: true });
+        input.dispatchEvent(new window.Event('change', { bubbles: true }));
+        fixture.detectChanges();
+      }
+
+      function jpeg(name: string): File {
+        return new File(['jpeg'], name, { type: 'image/jpeg' });
+      }
+
+      beforeEach(() => {
+        createUrl.mockReset().mockImplementation((file: File) => 'blob:' + file.name);
+        revokeUrl.mockReset();
+        vi.stubGlobal('URL', class extends URL {
+          static override createObjectURL = createUrl;
+          static override revokeObjectURL = revokeUrl;
+        });
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingB, status: 'CheckedOut' }));
+        mockBookingService.submitReview = vi.fn();
+        fixture.detectChanges();
+        root = fixture.nativeElement;
+        input = root.querySelector<HTMLInputElement>('app-review-photo-picker input')!;
+      });
+
+      afterEach(() => {
+        fixture.destroy();
+        vi.unstubAllGlobals();
+      });
+
+      it('previews, removes, sends selected images, and renders the published IDs', () => {
+        const photo = new File(['webp'], 'balcony.webp', { type: 'image/webp' });
+        select(jpeg('room.jpg'), photo);
+        expect(root.querySelectorAll('app-review-photo-picker img')).toHaveLength(2);
+        root.querySelector<HTMLButtonElement>('[aria-label="Xóa ảnh 1"]')!.click();
+        fixture.detectChanges();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:room.jpg');
+        const request = new Subject<{ id: string; photoIds: string[] }>();
+        mockBookingService.submitReview.mockReturnValue(request);
+        component.submitGuestReview();
+        fixture.detectChanges();
+        expect(input.disabled).toBe(true);
+        expect(mockBookingService.submitReview).toHaveBeenCalledWith(
+          expect.objectContaining({ lookupToken: sampleBookingB.lookupToken }), [photo]
+        );
+        request.next({ id: 'rev-new', photoIds: ['photo-one'] });
+        fixture.detectChanges();
+        expect(component.booking()?.existingReview?.photoIds).toEqual(['photo-one']);
+        expect(root.querySelector('app-review-photos')).not.toBeNull();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:balcony.webp');
+        expect(revokeUrl).toHaveBeenCalledTimes(2);
+      });
+
+      it('rejects invalid batches and keeps previously accepted photos for retry', () => {
+        select(jpeg('one.jpg'));
+        select(new File(['bad'], 'file.svg', { type: 'image/svg+xml' }));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('JPEG');
+        select(new File([new Uint8Array(4 * 1024 * 1024 + 1)], 'large.png', { type: 'image/png' }));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('4 MB');
+        select(...Array.from({ length: 5 }, (_, i) => jpeg(i + '.jpg')));
+        expect(root.querySelector('app-review-photo-picker [role=alert]')?.textContent).toContain('4 ảnh');
+        expect(createUrl).toHaveBeenCalledTimes(1);
+        component.submitGuestReview();
+        expect(mockBookingService.submitReview).not.toHaveBeenCalled();
+        select(jpeg('two.jpg'));
+        mockBookingService.submitReview.mockReturnValue(throwError(() => ({ status: 413 })));
+        component.submitGuestReview();
+        fixture.detectChanges();
+        expect(root.textContent).toContain('Dung lượng ảnh quá lớn');
+        expect(root.querySelectorAll('app-review-photo-picker img')).toHaveLength(2);
+        expect(input.disabled).toBe(false);
+        fixture.destroy();
+        expect(revokeUrl).toHaveBeenCalledTimes(2);
+      });
+
+      it('clears the preview on a new lookup and ignores a delayed response for the old reservation', () => {
+        select(jpeg('previous.jpg'));
+        const request = new Subject<{ id: string; photoIds: string[] }>();
+        mockBookingService.submitReview.mockReturnValue(request);
+        component.submitGuestReview();
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, status: 'CheckedIn' }));
+        component.fetchBooking(sampleBookingA.lookupToken);
+        request.next({ id: 'stale', photoIds: ['previous-photo'] });
+        fixture.detectChanges();
+        expect(revokeUrl).toHaveBeenCalledWith('blob:previous.jpg');
+        expect(component.booking()?.reservationId).toBe(sampleBookingA.reservationId);
+        expect(component.isAlreadyReviewed()).toBe(false);
+        expect(root.querySelector('app-review-photo-picker img')).toBeNull();
+        expect(mockAlertService.success).not.toHaveBeenCalled();
+      });
     });
 
     it('should sync booking state when submitGuestReview fails with ERR_ALREADY_REVIEWED', () => {
@@ -2290,7 +2524,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isVietQrLoading()).toBe(false);
       expect(component.vietQrError()).toBe('Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.');
       expect(compiled.querySelector('img[alt="Mã thanh toán VietQR"]')).toBeNull();
-      expect(compiled.textContent).toContain('Chưa cấu hình ngân hàng');
+      expect(compiled.textContent).toContain('Chưa có mã VietQR');
       expect(compiled.querySelector('[role="alert"]')?.textContent).toContain(
         'Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.'
       );
@@ -2554,7 +2788,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       component.openRescheduleModal();
       fixture.detectChanges();
       const submitRescheduleBtn = Array.from(compiled.querySelectorAll('button')).find(b =>
-        b.textContent?.includes('Xác nhận đổi lịch')
+        b.textContent?.includes('Xem báo giá mới')
       );
       expect(submitRescheduleBtn?.className).toContain('disabled:bg-[var(--surface-subtle)]');
       expect(submitRescheduleBtn?.className).toContain('disabled:opacity-100');
@@ -2854,6 +3088,32 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(banner?.textContent).toContain('Không tìm thấy thông tin đặt phòng');
     });
 
+    it('keeps payment instructions out of expired or settled pending bookings and restores them on a fresh hold', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const panel = () => el.querySelector('[data-testid="pending-payment-hub"]');
+      fixture.detectChanges();
+      mockBookingService.generateVietQr.mockClear();
+      for (const changes of [
+        { holdExpiresAtUtc: '2001-01-01T00:00:00Z' },
+        { remainingBalance: 0, paidAmount: sampleBookingA.totalAmount }
+      ]) {
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, ...changes }));
+        component.fetchBooking(sampleBookingA.lookupToken);
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      }
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      component.fetchBooking(sampleBookingA.lookupToken);
+      fixture.detectChanges();
+      const outlook = () => panel()?.querySelector('[data-testid="status-payment-outlook"]')?.textContent;
+      expect(outlook()).toContain('1.050.000 ₫');
+      component.selectPaymentScope('full');
+      fixture.detectChanges();
+      expect(outlook()).toContain('0 ₫');
+      expect(outlook()).not.toContain('1.050.000 ₫');
+    });
+
     it('toggles status-payment-scope-selector between deposit (DATCOC) and full (THANHTOAN) when calling generateVietQr and aligns VNPay amount', () => {
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
       mockBookingService.createVnpayPaymentUrl = vi.fn().mockReturnValue(of({
@@ -3012,6 +3272,38 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       qpFixture.destroy();
     });
 
+    it('does not bill the original total again when the balance reaches zero before the booking status updates', () => {
+      const settled = { ...sampleBookingA, remainingBalance: 0, paidAmount: sampleBookingA.totalAmount };
+      component.booking.set(settled);
+      mockBookingService.generateVietQr.mockClear();
+      component.loadVietQr(settled);
+      expect(component.getSelectedTargetAmount(settled)).toBe(0);
+      expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      expect(component.vietQr()).toBeNull();
+      expect(component.isVietQrLoading()).toBe(false);
+      expect(component.vietQrError()).toContain('số dư');
+    });
+
+    it('does not suggest transferring the full booking price while the QR amount is pending or unavailable', () => {
+      const pendingQr = new Subject<never>();
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, preferFullPayment: true }));
+      mockBookingService.generateVietQr.mockReturnValue(pendingQr);
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+
+      pendingQr.error({ status: 503 });
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="vietqr-retry-btn"]')).not.toBeNull();
+      expect(compiled.textContent).not.toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+    });
+
     it('renders Staging Demo Override amount and info pill only when isDemoOverride is true, and zero demo text in Production', () => {
       // Case 1: Demo Override ON (deposit scope)
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
@@ -3036,7 +3328,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(demoPill).not.toBeNull();
       expect(compiled.textContent).toMatch(/Số tiền quét thử \(Demo\):\s*2[.,]000 ₫/);
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 450[.,]000 ₫ \(tiền cọc\)/
+        /Ghi nhận mô phỏng: 450[.,]000 ₫ \(tiền cọc\)\. Còn lại sau khi xác nhận: 1[.,]050[.,]000 ₫/
       );
 
       // Toggle to full scope under Demo Override -> updates pill to (100% đơn) & 1.500.000 ₫
@@ -3058,7 +3350,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
 
       demoPill = compiled.querySelector('[data-testid="vietqr-demo-override-pill"]');
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 1[.,]500[.,]000 ₫ \(100% đơn\)/
+        /Ghi nhận mô phỏng: 1[.,]500[.,]000 ₫ \(100% đơn\)\. Còn lại sau khi xác nhận: 0 ₫/
       );
 
       // Case 2: Production mode (isDemoOverride: false) -> normal amount & ZERO demo text
@@ -3082,7 +3374,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.querySelector('[data-testid="vietqr-demo-override-pill"]')).toBeNull();
       expect(compiled.querySelector('[data-testid="vietqr-demo-amount"]')).toBeNull();
       expect(compiled.textContent).not.toContain('Số tiền quét thử (Demo)');
-      expect(compiled.textContent).not.toContain('Chế độ Demo Đồ án');
+      expect(compiled.textContent).not.toContain('Ghi nhận mô phỏng');
       expect(compiled.textContent).toMatch(/Số tiền:\s*450[.,]000 ₫/);
     });
   });

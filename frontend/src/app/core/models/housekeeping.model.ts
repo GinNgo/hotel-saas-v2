@@ -18,7 +18,7 @@ export const HOUSEKEEPING_TASK_STATUS_LABELS: Record<HousekeepingTaskStatus, str
   [HousekeepingTaskStatus.Pending]: 'Chờ nhận',
   [HousekeepingTaskStatus.Claimed]: 'Đã nhận việc',
   [HousekeepingTaskStatus.InProgress]: 'Đang dọn',
-  [HousekeepingTaskStatus.Completed]: 'Hoàn tất sạch'
+  [HousekeepingTaskStatus.Completed]: 'Đã dọn xong'
 };
 
 export const HOUSEKEEPING_PRIORITY_LABELS: Record<HousekeepingPriority, string> = {
@@ -34,7 +34,7 @@ export interface HousekeepingTaskDto {
   roomNumber: string;
   floor: number;
   roomTypeName: string;
-  roomStatus: RoomStatus;
+  roomStatus: RoomStatus | null;
   status: HousekeepingTaskStatus;
   priority: HousekeepingPriority;
   effectivePriority: HousekeepingPriority;

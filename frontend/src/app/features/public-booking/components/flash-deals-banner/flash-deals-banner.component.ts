@@ -9,6 +9,7 @@ import {
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { I18nService } from '../../../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
 import { Router, RouterLink } from '@angular/router';
 import { PublicBookingService } from '../../../../core/services/public-booking.service';
@@ -25,15 +26,15 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
   },
   template: `
     @if (loading() || deals().length > 0) {
-    <section class="scroll-mt-24" id="flashDealsSection" aria-label="Ưu đãi & Mã khuyến mãi trực tuyến">
+    <section class="scroll-mt-24" id="flashDealsSection" [attr.aria-label]="i18n.pick('Ưu đãi & Mã khuyến mãi trực tuyến', 'Online offers and promo codes')">
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 border-b border-[var(--border-subtle)] pb-4">
         <div>
           <h2 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
-            Mã Giảm Giá &amp; Ưu Đãi Đang Hoạt Động
+            {{ i18n.pick('Mã Giảm Giá & Ưu Đãi Đang Hoạt Động', 'Current offers and promo codes') }}
           </h2>
           <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl leading-relaxed text-pretty">
-            Dữ liệu ưu đãi được cập nhật trực tiếp từ các cơ sở lưu trú đang hoạt động và áp dụng ngay khi giữ phòng.
+            {{ i18n.pick('Dữ liệu ưu đãi được cập nhật trực tiếp từ các cơ sở lưu trú đang hoạt động và áp dụng ngay khi giữ phòng.', 'Partners update their offers directly. Apply a code when you hold a room.') }}
           </p>
         </div>
 
@@ -41,7 +42,7 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
           routerLink="/booking/deals"
           class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-xs font-bold text-[var(--text-primary)] transition-colors shrink-0"
         >
-          <span>Xem tất cả ưu đãi</span>
+          <span>{{ i18n.pick('Xem tất cả ưu đãi', 'View all offers') }}</span>
           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
         </a>
       </div>
@@ -68,11 +69,11 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
                     [ngClass]="getBadgeClass(deal)"
                   >
                     <i [class]="getCategoryIcon(deal)" class="text-xs" aria-hidden="true"></i>
-                    {{ deal.discountBadge }}
+                    {{ discountLabel(deal.discountBadge) }}
                   </span>
 
                   <span class="text-xs font-semibold text-[var(--text-muted)] tabular-nums">
-                    Hết hạn: {{ formatExpiryDate(deal.endsAtUtc || deal.expiresAt) }}
+                    {{ i18n.pick('Hết hạn:', 'Expires:') }} {{ formatExpiryDate(deal.endsAtUtc || deal.expiresAt) }}
                   </span>
                 </div>
 
@@ -87,7 +88,7 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
                 }
 
                 <p class="mt-2 text-xs text-[var(--text-secondary)] leading-relaxed line-clamp-2 text-pretty">
-                  {{ deal.description || 'Áp dụng trực tiếp khi nhập mã ở bước xác nhận giữ phòng.' }}
+                  {{ deal.description || i18n.pick('Áp dụng trực tiếp khi nhập mã ở bước xác nhận giữ phòng.', 'Enter this code when you confirm your room hold.') }}
                 </p>
 
                 @if (getUsageLabel(deal); as usageLabel) {
@@ -112,7 +113,7 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
                     : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)]'"
                 >
                   <i [class]="copiedCode() === deal.code ? 'pi pi-check' : 'pi pi-arrow-right'" class="text-xs" aria-hidden="true"></i>
-                  <span>{{ copiedCode() === deal.code ? 'Đang chuyển...' : 'Dùng mã này' }}</span>
+                  <span>{{ copiedCode() === deal.code ? i18n.pick('Đang chuyển...', 'Opening...') : i18n.pick('Dùng mã này', 'Use this code') }}</span>
                 </button>
               </div>
             </article>
@@ -124,6 +125,8 @@ import { PromotionDealDto } from '../../../../core/models/public-booking.model';
   `
 })
 export class FlashDealsBannerComponent implements OnInit {
+  readonly i18n = inject(I18nService);
+
   private readonly publicBookingService = inject(PublicBookingService, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -153,6 +156,13 @@ export class FlashDealsBannerComponent implements OnInit {
     });
   }
 
+  discountLabel(badge: string): string {
+    if (!this.i18n.isEnglish() || !badge) return badge;
+    const nights = /^TẶNG (\d+) ĐÊM$/i.exec(badge);
+    if (nights) return nights[1] + (nights[1] === '1' ? ' free night' : ' free nights');
+    return badge.replace(/^GIẢM (.+)$/i, '$1 off');
+  }
+
   getBadgeClass(deal: PromotionDealDto): string {
     if (deal.discountType === 'Amount' || deal.type === 1) {
       return 'bg-[var(--status-info-bg)] text-[var(--status-info-fg)] border-[var(--status-info-border)]';
@@ -174,10 +184,10 @@ export class FlashDealsBannerComponent implements OnInit {
   }
 
   formatExpiryDate(raw?: string | null): string {
-    if (!raw) return 'Đang cập nhật';
+    if (!raw) return this.i18n.pick('Đang cập nhật', 'To be confirmed');
     const parsed = new Date(raw);
     if (Number.isNaN(parsed.getTime())) return raw;
-    return parsed.toLocaleDateString('vi-VN', {
+    return parsed.toLocaleDateString(this.i18n.pick('vi-VN', 'en-GB'), {
       timeZone: 'Asia/Ho_Chi_Minh',
       day: '2-digit',
       month: '2-digit',
@@ -188,11 +198,11 @@ export class FlashDealsBannerComponent implements OnInit {
   getUsageLabel(deal: PromotionDealDto): string | null {
     const parts: string[] = [];
     if ((deal.minNights ?? 1) > 1) {
-      parts.push(`Tối thiểu ${deal.minNights} đêm`);
+      parts.push(this.i18n.pick(`Tối thiểu ${deal.minNights} đêm`, `Minimum stay of ${deal.minNights} nights`));
     }
     if (deal.maxUsage !== null && deal.maxUsage !== undefined) {
       const remaining = Math.max(0, deal.maxUsage - (deal.currentUsage ?? 0));
-      parts.push(`Còn ${remaining}/${deal.maxUsage} lượt`);
+      parts.push(this.i18n.pick(`Còn ${remaining}/${deal.maxUsage} lượt`, `${remaining} of ${deal.maxUsage} uses left`));
     }
     return parts.length > 0 ? parts.join(' • ') : null;
   }

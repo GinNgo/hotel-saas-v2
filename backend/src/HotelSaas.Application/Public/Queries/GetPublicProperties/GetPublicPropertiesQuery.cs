@@ -90,7 +90,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             targetLandmark = _locationService.GetLandmarkBySlug(request.LandmarkSlug.Trim());
         }
 
-        if (targetLandmark == null && !string.IsNullOrWhiteSpace(request.DestinationKeyword) && _locationService != null)
+        if (!IsProvinceTitle(request) && targetLandmark == null && !string.IsNullOrWhiteSpace(request.DestinationKeyword) && _locationService != null)
         {
             targetLandmark = _locationService.FindLandmark(request.DestinationKeyword.Trim());
             if (targetLandmark == null && string.IsNullOrEmpty(effectiveZoneSlug))
@@ -348,8 +348,15 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 if (propLat.HasValue && propLon.HasValue)
                 {
                     var meters = GeoProximityHelper.CalculateDistanceMeters(refLat.Value, refLon.Value, propLat.Value, propLon.Value);
-                    distanceMeters = Math.Round(meters);
+                    // Keep full precision until filtering and ordering are complete.
+                    distanceMeters = meters;
                     distanceFormatted = GeoProximityHelper.FormatDistance(meters);
+                    if (!p.Latitude.HasValue || !p.Longitude.HasValue)
+                    {
+                        distanceFormatted = meters < 0.5
+                            ? "Cùng khu vực (vị trí ước tính)"
+                            : $"{distanceFormatted} (ước tính theo khu vực)";
+                    }
                 }
             }
 
@@ -449,7 +456,16 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
                 .Skip((request.Page!.Value - 1) * request.PageSize!.Value)
                 .Take(request.PageSize.Value)
                 .ToList();
-            return new PagedPropertyList(paged, totalCount, facets);
+            matched = new PagedPropertyList(paged, totalCount, facets);
+        }
+
+        // Preserve the whole-metre API representation for both paged and unpaged results.
+        foreach (var item in matched)
+        {
+            if (item.DistanceMeters is double metres)
+            {
+                item.DistanceMeters = Math.Round(metres);
+            }
         }
 
         return matched;
@@ -554,7 +570,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         }
 
         // 5. Search and filter by Search keyword or DestinationKeyword
-        var effectiveQuery = !string.IsNullOrWhiteSpace(request.DestinationKeyword)
+        var effectiveQuery = !IsProvinceTitle(request) && !string.IsNullOrWhiteSpace(request.DestinationKeyword)
             ? request.DestinationKeyword
             : request.Search;
 
@@ -623,6 +639,16 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         return FilterAndRank(resultList, effectiveQuery);
     }
 
+    // The picker sends the province title with its code. Avoid inferring a narrower
+    // zone or filtering legacy addresses again by the current display name.
+    private bool IsProvinceTitle(GetPublicPropertiesQuery request) =>
+        !string.IsNullOrWhiteSpace(request.ProvinceCode) &&
+            !string.IsNullOrWhiteSpace(request.DestinationKeyword) &&
+            _locationService != null &&
+            PublicPropertyMappingHelper.FindProvinceByCode(_locationService, request.ProvinceCode) is { } selected &&
+            PublicPropertyMappingHelper.NormalizeProvinceTitle(selected.Name) ==
+                PublicPropertyMappingHelper.NormalizeProvinceTitle(request.DestinationKeyword);
+
     private static PublicPropertyFacetsDto BuildFacets(
         IReadOnlyList<PublicPropertyDto> propertyTypeSource,
         IReadOnlyList<PublicPropertyDto> tenantBrandSource)
@@ -684,15 +710,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
     public static double CalculateDistanceKm(double lat1, double lon1, double lat2, double lon2)
     {
-        var rlat1 = Math.PI * lat1 / 180.0;
-        var rlat2 = Math.PI * lat2 / 180.0;
-        var theta = lon1 - lon2;
-        var rtheta = Math.PI * theta / 180.0;
-        var dist = Math.Sin(rlat1) * Math.Sin(rlat2) + Math.Cos(rlat1) * Math.Cos(rlat2) * Math.Cos(rtheta);
-        dist = Math.Acos(Math.Min(1.0, Math.Max(-1.0, dist)));
-        dist = dist * 180.0 / Math.PI;
-        dist = dist * 60 * 1.1515 * 1.609344;
-        return dist;
+        return GeoProximityHelper.CalculateDistanceKm(lat1, lon1, lat2, lon2);
     }
 
     /// <summary>
@@ -1276,12 +1294,13 @@ internal static class PublicPropertyMappingHelper
                 .Select(lm =>
                 {
                     var dist = GetPublicPropertiesQueryHandler.CalculateDistanceKm(property.Latitude.Value, property.Longitude.Value, lm.Latitude, lm.Longitude);
-                    var formatted = dist < 1.0 ? $"Cách {Math.Round(dist * 1000)}m" : $"Cách {dist:0.0}km";
-                    return new PublicLandmarkDistanceDto(lm.Name, lm.Category, Math.Round(dist, 1), formatted);
+                    return (lm.Name, lm.Category, DistanceKm: dist);
                 })
                 .Where(l => l.DistanceKm <= 20.0)
                 .OrderBy(l => l.DistanceKm)
                 .Take(4)
+                .Select(l => new PublicLandmarkDistanceDto(l.Name, l.Category, Math.Round(l.DistanceKm, 1),
+                    GeoProximityHelper.FormatDistance(l.DistanceKm * 1000.0)))
                 .ToList();
 
             list.AddRange(computed);
@@ -1479,10 +1498,10 @@ internal static class PublicPropertyMappingHelper
         }
 
         var dtoCanonical = ResolveCanonicalProvinceCode(dto.ProvinceCode);
-        if (!string.IsNullOrEmpty(dtoCanonical) &&
-            string.Equals(dtoCanonical, reqCanonical, StringComparison.OrdinalIgnoreCase))
+        // A resolved province takes precedence over street names such as Nguyễn Huệ in TP.HCM.
+        if (!string.IsNullOrEmpty(dtoCanonical))
         {
-            return true;
+            return string.Equals(dtoCanonical, reqCanonical, StringComparison.OrdinalIgnoreCase);
         }
 
         var dtoTitle = NormalizeProvinceTitle(dto.ProvinceName ?? dto.City);

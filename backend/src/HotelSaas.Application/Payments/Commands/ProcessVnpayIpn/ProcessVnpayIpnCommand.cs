@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -68,22 +69,30 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
         await using var tx = await _context.BeginTransactionAsync(cancellationToken);
 
         // 2. Locate reservation by TxnRef (ConfirmationCode or Id)
-        var reservation = await _context.Reservations
-            .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.ConfirmationCode == verify.TxnRef || r.Id.ToString() == verify.TxnRef, cancellationToken);
+        var header = await _context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.ConfirmationCode == verify.TxnRef || r.Id.ToString() == verify.TxnRef)
+            .Select(r => new { r.Id, r.TenantId, r.PropertyId })
+            .FirstOrDefaultAsync(cancellationToken);
 
-        if (reservation == null)
+        if (header == null)
         {
             _metricsRecorder?.RecordVnpayIpnResult("01");
             return new VnpayIpnResponseDto("01", "Order not found");
         }
 
-        // Establish tenant & property context for change tracker & interceptors
-        if (_tenantService != null) _tenantService.TenantId = reservation.TenantId;
-        if (_propertyService != null) _propertyService.PropertyId = reservation.PropertyId;
+        if (_tenantService != null) _tenantService.TenantId = header.TenantId;
+        if (_propertyService != null) _propertyService.PropertyId = header.PropertyId;
 
-        // 3. Row lock on reservation to prevent concurrent IPN races
-        await _context.LockReservationRowAsync(reservation.Id, reservation.TenantId, reservation.PropertyId, cancellationToken);
+        // Read the current status only after the sweep, cancellation or reschedule has finished.
+        await _context.LockReservationRowAsync(header.Id, header.TenantId, header.PropertyId, cancellationToken);
+        var reservation = await _context.Reservations.IgnoreQueryFilters()
+            .FirstOrDefaultAsync(r => r.Id == header.Id && r.TenantId == header.TenantId &&
+                r.PropertyId == header.PropertyId, cancellationToken);
+        if (reservation == null)
+        {
+            _metricsRecorder?.RecordVnpayIpnResult("01");
+            return new VnpayIpnResponseDto("01", "Order not found");
+        }
 
         // 4. Check for already completed transaction (Idempotency)
         var existingCompletedPayment = await _context.Payments
@@ -98,6 +107,16 @@ public sealed class ProcessVnpayIpnCommandHandler : IRequestHandler<ProcessVnpay
         {
             _metricsRecorder?.RecordVnpayIpnResult("02");
             return new VnpayIpnResponseDto("02", "Order already confirmed");
+        }
+
+        // A late callback must never revive a released room or spend a returned voucher.
+        var snapshot = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
+        if (reservation.Status != ReservationStatus.PendingPayment ||
+            (snapshot?.IsOnlineHold == true &&
+             (!snapshot.HoldExpiresAtUtc.HasValue || snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow)))
+        {
+            _metricsRecorder?.RecordVnpayIpnResult("02");
+            return new VnpayIpnResponseDto("02", "Inactive or expired reservation");
         }
 
         // 5. Validate amount (tolerance 100 VND for rounding)

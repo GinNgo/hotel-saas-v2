@@ -186,13 +186,47 @@ describe('AiConciergeChatComponent', () => {
 
     submitMessage('Tìm phòng ngày 24 tháng 12');
 
-    const hold = getElement<HTMLAnchorElement>('article a[href^="/booking/hold"]');
-    const params = TestBed.inject(Router).parseUrl(hold.getAttribute('href') ?? '').queryParams;
-    expect(params).toEqual({ ...bookingParams, rentalType: 'Daily', propertySlug: room.propertySlug, checkOutDate: '2099-12-25', guests: '2' });
+    expect(root.querySelector('article a[href^="/booking/hold"]')).toBeNull();
+    const details = getElement<HTMLAnchorElement>('article a[href^="/booking/properties/"]');
+    const params = TestBed.inject(Router).parseUrl(details.getAttribute('href') ?? '').queryParams;
+    expect(params).toEqual({ ...bookingParams, checkOutDate: '2099-12-25', guests: '2' });
     const card = getElement('article');
     expect(card.querySelector('img')).toBeNull();
     expect(card.querySelector('.pi-image')).not.toBeNull();
     expect(card.textContent).not.toContain('Còn');
+  });
+
+  it('shows the hourly package and takes the guest to time selection without quoting a night or holding', () => {
+    sendChatMessage.mockReturnValue(of({
+      ...reply,
+      recommendedRooms: [{
+        ...room, availableRooms: null, estimatedPrice: null, distanceFormatted: '850 m',
+        hourlyPackage: { rateDate: '2099-12-24', firstHours: 3, firstHoursPrice: 290000, additionalHourPrice: 50000 },
+      }],
+      extractedFilters: { rentalType: 1, checkIn: '2099-12-24' },
+    }));
+    submitMessage('Thuê theo giờ');
+    const card = getElement('article');
+    expect(card.textContent).toContain('290.000 ₫ / 3 giờ đầu');
+    expect(card.textContent).toContain('50.000 ₫ / giờ tiếp theo');
+    expect(card.textContent).toContain('850 m');
+    expect(card.textContent).not.toContain('800.000');
+    expect(card.querySelector('a[href^="/booking/hold"]')).toBeNull();
+    const link = getElement<HTMLAnchorElement>('article a');
+    expect(link.textContent).toContain('Kiểm tra phòng trống');
+    expect(TestBed.inject(Router).parseUrl(link.getAttribute('href') ?? '').queryParams).toEqual({
+      ...bookingParams, rentalType: 'Hourly', checkOutDate: '2099-12-24', durationHours: '3', guests: '2',
+    });
+  });
+
+  it.each([{ availableRooms: 0 }, { availableRooms: 1, estimatedPrice: null }])('requires both availability and a quote before presenting a hold', partial => {
+    sendChatMessage.mockReturnValue(of({
+      ...reply, recommendedRooms: [{ ...room, ...partial }],
+      extractedFilters: { checkIn: '2099-12-24', checkOut: '2099-12-26' },
+    }));
+    submitMessage('Còn phòng không?');
+    expect(root.querySelector('article a[href^="/booking/hold"]')).toBeNull();
+    expect(getElement('article').textContent).not.toContain('Tổng ước tính');
   });
 
   it('retries the same request without adding another guest bubble', () => {

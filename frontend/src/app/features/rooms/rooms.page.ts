@@ -2,6 +2,7 @@ import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListen
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { finalize } from 'rxjs';
 import { Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
@@ -21,7 +22,6 @@ import { RoomTypeDto } from '../../core/models/room-type.model';
 import { FolioDto, AddFolioItemRequest } from '../../core/models/payment.model';
 import {
   PageHeaderComponent,
-  StatCardComponent,
   StatusBadgeComponent,
   EmptyStateComponent,
   LoadingSpinnerComponent,
@@ -85,36 +85,36 @@ export interface QuickMinibarCatalogItem {
     VndCurrencyPipe
   ],
   template: `
-    <div class="max-w-7xl mx-auto space-y-6 pb-12">
+    <div class="max-w-7xl mx-auto space-y-3 pb-12">
       <!-- Page Header -->
-      <app-page-header
-        title="Sơ đồ Phòng & Vận hành Lễ tân"
-        subtitle="Quản lý sơ đồ Rack phòng theo từng tầng, theo dõi trạng thái buồng phòng, sơ đồ Timeline Gantt và tiếp nhận khách tại quầy."
-      >
+      <app-page-header title="Sơ đồ phòng">
         <div class="flex items-center gap-2 flex-wrap">
           <!-- View Mode Toggle Button -->
-          <div class="inline-flex rounded-xl bg-slate-100 p-1 border border-slate-200">
+          <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200">
             <button
               type="button"
               (click)="viewMode.set('rack')"
+              [attr.aria-pressed]="viewMode() === 'rack'"
               [ngClass]="viewMode() === 'rack' ? 'bg-white shadow-2xs text-slate-900 font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-th-large text-xs"></i>
-              <span>Sơ đồ Rack</span>
+              <span>Theo tầng</span>
             </button>
             <button
               type="button"
               (click)="viewMode.set('timeline')"
+              [attr.aria-pressed]="viewMode() === 'timeline'"
               [ngClass]="viewMode() === 'timeline' ? 'bg-white shadow-2xs text-emerald-800 font-bold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-calendar text-xs"></i>
-              <span>Timeline (Gantt)</span>
+              <span>Lịch phòng</span>
             </button>
             <button
               type="button"
               (click)="viewMode.set('table')"
+              [attr.aria-pressed]="viewMode() === 'table'"
               [ngClass]="viewMode() === 'table' ? 'bg-white shadow-2xs text-slate-900 font-semibold' : 'text-slate-600 hover:text-slate-900'"
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
@@ -140,79 +140,32 @@ export interface QuickMinibarCatalogItem {
             class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
           >
             <i class="pi pi-user-plus text-xs"></i>
-            <span>Tiếp khách (Walk-in)</span>
+            <span>Khách tại quầy</span>
           </button>
         </div>
       </app-page-header>
 
-      <!-- Status Summary Legend & KPI Strip -->
-      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <!-- Clean -->
-        <div class="bg-emerald-50/70 border border-emerald-200/80 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-emerald-800 uppercase tracking-wider">Trống sạch</span>
-            <span class="text-xl font-extrabold text-emerald-900 tabular-nums">{{ cleanRoomsCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center">
-            <i class="pi pi-check text-sm"></i>
-          </div>
+      @if (!isLoading() && !roomLoadFailed() && rooms().length) {
+        <div role="group" aria-label="Lọc nhanh theo trạng thái phòng" class="grid grid-cols-3 sm:flex sm:flex-wrap gap-1.5 sm:gap-2">
+          @for (filter of roomStatusOptions(); track filter.status) {
+            <button type="button" (click)="selectedStatus.set(filter.status)"
+              [attr.aria-pressed]="selectedStatus() === filter.status"
+              [attr.data-testid]="'room-filter-' + filter.status"
+              class="inline-flex items-center justify-center gap-1.5 min-h-11 px-2 sm:px-3 rounded-xl border font-semibold text-xs focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+              [ngClass]="selectedStatus() === filter.status
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
+                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:border-[var(--brand-primary)]'">
+              <span>{{ filter.label }}</span>
+              <strong class="tabular-nums">{{ filter.count }}</strong>
+            </button>
+          }
         </div>
-
-        <!-- Occupied Hourly -->
-        <div class="bg-sky-50/70 border border-sky-200/80 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-sky-800 uppercase tracking-wider">Thuê theo giờ</span>
-            <span class="text-xl font-extrabold text-sky-900 tabular-nums">{{ occupiedHourlyCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center">
-            <i class="pi pi-clock text-sm"></i>
-          </div>
-        </div>
-
-        <!-- Occupied Overnight / Daily -->
-        <div class="bg-blue-50/70 border border-blue-200/80 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-blue-800 uppercase tracking-wider">Đêm / Theo ngày</span>
-            <span class="text-xl font-extrabold text-blue-900 tabular-nums">{{ occupiedDailyOvernightCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-blue-100 text-blue-700 flex items-center justify-center">
-            <i class="pi pi-moon text-sm"></i>
-          </div>
-        </div>
-
-        <!-- Dirty -->
-        <div class="bg-rose-50/70 border border-rose-200/80 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-rose-800 uppercase tracking-wider">Cần dọn dẹp</span>
-            <span class="text-xl font-extrabold text-rose-900 tabular-nums">{{ dirtyRoomsCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center">
-            <i class="pi pi-exclamation-circle text-sm"></i>
-          </div>
-        </div>
-
-        <!-- Cleaning -->
-        <div class="bg-amber-50/70 border border-amber-200/80 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-amber-800 uppercase tracking-wider">Đang dọn</span>
-            <span class="text-xl font-extrabold text-amber-900 tabular-nums">{{ cleaningRoomsCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center">
-            <i class="pi pi-sync text-sm"></i>
-          </div>
-        </div>
-
-        <!-- Out Of Service -->
-        <div class="bg-slate-100 border border-slate-200 rounded-xl p-3 flex items-center justify-between">
-          <div>
-            <span class="block text-[11px] font-bold text-slate-700 uppercase tracking-wider">Bảo trì / Khóa</span>
-            <span class="text-xl font-extrabold text-slate-900 tabular-nums">{{ outOfServiceCount() }}</span>
-          </div>
-          <div class="w-8 h-8 rounded-lg bg-slate-200 text-slate-700 flex items-center justify-center">
-            <i class="pi pi-ban text-sm"></i>
-          </div>
-        </div>
-      </div>
+        @if (occupiedHourlyCount() + occupiedDailyOvernightCount()) {
+          <p class="text-xs text-[var(--text-muted)]" [class.max-sm:hidden]="selectedStatus() !== 'Occupied'">
+            Phòng có khách · Theo giờ {{ occupiedHourlyCount() }} · Qua đêm hoặc theo ngày {{ occupiedDailyOvernightCount() }}
+          </p>
+        }
+      }
 
       <!-- Chain HQ Info Banner -->
       @if (!authService.activePropertyId()) {
@@ -220,9 +173,9 @@ export interface QuickMinibarCatalogItem {
           <div class="flex items-start gap-2.5 text-xs text-indigo-950">
             <i class="pi pi-building text-indigo-600 text-base mt-0.5 shrink-0"></i>
             <div>
-              <div class="font-bold">Đang xem chế độ Toàn chuỗi (HQ)</div>
+              <div class="font-bold">Phòng của tất cả chi nhánh</div>
               <p class="text-indigo-800/90 mt-0.5">
-                Danh sách hiển thị phòng của tất cả cơ sở kèm nhãn chi nhánh. Để thêm phòng mới hoặc tiếp nhận khách Walk-in, vui lòng chọn một chi nhánh làm việc cụ thể.
+                Chọn chi nhánh để thêm phòng hoặc tiếp khách tại quầy.
               </p>
             </div>
           </div>
@@ -238,26 +191,36 @@ export interface QuickMinibarCatalogItem {
       }
 
       <!-- Filters & Search Bar -->
-      <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+      <div class="space-y-1">
+        <div class="grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-3 gap-2">
           <!-- Search Room Number -->
           <div class="relative">
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
             <input
-              type="text"
+              type="search" aria-label="Tìm số phòng hoặc hạng phòng"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
-              placeholder="Tìm theo số phòng (101, 202...)"
-              class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
+              placeholder="Số, hạng phòng"
+              class="w-full min-h-11 pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-sm bg-slate-50 placeholder:text-slate-600 placeholder:opacity-100 focus:bg-white focus:outline-hidden focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600"
             />
           </div>
 
+          <button type="button" data-testid="room-more-filters" aria-controls="room-more-filters"
+            [attr.aria-expanded]="showRoomFilters()" (click)="showRoomFilters.set(!showRoomFilters())"
+            class="sm:hidden inline-flex min-h-11 items-center gap-1.5 px-3 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700">
+            <i class="pi pi-filter" aria-hidden="true"></i>
+            Tầng, hạng
+            @if (extraFilterCount()) { <span>({{ extraFilterCount() }})</span> }
+          </button>
+          <div id="room-more-filters" class="col-span-2 grid-cols-2 gap-2 sm:grid"
+            [class.grid]="showRoomFilters()" [class.hidden]="!showRoomFilters()">
           <!-- Floor Filter -->
           <div>
             <select
+              aria-label="Lọc theo tầng"
               [ngModel]="selectedFloor()"
               (ngModelChange)="selectedFloor.set($event)"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
+              class="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
             >
               <option value="ALL">Tất cả các tầng</option>
               @for (floor of availableFloors(); track floor) {
@@ -269,76 +232,68 @@ export interface QuickMinibarCatalogItem {
           <!-- Room Type Filter -->
           <div>
             <select
+              aria-label="Lọc theo hạng phòng"
               [ngModel]="selectedRoomTypeId()"
               (ngModelChange)="selectedRoomTypeId.set($event)"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
+              class="w-full min-h-11 px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
             >
-              <option value="ALL">Tất cả loại phòng</option>
+              <option value="ALL">Tất cả hạng phòng</option>
               @for (rt of roomTypes(); track rt.id) {
                 <option [value]="rt.id">{{ rt.name }}</option>
               }
             </select>
           </div>
-
-          <!-- Status Filter -->
-          <div>
-            <select
-              [ngModel]="selectedStatus()"
-              (ngModelChange)="selectedStatus.set($event)"
-              class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500"
-            >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="Clean">Trống sạch (Clean)</option>
-              <option value="Occupied">Đang có khách (Occupied)</option>
-              <option value="Dirty">Cần dọn dẹp (Dirty)</option>
-              <option value="Cleaning">Đang dọn (Cleaning)</option>
-              <option value="OutOfService">Ngừng phục vụ (Out of Service)</option>
-            </select>
           </div>
+
         </div>
+        @if (hasRoomFilters() && !roomLoadFailed() && !isLoading()) {
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span role="status">Hiển thị {{ filteredRooms().length }} / {{ rooms().length }} phòng đã tải</span>
+            <button type="button" class="min-h-11 text-[var(--brand-primary)] font-semibold"
+              (click)="resetRoomFilters()">Xóa bộ lọc</button>
+          </div>
+        }
       </div>
 
       <!-- Loading State -->
       @if (isLoading()) {
         <div class="py-16 flex flex-col items-center justify-center gap-3">
-          <app-loading-spinner size="lg" message="Đang tải sơ đồ rack phòng thời gian thực..." />
+          <app-loading-spinner size="lg" message="Đang tải sơ đồ phòng…" />
+        </div>
+      } @else if (roomLoadFailed()) {
+        <div role="alert">
+          <app-empty-state iconClass="pi pi-exclamation-circle" title="Không thể tải sơ đồ phòng"
+            description="Kiểm tra kết nối rồi thử lại." actionLabel="Thử lại" (actionClick)="loadData()" />
         </div>
       } @else if (filteredRooms().length === 0) {
-        <app-empty-state
-          iconClass="pi pi-home"
-          title="Không tìm thấy phòng nào"
-          description="Không có phòng nào phù hợp với điều kiện tìm kiếm và bộ lọc hiện tại."
-        />
+        <app-empty-state iconClass="pi pi-home"
+          [title]="hasRoomFilters() ? 'Không có phòng phù hợp' : 'Chưa có phòng'"
+          [description]="hasRoomFilters() ? 'Thử chọn tầng hoặc trạng thái khác.' : 'Danh sách phòng sẽ hiển thị tại đây khi có dữ liệu.'"
+          [actionLabel]="hasRoomFilters() ? 'Xóa bộ lọc' : 'Làm mới'"
+          (actionClick)="hasRoomFilters() ? resetRoomFilters() : loadData()" />
       } @else if (viewMode() === 'rack') {
         <!-- FLOOR BY FLOOR ROOM RACK GRID -->
         <div class="space-y-6">
           @for (group of roomsByFloor(); track group.floor) {
-            <div class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200/90 p-3 sm:p-4 shadow-2xs space-y-3">
               <!-- Floor Header Banner -->
               <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-                <div class="flex items-center gap-2.5">
-                  <span class="w-8 h-8 rounded-xl bg-slate-800 text-white font-extrabold text-sm flex items-center justify-center shadow-xs">
-                    {{ group.floor }}
-                  </span>
-                  <div>
-                    <h3 class="text-sm font-bold text-slate-800">Tầng {{ group.floor }}</h3>
-                    <span class="text-[11px] text-slate-500">
-                      {{ group.rooms.length }} phòng • {{ group.cleanCount }} trống sạch • {{ group.occupiedCount }} đang ở
-                    </span>
-                  </div>
-                </div>
+                <h3 class="text-sm font-bold text-slate-800">
+                  Tầng {{ group.floor }}
+                  <span class="text-xs font-normal text-slate-600">· {{ group.rooms.length }} phòng</span>
+                </h3>
 
                 <!-- Floor quick stats chips -->
-                <div class="flex items-center gap-1.5 text-[11px]">
+                <div class="hidden sm:flex flex-wrap items-center gap-1.5 text-xs">
                   <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 font-semibold border border-emerald-200">
-                    {{ group.cleanCount }} Sạch
+                    {{ group.cleanCount }} sẵn sàng
                   </span>
                   <span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-semibold border border-sky-200">
-                    {{ group.occupiedCount }} Ở
+                    {{ group.occupiedCount }} có khách
                   </span>
                   @if (group.dirtyCount > 0) {
                     <span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 font-semibold border border-rose-200">
-                      {{ group.dirtyCount }} Dọn
+                      {{ group.dirtyCount }} cần dọn
                     </span>
                   }
                 </div>
@@ -347,24 +302,26 @@ export interface QuickMinibarCatalogItem {
               <!-- Rooms Grid on this floor -->
               <div
                 data-testid="rooms-rack-grid"
-                class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3"
+                class="grid grid-cols-1 min-[350px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2 sm:gap-3 items-start"
               >
                 @for (room of group.rooms; track room.id) {
                   <div
                     [ngClass]="getRoomCardClasses(room)"
+                    [class.col-span-full]="roomUpdateErrors().has(room.id)"
                     data-testid="room-rack-card"
-                    class="rounded-xl border p-3 flex flex-col justify-between gap-2 transition-all duration-150 hover:shadow-md relative group select-none min-h-[136px] min-w-0 overflow-hidden"
+                    class="rounded-xl border p-2 sm:p-3 flex flex-col justify-between gap-1 sm:gap-2 hover:shadow-md relative group select-none sm:min-h-[136px] min-w-0 overflow-hidden"
                   >
                     <!-- Top: Room Primary Click Target (Full Width, Never Crowded by Action Controls) -->
                     <button
                       type="button"
-                      (click)="onRoomCardClicked(room)"
+                      (click)="toggleRoomActions(room.id)"
+                      [attr.aria-expanded]="expandedRoomId() === room.id"
                       class="w-full min-w-0 text-left cursor-pointer rounded-lg p-0.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                     >
-                      <span class="sr-only">Thao tác nhanh phòng </span>
-                      <div class="flex items-center justify-between gap-2 min-w-0">
+                      <span class="sr-only">Xem thao tác phòng </span>
+                      <div class="flex flex-wrap items-center justify-between gap-1 min-w-0">
                         <div class="flex items-center gap-1.5 min-w-0">
-                          <span class="text-base font-extrabold text-slate-900 font-mono tabular-nums tracking-tight truncate group-hover:text-emerald-700">
+                          <span class="text-base font-extrabold text-slate-900 font-mono tabular-nums tracking-tight [overflow-wrap:anywhere] group-hover:text-emerald-700">
                             {{ room.roomNumber }}
                           </span>
                           <span
@@ -373,48 +330,61 @@ export interface QuickMinibarCatalogItem {
                             [title]="getRoomStatusLabel(room)"
                           ></span>
                         </div>
-                        <span [ngClass]="getRoomStatusBadgeTextClass(room)" class="text-[10px] font-bold inline-flex items-center gap-1 shrink-0 whitespace-nowrap">
+                        <span [ngClass]="getRoomStatusBadgeTextClass(room)" class="text-[11px] font-bold inline-flex items-center gap-1">
                           <i [class]="getRoomRentalOrStatusIcon(room) + ' text-[10px]'" aria-hidden="true"></i>
                           <span>{{ getRoomRentalOrStatusLabel(room) }}</span>
                         </span>
                       </div>
 
                       <!-- Middle: Room Type & Pricing / Guest Info -->
-                      <div class="mt-1.5 space-y-0.5 min-w-0">
+                      <div class="mt-1 space-y-0.5 min-w-0">
                         @if (!authService.activePropertyId() && getRoomPropertyName(room); as propName) {
                           <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 border border-indigo-200/80 text-[10px] font-semibold truncate max-w-full">
                             <i class="pi pi-building text-[9px] shrink-0" aria-hidden="true"></i>
                             <span class="truncate">{{ propName }}</span>
                           </span>
                         }
-                        <span class="block text-[11px] font-semibold text-slate-700 truncate">
+                        <span class="block text-xs font-semibold text-slate-700" [class.truncate]="expandedRoomId() !== room.id" [class.break-all]="expandedRoomId() === room.id">
                           {{ room.roomTypeName }}
                         </span>
 
                         @if (room.status === 'Occupied' && room.activeReservation) {
-                          <div class="text-[10px] text-slate-600 truncate flex items-center gap-1 min-w-0">
+                          <div class="text-xs text-slate-700 truncate flex items-center gap-1 min-w-0">
                             <i class="pi pi-user text-[9px] text-slate-400 shrink-0" aria-hidden="true"></i>
-                            <span class="truncate font-medium">{{ room.activeReservation.guestName }}</span>
+                            <span class="font-medium" [class.truncate]="expandedRoomId() !== room.id" [class.break-all]="expandedRoomId() === room.id">{{ room.activeReservation.guestName }}</span>
                           </div>
-                        } @else {
-                          <span class="block text-[10px] text-slate-600 font-mono tabular-nums truncate">
+                        } @else if (room.basePrice != null) {
+                          <span class="block text-[13px] font-semibold text-slate-800 tabular-nums [overflow-wrap:anywhere]">
                             {{ room.basePrice | vndCurrency }}
                           </span>
+                        } @else {
+                          <span class="block text-xs text-slate-600">Chưa có giá</span>
                         }
                       </div>
+                      <span class="flex items-center gap-1 justify-between mt-1 text-xs font-semibold text-emerald-800">
+                        {{ expandedRoomId() === room.id ? 'Thu gọn' : 'Thao tác' }}
+                        <i class="pi text-[10px]" [ngClass]="expandedRoomId() === room.id ? 'pi-chevron-up' : 'pi-chevron-down'" aria-hidden="true"></i>
+                      </span>
                     </button>
 
+                    @if (updatingRooms().has(room.id)) {
+                      <span role="status" class="text-xs text-slate-700">Đang cập nhật…</span>
+                    } @else if (roomUpdateErrors().get(room.id); as error) {
+                      <span role="alert" class="text-xs text-rose-800">{{ error }}</span>
+                      <button type="button" class="min-h-11 px-3 py-2 rounded-lg text-xs bg-emerald-800 text-white font-bold hover:bg-emerald-900 focus-visible:outline-2" (click)="loadData()">Làm mới sơ đồ</button>
+                    }
                     <!-- Bottom: Contextual Action + SmartLock & Edit Controls (44x44px WCAG Touch Targets, Wrap-Safe) -->
-                    <div class="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1.5 text-[10px] min-w-0">
+                    <div [class.hidden]="expandedRoomId() !== room.id" [class.flex]="expandedRoomId() === room.id"
+                      class="pt-1 border-t border-slate-200 flex-wrap items-center justify-between gap-1 text-xs min-w-0">
                       <div class="flex items-center min-w-0">
                         @if (room.status === 'Clean') {
                           <button
                             type="button"
                             (click)="onRoomCardClicked(room)"
-                            [attr.aria-label]="'Tiếp khách Walk-in phòng ' + room.roomNumber"
-                            class="min-h-11 px-2 text-[10px] font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                            [attr.aria-label]="'Khách tại quầy, phòng ' + room.roomNumber"
+                            class="min-h-11 px-1 font-bold text-emerald-700 hover:underline inline-flex items-center gap-1 cursor-pointer"
                           >
-                            <span>Walk-in</span>
+                            <span>Khách tại quầy</span>
                             <i class="pi pi-arrow-right text-[10px]" aria-hidden="true"></i>
                           </button>
                         } @else if (room.status === 'Occupied' && room.activeReservation) {
@@ -434,7 +404,9 @@ export interface QuickMinibarCatalogItem {
                               type="button"
                               (click)="changeRoomStatus(room, RoomStatus.Cleaning)"
                               [attr.aria-label]="'Bắt đầu dọn phòng ' + room.roomNumber"
-                              data-testid="rack-start-cleaning-btn"
+                              data-testid="rack-start-cleaning-btn" [disabled]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [class.opacity-50]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [style.cursor]="roomUpdateErrors().has(room.id) ? 'not-allowed' : null"
                               class="min-h-11 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 font-bold border border-amber-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
                             >
                               <i class="pi pi-play text-[9px]" aria-hidden="true"></i>
@@ -448,12 +420,14 @@ export interface QuickMinibarCatalogItem {
                             <button
                               type="button"
                               (click)="changeRoomStatus(room, RoomStatus.Clean)"
-                              [attr.aria-label]="'Xong dọn phòng ' + room.roomNumber"
-                              data-testid="rack-complete-cleaning-btn"
-                              class="min-h-11 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 transition-colors cursor-pointer inline-flex items-center gap-1 whitespace-nowrap"
+                              [attr.aria-label]="'Xác nhận sẵn sàng cho phòng ' + room.roomNumber"
+                              data-testid="rack-complete-cleaning-btn" [disabled]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [class.opacity-50]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [style.cursor]="roomUpdateErrors().has(room.id) ? 'not-allowed' : null"
+                              class="min-h-11 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold border border-emerald-200 transition-colors cursor-pointer inline-flex items-center gap-1"
                             >
                               <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-                              <span>Xong dọn</span>
+                              <span>Xác nhận sẵn sàng</span>
                             </button>
                           } @else {
                             <span class="text-[10px] font-semibold text-amber-800">Đang dọn</span>
@@ -461,25 +435,25 @@ export interface QuickMinibarCatalogItem {
                         }
                       </div>
 
-                      <div class="flex items-center gap-1 shrink-0 ml-auto">
+                      <div class="flex flex-wrap items-center gap-1">
                         <button
                           type="button"
                           data-testid="room-smartlock-btn"
                           (click)="openSmartLockDrawer(room)"
-                          class="min-h-11 min-w-11 shrink-0 rounded-xl bg-white/95 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
+                          class="min-h-11 min-w-11 px-1 shrink-0 rounded-xl bg-white/95 hover:bg-indigo-50 text-slate-600 hover:text-indigo-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
                           title="Quản lý khóa thông minh SmartLock"
-                          [attr.aria-label]="'Quản lý SmartLock phòng ' + room.roomNumber"
+                          [attr.aria-label]="'Khóa thông minh phòng ' + room.roomNumber"
                         >
-                          <i class="pi pi-key text-xs" aria-hidden="true"></i>
+                          <i class="pi pi-key text-xs" aria-hidden="true"></i><span class="ml-1">Khóa</span>
                         </button>
                         <button
                           type="button"
                           (click)="openEditRoomModal(room)"
-                          class="min-h-11 min-w-11 shrink-0 rounded-xl bg-white/95 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
+                          class="min-h-11 min-w-11 px-1 shrink-0 rounded-xl bg-white/95 hover:bg-white text-slate-600 hover:text-emerald-700 border border-slate-200/90 flex items-center justify-center transition-colors cursor-pointer"
                           title="Chỉnh sửa thông tin phòng"
                           [attr.aria-label]="'Chỉnh sửa phòng ' + room.roomNumber"
                         >
-                          <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
+                          <i class="pi pi-pencil text-xs" aria-hidden="true"></i><span class="ml-1">Sửa</span>
                         </button>
                       </div>
                     </div>
@@ -519,7 +493,7 @@ export interface QuickMinibarCatalogItem {
                     </td>
                     <td class="py-3 px-4 text-slate-700">Tầng {{ room.floor }}</td>
                     <td class="py-3 px-4 font-semibold text-slate-800">{{ room.roomTypeName }}</td>
-                    <td class="py-3 px-4 font-mono tabular-nums text-slate-700">{{ room.basePrice | vndCurrency }}</td>
+                    <td class="py-3 px-4 font-mono tabular-nums text-slate-700">{{ room.basePrice == null ? 'Chưa có giá' : (room.basePrice | vndCurrency) }}</td>
                     <td class="py-3 px-4">
                       <app-status-badge
                         [status]="room.status"
@@ -539,6 +513,12 @@ export interface QuickMinibarCatalogItem {
                       }
                     </td>
                     <td class="py-3 px-4 text-right whitespace-nowrap">
+                      @if (updatingRooms().has(room.id)) {
+                        <span role="status">Đang cập nhật…</span>
+                      } @else if (roomUpdateErrors().get(room.id); as error) {
+                        <span role="alert" class="block whitespace-normal max-w-56 text-xs text-rose-800">{{ error }}</span>
+                        <button type="button" class="min-h-11 px-3 py-2 rounded-lg text-xs bg-emerald-800 text-white font-bold hover:bg-emerald-900 focus-visible:outline-2" (click)="loadData()">Làm mới sơ đồ</button>
+                      }
                       <div class="inline-flex items-center justify-end gap-1.5">
                         @if (room.status === 'Clean') {
                           <button
@@ -546,7 +526,7 @@ export interface QuickMinibarCatalogItem {
                             (click)="openQuickWalkinForRoom(room)"
                             class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold text-xs transition-colors cursor-pointer"
                           >
-                            Walk-in
+                            Khách tại quầy
                           </button>
                         } @else if (room.status === 'Occupied') {
                           <button
@@ -562,7 +542,9 @@ export interface QuickMinibarCatalogItem {
                             <button
                               type="button"
                               (click)="changeRoomStatus(room, RoomStatus.Cleaning)"
-                              data-testid="table-start-cleaning-btn"
+                              data-testid="table-start-cleaning-btn" [disabled]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [class.opacity-50]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [style.cursor]="roomUpdateErrors().has(room.id) ? 'not-allowed' : null"
                               class="min-h-11 px-3 py-1.5 rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 font-semibold text-xs transition-colors cursor-pointer"
                             >
                               Bắt đầu dọn
@@ -573,10 +555,12 @@ export interface QuickMinibarCatalogItem {
                             <button
                               type="button"
                               (click)="changeRoomStatus(room, RoomStatus.Clean)"
-                              data-testid="table-complete-cleaning-btn"
+                              data-testid="table-complete-cleaning-btn" [disabled]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [class.opacity-50]="updatingRooms().has(room.id) || roomUpdateErrors().has(room.id)"
+                          [style.cursor]="roomUpdateErrors().has(room.id) ? 'not-allowed' : null"
                               class="min-h-11 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-semibold text-xs transition-colors cursor-pointer"
                             >
-                              Xong dọn
+                              Xác nhận sẵn sàng
                             </button>
                           }
                         }
@@ -615,7 +599,7 @@ export interface QuickMinibarCatalogItem {
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
             <div class="flex items-center gap-2">
               <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-              <h3 class="text-sm font-bold text-slate-800">Sơ đồ Dòng thời gian phòng (Tape Chart / Gantt)</h3>
+              <h3 class="text-sm font-bold text-slate-800">Lịch phòng</h3>
               <span class="text-xs text-slate-500 hidden sm:inline">
                 (Khoảng thời gian lưu trú theo từng ngày thực tế)
               </span>
@@ -801,7 +785,7 @@ export interface QuickMinibarCatalogItem {
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Tiếp khách vãng lai tại quầy"
+        aria-label="Khách tại quầy"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
         (keydown.escape)="closeWalkinModal()"
@@ -815,7 +799,7 @@ export interface QuickMinibarCatalogItem {
                 <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
                   <i class="pi pi-user-plus text-sm"></i>
                 </div>
-                <span>Tiếp khách vãng lai tại quầy (Quick Walk-in)</span>
+                <span>Khách tại quầy</span>
               </h2>
               <p class="text-xs text-slate-500 mt-1">
                 Nhận phòng trực tiếp tại quầy lễ tân với đầy đủ chế độ thuê theo giờ, qua đêm hoặc theo ngày.
@@ -840,9 +824,9 @@ export interface QuickMinibarCatalogItem {
                 (change)="onWalkinRoomSelected()"
                 class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-800 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 shadow-2xs focus:outline-hidden bg-white transition"
               >
-                <option value="">-- Chọn phòng sạch trống --</option>
+                <option value="">-- Chọn phòng sẵn sàng --</option>
                 @for (r of cleanRoomsList(); track r.id) {
-                  <option [value]="r.id">Phòng {{ r.roomNumber }} - Tầng {{ r.floor }} ({{ r.roomTypeName }} - {{ r.basePrice | vndCurrency }})</option>
+                  <option [value]="r.id">Phòng {{ r.roomNumber }} - Tầng {{ r.floor }} ({{ r.roomTypeName }} - {{ r.basePrice == null ? 'Chưa có giá' : (r.basePrice | vndCurrency) }})</option>
                 }
               </select>
             </div>
@@ -1029,7 +1013,7 @@ export interface QuickMinibarCatalogItem {
                 @if (isSubmittingWalkin()) {
                   <i class="pi pi-spin pi-spinner text-xs"></i>
                 }
-                <span>Nhận phòng ngay (Check-in)</span>
+                <span>Nhận phòng ngay</span>
               </button>
             </div>
           </form>
@@ -1058,7 +1042,7 @@ export interface QuickMinibarCatalogItem {
                   <i class="pi pi-receipt text-sm"></i>
                 </div>
                 <h2 class="text-base sm:text-lg font-bold text-slate-900">
-                  Phụ phí Minibar & Dịch vụ phụ trợ (Folio)
+                  Phụ phí minibar và dịch vụ
                 </h2>
               </div>
               <p class="text-xs text-slate-500 mt-1">
@@ -1096,7 +1080,7 @@ export interface QuickMinibarCatalogItem {
                   class="min-h-11 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
                 >
                   <i class="pi pi-sign-out text-xs" aria-hidden="true"></i>
-                  <span>Check-out / Chi tiết đơn</span>
+                  <span>Trả phòng / Chi tiết đơn</span>
                 </a>
 
                 @if (activeRes.id) {
@@ -1212,7 +1196,7 @@ export interface QuickMinibarCatalogItem {
                   class="w-full min-h-11 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold transition-all cursor-pointer flex items-center justify-center gap-1.5 shadow-sm shadow-indigo-600/20"
                 >
                   <i class="pi pi-check text-xs"></i>
-                  <span>Ghi vào Folio</span>
+                  <span>Ghi vào hóa đơn</span>
                 </button>
               </div>
             </div>
@@ -1314,7 +1298,7 @@ export interface QuickMinibarCatalogItem {
               <!-- Tầng -->
               <div class="space-y-1.5">
                 <label class="block text-xs font-bold text-slate-700">
-                  Tầng (Floor) <span class="text-rose-500">*</span>
+                  Tầng <span class="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -1329,7 +1313,7 @@ export interface QuickMinibarCatalogItem {
             <!-- Hạng phòng -->
             <div class="space-y-1.5">
               <label class="block text-xs font-bold text-slate-700">
-                Loại phòng (Room Type) <span class="text-rose-500">*</span>
+                Loại phòng <span class="text-rose-500">*</span>
               </label>
               <select
                 formControlName="roomTypeId"
@@ -1707,13 +1691,44 @@ export class RoomsPage implements OnInit, OnDestroy {
   rooms = signal<ExtendedRoomDto[]>([]);
   roomTypes = signal<RoomTypeDto[]>([]);
   isLoading = signal<boolean>(false);
+  readonly updatingRooms = signal<ReadonlySet<string>>(new Set());
+  readonly roomUpdateErrors = signal<ReadonlyMap<string, string>>(new Map());
   isSubmittingWalkin = signal<boolean>(false);
 
   viewMode = signal<'rack' | 'table' | 'timeline'>('rack');
   searchQuery = signal<string>('');
   selectedFloor = signal<number | 'ALL'>('ALL');
+  readonly showRoomFilters = signal(false);
+  readonly expandedRoomId = signal<string | null>(null);
+
+  toggleRoomActions(id: string): void {
+    this.expandedRoomId.update(current => current === id ? null : id);
+  }
+  readonly extraFilterCount = computed(() =>
+    Number(this.selectedFloor() !== 'ALL') + Number(this.selectedRoomTypeId() !== 'ALL')
+  );
   selectedRoomTypeId = signal<string | 'ALL'>('ALL');
   selectedStatus = signal<string | 'ALL'>('ALL');
+  readonly roomLoadFailed = signal(false);
+  readonly hasRoomFilters = computed(() =>
+    !!this.searchQuery().trim() || this.selectedStatus() !== 'ALL' ||
+    this.selectedFloor() !== 'ALL' || this.selectedRoomTypeId() !== 'ALL'
+  );
+  readonly roomStatusOptions = computed(() => [
+    { status: 'ALL', label: 'Tất cả', count: this.rooms().length },
+    { status: 'Clean', label: 'Sẵn sàng', count: this.cleanRoomsCount() },
+    { status: 'Occupied', label: 'Có khách', count: this.occupiedHourlyCount() + this.occupiedDailyOvernightCount() },
+    { status: 'Dirty', label: 'Cần dọn', count: this.dirtyRoomsCount() },
+    { status: 'Cleaning', label: 'Đang dọn', count: this.cleaningRoomsCount() },
+    { status: 'OutOfService', label: 'Bảo trì', count: this.outOfServiceCount() },
+  ]);
+
+  resetRoomFilters(): void {
+    this.searchQuery.set('');
+    this.selectedStatus.set('ALL');
+    this.selectedFloor.set('ALL');
+    this.selectedRoomTypeId.set('ALL');
+  }
 
   isWalkinModalOpen = signal<boolean>(false);
   isFolioModalOpen = signal<boolean>(false);
@@ -1782,7 +1797,7 @@ export class RoomsPage implements OnInit, OnDestroy {
     guestPhone: [''],
     guestEmail: ['', optionalTrimmedEmailValidator],
     numberOfGuests: [2, [Validators.required, Validators.min(1)]],
-    notes: ['Khách vãng lai tại quầy (Walk-in)']
+    notes: ['Khách tại quầy']
   });
 
   // KPI Computeds
@@ -1921,6 +1936,8 @@ export class RoomsPage implements OnInit, OnDestroy {
 
   loadData(): void {
     this.isLoading.set(true);
+    this.roomLoadFailed.set(false);
+    const previousErrors = this.roomUpdateErrors();
     const propId = this.authService.activePropertyId();
 
     this.roomTypeService
@@ -1943,7 +1960,19 @@ export class RoomsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (paged) => {
-          const rawRooms = (paged.items || []) as ExtendedRoomDto[];
+          // Clear only errors that predate this successful refresh.
+          this.roomUpdateErrors.update(current => {
+            if (current === previousErrors) return new Map();
+            const remaining = new Map(current);
+            previousErrors.forEach((message, id) => {
+              if (remaining.get(id) === message) remaining.delete(id);
+            });
+            return remaining;
+          });
+          const rawRooms: ExtendedRoomDto[] = (paged.items || []).map(room => ({
+            ...room,
+            floor: Number(room.floor),
+          }));
 
           // If active property, load active reservations to enrich occupied rooms
           if (propId) {
@@ -1982,6 +2011,7 @@ export class RoomsPage implements OnInit, OnDestroy {
           }
         },
         error: () => {
+          this.roomLoadFailed.set(true);
           this.isLoading.set(false);
           this.alertService.toastError('Không thể tải danh sách phòng.', 'Lỗi');
           this.cdr?.markForCheck();
@@ -2062,7 +2092,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   getRoomRentalOrStatusLabel(room: ExtendedRoomDto): string {
-    if (room.status === 'Clean') return 'Trống sạch';
+    if (room.status === 'Clean') return 'Sẵn sàng';
     if (room.status === 'Occupied') {
       if (room.rentalTypeDisplay === 'Hourly' || room.activeReservation?.rentalType === 1) {
         return 'Theo giờ';
@@ -2072,13 +2102,17 @@ export class RoomsPage implements OnInit, OnDestroy {
       }
       return 'Theo ngày';
     }
-    if (room.status === 'Dirty') return 'Cần dọn dẹp';
+    if (room.status === 'Dirty') return 'Cần dọn';
     if (room.status === 'Cleaning') return 'Đang dọn';
     return 'Bảo trì';
   }
 
   getRoomStatusLabel(room: ExtendedRoomDto): string {
-    return ROOM_STATUS_LABELS[room.status] || room.status;
+    return this.statusLabel(room.status);
+  }
+
+  private statusLabel(status: RoomStatus): string {
+    return status === RoomStatus.Clean ? 'Sẵn sàng' : ROOM_STATUS_LABELS[status] || status;
   }
 
   getRentalTypeBadgeLabel(type: number): string {
@@ -2112,21 +2146,34 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   changeRoomStatus(room: ExtendedRoomDto, newStatus: RoomStatus): void {
-    if (!this.canUpdateHousekeeping()) {
-      return;
-    }
+    if (!this.canUpdateHousekeeping() || this.isLoading() || this.updatingRooms().has(room.id) || this.roomUpdateErrors().has(room.id)) return;
+
+    this.updatingRooms.update(ids => new Set(ids).add(room.id));
     const oldStatus = room.status;
     this.roomService
       .updateRoomStatus(room.id, newStatus, oldStatus)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.updatingRooms.update(ids => {
+          const remaining = new Set(ids);
+          remaining.delete(room.id);
+          return remaining;
+        }))
+      )
       .subscribe({
         next: () => {
-          this.alertService.toastSuccess(`Phòng ${room.roomNumber} chuyển sang: ${ROOM_STATUS_LABELS[newStatus]}`, 'Cập nhật trạng thái');
+          this.alertService.toastSuccess(`Phòng ${room.roomNumber} chuyển sang: ${this.statusLabel(newStatus)}`, 'Cập nhật trạng thái');
           this.loadData();
           this.cdr?.markForCheck();
         },
-        error: () => {
-          this.alertService.toastError(`Không thể đổi trạng thái phòng ${room.roomNumber}.`, 'Lỗi');
+        error: (error: { status?: number } | null) => {
+          const reason = error?.status === 409
+            ? 'Trạng thái đã thay đổi. Làm mới sơ đồ và kiểm tra lại trước khi tiếp tục.'
+            : error?.status === 403
+              ? 'Bạn không có quyền đổi trạng thái. Liên hệ quản lý ca.'
+              : 'Làm mới sơ đồ để kiểm tra trạng thái trước khi thử lại.';
+          const message = `Phòng ${room.roomNumber} chưa cập nhật. ${reason}`;
+          this.roomUpdateErrors.update(errors => new Map(errors).set(room.id, message));
           this.cdr?.markForCheck();
         }
       });
@@ -2134,7 +2181,7 @@ export class RoomsPage implements OnInit, OnDestroy {
 
   openQuickWalkinModal(): void {
     if (!this.authService.activePropertyId()) {
-      this.alertService.toastWarning('Vui lòng chọn chi nhánh làm việc trước khi tiếp nhận khách Walk-in.', 'Chế độ Toàn chuỗi');
+      this.alertService.toastWarning('Vui lòng chọn chi nhánh làm việc trước khi tiếp khách tại quầy.', 'Chế độ Toàn chuỗi');
       this.openContextSelector();
       return;
     }
@@ -2149,14 +2196,14 @@ export class RoomsPage implements OnInit, OnDestroy {
       guestPhone: '',
       guestEmail: '',
       numberOfGuests: 2,
-      notes: 'Khách vãng lai tại quầy (Walk-in)'
+      notes: 'Khách tại quầy'
     });
     this.isWalkinModalOpen.set(true);
   }
 
   openQuickWalkinForRoom(room: ExtendedRoomDto): void {
     if (!this.authService.activePropertyId()) {
-      this.alertService.toastWarning('Vui lòng chọn chi nhánh làm việc trước khi tạo đơn Walk-in.', 'Chế độ Toàn chuỗi');
+      this.alertService.toastWarning('Vui lòng chọn chi nhánh làm việc trước khi đặt phòng tại quầy.', 'Chế độ Toàn chuỗi');
       this.openContextSelector();
       return;
     }
@@ -2170,7 +2217,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       guestPhone: '',
       guestEmail: '',
       numberOfGuests: 2,
-      notes: 'Khách vãng lai tại quầy (Walk-in)'
+      notes: 'Khách tại quầy'
     });
     this.isWalkinModalOpen.set(true);
   }
@@ -2252,7 +2299,7 @@ export class RoomsPage implements OnInit, OnDestroy {
           this.isSubmittingWalkin.set(false);
           this.isWalkinModalOpen.set(false);
           this.alertService.toastSuccess(
-            `Đã nhận phòng Walk-in ${res.confirmationCode} cho khách ${formVal.guestName} tại phòng ${selectedRoom.roomNumber}.`,
+            `Đã nhận phòng theo mã ${res.confirmationCode} cho khách ${formVal.guestName} tại phòng ${selectedRoom.roomNumber}.`,
             'Nhận phòng thành công!'
           );
           this.loadData();
@@ -2339,7 +2386,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       guestPhone: '',
       guestEmail: '',
       numberOfGuests: 2,
-      notes: 'Đặt phòng nhanh từ sơ đồ Timeline Gantt'
+      notes: 'Đặt phòng từ lịch phòng'
     });
     this.isWalkinModalOpen.set(true);
   }
@@ -2384,7 +2431,7 @@ export class RoomsPage implements OnInit, OnDestroy {
           this.cdr?.markForCheck();
         },
         error: () => {
-          this.alertService.toastError('Không thể tải chi tiết Folio hóa đơn.', 'Lỗi');
+          this.alertService.toastError('Không thể tải chi tiết hóa đơn.', 'Lỗi');
           this.cdr?.markForCheck();
         }
       });
@@ -2469,7 +2516,7 @@ export class RoomsPage implements OnInit, OnDestroy {
         },
         error: (err) => {
           this.isAddingFolioItem.set(false);
-          const msg = err?.error?.message || 'Không thể thêm khoản phí vào Folio.';
+          const msg = err?.error?.message || 'Không thể thêm khoản phí vào hóa đơn.';
           this.alertService.toastError(msg, 'Lỗi');
           this.cdr?.markForCheck();
         }

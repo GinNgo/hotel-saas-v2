@@ -371,6 +371,65 @@ public sealed class GetPrintableInvoiceTests
     }
 
     [Fact]
+    public async Task IssuedInvoice_ShowsVoucherAndPointsOnce_AndKeepsOtherDiscountAndBalance()
+    {
+        var db = new FakeDbContext();
+        var reservation = new Reservation
+        {
+            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), PropertyId = Guid.NewGuid(),
+            GuestUserId = Guid.NewGuid(), ConfirmationCode = "RES-PROMO", GuestName = "An",
+            GuestEmail = "an@example.com", TotalAmount = 820_000m,
+            PointsDiscountAmount = 50_000m, PointsRedeemed = 50,
+            Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+            {
+                PromoCode = "STAY100", PromoDiscountAmount = 100_000m, IsOnlineHold = true
+            })
+        };
+        db.ReservationList.Add(reservation);
+        var issued = new Invoice
+        {
+            TenantId = reservation.TenantId, ReservationId = reservation.Id,
+            Status = InvoiceStatus.Issued, Subtotal = 900_000m, GrandTotal = 820_000m,
+            PaidAmount = 400_000m, DiscountAmount = 80_000m, PointsDiscountAmount = 50_000m,
+            InvoiceItems = new List<InvoiceItem>
+            {
+                new() { ItemCode = "ROOM", Description = "Phòng", Amount = 1_000_000m },
+                new() { ItemCode = "DISCOUNT", Description = "Khuyến mãi STAY100", Amount = -100_000m }
+            }
+        };
+        db.InvoiceList.Add(issued);
+        var guest = new StubUserContext();
+        guest.SetUser(reservation.GuestUserId.Value, reservation.GuestEmail, GlobalUserRole.Customer);
+        var request = new GetPrintableInvoiceQuery(reservation.Id);
+        var dto = await new GetPrintableInvoiceQueryHandler(db, guest)
+            .Handle(request, CancellationToken.None);
+        Assert.Single(dto.Items);
+        Assert.Equal("STAY100", dto.PromoCode);
+        Assert.Equal(100_000m, dto.PromoDiscountAmount);
+        Assert.Equal(50, dto.PointsUsed);
+        Assert.Equal(50_000m, dto.PointsDiscountAmount);
+        Assert.Equal(30_000m, dto.OtherDiscountAmount);
+        Assert.Equal(180_000m, dto.DiscountAmount);
+        Assert.Equal(820_000m, dto.TotalAmount);
+        Assert.Equal(420_000m, dto.RemainingAmount);
+        Assert.Equal(dto.TotalAmount, dto.SubTotal - dto.DiscountAmount);
+
+        var record = HotelSaas.Application.Loyalty.Services.GuestInvoiceRecordMapper.Map(
+            reservation, issued, null, "QR");
+        Assert.Equal(dto.DiscountAmount, record.DiscountTotal);
+        Assert.Equal(dto.PromoCode, record.PromoCode);
+        Assert.Equal(dto.PaidAmount, record.PaidAmount);
+        Assert.Equal(dto.TotalAmount, record.GrandTotal);
+        Assert.Equal("PartiallyPaid", record.Status);
+
+        var masked = await new GetPrintableInvoiceQueryHandler(db, new StubUserContext())
+            .Handle(request, CancellationToken.None);
+        Assert.Null(masked.PromoCode);
+        Assert.Equal(0m, masked.PointsDiscountAmount);
+        Assert.DoesNotContain(masked.Items, item => item.Description.Contains("STAY100"));
+    }
+
+    [Fact]
     public async Task WithoutIssuedInvoice_CalculatesPropertyServiceFeeAndDiscounts_MatchingCheckoutFormula()
     {
         var tenantId = Guid.NewGuid();
@@ -425,6 +484,9 @@ public sealed class GetPrintableInvoiceTests
 
         Assert.Equal(80_000m, dto.VatAmount);
         Assert.Equal(50_000m, dto.ServiceFeeAmount);
+        Assert.Equal("SUMMER40", dto.PromoCode);
+        Assert.Equal(40_000m, dto.PromoDiscountAmount);
+        Assert.Equal(60_000m, dto.PointsDiscountAmount);
         Assert.Equal(100_000m, dto.DiscountAmount); // 60k loyalty points + 40k promo
         Assert.Equal(1_100_000m, dto.SubTotal);
         Assert.Equal(1_130_000m, dto.TotalAmount);

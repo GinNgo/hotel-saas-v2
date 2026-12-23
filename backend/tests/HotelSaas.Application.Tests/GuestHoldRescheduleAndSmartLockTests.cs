@@ -34,7 +34,7 @@ using Xunit;
 
 namespace HotelSaas.Application.Tests;
 
-public sealed class GuestHoldRescheduleAndSmartLockTests
+public sealed partial class GuestHoldRescheduleAndSmartLockTests
 {
     #region In-Memory Stub Harness
 

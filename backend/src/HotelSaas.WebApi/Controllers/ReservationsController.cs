@@ -287,7 +287,7 @@ public sealed class ReservationsController : ControllerBase
         [FromBody] CancelReservationRequest? request,
         CancellationToken cancellationToken)
     {
-        var command = new CancelReservationCommand(id, propertyId, request?.Reason);
+        var command = new CancelReservationCommand(id, propertyId, request?.Reason, request?.InitiatedByProperty == true);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
     }

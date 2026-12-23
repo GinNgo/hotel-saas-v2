@@ -86,11 +86,12 @@ export class AuthService {
 
   /**
    * Đăng nhập một chạm bằng Google OAuth (Google Identity Services / Firebase Google Provider).
-   * Tự động xác thực tài khoản và cấp thẻ thành viên Silver theo cơ chế Soft-Gating.
+   * Cổng quản lý chỉ chấp nhận tài khoản đã được cấp quyền.
    */
-  googleLogin(idToken: string, rememberMe: boolean = true): Observable<LoginResponse> {
+  googleLogin(idToken: string, rememberMe = true, managementOnly = false): Observable<LoginResponse> {
+    const request = { idToken, rememberMe, ...(managementOnly ? { managementOnly: true } : {}) };
     return this.http
-      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/google-login`, { idToken, rememberMe })
+      .post<ApiEnvelope<LoginResponse> | LoginResponse>(`${this.apiUrl}/google-login`, request)
       .pipe(
         map(res => this.unwrapLoginPayload(res)),
         tap(data => this.applyAuthenticatedSession(data, rememberMe))
@@ -286,6 +287,7 @@ export class AuthService {
   }
 
   logout(): void {
+    const role = this.currentUser?.globalRole;
     const refreshToken = this.tokenStorage.getRefreshToken();
     if (refreshToken) {
       this.pipeDestroy(
@@ -301,7 +303,11 @@ export class AuthService {
     this.activePropertyName.set(null);
     this.activePropertyCode.set(null);
     this.activeRoleName.set(null);
-    this.router.navigate(['/login']);
+    if (role === 'TenantStaff' || role === 'SuperAdmin') {
+      void this.router.navigate(['/auth/login'], { queryParams: { portal: 'admin' } });
+    } else {
+      void this.router.navigate(['/login']);
+    }
   }
 
   /** Khởi tạo user và context từ token/storage khi app reload */

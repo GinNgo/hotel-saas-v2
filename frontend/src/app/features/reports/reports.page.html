@@ -1,0 +1,257 @@
+<div class="desk max-w-7xl mx-auto pb-10">
+  @let group = groupAnalytics();
+  @let branch = activeTab() === 'branch';
+  @let invoices = activeTab() === 'invoices';
+  @let scope = activeTab() === 'group' ? ('dashboard.desk.group' | t) :
+    (authService.activePropertyName() || ('reports.summary.allProperties' | t));
+  @let comparison = aiSummary()?.comparison;
+
+  <app-page-header [title]="(invoices ? 'reports.summary.invoices' : 'dashboard.desk.report') | t"
+    [subtitle]="scope + ' · ' + (fromDate | businessDate) + ' – ' + (toDate | businessDate)">
+    @if (!invoices) {
+      <div class="actions" role="group" [attr.aria-label]="'reports.export.groupAria' | t">
+        <button class="action" (click)="exportCsv()" [disabled]="isExporting()"
+          [attr.aria-label]="'reports.export.csv' | t">CSV</button>
+        <button class="action" (click)="exportPdf()" [disabled]="isExporting()"
+          [attr.aria-label]="'reports.export.pdf' | t">PDF</button>
+        <button class="action primary" (click)="exportExcel()" [disabled]="isExporting()">
+          <i class="pi pi-download" aria-hidden="true"></i> {{ 'reports.summary.excel' | t }}
+        </button>
+      </div>
+    }
+  </app-page-header>
+  <div class="filters">
+    <div class="actions scope" role="group" [attr.aria-label]="'reports.tab.scopeAria' | t">
+      @if (authService.isTenantWide) {
+        <button [attr.aria-pressed]="activeTab() === 'group'" (click)="switchTab('group')">
+          {{ 'dashboard.desk.group' | t }}
+        </button>
+      }
+      <button [attr.aria-pressed]="branch" (click)="switchTab('branch')">
+        {{ (authService.activePropertyId() ? 'reports.summary.branch' : 'reports.summary.aggregate') | t }}
+      </button>
+      <button [attr.aria-pressed]="invoices" (click)="switchTab('invoices')">
+        {{ 'reports.summary.ledger' | t }}
+      </button>
+    </div>
+    <div class="actions controls">
+      <div class="actions" role="group" [attr.aria-label]="'reports.period.quickGroupAria' | t">
+        @for (days of [7,14,30]; track days) {
+          <button class="action" [attr.aria-pressed]="selectedDays() === days"
+            (click)="selectQuickPeriod(days)">{{ days }} {{ 'reports.summary.days' | t }}</button>
+        }
+      </div>
+      <select #period class="action" [value]="calendarPeriod()" [attr.aria-label]="'reports.summary.calendar' | t"
+        (change)="choosePeriod(period.value)">
+        <option value="" disabled>{{ 'reports.summary.calendar' | t }}</option>
+        @for (key of periods; track key) {
+          <option [value]="key">{{ ('reports.period.' + key) | t }}</option>
+        }
+      </select>
+      <button class="action" [attr.aria-expanded]="customPeriod()" (click)="customPeriod.set(!customPeriod())">
+        <i class="pi pi-calendar" aria-hidden="true"></i>{{ 'reports.summary.custom' | t }}
+      </button>
+      @if (branch) {
+        <select id="report-room-type-select" #roomType class="action"
+          [attr.aria-label]="'nav.roomTypes' | t" (change)="onRoomTypeChange(roomType.value)">
+          <option value="">{{ 'reports.summary.allTypes' | t }}</option>
+          @for (item of roomTypes(); track item.id) {
+            <option [value]="item.id" [selected]="item.id === selectedRoomTypeId()">{{ item.name }}</option>
+          }
+        </select>
+      }
+    </div>
+    @if (customPeriod()) {
+      @defer (on immediate) {
+        <app-date-range-filter [label]="'reports.summary.custom' | t" [initialFromDate]="fromDate"
+          [initialToDate]="toDate" (filterChange)="onReportDateFilterChange($event)" />
+      }
+    }
+    @if (branch && selectedRoomTypeId()) {
+      <p class="hint" role="status">{{ 'reports.summary.exportNote' | t }}</p>
+    }
+    @if (isExporting()) { <p class="hint" role="status">{{ 'reports.summary.exporting' | t }}</p> }
+  </div>
+
+  @if (invoices) {
+    @defer (on immediate) {
+      <app-invoice-ledger [fromDate]="fromDate" [toDate]="toDate" [propertyId]="authService.activePropertyId()" />
+    } @placeholder { <p role="status">{{ 'common.loading' | t }}</p> }
+  } @else if (loadError(); as message) {
+    <div class="panel line" role="alert">{{ message }}
+      <button class="link" (click)="loadData()">{{ 'common.retry' | t }}</button>
+    </div>
+  } @else if (isLoading()) {
+    <div class="panel loading-report" role="status">{{ 'common.loading' | t }}</div>
+  } @else if (overview(); as data) {
+    <dl class="totals">
+      <div>
+        <dt>{{ 'reports.summary.revenue' | t }}</dt>
+        <dd class="amount">{{ data.totalRevenue | vndCurrency }}</dd>
+        @if (comparison) {
+          <span class="delta" [class]="getDeltaClass(comparison.percentageChange.revenue)">
+            {{ formatDeltaPercent(comparison.percentageChange.revenue) }}
+          </span>
+          @if (comparison.percentageChange.revenue !== null) {
+            <span class="hint"> {{ 'reports.summary.vs' | t }}</span>
+          }
+        } @else { <span class="hint">{{ 'reports.summary.byStay' | t }}</span> }
+      </div>
+      <div>
+        <dt>{{ 'reports.summary.collected' | t }}</dt>
+        <dd>{{ payments().amount | vndCurrency }}</dd>
+        <span class="hint">{{ payments().count }} {{ 'dashboard.desk.receipts' | t }}</span>
+      </div>
+      <div>
+        <dt>{{ 'reports.summary.previous' | t }}</dt>
+        <dd>{{ comparison ? (comparison.previousPeriod.revenue | vndCurrency) : '—' }}</dd>
+        <span class="hint">{{ previousRange() }}</span>
+      </div>
+      <div>
+        <dt>{{ 'dashboard.desk.occupancy' | t }}</dt>
+        <dd>{{ data.occupancyRate | number:'1.0-1' }}%</dd>
+        <span class="hint">{{ data.totalSoldNights | number }} / {{ data.totalAvailableNights | number }} {{ 'reports.summary.nights' | t }}</span>
+      </div>
+    </dl>
+
+    <div class="split">
+      @defer (on immediate) {
+        <app-chart-card [title]="(trend().monthly ? 'reports.summary.monthly' : 'reports.summary.daily') | t"
+          [subtitle]="'reports.summary.chartNote' | t" chartType="bar" [labels]="trend().labels"
+          [datasets]="trend().datasets" [heightPx]="245" valueUnit="₫"
+          [emptyTitle]="'common.noData' | t" (retry)="loadData()" />
+      } @placeholder { <div class="panel chart-space" role="status">{{ 'common.loading' | t }}</div> }
+      <section class="panel payments">
+        <div class="bar"><h2>{{ 'reports.summary.byPayment' | t }}</h2></div>
+        <dl>
+          @for (row of payments().rows; track row.method) {
+            <div class="method">
+              <div class="line">
+                <dt>{{ row.method }}</dt>
+                <dd>{{ row.amount | vndCurrency }}</dd>
+              </div>
+              <div class="weight">
+                <div class="track"><span [style.width.%]="row.share"></span></div>
+                <span class="hint">{{ row.share | number:'1.0-1' }}%</span>
+              </div>
+            </div>
+          }
+        </dl>
+        @if (!payments().count) { <p class="hint">{{ 'reports.summary.empty' | t }}</p> }
+        <p class="hint">{{ 'reports.summary.cashNote' | t }}</p>
+      </section>
+    </div>
+    <section class="panel">
+      <div class="bar">
+        <h2>{{ 'reports.summary.performance' | t }}</h2>
+        <span class="hint">{{ data.totalRooms }} {{ 'reports.summary.rooms' | t }} · {{ data.totalGuests | number }} {{ 'reports.summary.guests' | t }}</span>
+      </div>
+      @if (aiSummaryError(); as error) {
+        <div role="alert" class="line">{{ error }}
+          <button class="link" (click)="loadAiSummary()">{{ 'common.retry' | t }}</button>
+        </div>
+      } @else if (isLoadingAiSummary()) {
+        <p role="status">{{ 'reports.summary.wait' | t }}</p>
+      }
+      <div class="scroll comparison" role="region" [attr.aria-label]="'reports.summary.performance' | t">
+        <table>
+          <thead>
+            <tr><th scope="col">{{ 'reports.summary.metric' | t }}</th>
+              <th scope="col">{{ 'reports.summary.current' | t }}</th>
+              <th scope="col">{{ 'reports.summary.prior' | t }}</th>
+              <th scope="col">{{ 'reports.summary.delta' | t }}</th></tr>
+          </thead>
+          <tbody>
+            @for (row of comparisonRows(); track row.key) {
+              <tr>
+                <th scope="row">{{ ('reports.summary.' + row.key) | t }}</th>
+                <td>
+                  <span class="period-label" aria-hidden="true">{{ 'reports.summary.current' | t }}</span>
+                  {{ row.money ? (row.current | vndCurrency) : (row.current | number) + row.unit }}
+                </td>
+                <td>
+                  <span class="period-label" aria-hidden="true">{{ 'reports.summary.prior' | t }}</span>
+                  {{ row.previous == null ? '—' : row.money ? (row.previous | vndCurrency) : (row.previous | number) + row.unit }}
+                </td>
+                <td [class]="getDeltaClass(row.delta, row.key === 'cancellationRate')">
+                  {{ comparison ? formatDeltaPercent(row.delta) : '—' }}
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">{{ data.cancelledBookings }} {{ 'reports.summary.cancelled' | t }} · {{ 'reports.summary.relative' | t }}</p>
+      @if (aiSummary(); as ai) {
+        <details class="analysis">
+          <summary>{{ 'reports.summary.analysis' | t }}</summary>
+          <p>{{ ai.summary }}</p>
+          <ul>
+            @for (highlight of ai.highlights; track $index) { <li>{{ highlight }}</li> }
+          </ul>
+          @if (ai.recommendations.length) {
+            <h3>{{ 'reports.summary.recommendations' | t }}</h3>
+            <ul>
+              @for (rec of ai.recommendations; track $index) { <li>{{ rec }}</li> }
+            </ul>
+          }
+          <p class="hint">{{ ai.isFallback ? ('reports.summary.ruleBased' | t) : ai.modelUsed }}</p>
+        </details>
+      }
+    </section>
+
+    @if (group) {
+      <section class="panel">
+        <div class="bar">
+          <h2>{{ 'reports.summary.byProperty' | t }}</h2>
+          <span class="hint">{{ group.totalProperties }} {{ 'reports.summary.properties' | t }}</span>
+        </div>
+        <p id="property-scroll-hint" class="hint property-scroll-hint">
+          <i class="pi pi-arrows-h" aria-hidden="true"></i>
+          {{ 'reports.summary.moreColumns' | t }}
+        </p>
+        <div class="scroll" tabindex="0" role="region" [attr.aria-label]="'reports.summary.byProperty' | t"
+          aria-describedby="property-scroll-hint">
+          <table>
+            <thead>
+              <tr>
+                @for (key of columns; track key) {
+                  <th scope="col" [attr.aria-sort]="getPropertyAriaSort(key)">
+                    <button class="link" (click)="togglePropertySort(key)">
+                      {{ key === 'adr' ? 'ADR' : key === 'revPar' ? 'RevPAR' : ('reports.summary.' + key) | t }}
+                      <i class="pi" [class]="getSortIcon(propertySortField() === key, propertySortDirection())" aria-hidden="true"></i>
+                    </button>
+                  </th>
+                }
+                <th scope="col">{{ 'reports.summary.share' | t }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (p of sortedProperties(); track p.propertyId) {
+                <tr>
+                  <th scope="row">{{ p.propertyName }}
+                    <p class="hint">{{ p.propertyCode }}{{ p.city ? ' · ' + p.city : '' }}</p>
+                    <p class="hint">{{ p.performanceBadge }}</p>
+                  </th>
+                  <td>{{ p.totalRooms }}<p class="hint">{{ p.availableRooms }} {{ 'reports.summary.free' | t }}</p></td>
+                  <td><strong>{{ p.revenue | vndCurrency }}</strong><p class="hint">{{ p.bookingsCount }} {{ 'dashboard.desk.bookings' | t }}</p></td>
+                  <td>{{ p.occupancyRate | number }}%<p class="hint">{{ p.totalSoldNights }} {{ 'reports.summary.nights' | t }}</p></td>
+                  <td>{{ p.adr | vndCurrency }}</td>
+                  <td>{{ p.revPar | vndCurrency }}</td>
+                  <td>{{ p.revenueContributionPercent | number }}%</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+        @if (!group.properties.length) { <p class="hint">{{ 'common.noData' | t }}</p> }
+      </section>
+      @defer (on viewport) {
+        <app-revenue-charts [performanceLabels]="groupPerformanceLabels()"
+          [performanceRevenue]="groupPerformanceRevenue()" [performanceOccupancy]="groupPerformanceOccupancy()"
+          [paymentLabels]="groupPaymentLabels()" [paymentValues]="groupPaymentValues()"
+          [sourceLabels]="groupSourceLabels()" [sourceValues]="groupSourceValues()" />
+      } @placeholder { <div class="min-h-64"></div> }
+    }
+  }
+</div>

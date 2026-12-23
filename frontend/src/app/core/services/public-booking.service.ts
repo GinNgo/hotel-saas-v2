@@ -24,6 +24,7 @@ import {
   PropertyPolicyDto,
   GuestReviewDto,
   PropertyReviewsSummaryDto,
+  PropertyReviewFilters,
   SubmitGuestReviewRequest,
   PromotionDealDto,
   GuestCancellationPreviewDto,
@@ -489,7 +490,11 @@ export class PublicBookingService {
       )
       .pipe(
         map(unwrapApiEnvelope),
-        tap(detail => this.broadcastLiveBookingPing('reschedule', detail?.reservationId, detail?.propertyId, lookupToken))
+        tap(detail => {
+          if (!request.previewOnly) {
+            this.broadcastLiveBookingPing('reschedule', detail?.reservationId, detail?.propertyId, lookupToken);
+          }
+        })
       );
   }
 
@@ -845,20 +850,35 @@ export class PublicBookingService {
       );
   }
 
-  getPropertyReviewsSummary(slug: string): Observable<PropertyReviewsSummaryDto> {
+  getPropertyReviewsSummary(slug: string, filters: PropertyReviewFilters = {}): Observable<PropertyReviewsSummaryDto> {
+    let params = new HttpParams();
+    if (filters.roomTypeId) params = params.set('roomTypeId', filters.roomTypeId);
+    if (filters.rating != null) params = params.set('rating', filters.rating);
+    if (filters.withPhotos != null) params = params.set('withPhotos', filters.withPhotos);
+    if (filters.page != null) params = params.set('page', filters.page);
+    if (filters.pageSize != null) params = params.set('pageSize', filters.pageSize);
+
     return this.http
       .get<ApiEnvelope<PropertyReviewsSummaryDto> | PropertyReviewsSummaryDto>(
-        `${this.apiUrl}/properties/${encodeURIComponent(slug)}/reviews`
+        `${this.apiUrl}/properties/${encodeURIComponent(slug)}/reviews`, { params }
       )
       .pipe(map(unwrapApiEnvelope));
   }
 
-  submitReview(request: SubmitGuestReviewRequest): Observable<GuestReviewDto> {
-    return this.http
-      .post<ApiEnvelope<GuestReviewDto> | GuestReviewDto>(
-        `${this.apiUrl}/bookings/${encodeURIComponent(request.lookupToken)}/review`,
-        request
-      )
+  submitReview(request: SubmitGuestReviewRequest, photos: readonly File[] = []): Observable<GuestReviewDto> {
+    const endpoint = `${this.apiUrl}/bookings/${encodeURIComponent(request.lookupToken)}/review`;
+    if (!photos.length) {
+      return this.http.post<ApiEnvelope<GuestReviewDto> | GuestReviewDto>(endpoint, request)
+        .pipe(map(unwrapApiEnvelope));
+    }
+
+    const body = new FormData();
+    const fields = ['rating', 'cleanlinessRating', 'locationRating', 'serviceRating', 'valueRating', 'comment'] as const;
+    for (const field of fields) {
+      if (request[field] != null) body.append(field, String(request[field]));
+    }
+    for (const photo of photos) body.append('photos', photo);
+    return this.http.post<ApiEnvelope<GuestReviewDto> | GuestReviewDto>(`${endpoint}/with-photos`, body)
       .pipe(map(unwrapApiEnvelope));
   }
 

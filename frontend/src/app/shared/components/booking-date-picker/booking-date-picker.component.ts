@@ -13,6 +13,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { DatePicker } from 'primeng/datepicker';
 import { RentalType } from '../../../core/models/public-booking.model';
 import {
@@ -50,10 +51,10 @@ export interface BookingDateRange {
                 [for]="checkInInputId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Nhận phòng
+                {{ i18n.pick('Nhận phòng', 'Check-in') }}
               </label>
               <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
-              <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">Từ {{ checkInTimeHint() }}</span>
+              <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">{{ i18n.pick('Từ', 'From') }} {{ checkInTimeHint() }}</span>
             </div>
             <div class="relative">
               <p-datepicker
@@ -72,7 +73,7 @@ export interface BookingDateRange {
                 (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
-                ariaLabel="Ngày nhận phòng"
+                [ariaLabel]="i18n.pick('Ngày nhận phòng', 'Check-in date')"
                 styleClass="w-full"
                 [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
                 inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
@@ -103,10 +104,10 @@ export interface BookingDateRange {
                 [for]="checkOutInputId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Trả phòng
+                {{ i18n.pick('Trả phòng', 'Check-out') }}
               </label>
               <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
-              <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">Trước {{ checkOutTimeHint() }}</span>
+              <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">{{ i18n.pick('Trước', 'By') }} {{ checkOutTimeHint() }}</span>
             </div>
             <div class="relative">
               <p-datepicker
@@ -125,7 +126,7 @@ export interface BookingDateRange {
                 (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
-                ariaLabel="Ngày trả phòng"
+                [ariaLabel]="i18n.pick('Ngày trả phòng', 'Check-out date')"
                 styleClass="w-full"
                 [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
                 inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
@@ -161,7 +162,7 @@ export interface BookingDateRange {
                 [for]="hourlyDateInputId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Ngày sử dụng
+                {{ i18n.pick('Ngày sử dụng', 'Stay date') }}
               </label>
             </div>
             <div class="relative">
@@ -181,7 +182,7 @@ export interface BookingDateRange {
                 (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
-                ariaLabel="Ngày nhận phòng theo giờ"
+                [ariaLabel]="i18n.pick('Ngày nhận phòng theo giờ', 'Check-in date for hourly stay')"
                 styleClass="w-full"
                 [inputStyle]="{ paddingInlineStart: '2.25rem', paddingInlineEnd: '0.625rem' }"
                 inputStyleClass="w-full min-h-11 h-11 pl-9 pr-2.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] transition-colors cursor-pointer shadow-2xs tabular-nums"
@@ -212,7 +213,7 @@ export interface BookingDateRange {
                 [for]="checkInTimeSelectId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Giờ nhận
+                {{ i18n.pick('Giờ nhận', 'Arrival time') }}
               </label>
             </div>
             <div class="relative">
@@ -221,11 +222,11 @@ export interface BookingDateRange {
                 name="bookingCheckInTime"
                 [ngModel]="checkInTime()"
                 (ngModelChange)="onCheckInTimeChange($event)"
-                aria-label="Giờ nhận phòng"
+                [attr.aria-label]="i18n.pick('Giờ nhận phòng', 'Check-in time')"
                 class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
               >
                 @for (group of hourlyTimeSlotGroups; track group.label) {
-                  <optgroup [label]="group.label">
+                  <optgroup [label]="i18n.pick(group.label, group.labelEn)">
                     @for (slot of group.slots; track slot) {
                       <option [value]="slot" [disabled]="isPastHourSlot(slot)">{{ slot }}</option>
                     }
@@ -240,7 +241,7 @@ export interface BookingDateRange {
                 [class.hidden]="compact()"
                 [class.sm:block]="compact()"
                 class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
-              >Khung giờ nhận phòng</p>
+              >{{ i18n.pick('Khung giờ nhận phòng', 'Check-in time slot') }}</p>
             }
           </div>
 
@@ -257,7 +258,7 @@ export interface BookingDateRange {
                 [for]="durationHoursSelectId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Thời lượng
+                {{ i18n.pick('Thời lượng', 'Duration') }}
               </label>
             </div>
             <div class="relative">
@@ -266,13 +267,13 @@ export interface BookingDateRange {
                 name="bookingDurationHours"
                 [ngModel]="durationHours()"
                 (ngModelChange)="onDurationHoursChange($event)"
-                aria-label="Thời lượng lưu trú theo giờ"
+                [attr.aria-label]="i18n.pick('Thời lượng lưu trú theo giờ', 'Duration in hours')"
                 class="w-full min-h-11 h-11 pl-8 pr-7 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer appearance-none shadow-2xs transition-colors tabular-nums"
               >
                 @for (group of durationOptionGroups; track group.label) {
-                  <optgroup [label]="group.label">
+                  <optgroup [label]="i18n.pick(group.label, group.labelEn)">
                     @for (h of group.hours; track h) {
-                      <option [value]="h">{{ h }} giờ</option>
+                      <option [value]="h">{{ h }} {{ i18n.pick('giờ', h === 1 ? 'hour' : 'hours') }}</option>
                     }
                   </optgroup>
                 }
@@ -285,7 +286,7 @@ export interface BookingDateRange {
                 [class.hidden]="compact()"
                 [class.sm:block]="compact()"
                 class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
-              >Thời gian lưu trú</p>
+              >{{ i18n.pick('Thời gian lưu trú', 'Length of stay') }}</p>
             }
           </div>
         </div>
@@ -307,7 +308,7 @@ export interface BookingDateRange {
                 [for]="overnightDateInputId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Đêm nhận phòng
+                {{ i18n.pick('Đêm nhận phòng', 'Check-in date') }}
               </label>
               <span aria-hidden="true" class="text-xs text-[var(--text-muted)] font-medium select-none">·</span>
               <span class="text-xs text-[var(--brand-primary)] font-medium shrink-0 tabular-nums">{{ overnightWindowHint() }}</span>
@@ -329,7 +330,7 @@ export interface BookingDateRange {
                 (onYearChange)="onDatePickerNavigate()"
                 [firstDayOfWeek]="1"
                 placeholder="dd/mm/yyyy"
-                ariaLabel="Đêm nhận phòng qua đêm"
+                [ariaLabel]="i18n.pick('Đêm nhận phòng qua đêm', 'Check-in date for overnight stay')"
                 styleClass="w-full"
                 [inputStyle]="{ paddingInlineStart: '2.5rem', paddingInlineEnd: '0.875rem' }"
                 inputStyleClass="w-full min-h-11 h-11 pl-10 pr-3.5 rounded-xl border border-[var(--border-strong)] text-sm font-semibold text-[var(--text-primary)] bg-[var(--surface-card)] hover:border-[var(--brand-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)] focus-visible:border-[var(--brand-primary)] cursor-pointer shadow-2xs transition-colors tabular-nums"
@@ -360,10 +361,10 @@ export interface BookingDateRange {
                 [for]="overnightCheckOutId"
                 class="block text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)] leading-normal py-0.5 whitespace-nowrap"
               >
-                Trả phòng sáng hôm sau
+                {{ i18n.pick('Trả phòng sáng hôm sau', 'Check-out next morning') }}
               </label>
               <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)] shrink-0 tabular-nums">
-                1 Đêm
+                {{ i18n.pick('1 Đêm', '1 night') }}
               </span>
             </div>
             <output
@@ -375,7 +376,7 @@ export interface BookingDateRange {
                 <i class="pi pi-sun text-[var(--brand-gold-500)]" aria-hidden="true"></i>
                 <span class="truncate">{{ overnightCheckOutDateStr() }}</span>
               </span>
-              <span class="text-xs text-[var(--text-secondary)] shrink-0 tabular-nums">Trước {{ checkOutTimeHint() }}</span>
+              <span class="text-xs text-[var(--text-secondary)] shrink-0 tabular-nums">{{ i18n.pick('Trước', 'By') }} {{ checkOutTimeHint() }}</span>
             </output>
             @if (showCaptions()) {
               <p
@@ -383,7 +384,7 @@ export interface BookingDateRange {
                 [class.sm:block]="compact()"
                 class="text-xs text-[var(--text-secondary)] mt-1 truncate h-4"
               >
-                Khung giờ trả phòng tiêu chuẩn qua đêm
+                {{ i18n.pick('Khung giờ trả phòng tiêu chuẩn qua đêm', 'Standard overnight check-out time') }}
               </p>
             }
           </div>
@@ -398,6 +399,7 @@ export interface BookingDateRange {
   `]
 })
 export class BookingDatePickerComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private static nextInstanceId = 0;
   private readonly uid = ++BookingDatePickerComponent.nextInstanceId;
   private readonly destroyRef = inject(DestroyRef);
@@ -440,17 +442,17 @@ export class BookingDatePickerComponent implements OnInit {
     '19:00', '20:00', '21:00', '22:00', '23:00'
   ];
 
-  readonly hourlyTimeSlotGroups: ReadonlyArray<{ label: string; slots: readonly string[] }> = [
-    { label: 'Buổi sáng', slots: ['07:00', '08:00', '09:00', '10:00', '11:00'] },
-    { label: 'Buổi chiều', slots: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'] },
-    { label: 'Buổi tối', slots: ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'] },
+  readonly hourlyTimeSlotGroups: ReadonlyArray<{ label: string; labelEn: string; slots: readonly string[] }> = [
+    { label: 'Buổi sáng', labelEn: 'Morning', slots: ['07:00', '08:00', '09:00', '10:00', '11:00'] },
+    { label: 'Buổi chiều', labelEn: 'Afternoon', slots: ['12:00', '13:00', '14:00', '15:00', '16:00', '17:00'] },
+    { label: 'Buổi tối', labelEn: 'Evening', slots: ['18:00', '19:00', '20:00', '21:00', '22:00', '23:00'] },
   ];
 
   readonly durationOptions: readonly number[] = [1, 2, 3, 4, 5, 6, 8, 12];
 
-  readonly durationOptionGroups: ReadonlyArray<{ label: string; hours: readonly number[] }> = [
-    { label: 'Gói phổ biến (1–4 giờ)', hours: [1, 2, 3, 4] },
-    { label: 'Lưu trú dài hơn (5–12 giờ)', hours: [5, 6, 8, 12] },
+  readonly durationOptionGroups: ReadonlyArray<{ label: string; labelEn: string; hours: readonly number[] }> = [
+    { label: 'Gói phổ biến (1–4 giờ)', labelEn: 'Popular stays (1–4 hours)', hours: [1, 2, 3, 4] },
+    { label: 'Lưu trú dài hơn (5–12 giờ)', labelEn: 'Longer stays (5–12 hours)', hours: [5, 6, 8, 12] },
   ];
 
   readonly normalizedRentalType = computed<'Daily' | 'Hourly' | 'Overnight'>(() => {
@@ -582,7 +584,7 @@ export class BookingDatePickerComponent implements OnInit {
 
     for (const panel of panels) {
       panel.setAttribute('role', 'dialog');
-      panel.setAttribute('aria-label', 'Chọn ngày lưu trú');
+      panel.setAttribute('aria-label', this.i18n.pick('Chọn ngày lưu trú', 'Select stay dates'));
       panel
         .querySelectorAll<HTMLElement>('.p-disabled, [data-p-disabled="true"]')
         .forEach((disabledEl) => disabledEl.setAttribute('aria-disabled', 'true'));
@@ -739,7 +741,7 @@ export class BookingDatePickerComponent implements OnInit {
     const d = date.getDate();
     const m = date.getMonth() + 1;
     const y = date.getFullYear();
-    const dayName = dayNames[date.getDay()];
+    const dayName = this.i18n.isEnglish() ? date.toLocaleDateString('en-GB', { weekday: 'long' }) : dayNames[date.getDay()];
     return `${dayName}, ${d}/${m}/${y}`;
   }
 

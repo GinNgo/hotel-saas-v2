@@ -39,7 +39,7 @@ import {
             type="button"
             (click)="runAllVerifications()"
             [disabled]="runningSuite()"
-            class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
+            class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs transition-all cursor-pointer disabled:opacity-50"
           >
             <i class="pi" [ngClass]="runningSuite() ? 'pi-spin pi-spinner' : 'pi-play'" aria-hidden="true"></i>
             <span>{{ (runningSuite() ? 'opsReadiness.runningSuite' : 'opsReadiness.runSandboxCheck') | t }}</span>
@@ -164,7 +164,7 @@ import {
               class="pi text-lg"
               [ngClass]="
                 liveHealth()?.database === 'connected'
-                  ? 'pi-database text-emerald-600 dark:text-emerald-400'
+                  ? 'pi-database text-emerald-700 dark:text-emerald-400'
                   : 'pi-exclamation-triangle text-rose-600 dark:text-rose-400'
               "
               aria-hidden="true"
@@ -275,7 +275,7 @@ import {
           role="status"
           class="rounded-2xl border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-4 py-3.5 flex items-start gap-3 text-amber-900 dark:text-amber-200"
         >
-          <i class="pi pi-info-circle text-amber-600 dark:text-amber-400 text-base mt-0.5 shrink-0" aria-hidden="true"></i>
+          <i class="pi pi-info-circle text-amber-700 dark:text-amber-400 text-base mt-0.5 shrink-0" aria-hidden="true"></i>
           <div class="text-xs leading-relaxed">
             <p class="font-bold">
               Chế độ Mô phỏng Kiểm thử Nội bộ (Sandbox Simulation — Không phải Telemetry Production)
@@ -296,7 +296,7 @@ import {
             </div>
             <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">EF Global Filter + Interceptor + Hub</div>
           </div>
-          <span class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+          <span class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
             <i class="pi pi-shield text-lg" aria-hidden="true"></i>
           </span>
         </div>
@@ -307,7 +307,7 @@ import {
             <div class="mt-1 text-2xl font-extrabold text-indigo-700 dark:text-indigo-400 tabular-nums">
               p95: {{ loadTestSummary().signalr.p95LatencyMs }}ms
             </div>
-            <div class="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
               100% chặn nghe lén chéo chi nhánh
             </div>
           </div>
@@ -322,7 +322,7 @@ import {
             <div class="mt-1 text-2xl font-extrabold text-sky-700 dark:text-sky-400 tabular-nums">
               p95: {{ loadTestSummary().vnpay.p95LatencyMs }}ms
             </div>
-            <div class="mt-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+            <div class="mt-1 text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
               Idempotency 02 & Checksum 97 đạt 100%
             </div>
           </div>
@@ -337,7 +337,7 @@ import {
             <div class="mt-1 text-2xl font-extrabold text-slate-800 dark:text-slate-100 tabular-nums">4/4 Active</div>
             <div class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">GHCR + Terraform + Prometheus + Loki</div>
           </div>
-          <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+          <span class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center">
             <i class="pi pi-server text-lg" aria-hidden="true"></i>
           </span>
         </div>
@@ -352,7 +352,7 @@ import {
           class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           [ngClass]="
             activeTab() === 'ISOLATION'
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-emerald-700 text-white shadow-xs'
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
           "
         >
@@ -366,7 +366,7 @@ import {
           class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           [ngClass]="
             activeTab() === 'LOAD_TEST'
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-emerald-700 text-white shadow-xs'
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
           "
         >
@@ -380,7 +380,7 @@ import {
           class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           [ngClass]="
             activeTab() === 'CICD_IAC'
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-emerald-700 text-white shadow-xs'
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
           "
         >
@@ -395,7 +395,7 @@ import {
           class="min-h-11 px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer"
           [ngClass]="
             activeTab() === 'OBSERVABILITY'
-              ? 'bg-emerald-600 text-white shadow-xs'
+              ? 'bg-emerald-700 text-white shadow-xs'
               : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
           "
         >
@@ -446,7 +446,7 @@ import {
             }
           </div>
 
-          <div class="hidden md:block overflow-x-auto">
+          <div class="hidden md:block overflow-x-auto" role="region" aria-label="Bằng chứng kiểm thử tự động" tabindex="0">
             <table class="w-full text-left border-collapse tabular-nums">
               <thead>
                 <tr class="bg-slate-50/80 dark:bg-slate-800/80 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase border-b border-slate-200/80 dark:border-slate-700">
@@ -555,7 +555,7 @@ import {
               <ul class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                 @for (pt of loadTestSummary().signalr.highlights; track pt) {
                   <li class="flex items-start gap-2">
-                    <i class="pi pi-check-circle text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true"></i>
+                    <i class="pi pi-check-circle text-emerald-700 dark:text-emerald-400 mt-0.5" aria-hidden="true"></i>
                     <span>{{ pt }}</span>
                   </li>
                 }
@@ -598,7 +598,7 @@ import {
               <ul class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
                 @for (pt of loadTestSummary().vnpay.highlights; track pt) {
                   <li class="flex items-start gap-2">
-                    <i class="pi pi-check-circle text-emerald-600 dark:text-emerald-400 mt-0.5" aria-hidden="true"></i>
+                    <i class="pi pi-check-circle text-emerald-700 dark:text-emerald-400 mt-0.5" aria-hidden="true"></i>
                     <span>{{ pt }}</span>
                   </li>
                 }
@@ -775,7 +775,7 @@ import {
                   [ngModel]="formPayloadLoggingEnabled()"
                   (ngModelChange)="formPayloadLoggingEnabled.set($event)"
                   data-testid="obs-payload-toggle"
-                  class="w-5 h-5 rounded text-amber-600 cursor-pointer shrink-0"
+                  class="w-5 h-5 rounded text-amber-700 cursor-pointer shrink-0"
                 />
               </label>
             </div>

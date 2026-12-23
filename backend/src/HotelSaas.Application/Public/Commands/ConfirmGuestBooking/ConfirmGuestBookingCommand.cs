@@ -189,6 +189,7 @@ public sealed class ConfirmGuestBookingCommandHandler : IRequestHandler<ConfirmG
         }
 
         await _context.LockRoomRowAsync(initialRes.RoomId, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
+        await _context.LockReservationRowAsync(initialRes.Id, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
 
         // 5. Fresh-state Query under Room Lock (Finding 2)
         var reservation = await _context.Reservations
@@ -487,6 +488,9 @@ public sealed class ConfirmGuestBookingCommandHandler : IRequestHandler<ConfirmG
             SmartLockStatus = reservation.SmartLockStatus,
             CreatedAtUtc = reservation.CreatedAtUtc,
             IsPhoneVerified = snapshot.IsPhoneVerified,
+            PromoCode = snapshot.PromoCode,
+            PromoDiscountAmount = snapshot.PromoDiscountAmount,
+            PromoEndsAtUtc = snapshot.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

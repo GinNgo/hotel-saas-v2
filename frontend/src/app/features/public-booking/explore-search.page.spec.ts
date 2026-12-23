@@ -182,6 +182,57 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
     TestBed.resetTestingModule();
   });
 
+  it('distinguishes a failed refresh from zero matches and retries the same filtered search', () => {
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const failed = new Subject<PublicPropertyDto[]>();
+    mockBookingService.getProperties.mockReturnValueOnce(failed);
+    queryParamsSubject.next({ minPrice: '500000', guests: '3', sortBy: 'price_asc' });
+    fixture.detectChanges();
+    const requested = mockBookingService.getProperties.mock.calls.at(-1)?.[0];
+    failed.error(new Error('offline'));
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="explore-load-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="explore-empty"]')).toBeNull();
+    expect(el.textContent).not.toContain('Tìm thấy 2 chỗ nghỉ');
+    expect(el.textContent).not.toContain('0 cơ sở lưu trú phù hợp');
+    expect(fixture.componentInstance.properties()).toEqual([]);
+    expect(fixture.componentInstance.minPrice()).toBe(500000);
+    el.querySelector<HTMLButtonElement>('[data-testid="retry-search"]')!.click();
+    fixture.detectChanges();
+    expect(mockBookingService.getProperties.mock.calls.at(-1)?.[0]).toEqual(requested);
+    expect(el.querySelector('[data-testid="explore-load-error"]')).toBeNull();
+    expect(el.querySelectorAll('main article')).toHaveLength(2);
+  });
+
+  it('opens search from an unfiltered empty result instead of resetting an empty filter set', () => {
+    mockBookingService.getProperties.mockReturnValue(of([]));
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const edit = el.querySelector<HTMLButtonElement>('[data-testid="explore-empty"] button');
+    expect(edit?.textContent).toContain('Đổi tìm kiếm');
+    edit!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.mobileSearchExpanded()).toBe(true);
+  });
+
+  it('describes the requested stay beside a unit price without inventing a total', () => {
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.searchFilter.update(f => ({ ...f, rentalType: 'Daily', checkInDate: '2028-02-28', checkOutDate: '2028-03-01', guests: 3 }));
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect(el.querySelector('[data-testid="stay-context"]')?.textContent).toContain('2 đêm · 3 khách');
+    page.searchFilter.update(f => ({ ...f, rentalType: 'Hourly', durationHours: 4 }));
+    expect(page.stayContext()).toBe('4 giờ · 3 khách');
+    page.searchFilter.update(f => ({ ...f, rentalType: 'Overnight' }));
+    expect(page.stayContext()).toBe('Qua đêm · 3 khách');
+    expect(page.getPriceUnitShort('Overnight')).toBe('lượt qua đêm');
+  });
+
   it('adds Smart Search toggle beside the header strip and applies the emitted filters to the URL', () => {
     queryParamsSubject.next({ page: '3', tenantSlug: 'riverside', promoCode: 'SUMMER20' });
     const fixture = TestBed.createComponent(ExploreSearchPageComponent);
@@ -273,7 +324,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
     expect(comp.selectedPriceRangeKey()).toBe('custom');
     expect(mockLocationService.reverseGeocode).toHaveBeenCalledWith(10.7725, 106.698);
     expect(comp.activeGeoLabel()).toBe('Gần Chợ Bến Thành, TP. Hồ Chí Minh (250m)');
-    expect(comp.pageTitle()).toContain('Chỗ nghỉ gần Gần Chợ Bến Thành');
+    expect(comp.pageTitle()).toContain('Chỗ nghỉ gần Chợ Bến Thành');
 
     const el: HTMLElement = fixture.nativeElement;
     expect(el.querySelector('[data-testid="active-gps-banner"]')).not.toBeNull();
@@ -1480,7 +1531,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       expect(secondLocateBtn.textContent?.trim()).toBe('Định vị');
     });
 
-    it('renders sr-only h2 inside main, unified property-type badge, single-line metadata row without illustration badge, clean Vietnamese property labels, and min-h-11 on inline GPS trigger and breadcrumb (F2, F4, F9, F11, F13)', () => {
+    it('renders sr-only h2 inside main, unified property-type badge, wrapping metadata row without illustration badge, clean Vietnamese property labels, and min-h-11 on inline GPS trigger and breadcrumb (F2, F4, F9, F11, F13)', () => {
       mockBookingService.getProperties.mockReturnValue(
         of([
           {
@@ -1522,7 +1573,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       expect(el.querySelector('[data-testid="property-star-rating-badge"]')).toBeNull();
 
       const metaRow = el.querySelector('[data-testid="property-meta-row"]');
-      expect(metaRow?.className).toContain('truncate');
+      expect(metaRow?.className).toContain('flex-wrap');
       expect(metaRow?.textContent?.replace(/\s+/g, ' ').trim()).toBe(
         'Cách Sông Sài Gòn 100m · Lái Thiêu · TP. Hồ Chí Minh'
       );
@@ -1592,7 +1643,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       expect(summaryBtn?.textContent).not.toContain('Toàn quốc');
       expect(summaryBtn?.textContent).toContain('20/12 - 22/12');
       expect(summaryBtn?.textContent).toContain('3 khách');
-      expect(summaryBtn?.textContent).toContain('Tìm / Đổi lịch');
+      expect(summaryBtn?.textContent).toContain('Sửa tìm kiếm');
       expect(summaryBtn?.textContent?.replace(/\s+/g, ' ')).not.toMatch(/^[\s·]*·/);
       expect(summaryBtn?.getAttribute('aria-expanded')).toBe('false');
       expect(comp.mobileSearchExpanded()).toBe(false);
@@ -2417,7 +2468,7 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       const summaryBtn = el.querySelector<HTMLButtonElement>('[data-testid="mobile-search-summary-btn"]');
       expect(summaryBtn?.className).toContain('w-full');
       expect(summaryBtn?.textContent).toContain('Tất cả điểm đến');
-      expect(summaryBtn?.textContent).toContain('Tìm / Đổi lịch');
+      expect(summaryBtn?.textContent).toContain('Sửa tìm kiếm');
       const metaLine = summaryBtn?.querySelector('[data-testid="mobile-search-summary-meta"]');
       expect(metaLine?.textContent?.trim()).toBe('Theo giờ · 06/12 · 14:00 · 3 giờ · 2 khách');
       expect(summaryBtn?.textContent).not.toContain('· ·');

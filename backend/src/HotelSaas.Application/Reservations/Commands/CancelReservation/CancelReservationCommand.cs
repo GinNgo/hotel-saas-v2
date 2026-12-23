@@ -10,8 +10,10 @@ namespace HotelSaas.Application.Reservations.Commands.CancelReservation;
 /// <param name="ReservationId">The unique identifier of the reservation.</param>
 /// <param name="PropertyId">The branch/property identifier.</param>
 /// <param name="Reason">Optional cancellation reason provided by the staff or guest.</param>
+/// <param name="InitiatedByProperty">True when the property initiated cancellation rather than processing a guest request.</param>
 public sealed record CancelReservationCommand(
     Guid ReservationId,
     Guid PropertyId,
-    string? Reason = null
+    string? Reason = null,
+    bool InitiatedByProperty = false
 ) : IRequest<ReservationDetailDto>;

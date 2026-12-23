@@ -4,6 +4,9 @@ import { CommonModule } from '@angular/common';
 import { FormBuilder, ReactiveFormsModule, Validators, AbstractControl, ValidationErrors } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Password } from 'primeng/password';
+import { GoogleAuthButtonComponent } from '../google-auth-button.component';
+import { SocialAuthService } from '../../../core/services/social-auth.service';
+import { UserDto } from '../../../core/models/auth.model';
 import { AuthService } from '../../../core/services/auth.service';
 import { LocationService } from '../../../core/services/location.service';
 import { LoadingOverlayService } from '../../../core/services/loading-overlay.service';
@@ -93,6 +96,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
     RouterLink,
     Password,
     SearchableSelectComponent,
+    GoogleAuthButtonComponent,
     GoogleMapPickerComponent
   ],
   styles: [`
@@ -108,32 +112,54 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
       <!-- Header -->
       <div class="text-center mb-6">
         <h1 class="font-sans text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight text-balance">
-          {{ isAuthenticated() ? 'Nâng cấp tài khoản mở khách sạn' : 'Đăng ký đối tác mở khách sạn' }}
+          Đăng ký cơ sở
         </h1>
-        <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 max-w-xl mx-auto leading-relaxed text-pretty">
+        <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1.5 max-w-xl mx-auto leading-relaxed text-pretty" [hidden]="!!successMessage()">
           {{ isAuthenticated()
-              ? 'Tài khoản của bạn sẽ được cấp quyền Quản lý Khách sạn. Hoàn tất thông tin cơ sở và vị trí để bắt đầu vận\u00a0hành.'
-              : 'Thiết lập hồ sơ cơ sở lưu trú, hạng sao, khung giá khởi điểm và định vị bản đồ trực quan chỉ trong vài\u00a0phút.' }}
+              ? 'Hoàn tất thông tin cơ sở để bắt đầu quản lý trên LuxeStay Cloud.'
+              : 'Dùng Google để điền tên và email, hoặc tạo tài khoản bằng mật khẩu.' }}
         </p>
       </div>
 
-      @if (isAuthenticated()) {
+      @if (!isAuthenticated() && !successMessage()) {
+        <div class="mx-auto w-full max-w-[25rem] mb-5">
+          <app-google-auth-button
+            [busy]="googleBusy() || isLoading()"
+            (credential)="handleGoogleCredential($event)"
+            (fallback)="registerWithGoogle()"
+          />
+          @if (googleBusy()) {
+            <p class="mt-2 text-center text-xs text-[var(--text-secondary)]" role="status">Đang xác thực với Google…</p>
+          }
+        </div>
+      }
+      @if (isAuthenticated() && !successMessage()) {
         <div
           role="status"
           class="mb-6 px-4 py-3.5 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] text-xs sm:text-sm flex flex-wrap items-center justify-between gap-3"
         >
           <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-8 h-8 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center font-bold shrink-0" aria-hidden="true">
-              <i class="pi pi-user-check text-sm" aria-hidden="true"></i>
+              <i class="pi pi-check-circle text-sm" aria-hidden="true"></i>
             </div>
             <div class="min-w-0">
               <span class="font-bold text-[var(--text-primary)]">Tài khoản hiện tại: </span>
               <span class="text-[var(--status-success-fg)] font-semibold break-all">{{ currentEmail() }}</span>
             </div>
           </div>
-          <span class="px-2.5 py-1 bg-[var(--surface-card)] text-[var(--status-success-fg)] text-xs font-bold rounded-md shrink-0">
-            Đã đăng nhập
-          </span>
+          <button type="button" [disabled]="googleBusy() || isLoading()" (click)="switchAccount.set(!switchAccount())"
+            class="min-h-11 px-2 text-xs font-semibold underline underline-offset-4 disabled:opacity-50">
+            {{ switchAccount() ? 'Hủy đổi tài khoản' : 'Đổi tài khoản Google' }}
+          </button>
+          @if (switchAccount()) {
+            <div class="mx-auto w-full max-w-[25rem]">
+              <app-google-auth-button
+                [busy]="googleBusy() || isLoading()"
+                (credential)="handleGoogleCredential($event)"
+                (fallback)="registerWithGoogle()"
+              />
+            </div>
+          }
         </div>
       }
 
@@ -160,6 +186,9 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
             Chúc mừng bạn đã hoàn tất đăng ký đối tác!
           </h2>
           <p class="mt-1.5 text-[var(--status-success-fg)] max-w-lg text-pretty">{{ successMessage() }}</p>
+          @if (isAuthenticated()) {
+            <p class="mt-2 text-pretty">Đăng nhập lại bằng cùng tài khoản để sử dụng quyền quản lý mới.</p>
+          }
           <div class="mt-6 flex flex-wrap items-center justify-center gap-3">
             <a
               [routerLink]="registeredPropertySlug() ? ['/booking/properties', registeredPropertySlug()] : ['/booking/explore']"
@@ -174,7 +203,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
               class="min-h-11 px-5 py-2.5 bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] font-bold rounded-xl text-sm transition-colors inline-flex items-center gap-2"
             >
               <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
-              <span>Đăng nhập trang Quản trị PMS</span>
+              <span>Đăng nhập cổng quản lý</span>
             </a>
           </div>
           @if (registeredTenantSlug()) {
@@ -188,7 +217,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
           }
         </div>
       } @else {
-        <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="isLoading()" novalidate class="space-y-6">
+        <form [formGroup]="registerForm" (ngSubmit)="onSubmit()" [attr.aria-busy]="isLoading() || googleBusy()" novalidate class="space-y-6">
           <!-- Phần 1: Thông tin Chủ sở hữu -->
           <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
             <div class="flex items-start justify-between gap-3 flex-wrap">
@@ -658,7 +687,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 
           <!-- Phần 5: Định vị Tọa độ Bản đồ -->
           <section class="pt-6 border-t border-[var(--border-subtle)] first:border-t-0 first:pt-0 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
               <div class="flex items-center gap-2.5">
                 <div
                   class="w-8 h-8 rounded-lg bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] flex items-center justify-center font-bold text-xs shrink-0"
@@ -673,14 +702,14 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                   </p>
                 </div>
               </div>
-              <div class="flex flex-wrap items-center gap-2">
+              <div class="flex min-w-0 flex-wrap items-center gap-2 lg:shrink-0">
                 @if (selectedLatitude() !== null && selectedLongitude() !== null) {
-                  <span class="text-xs text-[var(--status-success-fg)] font-semibold bg-[var(--status-success-bg)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5 tabular-nums">
+                  <span class="text-xs text-[var(--status-success-fg)] font-semibold bg-[var(--status-success-bg)] px-2.5 py-1 rounded-full max-w-full inline-flex items-center gap-1.5 tabular-nums">
                     <i class="pi pi-compass text-xs" aria-hidden="true"></i>
                     <span>{{ selectedLatitude() | number:'1.4-4' }}, {{ selectedLongitude() | number:'1.4-4' }}</span>
                   </span>
                 }
-                <span class="text-xs text-[var(--text-secondary)] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-full shrink-0 inline-flex items-center gap-1.5">
+                <span class="text-xs text-[var(--text-secondary)] font-semibold bg-[var(--surface-subtle)] border border-[var(--border-subtle)] px-2.5 py-1 rounded-full max-w-full inline-flex items-center gap-1.5">
                   <i class="pi pi-sparkles text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                   <span>Tự động điền biểu mẫu</span>
                 </span>
@@ -710,7 +739,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
             }
             <button
               type="submit"
-              [disabled]="isLoading()"
+              [disabled]="isLoading() || googleBusy() || switchAccount()"
               class="w-full min-h-11 py-3.5 px-6 rounded-xl font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed shadow-xs transition-colors flex items-center justify-center gap-2 text-sm sm:text-base cursor-pointer"
             >
               @if (isLoading()) {
@@ -718,7 +747,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
                 <span>Đang khởi tạo khách sạn của bạn...</span>
               } @else {
                 <i class="pi pi-building text-base" aria-hidden="true"></i>
-                <span>{{ isAuthenticated() ? 'Xác nhận nâng cấp & mở khách sạn' : 'Đăng ký & thiết lập khách sạn ngay' }}</span>
+                <span>Đăng ký cơ sở</span>
               }
             </button>
           </div>
@@ -741,6 +770,7 @@ function passwordMatchValidator(control: AbstractControl): ValidationErrors | nu
 export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   private readonly fb = inject(FormBuilder);
   private readonly authService = inject(AuthService);
+  private readonly socialAuth = inject(SocialAuthService);
   private readonly locationService = inject(LocationService);
   private readonly loadingOverlay = inject(LoadingOverlayService, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -777,9 +807,10 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   readonly wards = signal<Ward[]>([]);
   readonly wardsLoading = signal(false);
 
+  readonly googleBusy = signal(false);
+  readonly switchAccount = signal(false);
   readonly isAuthenticated = signal(false);
   readonly currentEmail = signal('');
-  readonly currentFullName = signal('');
 
   /** Matches backend C# HotelSaas.Domain.Enums.PropertyType (1-based). */
   readonly propertyTypeOptions: readonly PartnerPropertyTypeOption[] = [
@@ -879,33 +910,63 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
           this.showMorePropertyTypes.set(true);
         }
       });
-    this.checkAuthenticatedStatus();
+    const user = this.authService.currentUser;
+    if (this.authService.isLoggedIn && user) this.useAccount(user);
     this.loadProvinces();
   }
 
-  private checkAuthenticatedStatus(): void {
-    if (this.authService.isLoggedIn) {
-      this.isAuthenticated.set(true);
-      const user = this.authService.currentUser;
-      if (user) {
-        this.currentEmail.set(user.email);
-        this.currentFullName.set(user.fullName || '');
-        this.registerForm.patchValue({
-          fullName: user.fullName || '',
-          email: user.email
-        });
-      }
+  private useAccount(user: UserDto): void {
+    this.switchAccount.set(false);
+    this.isAuthenticated.set(true);
+    this.currentEmail.set(user.email);
+    const controls = this.registerForm.controls;
+    this.registerForm.patchValue({
+      fullName: user.fullName || '',
+      email: user.email,
+      password: '',
+      confirmPassword: ''
+    });
+    this.registerForm.removeValidators(passwordMatchValidator);
+    controls.password.disable();
+    controls.confirmPassword.disable();
+    this.registerForm.updateValueAndValidity();
+  }
 
-      // Remove password requirement for authenticated users
-      const pwd = this.registerForm.get('password');
-      const confirmPwd = this.registerForm.get('confirmPassword');
-      pwd?.clearValidators();
-      confirmPwd?.clearValidators();
-      pwd?.updateValueAndValidity();
-      confirmPwd?.updateValueAndValidity();
-      this.registerForm.clearValidators();
-      this.registerForm.updateValueAndValidity();
+  async registerWithGoogle(): Promise<void> {
+    if (this.isLoading() || this.googleBusy()) return;
+    this.googleBusy.set(true);
+    this.errorMessage.set('');
+    try {
+      const { idToken } = await this.socialAuth.signInWithGoogle();
+      if (this.destroyRef.destroyed) return;
+      this.googleBusy.set(false);
+      this.handleGoogleCredential(idToken);
+    } catch {
+      if (this.destroyRef.destroyed) return;
+      this.googleBusy.set(false);
+      this.errorMessage.set('Không thể xác thực với Google. Vui lòng thử lại.');
     }
+  }
+
+  handleGoogleCredential(idToken?: string): void {
+    if (this.isLoading() || this.googleBusy()) return;
+    if (!idToken) {
+      this.errorMessage.set('Không nhận được mã xác thực Google. Vui lòng thử lại.');
+      return;
+    }
+    this.googleBusy.set(true);
+    this.errorMessage.set('');
+    this.authService.googleLogin(idToken, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ user }) => {
+        this.googleBusy.set(false);
+        this.useAccount(user);
+        this.elementRef.nativeElement.querySelector<HTMLInputElement>('#phoneNumber')?.focus();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.googleBusy.set(false);
+        this.errorMessage.set(err.error?.detail || err.error?.message || 'Không thể xác thực với Google. Vui lòng thử lại.');
+      }
+    });
   }
 
   loadProvinces(): void {
@@ -1071,6 +1132,7 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
   }
 
   onSubmit(): void {
+    if (this.googleBusy() || this.switchAccount() || this.isLoading() || this.successMessage()) return;
     this.submitAttempted.set(true);
     if (this.registerForm.invalid) {
       this.registerForm.markAllAsTouched();
@@ -1118,13 +1180,18 @@ export class PartnerRegisterPage implements OnInit, HasUnsavedChanges {
         this.successMessage.set(
           res.data?.message || 'Khách sạn của bạn đã được khởi tạo thành công trên hệ thống!'
         );
+        this.elementRef.nativeElement.scrollIntoView?.({ block: 'start' });
       },
       error: (err: HttpErrorResponse) => {
         this.isLoading.set(false);
-        if (err.status === 409) {
+        this.elementRef.nativeElement.scrollIntoView?.({ block: 'start' });
+        if (err.status === 401 && this.isAuthenticated()) {
+          this.switchAccount.set(true);
+          this.errorMessage.set('Phiên đăng nhập đã hết hạn. Hãy xác thực lại với Google rồi gửi lại thông tin cơ sở.');
+        } else if (err.status === 409) {
           this.errorMessage.set('Email này đã được sử dụng. Vui lòng đăng nhập hoặc sử dụng email khác.');
-        } else if (err.error?.message) {
-          this.errorMessage.set(err.error.message);
+        } else if (err.error?.detail || err.error?.message) {
+          this.errorMessage.set(err.error.detail || err.error.message);
         } else {
           this.errorMessage.set('Có lỗi xảy ra khi xử lý yêu cầu. Vui lòng thử lại sau.');
         }

@@ -20,7 +20,8 @@ import {
   ValidationErrors,
   Validators
 } from '@angular/forms';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink, convertToParamMap } from '@angular/router';
+import { isManagementPortal } from '../../../core/auth-portal';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Password } from 'primeng/password';
 import { AuthService } from '../../../core/services/auth.service';
@@ -110,7 +111,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
           @if (activeTab() === 'email') {
             Nhập địa chỉ email đã đăng ký. Hệ thống sẽ gửi liên kết đặt lại mật khẩu có hiệu lực trong&nbsp;30&nbsp;phút.
           } @else {
-            Xác thực số điện thoại bằng mã SMS OTP để đặt lại mật khẩu mới ngay lập&nbsp;tức.
+            Nhận mã qua SMS để đặt mật khẩu mới.
           }
         </p>
       </div>
@@ -166,7 +167,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
             [ngClass]="activeTab() === 'phone' ? 'text-[var(--brand-primary)]' : 'text-[var(--text-muted)]'"
             aria-hidden="true"
           ></i>
-          <span>Qua Số điện thoại (SMS OTP)</span>
+          <span>Qua SMS</span>
         </button>
       </div>
 
@@ -446,7 +447,7 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                   </div>
                 </div>
                 <p id="forgot-phone-hint" class="app-field-hint">
-                  Chúng tôi sẽ gửi mã SMS OTP 6 chữ số để xác minh quyền sở hữu số điện thoại trước khi đặt mật khẩu mới.
+                  Mã xác thực gồm 6 chữ số sẽ được gửi đến số điện thoại đã đăng ký.
                 </p>
                 @if (phoneFieldError()) {
                   <p id="forgot-phone-error" role="alert" class="app-field-error">{{ phoneFieldError() }}</p>
@@ -460,20 +461,20 @@ function passwordMatchValidator(group: AbstractControl): ValidationErrors | null
                 class="w-full min-h-11 flex items-center justify-center gap-2 py-3 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] shadow-xs transition-all duration-200 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
               >
                 <i class="pi pi-send text-base" aria-hidden="true"></i>
-                <span>Xác thực SĐT qua SMS OTP</span>
+                <span>Nhận mã qua SMS</span>
               </button>
             </form>
           }
         }
 
-        @if (!submitted() && phoneResetStep() !== 'completed') {
+        @if (!isAdminPortal() && !submitted() && phoneResetStep() !== 'completed') {
           <p
             data-testid="forgot-social-helper-note"
             class="px-3.5 py-3 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] text-xs leading-relaxed flex items-start gap-2.5"
           >
             <i class="pi pi-info-circle text-[var(--brand-primary)] mt-0.5 shrink-0" aria-hidden="true"></i>
             <span class="text-pretty">
-              Tài khoản <strong>Google</strong> có thể đăng nhập trực tiếp bằng Google (hoặc thiết lập mật khẩu qua kênh <strong>Email</strong>). Tài khoản <strong>Số điện thoại</strong> có thể đặt lại mật khẩu tức thì bằng <strong>SMS OTP</strong>.
+              Tài khoản <strong>Google</strong> có thể đăng nhập trực tiếp bằng Google (hoặc thiết lập mật khẩu qua kênh <strong>Email</strong>). Nếu đã đăng ký bằng <strong>số điện thoại</strong>, bạn có thể nhận mã qua SMS để đặt mật khẩu mới.
             </span>
           </p>
         }
@@ -543,6 +544,8 @@ export class ForgotPasswordPage implements OnInit {
     if (ret) params['returnUrl'] = ret;
     return params;
   });
+
+  readonly isAdminPortal = computed(() => isManagementPortal(convertToParamMap(this.loginQueryParams())));
 
   readonly phoneLoginQueryParams = computed<Record<string, string>>(() => {
     const params = { ...this.loginQueryParams() };
@@ -754,7 +757,7 @@ export class ForgotPasswordPage implements OnInit {
 
   onPhoneOtpVerified(event: PhoneOtpVerifiedEvent): void {
     if (!event.success || !event.firebaseIdToken) {
-      this.errorMessage.set('Không nhận được mã xác thực SMS OTP. Vui lòng thử lại.');
+      this.errorMessage.set('Không nhận được mã xác thực qua SMS. Vui lòng thử lại.');
       return;
     }
     this.verifiedPhoneNumber.set(event.phoneNumber);
@@ -779,7 +782,7 @@ export class ForgotPasswordPage implements OnInit {
     if (this.loading()) return;
     const token = this.verifiedFirebaseToken();
     if (!token) {
-      this.errorMessage.set('Phiên xác thực SMS OTP đã hết hạn. Vui lòng xác thực lại số điện thoại.');
+      this.errorMessage.set('Phiên xác thực qua SMS đã hết hạn. Vui lòng xác thực lại số điện thoại.');
       this.phoneResetStep.set('verify-phone');
       return;
     }
@@ -807,7 +810,7 @@ export class ForgotPasswordPage implements OnInit {
           this.loading.set(false);
           const body = err.error as ApiResponse<unknown> | undefined;
           this.errorMessage.set(
-            body?.message || 'Không thể đặt lại mật khẩu lúc này. Vui lòng kiểm tra lại hoặc xác thực SMS OTP lại.'
+            body?.message || 'Không thể đặt lại mật khẩu lúc này. Vui lòng kiểm tra thông tin hoặc yêu cầu mã SMS mới.'
           );
         }
       });

@@ -16,6 +16,7 @@ namespace HotelSaas.WebApi.Middleware;
 /// </summary>
 public sealed class ExceptionHandlingMiddleware
 {
+    internal static readonly object DatabaseFailureItemKey = new();
     public const string ExceptionLoggedItemKey = "ExceptionLogged";
 
     private readonly RequestDelegate _next;
@@ -57,6 +58,7 @@ public sealed class ExceptionHandlingMiddleware
     {
         context.Response.ContentType = "application/json";
 
+        var postgres = FindPostgresException(exception);
         var (statusCode, response) = exception switch
         {
             ValidationException ex => (StatusCodes.Status400BadRequest, ApiResponse.ValidationFail(ex.Errors)),
@@ -65,11 +67,11 @@ public sealed class ExceptionHandlingMiddleware
             NotFoundException ex => (StatusCodes.Status404NotFound, ApiResponse.Fail(ex.ErrorCode, ex.Message)),
             KeyNotFoundException ex => (StatusCodes.Status404NotFound, ApiResponse.Fail("ERR_NOT_FOUND", ex.Message)),
             ConflictException ex => (StatusCodes.Status409Conflict, ApiResponse.Fail(ex.ErrorCode, ex.Message)),
-            DbUpdateException ex when TryGetPostgresExclusionViolation(ex, out var exclConstraint) &&
+            DbUpdateException when postgres is { SqlState: PostgresErrorCodes.ExclusionViolation, ConstraintName: { } exclConstraint } &&
                                       (string.Equals(exclConstraint, "EXCLUDE_RoomTypeRates_NoOverlap", StringComparison.OrdinalIgnoreCase) ||
-                                       exclConstraint?.Contains("RoomTypeRates", StringComparison.OrdinalIgnoreCase) == true) =>
+                                       exclConstraint.Contains("RoomTypeRates", StringComparison.OrdinalIgnoreCase)) =>
                 (StatusCodes.Status409Conflict, ApiResponse.Fail("ERR_RATE_OVERLAP", "Khoảng ngày hiệu lực bị chồng lấn với bảng giá hiện có của loại phòng này.")),
-            DbUpdateException ex when TryGetPostgresUniqueViolation(ex, out var constraint) &&
+            DbUpdateException when postgres is { SqlState: PostgresErrorCodes.UniqueViolation, ConstraintName: { } constraint } &&
                                       (string.Equals(constraint, "UX_Room_PropertyId_RoomNumber", StringComparison.OrdinalIgnoreCase) ||
                                        string.Equals(constraint, "UX_RoomType_PropertyId_Code", StringComparison.OrdinalIgnoreCase)) =>
                 string.Equals(constraint, "UX_Room_PropertyId_RoomNumber", StringComparison.OrdinalIgnoreCase)
@@ -116,7 +118,20 @@ public sealed class ExceptionHandlingMiddleware
         using (LogContext.PushProperty("ErrorCode", errorCode))
         using (LogContext.PushProperty("StatusCode", statusCode))
         {
-            if (statusCode >= 500)
+            // The outer HTTP middleware only sees the mapped response. Keep a bounded
+            // database signal for both telemetry sources without logging SQL, keys or values.
+            if (postgres != null)
+            {
+                var state = postgres.SqlState;
+                var failure = state is { Length: 5 } && state.All(c => char.IsAsciiDigit(c) || char.IsAsciiLetterUpper(c))
+                    ? $"Database SQLSTATE {state}"
+                    : "Database error";
+                context.Items[DatabaseFailureItemKey] = failure;
+                _logger.Log(statusCode >= 500 ? LogLevel.Error : LogLevel.Warning,
+                    "{DatabaseFailure} {ErrorCode} ({StatusCode}) on {Method} {Path}",
+                    failure, errorCode, statusCode, context.Request.Method, context.Request.Path.Value);
+            }
+            else if (statusCode >= 500)
                 _logger.LogError(exception, "System error {ErrorCode} on {Method} {Path}", errorCode, context.Request.Method, context.Request.Path.Value);
             else
                 _logger.LogWarning(exception, "Client error {ErrorCode} ({StatusCode}) on {Method} {Path}", errorCode, statusCode, context.Request.Method, context.Request.Path.Value);
@@ -149,37 +164,14 @@ public sealed class ExceptionHandlingMiddleware
         return context.TraceIdentifier;
     }
 
-    private static bool TryGetPostgresUniqueViolation(DbUpdateException ex, out string? constraintName)
+    private static PostgresException? FindPostgresException(Exception exception)
     {
-        var current = ex.InnerException;
-        while (current != null)
+        for (Exception? current = exception; current != null; current = current.InnerException)
         {
-            if (current is PostgresException pgEx && pgEx.SqlState == "23505")
-            {
-                constraintName = pgEx.ConstraintName;
-                return true;
-            }
-            current = current.InnerException;
+            if (current is PostgresException postgres)
+                return postgres;
         }
 
-        constraintName = null;
-        return false;
-    }
-
-    private static bool TryGetPostgresExclusionViolation(DbUpdateException ex, out string? constraintName)
-    {
-        var current = ex.InnerException;
-        while (current != null)
-        {
-            if (current is PostgresException pgEx && pgEx.SqlState == "23P01")
-            {
-                constraintName = pgEx.ConstraintName;
-                return true;
-            }
-            current = current.InnerException;
-        }
-
-        constraintName = null;
-        return false;
+        return null;
     }
 }

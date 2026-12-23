@@ -815,7 +815,8 @@ public sealed class GuestLoyaltyIsolationAndIdorTests
             Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
             {
                 RentalType = RentalType.Daily,
-                LookupToken = "secret-lookup-token-999"
+                LookupToken = "secret-lookup-token-999",
+                TokenExpiresAtUtc = DateTime.UtcNow.AddDays(1)
             })
         };
         db.ReservationList.Add(reservation);
@@ -825,6 +826,19 @@ public sealed class GuestLoyaltyIsolationAndIdorTests
         // 1. Bare 6-char ConfirmationCode rejected for anonymous caller
         await Assert.ThrowsAsync<ForbiddenException>(() =>
             anonHandler.Handle(new SubmitGuestReviewCommand("LUX123", 5, Comment: "Attempt"), CancellationToken.None));
+
+        // A token without an expiry must fail before any reservation details are disclosed.
+        var validNotes = reservation.Notes;
+        reservation.Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+        {
+            RentalType = RentalType.Daily,
+            LookupToken = "secret-lookup-token-999",
+            TokenExpiresAtUtc = null
+        });
+        await Assert.ThrowsAsync<NotFoundException>(() =>
+            anonHandler.Handle(new SubmitGuestReviewCommand("secret-lookup-token-999", 5), CancellationToken.None));
+        Assert.Empty(db.GuestReviewList);
+        reservation.Notes = validNotes;
 
         // 2. Confirmed reservation (not yet checked in) rejected per G0-06
         var exStatus = await Assert.ThrowsAsync<BadRequestException>(() =>

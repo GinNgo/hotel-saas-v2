@@ -88,6 +88,8 @@ internal static class PmsReviewMapper
         {
             Id = review.Id,
             ReservationId = review.ReservationId,
+            PhotoIds = review.Photos.Where(p => p.TenantId == review.TenantId)
+                .OrderBy(p => p.Position).Select(p => p.Id).ToArray(),
             ConfirmationCode = reservation?.ConfirmationCode ?? string.Empty,
             PropertyId = reservation?.PropertyId ?? Guid.Empty,
             PropertyName = reservation?.Property?.Name ?? string.Empty,

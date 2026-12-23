@@ -1,0 +1,166 @@
+.monitor {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: .875rem;
+}
+
+.meta {
+  color: var(--text-muted);
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+
+.control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  padding: .5rem .75rem;
+  border-radius: .625rem;
+  font-size: .8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.control:hover:not(:disabled) {
+  background: var(--surface-subtle);
+}
+
+.control.primary {
+  background: var(--brand-accent);
+  color: var(--surface-card);
+  padding-inline: 1rem;
+}
+
+.control.primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-accent) 82%, var(--text-primary));
+}
+
+:is(button, a, summary, input, select, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  cursor: wait;
+  color: var(--text-muted);
+  background: var(--surface-subtle);
+}
+
+.service {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  align-items: center;
+  gap: .75rem;
+  padding-block: .625rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.service app-status-badge { white-space: nowrap; }
+
+.filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem;
+  align-items: end;
+  font-size: .8125rem;
+  font-weight: 600;
+}
+
+.filters :is(input,select) {
+  display: block;
+  padding-inline: .625rem;
+  width: 100%;
+  background-color: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: .625rem;
+  margin-top: .375rem;
+  font-size: .875rem;
+  font-weight: 400;
+  color: var(--text-primary);
+}
+
+input::placeholder { color: var(--text-muted); }
+
+.trace {
+  display: block;
+  width: 100%;
+  padding: .75rem;
+  border-radius: .625rem;
+  text-align: left;
+  border: 1px solid transparent;
+}
+
+.trace:hover { background: var(--surface-canvas); }
+.trace[aria-pressed="true"] {
+  border-color: var(--brand-accent);
+  background: var(--surface-subtle);
+}
+
+.tier {
+  --ink: var(--text-muted);
+  --fill: var(--surface-canvas);
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  gap: .75rem;
+  position: relative;
+  padding-top: .625rem;
+}
+
+.tier:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 2.5rem;
+  bottom: -1.25rem;
+  left: 1rem;
+  border-left: 1px solid var(--border-strong);
+}
+
+.step {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 2rem;
+  margin-top: .375rem;
+  border-radius: 50%;
+  background: var(--fill);
+  color: var(--ink);
+}
+
+.tier-status { color: var(--ink); }
+.tier[data-state="error"] { --ink: var(--status-danger-fg); --fill: var(--status-danger-bg); }
+.tier[data-state="warn"] { --ink: var(--status-warning-fg); --fill: var(--status-warning-bg); }
+.tier[data-state="ok"] { --ink: var(--status-success-fg); --fill: var(--status-success-bg); }
+details[open] summary .pi { transform: rotate(180deg); }
+
+@media (min-width: 1024px) {
+  .mobile-shortcut { display: none; }
+  .filters { grid-template-columns: minmax(0, 1fr) 8rem 7rem auto auto; }
+}
+
+@media (max-width: 639px) {
+  .filters :is(input,select) { font-size: 1rem; }
+  .control { padding-inline: .5rem; }
+  .service { grid-template-columns: 1fr auto; gap: .375rem; }
+  .service > i { display: none; }
+  .service > div { grid-row: span 2; }
+  .service > span { text-align: right; }
+  .tier :is(summary,div.min-h-11) {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    row-gap: .125rem;
+  }
+  .tier :is(summary,div.min-h-11) > span:first-child { display: contents; }
+  .tier :is(summary,div.min-h-11) > span:first-child > span:first-child { grid-area: 1 / 1 / 2 / -1; }
+  .tier :is(summary,div.min-h-11) > span:first-child .meta { grid-column: 1; }
+  .tier :is(summary,div.min-h-11) .tier-status { grid-column: 2; }
+  .tier .step { margin-top: 0; }
+  .tier { padding-block: .625rem; }
+  .tier summary > i { grid-area: 1 / 2; justify-self: end; }
+  .tier summary > span:first-child > span:first-child { padding-right: 1.375rem; }
+}

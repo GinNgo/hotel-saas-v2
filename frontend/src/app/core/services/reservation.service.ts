@@ -208,9 +208,9 @@ export class ReservationService {
   /**
    * Cancel a confirmed or pending reservation.
    */
-  cancel(id: string, propertyId: string, reason?: string): Observable<ReservationDetailDto> {
+  cancel(id: string, propertyId: string, reason?: string, initiatedByProperty = false): Observable<ReservationDetailDto> {
     const params = new HttpParams().set('propertyId', propertyId);
-    const body = reason ? { reason } : {};
+    const body = initiatedByProperty ? { reason, initiatedByProperty } : reason ? { reason } : {};
     return this.http
       .post<ApiEnvelope<ReservationDetailDto> | ReservationDetailDto>(`${this.apiUrl}/${id}/cancel`, body, { params })
       .pipe(

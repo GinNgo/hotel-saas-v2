@@ -30,5 +30,16 @@ public sealed class PropertyReviewsSummaryDto
         { 1, 0 }
     };
 
+    /// <summary>Published reviews matching all filters, before pagination.</summary>
+    public int MatchedReviews { get; set; }
+
+    /// <summary>Available room types across the entire published review set.</summary>
+    public List<ReviewRoomTypeDto> RoomTypes { get; set; } = [];
+
+    /// <summary>Up to twelve photos matching the filters, independent of the page.</summary>
+    public Guid[] GalleryPhotoIds { get; set; } = [];
+
     public List<GuestReviewDto> Reviews { get; set; } = new();
 }
+
+public sealed record ReviewRoomTypeDto(Guid Id, string Name);

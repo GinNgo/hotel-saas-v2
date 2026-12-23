@@ -24,7 +24,7 @@ test('buildBreadcrumbItems maps admin management sub-routes into hierarchical br
   assert.equal(items[0].url, '/dashboard');
   assert.equal(items[0].isLast, false);
 
-  assert.equal(items[1].label, 'Quản lý phòng');
+  assert.equal(items[1].label, 'Sơ đồ phòng');
   assert.equal(items[1].url, '/rooms');
   assert.equal(items[1].isLast, true);
   assert.equal(items[1].icon, 'pi pi-th-large');

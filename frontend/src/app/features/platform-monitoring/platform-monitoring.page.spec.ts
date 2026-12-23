@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { PlatformMonitoringPage } from './platform-monitoring.page';
 import {
   PlatformMonitoringHealthDto,
@@ -38,6 +38,7 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
   let fixture: ComponentFixture<PlatformMonitoringPage>;
   let component: PlatformMonitoringPage;
   let mockService: {
+    sendDemoEvent: ReturnType<typeof vi.fn>;
     getHealth: ReturnType<typeof vi.fn>;
     getTraces: ReturnType<typeof vi.fn>;
     getOverview: ReturnType<typeof vi.fn>;
@@ -242,6 +243,7 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
   beforeEach(async () => {
     TestBed.resetTestingModule();
     mockService = {
+      sendDemoEvent: vi.fn().mockReturnValue(of({ accepted: true, correlationId: 'cli-test' })),
       getHealth: vi.fn().mockReturnValue(of(healthDto)),
       getTraces: vi.fn().mockReturnValue(of(tracesDto)),
       getOverview: vi.fn().mockReturnValue(of(overviewDto)),
@@ -285,11 +287,36 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     TestBed.resetTestingModule();
   });
 
-  it('renders single H1, 5 infrastructure health cards, PLG stack, and WCAG AA touch targets', () => {
+  it('keeps the demo off other hosts and searches only an accepted server ID on staging', () => {
+    expect(component.isStaging).toBe(false);
+    component.createDemoTrace();
+    expect(mockService.sendDemoEvent).not.toHaveBeenCalled();
+    Object.defineProperty(component, 'isStaging', { value: true });
+    fixture.detectChanges();
+    const send = fixture.nativeElement.querySelector('[data-testid="mon-demo-send"]') as HTMLButtonElement;
+    component.traceLevelFilter.set('Error');
+    send.click();
+    expect(mockService.sendDemoEvent).toHaveBeenCalledOnce();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith({
+      correlationId: 'cli-test', level: 'ALL', minutes: 15, limit: 50
+    });
+    const pending = new Subject<{ accepted: boolean; correlationId: string }>();
+    mockService.sendDemoEvent.mockReturnValue(pending);
+    component.createDemoTrace();
+    component.createDemoTrace();
+    expect(mockService.sendDemoEvent).toHaveBeenCalledTimes(2);
+    pending.error(new Error('rate limited'));
+    expect(component.busy()).toBe(false);
+    expect(component.demoNotice()).toContain('Không gửi');
+    expect(component.traceCorrelationFilter()).toBe('cli-test');
+    expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
+  });
+
+  it('renders single H1, 5 infrastructure service rows, PLG stack, and WCAG AA touch targets', () => {
     const el = fixture.nativeElement as HTMLElement;
     const h1s = el.querySelectorAll('h1');
     expect(h1s.length).toBe(1);
-    expect(h1s[0].textContent).toContain('Trung tâm Giám sát & Truy vết 4 Tầng');
+    expect(h1s[0].textContent).toContain('Giám sát và truy vết 4 tầng');
 
     for (const key of ['postgres', 'cache', 'firebase', 'smtp', 'sepay']) {
       expect(el.querySelector(`[data-testid="mon-health-card-${key}"]`)).not.toBeNull();
@@ -303,11 +330,64 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     });
   });
 
+  it('surfaces 5xx even with healthy services and keeps the reported HTTP window during trace searches', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const alert = () => el.querySelector<HTMLButtonElement>('[data-testid="mon-http-alert"]');
+    expect(alert()?.textContent).toContain('1 lỗi 5xx trong 2 giờ qua');
+    component.traceWindowMinutes.set(15);
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(alert()?.textContent).toContain('1 lỗi 5xx trong 2 giờ qua');
+    const card = el.querySelector<HTMLElement>('#http-errors')!;
+    const scroll = vi.fn();
+    card.scrollIntoView = scroll;
+    alert()!.click();
+    expect(el.ownerDocument.activeElement).toBe(card);
+    expect(scroll).toHaveBeenCalledWith({ block: 'center' });
+    component.overview.set({ ...overviewDto, httpSummary: { ...overviewDto.httpSummary, count5xx: 0 } });
+    fixture.detectChanges();
+    expect(alert()).toBeNull();
+    component.overview.set(null);
+    fixture.detectChanges();
+    expect(alert()).toBeNull();
+    expect(el.querySelector('#http-errors')).toBeNull();
+    expect(el.textContent).not.toContain('Không ghi nhận lỗi 5xx');
+  });
+
+  it('updates controls, status and error counts in English while preserving the selected request and diagnosis', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    component.selectTrace('req-tier4-002');
+    component.overview.set({ ...overviewDto, windowMinutes: 15, httpSummary: { ...overviewDto.httpSummary, count5xx: 3 } });
+    try {
+      component.i18n.setLocale('en');
+      fixture.detectChanges();
+      expect(el.querySelector('h1')?.textContent).toContain('Four-tier request tracing');
+      expect(el.querySelector('[data-testid="mon-refresh-all-btn"]')?.getAttribute('aria-label')).toBe('Refresh all');
+      expect(el.querySelector('[data-testid="mon-http-alert"]')?.textContent).toContain('3 5xx errors in the last 15 minutes');
+      expect(el.querySelector('[data-testid="mon-active-trace"]')?.textContent).toContain('req-tier4-002');
+      expect(el.querySelector('#mon-trace-heading')?.textContent).toContain('Tier 4 · Data');
+      expect(component.displayTierLabel('Tầng 3: Service / Nghiệp vụ (CQRS)')).toBe('Tier 3: Service / Business logic (CQRS)');
+      expect(component.displayTierLabel('External gateway')).toBe('External gateway');
+      expect(el.querySelector('[data-testid="mon-trace-diagnosis-box"] [lang="vi"]')?.textContent).toContain('23P01');
+    } finally {
+      component.i18n.setLocale('vi');
+    }
+  });
+
+  it('keeps both ends of a long ID in the mobile picker and the full ID in the detail', () => {
+    const el: HTMLElement = fixture.nativeElement;
+    const correlationId = 'req-0234567890abcdef0123456789';
+    component.traceResult.set({ ...tracesDto, traces: [{ ...tracesDto.traces[0], correlationId }] });
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-active-trace"] code')?.textContent).toBe('req-023…456789');
+    expect(el.querySelector('#mon-trace-detail code')?.textContent).toBe(correlationId);
+  });
+
   it('renders 4-tier pipeline, highlights failed tier, and switches selected trace on click', () => {
     const el = fixture.nativeElement as HTMLElement;
     expect(el.querySelector('[data-testid="mon-tier-card-1"]')).not.toBeNull();
     expect(el.querySelector('[data-testid="mon-tier-card-2"]')).not.toBeNull();
-    expect(el.querySelector('[data-testid="mon-tier-card-3"]')?.className).toContain('border-rose-400');
+    expect(el.querySelector('[data-testid="mon-tier-card-3"]')?.getAttribute('data-state')).toBe('error');
     expect(el.querySelector('[data-testid="mon-tier-card-4"]')).not.toBeNull();
 
     const diagnosisBox = el.querySelector('[data-testid="mon-trace-diagnosis-box"]');
@@ -320,7 +400,82 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
 
     expect(component.selectedTrace()?.correlationId).toBe('req-tier4-002');
     expect(el.querySelector('[data-testid="mon-trace-diagnosis-box"]')?.textContent).toContain('23P01');
-    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.className).toContain('border-rose-400');
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.getAttribute('data-state')).toBe('warn');
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Cảnh báo');
+  });
+
+  it('keeps the selected tier amber for a warning and leaves unobserved tiers idle', () => {
+    const trace = tracesDto.traces[0];
+    const warning = { ...trace, highestLevel: 'Warning', failedTier: 1,
+      tiers: [{ ...trace.tiers[0], status: 'warn' }] };
+    component.traceResult.set({ ...tracesDto, traces: [warning] });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="mon-tier-card-1"]')?.textContent).toContain('Cảnh báo');
+    expect(el.querySelector('[data-testid="mon-tier-card-1"] details')?.hasAttribute('open')).toBe(true);
+    expect(el.querySelector('[data-testid="mon-tier-card-2"]')?.textContent).toContain('Chưa có dữ liệu');
+    expect(el.querySelector('[data-testid="mon-four-tier-pipeline"]')?.textContent).not.toContain('Phát sinh lỗi');
+  });
+
+  it('shows affected services even before opening service details', () => {
+    const stack = healthDto.observabilityStack;
+    component.health.set({
+      ...healthDto, overallStatus: 'degraded',
+      services: healthDto.services.map(s => s.key === 'smtp' ? { ...s, status: 'down' } : s),
+      observabilityStack: { ...stack, prometheusScrapeHealth: 'down',
+        services: stack.services.map(s => s.name === 'Loki' ? { ...s, status: 'down' } : s) }
+    });
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLButtonElement>('[data-testid="mon-health-toggle"]')!;
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('4/5');
+    expect(toggle.textContent).toContain('2/3');
+    const notice = el.querySelector('[data-testid="mon-health-issues"][role="status"]');
+    expect(el.querySelector('[data-testid="mon-http-alert"]')?.textContent).toContain('1 lỗi 5xx');
+    expect(notice?.textContent).toContain('Gmail SMTP');
+    expect(notice?.textContent).toContain('Loki');
+    expect(notice?.textContent).toContain('Prometheus');
+    toggle.click();
+    fixture.detectChanges();
+    expect(el.querySelector('#service-details')?.hasAttribute('hidden')).toBe(false);
+  });
+
+  it('keeps the correlation ID and level when expanding a search to 24 hours', () => {
+    component.traceCorrelationFilter.set('req-filtered');
+    component.traceLevelFilter.set('Warning');
+    component.expandTraceWindow24h();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith({
+      correlationId: 'req-filtered', level: 'Warning', minutes: 1440, limit: 50
+    });
+  });
+
+  it('collapses the mobile picker after selection and supports manual copying if the clipboard is blocked', async () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector<HTMLButtonElement>('[aria-controls="trace-results"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    el.querySelector<HTMLButtonElement>('[data-testid="mon-trace-item-req-tier4-002"]')!.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(component.selectedTrace()?.correlationId).toBe('req-tier4-002');
+    expect(el.querySelector('[data-testid="mon-active-trace"] code')?.textContent).toBe('req-tier4-002');
+    expect(el.querySelector('[data-testid="mon-active-trace"] time')?.textContent).toBe('17:12');
+    const view = el.ownerDocument.defaultView!;
+    const original = Object.getOwnPropertyDescriptor(view.navigator, 'clipboard');
+    const writeText = vi.fn().mockRejectedValue(new Error('permission denied'));
+    Object.defineProperty(view.navigator, 'clipboard', { configurable: true, value: { writeText } });
+    try {
+      await component.copyTraceId('req-tier4-002');
+      expect(writeText).toHaveBeenCalledWith('req-tier4-002');
+      expect(component.copyNotice()).toContain('sao chép thủ công');
+      component.selectTrace('req-tier3-001');
+      expect(component.copyNotice()).toBe('');
+    } finally {
+      if (original) Object.defineProperty(view.navigator, 'clipboard', original);
+      else Reflect.deleteProperty(view.navigator, 'clipboard');
+    }
   });
 
   it('queries traces with CorrelationId, level, and window filters', () => {
@@ -351,6 +506,8 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(overviewSection?.textContent).toContain('RES-9988AA');
     expect(overviewSection?.textContent).toContain('gemini-2.5-flash');
     expect(overviewSection?.textContent).toContain('18,500');
+    expect(overviewSection?.textContent).toContain('Nguồn phản hồi');
+    expect(overviewSection?.textContent).not.toContain('Chính xác');
     expect(overviewSection?.textContent).toContain('CONFIRM_SUBSCRIPTION');
   });
 
@@ -389,5 +546,71 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(el.querySelector('[data-testid="mon-load-error-alert"]')?.textContent).toContain(
       'Không thể tải dữ liệu từ Trung tâm Giám sát 4 Tầng'
     );
+  });
+
+  it('removes stale payment actions and service status on a partial refresh failure', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    mockService.getHealth.mockReturnValueOnce(throwError(() => new Error('down')));
+    mockService.getOverview.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.refreshAll();
+    fixture.detectChanges();
+
+    expect(el.querySelector('[data-testid="mon-load-error-alert"]')?.textContent).toContain('tình trạng dịch vụ');
+    expect(el.querySelector('[data-testid="mon-health-card-postgres"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-payments-table"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-unavailable"]')).not.toBeNull();
+    expect(el.textContent).not.toContain('0 giao dịch chờ duyệt');
+
+    component.refreshAll();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-load-error-alert"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-pending-payments-table"]')).not.toBeNull();
+      for (const table of el.querySelectorAll('div.overflow-x-auto > table')) {
+        expect(table.parentElement?.tabIndex).toBe(0);
+        expect(table.parentElement?.getAttribute('aria-label')).toBeTruthy();
+      }
+  });
+
+  it('distinguishes failed searches, WebAPI-only traces and a genuine empty result', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    mockService.getTraces.mockReturnValueOnce(throwError(() => new Error('down')));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(component.selectedTrace()).toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-error"]')).not.toBeNull();
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).toBeNull();
+
+    const empty = { ...tracesDto, traces: [], totalTraces: 0 };
+    mockService.getTraces.mockReturnValueOnce(of({ ...empty, lokiAvailable: false, lokiError: 'private URL' }));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-trace-error"]')).toBeNull();
+    expect(el.querySelector('[data-testid="mon-loki-fallback-notice"]')).not.toBeNull();
+    expect(el.textContent).toContain('Không có kết quả trong bộ đệm WebAPI');
+    expect(el.textContent).not.toContain('private URL');
+
+    mockService.getTraces.mockReturnValueOnce(of(empty));
+    component.searchTraces();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-loki-fallback-notice"]')).toBeNull();
+    expect(el.textContent).toContain('Chưa ghi nhận chuỗi truy vết phù hợp');
+  });
+
+  it('prevents overlapping refreshes and removes stale detail while searching', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const response = new Subject<PlatformMonitoringTraceResultDto>();
+    mockService.getTraces.mockReturnValueOnce(response);
+    component.searchTraces();
+    component.refreshAll();
+    fixture.detectChanges();
+    expect(mockService.getHealth).toHaveBeenCalledTimes(1);
+    expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('true');
+    expect(el.querySelector('[data-testid="mon-trace-detail-panel"]')).toBeNull();
+    response.next(tracesDto);
+    response.complete();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Chưa có dữ liệu');
+    expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('false');
   });
 });

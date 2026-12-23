@@ -16,6 +16,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { GuestAccountService } from '../../../core/services/guest-account.service';
 import { InvoicePrintModalService } from '../../../core/services/invoice-print-modal.service';
@@ -56,12 +57,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8 text-[var(--text-primary)]">
-      <app-breadcrumb [customItems]="breadcrumbItems" [showBackButton]="false" />
+      <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="false" />
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] text-balance">
-            Tài khoản &amp; Chuyến lưu trú
+            {{ i18n.pick('Tài khoản & Chuyến lưu trú', 'Account & stays') }}
           </h1>
         </div>
         <div class="flex items-center gap-2 flex-wrap">
@@ -70,23 +71,23 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs font-semibold transition-colors"
           >
             <i class="pi pi-search text-xs text-[var(--brand-primary)]"></i>
-            <span>Tra cứu mã đặt phòng</span>
+            <span>{{ i18n.pick('Tra cứu mã đặt phòng', 'Find a booking') }}</span>
           </a>
           <a
             routerLink="/booking"
             class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors"
           >
             <i class="pi pi-plus text-xs"></i>
-            <span>Đặt phòng mới</span>
+            <span>{{ i18n.pick('Đặt phòng mới', 'Book a new stay') }}</span>
           </a>
         </div>
       </div>
 
       @if (!user()) {
         <section class="bg-[var(--surface-card)] rounded-2xl p-6 sm:p-8 border border-[var(--border-subtle)] space-y-4 shadow-xs">
-          <h2 class="font-display text-xl font-semibold text-[var(--text-primary)]">Đăng nhập để xem Không gian Hội viên</h2>
+          <h2 class="font-display text-xl font-semibold text-[var(--text-primary)]">{{ i18n.pick('Đăng nhập để xem Không gian Hội viên', 'Sign in to access your member area') }}</h2>
           <p class="text-sm text-[var(--text-secondary)]">
-            Bạn có thể đăng nhập tài khoản khách lưu trú để quản lý lịch sử đặt phòng, hóa đơn, thẻ hội viên và ví điểm thưởng, hoặc tra cứu nhanh bằng mã giữ chỗ mà không cần đăng nhập.
+            {{ i18n.pick('Bạn có thể đăng nhập tài khoản khách lưu trú để quản lý lịch sử đặt phòng, hóa đơn, thẻ hội viên và ví điểm thưởng, hoặc tra cứu nhanh bằng mã giữ chỗ mà không cần đăng nhập.', 'Sign in to manage bookings, invoices, memberships and reward points, or look up a booking with your reservation code without signing in.') }}
           </p>
           <div class="flex flex-wrap gap-3">
             <a
@@ -94,13 +95,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               [queryParams]="{ portal: 'guest', returnUrl: '/booking/profile' }"
               class="inline-flex min-h-11 items-center px-5 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-sm font-semibold hover:bg-[var(--brand-primary-hover)] transition-colors"
             >
-              Đăng nhập khách hàng
+              {{ i18n.pick('Đăng nhập khách hàng', 'Guest sign-in') }}
             </a>
             <a
               routerLink="/booking/lookup"
               class="inline-flex min-h-11 items-center px-5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] text-sm font-semibold hover:bg-[var(--surface-subtle)]"
             >
-              Tra cứu đặt phòng bằng mã
+              {{ i18n.pick('Tra cứu đặt phòng bằng mã', 'Look up a booking by code') }}
             </a>
           </div>
         </section>
@@ -108,10 +109,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
         <section class="p-6 sm:p-8 bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] space-y-4 shadow-xs">
           <div class="flex items-center gap-2 text-[var(--brand-primary)] font-bold text-sm">
             <i class="pi pi-shield"></i>
-            <span>Phiên đăng nhập Quản trị viên / Nhân sự vận hành ({{ user()?.globalRole }})</span>
+            <span>{{ i18n.pick('Phiên đăng nhập Quản trị viên / Nhân sự vận hành', 'Administrator / staff session') }} ({{ user()?.globalRole }})</span>
           </div>
           <p class="text-sm text-[var(--text-secondary)]">
-            Bạn đang đăng nhập bằng tài khoản quản trị khách sạn. Để xem bảng điều hành, vui lòng truy cập Trang quản trị khách sạn.
+            {{ i18n.pick('Bạn đang đăng nhập bằng tài khoản quản trị khách sạn. Để xem bảng điều hành, vui lòng truy cập Trang quản trị khách sạn.', 'You are signed in with a hotel management account. Open the hotel dashboard to manage your property.') }}
           </p>
           <div class="flex flex-wrap gap-3">
             <a
@@ -119,14 +120,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               class="inline-flex min-h-11 items-center gap-2 px-5 rounded-xl bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-sm font-semibold hover:bg-[var(--brand-primary-hover)] transition-colors"
             >
               <i class="pi pi-chart-bar text-xs"></i>
-              <span>Về Trang quản trị khách sạn</span>
+              <span>{{ i18n.pick('Về Trang quản trị khách sạn', 'Go to hotel dashboard') }}</span>
             </a>
             <button
               type="button"
               (click)="logout()"
               class="min-h-11 px-5 border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] rounded-xl hover:bg-[var(--surface-subtle)] text-sm font-medium cursor-pointer"
             >
-              Đăng xuất để đổi sang Khách hàng
+              {{ i18n.pick('Đăng xuất để đổi sang Khách hàng', 'Sign out to switch to a guest account') }}
             </button>
           </div>
         </section>
@@ -141,7 +142,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               @if (currentAvatarUrl()) {
                 <img
                   [src]="currentAvatarUrl()"
-                  alt="Ảnh đại diện"
+                  [alt]="i18n.pick('Ảnh đại diện', 'Profile photo')"
                   width="80"
                   height="80"
                   loading="lazy"
@@ -153,34 +154,21 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   {{ userInitials() }}
                 </div>
               }
-              <button
-                type="button"
-                (click)="startEditing()"
-                aria-label="Thay đổi ảnh đại diện hoặc họ tên"
-                class="absolute -bottom-2 -right-2 min-w-11 min-h-11 w-11 h-11 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-2 border-[var(--surface-card)] flex items-center justify-center text-xs cursor-pointer shadow-xs transition-transform hover:scale-105"
-                title="Thay đổi ảnh đại diện hoặc họ tên"
-              >
-                <i class="pi pi-pencil"></i>
-              </button>
             </div>
 
             <div class="space-y-1.5 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                  <i class="pi pi-star-fill text-xs"></i> Hội viên Chuỗi Di Sản
+                  <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Hội viên Chuỗi Di Sản', 'Heritage Collection member') }}
                 </span>
                 @if (isEmailVerified()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                    <i class="pi pi-verified text-xs"></i> Đã xác thực
-                  </span>
-                } @else if (profileLoaded() && !isSyntheticEmail()) {
-                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                    <i class="pi pi-exclamation-circle text-xs"></i> Email chưa xác thực
+                    <i class="pi pi-verified text-xs"></i> {{ i18n.pick('Đã xác thực', 'Verified') }}
                   </span>
                 }
               </div>
               <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] truncate">
-                Xin chào, {{ currentFullName() || user()?.fullName }}!
+                {{ i18n.pick('Xin chào,', 'Hello,') }} {{ currentFullName() || user()?.fullName }}!
               </h2>
               <p class="text-xs sm:text-sm text-[var(--text-secondary)] flex items-center gap-2 flex-wrap">
                 <span>{{ user()?.email }}</span>
@@ -191,13 +179,24 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             </div>
           </div>
           <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <button
+            <div class="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                (click)="startEditing()"
+                aria-label="Sửa hồ sơ, thay đổi ảnh đại diện hoặc họ tên"
+                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] px-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-primary-50)] cursor-pointer"
+                title="Thay đổi ảnh đại diện hoặc họ tên"
+              >
+                <i class="pi pi-pencil" aria-hidden="true"></i> Sửa hồ sơ
+              </button>
+              <button
               type="button"
               (click)="logout()"
               class="min-h-11 px-4 py-2.5 bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-xl hover:bg-[var(--surface-canvas)] text-xs font-semibold transition-colors cursor-pointer"
             >
-              <i class="pi pi-sign-out mr-1 text-xs"></i> Đăng xuất
+              <i class="pi pi-sign-out mr-1 text-xs"></i> {{ i18n.pick('Đăng xuất', 'Sign out') }}
             </button>
+            </div>
           </div>
         </section>
 
@@ -209,9 +208,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 <i class="pi pi-envelope text-lg"></i>
               </div>
               <div>
-                <div class="text-xs font-bold text-[var(--status-warning-fg)]">Tài khoản được đăng ký bằng Số điện thoại (Chưa liên kết Email cá nhân)</div>
+                <div class="text-xs font-bold text-[var(--status-warning-fg)]">{{ i18n.pick('Tài khoản được đăng ký bằng Số điện thoại (Chưa liên kết Email cá nhân)', 'You registered with a phone number and have yet to link a personal email') }}</div>
                 <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Thêm địa chỉ Email để tự động nhận vé phòng PDF, mã QR check-in và Hóa đơn lưu trú PDF về hộp thư cá nhân.
+                  {{ i18n.pick('Thêm địa chỉ Email để tự động nhận vé phòng PDF, mã QR check-in và Hóa đơn lưu trú PDF về hộp thư cá nhân.', 'Add your email to receive your booking voucher, check-in QR code and PDF invoices.') }}
                 </p>
               </div>
             </div>
@@ -221,7 +220,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors shrink-0 cursor-pointer self-start sm:self-auto"
             >
               <i class="pi pi-plus text-xs mr-1"></i>
-              <span>Cập nhật Email ngay</span>
+              <span>{{ i18n.pick('Cập nhật Email ngay', 'Add email') }}</span>
             </button>
           </div>
         } @else if (profileLoaded() && !isEmailVerified()) {
@@ -231,9 +230,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 <i class="pi pi-envelope text-lg"></i>
               </div>
               <div>
-                <div class="text-xs font-bold text-[var(--status-warning-fg)]">Email chưa xác thực</div>
+                <div class="text-xs font-bold text-[var(--status-warning-fg)]">{{ i18n.pick('Email chưa xác thực', 'Email not verified') }}</div>
                 <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  Vui lòng xác thực địa chỉ email <strong>{{ user()?.email }}</strong> để bảo vệ tài khoản và nhận Hóa đơn lưu trú PDF.
+                  {{ i18n.pick('Vui lòng xác thực địa chỉ email', 'Please verify your email') }} <strong>{{ user()?.email }}</strong> {{ i18n.pick('để bảo vệ tài khoản và nhận Hóa đơn lưu trú PDF.', 'to protect your account and receive PDF invoices.') }}
                 </p>
                 @if (verificationFeedback()) {
                   <p class="text-xs font-semibold text-[var(--status-success-fg)] mt-1">{{ verificationFeedback() }}</p>
@@ -248,10 +247,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             >
               @if (isResendingVerification()) {
                 <i class="pi pi-spin pi-spinner text-xs"></i>
-                <span>Đang gửi...</span>
+                <span>{{ i18n.pick('Đang gửi...', 'Sending...') }}</span>
               } @else {
                 <i class="pi pi-send text-xs"></i>
-                <span>Gửi lại email xác thực</span>
+                <span>{{ i18n.pick('Gửi lại email xác thực', 'Resend verification email') }}</span>
               }
             </button>
           </div>
@@ -261,7 +260,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Chuyến lưu trú</span>
+              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Chuyến lưu trú', 'Stays') }}</span>
               <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
                 <i class="pi pi-calendar text-base"></i>
               </div>
@@ -269,14 +268,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             <div class="mt-2.5">
               <div class="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] font-sans tabular-nums">{{ bookings().length }}</div>
               <div class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-                {{ activeBookingsCount() }} đơn đang hiệu lực
+                {{ activeBookingsCount() }} {{ i18n.pick('đơn đang hiệu lực', activeBookingsCount() === 1 ? 'active booking' : 'active bookings') }}
               </div>
             </div>
           </div>
 
           <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Ví điểm thưởng</span>
+              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Ví điểm thưởng', 'Rewards wallet') }}</span>
               <div class="w-9 h-9 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
                 <i class="pi pi-star-fill text-base"></i>
               </div>
@@ -286,14 +285,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 {{ (loyaltyData()?.totalPoints || 0) | number }}
               </div>
               <div class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-                Quy đổi ~ {{ (loyaltyData()?.pointsValueVnd || 0) | vndCurrency }}
+                {{ i18n.pick('Quy đổi ~', 'Worth about') }} {{ (loyaltyData()?.pointsValueVnd || 0) | vndCurrency }}
               </div>
             </div>
           </div>
 
           <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Chi tiêu tích lũy</span>
+              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Chi tiêu tích lũy', 'Total spending') }}</span>
               <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
                 <i class="pi pi-wallet text-base"></i>
               </div>
@@ -303,30 +302,30 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 {{ totalSpentVnd() | vndCurrency }}
               </div>
               <div class="text-xs text-[var(--text-muted)] mt-1">
-                Tích điểm tự động sau trả phòng
+                {{ i18n.pick('Tích điểm tự động sau trả phòng', 'Earn points automatically after check-out') }}
               </div>
             </div>
           </div>
 
           <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
             <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">Đặc quyền hội viên</span>
+              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Đặc quyền hội viên', 'Member benefits') }}</span>
               <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
                 <i class="pi pi-shield text-base"></i>
               </div>
             </div>
             <div class="mt-2.5">
-              <div class="text-lg font-extrabold text-[var(--text-primary)]">Giữ phòng 15 phút</div>
+              <div class="text-lg font-extrabold text-[var(--text-primary)]">{{ i18n.pick('Giữ phòng 15 phút', 'Hold a room for 15 minutes') }}</div>
               <div class="text-xs text-[var(--text-muted)] mt-1">
-                Quản lý đơn đặt phòng, đổi lịch &amp; Hóa đơn lưu trú PDF
+                {{ i18n.pick('Quản lý đơn đặt phòng, đổi lịch & Hóa đơn lưu trú PDF', 'Manage bookings, change dates and get PDF invoices') }}
               </div>
             </div>
           </div>
         </div>
 
         <!-- 3. NAVIGATION TABS -->
-        <nav aria-label="Các mục tài khoản" class="flex flex-wrap gap-2">
-          @for (tab of tabs; track tab.id) {
+        <nav [attr.aria-label]="i18n.pick('Các mục tài khoản', 'Account sections')" class="flex flex-wrap gap-2">
+          @for (tab of tabs(); track tab.id) {
             <button
               type="button"
               (click)="selectTab(tab.id)"
@@ -347,8 +346,8 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             @case ('account') {
               <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4 flex-wrap gap-2">
                 <div>
-                  <h2 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">Thông tin cá nhân &amp; Tổng quan</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">Dữ liệu được xác thực trực tiếp theo tài khoản phiên đăng nhập</p>
+                  <h2 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin cá nhân & Tổng quan', 'Personal details & overview') }}</h2>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Dữ liệu được xác thực trực tiếp theo tài khoản phiên đăng nhập', 'Details from your signed-in account') }}</p>
                 </div>
                 @if (!isEditing()) {
                   <button
@@ -356,7 +355,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     (click)="startEditing()"
                     class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-[var(--brand-primary)] bg-[var(--brand-primary-50)] hover:opacity-90 border border-[var(--border-subtle)] cursor-pointer transition-colors"
                   >
-                    Chỉnh sửa họ tên
+                    {{ i18n.pick('Chỉnh sửa họ tên', 'Edit name') }}
                   </button>
                 }
               </div>
@@ -367,14 +366,14 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   <!-- Avatar Picker -->
                   <div>
                     <label for="profile-avatar-url" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-                      Ảnh đại diện (Avatar)
+                      {{ i18n.pick('Ảnh đại diện', 'Profile photo') }}
                     </label>
                     <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                       <div class="relative shrink-0">
                         @if (editAvatarUrl) {
                           <img
                             [src]="editAvatarUrl"
-                            alt="Avatar preview"
+                            [alt]="i18n.pick('Xem trước ảnh đại diện', 'Profile photo preview')"
                             width="64"
                             height="64"
                             loading="lazy"
@@ -395,17 +394,17 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           [(ngModel)]="editAvatarUrl"
                           name="avatarUrl"
                           class="w-full min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none bg-[var(--surface-canvas)]"
-                          placeholder="Dán đường dẫn ảnh đại diện cá nhân (https://...)"
+                          [placeholder]="i18n.pick('Dán đường dẫn ảnh đại diện cá nhân (https://...)', 'Paste your profile photo URL (https://...)')"
                         />
                         <div class="flex items-center gap-2 flex-wrap">
-                          <span class="text-xs text-[var(--text-muted)]">Để trống để dùng ảnh chữ cái viết tắt từ tên của bạn.</span>
+                          <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Để trống để dùng ảnh chữ cái viết tắt từ tên của bạn.', 'Leave blank to use your initials.') }}</span>
                           @if (editAvatarUrl) {
                             <button
                               type="button"
                               (click)="clearAvatarUrl()"
                               class="min-h-11 text-xs px-3 py-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:opacity-90 cursor-pointer transition-colors"
                             >
-                              Gỡ ảnh
+                              {{ i18n.pick('Gỡ ảnh', 'Remove photo') }}
                             </button>
                           }
                         </div>
@@ -415,7 +414,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
                   <div>
                     <label for="profile-full-name" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                      Họ và tên mới
+                      {{ i18n.pick('Họ và tên mới', 'New full name') }}
                     </label>
                     <input
                       id="profile-full-name"
@@ -426,10 +425,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       minlength="2"
                       maxlength="100"
                       class="w-full min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] text-sm text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none bg-[var(--surface-card)]"
-                      placeholder="Nhập họ và tên..."
+                      [placeholder]="i18n.pick('Nhập họ và tên...', 'Enter your full name...')"
                     />
                     <p class="text-xs text-[var(--text-muted)] mt-1">
-                      Email và Số điện thoại được bảo vệ và không thể thay đổi tại màn hình này.
+                      {{ i18n.pick('Email và Số điện thoại được bảo vệ và không thể thay đổi tại màn hình này.', 'Your email and phone number are protected. You cannot change them here.') }}
                     </p>
                   </div>
 
@@ -439,36 +438,36 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       [disabled]="isSaving() || !editFullName.trim()"
                       class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 cursor-pointer"
                     >
-                      {{ isSaving() ? 'Đang lưu...' : 'Lưu thay đổi' }}
+                      {{ isSaving() ? i18n.pick('Đang lưu...', 'Saving...') : i18n.pick('Lưu thay đổi', 'Save changes') }}
                     </button>
                     <button
                       type="button"
                       (click)="cancelEditing()"
                       class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
                     >
-                      Hủy bỏ
+                      {{ i18n.pick('Hủy bỏ', 'Cancel') }}
                     </button>
                   </div>
                 </form>
               } @else {
                 <dl class="grid sm:grid-cols-3 gap-6">
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Họ và tên</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Họ và tên', 'Full name') }}</dt>
                     <dd class="mt-1.5 text-base font-bold text-[var(--text-primary)]">
                       {{ currentFullName() || user()?.fullName }}
                     </dd>
                   </div>
                   <div class="min-w-0">
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Địa chỉ Email</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Địa chỉ Email', 'Email address') }}</dt>
                     <dd class="mt-1.5 text-base font-medium text-[var(--text-secondary)] break-words">
                       {{ user()?.email }}
                     </dd>
                   </div>
                   <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">Số điện thoại xác thực</dt>
+                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Số điện thoại xác thực', 'Verified phone number') }}</dt>
                     <dd class="mt-1.5 flex items-center gap-2 flex-wrap">
                       <span class="text-base font-sans tabular-nums font-bold" [ngClass]="phoneNumber() ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] italic text-xs'">
-                        {{ phoneNumber() || 'Chưa liên kết' }}
+                        {{ phoneNumber() || i18n.pick('Chưa liên kết', 'Not linked') }}
                       </span>
                       <button
                         type="button"
@@ -476,7 +475,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-[var(--brand-primary)] bg-[var(--brand-primary-50)] hover:opacity-90 border border-[var(--border-subtle)] cursor-pointer transition-colors"
                       >
                         <i class="pi pi-phone mr-1"></i>
-                        {{ phoneNumber() ? 'Đổi SĐT' : 'Liên kết SĐT' }}
+                        {{ phoneNumber() ? i18n.pick('Đổi SĐT', 'Change phone') : i18n.pick('Liên kết SĐT', 'Link phone') }}
                       </button>
                     </dd>
                   </div>
@@ -486,13 +485,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <!-- Recent Bookings Preview inside Overview -->
               <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
                 <div class="flex items-center justify-between">
-                  <h3 class="text-sm font-bold text-[var(--text-primary)]">Đặt phòng gần đây của bạn</h3>
+                  <h3 class="text-sm font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt phòng gần đây của bạn', 'Recent bookings') }}</h3>
                   <button
                     type="button"
                     (click)="selectTab('bookings')"
                     class="min-h-11 inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
                   >
-                    <span>Xem tất cả (<span class="tabular-nums">{{ bookings().length }}</span>)</span>
+                    <span>{{ i18n.pick('Xem tất cả', 'View all') }} (<span class="tabular-nums">{{ bookings().length }}</span>)</span>
                     <i class="pi pi-arrow-right text-xs"></i>
                   </button>
                 </div>
@@ -500,9 +499,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 @if (bookings().length === 0) {
                   <app-empty-state
                     icon="pi-calendar-times"
-                    title="Chưa có chuyến lưu trú nào"
-                    description="Bạn chưa có chuyến lưu trú nào gắn với tài khoản này. Khám phá các khách sạn & cơ sở lưu trú ngay!"
-                    actionLabel="Tìm phòng ngay"
+                    [title]="i18n.pick('Chưa có chuyến lưu trú nào', 'No stays yet')"
+                    [description]="i18n.pick('Bạn chưa có chuyến lưu trú nào gắn với tài khoản này. Khám phá các khách sạn & cơ sở lưu trú ngay!', 'This account has no stays yet. Explore hotels and other places to stay.')"
+                    [actionLabel]="i18n.pick('Tìm phòng ngay', 'Find a room')"
                     actionIcon="pi pi-arrow-right"
                     (actionClick)="goToBooking()"
                   />
@@ -520,7 +519,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             />
                           </div>
                           <p class="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums inline-flex items-center gap-1 flex-wrap">
-                            <span>Mã: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span></span>
+                            <span>{{ i18n.pick('Mã', 'Code') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span></span>
                             <span>•</span>
                             <span>{{ b.checkInDate }}</span>
                             <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
@@ -533,7 +532,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             [routerLink]="['/booking/status', b.lookupToken || b.reference]"
                             class="min-h-11 inline-flex items-center px-3 py-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-canvas)]"
                           >
-                            Chi tiết
+                            {{ i18n.pick('Chi tiết', 'Details') }}
                           </a>
                         </div>
                       </div>
@@ -546,29 +545,29 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             @case ('bookings') {
               <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
                 <div>
-                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">Đặt phòng và hóa đơn</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">Danh sách các đặt phòng gắn liền với tài khoản của bạn</p>
+                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt phòng và hóa đơn', 'Bookings and invoices') }}</h2>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Danh sách các đặt phòng gắn liền với tài khoản của bạn', 'Bookings linked to your account') }}</p>
                 </div>
                 <button
                   type="button"
                   (click)="loadBookings()"
                   class="min-h-11 px-3 inline-flex items-center text-xs text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
                 >
-                  Làm mới
+                  {{ i18n.pick('Làm mới', 'Refresh') }}
                 </button>
               </div>
 
               @if (isLoadingBookings()) {
                 <div class="py-12 text-center text-[var(--text-muted)] text-sm">
                   <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] text-xl mb-2"></i>
-                  <p>Đang tải danh sách đặt phòng...</p>
+                  <p>{{ i18n.pick('Đang tải danh sách đặt phòng...', 'Loading bookings...') }}</p>
                 </div>
               } @else if (bookings().length === 0) {
                 <app-empty-state
                   icon="pi-calendar-times"
-                  title="Bạn chưa có đơn đặt phòng nào"
-                  description="Các chuyến lưu trú bạn đặt sau khi đăng nhập sẽ tự động hiển thị tại đây."
-                  actionLabel="Khám phá chỗ nghỉ ngay"
+                  [title]="i18n.pick('Bạn chưa có đơn đặt phòng nào', 'No bookings yet')"
+                  [description]="i18n.pick('Các chuyến lưu trú bạn đặt sau khi đăng nhập sẽ tự động hiển thị tại đây.', 'Bookings you make while signed in will appear here automatically.')"
+                  [actionLabel]="i18n.pick('Khám phá chỗ nghỉ ngay', 'Explore places to stay')"
                   (actionClick)="goToBooking()"
                 />
               } @else {
@@ -585,10 +584,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           />
                         </div>
                         <p class="text-xs text-[var(--text-muted)]">
-                          Mã đặt chỗ: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span> • {{ b.roomTypeName }}
+                          {{ i18n.pick('Mã đặt chỗ', 'Booking reference') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span> • {{ b.roomTypeName }}
                         </p>
                         <p class="text-xs text-[var(--text-secondary)] mt-1">
-                          Lưu trú: <strong>{{ b.checkInDate }}</strong> đến <strong>{{ b.checkOutDate }}</strong> ({{ getRentalTypeLabel(b.rentalType) }})
+                          {{ i18n.pick('Lưu trú', 'Stay') }}: <strong>{{ b.checkInDate }}</strong> {{ i18n.pick('đến', 'to') }} <strong>{{ b.checkOutDate }}</strong> ({{ getRentalTypeLabel(b.rentalType) }})
                         </p>
                       </div>
                       <div class="text-right sm:shrink-0">
@@ -599,7 +598,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           [routerLink]="['/booking/status', b.lookupToken || b.reference]"
                           class="min-h-11 inline-flex items-center gap-1 px-2 text-xs text-[var(--brand-primary)] hover:underline font-semibold mt-1"
                         >
-                          Xem chi tiết <i class="pi pi-arrow-right text-xs"></i>
+                          {{ i18n.pick('Xem chi tiết', 'View details') }} <i class="pi pi-arrow-right text-xs"></i>
                         </a>
                       </div>
                     </article>
@@ -611,28 +610,28 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <div class="pt-6 border-t border-[var(--border-subtle)] space-y-4">
                 <div class="flex items-center justify-between">
                   <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">Hóa đơn lưu trú của bạn</h3>
-                    <p class="text-xs text-[var(--text-muted)]">Hóa đơn phát sinh từ các đơn đặt phòng đã xác nhận hoặc trả phòng</p>
+                    <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Hóa đơn lưu trú của bạn', 'Your invoices') }}</h3>
+                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Hóa đơn phát sinh từ các đơn đặt phòng đã xác nhận hoặc trả phòng', 'Invoices for confirmed or completed stays') }}</p>
                   </div>
                   <button
                     type="button"
                     (click)="loadInvoices()"
                     class="min-h-11 px-3 inline-flex items-center text-xs text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
                   >
-                    Tải lại hóa đơn
+                    {{ i18n.pick('Tải lại hóa đơn', 'Refresh invoices') }}
                   </button>
                 </div>
 
                 @if (isLoadingInvoices()) {
                   <div class="py-6 text-center text-[var(--text-muted)] text-xs">
                     <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                    <span>Đang tải danh sách hóa đơn...</span>
+                    <span>{{ i18n.pick('Đang tải danh sách hóa đơn...', 'Loading invoices...') }}</span>
                   </div>
                 } @else if (invoices().length === 0) {
                   <app-empty-state
                     icon="pi-receipt"
-                    title="Chưa có hóa đơn lưu trú"
-                    description="Chưa có hóa đơn lưu trú nào được ghi nhận cho tài khoản này."
+                    [title]="i18n.pick('Chưa có hóa đơn lưu trú', 'No invoices yet')"
+                    [description]="i18n.pick('Chưa có hóa đơn lưu trú nào được ghi nhận cho tài khoản này.', 'There are no invoices for this account yet.')"
                   />
                 } @else {
                   <div class="space-y-3">
@@ -649,8 +648,17 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             />
                           </div>
                           <p class="text-xs text-[var(--text-muted)]">
-                            Mã đặt phòng: <span class="font-mono">{{ inv.reservationCode }}</span> • {{ inv.roomName }} • {{ inv.issuedAt }}
+                            {{ i18n.pick('Mã đặt phòng', 'Booking code') }}: <span class="font-mono">{{ inv.reservationCode }}</span> • {{ inv.roomName }} • {{ inv.issuedAt }}
                           </p>
+                          @if ((inv.promoDiscountAmount ?? 0) > 0) {
+                            <p class="text-xs break-all text-[var(--status-success-fg)]">Voucher {{ inv.promoCode }} · -{{ inv.promoDiscountAmount | vndCurrency }}</p>
+                          }
+                          @if (inv.pointsDiscountAmount > 0) {
+                            <p class="text-xs text-[var(--status-success-fg)]">Đổi {{ inv.pointsUsed || '' }} điểm thưởng · -{{ inv.pointsDiscountAmount | vndCurrency }}</p>
+                          }
+                          @if ((inv.otherDiscountAmount ?? 0) > 0) {
+                            <p class="text-xs text-[var(--status-success-fg)]">Giảm giá khác · -{{ inv.otherDiscountAmount | vndCurrency }}</p>
+                          }
                         </div>
                         <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                           <span class="font-sans tabular-nums font-extrabold text-[var(--brand-primary)] text-sm mr-1">{{ inv.grandTotal | vndCurrency }}</span>
@@ -660,7 +668,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--brand-primary)] hover:opacity-90 cursor-pointer"
                           >
                             <i class="pi pi-print text-xs"></i>
-                            <span>Xem &amp; In hóa đơn</span>
+                            <span>{{ i18n.pick('Xem & In hóa đơn', 'View & print invoice') }}</span>
                           </button>
                         </div>
                       </div>
@@ -672,23 +680,23 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <!-- Thông tin xuất Hóa đơn lưu trú PDF (PUT /api/guest/vat-profile) -->
               <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
                 <div>
-                  <h3 class="text-base font-bold text-[var(--text-primary)]">Thông tin xuất Hóa đơn lưu trú PDF</h3>
-                  <p class="text-xs text-[var(--text-muted)]">Lưu thông tin đơn vị / doanh nghiệp để hiển thị trên Hóa đơn lưu trú PDF khi cần</p>
+                  <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin xuất Hóa đơn lưu trú PDF', 'PDF invoice details') }}</h3>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Lưu thông tin đơn vị / doanh nghiệp để hiển thị trên Hóa đơn lưu trú PDF khi cần', 'Save your company details for use on PDF invoices.') }}</p>
                 </div>
                 <form (ngSubmit)="saveVatProfile()" class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[var(--surface-subtle)] p-4 rounded-xl border border-[var(--border-subtle)]">
                   <div>
-                    <label for="vat-company-name" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Tên công ty</label>
+                    <label for="vat-company-name" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Tên công ty', 'Company name') }}</label>
                     <input
                       id="vat-company-name"
                       type="text"
                       [(ngModel)]="vatCompanyName"
                       name="vatCompanyName"
-                      placeholder="Công ty TNHH..."
+                      [placeholder]="i18n.pick('Công ty TNHH...', 'Company Ltd...')"
                       class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                     />
                   </div>
                   <div>
-                    <label for="vat-tax-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Mã số thuế</label>
+                    <label for="vat-tax-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Mã số thuế', 'Tax ID') }}</label>
                     <input
                       id="vat-tax-code"
                       type="text"
@@ -699,13 +707,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     />
                   </div>
                   <div>
-                    <label for="vat-company-address" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Địa chỉ xuất hóa đơn</label>
+                    <label for="vat-company-address" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Địa chỉ xuất hóa đơn', 'Billing address') }}</label>
                     <input
                       id="vat-company-address"
                       type="text"
                       [(ngModel)]="vatAddress"
                       name="vatAddress"
-                      placeholder="Địa chỉ đăng ký kinh doanh..."
+                      [placeholder]="i18n.pick('Địa chỉ đăng ký kinh doanh...', 'Registered business address...')"
                       class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
                     />
                   </div>
@@ -715,7 +723,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       [disabled]="isSavingVat()"
                       class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
-                      {{ isSavingVat() ? 'Đang lưu...' : 'Lưu thông tin VAT' }}
+                      {{ isSavingVat() ? i18n.pick('Đang lưu...', 'Saving...') : i18n.pick('Lưu thông tin VAT', 'Save VAT details') }}
                     </button>
                   </div>
                 </form>
@@ -725,8 +733,8 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             @case ('loyalty') {
               <div class="border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">Hội viên và điểm thưởng</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">Số dư điểm thưởng thực tế từ hệ thống sổ cái điểm</p>
+                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Hội viên và điểm thưởng', 'Memberships and rewards') }}</h2>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Số dư điểm thưởng thực tế từ hệ thống sổ cái điểm', 'Current balance from your rewards activity') }}</p>
                 </div>
                 <button
                   #enrollTriggerBtn
@@ -735,26 +743,26 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto"
                 >
                   <i class="pi pi-id-card text-xs"></i>
-                  <span>Đăng ký thẻ hội viên</span>
+                  <span>{{ i18n.pick('Đăng ký thẻ hội viên', 'Join a loyalty program') }}</span>
                 </button>
               </div>
 
               @if (loyaltyData(); as loyalty) {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div class="bg-[var(--brand-primary-50)] p-4 rounded-xl border border-[var(--border-subtle)]">
-                    <span class="text-xs font-semibold text-[var(--brand-primary)]">Tổng điểm tích lũy</span>
+                    <span class="text-xs font-semibold text-[var(--brand-primary)]">{{ i18n.pick('Tổng điểm tích lũy', 'Total points') }}</span>
                     <p class="text-2xl font-sans font-extrabold text-[var(--text-primary)] tabular-nums mt-1">{{ loyalty.totalPoints | number }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block tabular-nums">Quy đổi ~ {{ loyalty.pointsValueVnd | vndCurrency }}</span>
+                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block tabular-nums">{{ i18n.pick('Quy đổi ~', 'Worth about') }} {{ loyalty.pointsValueVnd | vndCurrency }}</span>
                   </div>
                   <div class="bg-[var(--status-success-bg)] p-4 rounded-xl border border-[var(--status-success-border)]">
-                    <span class="text-xs font-semibold text-[var(--status-success-fg)]">Điểm đã hoàn trả</span>
+                    <span class="text-xs font-semibold text-[var(--status-success-fg)]">{{ i18n.pick('Điểm đã hoàn trả', 'Refunded points') }}</span>
                     <p class="text-2xl font-sans font-extrabold text-[var(--status-success-fg)] tabular-nums mt-1">{{ loyalty.totalPointsRefunded | number }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">Từ các đơn hủy hợp lệ</span>
+                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">{{ i18n.pick('Từ các đơn hủy hợp lệ', 'From eligible cancellations') }}</span>
                   </div>
                   <div class="bg-[var(--status-warning-bg)] p-4 rounded-xl border border-[var(--status-warning-border)]">
-                    <span class="text-xs font-semibold text-[var(--status-warning-fg)]">Thẻ hội viên</span>
+                    <span class="text-xs font-semibold text-[var(--status-warning-fg)]">{{ i18n.pick('Thẻ hội viên', 'Membership cards') }}</span>
                     <p class="text-2xl font-sans font-extrabold text-[var(--status-warning-fg)] tabular-nums mt-1">{{ loyalty.memberships?.length || 0 }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">Tại các chuỗi liên kết</span>
+                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">{{ i18n.pick('Tại các chuỗi liên kết', 'Across participating hotel chains') }}</span>
                   </div>
                 </div>
 
@@ -767,11 +775,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                           <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">{{ m.tier }}</span>
                         </div>
                         <div class="text-xs text-[var(--text-muted)]">
-                          Mã thẻ: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ m.memberCode }}</span> • {{ m.enrolledPropertyName }}
+                          {{ i18n.pick('Mã thẻ', 'Card number') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ m.memberCode }}</span> • {{ m.enrolledPropertyName }}
                         </div>
                         <div class="flex items-center justify-between text-xs pt-1">
-                          <span class="text-[var(--text-secondary)]">Điểm hiện có: <strong class="font-sans tabular-nums text-[var(--brand-primary)]">{{ m.pointsBalance | number }}</strong></span>
-                          <span class="text-[var(--status-success-fg)] font-semibold">Ưu đãi {{ m.discountPercent }}%</span>
+                          <span class="text-[var(--text-secondary)]">{{ i18n.pick('Điểm hiện có', 'Available points') }}: <strong class="font-sans tabular-nums text-[var(--brand-primary)]">{{ m.pointsBalance | number }}</strong></span>
+                          <span class="text-[var(--status-success-fg)] font-semibold">{{ i18n.pick('Ưu đãi', 'Discount') }} {{ m.discountPercent }}%</span>
                         </div>
                       </div>
                     }
@@ -779,7 +787,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 }
               } @else {
                 <p class="text-sm text-[var(--text-secondary)]">
-                  Chưa có dữ liệu hội viên theo tài khoản. Điểm thưởng sẽ được tích lũy khi bạn hoàn tất chuyến lưu trú.
+                  {{ i18n.pick('Chưa có dữ liệu hội viên theo tài khoản. Điểm thưởng sẽ được tích lũy khi bạn hoàn tất chuyến lưu trú.', 'This account has no memberships yet. You will earn points after completing a stay.') }}
                 </p>
               }
 
@@ -787,11 +795,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                   <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">Lịch sử sổ cái điểm thưởng</h3>
-                    <p class="text-xs text-[var(--text-muted)]">Chi tiết giao dịch tích điểm, tiêu điểm và hoàn điểm</p>
+                    <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Lịch sử sổ cái điểm thưởng', 'Rewards history') }}</h3>
+                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Chi tiết giao dịch tích điểm, tiêu điểm và hoàn điểm', 'Points earned, redeemed and refunded') }}</p>
                   </div>
                   <div class="flex items-center gap-1.5 flex-wrap">
-                    @for (f of ledgerFilters; track f.value) {
+                    @for (f of ledgerFilters(); track f.value) {
                       <button
                         type="button"
                         (click)="filterLedger(f.value)"
@@ -809,13 +817,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 @if (isLoadingLedger()) {
                   <div class="py-6 text-center text-[var(--text-muted)] text-xs">
                     <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                    <span>Đang tải lịch sử điểm thưởng...</span>
+                    <span>{{ i18n.pick('Đang tải lịch sử điểm thưởng...', 'Loading rewards history...') }}</span>
                   </div>
                 } @else if (loyaltyLedger().length === 0) {
                   <app-empty-state
                     icon="pi-star"
-                    title="Chưa có biến động điểm"
-                    description="Chưa phát sinh giao dịch biến động điểm thưởng nào."
+                    [title]="i18n.pick('Chưa có biến động điểm', 'No points activity yet')"
+                    [description]="i18n.pick('Chưa phát sinh giao dịch biến động điểm thưởng nào.', 'Your rewards transactions will appear here.')"
                   />
                 } @else {
                   <div class="space-y-2">
@@ -824,7 +832,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                         <div class="space-y-0.5 min-w-0">
                           <div class="font-bold text-[var(--text-primary)] truncate">{{ item.description || item.type }}</div>
                           <div class="text-[var(--text-muted)] truncate">
-                            {{ item.propertyName }} • Mã đơn: <span class="font-mono">{{ item.reservationCode }}</span> • {{ item.createdAt }}
+                            {{ item.propertyName }} • {{ i18n.pick('Mã đơn', 'Booking code') }}: <span class="font-mono">{{ item.reservationCode }}</span> • {{ item.createdAt }}
                           </div>
                         </div>
                         <div class="text-right shrink-0">
@@ -832,9 +840,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             class="font-sans tabular-nums font-extrabold text-sm"
                             [ngClass]="item.pointsDelta >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'"
                           >
-                            {{ item.pointsDelta >= 0 ? '+' : '' }}{{ item.pointsDelta | number }} điểm
+                            {{ item.pointsDelta >= 0 ? '+' : '' }}{{ item.pointsDelta | number }} {{ i18n.pick('điểm', item.pointsDelta === 1 || item.pointsDelta === -1 ? 'point' : 'points') }}
                           </div>
-                          <div class="text-xs text-[var(--text-muted)] font-sans tabular-nums">Số dư: {{ item.balanceAfter | number }}</div>
+                          <div class="text-xs text-[var(--text-muted)] font-sans tabular-nums">{{ i18n.pick('Số dư', 'Balance') }}: {{ item.balanceAfter | number }}</div>
                         </div>
                       </div>
                     }
@@ -845,16 +853,16 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
             @case ('security') {
               <div class="border-b border-[var(--border-subtle)] pb-4">
-                <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">Bảo mật tài khoản &amp; Liên kết đăng nhập</h2>
-                <p class="text-xs text-[var(--text-muted)] mt-0.5">Quản lý mật khẩu đăng nhập và các tài khoản liên kết Google</p>
+                <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Bảo mật tài khoản & Liên kết đăng nhập', 'Account security & linked accounts') }}</h2>
+                <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Quản lý mật khẩu đăng nhập và các tài khoản liên kết Google', 'Manage your password and linked Google accounts') }}</p>
               </div>
 
               <!-- 1. LIÊN KẾT TÀI KHOẢN MẠNG XÃ HỘI (GOOGLE) -->
               <div class="space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">Tài khoản liên kết</h3>
-                    <p class="text-xs text-[var(--text-muted)]">Đăng nhập một chạm bằng tài khoản Google đã xác thực</p>
+                    <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Tài khoản liên kết', 'Linked accounts') }}</h3>
+                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Đăng nhập một chạm bằng tài khoản Google đã xác thực', 'Sign in with a verified Google account') }}</p>
                   </div>
                   @if (!hasLinkedGoogle()) {
                     <button
@@ -865,10 +873,10 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     >
                       @if (isLinkingSocial()) {
                         <i class="pi pi-spin pi-spinner text-xs"></i>
-                        <span>Đang liên kết Google...</span>
+                        <span>{{ i18n.pick('Đang liên kết Google...', 'Linking Google account...') }}</span>
                       } @else {
                         <i class="pi pi-google text-[var(--status-danger-fg)] text-xs"></i>
-                        <span>Liên kết tài khoản Google</span>
+                        <span>{{ i18n.pick('Liên kết tài khoản Google', 'Link Google account') }}</span>
                       }
                     </button>
                   }
@@ -877,13 +885,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 @if (isLoadingSocialAccounts()) {
                   <div class="py-4 text-xs text-[var(--text-muted)]">
                     <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                    <span>Đang tải danh sách liên kết...</span>
+                    <span>{{ i18n.pick('Đang tải danh sách liên kết...', 'Loading linked accounts...') }}</span>
                   </div>
                 } @else if (socialAccounts().length === 0) {
                   <app-empty-state
                     icon="pi-google"
-                    title="Chưa liên kết tài khoản mạng xã hội"
-                    description="Liên kết Google để đăng nhập nhanh và đồng bộ đặt phòng."
+                    [title]="i18n.pick('Chưa liên kết tài khoản mạng xã hội', 'No social accounts linked')"
+                    [description]="i18n.pick('Liên kết Google để đăng nhập nhanh và đồng bộ đặt phòng.', 'Link Google for faster sign-in and booking sync.')"
                   />
                 } @else {
                   <div class="space-y-2.5">
@@ -895,17 +903,17 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                             <span class="text-xs font-bold text-[var(--text-primary)] truncate">{{ acc.providerEmail }}</span>
                           </div>
                           <p class="text-xs text-[var(--text-muted)]">
-                            Đăng nhập gần nhất: {{ acc.lastLoginAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}
+                            {{ i18n.pick('Đăng nhập gần nhất', 'Last sign-in') }}: {{ acc.lastLoginAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}
                           </p>
                         </div>
                         <button
                           type="button"
                           (click)="unlinkSocial(acc.provider)"
                           [disabled]="unlinkingProvider() === acc.provider || (!hasLocalPassword() && socialAccounts().length <= 1)"
-                          [title]="!hasLocalPassword() && socialAccounts().length <= 1 ? 'Cần có mật khẩu hoặc phương thức khác trước khi hủy liên kết duy nhất' : 'Hủy liên kết tài khoản'"
+                          [title]="!hasLocalPassword() && socialAccounts().length <= 1 ? i18n.pick('Cần có mật khẩu hoặc phương thức khác trước khi hủy liên kết duy nhất', 'Set a password or add another sign-in method before unlinking your only account') : i18n.pick('Hủy liên kết tài khoản', 'Unlink account')"
                           class="min-h-11 px-4 py-2 rounded-xl border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] hover:opacity-90 text-[var(--status-danger-fg)] text-xs font-semibold cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 self-start sm:self-auto"
                         >
-                          {{ unlinkingProvider() === acc.provider ? 'Đang hủy...' : 'Hủy liên kết' }}
+                          {{ unlinkingProvider() === acc.provider ? i18n.pick('Đang hủy...', 'Unlinking...') : i18n.pick('Hủy liên kết', 'Unlink') }}
                         </button>
                       </div>
                     }
@@ -914,7 +922,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
                 @if (!hasLocalPassword() && socialAccounts().length <= 1 && socialAccounts().length > 0) {
                   <p class="text-xs text-[var(--status-warning-fg)] bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] rounded-xl p-3">
-                    Tài khoản của bạn chưa có mật khẩu cục bộ, nên không thể hủy phương thức đăng nhập Google duy nhất.
+                    {{ i18n.pick('Tài khoản của bạn chưa có mật khẩu cục bộ, nên không thể hủy phương thức đăng nhập Google duy nhất.', 'Google is your only sign-in method. Set a password before unlinking it.') }}
                   </p>
                 }
               </div>
@@ -922,18 +930,18 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <!-- 2. ĐỔI MẬT KHẨU (CHANGE PASSWORD) -->
               <div class="pt-6 border-t border-[var(--border-subtle)] space-y-4">
                 <div>
-                  <h3 class="text-base font-bold text-[var(--text-primary)]">Đổi mật khẩu</h3>
-                  <p class="text-xs text-[var(--text-muted)]">Mật khẩu mới cần tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt</p>
+                  <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Đổi mật khẩu', 'Change password') }}</h3>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Mật khẩu mới cần tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt', 'Use at least 8 characters with uppercase and lowercase letters, a number and a special character.') }}</p>
                 </div>
 
                 @if (!hasLocalPassword() && socialAccountsLoaded()) {
                   <div class="p-4 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
-                    Tài khoản hiện đang đăng nhập bằng Google / SMS OTP và chưa thiết lập mật khẩu cục bộ.
+                    {{ i18n.pick('Tài khoản hiện đang đăng nhập bằng Google / SMS OTP và chưa thiết lập mật khẩu cục bộ.', 'You sign in with Google or an SMS code and have not set a password yet.') }}
                   </div>
                 } @else {
                   <form (ngSubmit)="submitChangePassword()" class="max-w-lg space-y-3.5 bg-[var(--surface-subtle)] p-5 rounded-2xl border border-[var(--border-subtle)]">
                     <div>
-                      <label for="profile-current-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Mật khẩu hiện tại</label>
+                      <label for="profile-current-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Mật khẩu hiện tại', 'Current password') }}</label>
                       <input
                         id="profile-current-password"
                         type="password"
@@ -945,7 +953,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       />
                     </div>
                     <div>
-                      <label for="profile-new-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Mật khẩu mới</label>
+                      <label for="profile-new-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Mật khẩu mới', 'New password') }}</label>
                       <input
                         id="profile-new-password"
                         type="password"
@@ -958,7 +966,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       />
                     </div>
                     <div>
-                      <label for="profile-confirm-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">Xác nhận mật khẩu mới</label>
+                      <label for="profile-confirm-password" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Xác nhận mật khẩu mới', 'Confirm new password') }}</label>
                       <input
                         id="profile-confirm-password"
                         type="password"
@@ -981,7 +989,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       [disabled]="isChangingPassword()"
                       class="min-h-11 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer disabled:opacity-50"
                     >
-                      {{ isChangingPassword() ? 'Đang cập nhật...' : 'Cập nhật mật khẩu' }}
+                      {{ isChangingPassword() ? i18n.pick('Đang cập nhật...', 'Updating...') : i18n.pick('Cập nhật mật khẩu', 'Update password') }}
                     </button>
                   </form>
                 }
@@ -991,7 +999,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
         </section>
 
         <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-[var(--brand-primary)] hover:underline font-semibold text-sm">
-          <span>Tiếp tục khám phá chỗ nghỉ</span>
+          <span>{{ i18n.pick('Tiếp tục khám phá chỗ nghỉ', 'Explore more places to stay') }}</span>
           <i class="pi pi-arrow-right text-xs"></i>
         </a>
       }
@@ -1023,13 +1031,13 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
           >
             <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
               <div>
-                <h3 id="enroll-modal-title" class="text-base font-bold text-[var(--text-primary)]">Đăng ký thẻ hội viên mới</h3>
-                <p class="text-xs text-[var(--text-muted)]">Nhận ngay 50 điểm thưởng chào mừng khi gia nhập</p>
+                <h3 id="enroll-modal-title" class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Đăng ký thẻ hội viên mới', 'Join a new loyalty program') }}</h3>
+                <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Nhận ngay 50 điểm thưởng chào mừng khi gia nhập', 'Earn 50 welcome points when you join') }}</p>
               </div>
               <button
                 type="button"
                 (click)="closeEnrollModal()"
-                aria-label="Đóng hộp thoại đăng ký hội viên"
+                [attr.aria-label]="i18n.pick('Đóng hộp thoại đăng ký hội viên', 'Close membership dialog')"
                 class="min-h-11 min-w-11 rounded-xl text-[var(--text-muted)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer"
               >
                 <i class="pi pi-times text-xs"></i>
@@ -1039,15 +1047,15 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             @if (isLoadingEnrollProperties()) {
               <div class="py-6 text-center text-xs text-[var(--text-muted)]">
                 <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                <span>Đang tải danh sách cơ sở lưu trú...</span>
+                <span>{{ i18n.pick('Đang tải danh sách cơ sở lưu trú...', 'Loading properties...') }}</span>
               </div>
             } @else if (enrollProperties().length === 0) {
               <div class="p-4 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
-                Hiện chưa có cơ sở khả dụng hoặc bạn đã gia nhập tất cả các chuỗi hiện có.
+                {{ i18n.pick('Hiện chưa có cơ sở khả dụng hoặc bạn đã gia nhập tất cả các chuỗi hiện có.', 'No properties are available or you have already joined every participating chain.') }}
               </div>
             } @else {
               <div class="space-y-3">
-                <label for="enroll-property-select" class="block text-xs font-bold text-[var(--text-secondary)]">Chọn cơ sở tham gia</label>
+                <label for="enroll-property-select" class="block text-xs font-bold text-[var(--text-secondary)]">{{ i18n.pick('Chọn cơ sở tham gia', 'Choose a property') }}</label>
                 <select
                   id="enroll-property-select"
                   [ngModel]="selectedEnrollPropertyId()"
@@ -1075,7 +1083,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 [disabled]="isEnrolling()"
                 class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-xs font-semibold text-[var(--text-secondary)] cursor-pointer"
               >
-                Đóng
+                {{ i18n.pick('Đóng', 'Close') }}
               </button>
               <button
                 type="button"
@@ -1083,7 +1091,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 [disabled]="isEnrolling() || !selectedEnrollPropertyId()"
                 class="min-h-11 px-5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer disabled:opacity-50"
               >
-                {{ isEnrolling() ? 'Đang đăng ký...' : 'Đăng ký ngay (+50 điểm)' }}
+                {{ isEnrolling() ? i18n.pick('Đang đăng ký...', 'Joining...') : i18n.pick('Đăng ký ngay (+50 điểm)', 'Join now (+50 points)') }}
               </button>
             </div>
           </div>
@@ -1094,6 +1102,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
   `,
 })
 export class GuestProfilePageComponent implements OnInit {
+  readonly i18n = inject(I18nService);
   private readonly auth = inject(AuthService);
   private readonly guestAccountService = inject(GuestAccountService);
   private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
@@ -1122,10 +1131,11 @@ export class GuestProfilePageComponent implements OnInit {
   readonly profileLoaded = signal<boolean>(false);
   readonly showPhoneOtpModal = signal<boolean>(false);
   readonly isResendingVerification = signal<boolean>(false);
-  readonly verificationFeedback = signal<string>('');
+  private readonly verificationFeedbackText = signal<() => string>(() => '');
+  readonly verificationFeedback = computed(() => this.verificationFeedbackText()());
 
   readonly userInitials = computed(() => {
-    const name = (this.currentFullName() || this.user()?.fullName || 'Khách').trim();
+    const name = (this.currentFullName() || this.user()?.fullName || this.i18n.pick('Khách', 'Guest')).trim();
     const parts = name.split(/\s+/).filter(Boolean);
     if (parts.length >= 2) {
       return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -1177,7 +1187,8 @@ export class GuestProfilePageComponent implements OnInit {
   readonly enrollProperties = signal<PublicPropertyDto[]>([]);
   readonly selectedEnrollPropertyId = signal<string>('');
   readonly isEnrolling = signal<boolean>(false);
-  readonly enrollError = signal<string>('');
+  private readonly enrollErrorText = signal<() => string>(() => '');
+  readonly enrollError = computed(() => this.enrollErrorText()());
 
   readonly socialAccounts = signal<SocialAccountItemDto[]>([]);
   readonly hasLocalPassword = signal<boolean>(true);
@@ -1193,18 +1204,19 @@ export class GuestProfilePageComponent implements OnInit {
   newPassword = '';
   confirmNewPassword = '';
   readonly isChangingPassword = signal<boolean>(false);
-  readonly changePasswordError = signal<string>('');
+  private readonly changePasswordErrorText = signal<() => string>(() => '');
+  readonly changePasswordError = computed(() => this.changePasswordErrorText()());
 
   vatCompanyName = '';
   vatTaxCode = '';
   vatAddress = '';
 
-  readonly ledgerFilters = [
-    { value: '', label: 'Tất cả' },
-    { value: 'Earned', label: 'Cộng điểm' },
-    { value: 'Redeemed', label: 'Đổi điểm' },
-    { value: 'Refunded', label: 'Hoàn điểm' },
-  ];
+  readonly ledgerFilters = computed(() => [
+    { value: '', label: this.i18n.pick('Tất cả', 'All') },
+    { value: 'Earned', label: this.i18n.pick('Cộng điểm', 'Earned') },
+    { value: 'Redeemed', label: this.i18n.pick('Đổi điểm', 'Redeemed') },
+    { value: 'Refunded', label: this.i18n.pick('Hoàn điểm', 'Refunded') },
+  ]);
 
   readonly activeBookingsCount = computed(() =>
     this.bookings().filter(
@@ -1218,17 +1230,17 @@ export class GuestProfilePageComponent implements OnInit {
       .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0)
   );
 
-  readonly breadcrumbItems: BreadcrumbItem[] = [
-    { label: 'Trang chủ', url: '/booking', icon: 'pi pi-home', isLast: false },
-    { label: 'Tài khoản & Chuyến lưu trú', url: '/booking/profile', isLast: true },
-  ];
+  readonly breadcrumbItems = computed<BreadcrumbItem[]>(() => [
+    { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false },
+    { label: this.i18n.pick('Tài khoản & Chuyến lưu trú', 'Account & stays'), url: '/booking/profile', isLast: true },
+  ]);
 
-  readonly tabs = [
-    { id: 'account', label: 'Tổng quan & Hồ sơ' },
-    { id: 'bookings', label: 'Đặt phòng & Hóa đơn' },
-    { id: 'loyalty', label: 'Ví điểm & Hội viên' },
-    { id: 'security', label: 'Bảo mật & Liên kết' },
-  ];
+  readonly tabs = computed(() => [
+    { id: 'account', label: this.i18n.pick('Tổng quan & Hồ sơ', 'Overview & profile') },
+    { id: 'bookings', label: this.i18n.pick('Đặt phòng & Hóa đơn', 'Bookings & invoices') },
+    { id: 'loyalty', label: this.i18n.pick('Ví điểm & Hội viên', 'Rewards & memberships') },
+    { id: 'security', label: this.i18n.pick('Bảo mật & Liên kết', 'Security & linked accounts') },
+  ]);
 
   ngOnInit(): void {
     if (this.isGuest()) {
@@ -1286,7 +1298,7 @@ export class GuestProfilePageComponent implements OnInit {
     }
     const email = this.user()?.email;
     this.isResendingVerification.set(true);
-    this.verificationFeedback.set('');
+    this.verificationFeedbackText.set(() => '');
 
     this.guestAccountService
       .resendVerificationEmail(email)
@@ -1294,13 +1306,13 @@ export class GuestProfilePageComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.isResendingVerification.set(false);
-          const msg = res?.message || 'Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư (kể cả thư rác).';
-          this.verificationFeedback.set(msg);
-          this.alert.success(msg);
+          const msg = () => this.i18n.pick(res?.message || 'Đã gửi lại email xác thực. Vui lòng kiểm tra hộp thư (kể cả thư rác).', 'Verification email sent again. Please check your inbox and spam folder.');
+          this.verificationFeedbackText.set(msg);
+          this.alert.success(msg());
         },
         error: (err) => {
           this.isResendingVerification.set(false);
-          this.alert.error(err?.error?.message || 'Không thể gửi lại email xác thực lúc này.');
+          this.alert.error(err?.error?.message || this.i18n.pick('Không thể gửi lại email xác thực lúc này.', 'Unable to resend the verification email right now.'));
         },
       });
   }
@@ -1331,11 +1343,11 @@ export class GuestProfilePageComponent implements OnInit {
           this.currentFullName.set(updated.fullName);
           this.currentAvatarUrl.set(updated.avatarUrl || '');
           this.auth.updateCurrentUser({ fullName: updated.fullName, avatarUrl: updated.avatarUrl });
-          this.alert.success('Hồ sơ cá nhân và ảnh đại diện đã được cập nhật thành công.');
+          this.alert.success(this.i18n.pick('Hồ sơ cá nhân và ảnh đại diện đã được cập nhật thành công.', 'Your profile and photo have been updated.'));
         },
         error: (err) => {
           this.isSaving.set(false);
-          this.alert.error(err?.error?.message || 'Không thể cập nhật hồ sơ vào lúc này.');
+          this.alert.error(err?.error?.message || this.i18n.pick('Không thể cập nhật hồ sơ vào lúc này.', 'Unable to update your profile right now.'));
         },
       });
   }
@@ -1437,11 +1449,11 @@ export class GuestProfilePageComponent implements OnInit {
       .subscribe({
         next: () => {
           this.isSavingVat.set(false);
-          this.alert.success('Cập nhật thông tin xuất hóa đơn VAT thành công.');
+          this.alert.success(this.i18n.pick('Cập nhật thông tin xuất hóa đơn VAT thành công.', 'VAT details updated.'));
         },
         error: (err) => {
           this.isSavingVat.set(false);
-          this.alert.error(err?.error?.message || 'Không thể cập nhật thông tin VAT lúc này.');
+          this.alert.error(err?.error?.message || this.i18n.pick('Không thể cập nhật thông tin VAT lúc này.', 'Unable to update your VAT details right now.'));
         },
       });
   }
@@ -1453,7 +1465,7 @@ export class GuestProfilePageComponent implements OnInit {
       (typeof document !== 'undefined' && document.activeElement instanceof HTMLElement
         ? document.activeElement
         : undefined);
-    this.enrollError.set('');
+    this.enrollErrorText.set(() => '');
     this.selectedEnrollPropertyId.set('');
     this.showEnrollModal.set(true);
 
@@ -1520,7 +1532,7 @@ export class GuestProfilePageComponent implements OnInit {
     }
 
     this.isEnrolling.set(true);
-    this.enrollError.set('');
+    this.enrollErrorText.set(() => '');
 
     this.guestAccountService
       .enrollMembership(propertyId)
@@ -1530,12 +1542,12 @@ export class GuestProfilePageComponent implements OnInit {
           this.isEnrolling.set(false);
           this.showEnrollModal.set(false);
           this.restoreEnrollTriggerFocus();
-          this.alert.success(`Đăng ký thành viên ${membership.enrolledPropertyName} thành công!`);
+          this.alert.success(this.i18n.pick(`Đăng ký thành viên ${membership.enrolledPropertyName} thành công!`, `You have joined ${membership.enrolledPropertyName}!`));
           this.loadLoyalty();
         },
         error: (err) => {
           this.isEnrolling.set(false);
-          this.enrollError.set(err?.error?.message || 'Không thể đăng ký thẻ hội viên lúc này.');
+          this.enrollErrorText.set(() => err?.error?.message || this.i18n.pick('Không thể đăng ký thẻ hội viên lúc này.', 'Unable to join the loyalty program right now.'));
         },
       });
   }
@@ -1566,7 +1578,7 @@ export class GuestProfilePageComponent implements OnInit {
       return;
     }
     if (!this.socialAuth) {
-      this.alert.error('Chức năng liên kết Google chưa được cấu hình.');
+      this.alert.error(this.i18n.pick('Chức năng liên kết Google chưa được cấu hình.', 'Google account linking has not been set up.'));
       return;
     }
 
@@ -1575,7 +1587,7 @@ export class GuestProfilePageComponent implements OnInit {
       const socialUser = await this.socialAuth.signInWithGoogle();
       const idToken = socialUser.idToken;
       if (!idToken) {
-        throw new Error('Không nhận được mã xác thực Google.');
+        throw new Error(this.i18n.pick('Không nhận được mã xác thực Google.', 'No Google verification code was received.'));
       }
       this.guestAccountService
         .linkGoogleAccount(idToken)
@@ -1583,17 +1595,17 @@ export class GuestProfilePageComponent implements OnInit {
         .subscribe({
           next: () => {
             this.isLinkingSocial.set(false);
-            this.alert.success('Liên kết tài khoản Google thành công.');
+            this.alert.success(this.i18n.pick('Liên kết tài khoản Google thành công.', 'Google account linked.'));
             this.loadSocialAccounts();
           },
           error: (err) => {
             this.isLinkingSocial.set(false);
-            this.alert.error(err?.error?.message || 'Không thể liên kết tài khoản Google.');
+            this.alert.error(err?.error?.message || this.i18n.pick('Không thể liên kết tài khoản Google.', 'Unable to link your Google account.'));
           },
         });
     } catch (err) {
       this.isLinkingSocial.set(false);
-      const msg = err instanceof Error && err.message ? err.message : 'Liên kết Google không thành công.';
+      const msg = err instanceof Error && err.message ? err.message : this.i18n.pick('Liên kết Google không thành công.', 'Google account linking failed.');
       this.alert.error(msg);
     }
   }
@@ -1609,12 +1621,12 @@ export class GuestProfilePageComponent implements OnInit {
       .subscribe({
         next: (res) => {
           this.unlinkingProvider.set(null);
-          this.alert.success(res?.message || `Đã hủy liên kết ${provider}.`);
+          this.alert.success(this.i18n.pick(res?.message || `Đã hủy liên kết ${provider}.`, `${provider} unlinked.`));
           this.loadSocialAccounts();
         },
         error: (err) => {
           this.unlinkingProvider.set(null);
-          this.alert.error(err?.error?.message || `Không thể hủy liên kết ${provider}.`);
+          this.alert.error(err?.error?.message || this.i18n.pick(`Không thể hủy liên kết ${provider}.`, `Unable to unlink ${provider}.`));
         },
       });
   }
@@ -1629,11 +1641,11 @@ export class GuestProfilePageComponent implements OnInit {
     const confirmPwd = this.confirmNewPassword;
 
     if (!currentPwd || !nextPwd) {
-      this.changePasswordError.set('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.');
+      this.changePasswordErrorText.set(() => this.i18n.pick('Vui lòng nhập đầy đủ mật khẩu hiện tại và mật khẩu mới.', 'Enter both your current and new passwords.'));
       return;
     }
     if (nextPwd !== confirmPwd) {
-      this.changePasswordError.set('Xác nhận mật khẩu mới không trùng khớp.');
+      this.changePasswordErrorText.set(() => this.i18n.pick('Xác nhận mật khẩu mới không trùng khớp.', 'The new passwords do not match.'));
       return;
     }
     if (
@@ -1643,16 +1655,16 @@ export class GuestProfilePageComponent implements OnInit {
       !/[0-9]/.test(nextPwd) ||
       !/[^a-zA-Z0-9]/.test(nextPwd)
     ) {
-      this.changePasswordError.set('Mật khẩu mới phải từ 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.');
+      this.changePasswordErrorText.set(() => this.i18n.pick('Mật khẩu mới phải từ 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.', 'Use at least 8 characters with uppercase and lowercase letters, a number and a special character.'));
       return;
     }
     if (nextPwd === currentPwd) {
-      this.changePasswordError.set('Mật khẩu mới phải khác mật khẩu hiện tại.');
+      this.changePasswordErrorText.set(() => this.i18n.pick('Mật khẩu mới phải khác mật khẩu hiện tại.', 'Choose a password different from your current one.'));
       return;
     }
 
     this.isChangingPassword.set(true);
-    this.changePasswordError.set('');
+    this.changePasswordErrorText.set(() => '');
 
     this.guestAccountService
       .changePassword({ currentPassword: currentPwd, newPassword: nextPwd })
@@ -1663,11 +1675,11 @@ export class GuestProfilePageComponent implements OnInit {
           this.currentPassword = '';
           this.newPassword = '';
           this.confirmNewPassword = '';
-          this.alert.success(res?.message || 'Đổi mật khẩu thành công.');
+          this.alert.success(this.i18n.pick(res?.message || 'Đổi mật khẩu thành công.', 'Your password has been changed.'));
         },
         error: (err) => {
           this.isChangingPassword.set(false);
-          this.changePasswordError.set(err?.error?.message || 'Không thể đổi mật khẩu lúc này.');
+          this.changePasswordErrorText.set(() => err?.error?.message || this.i18n.pick('Không thể đổi mật khẩu lúc này.', 'Unable to change your password right now.'));
         },
       });
   }
@@ -1675,52 +1687,58 @@ export class GuestProfilePageComponent implements OnInit {
   getBookingStatusLabel(status?: string | null): string {
     switch (status) {
       case 'PendingPayment':
-        return 'Chờ thanh toán';
+        return this.i18n.pick('Chờ thanh toán', 'Awaiting payment');
       case 'Held':
-        return 'Đang giữ phòng';
+        return this.i18n.pick('Đang giữ phòng', 'Room on hold');
       case 'Confirmed':
-        return 'Đã xác nhận';
+        return this.i18n.pick('Đã xác nhận', 'Confirmed');
       case 'CheckedIn':
-        return 'Đang lưu trú';
+        return this.i18n.pick('Đang lưu trú', 'Checked in');
       case 'CheckedOut':
-        return 'Đã trả phòng';
+        return this.i18n.pick('Đã trả phòng', 'Checked out');
       case 'Cancelled':
-        return 'Đã hủy';
+        return this.i18n.pick('Đã hủy', 'Cancelled');
       case 'NoShow':
-        return 'Không đến';
+        return this.i18n.pick('Không đến', 'No-show');
       case 'Expired':
-        return 'Hết hạn';
+        return this.i18n.pick('Hết hạn', 'Expired');
       default:
-        return status || 'Không xác định';
+        return status || this.i18n.pick('Không xác định', 'Unknown');
     }
   }
 
   getRentalTypeLabel(rentalType?: string | null): string {
     switch (rentalType) {
       case 'Hourly':
-        return 'Theo giờ';
+        return this.i18n.pick('Theo giờ', 'Hourly');
       case 'Overnight':
-        return 'Qua đêm';
+        return this.i18n.pick('Qua đêm', 'Overnight');
       case 'Daily':
-        return 'Theo ngày';
+        return this.i18n.pick('Theo ngày', 'Daily');
       default:
-        return rentalType || 'Tiêu chuẩn';
+        return rentalType || this.i18n.pick('Tiêu chuẩn', 'Standard');
     }
   }
 
   getInvoiceStatusLabel(status?: string | null): string {
     switch (status) {
       case 'Issued':
-        return 'Đã xuất';
+        return this.i18n.pick('Đã xuất', 'Issued');
       case 'Paid':
-        return 'Đã thanh toán';
+        return this.i18n.pick('Đã thanh toán', 'Paid');
+      case 'Unpaid':
+        return this.i18n.pick('Chưa thanh toán', 'Unpaid');
+      case 'PartiallyPaid':
+        return this.i18n.pick('Đã thanh toán một phần', 'Partially paid');
+      case 'Refunded':
+        return this.i18n.pick('Đã hoàn tiền', 'Refunded');
       case 'Draft':
-        return 'Nháp';
+        return this.i18n.pick('Nháp', 'Draft');
       case 'Voided':
       case 'Cancelled':
-        return 'Đã hủy';
+        return this.i18n.pick('Đã hủy', 'Cancelled');
       default:
-        return status || 'Không xác định';
+        return status || this.i18n.pick('Không xác định', 'Unknown');
     }
   }
 
@@ -1783,21 +1801,21 @@ export class GuestProfilePageComponent implements OnInit {
     this.phoneNumber.set('');
     this.isEmailVerified.set(false);
     this.profileLoaded.set(false);
-    this.verificationFeedback.set('');
+    this.verificationFeedbackText.set(() => '');
     this.bookings.set([]);
     this.loyaltyData.set(null);
     this.loyaltyLedger.set([]);
     this.invoices.set([]);
     this.showEnrollModal.set(false);
     this.enrollProperties.set([]);
-    this.enrollError.set('');
+    this.enrollErrorText.set(() => '');
     this.socialAccounts.set([]);
     this.socialAccountsLoaded.set(false);
     this.hasLocalPassword.set(true);
     this.currentPassword = '';
     this.newPassword = '';
     this.confirmNewPassword = '';
-    this.changePasswordError.set('');
+    this.changePasswordErrorText.set(() => '');
     this.vatCompanyName = '';
     this.vatTaxCode = '';
     this.vatAddress = '';

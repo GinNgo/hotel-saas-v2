@@ -1,0 +1,108 @@
+.stay-hero {
+  display: flex;
+  align-items: center;
+  background: linear-gradient(110deg, #0d2e28, #115e59);
+  min-height: clamp(21rem, 28vw, 25rem);
+  padding-block: 2.25rem 6rem;
+}
+.stay-scrim {
+  background: linear-gradient(90deg, rgb(6 36 32 / 84%), rgb(6 36 32 / 48%) 44%, transparent 82%),
+              linear-gradient(0deg, rgb(6 36 32 / 68%), transparent 58%, rgb(6 36 32 / 38%));
+}
+.stay-hero .stay-title {
+  margin-block: .9rem .3rem;
+  color: white;
+  font-size: clamp(2.6rem, 4.65vw, 4.25rem);
+  line-height: 1.09;
+}
+.stay-hero .stay-link, .stay-controls button {
+  color: white;
+}
+.stay-link:hover span {
+  text-decoration-thickness: 2px;
+}
+.stay-controls button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgb(6 36 32 / 68%);
+  border: 1px solid rgb(255 255 255 / 72%);
+}
+.stay-controls button:hover {
+  background: #0d2e28;
+}
+.stay-controls button:focus-visible, .stay-link:focus-visible {
+  outline: 2px solid white;
+  outline-offset: 3px;
+}
+@media (max-width: 1023px) {
+  .stay-controls {
+    position: absolute;
+    right: 0;
+    top: 0;
+  }
+  .stay-link {
+    max-width: calc(100% - 11rem);
+  }
+}
+@media (max-width: 639px) {
+  .stay-hero {
+    min-height: 14rem;
+    padding-block: 1.25rem 2.5rem;
+  }
+  .stay-hero .stay-title {
+    font-size: clamp(1.65rem, 8vw, 2.4rem);
+    margin-block: .6rem .1rem;
+  }
+  .stay-scrim {
+    background: linear-gradient(95deg, rgb(6 36 32 / 76%), rgb(6 36 32 / 24%)),
+                linear-gradient(0deg, rgb(6 36 32 / 76%), transparent 82%);
+  }
+  .stay-link {
+    max-width: calc(100% - 6.75rem);
+  }
+}
+
+.home-discovery summary {
+  display: none;
+}
+.home-discovery details + details {
+  margin-top: 3rem;
+}
+@media (max-width: 767.98px) {
+  .home-discovery details {
+    border-top: 1px solid var(--border-strong);
+  }
+  .home-discovery details + details {
+    margin-top: 0;
+  }
+  .home-discovery summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 56px;
+    padding-block: .75rem;
+    font-weight: 600;
+    font-size: .9375rem;
+    cursor: pointer;
+  }
+  .home-discovery summary::-webkit-details-marker {
+    display: none;
+  }
+  .home-discovery summary:focus-visible {
+    outline: 2px solid var(--brand-primary);
+    outline-offset: 2px;
+  }
+  .home-discovery summary:hover, .home-discovery i {
+    color: var(--brand-primary);
+  }
+  .home-discovery details[open] i {
+    transform: rotate(180deg);
+  }
+  .home-discovery details[open] {
+    padding-bottom: 1.5rem;
+  }
+}

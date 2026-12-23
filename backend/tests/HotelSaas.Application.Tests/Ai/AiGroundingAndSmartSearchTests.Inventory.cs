@@ -97,6 +97,59 @@ public sealed partial class AiGroundingAndSmartSearchTests
         Assert.Empty(overBudget.RecommendedRooms);
     }
 
+    [Fact]
+    public async Task HourlyPackageUsesOnlyTheActiveScopedScheduleAndNeverPromisesAvailability()
+    {
+        var property = CreateProperty("hourly");
+        var type = CreateRoomType(property);
+        var date = new DateOnly(2030, 7, 4);
+        var rate = CreateRate(type, date, date.AddDays(2), 950_000);
+        rate.FirstHoursPrice = 250_000;
+        rate.AdditionalHourPrice = 75_000;
+        var otherTenant = CreateRate(type, date, date.AddDays(1), 100_000);
+        otherTenant.TenantId = Guid.NewGuid();
+        otherTenant.FirstHoursPrice = 1;
+        var inactive = CreateRate(type, date, date.AddDays(1), 100_000);
+        inactive.IsActive = false;
+        var context = new ConciergeTestDbContext([property], [type], [CreateRoom(type)],
+            rates: [rate, otherTenant, inactive, CreateRate(type, date.AddDays(-1), date, 100_000)]);
+        var handler = new ProcessAiConciergeQueryHandler(context, CreateConciergeUser());
+
+        var result = await handler.Handle(new("Phòng theo giờ ngày 2030-07-04 dưới 250 nghìn"), default);
+        var card = Assert.Single(result.RecommendedRooms);
+        var package = Assert.IsType<HotelSaas.Application.Ai.DTOs.HourlyPackageDto>(card.HourlyPackage);
+        Assert.Equal(date, package.RateDate);
+        Assert.Equal(2, package.FirstHours);
+        Assert.Equal(250_000, package.FirstHoursPrice);
+        Assert.Equal(75_000, package.AdditionalHourPrice);
+        Assert.Null(card.AvailableRooms);
+        Assert.Null(card.EstimatedPrice);
+        Assert.Null(card.NightlyPrice);
+        Assert.Contains("gói giờ đầu", result.Reply);
+        Assert.Empty((await handler.Handle(new("Phòng theo giờ ngày 2030-07-04 dưới 249k"), default)).RecommendedRooms);
+        Assert.Empty((await handler.Handle(new("Phòng theo giờ ngày 2030-07-06"), default)).RecommendedRooms);
+
+        inactive.IsActive = true;
+        inactive.FirstHoursPrice = 200_000;
+        Assert.Empty((await handler.Handle(new("Phòng theo giờ ngày 2030-07-04"), default)).RecommendedRooms);
+    }
+
+    [Fact]
+    public async Task BudgetFloorAppliesToEachNightOfTheStay()
+    {
+        var property = CreateProperty("nightly");
+        var type = CreateRoomType(property);
+        var date = new DateOnly(2030, 7, 4);
+        var context = new ConciergeTestDbContext([property], [type], [CreateRoom(type)],
+            rates: [CreateRate(type, date, date.AddDays(1), 750_000),
+                    CreateRate(type, date.AddDays(1), date.AddDays(2), 650_000)]);
+        var handler = new ProcessAiConciergeQueryHandler(context, CreateConciergeUser());
+        var result = await handler.Handle(new("Phòng từ 700 đến 800 nghìn ngày 2030-07-04 ở 2 đêm"), default);
+        Assert.Empty(result.RecommendedRooms);
+        var eligible = await handler.Handle(new("Phòng từ 650 đến 800 nghìn ngày 2030-07-04 ở 2 đêm"), default);
+        Assert.Equal(1_400_000, Assert.Single(eligible.RecommendedRooms).EstimatedPrice);
+    }
+
     /// <summary>Verifies that staff queries cannot widen to another tenant when the permitted lookup is empty.</summary>
     [Fact]
     public async Task Concierge_StaffStaysInsideVerifiedTenantAndProperty()

@@ -12,7 +12,7 @@ import { errorInterceptor } from './error.interceptor';
 interface RequestErrorOptions {
   body?: unknown;
   headers?: Record<string, string>;
-  method?: 'GET' | 'HEAD' | 'DELETE' | 'OPTIONS';
+  method?: 'GET' | 'HEAD' | 'DELETE' | 'OPTIONS' | 'PATCH';
 }
 
 describe('Public portal & CorrelationId HTTP errors', () => {
@@ -33,13 +33,22 @@ describe('Public portal & CorrelationId HTTP errors', () => {
       { provide: NotificationService, useValue: notification }
     ] });
     const next: HttpHandlerFn = () => throwError(() => error);
-    const req = options.method === 'DELETE' || options.method === 'OPTIONS'
-      ? new HttpRequest(options.method, url)
-      : new HttpRequest(options.method ?? 'GET', url);
+    const req = options.method === 'PATCH'
+      ? new HttpRequest('PATCH', url, {})
+      : options.method === 'DELETE' || options.method === 'OPTIONS'
+        ? new HttpRequest(options.method, url)
+        : new HttpRequest(options.method ?? 'GET', url);
     const result = runInInjectionContext(injector, () => errorInterceptor(req, next));
     await expect(firstValueFrom(result)).rejects.toBe(error);
     return { auth, router, notification };
   }
+
+  it('handles room status conflicts locally without hiding other conflict notifications', async () => {
+    const room = await request('/api/rooms/r1/status', 409, { method: 'PATCH', body: { message: 'stale' } });
+    expect(room.notification.error).not.toHaveBeenCalled();
+    const other = await request('/api/rooms/r1', 409, { method: 'PATCH', body: { message: 'Duplicate' } });
+    expect(other.notification.error).toHaveBeenCalledWith('Duplicate');
+  });
 
   it.each([401, 403])('keeps anonymous public discovery in place on HTTP %s', async status => {
     const { auth, router } = await request('/api/public/properties', status);

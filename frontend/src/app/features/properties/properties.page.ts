@@ -129,23 +129,23 @@ interface HttpErrorPayload {
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        title="Quản lý Chuỗi Cơ sở & Chi nhánh"
-        subtitle="Hệ thống điều hành trung tâm (HQ) quản lý danh sách khách sạn, nhà nghỉ, motel, homestay và resort trực thuộc."
+        title="Cơ sở và chi nhánh"
+        subtitle="Quản lý thông tin và tình trạng hoạt động của từng cơ sở."
       >
         <button
           type="button"
           (click)="openCreateModal()"
-          class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+          class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
         >
           <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-          <span>Thêm Chi nhánh</span>
+          <span>Thêm chi nhánh</span>
         </button>
       </app-page-header>
 
       <!-- KPI Stat Cards -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
         <app-stat-card
-          title="Tổng số Chi nhánh"
+          title="Số chi nhánh"
           [value]="totalProperties()"
           unit="cơ sở"
           variant="indigo"
@@ -155,11 +155,11 @@ interface HttpErrorPayload {
         </app-stat-card>
 
         <app-stat-card
-          title="Tổng Quy mô Phòng"
+          title="Tổng số phòng"
           [value]="totalRooms()"
           unit="phòng"
           variant="emerald"
-          subtitle="Sẵn sàng đón khách"
+          subtitle="Tại các chi nhánh"
         >
           <i icon class="pi pi-th-large text-lg"></i>
         </app-stat-card>
@@ -210,12 +210,12 @@ interface HttpErrorPayload {
 
         <!-- Property Type Filter Chips -->
         <div class="flex items-center gap-1.5 flex-wrap pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-          <span class="font-bold text-slate-400 uppercase tracking-wider text-[10px] mr-1">Loại hình:</span>
+          <span class="font-bold text-slate-600 uppercase tracking-wider text-[10px] mr-1">Loại hình:</span>
           <button
             type="button"
             (click)="selectedType.set('ALL')"
             [attr.aria-pressed]="selectedType() === 'ALL'"
-            [ngClass]="selectedType() === 'ALL' ? 'bg-emerald-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'"
+            [ngClass]="selectedType() === 'ALL' ? 'bg-emerald-700 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'"
             class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg transition-colors cursor-pointer tabular-nums"
           >
             Tất cả ({{ totalProperties() }})
@@ -225,7 +225,7 @@ interface HttpErrorPayload {
               type="button"
               (click)="selectedType.set(opt.value)"
               [attr.aria-pressed]="selectedType() === opt.value"
-              [ngClass]="selectedType() === opt.value ? 'bg-emerald-600 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'"
+              [ngClass]="selectedType() === opt.value ? 'bg-emerald-700 text-white font-semibold' : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700'"
               class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg transition-colors cursor-pointer"
             >
               <i [class]="opt.icon" class="text-xs" aria-hidden="true"></i>
@@ -336,7 +336,7 @@ interface HttpErrorPayload {
 
                 <!-- Supported Rental Models Badges -->
                 <div class="flex items-center gap-1.5 flex-wrap pt-1">
-                  <span class="text-[10px] text-slate-400 font-semibold mr-1">Hình thức:</span>
+                  <span class="text-[10px] text-slate-600 font-semibold mr-1">Hình thức:</span>
                   @if (prop.allowDailyBooking) {
                     <span class="text-[10px] px-2 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200/80 font-medium">
                       Theo ngày
@@ -357,7 +357,7 @@ interface HttpErrorPayload {
                 <!-- Metrics Strip -->
                 <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center tabular-nums">
                   <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2">
-                    <span class="block text-[10px] text-slate-400 font-medium uppercase">Tổng phòng</span>
+                    <span class="block text-[10px] text-slate-600 font-medium uppercase">Tổng phòng</span>
                     <span class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ prop.totalRooms }}</span>
                   </div>
                   <div class="bg-amber-50/70 dark:bg-amber-950/50 rounded-xl p-2">
@@ -402,7 +402,7 @@ interface HttpErrorPayload {
                   type="button"
                   (click)="switchToProperty(prop)"
                   [disabled]="switchingPropertyId() === prop.id"
-                  [ngClass]="authService.activePropertyId() === prop.id ? 'bg-slate-200 dark:bg-slate-700 text-slate-500 dark:text-slate-400 cursor-default' : 'bg-emerald-600 hover:bg-emerald-700 text-white cursor-pointer disabled:opacity-60'"
+                  [ngClass]="authService.activePropertyId() === prop.id ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-400 cursor-default' : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-60'"
                   class="min-h-11 flex-1 py-2 px-3 rounded-xl text-xs font-semibold shadow-2xs transition-colors text-center"
                 >
                   @if (switchingPropertyId() === prop.id) {
@@ -441,7 +441,7 @@ interface HttpErrorPayload {
                 <div class="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
                   <i class="pi pi-building text-sm" aria-hidden="true"></i>
                 </div>
-                <span>{{ isEditing() ? 'Cập nhật Thông tin Chi nhánh' : 'Thêm Chi nhánh Mới' }}</span>
+                <span>{{ isEditing() ? 'Cập nhật chi nhánh' : 'Thêm chi nhánh mới' }}</span>
               </h2>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 Thiết lập thông tin nhận diện, địa chỉ hành chính, khu vực du lịch và hình thức cho thuê.
@@ -768,7 +768,7 @@ interface HttpErrorPayload {
               <button
                 type="submit"
                 [disabled]="propertyForm.invalid || isSubmitting()"
-                class="min-h-11 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/30 transition-all cursor-pointer flex items-center gap-2"
+                class="min-h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold shadow-sm shadow-emerald-600/30 transition-all cursor-pointer flex items-center gap-2"
               >
                 @if (isSubmitting()) {
                   <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>

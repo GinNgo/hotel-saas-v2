@@ -8,6 +8,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Print.Common;
 using HotelSaas.Application.Print.DTOs;
+using HotelSaas.Application.Invoices;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -141,7 +142,10 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Include(i => i.InvoiceItems)
-            .FirstOrDefaultAsync(i => i.ReservationId == request.ReservationId, cancellationToken);
+            .Where(i => i.TenantId == reservation.TenantId && i.ReservationId == reservation.Id &&
+                        i.Status != InvoiceStatus.Voided)
+            .OrderByDescending(i => i.IssuedAtUtc)
+            .FirstOrDefaultAsync(cancellationToken);
 
         var propertyName = reservation.Property?.Name ?? reservation.Tenant?.Name ?? "Khách Sạn & Khu Nghỉ Dưỡng";
         var headerCompany = !string.IsNullOrWhiteSpace(printConfig?.HeaderCompanyName) ? printConfig!.HeaderCompanyName : propertyName;
@@ -157,17 +161,14 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
             ? Math.Round(invoice.TaxRate * 100m, 2)
             : (reservation.Property?.TaxRatePercent > 0m ? reservation.Property!.TaxRatePercent : 8m);
 
-        decimal subTotal;
+        var discounts = InvoiceDiscounts.From(reservation, snapshot, invoice);
         decimal vatAmount;
         decimal serviceFeeAmount;
-        decimal discountAmount;
 
         if (invoice != null && invoice.Subtotal > 0m)
         {
-            subTotal = invoice.Subtotal;
             vatAmount = invoice.TaxAmount;
             serviceFeeAmount = invoice.ServiceFeeAmount;
-            discountAmount = invoice.DiscountAmount;
         }
         else
         {
@@ -177,9 +178,6 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
                 : (reservation.Property?.ServiceFeeRatePercent > 0m
                     ? reservation.Property!.ServiceFeeRatePercent / 100m
                     : 0m);
-            discountAmount = invoice != null && invoice.DiscountAmount > 0m
-                ? invoice.DiscountAmount
-                : Math.Max(0m, reservation.PointsDiscountAmount) + Math.Max(0m, snapshot?.PromoDiscountAmount ?? 0m);
 
             var denominator = 1m + taxRateDecimal + serviceFeeRateDecimal;
             if (taxRateDecimal > 0m || serviceFeeRateDecimal > 0m)
@@ -187,21 +185,23 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
                 var netBase = Math.Round(totalAmount / denominator, 0, MidpointRounding.AwayFromZero);
                 vatAmount = Math.Round(netBase * taxRateDecimal, 0, MidpointRounding.AwayFromZero);
                 serviceFeeAmount = Math.Round(netBase * serviceFeeRateDecimal, 0, MidpointRounding.AwayFromZero);
-                subTotal = Math.Max(0m, totalAmount + discountAmount - vatAmount - serviceFeeAmount);
             }
             else
             {
                 vatAmount = 0m;
                 serviceFeeAmount = 0m;
-                subTotal = Math.Max(0m, totalAmount + discountAmount);
             }
         }
 
+        // Present the pre-discount base without changing tax, the charge or the payment QR.
+        var subTotal = Math.Max(0m, totalAmount + discounts.Total - vatAmount - serviceFeeAmount);
         var completedNonRefundPayments = reservation.Payments
             .Where(p => p.Status == PaymentStatus.Completed &&
                         (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
             .ToList();
-        var paidAmount = completedNonRefundPayments.Sum(p => p.Amount);
+        var paidAmount = completedNonRefundPayments.Count > 0
+            ? completedNonRefundPayments.Sum(p => p.Amount)
+            : invoice?.PaidAmount ?? 0m;
         var remainingAmount = Math.Max(0, totalAmount - paidAmount);
 
         var hasBankConfig = printConfig != null &&
@@ -248,9 +248,11 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
         var lineItems = new List<InvoiceLineItemDto>();
         if (invoice != null && invoice.InvoiceItems.Any())
         {
-            lineItems = invoice.InvoiceItems.Select(item => new InvoiceLineItemDto
+            lineItems = discounts.Charges(invoice).Select(item => new InvoiceLineItemDto
             {
-                Description = item.Description,
+                Description = !isAuthorizedFullPii && item.ItemCode == "DISCOUNT"
+                    ? "Giảm giá"
+                    : item.Description,
                 Quantity = item.Quantity,
                 UnitPrice = item.UnitPrice,
                 Amount = item.Amount
@@ -313,7 +315,12 @@ public sealed class GetPrintableInvoiceQueryHandler : IRequestHandler<GetPrintab
             VatRate = vatRate,
             VatAmount = vatAmount,
             ServiceFeeAmount = serviceFeeAmount,
-            DiscountAmount = discountAmount,
+            DiscountAmount = discounts.Total,
+            PromoCode = isAuthorizedFullPii ? discounts.PromoCode : null,
+            PromoDiscountAmount = isAuthorizedFullPii ? discounts.PromoAmount : 0m,
+            PointsUsed = isAuthorizedFullPii ? discounts.PointsUsed : 0,
+            PointsDiscountAmount = isAuthorizedFullPii ? discounts.PointsAmount : 0m,
+            OtherDiscountAmount = isAuthorizedFullPii ? discounts.OtherAmount : 0m,
             TotalAmount = totalAmount,
             PaidAmount = paidAmount,
             RemainingAmount = remainingAmount,

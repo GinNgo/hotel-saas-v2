@@ -9,6 +9,7 @@ using HotelSaas.Application.Loyalty.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Quotes.DTOs;
+using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Application.SmartLocks.Services;
@@ -145,6 +146,8 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         await using var tx = await _context.BeginTransactionAsync(cancellationToken);
         await _context.LockRoomRowAsync(initialRes.RoomId, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
 
+        await _context.LockReservationRowAsync(initialRes.Id, initialRes.TenantId, initialRes.PropertyId, cancellationToken);
+
         // 4. Load fresh tracked reservation under exclusive lock
         var reservation = await _context.Reservations
             .IgnoreQueryFilters()
@@ -156,6 +159,16 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         {
             await tx.RollbackAsync(cancellationToken);
             throw new NotFoundException("Không tìm thấy thông tin đặt phòng.");
+        }
+
+        // Re-read the locked snapshot in case a concurrent reschedule or hold extension won.
+        initialSnap = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
+        if (initialSnap == null || initialSnap.IsTokenRevoked || !initialSnap.TokenExpiresAtUtc.HasValue ||
+            initialSnap.TokenExpiresAtUtc.Value <= DateTime.UtcNow ||
+            !string.Equals(initialSnap.LookupToken, token, StringComparison.OrdinalIgnoreCase))
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new NotFoundException("Mã tra cứu đặt phòng đã hết hạn hoặc không hợp lệ.");
         }
 
         // 5. FSM Transition Validation
@@ -244,6 +257,12 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
 
         // 7. Update Reservation FSM State & scrub any legacy/issued SmartLock PIN
         var oldStatus = reservation.Status;
+        var unpaidHold = oldStatus == ReservationStatus.PendingPayment && paidAmount <= 0m;
+        if (unpaidHold || (estimate.IsFreeCancellation && estimate.IsBeforeCheckIn && estimate.CancellationFee == 0m))
+        {
+            await PromotionUsageService.ReleaseAsync(_context, reservation, nowUtc, cancellationToken);
+        }
+
         reservation.Status = ReservationStatus.Cancelled;
         reservation.CancelledAtUtc = nowUtc;
         reservation.CancellationReason = !string.IsNullOrWhiteSpace(request.Reason)
@@ -427,6 +446,9 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             CancelledAtUtc = reservation.CancelledAtUtc,
             CancellationReason = reservation.CancellationReason,
             IsPhoneVerified = snapshot.IsPhoneVerified,
+            PromoCode = snapshot.PromoCode,
+            PromoDiscountAmount = snapshot.PromoDiscountAmount,
+            PromoEndsAtUtc = snapshot.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

@@ -74,6 +74,8 @@ public sealed class SuggestedRoomCardDto
     public int? AvailableRooms { get; set; }
     /// <summary>Gets or sets the applicable first-night unit price in VND.</summary>
     public decimal? NightlyPrice { get; set; }
+    /// <summary>Reference package for hourly stays. Exact times and availability still require a quote.</summary>
+    public HourlyPackageDto? HourlyPackage { get; set; }
     /// <summary>Gets or sets the estimated stay total in VND, or the reference nightly price when dates are absent.</summary>
     public decimal? EstimatedPrice { get; set; }
     /// <summary>Gets or sets the configured bed type.</summary>
@@ -83,6 +85,9 @@ public sealed class SuggestedRoomCardDto
     /// <summary>Gets or sets a reason derived from verified room capacity or availability.</summary>
     public string MatchReason { get; set; } = string.Empty;
 }
+
+/// <summary>Verified VND rate for the local arrival date or today's business date.</summary>
+public sealed record HourlyPackageDto(DateOnly RateDate, int FirstHours, decimal FirstHoursPrice, decimal AdditionalHourPrice);
 
 public sealed class AiUsageStatusDto
 {

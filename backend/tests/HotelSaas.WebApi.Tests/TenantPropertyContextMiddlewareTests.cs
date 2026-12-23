@@ -85,6 +85,46 @@ public sealed class TenantPropertyContextMiddlewareTests
     // ── Group 1: Pipeline Classification & Context Bootstrap ────────────────
 
     [Fact]
+    public async Task PartnerRegistration_UsesVerifiedIdentityWithoutRequiringTenantOrProperty()
+    {
+        var userId = Guid.NewGuid();
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[]
+        {
+            new Claim("sub", userId.ToString()), new Claim("globalRole", "Customer")
+        }, "TestAuth"));
+        var (context, _) = CreateHttpContext("/api/auth/partner-register", principal);
+        var tenant = new MockTenantService();
+        var property = new MockPropertyService();
+        var user = new CurrentUserContext(tenant, property);
+        var middleware = new TenantPropertyContextMiddleware(_ => Task.CompletedTask,
+            NullLogger<TenantPropertyContextMiddleware>.Instance);
+
+        await middleware.InvokeAsync(context, tenant, property, user, new MockMembershipLookupService());
+        Assert.Equal(200, context.Response.StatusCode);
+        Assert.Equal(userId, user.UserId);
+        Assert.Null(tenant.TenantId);
+        Assert.Null(property.PropertyId);
+    }
+
+    [Theory]
+    [InlineData(false, 200)]
+    [InlineData(true, 401)]
+    public async Task PartnerRegistration_AnonymousUnlessBearerSupplied(bool expired, int status)
+    {
+        var (context, _) = CreateHttpContext("/api/auth/partner-register");
+        if (expired) context.Request.Headers.Authorization = "Bearer expired";
+        var tenant = new MockTenantService();
+        var property = new MockPropertyService();
+        var called = false;
+        var middleware = new TenantPropertyContextMiddleware(_ => { called = true; return Task.CompletedTask; },
+            NullLogger<TenantPropertyContextMiddleware>.Instance);
+        await middleware.InvokeAsync(context, tenant, property, new CurrentUserContext(tenant, property),
+            new MockMembershipLookupService());
+        Assert.Equal(status, context.Response.StatusCode);
+        Assert.Equal(!expired, called);
+    }
+
+    [Fact]
     public async Task Group1_PublicEndpoint_WithoutAuth_PassesThrough()
     {
         var (context, _) = CreateHttpContext("/api/auth/login");

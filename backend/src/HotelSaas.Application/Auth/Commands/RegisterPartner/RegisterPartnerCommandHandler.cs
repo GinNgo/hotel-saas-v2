@@ -56,14 +56,19 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
         // 1. Resolve User (Existing Authenticated User, Existing by Email, or New User)
         User? user = null;
 
-        if (_userContext.IsAuthenticated && _userContext.UserId != Guid.Empty)
+        if (_userContext.IsAuthenticated)
         {
-            // Scenario A: Caller is already authenticated (e.g. Logged-in Customer upgrading to Partner)
+            // The signed-in account is the only possible owner, regardless of submitted fields.
             user = await _context.Users
-                .FirstOrDefaultAsync(u => u.Id == _userContext.UserId, cancellationToken);
+                .FirstOrDefaultAsync(u => u.Id == _userContext.UserId && u.IsActive, cancellationToken)
+                ?? throw new UnauthorizedAccessException("Phiên đăng nhập không còn hợp lệ. Vui lòng đăng nhập lại.");
+            if (!string.Equals(user.Email, emailNormalized, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new BadRequestException("ERR_OWNER_EMAIL_MISMATCH",
+                    "Email chủ cơ sở phải trùng với tài khoản đang đăng nhập.");
+            }
         }
-
-        if (user == null)
+        else
         {
             // Scenario B: Check if an account already exists with this email
             var existingUser = await _context.Users
@@ -72,7 +77,7 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
             if (existingUser != null)
             {
                 // Verify password to authenticate the upgrade if not logged in
-                if (string.IsNullOrWhiteSpace(request.Password) ||
+                if (!existingUser.IsActive || string.IsNullOrWhiteSpace(request.Password) ||
                     !_passwordHasher.Verify(request.Password, existingUser.PasswordHash))
                 {
                     throw new ConflictException("Email này đã được sử dụng. Vui lòng đăng nhập bằng tài khoản này để tiếp tục đăng ký mở khách sạn.");
@@ -113,19 +118,8 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
         // 3. Resolve system OWNER role
         var ownerRole = await _context.AccessRoles
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(r => r.Code == "OWNER", cancellationToken);
-
-        if (ownerRole == null)
-        {
-            ownerRole = await _context.AccessRoles
-                .IgnoreQueryFilters()
-                .FirstOrDefaultAsync(r => r.IsSystemRole, cancellationToken);
-
-            if (ownerRole == null)
-            {
-                throw new InvalidOperationException("Hệ thống chưa được khởi tạo vai trò quản trị (OWNER role missing).");
-            }
-        }
+            .FirstOrDefaultAsync(r => r.Code == "OWNER" && r.IsSystemRole && r.TenantId == null, cancellationToken)
+            ?? throw new InvalidOperationException("Hệ thống chưa được khởi tạo vai trò quản trị (OWNER role missing).");
 
         // 4. Generate unique identifiers and slugs
         var tenantId = Guid.NewGuid();
@@ -249,11 +243,7 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
             {
                 user.TenantId = tenantId;
             }
-            user.EmailVerifiedAtUtc ??= now;
-            if (!string.IsNullOrWhiteSpace(user.PhoneNumber) || !string.IsNullOrWhiteSpace(request.PhoneNumber))
-            {
-                user.PhoneVerifiedAtUtc ??= now;
-            }
+            // Keep existing verification timestamps. A contact number is not proof of phone ownership.
         }
 
         // 8. Create Owner Staff Assignment (Tenant-wide)

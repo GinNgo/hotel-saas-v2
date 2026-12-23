@@ -50,7 +50,7 @@ describe('PromotionsPageComponent', () => {
     tenantName: 'An Lâm Retreats',
     rentalType: 'Daily',
     applicableDestinations: ['Hội An', 'Đà Nẵng'],
-    expiresAt: '2027-06-30T23:59:59Z',
+    expiresAt: '2099-06-30T23:59:59Z',
   };
 
   beforeEach(async () => {
@@ -149,6 +149,56 @@ describe('PromotionsPageComponent', () => {
     });
     const passedParams = navigateSpy.mock.calls[0][1]?.queryParams as Record<string, unknown>;
     expect(passedParams['search']).toBeUndefined();
+  });
+
+  it('separates booking expiry, eligible local nights and personal availability', () => {
+    mockBookingService.getPromotions.mockReturnValue(of([{
+      ...sampleDeal, stayStartsOn: '2099-08-01', stayEndsOn: '2099-08-31',
+      maxUsagePerUser: 2, remainingUsageForUser: 1, heldUsage: 3,
+    }]));
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain('01/08/2099');
+    expect(host.textContent).toContain('31/08/2099');
+    expect(host.textContent).toContain('Còn 75/100 lượt');
+    expect(host.textContent).toContain('Bạn còn 1/2 lượt');
+    expect(host.querySelector('[data-testid="apply-deal-btn"]')).not.toBeNull();
+  });
+
+  it.each([
+    [{ endsAtUtc: '2001-01-01T00:00:00Z', heldUsage: 1 }, 'Đã hết hạn'],
+    [{ currentUsage: 100, heldUsage: 1 }, 'Tạm hết lượt'],
+    [{ currentUsage: 100, heldUsage: 0 }, 'Đã hết lượt'],
+    [{ maxUsagePerUser: 2, remainingUsageForUser: 0 }, 'Bạn đã hết lượt'],
+    [{ startsAtUtc: '2099-01-01T00:00:00Z' }, 'Chưa mở đặt phòng'],
+  ] as const)('hides unavailable voucher and prevents navigation for %j', (params, reason) => {
+    const deal = { ...sampleDeal, ...params };
+    mockBookingService.getPromotions.mockReturnValue(of([deal]));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.textContent).toContain(reason);
+    expect(host.querySelector('[data-testid="apply-deal-btn"]')).toBeNull();
+    fixture.componentInstance.applyAndBook(deal);
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('requires sign in before using an account-limited voucher', () => {
+    mockBookingService.getPromotions.mockReturnValue(of([{ ...sampleDeal, maxUsagePerUser: 2 }]));
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector<HTMLButtonElement>('[data-testid="apply-deal-btn"]');
+    expect(button?.textContent).toContain('Đăng nhập');
+    button?.click();
+    expect(navigate).toHaveBeenCalledWith(['/auth/login'], {
+      queryParams: { portal: 'guest', returnUrl: router.url },
+    });
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
   });
 
   it('renders accessible retry alert when getPromotions fails', () => {

@@ -9,7 +9,7 @@ import type { TranslationDictionary } from './i18n.types';
 export const OPERATIONS_EN: TranslationDictionary = {
   // Payments & Cashier Shift
   'payments.title': 'Cashier & Transaction Ledger',
-  'payments.subtitle': 'Track daily collected revenue, reconcile cashier shifts, and audit branch payment records.',
+  'payments.subtitle': 'Track daily collected revenue, reconcile cashier shifts, and review branch payment records.',
   'payments.tab.cashier': 'Cashier & Shifts',
   'payments.tab.refunds': 'Refund Requests',
   'payments.shift.title': 'Cashier Shift & Drawer Reconciliation',
@@ -71,7 +71,7 @@ export const OPERATIONS_EN: TranslationDictionary = {
   'rooms.status.maintenance': 'Maintenance',
   'rooms.action.walkIn': 'Walk-in Check-in',
   'rooms.smartLock.title': 'SmartLock — Room {roomNumber}',
-  'rooms.smartLock.subtitle': 'Manage smart door lock devices and masked-PIN access audit logs.',
+  'rooms.smartLock.subtitle': 'Manage smart locks and view access logs with masked PINs.',
   'rooms.smartLock.deviceCode': 'Device Code',
   'rooms.smartLock.provider': 'Provider',
   'rooms.smartLock.battery': 'Battery Level (0–100%)',
@@ -81,7 +81,7 @@ export const OPERATIONS_EN: TranslationDictionary = {
   'rooms.smartLock.unassigned': 'Unassigned',
   'rooms.smartLock.saveDevice': 'Save Lock Device',
   'rooms.smartLock.testConnection': 'Test Connection',
-  'rooms.smartLock.accessLogsTitle': 'Access Audit Logs (MaskedPin Only)',
+  'rooms.smartLock.accessLogsTitle': 'Access logs (masked PINs)',
   'rooms.smartLock.emptyLogs': 'No SmartLock events recorded yet.',
 
   // Housekeeping

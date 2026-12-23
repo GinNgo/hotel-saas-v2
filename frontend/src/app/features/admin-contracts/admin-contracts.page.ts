@@ -78,7 +78,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
           <button
             type="button"
             (click)="openCreateModal()"
-            class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+            class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
             <span>{{ 'adminContracts.createContract' | t }}</span>
@@ -506,7 +506,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                 type="button"
                 (click)="submitCreateContract()"
                 [disabled]="isSaving()"
-                class="min-h-11 inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
+                class="min-h-11 inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <i class="pi pi-check" [class.animate-spin]="isSaving()" aria-hidden="true"></i>
                 <span>{{ isSaving() ? 'Đang tạo...' : 'Ký tạo Hợp đồng' }}</span>

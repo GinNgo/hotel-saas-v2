@@ -16,7 +16,8 @@ namespace HotelSaas.Application.Promotions.Queries.GetPublicPromotions;
 /// Retrieves active, non-expired public promotional deals across active tenants with published properties.
 /// </summary>
 public sealed record GetPublicPromotionsQuery(
-    string? TenantSlug = null
+    string? TenantSlug = null,
+    Guid? GuestUserId = null
 ) : IRequest<IReadOnlyList<PublicPromotionDealDto>>;
 
 public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicPromotionsQuery, IReadOnlyList<PublicPromotionDealDto>>
@@ -32,7 +33,7 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
     {
         var utcNow = DateTime.UtcNow;
 
-        List<Promotion> activePromotions;
+        List<PromotionAvailability> activePromotions;
         try
         {
             activePromotions = await _context.Promotions
@@ -44,6 +45,7 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
                             (p.MaxUsage == null || p.CurrentUsage < p.MaxUsage))
                 .OrderBy(p => p.EndsAtUtc)
                 .ThenBy(p => p.Code)
+                .WithAvailability(_context.Reservations, request.GuestUserId)
                 .ToListAsync(cancellationToken);
         }
         catch (NotImplementedException)
@@ -56,7 +58,7 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
             return Array.Empty<PublicPromotionDealDto>();
         }
 
-        var promoTenantIds = activePromotions.Select(p => p.TenantId).Distinct().ToList();
+        var promoTenantIds = activePromotions.Select(item => item.Promotion.TenantId).Distinct().ToList();
 
         Dictionary<Guid, Tenant> activeTenantsById = new();
         bool tenantsAvailable = false;
@@ -104,8 +106,9 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
         }
 
         var result = new List<PublicPromotionDealDto>();
-        foreach (var promo in activePromotions)
+        foreach (var item in activePromotions)
         {
+            var promo = item.Promotion;
             if (tenantsAvailable && !activeTenantsById.ContainsKey(promo.TenantId))
             {
                 continue;
@@ -129,7 +132,8 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .ToList();
 
-            result.Add(PromotionMapper.ToPublicDealDto(promo, tenantName, firstSlug, destinations));
+            result.Add(PromotionMapper.ToPublicDealDto(
+                promo, tenantName, firstSlug, destinations, item.HeldUsage, item.UsageForUser));
         }
 
         return result;

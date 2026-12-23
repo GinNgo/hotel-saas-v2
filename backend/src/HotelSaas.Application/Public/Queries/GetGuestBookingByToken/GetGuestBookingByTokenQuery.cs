@@ -216,13 +216,18 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             var reviewEntity = await _context.GuestReviews
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .FirstOrDefaultAsync(gr => gr.ReservationId == reservation.Id, cancellationToken);
+                .Include(gr => gr.Photos)
+                .FirstOrDefaultAsync(gr => gr.ReservationId == reservation.Id && gr.TenantId == reservation.TenantId, cancellationToken);
 
             if (reviewEntity != null)
             {
                 existingReview = new GuestBookingReviewSummaryDto
                 {
                     Id = reviewEntity.Id,
+                    PhotoIds = reviewEntity.IsPublished
+                        ? reviewEntity.Photos.Where(p => p.TenantId == reviewEntity.TenantId)
+                            .OrderBy(p => p.Position).Select(p => p.Id).ToArray()
+                        : [],
                     Rating = reviewEntity.OverallRating,
                     CleanlinessRating = reviewEntity.CleanlinessRating,
                     LocationRating = reviewEntity.LocationRating,
@@ -286,6 +291,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             IsPhoneVerified = snapshot?.IsPhoneVerified ?? false,
             HasReviewed = existingReview != null,
             ExistingReview = existingReview,
+            PromoCode = snapshot?.PromoCode,
+            PromoDiscountAmount = snapshot?.PromoDiscountAmount ?? 0m,
+            PromoEndsAtUtc = snapshot?.PromoTerms?.EndsAtUtc,
             Breakdown = snapshot?.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>()
         };
     }

@@ -1,8 +1,8 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed, DeferBlockBehavior, DeferBlockState } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportsPage } from './reports.page';
 import { ReportService } from '../../core/services/report.service';
@@ -261,6 +261,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
 
     TestBed.configureTestingModule({
       imports: [ReportsPage],
+      deferBlockBehavior: DeferBlockBehavior.Manual,
       providers: [
         provideRouter([]),
         { provide: ReportService, useValue: mockReportService },
@@ -408,7 +409,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     branchFixture.detectChanges();
 
     expect(branchComponent.activeTab()).toBe('branch');
-    expect(branchFixture.nativeElement.textContent).not.toContain('Toàn bộ Chuỗi Khách sạn');
+    expect(branchFixture.nativeElement.querySelector('.scope').textContent).not.toContain('Toàn chuỗi');
     expect(mockReportService.getGroupAnalytics).not.toHaveBeenCalled();
     expect(mockReportService.getPmsKpi).toHaveBeenCalledWith(
       branchComponent.fromDate,
@@ -437,7 +438,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     scopedFixture.detectChanges();
 
     expect(scopedComponent.activeTab()).toBe('branch');
-    expect(scopedFixture.nativeElement.textContent).toContain('Toàn bộ Chuỗi Khách sạn');
+    expect(scopedFixture.nativeElement.querySelector('.scope').textContent).toContain('Toàn chuỗi');
     expect(mockReportService.getPmsKpi).toHaveBeenCalledWith(
       scopedComponent.fromDate,
       scopedComponent.toDate,
@@ -471,7 +472,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     fixture.detectChanges();
 
     expect(mockReportService.getAiRevenueSummary).toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).toContain('Tóm tắt phân tích báo cáo (AI)');
+    expect(fixture.nativeElement.querySelector('.analysis summary').textContent).toContain('Nhận xét và đề xuất');
     expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.summary);
     expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.highlights[0]);
     expect(fixture.nativeElement.textContent).toContain(sampleAiSummary.recommendations[0]);
@@ -491,7 +492,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(component.aiSummary()).toEqual(sampleAiSummary);
   });
 
-  it('12. should switch to "invoices" tab, render InvoiceLedgerComponent, and skip KPI queries', () => {
+  it('12. should switch to "invoices" tab, render InvoiceLedgerComponent, and skip KPI queries', async () => {
     fixture.detectChanges();
     mockReportService.getGroupAnalytics.mockClear();
     mockReportService.getPmsKpi.mockClear();
@@ -499,11 +500,91 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     component.switchTab('invoices');
     fixture.detectChanges();
 
+    const [ledger] = await fixture.getDeferBlocks();
+    await ledger.render(DeferBlockState.Complete);
+    fixture.detectChanges();
     expect(component.activeTab()).toBe('invoices');
     expect(mockReportService.getGroupAnalytics).not.toHaveBeenCalled();
     expect(mockReportService.getPmsKpi).not.toHaveBeenCalled();
     expect(mockInvoiceService.getInvoices).toHaveBeenCalled();
     expect(mockInvoiceService.getMonthlyArSummary).toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('app-invoice-ledger')).not.toBeNull();
+  });
+
+  it('loads each branch source once and ignores the initial date-picker echo', () => {
+    mockAuthService.activePropertyId.set('prop-branch-01');
+    fixture.detectChanges();
+    component.onReportDateFilterChange({
+      fromDate: component.fromDate, toDate: component.toDate,
+      startUtc: '', endExclusiveUtc: '', mode: 'range'
+    });
+    expect(mockReportService.getRoomTypes).toHaveBeenCalledWith('prop-branch-01');
+    expect(mockReportService.getPmsKpi).toHaveBeenCalledTimes(1);
+    expect(mockReportService.getRevenueSummary).toHaveBeenCalledTimes(1);
+    expect(mockReportService.getAiRevenueSummary).toHaveBeenCalledTimes(1);
+    expect(component.selectedDays()).toBe(30);
+    expect(component.payments().amount).toBe(280000000);
+    expect(component.overview()?.totalRevenue).toBe(samplePmsKpi.totalRevenue);
+  });
+
+  it('keeps the latest period when an earlier report and comparison finish late', () => {
+    const old = new Subject<GroupAnalyticsDto>();
+    const oldComparison = new Subject<AiRevenueSummaryDto>();
+    mockReportService.getGroupAnalytics.mockReturnValueOnce(old);
+    mockReportService.getAiRevenueSummary.mockReturnValueOnce(oldComparison);
+    fixture.detectChanges();
+    expect(mockReportService.getRoomTypes).not.toHaveBeenCalled();
+    component.selectQuickPeriod(7);
+    old.next({ ...sampleGroupAnalytics, totalRevenue: 1 });
+    oldComparison.next({ ...sampleAiSummary, summary: 'stale' });
+    expect(component.overview()?.totalRevenue).toBe(sampleGroupAnalytics.totalRevenue);
+    expect(component.aiSummary()?.summary).toBe(sampleAiSummary.summary);
+    expect(component.payments().amount).toBe(880000000);
+    expect(component.payments().rows[0].share).toBe(50);
+  });
+
+  it('accounts for every day in a leap year for both scopes, including January', () => {
+    const dailySeries = Array.from({ length: 366 }, (_, i) => ({
+      date: new Date(Date.UTC(2024, 0, i + 1)).toISOString().slice(0, 10),
+      displayDate: '', revenue: i === 0 ? 1000 : 1, bookingsCount: 1
+    }));
+    component.revenueSummary.set({ ...sampleRevenueSummary, dailySeries });
+    expect(component.trend().labels).toHaveLength(12);
+    expect(component.trend().datasets[0].data.slice(0, 2)).toEqual([1030, 29]);
+    expect(component.trend().datasets[0].data.reduce((sum, n) => sum + n, 0)).toBe(1365);
+    component.groupAnalytics.set({
+      ...sampleGroupAnalytics,
+      dailyTrends: dailySeries.map(day => ({
+        date: day.date, displayDate: '', totalRevenue: day.revenue * 2, revenueByProperty: {}
+      }))
+    });
+    expect(component.trend().datasets[0].data.reduce((sum, n) => sum + n, 0)).toBe(2730);
+    component.groupAnalytics.set(null);
+    component.revenueSummary.set({ ...sampleRevenueSummary, dailySeries: dailySeries.slice(0, 92) });
+    expect(component.trend().labels).toHaveLength(92);
+  });
+
+  it('labels a zero baseline and computes the previous inclusive range across New Year', () => {
+    component.fromDate = '2026-01-01';
+    component.toDate = '2026-01-07';
+    expect(component.previousRange()).toBe('25/12/2025 – 31/12/2025');
+    expect(component.formatDeltaPercent(null)).toBe('Kỳ trước bằng 0');
+  });
+
+  it('resets room type and old data when the active property changes in place', () => {
+    mockAuthService.activePropertyId.set('prop-a');
+    fixture.detectChanges();
+    component.onRoomTypeChange('suite-a');
+    const pending = new Subject<PmsKpiDto>();
+    mockReportService.getPmsKpi.mockReturnValueOnce(pending);
+    mockAuthService.activePropertyId.set('prop-b');
+    fixture.detectChanges();
+    expect(component.selectedRoomTypeId()).toBe('');
+    expect(component.overview()).toBeNull();
+    expect(mockReportService.getRoomTypes).toHaveBeenLastCalledWith('prop-b');
+    expect(mockReportService.getRevenueSummary).toHaveBeenLastCalledWith(
+      component.fromDate, component.toDate, 'prop-b', ''
+    );
+    pending.complete();
   });
 });

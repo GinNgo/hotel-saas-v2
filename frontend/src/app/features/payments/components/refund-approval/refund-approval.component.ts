@@ -964,8 +964,8 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
                             <span class="text-slate-400 italic text-[11px]">Thu thủ công — Chưa có mã tham chiếu</span>
                           }
                           @if (parsed.idempotencyKey) {
-                            <div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="Audit Idempotency: {{ parsed.idempotencyKey }}">
-                              Audit: {{ parsed.idempotencyKey }}
+                            <div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="Mã chống trùng lặp: {{ parsed.idempotencyKey }}">
+                              Mã đối chiếu: {{ parsed.idempotencyKey }}
                             </div>
                           }
                         </td>
