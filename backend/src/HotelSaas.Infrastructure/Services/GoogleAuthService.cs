@@ -88,14 +88,12 @@ public sealed class GoogleAuthService : IGoogleAuthService
                 ?? _configuration["Google:ClientId"]
                 ?? Environment.GetEnvironmentVariable("GOOGLE_CLIENT_ID");
 
-            var settings = new GoogleJsonWebSignature.ValidationSettings();
-            if (!string.IsNullOrWhiteSpace(googleClientId))
-            {
-                settings.Audience = new[] { googleClientId };
-            }
-
-            var payload = await GoogleJsonWebSignature.ValidateAsync(idToken, settings);
-            if (payload != null && !string.IsNullOrWhiteSpace(payload.Subject) && !string.IsNullOrWhiteSpace(payload.Email))
+            // An email match can link a staff account. Require a verified address and the configured audience.
+            var payload = string.IsNullOrWhiteSpace(googleClientId)
+                ? null
+                : await GoogleJsonWebSignature.ValidateAsync(idToken,
+                    new GoogleJsonWebSignature.ValidationSettings { Audience = new[] { googleClientId.Trim() } });
+            if (payload is { EmailVerified: true } && !string.IsNullOrWhiteSpace(payload.Subject) && !string.IsNullOrWhiteSpace(payload.Email))
             {
                 _logger.LogInformation("Successfully verified Google ID Token for user: {Email} (Sub: {Sub})", payload.Email, payload.Subject);
                 return new GoogleTokenVerificationResult(
@@ -126,7 +124,10 @@ public sealed class GoogleAuthService : IGoogleAuthService
             {
                 var auth = FirebaseAuth.GetAuth(firebaseApp);
                 var decodedToken = await auth.VerifyIdTokenAsync(idToken, cancellationToken);
-                if (decodedToken != null)
+                if (decodedToken != null &&
+                    decodedToken.Claims.TryGetValue("email_verified", out var verified) && verified is true &&
+                    decodedToken.Claims.TryGetValue("firebase", out var providerData) &&
+                    IsGoogleProvider(providerData))
                 {
                     var email = decodedToken.Claims.TryGetValue("email", out var eObj) ? eObj?.ToString() : null;
                     var name = decodedToken.Claims.TryGetValue("name", out var nObj) ? nObj?.ToString() : null;
@@ -147,4 +148,13 @@ public sealed class GoogleAuthService : IGoogleAuthService
 
         return new GoogleTokenVerificationResult(false, null, null, null, null, "Mã xác thực Google không hợp lệ hoặc đã hết hạn.");
     }
+
+    // Firebase Admin can expose nested claims as a JSON object or a dictionary.
+    private static bool IsGoogleProvider(object? firebase) => firebase switch
+    {
+        Newtonsoft.Json.Linq.JObject json => (string?)json["sign_in_provider"] == "google.com",
+        IReadOnlyDictionary<string, object> claims =>
+            claims.TryGetValue("sign_in_provider", out var value) && value is "google.com",
+        _ => false
+    };
 }

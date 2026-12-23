@@ -223,6 +223,41 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       component = fixture.componentInstance;
     });
 
+    it('omits a one-brand filter when it would return the same stays as All', () => {
+      mockBookingService.getProperties.mockReturnValue(of(Array.from({ length: 6 }, (_, index) => ({
+        ...sampleProperties[0], propertyId: 'stay-' + index, slug: 'stay-' + index,
+      }))));
+      fixture.detectChanges();
+      expect(component.displayedProperties()).toHaveLength(6);
+      expect(component.visibleBrandFacets()).toHaveLength(1);
+      expect(fixture.nativeElement.querySelector('[data-testid="home-brand-chip-strip"]')).toBeNull();
+    });
+
+    it('keeps search and filtered navigation available with a two-stay phone preview', () => {
+      const compact = vi.spyOn(component, 'compactHome').mockReturnValue(true);
+      mockBookingService.getProperties.mockReturnValue(of(Array.from({ length: 6 }, (_, index) => ({
+        ...sampleProperties[index < 4 ? 0 : 1], propertyId: 'stay-' + index, slug: 'stay-' + index,
+      }))));
+      fixture.detectChanges();
+      const home = fixture.nativeElement as HTMLElement;
+      const featured = home.querySelector('#featuredAccommodationsSection')!;
+      expect(component.displayedProperties()).toHaveLength(6);
+      expect(featured.querySelectorAll('article')).toHaveLength(2);
+      expect(featured.querySelector('article')?.textContent).not.toContain('Pine Group');
+      expect(home.querySelector('app-booking-filter-bar')?.closest('details')).toBeNull();
+      expect(home.querySelectorAll('.home-discovery details:not([open]) > summary')).toHaveLength(3);
+      const summary = home.querySelector<HTMLDetailsElement>('app-trust-pillars')!.closest('details')!;
+      summary.querySelector('summary')!.click();
+      fixture.detectChanges();
+      expect(summary.open).toBe(true);
+      expect(summary.textContent).toContain('15 phút');
+      featured.querySelectorAll<HTMLButtonElement>('[data-testid="home-brand-chip-strip"] button')[1].click();
+      fixture.detectChanges();
+      expect(component.detailQueryParams()['selectedTenantId']).toBe(sampleProperties[0].tenantId);
+      expect(featured.querySelectorAll('article')).toHaveLength(2);
+      compact.mockRestore();
+    });
+
     it('should initialize and load properties into reactive signals', () => {
       component.ngOnInit();
       expect(mockBookingService.getProperties).toHaveBeenCalled();
@@ -755,11 +790,11 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(component.displayedProperties()[0].propertyId).toBe('prop-2');
       expect(component.displayedProperties()[1].propertyTypeName).toBe('Resort nghỉ dưỡng');
       expect(featuredSection.querySelectorAll('article').length).toBe(6);
-      expect(el.textContent).toContain('Điểm nhấn nổi bật');
+      expect(el.textContent).not.toContain('Điểm nhấn nổi bật');
       expect(el.textContent).not.toContain('Đề xuất #1');
       expect(el.textContent).toContain('(120 đánh giá)');
       expect(el.textContent).not.toContain('đánh giá thực tế');
-      const heroFooter = Array.from(el.querySelectorAll('div')).find(d => d.textContent?.includes('Điểm nhấn nổi bật') && d.className.includes('justify-between'));
+      const heroFooter = el.querySelector('[data-testid="hero-showcase-province"]')?.parentElement;
       expect(heroFooter?.className).toContain('gap-2.5');
       expect(heroFooter?.className).toContain('flex-wrap');
 
@@ -1044,11 +1079,53 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(threeBrandStrip.querySelector('[data-testid="home-more-brands-pill"]')).toBeNull();
     });
 
+    it('keeps hero controls manual and shows the selected property without replacing the results', () => {
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const first = component.activeHero();
+      const cards = component.displayedCardThumbnails();
+      expect(first.property.slug).toBe(sampleProperties[0].slug);
+      el.querySelector<HTMLButtonElement>('button[aria-label="Chỗ nghỉ tiếp theo"]')!.click();
+      fixture.detectChanges();
+      const second = component.activeHero();
+      expect(second.property.slug).toBe(sampleProperties[1].slug);
+      expect(el.querySelector('.stay-link')?.textContent).toContain(second.property.name);
+      expect(component.displayedCardThumbnails()).toEqual(cards);
+      expect(cards).not.toContain(second.image);
+      el.querySelector('.stay-hero img')!.dispatchEvent(new window.Event('error'));
+      fixture.detectChanges();
+      expect(el.querySelector('.stay-hero img')).toBeNull();
+      component.moveHero(-1);
+      fixture.detectChanges();
+      expect(el.querySelector('.stay-hero img')?.getAttribute('src')).toBe(first.image);
+    });
+
+    it('clears incompatible GPS and landmark filters when picking a quick destination', () => {
+      mockRouter.url = '/booking';
+      fixture.detectChanges();
+      component.maxDistanceMeters.set(5000);
+      component.searchFilter.update(f => ({
+        ...f, userLatitude: 10, userLongitude: 106, gpsAccuracyMeters: 20,
+        landmarkSlug: 'old-place', provinceCode: '79', page: 4, guests: 3
+      }));
+      component.onPopularDestinationClick('Đà Lạt');
+      expect(mockRouter.navigate).toHaveBeenCalledWith(['/booking/explore'], expect.objectContaining({
+        queryParams: expect.objectContaining({
+          userLatitude: null, userLongitude: null, gpsAccuracyMeters: null, maxDistanceMeters: null,
+          landmarkSlug: null, provinceCode: null, page: 1, guests: 3, destinationKeyword: 'Đà Lạt'
+        })
+      }));
+    });
+
     it('renders mobile 3-mode strip above compact search launcher and includes active mode in summary (F18)', () => {
       component.ngOnInit();
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
+      expect(component.mobileSearchExpanded()).toBe(true);
+      expect(el.querySelector('app-booking-filter-bar')?.parentElement?.classList.contains('hidden')).toBe(false);
+      el.querySelector<HTMLButtonElement>('[data-testid="home-mobile-search-collapse"]')!.click();
+      fixture.detectChanges();
       expect(component.mobileSearchExpanded()).toBe(false);
       const modeStrip = el.querySelector('[data-testid="home-mobile-rental-mode-strip"]');
       expect(modeStrip).not.toBeNull();
@@ -1065,7 +1142,7 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(launcher).not.toBeNull();
       expect(launcher?.textContent).not.toContain('Theo ngày ·');
       expect(launcher?.textContent).toContain('1 đêm · 2 khách');
-      expect(launcher?.textContent).toContain('Tìm / Đổi lịch');
+      expect(launcher?.textContent).toContain('Sửa tìm kiếm');
       expect(launcher?.querySelectorAll('svg[aria-hidden="true"]').length).toBe(2);
       expect(launcher?.querySelector('.pi-map-marker, .pi-search')).toBeNull();
       expect(el.querySelector('[data-testid="mobile-quick-destination-tags"]')).toBeNull();

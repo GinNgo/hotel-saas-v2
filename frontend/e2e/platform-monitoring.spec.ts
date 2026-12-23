@@ -40,17 +40,24 @@ test('01 SuperAdmin /platform-monitoring UI & API smoke with zero 5xx or uncaugh
   await expect(h1).toHaveCount(1);
   await expect(h1).toBeVisible();
 
-  // 5 realtime infrastructure health cards
+  // Open on-demand details before checking the five service rows.
+  const healthToggle = page.getByTestId('mon-health-toggle');
+  await expect(healthToggle).toHaveAttribute('aria-expanded', 'false');
+  await healthToggle.click();
+  await expect(healthToggle).toHaveAttribute('aria-expanded', 'true');
   for (const cardLabel of [/PostgreSQL/i, /Cache/i, /Firebase/i, /SMTP/i, /SePay/i]) {
-    await expect(page.getByText(cardLabel).first()).toBeVisible();
+    await expect(page.getByTestId('mon-infra-cards-grid').getByText(cardLabel).first()).toBeVisible();
   }
 
+  await healthToggle.click();
+
   // 4-tier Clean Architecture trace section
-  await expect(page.getByText(/Truy vết.*4 Tầng|4 Tầng Clean Architecture|CorrelationId/i).first()).toBeVisible();
+  await expect(page.getByTestId('mon-trace-search-input')).toBeVisible();
+  await expect(page.getByTestId('mon-trace-search-btn')).toBeVisible();
 
   // HTTP metrics, SePay 24h & Gemini AI section
   await expect(page.getByText(/P95|Lưu lượng HTTP/i).first()).toBeVisible();
-  await expect(page.getByText(/Gemini|AI/i).first()).toBeVisible();
+  await expect(page.getByTestId('mon-ai-quota-panel').getByRole('heading', { name: /Gemini/i })).toBeVisible();
 
   // Direct API smoke verification with SuperAdmin token
   const bearer = await token(page);

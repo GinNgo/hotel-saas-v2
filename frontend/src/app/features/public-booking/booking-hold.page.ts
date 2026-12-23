@@ -5,10 +5,12 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { of, switchMap } from 'rxjs';
+import { I18nService } from '../../core/i18n/i18n.service';
 import { LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetailDto, GuestHoldDto, PublicPropertyDto, PublicQuoteDto } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
+import { hasQuoteTotal } from './public-quote.util';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -40,6 +42,61 @@ export interface HoldErrorState {
   note?: string;
 }
 
+
+// Resolve stored notices when rendering so a locale change keeps the active form and error state.
+const HOLD_MESSAGES_EN = new Map<string, string>([
+  ['Yêu cầu đã thay đổi.', 'The request has changed.'],
+  ['Chưa kiểm tra được giá. Vui lòng thử lại hoặc chọn lại phòng.', 'We could not verify the price. Try again or select a different room.'],
+  ['Lựa chọn không hợp lệ.', 'Invalid selection.'],
+  ['Vui lòng nhập mã khuyến mãi trước khi áp dụng.', 'Enter a promo code first.'],
+  ['Chưa có đủ thông tin phòng để kiểm tra mã khuyến mãi.', 'Select a room before applying a promo code.'],
+  ['Đã áp dụng mã khuyến mãi', 'Promo code applied'],
+  ['Mã khuyến mãi không hợp lệ, đã hết hạn hoặc không đủ điều kiện áp dụng.', 'This promo code is invalid, expired or ineligible for this stay.'],
+  ['Không tìm thấy giữ phòng hoặc không thể tải dữ liệu.', 'We could not find or load your room hold.'],
+  ['Không thể gia hạn thời gian giữ phòng lúc này. Vui lòng hoàn tất đặt phòng hoặc thử lại.', 'We cannot extend your hold right now. Finish booking or try again.'],
+  ['Giá chưa có hoặc đã hết hiệu lực. Vui lòng kiểm tra lại giá.', 'The quote is unavailable or has expired. Check the price again.'],
+  ['Báo giá đã hết hạn', 'Quote expired'],
+  ['Mức giá phòng đã hết thời gian hiệu lực. Vui lòng bấm kiểm tra lại giá phòng để cập nhật mức giá mới nhất.', 'This price has expired. Check the room price again to get a new quote.'],
+  ['Chưa có dữ liệu cơ sở.', 'Property details are unavailable.'],
+  ['Chưa thể xác nhận giữ phòng', 'Could not confirm the room hold'],
+  ['Hệ thống chưa nhận được mã giữ phòng hợp lệ từ máy chủ. Vui lòng thử lại cùng yêu cầu.', 'We did not receive a valid booking code. Try again with the same details.'],
+  ['Thông tin đã nhập vẫn được giữ lại.', 'Your entries have been kept.'],
+  ['Không thể kết nối máy chủ', 'Cannot connect to the server'],
+  ['Chưa xác định được kết quả giữ phòng. Vui lòng kiểm tra kết nối rồi thử lại.', 'We could not verify your room hold. Check your connection and try again.'],
+  ['Hệ thống tạm thời gián đoạn', 'Service temporarily unavailable'],
+  ['Máy chủ đang gặp sự cố khi xử lý lệnh giữ phòng. Yêu cầu của bạn chưa được hoàn tất, vui lòng thử lại sau giây lát.', 'We could not process your room hold. Try again in a moment.'],
+  ['Hạng phòng này vừa được khách khác đặt hoặc đang trong phiên giữ chỗ. Vui lòng chọn thời gian hoặc hạng phòng khác.', 'Another guest has booked or placed a hold on this room. Choose another time or room type.'],
+  ['Phòng không còn khả dụng', 'Room unavailable'],
+  ['Thông tin giữ phòng chưa hợp lệ hoặc đã có thay đổi. Vui lòng kiểm tra lại thông tin.', 'Your booking details are invalid or have changed. Check your information.'],
+  ['Thông tin chưa hợp lệ', 'Invalid details'],
+  ['Chưa thể giữ phòng', 'Unable to hold the room'],
+  ['Hệ thống chưa thể xử lý yêu cầu giữ phòng lúc này. Vui lòng kiểm tra lại tình trạng phòng hoặc thử lại.', 'We could not place the room on hold. Check availability or try again.'],
+  ['Sao chép mã', 'Copy code'],
+  ['Không thể tự động sao chép mã. Vui lòng chọn và sao chép thủ công.', 'Could not copy the code. Select and copy it manually.'],
+  ['Trình duyệt không hỗ trợ tự động sao chép. Vui lòng chọn và sao chép thủ công.', 'Your browser does not support automatic copying. Select and copy the code manually.'],
+  ['Hiện mỗi lượt đặt hỗ trợ một phòng.', 'You can book one room at a time.'],
+  ['Hình thức thuê không hợp lệ.', 'Select a valid stay type.'],
+  ['Ngày lưu trú không hợp lệ.', 'Select valid stay dates.'],
+  ['Giờ nhận phòng không hợp lệ.', 'Select a valid check-in time.'],
+  ['Số khách phải từ 1 đến 20.', 'Choose between 1 and 20 guests.'],
+  ['Số giờ thuê không hợp lệ.', 'Select a valid number of hours.'],
+  ['Ngày trả phòng phải sau ngày nhận phòng.', 'Check-out must be after check-in.'],
+  ['Ngày nhận phòng không được ở quá khứ.', 'Check-in cannot be in the past.'],
+  ['Cơ sở không hỗ trợ hình thức thuê này.', 'This property does not offer this stay type.'],
+  ['Cơ sở chưa công bố giờ nhận/trả phòng.', 'The property has not published check-in and check-out times.'],
+  ['Khoảng thời gian lưu trú không hợp lệ hoặc đã qua.', 'The stay dates are invalid or in the past.'],
+  ['Đơn đặt phòng đã được xác nhận, không thể gia hạn thời gian giữ phòng.', 'This booking is confirmed and cannot be extended.'],
+  ['Đơn đặt phòng đã bị hủy, không thể gia hạn thời gian giữ phòng.', 'This booking was cancelled and cannot be extended.'],
+  ['Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại.', 'Your hold has expired. Search again and select a room.'],
+  ['Mỗi lượt giữ phòng chỉ được gia hạn tối đa 1 lần (5 phút).', 'You can extend a hold only once, for 5 minutes.'],
+  ['Chỉ có thể yêu cầu gia hạn thêm 5 phút khi thời gian giữ phòng còn từ 3 phút trở xuống.', 'You can request a 5-minute extension with 3 minutes or less remaining.'],
+  ['Phòng không còn khả dụng để gia hạn do xung đột lịch lưu trú. Vui lòng chọn phòng khác.', 'Another booking prevents this extension. Choose a different room.'],
+  ['Yêu cầu đặc biệt không được vượt quá 500 ký tự.', 'Limit special requests to 500 characters.'],
+  ['Yêu cầu đăng nhập tài khoản để sử dụng điểm thưởng thành viên.', 'Sign in to redeem your loyalty points.'],
+  ['Yêu cầu xác minh số điện thoại qua mã SMS OTP trước khi tạo giữ phòng.', 'Verify your phone by SMS before placing a hold.'],
+  ['Mã xác thực số điện thoại Firebase không hợp lệ hoặc đã hết hạn.', 'The phone verification code is invalid or expired.'],
+  ['Hiện tại cơ sở chưa có phòng vật lý nào được kích hoạt cho loại phòng này.', 'This room type is currently unavailable.'],
+]);
 type QuoteWithPromo = PublicQuoteDto;
 
 @Component({
@@ -61,7 +118,7 @@ type QuoteWithPromo = PublicQuoteDto;
     `,
   ],
   template: `
-    <div class="bg-[var(--surface-canvas)] min-h-screen py-8 px-4 sm:px-6 lg:px-8 relative text-[var(--text-primary)]">
+    <div class="bg-[var(--surface-canvas)] min-h-screen py-4 sm:py-8 px-4 sm:px-6 lg:px-8 relative text-[var(--text-primary)]">
       <!-- TOAST THÔNG BÁO HỆ THỐNG (LUXESTAY TOAST — VỊ TRÍ GÓC DƯỚI KHÔNG CHE HEADER/NAV) -->
       @if (toast(); as t) {
         @if (!(t.type === 'error' && holdError())) {
@@ -106,10 +163,10 @@ type QuoteWithPromo = PublicQuoteDto;
                   'text-[var(--text-primary)]': t.type === 'info'
                 }"
               >
-                {{ t.title }}
+                {{ holdMessage(t.title) }}
               </h4>
               <p class="text-xs text-[var(--text-secondary)] mt-0.5 leading-relaxed">
-                {{ t.message }}
+                {{ holdMessage(t.message) }}
               </p>
             </div>
 
@@ -117,8 +174,8 @@ type QuoteWithPromo = PublicQuoteDto;
               type="button"
               (click)="dismissToast()"
               class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
-              title="Đóng thông báo"
-              aria-label="Đóng thông báo"
+              [title]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
+              [attr.aria-label]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
             >
               <i class="pi pi-times text-xs" aria-hidden="true"></i>
             </button>
@@ -127,7 +184,7 @@ type QuoteWithPromo = PublicQuoteDto;
         }
       }
 
-      <main class="max-w-5xl mx-auto space-y-6">
+      <main class="max-w-5xl mx-auto space-y-4 lg:space-y-6">
         <!-- Navigation Breadcrumb -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <a
@@ -137,22 +194,17 @@ type QuoteWithPromo = PublicQuoteDto;
             class="min-h-11 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--brand-primary)] transition-colors bg-[var(--surface-card)] px-3.5 py-2 rounded-xl border border-[var(--border-subtle)] shadow-2xs"
           >
             <i class="pi pi-arrow-left text-xs" aria-hidden="true"></i>
-            <span>{{ propertySlug() ? 'Quay lại chọn hạng phòng' : 'Quay lại danh sách chỗ nghỉ' }}</span>
+            <span>{{ propertySlug() ? i18n.pick('Quay lại chọn hạng phòng', 'Back to room types') : i18n.pick('Quay lại danh sách chỗ nghỉ', 'Back to properties') }}</span>
           </a>
-          <span class="text-xs text-[var(--text-muted)] font-medium flex items-center gap-1.5">
-            <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-            <span>Thủ tục giữ phòng được mã hóa và bảo vệ an toàn</span>
-          </span>
         </div>
 
         <div>
           <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
-            {{ booking() ? 'Giữ phòng thành công!' : 'Kiểm Tra & Xác Nhận Giữ Chỗ' }}
+            {{ booking() ? i18n.pick('Thông tin đặt phòng', 'Booking details') : i18n.pick('Kiểm tra và xác nhận giữ chỗ', 'Review and confirm your hold') }}
           </h1>
-          <p class="text-xs sm:text-sm text-[var(--text-muted)] mt-1 text-pretty">
-            {{ booking()
-                ? 'Thông tin giữ chỗ tạm thời của bạn đã được ghi nhận. Vui lòng hoàn tất bước tiếp theo trước khi thời hạn giữ chỗ kết thúc.'
-                : 'Xác nhận thông tin lưu trú, nhập thông tin liên lạc để hệ thống cấp mã giữ\u00a0phòng.' }}
+          <p [class.hidden]="!booking() && !!quote()" class="lg:block text-xs sm:text-sm text-[var(--text-muted)] mt-1 text-pretty">
+            {{ booking() ? i18n.pick('Lưu mã tra cứu để kiểm tra trạng thái đơn và khoản tiền đã nhận.', 'Keep your booking code to check your booking and payments.')
+                         : i18n.pick('Kiểm tra lịch lưu trú, chi phí và thông tin người nhận phòng trước khi giữ chỗ.', 'Review dates, charges and guest details before holding the room.') }}
           </p>
         </div>
 
@@ -161,16 +213,16 @@ type QuoteWithPromo = PublicQuoteDto;
             <div class="flex items-start gap-3">
               <i class="pi pi-exclamation-triangle text-lg shrink-0 mt-0.5" aria-hidden="true"></i>
               <div>
-                <span class="font-bold text-xs uppercase tracking-wider block">Thông báo từ hệ thống</span>
-                <p class="text-xs sm:text-sm mt-0.5 leading-relaxed">{{ error() }}</p>
+                <span class="font-bold text-xs uppercase tracking-wider block">{{ i18n.pick('Thông báo từ hệ thống', 'System message') }}</span>
+                <p class="text-xs sm:text-sm mt-0.5 leading-relaxed">{{ holdMessage(error()) }}</p>
               </div>
             </div>
             <button
               type="button"
               (click)="error.set('')"
               class="min-h-11 min-w-11 inline-flex items-center justify-center text-[var(--status-danger-fg)] hover:opacity-80 p-2 -mr-2 -mt-2 rounded-lg transition-colors cursor-pointer shrink-0"
-              title="Đóng thông báo"
-              aria-label="Đóng thông báo"
+              [title]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
+              [attr.aria-label]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
             >
               <i class="pi pi-times text-xs" aria-hidden="true"></i>
             </button>
@@ -181,64 +233,50 @@ type QuoteWithPromo = PublicQuoteDto;
           <div role="status" class="bg-[var(--surface-card)] rounded-2xl p-8 border border-[var(--border-subtle)] text-center flex flex-col items-center justify-center gap-3">
             <i class="pi pi-spin pi-spinner text-2xl text-[var(--brand-primary)]" aria-hidden="true"></i>
             <p class="text-sm font-medium text-[var(--text-secondary)]">
-              {{ activeRouteToken ? 'Đang tải thông tin giữ phòng…' : 'Đang đối soát giá và tình trạng phòng thời gian thực…' }}
+              {{ activeRouteToken ? i18n.pick('Đang tải thông tin giữ phòng…', 'Loading room hold details…') : i18n.pick('Đang đối soát giá và tình trạng phòng thời gian thực…', 'Checking current prices and room availability…') }}
             </p>
           </div>
         }
 
         @if (booking(); as detail) {
-          <!-- VOUCHER THÀNH CÔNG SAU KHI TẠO GIỮ PHÒNG -->
-          <section class="bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
-              <div class="flex items-center gap-3">
-                <div class="w-12 h-12 rounded-2xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center text-xl shrink-0 border border-[var(--status-success-border)]">
-                  <i class="pi pi-check-circle" aria-hidden="true"></i>
-                </div>
-                <div>
-                  <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">Đã giữ phòng tạm thời</div>
-                  <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)]">{{ detail.propertyName }}</h2>
-                </div>
-              </div>
+          <section class="bg-[var(--surface-card)] rounded-3xl p-4 sm:p-8 border border-[var(--border-strong)] shadow-sm space-y-4 sm:space-y-6">
+            <div class="flex flex-wrap items-center justify-between pb-4 border-b border-[var(--border-subtle)] gap-3">
+              <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] break-words min-w-0">{{ detail.propertyName }}</h2>
+              @let state = isHoldExpired() ? 'Expired' : detail.status;
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
+                    [ngClass]="statusBadgeClass(state)">
+                <i class="pi pi-tag text-xs" aria-hidden="true"></i> {{ statusLabel(state) }}
+              </span>
+            </div>
 
-              <div class="text-left sm:text-right space-y-1">
-                <span
-                  class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border"
-                  [ngClass]="statusBadgeClass(detail.status)"
-                >
-                  <i class="pi pi-tag text-xs" aria-hidden="true"></i> {{ statusLabel(detail.status) }}
-                </span>
-                @if (detail.status === 'PendingPayment') {
-                  <p class="text-xs text-[var(--status-warning-fg)] font-medium">
-                    Phòng đang được giữ tạm thời, chưa xác nhận thanh toán
-                  </p>
-                }
+            <div data-testid="held-stay" class="space-y-1 text-sm text-[var(--text-secondary)]">
+              <p class="font-semibold text-[var(--text-primary)] break-words">{{ detail.roomTypeName }} · {{ detail.numberOfGuests }} {{ i18n.pick('khách', detail.numberOfGuests === 1 ? 'guest' : 'guests') }}</p>
+              <div class="flex flex-wrap gap-x-4 gap-y-1 tabular-nums">
+                <span>{{ i18n.pick('Nhận phòng', 'Check-in') }} {{ detail.startAtUtc | date:'HH:mm dd/MM/yyyy':'+0700' }}</span>
+                <span>{{ i18n.pick('Trả phòng', 'Check-out') }} {{ detail.endAtUtc | date:'HH:mm dd/MM/yyyy':'+0700' }}</span>
               </div>
             </div>
 
-            <!-- BANNER THỜI HẠN GIỮ PHÒNG NỔI BẬT -->
-            @if (!isHoldExpired() && detail.holdExpiresAtUtc) {
-              <div class="p-4 sm:p-5 rounded-2xl bg-[var(--status-warning-bg)] border-2 border-[var(--status-warning-border)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            @if (detail.status === 'PendingPayment' && !isHoldExpired() && detail.holdExpiresAtUtc) {
+              <div class="p-3 sm:p-5 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] flex flex-wrap items-center justify-between gap-3">
                 <div class="flex items-start sm:items-center gap-3.5">
                   <div class="w-11 h-11 rounded-2xl bg-amber-500 text-white flex items-center justify-center text-xl shrink-0 shadow-xs">
                     <i class="pi pi-clock" aria-hidden="true"></i>
                   </div>
                   <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                      <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-warning-fg)]">Thời hạn giữ phòng</div>
+                      <div class="text-xs font-bold uppercase tracking-wider text-[var(--status-warning-fg)]">{{ i18n.pick('Thời hạn giữ phòng', 'Time left to pay') }}</div>
                       @if (isExpiringSoon()) {
                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] border border-[var(--status-danger-border)] animate-pulse motion-reduce:animate-none">
-                          <i class="pi pi-exclamation-triangle text-xs" aria-hidden="true"></i> Sắp hết hạn
+                          <i class="pi pi-exclamation-triangle text-xs" aria-hidden="true"></i> {{ i18n.pick('Sắp hết hạn', 'Expiring soon') }}
                         </span>
                       }
                       @if (isHoldExtended() && !isHoldExpired()) {
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                          <i class="pi pi-history text-xs" aria-hidden="true"></i> Đã gia hạn (+5 phút)
+                          <i class="pi pi-history text-xs" aria-hidden="true"></i> {{ i18n.pick('Đã gia hạn (+5 phút)', 'Extended by 5 minutes') }}
                         </span>
                       }
                     </div>
-                    <p class="text-xs sm:text-sm text-[var(--text-primary)] font-medium mt-0.5">
-                      Vui lòng hoàn tất thanh toán cọc trước khi thời hạn giữ phòng kết thúc.
-                    </p>
                   </div>
                 </div>
                 <div class="flex items-center gap-3 shrink-0 self-start sm:self-center">
@@ -247,7 +285,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       {{ formattedTimeRemaining() }}
                     </div>
                     <div class="text-xs text-[var(--text-secondary)] tabular-nums">
-                      Hết hạn lúc: {{ detail.holdExpiresAtUtc | date:'HH:mm:ss dd/MM':'+0700' }}
+                      {{ i18n.pick('Hết hạn lúc', 'Expires at') }} {{ detail.holdExpiresAtUtc | date:'HH:mm:ss dd/MM/yyyy':'+0700' }}
                     </div>
                   </div>
                 </div>
@@ -264,9 +302,9 @@ type QuoteWithPromo = PublicQuoteDto;
                       <i class="pi pi-exclamation-triangle text-base" aria-hidden="true"></i>
                     </div>
                     <div>
-                      <div class="text-xs font-bold uppercase tracking-wider">Cảnh báo sắp hết hạn</div>
+                      <div class="text-xs font-bold uppercase tracking-wider">{{ i18n.pick('Cảnh báo sắp hết hạn', 'Your room hold is about to expire') }}</div>
                       <p class="text-xs sm:text-sm font-semibold mt-0.5 leading-snug">
-                        Thời gian giữ phòng sắp hết. Bạn có thể gia hạn thêm 5 phút (tối đa 1 lần) để hoàn tất thủ tục.
+                        {{ i18n.pick('Thời gian giữ phòng sắp hết. Bạn có thể gia hạn thêm 5 phút (tối đa 1 lần) để hoàn tất thủ tục.', 'You can extend your hold once by 5 minutes to finish booking.') }}
                       </p>
                     </div>
                   </div>
@@ -281,15 +319,15 @@ type QuoteWithPromo = PublicQuoteDto;
                       >
                         @if (isExtendingHold()) {
                           <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                          <span>Đang gia hạn...</span>
+                          <span>{{ i18n.pick('Đang gia hạn...', 'Extending…') }}</span>
                         } @else {
                           <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
-                          <span>Gia hạn thêm 5 phút</span>
+                          <span>{{ i18n.pick('Gia hạn thêm 5 phút', 'Extend by 5 minutes') }}</span>
                         }
                       </button>
                     } @else if (isHoldExtended()) {
                       <span class="text-xs font-bold text-[var(--brand-primary)] bg-[var(--surface-card)] px-3 py-1.5 rounded-xl border border-[var(--border-subtle)]">
-                        <i class="pi pi-check text-xs mr-1" aria-hidden="true"></i>Đã sử dụng 1/1 lượt gia hạn
+                        <i class="pi pi-check text-xs mr-1" aria-hidden="true"></i>{{ i18n.pick('Đã sử dụng 1/1 lượt gia hạn', 'You have used your one extension') }}
                       </span>
                     }
                   </div>
@@ -300,9 +338,9 @@ type QuoteWithPromo = PublicQuoteDto;
                 <div role="alert" class="w-full p-3.5 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs font-semibold flex items-center justify-between gap-2">
                   <div class="flex items-center gap-2">
                     <i class="pi pi-exclamation-circle shrink-0" aria-hidden="true"></i>
-                    <span>{{ extendHoldError() }}</span>
+                    <span>{{ holdMessage(extendHoldError(), 'Unable to extend this hold. Please check the remaining time and try again.') }}</span>
                   </div>
-                  <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 rounded cursor-pointer" aria-label="Đóng thông báo lỗi gia hạn">
+                  <button type="button" (click)="extendHoldError.set('')" class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 rounded cursor-pointer" [attr.aria-label]="i18n.pick('Đóng thông báo lỗi gia hạn', 'Dismiss extension error')">
                     <i class="pi pi-times text-xs" aria-hidden="true"></i>
                   </button>
                 </div>
@@ -313,7 +351,7 @@ type QuoteWithPromo = PublicQuoteDto;
             @if (isHoldExpired()) {
               <div role="status" class="p-4 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-xs font-semibold flex items-center gap-2">
                 <i class="pi pi-times-circle text-base shrink-0" aria-hidden="true"></i>
-                <span>Giữ phòng đã hết hạn. Vui lòng quay lại tìm kiếm và đặt phòng mới.</span>
+                <span>{{ i18n.pick('Giữ phòng đã hết hạn. Vui lòng quay lại tìm kiếm và đặt phòng mới.', 'Your hold has expired. Search again to book a room.') }}</span>
               </div>
               <div class="flex justify-end">
                 <a
@@ -321,29 +359,25 @@ type QuoteWithPromo = PublicQuoteDto;
                   class="min-h-12 w-full sm:w-auto px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <i class="pi pi-search text-xs" aria-hidden="true"></i>
-                  <span>Tìm phòng mới</span>
+                  <span>{{ i18n.pick('Tìm phòng mới', 'Find a new room') }}</span>
                 </a>
               </div>
-            } @else {
+            } @else if (detail.status === 'PendingPayment' && holdAmountDue() > 0) {
               <div
                 data-testid="post-hold-vietqr-cta"
-                class="p-5 rounded-2xl bg-[var(--status-success-bg)] border-2 border-[var(--brand-primary)] shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                class="p-4 sm:p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex flex-col md:flex-row md:items-center justify-between gap-4"
               >
-                <div class="space-y-1">
-                  <div class="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--status-success-fg)]">
-                    <i class="pi pi-qrcode text-sm" aria-hidden="true"></i>
-                    <span>{{ paymentScope() === 'full' ? 'Bước cuối: Thanh toán 100% SePay VietQR 24/7' : 'Bước cuối: Thanh toán cọc SePay VietQR 24/7' }}</span>
+                <div class="space-y-2 min-w-0 flex-1">
+                  <div class="text-sm font-semibold text-[var(--text-secondary)]">
+                    {{ selectedPaymentMethod === 'VNPay' ? i18n.pick('Thanh toán qua VNPay', 'Pay with VNPay')
+                       : paymentScope() === 'full' ? i18n.pick('Thanh toán toàn bộ qua VietQR', 'Pay in full with VietQR') : i18n.pick('Đặt cọc qua VietQR', 'Pay a deposit with VietQR') }}
                   </div>
-                  <p class="text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                    @if (paymentScope() === 'full') {
-                      Cần thanh toán {{ (detail.remainingBalance || detail.totalAmount) | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
-                    } @else {
-                      Cần đặt cọc {{ detail.depositRequired | vndCurrency }} để xác nhận phòng ngay (tự động sau 2–5 giây)
-                    }
-                  </p>
-                  <p class="text-xs text-[var(--text-secondary)] text-pretty">
-                    Nếu hết thời hạn giữ phòng 15&nbsp;phút trước khi chuyển khoản, vui lòng đặt lại trước khi thanh toán (nếu đã lỡ chuyển sau khi hết hạn, liên hệ Hotline&nbsp;1900&nbsp;6868 để được đối soát hoàn&nbsp;tiền).
-                  </p>
+                  <div class="text-2xl font-bold text-[var(--text-primary)] tabular-nums">{{ holdAmountDue() | vndCurrency }}</div>
+                  <div class="flex flex-wrap gap-x-3 text-sm text-[var(--text-secondary)]">
+                    <span>{{ i18n.pick('Còn trả tại chỗ nghỉ sau khi thanh toán', 'Balance due at the property after payment') }}</span>
+                    <strong class="tabular-nums">{{ (detail.remainingBalance - holdAmountDue()) | vndCurrency }}</strong>
+                  </div>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Phòng chỉ được xác nhận khi hệ thống ghi nhận đủ tiền. Nếu đã chuyển khoản, hãy kiểm tra trạng thái trước khi thanh toán thêm.', 'Your booking is confirmed once the required payment is received. Check your payment status before making another transfer.') }}</p>
                 </div>
                 <a
                   [routerLink]="['/booking/status', detail.lookupToken]"
@@ -355,6 +389,14 @@ type QuoteWithPromo = PublicQuoteDto;
                   <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                 </a>
               </div>
+            } @else {
+              @if (detail.status === 'PendingPayment') {
+                <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang chờ xác nhận. Vui lòng không chuyển thêm tiền.', 'Awaiting confirmation. Please do not send another payment.') }}</p>
+              }
+              <a [routerLink]="['/booking/status', detail.lookupToken]"
+                 class="inline-flex items-center min-h-11 gap-2 font-semibold text-[var(--brand-primary)]">
+                {{ i18n.pick('Kiểm tra trạng thái đơn', 'Check booking status') }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+              </a>
             }
 
             <!-- Mã tra cứu & Hướng dẫn sao chép an toàn -->
@@ -362,11 +404,11 @@ type QuoteWithPromo = PublicQuoteDto;
               <div class="flex items-center justify-between flex-wrap gap-2">
                 <div class="flex items-center gap-2">
                   <i class="pi pi-key text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                  <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">Mã tra cứu bảo mật</span>
+                  <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-primary)]">{{ i18n.pick('Mã tra cứu bảo mật', 'Secure booking code') }}</span>
                 </div>
                 @if (isCopied()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold text-[var(--status-success-fg)] bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-0.5 rounded-lg">
-                    <i class="pi pi-check text-xs" aria-hidden="true"></i> Đã sao chép vào bộ nhớ tạm!
+                    <i class="pi pi-check text-xs" aria-hidden="true"></i> {{ i18n.pick('Đã sao chép vào bộ nhớ tạm!', 'Copied to clipboard!') }}
                   </span>
                 }
               </div>
@@ -381,57 +423,35 @@ type QuoteWithPromo = PublicQuoteDto;
                   type="button"
                   (click)="copyToken(detail.lookupToken)"
                   class="min-h-11 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs sm:text-sm shadow-xs transition-all flex items-center justify-center gap-2 cursor-pointer shrink-0"
-                  title="Sao chép mã tra cứu"
-                  aria-label="Sao chép mã tra cứu"
+                  [title]="i18n.pick('Sao chép mã tra cứu', 'Copy booking code')"
+                  [attr.aria-label]="i18n.pick('Sao chép mã tra cứu', 'Copy booking code')"
                 >
                   <i class="pi" [class.pi-copy]="!isCopied()" [class.pi-check]="isCopied()" aria-hidden="true"></i>
-                  <span>{{ isCopied() ? 'Đã sao chép' : 'Sao chép mã' }}</span>
+                  <span>{{ isCopied() ? i18n.pick('Đã sao chép', 'Copied') : i18n.pick('Sao chép mã', 'Copy code') }}</span>
                 </button>
               </div>
 
               <p class="text-xs text-[var(--text-muted)] leading-relaxed">
-                Mã tra cứu dùng để mở lại đơn đặt phòng và hoàn tất thanh toán. Vui lòng lưu lại và bảo mật mã này.
+                {{ i18n.pick('Giữ mã này riêng tư. Chỉ sử dụng trên trang tra cứu đặt phòng của LuxeStay.', 'Keep this code private. Use it only on the LuxeStay booking lookup page.') }}
               </p>
-            </div>
-
-            <!-- Lưới chi tiết đặt phòng -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-strong)]">
-              <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Hạng phòng</span>
-                <span class="text-sm font-bold text-[var(--text-primary)]">{{ detail.roomTypeName }}</span>
-              </div>
-              <div>
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Số lượng khách</span>
-                <span class="text-sm font-bold text-[var(--text-primary)] tabular-nums">{{ detail.numberOfGuests }} khách</span>
-              </div>
-              <div class="sm:col-span-2">
-                <span class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)] block">Thời gian lưu trú</span>
-                <span class="text-xs sm:text-sm font-bold text-[var(--brand-primary)] tabular-nums inline-flex items-center gap-1.5 flex-wrap">
-                  <span>{{ detail.startAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
-                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                  <span>{{ detail.endAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</span>
-                </span>
-              </div>
             </div>
 
             <!-- Tổng tiền & Cọc yêu cầu -->
             <div class="flex flex-col sm:flex-row sm:items-center justify-between p-5 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-strong)] gap-4">
               <div>
-                <div class="text-xs text-[var(--text-secondary)] font-medium">Tổng tiền lưu trú dự tính</div>
+                <div class="text-xs text-[var(--text-secondary)] font-medium">{{ i18n.pick('Tổng tiền lưu trú dự tính', 'Estimated stay total') }}</div>
                 <div class="text-2xl sm:text-3xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums">{{ detail.totalAmount | vndCurrency }}</div>
                 @if (detail.promoCode) {
                   <div class="mt-1 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] text-xs font-semibold tabular-nums">
                     <i class="pi pi-ticket text-xs" aria-hidden="true"></i>
-                    <span>Mã {{ detail.promoCode }} (Giảm {{ (detail.promoDiscountAmount ?? 0) | vndCurrency }})</span>
+                    <span>{{ i18n.pick('Mã ', 'Code ') }}{{ detail.promoCode }} ({{ i18n.pick('Giảm', 'Save') }} {{ (detail.promoDiscountAmount ?? 0) | vndCurrency }})</span>
                   </div>
                 }
               </div>
               <div class="sm:text-right">
-                <div class="text-xs text-[var(--text-secondary)] font-semibold uppercase tracking-wide">
-                  {{ paymentScope() === 'full' ? 'Mức thanh toán đã chọn (100%)' : 'Đặt cọc yêu cầu theo quy định' }}
-                </div>
+                <div class="text-xs text-[var(--text-secondary)] font-semibold">{{ i18n.pick('Đã thanh toán', 'Paid') }}</div>
                 <div class="text-xl font-sans font-bold text-[var(--brand-primary)] tabular-nums">
-                  {{ (paymentScope() === 'full' ? (detail.remainingBalance || detail.totalAmount) : detail.depositRequired) | vndCurrency }}
+                  {{ detail.paidAmount | vndCurrency }}
                 </div>
               </div>
             </div>
@@ -442,12 +462,12 @@ type QuoteWithPromo = PublicQuoteDto;
             data-testid="hold-empty-selection-state"
             class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]"
           >
-            <h2 class="sr-only">Hướng dẫn chọn phòng trước khi giữ chỗ</h2>
+            <h2 class="sr-only">{{ i18n.pick('Hướng dẫn chọn phòng trước khi giữ chỗ', 'How to select a room before placing a hold') }}</h2>
             <app-empty-state
               icon="pi-building"
-              title="Chưa chọn hạng phòng để giữ chỗ"
-              description="Vui lòng chọn cơ sở lưu trú và hạng phòng trước khi nhập thông tin đặt phòng, hoặc tra cứu đơn đã đặt bằng mã tra cứu."
-              actionLabel="Tìm chỗ nghỉ ngay"
+              [title]="i18n.pick('Chưa chọn hạng phòng để giữ chỗ', 'No room type selected')"
+              [description]="i18n.pick('Vui lòng chọn cơ sở lưu trú và hạng phòng trước khi nhập thông tin đặt phòng, hoặc tra cứu đơn đã đặt bằng mã tra cứu.', 'Select a property and room type before entering your details, or use your booking code to look up an existing booking.')"
+              [actionLabel]="i18n.pick('Tìm chỗ nghỉ ngay', 'Find a place to stay')"
               actionIcon="pi pi-search"
               (actionClick)="navigateToExplore()"
             />
@@ -458,70 +478,70 @@ type QuoteWithPromo = PublicQuoteDto;
                 class="min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-semibold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <i class="pi pi-ticket text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
-                <span>Tra cứu đơn đã đặt</span>
+                <span>{{ i18n.pick('Tra cứu đơn đã đặt', 'Look up a booking') }}</span>
               </a>
             </div>
           </section>
         } @else {
+          @if (quote(); as price) {
+            @if (stay(); as trip) {
+              <section data-testid="hold-mobile-summary" [attr.aria-label]="i18n.pick('Lịch ở và tổng tiền', 'Stay dates and total')"
+                       class="lg:hidden border-l-2 border-[var(--brand-primary)] pl-3 text-sm space-y-1 [overflow-wrap:anywhere]">
+                <p class="font-semibold">{{ property()?.name }} · {{ price.roomTypeName }}</p>
+                <p class="text-[var(--text-secondary)] tabular-nums">
+                  {{ formatDisplayDate(trip.checkInDate) }}
+                  @if (trip.rentalType === 'Hourly') {
+                    {{ i18n.pick('từ', 'from') }} {{ trip.checkInTime }} · {{ trip.durationHours }} {{ i18n.pick('giờ', trip.durationHours === 1 ? 'hour' : 'hours') }}
+                  } @else {
+                    – {{ formatDisplayDate(trip.checkOutDate) }} · {{ numberOfNights() }} {{ i18n.pick('đêm', numberOfNights() === 1 ? 'night' : 'nights') }}
+                  }
+                  · {{ trip.guests ?? 1 }} {{ i18n.pick('khách', (trip.guests ?? 1) === 1 ? 'guest' : 'guests') }}
+                </p>
+                <div class="flex flex-wrap gap-x-2 justify-between font-semibold" role="status">
+                  @if (isQuoteExpired()) {
+                    <span class="text-[var(--status-danger-fg)]">{{ i18n.pick('Báo giá đã hết hạn', 'Quote expired') }}</span>
+                  } @else {
+                    <span>{{ i18n.pick('Tổng tiền lưu trú', 'Stay total') }}</span>
+                    <strong class="text-[var(--brand-primary)] tabular-nums">{{ quoteTotal() | vndCurrency }}</strong>
+                  }
+                </div>
+              </section>
+            }
+          }
           <!-- FORM CHECKOUT & TÓM TẮT ĐƠN ĐẶT PHÒNG -->
           <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
             <!-- Cột Trái: Thông tin Người nhận phòng (7 cột) -->
             <form
               (ngSubmit)="confirmBooking()"
               [attr.aria-busy]="isSubmitting()"
-              class="lg:col-span-7 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-6"
+              class="lg:col-span-7 min-w-0 bg-[var(--surface-card)] rounded-3xl p-4 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-4 sm:space-y-6"
             >
               <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
                 <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
                   <i class="pi pi-user" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Thông tin Khách nhận phòng</h2>
-                  <p class="text-xs text-[var(--text-muted)] text-pretty">Dùng để cấp mã giữ phòng và liên hệ xác&nbsp;nhận</p>
+                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin khách nhận phòng', 'Guest details') }}</h2>
+                  <p data-testid="hold-two-step-banner" class="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    @if (hasVerifiedAccountPhone()) {
+                      {{ i18n.pick('Số điện thoại đã xác thực. Hãy kiểm tra thông tin trước khi giữ phòng.', 'Phone verified. Review your details before holding the room.') }}
+                    } @else {
+                      {{ i18n.pick('Điền thông tin và xác thực số điện thoại để giữ phòng.', 'Enter your details and verify your phone to hold the room.') }}
+                    }
+                  </p>
                 </div>
               </div>
 
-              <div
-                data-testid="hold-two-step-banner"
-                class="p-3.5 rounded-2xl bg-[var(--brand-primary-50)] text-xs text-[var(--text-primary)] flex items-center gap-2.5"
-              >
-                <i
-                  class="pi text-[var(--brand-primary)] text-sm shrink-0"
-                  [ngClass]="hasVerifiedAccountPhone() ? 'pi-verified' : 'pi-list-check'"
-                  aria-hidden="true"
-                ></i>
-                <p class="font-semibold leading-relaxed text-pretty">
-                  @if (hasVerifiedAccountPhone()) {
-                    Bước 1: Kiểm tra thông tin &amp; nhấn xác nhận (đã xác thực SĐT) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
-                  } @else {
-                    Bước 1: Nhập thông tin &amp; xác thực SĐT (OTP) → Bước 2: Nhận mã VietQR giữ phòng 15&nbsp;phút
-                  }
-                </p>
-              </div>
-
               @if (!isLoggedIn()) {
-                <div
-                  data-testid="hold-guest-signin-callout"
-                  class="p-3.5 rounded-2xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div class="flex items-start gap-2.5 min-w-0">
-                    <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
-                      <i class="pi pi-user text-xs" aria-hidden="true"></i>
-                    </div>
-                    <div class="min-w-0">
-                      <p class="text-xs font-bold text-[var(--text-primary)]">Đã có tài khoản LuxeStay?</p>
-                      <p class="text-xs text-[var(--text-secondary)] mt-0.5 text-pretty">
-                        Đăng nhập để tự động điền hồ sơ, dùng điểm thưởng và bỏ qua bước SMS&nbsp;OTP.
-                      </p>
-                    </div>
-                  </div>
+                <div data-testid="hold-guest-signin-callout" class="flex flex-wrap items-center justify-between gap-x-2">
+                  <span class="text-xs text-[var(--text-secondary)]">{{ i18n.pick('Đã có tài khoản LuxeStay?', 'Already have a LuxeStay account?') }}</span>
                   <a
                     routerLink="/auth/login"
                     [queryParams]="{ portal: 'guest', returnUrl: currentHoldReturnUrl() }"
-                    class="min-h-11 px-4 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--brand-primary)] text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
+                    class="min-h-11 px-1 underline underline-offset-4 text-[var(--brand-primary)] text-sm font-bold inline-flex items-center justify-center gap-1.5 transition-colors shrink-0"
                   >
                     <i class="pi pi-sign-in text-xs" aria-hidden="true"></i>
-                    <span>Đăng nhập ngay</span>
+                    <span>{{ i18n.pick('Đăng nhập ngay', 'Sign in now') }}</span>
                   </a>
                 </div>
               }
@@ -537,9 +557,9 @@ type QuoteWithPromo = PublicQuoteDto;
                         <i class="pi pi-id-card text-sm" aria-hidden="true"></i>
                       </div>
                       <div class="min-w-0">
-                        <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">Tài khoản đặt phòng</div>
+                        <div class="text-xs font-bold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Tài khoản đặt phòng', 'Booking account') }}</div>
                         <div class="text-sm font-bold text-[var(--text-primary)] truncate">
-                          {{ accountDisplayName() || 'Hội viên LuxeStay' }}
+                          {{ accountDisplayName() || i18n.pick('Hội viên LuxeStay', 'LuxeStay member') }}
                         </div>
                       </div>
                     </div>
@@ -547,31 +567,31 @@ type QuoteWithPromo = PublicQuoteDto;
                     @if (hasVerifiedAccountPhone()) {
                       <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                         <i class="pi pi-verified text-xs" aria-hidden="true"></i>
-                        <span>SĐT đã xác thực</span>
+                        <span>{{ i18n.pick('SĐT đã xác thực', 'Phone verified') }}</span>
                       </span>
                     } @else {
                       <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
                         <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
-                        <span>Chưa xác thực SĐT</span>
+                        <span>{{ i18n.pick('Chưa xác thực số điện thoại', 'Phone number unverified') }}</span>
                       </span>
                     }
                   </div>
 
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                     <div class="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
-                      <span class="block text-[var(--text-muted)] font-medium">Số điện thoại tài khoản</span>
+                      <span class="block text-[var(--text-muted)] font-medium">{{ i18n.pick('Số điện thoại tài khoản', 'Account phone number') }}</span>
                       <span class="font-bold text-[var(--text-primary)] tabular-nums">
-                        {{ accountDisplayPhone() || 'Chưa cập nhật SĐT' }}
+                        {{ accountDisplayPhone() || i18n.pick('Chưa cập nhật SĐT', 'No phone number on file') }}
                       </span>
                     </div>
 
                     <div class="p-2.5 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)]">
-                      <span class="block text-[var(--text-muted)] font-medium">Email nhận xác nhận</span>
+                      <span class="block text-[var(--text-muted)] font-medium">{{ i18n.pick('Email nhận xác nhận', 'Confirmation email') }}</span>
                       @if (accountDisplayEmail()) {
                         <span class="font-bold text-[var(--text-primary)] break-all">{{ accountDisplayEmail() }}</span>
                       } @else {
                         <span class="font-semibold text-[var(--status-warning-fg)]">
-                          Chưa có email thực — vui lòng nhập email bên dưới
+                          {{ i18n.pick('Chưa có email thực — vui lòng nhập email bên dưới', 'No valid email on file. Enter your email below.') }}
                         </span>
                       }
                     </div>
@@ -591,7 +611,7 @@ type QuoteWithPromo = PublicQuoteDto;
                         [disabled]="isSubmitting() || loading()"
                         class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
                       />
-                      <span>Đặt phòng hộ cho người khác</span>
+                      <span>{{ i18n.pick('Đặt phòng hộ cho người khác', 'Booking for someone else') }}</span>
                     </label>
                   </div>
                 </div>
@@ -602,7 +622,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <app-form-field
                     #nameField
                     controlId="hold-name"
-                    [label]="bookingForSomeoneElse() ? 'Họ và tên khách nhận phòng' : 'Họ và tên người đại diện'"
+                    [label]="bookingForSomeoneElse() ? i18n.pick('Họ và tên khách nhận phòng', 'Full name of the guest checking in') : i18n.pick('Họ và tên người đại diện', 'Full name of the main guest')"
                     [required]="true"
                     [error]="fieldError('name', nameControl.touched)"
                   >
@@ -615,7 +635,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       [disabled]="isSubmitting() || loading()"
                       required
                       autocomplete="name"
-                      [placeholder]="bookingForSomeoneElse() ? 'Nhập họ tên người sẽ nhận phòng' : 'Ví dụ: Nguyễn Văn Hoàng'"
+                      [placeholder]="bookingForSomeoneElse() ? i18n.pick('Nhập họ tên người sẽ nhận phòng', 'Enter the full name of the guest checking in') : i18n.pick('Ví dụ: Nguyễn Văn Hoàng', 'Example: Nguyễn Văn Hoàng')"
                       class="transition-all duration-150"
                       [class.!border-[var(--control-invalid)]]="fieldError('name', nameControl.touched)"
                     />
@@ -624,7 +644,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <app-form-field
                     #phoneField
                     controlId="hold-phone"
-                    [label]="bookingForSomeoneElse() ? 'Số điện thoại khách nhận phòng' : 'Số điện thoại nhận tin nhắn & OTP giữ phòng'"
+                    [label]="bookingForSomeoneElse() ? i18n.pick('Số điện thoại khách nhận phòng', 'Guest phone number') : i18n.pick('Số điện thoại nhận mã xác thực', 'Phone number for verification')"
                     [required]="true"
                     [error]="fieldError('phone', phoneControl.touched)"
                   >
@@ -639,17 +659,17 @@ type QuoteWithPromo = PublicQuoteDto;
                         [ngModel]="selectedCountryCode()"
                         (ngModelChange)="onCountryCodeChange($event)"
                         name="countryCode"
-                        aria-label="Chọn mã quốc gia"
+                        [attr.aria-label]="i18n.pick('Chọn mã quốc gia', 'Select country calling code')"
                         class="w-28 sm:w-32 min-h-11 bg-[var(--control-bg)] border-r border-[var(--border-subtle)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] outline-none cursor-pointer transition-colors shrink-0"
                       >
-                        <optgroup label="Phổ biến">
+                        <optgroup [label]="i18n.pick('Phổ biến', 'Popular')">
                           @for (country of popularCountryCodes; track country.dialCode) {
-                            <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
+                            <option [value]="country.dialCode" [title]="countryLabel(country)" [attr.aria-label]="countryLabel(country)">{{ country.compactLabel }}</option>
                           }
                         </optgroup>
-                        <optgroup label="Quốc gia khác">
+                        <optgroup [label]="i18n.pick('Quốc gia khác', 'Other countries')">
                           @for (country of otherCountryCodes; track country.dialCode) {
-                            <option [value]="country.dialCode" [title]="country.fullNameLabel" [attr.aria-label]="country.fullNameLabel">{{ country.compactLabel }}</option>
+                            <option [value]="country.dialCode" [title]="countryLabel(country)" [attr.aria-label]="countryLabel(country)">{{ country.compactLabel }}</option>
                           }
                         </optgroup>
                       </select>
@@ -676,18 +696,18 @@ type QuoteWithPromo = PublicQuoteDto;
                         <i class="pi pi-check-circle text-xs" aria-hidden="true"></i>
                         <span>
                           @if (bookingForSomeoneElse() && isAccountPhoneVerified()) {
-                            Tài khoản của bạn đã xác thực SĐT — đặt phòng hộ không cần xác thực SMS OTP lại
+                            {{ i18n.pick('Bạn đã xác thực số điện thoại. Khi đặt phòng hộ, bạn không cần nhận mã SMS lần nữa.', 'Phone verified. You do not need another SMS code to book for someone else.') }}
                           } @else if (isPhoneOtpVerified()) {
-                            Số điện thoại đã xác thực an toàn qua SMS OTP
+                            {{ i18n.pick('Số điện thoại đã xác thực qua SMS', 'Phone verified by SMS') }}
                           } @else {
-                            Số điện thoại tài khoản đã được xác thực
+                            {{ i18n.pick('Số điện thoại tài khoản đã được xác thực', 'Account phone number verified') }}
                           }
                         </span>
                       </div>
                     } @else {
                       <p class="text-xs text-[var(--text-secondary)] flex items-center gap-1.5 mt-1.5 text-pretty">
                         <i class="pi pi-shield text-[var(--brand-primary)] text-xs shrink-0" aria-hidden="true"></i>
-                        <span>Mã SMS OTP 6 số sẽ tự động gửi khi bạn bấm tiếp tục giữ&nbsp;phòng</span>
+                        <span>{{ i18n.pick('Khi bạn tiếp tục, chúng tôi sẽ gửi mã gồm 6 chữ số qua SMS để xác thực số điện thoại.', 'Continue to receive a six-digit SMS code to verify your phone.') }}</span>
                       </p>
                     }
                   </app-form-field>
@@ -695,7 +715,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <app-form-field
                     #emailField
                     controlId="hold-email"
-                    [label]="bookingForSomeoneElse() ? 'Email nhận xác nhận cho khách' : 'Email nhận xác nhận đặt chỗ'"
+                    [label]="bookingForSomeoneElse() ? i18n.pick('Email nhận xác nhận cho khách', 'Guest confirmation email') : i18n.pick('Email nhận xác nhận đặt chỗ', 'Booking confirmation email')"
                     [required]="true"
                     [error]="fieldError('email', emailControl.touched)"
                   >
@@ -724,7 +744,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <summary class="min-h-11 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer select-none list-none">
                     <span class="inline-flex items-center gap-2">
                       <i class="pi pi-comment text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                      <span>Yêu cầu đặc biệt <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span></span>
+                      <span>{{ i18n.pick('Yêu cầu đặc biệt', 'Special requests') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span></span>
                     </span>
                     <span class="inline-flex items-center gap-2 text-xs font-mono text-[var(--text-muted)] tabular-nums">
                       <span>{{ specialRequests().length }}/500</span>
@@ -732,7 +752,7 @@ type QuoteWithPromo = PublicQuoteDto;
                     </span>
                   </summary>
                   <div class="pt-3 space-y-1.5">
-                    <label for="hold-special-requests" class="sr-only">Yêu cầu đặc biệt (tùy chọn)</label>
+                    <label for="hold-special-requests" class="sr-only">{{ i18n.pick('Yêu cầu đặc biệt (tùy chọn)', 'Special requests (optional)') }}</label>
                     <textarea
                       id="hold-special-requests"
                       name="specialRequests"
@@ -741,7 +761,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       [ngModel]="specialRequests()"
                       (ngModelChange)="specialRequests.set($event); markUserInputDirty()"
                       [disabled]="isSubmitting() || loading()"
-                      placeholder="Ví dụ: Nhận phòng trễ sau 21:00, phòng tầng cao yên tĩnh, chuẩn bị thêm gối..."
+                      [placeholder]="i18n.pick('Ví dụ: Nhận phòng trễ sau 21:00, phòng tầng cao yên tĩnh, chuẩn bị thêm gối...', 'For example, late arrival after 21:00, a quiet room on a high floor or extra pillows…')"
                       class="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-hidden focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--focus-ring)] transition-all resize-y"
                     ></textarea>
                   </div>
@@ -751,21 +771,21 @@ type QuoteWithPromo = PublicQuoteDto;
               @if (showVnpay) {
                 <section class="space-y-3" aria-labelledby="payment-method-label">
                   <div>
-                    <h3 id="payment-method-label" class="text-sm font-bold text-[var(--text-primary)]">Phương thức thanh toán tiền cọc</h3>
-                    <p class="text-xs text-[var(--text-muted)] mt-1">Phòng chỉ được xác nhận sau khi hệ thống ghi nhận đủ khoản cọc tự động 24/7.</p>
+                    <h3 id="payment-method-label" class="text-sm font-bold text-[var(--text-primary)]">{{ i18n.pick('Phương thức thanh toán tiền cọc', 'Deposit payment method') }}</h3>
+                    <p class="text-xs text-[var(--text-muted)] mt-1">{{ i18n.pick('Phòng chỉ được xác nhận sau khi hệ thống ghi nhận đủ khoản cọc tự động 24/7.', 'Your booking is confirmed once the full deposit is received. Payments are checked automatically around the clock.') }}</p>
                   </div>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button type="button" (click)="selectPaymentMethod('VietQR')"
                       [class.ring-2]="selectedPaymentMethod === 'VietQR'" [class.ring-amber-500]="selectedPaymentMethod === 'VietQR'"
                       class="min-h-11 text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 hover:border-amber-400 transition-colors cursor-pointer">
-                      <span class="block text-xs font-bold text-[var(--text-primary)]">Chuyển khoản VietQR 24/7 (SePay)</span>
-                      <span class="block text-xs text-[var(--text-muted)] mt-1">Tự động xác nhận đặt phòng sau 2–5 giây chuyển khoản.</span>
+                      <span class="block text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Chuyển khoản VietQR 24/7 (SePay)', '24/7 VietQR transfer (SePay)') }}</span>
+                      <span class="block text-xs text-[var(--text-muted)] mt-1">{{ i18n.pick('Kiểm tra trạng thái đơn sau khi chuyển khoản.', 'Check your booking status after the transfer.') }}</span>
                     </button>
                     <button type="button" (click)="selectPaymentMethod('VNPay')"
                       [class.ring-2]="selectedPaymentMethod === 'VNPay'" [class.ring-blue-600]="selectedPaymentMethod === 'VNPay'"
                       class="min-h-11 text-left rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3.5 hover:border-blue-400 transition-colors cursor-pointer">
-                      <span class="block text-xs font-bold text-[var(--text-primary)]">Thẻ / VNPay-QR</span>
-                      <span class="block text-xs text-[var(--text-muted)] mt-1">Thanh toán cọc qua VNPay Sandbox.</span>
+                      <span class="block text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Thẻ / VNPay-QR', 'Card / VNPay QR') }}</span>
+                      <span class="block text-xs text-[var(--text-muted)] mt-1">{{ i18n.pick('Thanh toán cọc qua VNPay Sandbox.', 'Pay your deposit via VNPay Sandbox.') }}</span>
                     </button>
                   </div>
                 </section>
@@ -777,7 +797,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   class="space-y-2.5"
                 >
                   <legend class="text-sm font-bold text-[var(--text-primary)]">
-                    Mức thanh toán ngay qua VietQR
+                    {{ selectedPaymentMethod === 'VNPay' ? i18n.pick('Mức thanh toán ngay qua VNPay', 'Amount to pay now via VNPay') : i18n.pick('Mức thanh toán ngay qua VietQR', 'Amount to pay now via VietQR') }}
                   </legend>
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label
@@ -800,14 +820,14 @@ type QuoteWithPromo = PublicQuoteDto;
                       <div class="min-w-0 flex-1 space-y-1">
                         <div class="flex items-baseline justify-between gap-2 flex-wrap">
                           <span class="text-xs font-bold text-[var(--text-primary)]">
-                            Đặt cọc giữ chỗ ({{ effectiveDepositRatePercent() }}%)
+                            {{ i18n.pick('Đặt cọc giữ chỗ', 'Room deposit') }} ({{ effectiveDepositRatePercent() }}%)
                           </span>
                           <span class="font-sans text-sm font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
                             {{ effectiveDepositRequired() | vndCurrency }}
                           </span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty tabular-nums">
-                          Thanh toán phần còn lại ({{ (quoteTotal() - effectiveDepositRequired()) | vndCurrency }}) tại lễ tân
+                          {{ i18n.pick('Thanh toán phần còn lại', 'Pay the balance') }} ({{ (quoteTotal() - effectiveDepositRequired()) | vndCurrency }}) {{ i18n.pick('tại lễ tân', 'at reception') }}
                         </p>
                       </div>
                     </label>
@@ -832,14 +852,14 @@ type QuoteWithPromo = PublicQuoteDto;
                       <div class="min-w-0 flex-1 space-y-1">
                         <div class="flex items-baseline justify-between gap-2 flex-wrap">
                           <span class="text-xs font-bold text-[var(--text-primary)]">
-                            Thanh toán trước 100%
+                            {{ i18n.pick('Thanh toán trước 100%', 'Pay in full now') }}
                           </span>
                           <span class="font-sans text-sm font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
                             {{ quoteTotal() | vndCurrency }}
                           </span>
                         </div>
                         <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                          Tất toán trọn gói lưu trú, không cần đóng thêm tiền phòng tại quầy
+                        {{ i18n.pick('Trả đủ tiền phòng, chưa bao gồm dịch vụ phát sinh', 'Pay the full room rate, excluding extras') }}
                         </p>
                       </div>
                     </label>
@@ -853,12 +873,16 @@ type QuoteWithPromo = PublicQuoteDto;
                   data-testid="mobile-hold-policy-reminder"
                   class="lg:hidden p-3.5 rounded-2xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] space-y-1"
                 >
+                  <div class="flex flex-wrap justify-between gap-x-2 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
+                    <span>{{ i18n.pick('Tổng tiền lưu trú', 'Stay total') }}</span>
+                    <span>{{ quoteTotal() | vndCurrency }}</span>
+                  </div>
                   <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
-                    <span>{{ paymentScope() === 'full' ? 'Thanh toán trước 100%:' : 'Đặt cọc giữ chỗ (' + effectiveDepositRatePercent() + '%):' }}</span>
+                    <span>{{ paymentScope() === 'full' ? i18n.pick('Thanh toán trước 100%:', 'Pay in full now:') : i18n.pick('Đặt cọc giữ chỗ (', 'Room deposit (') + effectiveDepositRatePercent() + '%):' }}</span>
                     <span class="font-sans text-sm text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}</span>
                   </div>
                   <p class="leading-relaxed text-pretty">
-                    Miễn phí hủy trước <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} giờ</strong> &bull; Hủy lượt giữ phòng chưa thanh toán <strong class="text-[var(--status-success-fg)]">0đ</strong> &bull; VietQR SePay xác nhận 2–5&nbsp;giây.
+                    {{ i18n.pick('Miễn phí hủy trước', 'Free cancellation before') }} <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} {{ i18n.pick('giờ', 'hours') }}</strong> &bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán', 'Cancel an unpaid hold') }} <strong class="text-[var(--status-success-fg)]">0đ</strong>.
                   </p>
                 </div>
               }
@@ -872,23 +896,23 @@ type QuoteWithPromo = PublicQuoteDto;
                   class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   <i class="pi pi-refresh text-base" [class.animate-spin]="loading()" aria-hidden="true"></i>
-                  <span>Làm mới báo giá phòng</span>
+                  <span>{{ i18n.pick('Làm mới báo giá phòng', 'Refresh room quote') }}</span>
                 </button>
               } @else {
                 <button
                   type="submit"
-                  [disabled]="loading() || isSubmitting() || !quote()"
+                  [disabled]="loading() || isSubmitting() || isApplyingPromo() || !quote()"
                   class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
                 >
                   @if (isSubmitting()) {
                     <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
-                    <span>Đang xử lý giữ phòng…</span>
+                    <span>{{ i18n.pick('Đang xử lý giữ phòng…', 'Placing your room on hold…') }}</span>
                   } @else if (!isPhoneOtpVerified() && !isAccountPhoneVerified()) {
                     <i class="pi pi-shield text-base" aria-hidden="true"></i>
-                    <span>Tiếp tục xác thực OTP &amp; giữ phòng</span>
+                    <span>{{ i18n.pick('Nhận mã SMS để giữ phòng', 'Get an SMS code to hold the room') }}</span>
                   } @else {
                     <i class="pi pi-check text-base" aria-hidden="true"></i>
-                    <span>Xác nhận giữ phòng ngay</span>
+                    <span>{{ i18n.pick('Xác nhận giữ phòng ngay', 'Confirm room hold') }}</span>
                   }
                 </button>
               }
@@ -907,15 +931,15 @@ type QuoteWithPromo = PublicQuoteDto;
                       </div>
                       <div class="min-w-0">
                         <h4 class="text-xs font-bold uppercase tracking-wider">
-                          {{ err.title }}
+                          {{ holdMessage(err.title) }}
                         </h4>
                         <p class="text-xs mt-0.5 leading-relaxed">
-                          {{ err.message }}
+                          {{ holdMessage(err.message) }}
                         </p>
                         @if (err.note || err.isRetryable) {
                           <div class="flex items-center gap-1.5 text-xs font-medium mt-1.5 pt-1.5 border-t border-[var(--status-danger-border)]">
                             <i class="pi pi-shield text-xs" aria-hidden="true"></i>
-                            <span>{{ err.note || 'Thông tin đã nhập vẫn được giữ lại.' }}</span>
+                            <span>{{ holdMessage(err.note) || i18n.pick('Thông tin đã nhập vẫn được giữ lại.', 'Your details have been saved.') }}</span>
                           </div>
                         }
                       </div>
@@ -925,8 +949,8 @@ type QuoteWithPromo = PublicQuoteDto;
                       type="button"
                       (click)="clearHoldError()"
                       class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
-                      title="Đóng thông báo"
-                      aria-label="Đóng thông báo"
+                      [title]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
+                      [attr.aria-label]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
                     >
                       <i class="pi pi-times text-xs" aria-hidden="true"></i>
                     </button>
@@ -942,8 +966,8 @@ type QuoteWithPromo = PublicQuoteDto;
                   <i class="pi pi-receipt" aria-hidden="true"></i>
                 </div>
                 <div>
-                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">Tóm tắt Đơn Đặt</h2>
-                  <p class="text-xs text-[var(--text-muted)]">Báo giá chính thức từ hệ thống</p>
+                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">{{ i18n.pick('Tóm tắt Đơn Đặt', 'Booking summary') }}</h2>
+                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Báo giá chính thức từ hệ thống', 'Current price quote') }}</p>
                 </div>
               </div>
 
@@ -959,40 +983,40 @@ type QuoteWithPromo = PublicQuoteDto;
                     </div>
 
                     <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Hình thức thuê:</span>
+                      <span>{{ i18n.pick('Hình thức thuê:', 'Stay type:') }}</span>
                       <span class="font-bold text-[var(--text-primary)]">
-                        {{ stay()?.rentalType === 'Hourly' ? 'Thuê theo giờ' : (stay()?.rentalType === 'Overnight' ? 'Thuê qua đêm' : 'Thuê theo ngày') }}
+                        {{ stay()?.rentalType === 'Hourly' ? i18n.pick('Thuê theo giờ', 'Hourly') : (stay()?.rentalType === 'Overnight' ? i18n.pick('Thuê qua đêm', 'Overnight') : i18n.pick('Thuê theo ngày', 'Daily')) }}
                       </span>
                     </div>
 
                     @if (stay()?.rentalType === 'Hourly') {
                       <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                        <span>Thời gian:</span>
+                        <span>{{ i18n.pick('Thời gian:', 'Time:') }}</span>
                         <span data-testid="hold-stay-date-summary" class="font-bold text-[var(--text-primary)] tabular-nums">
-                          {{ formatDisplayDate(stay()?.checkInDate) }} (từ {{ stay()?.checkInTime }}, {{ stay()?.durationHours }}h)
+                          {{ formatDisplayDate(stay()?.checkInDate) }} ({{ i18n.pick('từ', 'from') }} {{ stay()?.checkInTime }}, {{ stay()?.durationHours }}h)
                         </span>
                       </div>
                     } @else {
                       <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                        <span>Lịch lưu trú:</span>
+                        <span>{{ i18n.pick('Lịch lưu trú:', 'Stay dates:') }}</span>
                         <span data-testid="hold-stay-date-summary" class="font-bold text-[var(--text-primary)] tabular-nums inline-flex items-center gap-1">
                           <span>{{ formatDisplayDate(stay()?.checkInDate) }}</span>
                           <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                          <span>{{ formatDisplayDate(stay()?.checkOutDate) }} ({{ numberOfNights() }} đêm)</span>
+                          <span>{{ formatDisplayDate(stay()?.checkOutDate) }} ({{ numberOfNights() }} {{ i18n.pick('đêm', numberOfNights() === 1 ? 'night' : 'nights') }})</span>
                         </span>
                       </div>
                     }
 
                     <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>Số lượng khách:</span>
-                      <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ stay()?.guests ?? 1 }} khách</span>
+                      <span>{{ i18n.pick('Số lượng khách:', 'Guests:') }}</span>
+                      <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ stay()?.guests ?? 1 }} {{ i18n.pick('khách', (stay()?.guests ?? 1) === 1 ? 'guest' : 'guests') }}</span>
                     </div>
                   </div>
 
                   <!-- Nhóm 2: Chi tiết giá, Ưu đãi, Tổng tiền & Hiệu lực báo giá -->
                   <div data-testid="hold-summary-pricing-group" class="pt-3.5 border-t border-[var(--border-subtle)] space-y-3">
                     <div class="space-y-1.5 text-xs">
-                      <div class="font-bold uppercase tracking-wider text-[var(--text-muted)] text-xs">Chi tiết giá &amp; phụ phí</div>
+                      <div class="font-bold uppercase tracking-wider text-[var(--text-muted)] text-xs">{{ i18n.pick('Chi tiết giá & phụ phí', 'Price breakdown and fees') }}</div>
                       @for (line of price.breakdown; track $index) {
                         <div
                           class="flex items-center justify-between py-0.5"
@@ -1003,7 +1027,7 @@ type QuoteWithPromo = PublicQuoteDto;
                           <span class="min-w-0 break-words pr-2">
                             {{ formatBreakdownDescription(line.description) }}
                             @if (line.promoEligible != null) {
-                              <span class="block text-[var(--text-muted)]">{{ line.promoEligible ? 'Thuộc lịch ưu đãi' : 'Ngoài lịch ưu đãi' }}</span>
+                              <span class="block text-[var(--text-muted)]">{{ line.promoEligible ? i18n.pick('Thuộc lịch ưu đãi', 'Eligible for promotion') : i18n.pick('Ngoài lịch ưu đãi', 'Outside promotion dates') }}</span>
                             }
                           </span>
                           <span class="font-sans font-semibold shrink-0 tabular-nums">{{ line.amount | vndCurrency }}</span>
@@ -1020,7 +1044,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       <summary class="min-h-11 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer select-none list-none">
                         <span class="inline-flex items-center gap-1.5">
                           <i class="pi pi-ticket text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                          <span>Mã khuyến mãi <span class="text-[var(--text-muted)] font-normal">(tùy chọn)</span></span>
+                          <span>{{ i18n.pick('Mã khuyến mãi', 'Promo code') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span></span>
                         </span>
                         <span class="inline-flex items-center gap-2">
                           @if (appliedPromoCode(); as applied) {
@@ -1033,7 +1057,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       </summary>
 
                       <div class="pt-2.5 space-y-2.5">
-                        <label for="hold-promo-input" class="sr-only">Mã khuyến mãi</label>
+                        <label for="hold-promo-input" class="sr-only">{{ i18n.pick('Mã khuyến mãi', 'Promo code') }}</label>
                         <div class="flex items-center gap-2">
                           <input
                             id="hold-promo-input"
@@ -1042,7 +1066,7 @@ type QuoteWithPromo = PublicQuoteDto;
                             (ngModelChange)="promoCodeInput.set($event)"
                             (keyup.enter)="applyPromoCode()"
                             name="promoCode"
-                            placeholder="Nhập mã ưu đãi (VD: SUMMER20)"
+                            [placeholder]="i18n.pick('Nhập mã ưu đãi (VD: SUMMER20)', 'Enter a promo code (e.g. SUMMER20)')"
                             class="min-h-11 flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono uppercase focus:outline-hidden focus:border-[var(--focus-ring)]"
                           />
                           @if (appliedPromoCode()) {
@@ -1052,7 +1076,7 @@ type QuoteWithPromo = PublicQuoteDto;
                               [disabled]="isApplyingPromo() || isSubmitting()"
                               class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                             >
-                              Bỏ mã
+                              {{ i18n.pick('Bỏ mã', 'Remove code') }}
                             </button>
                           }
                           <button
@@ -1061,17 +1085,17 @@ type QuoteWithPromo = PublicQuoteDto;
                             [disabled]="isApplyingPromo() || isSubmitting()"
                             class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
                           >
-                            {{ isApplyingPromo() ? 'Đang kiểm tra...' : 'Áp dụng' }}
+                            {{ isApplyingPromo() ? i18n.pick('Đang kiểm tra...', 'Checking…') : i18n.pick('Áp dụng', 'Apply') }}
                           </button>
                         </div>
 
                         @if (promoError()) {
                           <p role="alert" class="text-xs font-medium text-[var(--status-danger-fg)]">
-                            {{ promoError() }}
+                            {{ holdMessage(promoError(), 'This promo code cannot be applied to this stay.') }}
                           </p>
                         } @else if (quoteWithPromo()?.promoDiscountAmount) {
                           <p class="text-xs font-semibold text-[var(--status-success-fg)] tabular-nums">
-                            Đã giảm {{ quoteWithPromo()?.promoDiscountAmount | vndCurrency }} từ mã {{ quoteWithPromo()?.promoCode }}.
+                            {{ i18n.pick('Đã giảm', 'You saved') }} {{ quoteWithPromo()?.promoDiscountAmount | vndCurrency }} {{ i18n.pick('từ mã', 'with code') }} {{ quoteWithPromo()?.promoCode }}.
                           </p>
                         }
                       </div>
@@ -1091,10 +1115,10 @@ type QuoteWithPromo = PublicQuoteDto;
                                 [disabled]="isSubmitting() || loading()"
                                 class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
                               />
-                              <span>Dùng điểm thưởng thành viên</span>
+                              <span>{{ i18n.pick('Dùng điểm thưởng thành viên', 'Use loyalty points') }}</span>
                             </label>
                             <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--status-warning-fg)] tabular-nums">
-                              {{ membership.tier }} • {{ availableLoyaltyPoints() | number }} điểm
+                              {{ membership.tier }} • {{ availableLoyaltyPoints() | number }} {{ i18n.pick('điểm', 'points') }}
                             </span>
                           </div>
 
@@ -1103,7 +1127,7 @@ type QuoteWithPromo = PublicQuoteDto;
                               <div class="flex items-center gap-2">
                                 <input
                                   type="range"
-                                  aria-label="Chọn số điểm thưởng quy đổi"
+                                  [attr.aria-label]="i18n.pick('Chọn số điểm thưởng quy đổi', 'Choose how many points to redeem')"
                                   [min]="0"
                                   [max]="maxRedeemablePoints()"
                                   [ngModel]="effectivePointsToRedeem()"
@@ -1113,7 +1137,7 @@ type QuoteWithPromo = PublicQuoteDto;
                                 <input
                                   id="hold-points-input"
                                   type="number"
-                                  aria-label="Số điểm thưởng quy đổi"
+                                  [attr.aria-label]="i18n.pick('Số điểm thưởng quy đổi', 'Points to redeem')"
                                   [min]="0"
                                   [max]="maxRedeemablePoints()"
                                   [ngModel]="effectivePointsToRedeem()"
@@ -1122,7 +1146,7 @@ type QuoteWithPromo = PublicQuoteDto;
                                 />
                               </div>
                               <div class="flex items-center justify-between text-xs text-[var(--status-warning-fg)] tabular-nums">
-                                <span>Tối đa {{ maxRedeemablePoints() | number }} điểm (50% đơn)</span>
+                                <span>{{ i18n.pick('Tối đa', 'Up to') }} {{ maxRedeemablePoints() | number }} {{ i18n.pick('điểm (50% đơn)', 'points (50% of the total)') }}</span>
                                 <span class="font-bold text-[var(--status-success-fg)] tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
                               </div>
                             </div>
@@ -1135,16 +1159,16 @@ type QuoteWithPromo = PublicQuoteDto;
                     <div class="pt-3 border-t border-[var(--border-strong)] space-y-2">
                       @if (estimatedPointsDiscount() > 0) {
                         <div class="flex items-center justify-between text-xs text-[var(--text-secondary)]">
-                          <span>Tạm tính trước điểm thưởng:</span>
+                          <span>{{ i18n.pick('Tạm tính trước điểm thưởng:', 'Subtotal before points:') }}</span>
                           <span class="font-sans tabular-nums whitespace-nowrap">{{ price.totalAmount | vndCurrency }}</span>
                         </div>
                         <div class="flex items-center justify-between text-xs text-[var(--status-success-fg)] font-semibold">
-                          <span>Quy đổi {{ effectivePointsToRedeem() | number }} điểm thưởng:</span>
+                          <span>{{ i18n.pick('Quy đổi', 'Redeem') }} {{ effectivePointsToRedeem() | number }} {{ i18n.pick('điểm thưởng:', 'points:') }}</span>
                           <span class="font-sans tabular-nums whitespace-nowrap">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
                         </div>
                       }
                       <div class="flex items-baseline justify-between gap-2">
-                        <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">Tổng tiền lưu trú:</span>
+                        <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">{{ i18n.pick('Tổng tiền lưu trú:', 'Stay total:') }}</span>
                         <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                           {{ estimatedFinalTotal() | vndCurrency }}
                         </strong>
@@ -1154,12 +1178,12 @@ type QuoteWithPromo = PublicQuoteDto;
                         @if (isQuoteExpired()) {
                           <span class="inline-flex items-center gap-1.5 font-semibold text-[var(--status-danger-fg)]">
                             <i class="pi pi-exclamation-circle text-xs" aria-hidden="true"></i>
-                            <span>Báo giá đã hết hạn</span>
+                            <span>{{ i18n.pick('Báo giá đã hết hạn', 'Quote expired') }}</span>
                           </span>
                         } @else {
                           <span class="inline-flex items-center gap-1.5 text-[var(--text-muted)]">
                             <i class="pi pi-clock text-xs" aria-hidden="true"></i>
-                            <span>Hiệu lực báo giá: Còn <strong class="font-semibold text-[var(--text-primary)]">{{ formatCountdown(quoteRemainingSeconds()) }}</strong></span>
+                            <span>{{ i18n.pick('Hiệu lực báo giá: Còn', 'Quote expires in') }} <strong class="font-semibold text-[var(--text-primary)]">{{ formatCountdown(quoteRemainingSeconds()) }}</strong></span>
                           </span>
                         }
                         <button
@@ -1169,7 +1193,7 @@ type QuoteWithPromo = PublicQuoteDto;
                           class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--brand-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <i class="pi pi-refresh text-xs" [class.animate-spin]="loading()" aria-hidden="true"></i>
-                          <span>Kiểm tra lại giá phòng</span>
+                          <span>{{ i18n.pick('Kiểm tra lại giá phòng', 'Check room price again') }}</span>
                         </button>
                       </div>
                     </div>
@@ -1183,16 +1207,16 @@ type QuoteWithPromo = PublicQuoteDto;
                     <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
                       <span class="inline-flex items-center gap-1.5">
                         <i class="pi pi-shield text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                        <span>Chính sách hủy &amp; giữ phòng ({{ effectiveDepositRatePercent() }}% cọc):</span>
+                        <span>{{ paymentScope() === 'full' ? i18n.pick('Thanh toán trước toàn bộ (100%)', 'Full prepayment (100%)') : i18n.pick('Chính sách hủy & giữ phòng (', 'Cancellation and hold policy (') + effectiveDepositRatePercent() + i18n.pick('% cọc)', '% deposit)') }}</span>
                       </span>
                       <span class="font-sans font-bold text-[var(--brand-primary)] tabular-nums whitespace-nowrap">
-                        {{ effectiveDepositRequired() | vndCurrency }}
+                        {{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}
                       </span>
                     </div>
                     <ul class="space-y-0.5 leading-relaxed text-pretty">
-                      <li class="text-pretty">&bull; Miễn phí hủy đến <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }}&nbsp;giờ</strong> trước giờ nhận&nbsp;phòng</li>
-                      <li class="text-pretty">&bull; Phí hủy muộn sau thời hạn miễn phí: <strong class="text-[var(--text-primary)]">{{ effectiveLateCancellationFeePercent() }}%</strong></li>
-                      <li class="text-pretty">&bull; Hủy lượt giữ phòng chưa thanh toán: <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
+                      <li class="text-pretty">&bull; {{ i18n.pick('Miễn phí hủy đến', 'Free cancellation up to') }} <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }}&nbsp;{{ i18n.pick('giờ', 'hours') }}</strong> {{ i18n.pick('trước giờ nhận\u00a0phòng', 'before check-in') }}</li>
+                      <li class="text-pretty">&bull; {{ i18n.pick('Phí hủy muộn sau thời hạn miễn phí:', 'Late cancellation fee:') }} <strong class="text-[var(--text-primary)]">{{ effectiveLateCancellationFeePercent() }}%</strong></li>
+                      <li class="text-pretty">&bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán:', 'Cancel an unpaid hold:') }} <strong class="text-[var(--status-success-fg)]">0đ</strong></li>
                     </ul>
                   </div>
 
@@ -1205,15 +1229,12 @@ type QuoteWithPromo = PublicQuoteDto;
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)]">
                           <i class="pi pi-qrcode text-[var(--brand-primary)] text-sm" aria-hidden="true"></i>
-                          <span>Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)</span>
-                        </span>
-                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
-                          <i class="pi pi-bolt text-xs" aria-hidden="true"></i>
-                          <span>Xác nhận 2–5&nbsp;giây</span>
+                          <span>{{ paymentScope() === 'full' ? i18n.pick('Thanh toán toàn bộ qua VietQR 24/7 (SePay)', 'Full payment via VietQR 24/7 (SePay)') : i18n.pick('Thanh toán cọc tự động qua Chuyển khoản VietQR 24/7 (SePay)', 'Automatic deposit via VietQR 24/7 (SePay)') }}</span>
                         </span>
                       </div>
                       <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
-                        Hỗ trợ mọi Ngân hàng &amp; Ví điện tử 24/7. Giữ phòng tạm 15&nbsp;phút; xác nhận tự động sau 2–5&nbsp;giây chuyển khoản (cần hỗ trợ hoàn tiền sau hết hạn gọi Hotline&nbsp;1900&nbsp;6868).
+                        {{ i18n.pick('Kiểm tra tên người nhận, số tiền và nội dung trước khi chuyển. Nếu cần hỗ trợ, gọi', 'Verify the recipient, amount and payment reference before sending. For help call') }}
+                        <a class="font-semibold underline" href="tel:19006868">Hotline&nbsp;1900&nbsp;6868</a>.
                       </p>
                     </div>
                   }
@@ -1222,7 +1243,7 @@ type QuoteWithPromo = PublicQuoteDto;
                 <div class="text-center py-6 text-[var(--text-muted)] text-xs space-y-3">
                   <div>
                     <i class="pi pi-info-circle text-lg mb-1 block" aria-hidden="true"></i>
-                    <span>Đang chờ tính giá hoặc chưa có báo giá phòng.</span>
+                    <span>{{ i18n.pick('Đang chờ tính giá hoặc chưa có báo giá phòng.', 'We are calculating your quote or no price is available yet.') }}</span>
                   </div>
                   <button
                     type="button"
@@ -1231,7 +1252,7 @@ type QuoteWithPromo = PublicQuoteDto;
                     class="min-h-11 w-full py-2.5 px-4 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] text-xs font-semibold transition-all flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <i class="pi pi-refresh text-xs" [class.animate-spin]="loading()" aria-hidden="true"></i>
-                    <span>Kiểm tra lại giá phòng</span>
+                    <span>{{ i18n.pick('Kiểm tra lại giá phòng', 'Check room price again') }}</span>
                   </button>
                 </div>
               }
@@ -1253,6 +1274,7 @@ type QuoteWithPromo = PublicQuoteDto;
   `,
 })
 export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedChanges {
+  readonly i18n = inject(I18nService);
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly alertService = inject(AlertService);
   private readonly router = inject(Router);
@@ -1264,7 +1286,44 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   readonly submitted = signal(false);
   readonly phoneVerifyAttempted = signal(false);
-  protected readonly formatBreakdownDescription = formatBreakdownDescription;
+  private readonly englishRegions = typeof Intl.DisplayNames === 'function'
+    ? new Intl.DisplayNames('en', { type: 'region' })
+    : null;
+
+  protected countryLabel(country: typeof SUPPORTED_PHONE_DIAL_CODES[number]): string {
+    return this.i18n.isEnglish()
+      ? `${this.englishRegions?.of(country.code) ?? country.code} (${country.dialCode})`
+      : country.fullNameLabel;
+  }
+
+  protected formatBreakdownDescription(description?: string | null): string {
+    const line = formatBreakdownDescription(description);
+    if (!this.i18n.isEnglish()) return line;
+    return line
+      .replace(/^Tiền phòng đêm /, 'Nightly rate for ')
+      .replace(/^Gói (\d+) giờ đầu tiên$/, 'First $1 h')
+      .replace(/^Giờ phát sinh \((\d+) giờ thêm\)$/, 'Extra time ($1 h)')
+      .replace(/^Phụ thu nhận phòng sớm /, 'Early check-in fee ')
+      .replace(/^Phụ thu trả phòng muộn /, 'Late check-out fee ')
+      .replace(/^Khuyến mãi /, 'Promotion ');
+  }
+
+  protected holdMessage(message?: string, fallback = 'Please check your booking details and try again.'): string {
+    if (!message || !this.i18n.isEnglish()) return message ?? '';
+    const translated = HOLD_MESSAGES_EN.get(message);
+    if (translated) return translated;
+    const applied = /^Mã (.+) đã được áp dụng vào báo giá chính thức\.$/.exec(message);
+    if (applied) return `Code ${applied[1]} was applied to your quote.`;
+    const nights = /yêu cầu lưu trú tối thiểu (\d+) đêm/.exec(message);
+    if (nights) return `Minimum stay for this promotion: ${nights[1]} night(s).`;
+    if (message.startsWith('Mã khuyến mãi')) return 'This promo code is unavailable or does not apply to your stay.';
+    if (message.startsWith('Số lượng khách (')) return 'The number of guests exceeds the room capacity.';
+    if (message.startsWith('Loại phòng ') && message.includes('đã hết phòng')) return 'This room type is sold out for the selected dates.';
+    if (message.startsWith('Tổng tiền dự kiến')) return 'The price has changed. Refresh your quote before booking.';
+    if (message.startsWith('Số dư điểm thưởng')) return 'You do not have enough points. Reduce the number of points to redeem.';
+    if (message.startsWith('Số điểm quy đổi')) return 'Points can cover up to 50% of the booking total.';
+    return /[À-žẠ-ỹ]/u.test(message) ? fallback : message;
+  }
   readonly booking = signal<GuestBookingDetailDto | null>(null);
   readonly holdDetail = signal<GuestHoldDto | null>(null);
   readonly property = signal<PublicPropertyDto | null>(null);
@@ -1619,7 +1678,18 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   readonly isExtendingHold = signal(false);
   readonly extendHoldError = signal('');
-  readonly isHoldExpired = computed(() => this.isExpired() || this.booking()?.status === 'Expired');
+  readonly isHoldExpired = computed(() => {
+    const status = this.booking()?.status;
+    return status === 'Expired' || (status === 'PendingPayment' && this.isExpired());
+  });
+
+  readonly holdAmountDue = computed(() => {
+    const detail = this.booking();
+    if (!detail || detail.status !== 'PendingPayment' || detail.isFullyPaid || this.isHoldExpired()) return 0;
+    const outstanding = Math.max(0, detail.remainingBalance);
+    if (this.paymentScope() === 'full' || detail.depositRequired <= 0) return outstanding;
+    return Math.min(outstanding, Math.max(0, detail.depositRequired - detail.paidAmount));
+  });
   readonly isHoldExtended = computed(() => (this.booking()?.holdExtensionCount ?? 0) >= 1);
   readonly isExpiringSoon = computed(() => {
     const b = this.booking();
@@ -1841,10 +1911,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   paymentMethodActionLabel(): string {
     switch (this.selectedPaymentMethod) {
-      case 'VNPay': return 'Tiếp tục thanh toán VNPay';
-      case 'VietQR': return 'Mở hướng dẫn VietQR';
-      case 'BankTransfer': return 'Xem hướng dẫn chuyển khoản';
-      case 'PayAtHotel': return 'Xem hướng dẫn nộp cọc tại quầy';
+      case 'VNPay': return this.i18n.pick('Tiếp tục thanh toán VNPay', 'Continue to VNPay');
+      case 'VietQR': return this.i18n.pick('Mở hướng dẫn VietQR', 'View VietQR instructions');
+      case 'BankTransfer': return this.i18n.pick('Xem hướng dẫn chuyển khoản', 'View bank transfer instructions');
+      case 'PayAtHotel': return this.i18n.pick('Xem hướng dẫn nộp cọc tại quầy', 'View instructions for paying the deposit at reception');
     }
   }
 
@@ -2025,12 +2095,21 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     }
   }
 
+  private acceptPreviewPrice(price: PublicQuoteDto): boolean {
+    if (hasQuoteTotal(price)) return true;
+    this.quote.set(null);
+    this.loading.set(false);
+    this.error.set('Chưa có tổng tiền cho phòng này. Vui lòng kiểm tra lại giá.');
+    return false;
+  }
+
   loadPreview(): void {
     if (this.isSubmitting()) return;
     const generation = ++this.requestGeneration;
     this.error.set('');
     this.holdError.set(null);
     this.promoError.set('');
+    this.isApplyingPromo.set(false);
     this.quote.set(null);
     this.isQuoteExpired.set(false);
     this.quoteRemainingSeconds.set(0);
@@ -2082,10 +2161,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         takeUntilDestroyed(this.destroyRef),
       ).subscribe({
         next: price => {
-          if (generation !== this.requestGeneration) {
-            this.loading.set(false);
-            return;
-          }
+          if (generation !== this.requestGeneration || !this.acceptPreviewPrice(price)) return;
           const typedPrice = price as QuoteWithPromo;
           if (typedPrice.promoCode) {
             this.appliedPromoCode.set(typedPrice.promoCode);
@@ -2096,10 +2172,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           this.startQuoteCountdown(price.expiresAtUtc);
         },
         error: err => {
-          if (generation !== this.requestGeneration) {
-            this.loading.set(false);
-            return;
-          }
+          if (generation !== this.requestGeneration) return;
           if (activePromo && err instanceof HttpErrorResponse && err.status === 400) {
             const msg = this.extractPromoErrorMessage(err);
             this.appliedPromoCode.set(null);
@@ -2112,12 +2185,13 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
                 ...publicStayInterval(stay, property)
               }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
                 next: fallbackPrice => {
-                  if (generation !== this.requestGeneration) return;
+                  if (generation !== this.requestGeneration || !this.acceptPreviewPrice(fallbackPrice)) return;
                   this.quote.set(fallbackPrice);
                   this.loading.set(false);
                   this.startQuoteCountdown(fallbackPrice.expiresAtUtc);
                 },
                 error: () => {
+                  if (generation !== this.requestGeneration) return;
                   this.loading.set(false);
                   this.error.set('Chưa kiểm tra được giá. Vui lòng thử lại hoặc chọn lại phòng.');
                 }
@@ -2153,6 +2227,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   private requoteWithPromo(promoCode: string | null): void {
+    if (this.isApplyingPromo() || this.isSubmitting() || this.loading()) return;
     const property = this.property();
     const stay = this.stay();
     const params = Object.keys(this.currentQueryParams || {}).length > 0
@@ -2179,8 +2254,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: price => {
-        if (generation !== this.requestGeneration) {
+        if (generation !== this.requestGeneration) return;
+        if (!hasQuoteTotal(price)) {
           this.isApplyingPromo.set(false);
+          this.promoError.set('Chưa có tổng tiền mới. Báo giá trước vẫn được giữ nguyên.');
           return;
         }
         const typedPrice = price as QuoteWithPromo;
@@ -2202,6 +2279,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         }
       },
       error: err => {
+        if (generation !== this.requestGeneration) return;
         this.isApplyingPromo.set(false);
         this.promoError.set(this.extractPromoErrorMessage(err));
       }
@@ -2285,10 +2363,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   startHoldCountdown(holdExpiresAtUtc?: string, status?: string): void {
     this.clearHoldTimer();
 
-    if (status === 'Expired') {
+    if (status && status !== 'PendingPayment') {
       this.remainingSeconds.set(0);
       this.secondsRemaining.set(0);
-      this.isExpired.set(true);
+      this.isExpired.set(status === 'Expired');
       return;
     }
 
@@ -2351,7 +2429,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           canExtendHold: false
         });
         this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
-        this.alertService.success('Đã gia hạn thêm 5 phút giữ phòng.', 'Gia hạn thành công');
+        this.alertService.success(this.i18n.pick('Đã gia hạn thêm 5 phút giữ phòng.', 'You have 5 more minutes to complete your booking.'), this.i18n.pick('Gia hạn thành công', 'Room hold extended'));
       },
       error: err => {
         if (this.isDestroyed || gen !== this.bookingGeneration || this.booking()?.lookupToken !== token) return;
@@ -2388,12 +2466,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   confirmBooking(): void {
-    if (this.isSubmitting() || this.loading() || this.booking() || this.isQuoteExpired()) return;
+    if (this.isSubmitting() || this.loading() || this.isApplyingPromo() || this.booking() || this.isQuoteExpired()) return;
     if (!this.validateForm()) return;
 
     const price = this.quote();
     const quoteExpiresMs = price?.expiresAtUtc ? new Date(price.expiresAtUtc).getTime() : NaN;
-    if (!price || !Number.isFinite(quoteExpiresMs) || quoteExpiresMs <= Date.now() || this.isQuoteExpired()) {
+    if (!hasQuoteTotal(price) || !Number.isFinite(quoteExpiresMs) || quoteExpiresMs <= Date.now() || this.isQuoteExpired()) {
       this.quote.set(null);
       this.isQuoteExpired.set(true);
       const expiredMsg = 'Giá chưa có hoặc đã hết hiệu lực. Vui lòng kiểm tra lại giá.';
@@ -2714,22 +2792,22 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       Boolean(touched) ||
       (field === 'phone' && this.phoneVerifyAttempted());
     if (!shouldValidate) return '';
-    if (field === 'name') return this.guestName.trim() ? '' : 'Vui lòng nhập họ và tên.';
+    if (field === 'name') return this.guestName.trim() ? '' : this.i18n.pick('Vui lòng nhập họ và tên.', 'Enter your full name.');
     if (field === 'phone') {
       const rawPhone = this.guestPhone.trim();
-      if (!rawPhone) return 'Vui lòng nhập số điện thoại.';
+      if (!rawPhone) return this.i18n.pick('Vui lòng nhập số điện thoại.', 'Enter your phone number.');
       const normalized = this.getNormalizedPhone();
       if (!this.isValidPhoneNumber(normalized)) {
         if (!rawPhone.startsWith('+') && this.selectedCountryCode() === '+84') {
-          return 'Số điện thoại không hợp lệ. Vui lòng nhập 9–10 chữ số (VD: 912 345 678 hoặc 0912 345 678).';
+          return this.i18n.pick('Số điện thoại không hợp lệ. Vui lòng nhập 9–10 chữ số (VD: 912 345 678 hoặc 0912 345 678).', 'Enter a valid phone number with 9–10 digits (e.g. 912 345 678 or 0912 345 678).');
         }
-        return 'Số điện thoại không hợp lệ. Vui lòng kiểm tra lại theo mã quốc gia đã chọn.';
+        return this.i18n.pick('Số điện thoại không hợp lệ. Vui lòng kiểm tra lại theo mã quốc gia đã chọn.', 'Check your phone number and country calling code.');
       }
       return '';
     }
     const email = this.guestEmail.trim();
-    if (!email) return 'Vui lòng nhập email hợp lệ.';
-    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) ? '' : 'Vui lòng nhập email hợp lệ.';
+    if (!email) return this.i18n.pick('Vui lòng nhập email hợp lệ.', 'Enter a valid email address.');
+    return /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email) ? '' : this.i18n.pick('Vui lòng nhập email hợp lệ.', 'Enter a valid email address.');
   }
 
   copyToken(token: string): void {
@@ -2889,14 +2967,14 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   }
 
   statusLabel(status?: string): string {
-    if (!status) return 'Đang xử lý';
+    if (!status) return this.i18n.pick('Đang xử lý', 'Processing');
     const labels: Record<string, string> = {
-      'PendingPayment': 'Chờ thanh toán',
-      'Confirmed': 'Đã xác nhận',
-      'CheckedIn': 'Đang lưu trú',
-      'CheckedOut': 'Đã trả phòng',
-      'Cancelled': 'Đã hủy',
-      'Expired': 'Đã hết hạn'
+      'PendingPayment': this.i18n.pick('Chờ thanh toán', 'Awaiting payment'),
+      'Confirmed': this.i18n.pick('Đã xác nhận', 'Confirmed'),
+      'CheckedIn': this.i18n.pick('Đang lưu trú', 'Checked in'),
+      'CheckedOut': this.i18n.pick('Đã trả phòng', 'Checked out'),
+      'Cancelled': this.i18n.pick('Đã hủy', 'Cancelled'),
+      'Expired': this.i18n.pick('Đã hết hạn', 'Expired')
     };
     return labels[status] ?? status;
   }

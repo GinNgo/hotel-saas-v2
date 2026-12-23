@@ -148,6 +148,24 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     TestBed.resetTestingModule();
   });
 
+  it('refreshes the QR after a partial payment in another tab and clears it once settled', () => {
+    fixture.detectChanges();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    const refresh = () => document.dispatchEvent(new document.defaultView!.Event('visibilitychange'));
+    const partial = { ...sampleBookingA, paidAmount: 100000, remainingBalance: 1400000 };
+    mockBookingService.getBookingByToken.mockReturnValue(of(partial));
+    refresh();
+    expect(mockBookingService.generateVietQr).toHaveBeenLastCalledWith(
+      expect.objectContaining({ amount: 350000 })
+    );
+    mockBookingService.generateVietQr.mockClear();
+    mockBookingService.getBookingByToken.mockReturnValue(of({ ...partial, isFullyPaid: true, remainingBalance: 0 }));
+    refresh();
+    expect(component.vietQr()).toBeNull();
+    expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+    visibility.mockRestore();
+  });
+
   // 1. Khởi tạo và tự động tải booking theo route param token
   it('1. should automatically fetch and load booking by route token param on init', () => {
     component.ngOnInit();
@@ -1890,7 +1908,8 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
     // 9e. Vô hiệu hóa và chặn hủy khi lượt giữ phòng hết hạn trong lúc modal đang mở
     it('9e. should guard against cancelling when hold expires while modal is open', () => {
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
-      component.fetchBooking('tok-token-aaa');
+      // Initialize the route before expiring the hold, otherwise the first render reloads it.
+      fixture.detectChanges();
       component.clearTimer();
       component.isCancelModalOpen.set(true);
       component.cancelPreview.set(samplePreviewFree);
@@ -1905,6 +1924,23 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
 
       component.confirmCancellation();
       expect(component.cancelError()).toBe('Thời gian giữ phòng đã hết hạn. Lượt giữ phòng đã tự động được giải phóng.');
+      expect(mockBookingService.cancelBooking).not.toHaveBeenCalled();
+    });
+
+    it('blocks a stale cancellation preview after the server marks the hold expired', () => {
+      fixture.detectChanges();
+      component.clearTimer();
+      component.isCancelModalOpen.set(true);
+      component.cancelPreview.set(samplePreviewFree);
+      component.booking.set({ ...sampleBookingA, status: 'Expired' });
+      component.isHoldExpired.set(true);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+        '[data-testid="confirm-cancel-booking-btn"]'
+      );
+      expect(button?.disabled).toBe(true);
+      component.confirmCancellation();
+      expect(component.cancelError()).toContain('hết hạn');
       expect(mockBookingService.cancelBooking).not.toHaveBeenCalled();
     });
 
@@ -2488,7 +2524,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.isVietQrLoading()).toBe(false);
       expect(component.vietQrError()).toBe('Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.');
       expect(compiled.querySelector('img[alt="Mã thanh toán VietQR"]')).toBeNull();
-      expect(compiled.textContent).toContain('Chưa cấu hình ngân hàng');
+      expect(compiled.textContent).toContain('Chưa có mã VietQR');
       expect(compiled.querySelector('[role="alert"]')?.textContent).toContain(
         'Cơ sở lưu trú chưa cấu hình tài khoản ngân hàng nhận VietQR.'
       );
@@ -3052,6 +3088,32 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(banner?.textContent).toContain('Không tìm thấy thông tin đặt phòng');
     });
 
+    it('keeps payment instructions out of expired or settled pending bookings and restores them on a fresh hold', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const panel = () => el.querySelector('[data-testid="pending-payment-hub"]');
+      fixture.detectChanges();
+      mockBookingService.generateVietQr.mockClear();
+      for (const changes of [
+        { holdExpiresAtUtc: '2001-01-01T00:00:00Z' },
+        { remainingBalance: 0, paidAmount: sampleBookingA.totalAmount }
+      ]) {
+        mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, ...changes }));
+        component.fetchBooking(sampleBookingA.lookupToken);
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      }
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      component.fetchBooking(sampleBookingA.lookupToken);
+      fixture.detectChanges();
+      const outlook = () => panel()?.querySelector('[data-testid="status-payment-outlook"]')?.textContent;
+      expect(outlook()).toContain('1.050.000 ₫');
+      component.selectPaymentScope('full');
+      fixture.detectChanges();
+      expect(outlook()).toContain('0 ₫');
+      expect(outlook()).not.toContain('1.050.000 ₫');
+    });
+
     it('toggles status-payment-scope-selector between deposit (DATCOC) and full (THANHTOAN) when calling generateVietQr and aligns VNPay amount', () => {
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
       mockBookingService.createVnpayPaymentUrl = vi.fn().mockReturnValue(of({
@@ -3210,6 +3272,38 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       qpFixture.destroy();
     });
 
+    it('does not bill the original total again when the balance reaches zero before the booking status updates', () => {
+      const settled = { ...sampleBookingA, remainingBalance: 0, paidAmount: sampleBookingA.totalAmount };
+      component.booking.set(settled);
+      mockBookingService.generateVietQr.mockClear();
+      component.loadVietQr(settled);
+      expect(component.getSelectedTargetAmount(settled)).toBe(0);
+      expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      expect(component.vietQr()).toBeNull();
+      expect(component.isVietQrLoading()).toBe(false);
+      expect(component.vietQrError()).toContain('số dư');
+    });
+
+    it('does not suggest transferring the full booking price while the QR amount is pending or unavailable', () => {
+      const pendingQr = new Subject<never>();
+      mockBookingService.getBookingByToken.mockReturnValue(of({ ...sampleBookingA, preferFullPayment: true }));
+      mockBookingService.generateVietQr.mockReturnValue(pendingQr);
+      component.fetchBooking('tok-token-aaa');
+      fixture.detectChanges();
+
+      const compiled = fixture.nativeElement as HTMLElement;
+      expect(compiled.textContent).toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+
+      pendingQr.error({ status: 503 });
+      fixture.detectChanges();
+      expect(compiled.querySelector('[data-testid="vietqr-retry-btn"]')).not.toBeNull();
+      expect(compiled.textContent).not.toContain('Vui lòng chờ mã QR');
+      expect(compiled.textContent).not.toMatch(/Số tiền:\s*1[.,]500[.,]000 ₫/);
+      expect(compiled.textContent).not.toContain('CK: THANHTOAN RES-A111');
+    });
+
     it('renders Staging Demo Override amount and info pill only when isDemoOverride is true, and zero demo text in Production', () => {
       // Case 1: Demo Override ON (deposit scope)
       mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
@@ -3234,7 +3328,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(demoPill).not.toBeNull();
       expect(compiled.textContent).toMatch(/Số tiền quét thử \(Demo\):\s*2[.,]000 ₫/);
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 450[.,]000 ₫ \(tiền cọc\)/
+        /Ghi nhận mô phỏng: 450[.,]000 ₫ \(tiền cọc\)\. Còn lại sau khi xác nhận: 1[.,]050[.,]000 ₫/
       );
 
       // Toggle to full scope under Demo Override -> updates pill to (100% đơn) & 1.500.000 ₫
@@ -3256,7 +3350,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
 
       demoPill = compiled.querySelector('[data-testid="vietqr-demo-override-pill"]');
       expect(demoPill?.textContent?.replace(/\s+/g, ' ')).toMatch(
-        /Chế độ Demo Đồ án: quét 2[.,]000 ₫ tự động đối soát tròn 1[.,]500[.,]000 ₫ \(100% đơn\)/
+        /Ghi nhận mô phỏng: 1[.,]500[.,]000 ₫ \(100% đơn\)\. Còn lại sau khi xác nhận: 0 ₫/
       );
 
       // Case 2: Production mode (isDemoOverride: false) -> normal amount & ZERO demo text
@@ -3280,7 +3374,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(compiled.querySelector('[data-testid="vietqr-demo-override-pill"]')).toBeNull();
       expect(compiled.querySelector('[data-testid="vietqr-demo-amount"]')).toBeNull();
       expect(compiled.textContent).not.toContain('Số tiền quét thử (Demo)');
-      expect(compiled.textContent).not.toContain('Chế độ Demo Đồ án');
+      expect(compiled.textContent).not.toContain('Ghi nhận mô phỏng');
       expect(compiled.textContent).toMatch(/Số tiền:\s*450[.,]000 ₫/);
     });
   });

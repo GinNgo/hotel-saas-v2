@@ -1,3 +1,4 @@
+import { I18nService } from '../../../core/i18n/i18n.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -333,7 +334,7 @@ export function computeVisibleTiles(
       #viewport
       data-testid="osm-map-viewport"
       role="region"
-      [attr.aria-label]="ariaLabel()"
+      [attr.aria-label]="ariaLabel() || i18n.pick('Bản đồ vị trí', 'Location map')"
       class="relative flex-1 min-h-[11rem] w-full overflow-hidden bg-gradient-to-br from-[#FBF9F5] via-[#F3EFE6] to-[#E4EFEA] dark:from-[#13201E] dark:via-[#0F1917] dark:to-[#0B1412] select-none active:cursor-grabbing"
       [class.cursor-crosshair]="interactivePin()"
       [class.cursor-grab]="!interactivePin()"
@@ -419,7 +420,7 @@ export function computeVisibleTiles(
           class="pointer-events-none absolute top-2.5 left-2.5 z-30 max-w-[calc(100%-4.75rem)] px-3 py-1.5 rounded-full bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-secondary)] shadow-sm inline-flex items-center gap-1.5 whitespace-nowrap"
         >
           <i class="pi pi-spinner pi-spin text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
-          <span>Đang tải bản đồ...</span>
+          <span>{{ i18n.pick('Đang tải bản đồ...', 'Loading map...') }}</span>
         </div>
       }
 
@@ -455,7 +456,7 @@ export function computeVisibleTiles(
               class="absolute -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full text-xs font-bold tabular-nums shadow-md border-2 border-white bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] cursor-pointer z-10 flex items-center justify-center"
               [style.left.px]="cluster.x"
               [style.top.px]="cluster.y"
-              [attr.aria-label]="cluster.markers.length + ' cơ sở ở gần nhau, bấm để phóng to'"
+              [attr.aria-label]="cluster.markers.length + i18n.pick(' cơ sở ở gần nhau, bấm để phóng to', ' nearby properties, zoom in')"
               [attr.tabindex]="cluster.key === activeClusterKey() ? 0 : -1"
               [title]="clusterTitle(cluster)"
               (pointerdown)="$event.stopPropagation()"
@@ -474,7 +475,7 @@ export function computeVisibleTiles(
         <button
           type="button"
           class="w-11 h-11 inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer text-base font-bold disabled:opacity-40"
-          aria-label="Phóng to bản đồ"
+          [attr.aria-label]="i18n.pick('Phóng to bản đồ', 'Zoom in')"
           [disabled]="zoom() >= maxZoom"
           (pointerdown)="$event.stopPropagation()"
           (dblclick)="$event.stopPropagation()"
@@ -483,7 +484,7 @@ export function computeVisibleTiles(
         <button
           type="button"
           class="w-11 h-11 inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer text-base font-bold border-t border-[var(--border-subtle)] disabled:opacity-40"
-          aria-label="Thu nhỏ bản đồ"
+          [attr.aria-label]="i18n.pick('Thu nhỏ bản đồ', 'Zoom out')"
           [disabled]="zoom() <= minZoom"
           (pointerdown)="$event.stopPropagation()"
           (dblclick)="$event.stopPropagation()"
@@ -493,8 +494,8 @@ export function computeVisibleTiles(
           <button
             type="button"
             class="w-11 h-11 inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer border-t border-[var(--border-subtle)]"
-            aria-label="Xem tất cả vị trí"
-            title="Xem tất cả vị trí"
+            [attr.aria-label]="i18n.pick('Xem tất cả vị trí', 'Show all locations')"
+            [title]="i18n.pick('Xem tất cả vị trí', 'Show all locations')"
             (pointerdown)="$event.stopPropagation()"
             (dblclick)="$event.stopPropagation()"
             (click)="fitToMarkers()"
@@ -527,7 +528,7 @@ export function computeVisibleTiles(
       >
         <span class="inline-flex items-center gap-1.5 min-w-0">
           <i class="pi pi-exclamation-circle text-xs text-[var(--brand-primary)] shrink-0" aria-hidden="true"></i>
-          <span class="leading-normal text-pretty">{{ offlineHint() || 'Không tải được nền bản đồ — dùng nút Chỉ đường Google Maps' }}</span>
+          <span class="leading-normal text-pretty">{{ offlineHint() || i18n.pick('Không tải được nền bản đồ — dùng nút Chỉ đường Google Maps', 'Map unavailable. Open directions in Google Maps.') }}</span>
         </span>
         <div class="inline-flex items-center gap-1.5 shrink-0 ml-auto">
           @if (showDirectionsFallback() && directionsUrl(); as gmapsUrl) {
@@ -541,7 +542,7 @@ export function computeVisibleTiles(
               class="min-h-11 px-2.5 py-1 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
             >
               <i class="pi pi-compass text-xs" aria-hidden="true"></i>
-              <span>Chỉ đường</span>
+              <span>{{ i18n.pick('Chỉ đường', 'Directions') }}</span>
             </a>
           }
           <button
@@ -553,7 +554,7 @@ export function computeVisibleTiles(
             class="min-h-11 px-2.5 py-1 rounded-lg bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-primary)] border border-[var(--border-strong)] text-xs font-bold inline-flex items-center gap-1 cursor-pointer transition-colors shrink-0 whitespace-nowrap"
           >
             <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
-            <span>Tải lại</span>
+            <span>{{ i18n.pick('Tải lại', 'Retry') }}</span>
           </button>
         </div>
       </div>
@@ -561,12 +562,13 @@ export function computeVisibleTiles(
   `,
 })
 export class OsmTileMapComponent {
+  readonly i18n = inject(I18nService);
   private static nextInstanceId = 0;
   readonly gridPatternId = `osm-fallback-grid-${++OsmTileMapComponent.nextInstanceId}`;
 
   readonly markers = input<readonly MapMarker[]>([]);
   readonly selectedId = input<string | null>(null);
-  readonly ariaLabel = input<string>('Bản đồ vị trí');
+  readonly ariaLabel = input<string>('');
   /** Zoom used when only one marker is shown. */
   readonly singleZoom = input<number>(15);
   /** Whether to show the fallback Google Maps directions button inside the offline footer bar. */

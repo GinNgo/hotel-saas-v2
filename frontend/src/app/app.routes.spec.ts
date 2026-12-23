@@ -5,6 +5,7 @@ import { provideRouter, Router, RouterOutlet, Routes } from '@angular/router';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { JSDOM } from 'jsdom';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { I18nService } from './core/i18n';
 import { routes } from './app.routes';
 import { TokenStorageService } from './core/services/token-storage.service';
 
@@ -208,15 +209,33 @@ describe('Public and management route boundaries', () => {
     const adminChildren = (adminRoute?.children ?? []).filter(route => !route.redirectTo);
 
     expect(adminChildren.length).toBeGreaterThanOrEqual(20);
-    for (const child of adminChildren) {
-      expect(typeof child.title, `Admin route "${child.path}" must declare a title`).toBe('string');
-      expect((child.title as string).trim().length).toBeGreaterThan(0);
-      expect(child.title).not.toBe(genericB2cTitle);
+    const i18n = TestBed.inject(I18nService);
+    const titleByAdminPath = new Map<string | undefined, unknown>();
+    const original = i18n.locale();
+    try {
+      i18n.setLocale('vi');
+      for (const child of adminChildren) {
+        const title = child.title;
+        const resolveTitle = () => typeof title === 'function'
+          ? TestBed.runInInjectionContext(() => (title as () => string)())
+          : title;
+        const resolved = resolveTitle();
+        expect(typeof resolved, `Admin route "${child.path}" must declare a title`).toBe('string');
+        expect((resolved as string).trim().length).toBeGreaterThan(0);
+        expect(resolved).not.toBe(genericB2cTitle);
+        titleByAdminPath.set(child.path, resolved);
+        if (child.path === 'platform-monitoring') {
+          expect(resolved).toBe('Truy vết 4 tầng — LuxeStay');
+          i18n.setLocale('en');
+          expect(resolveTitle()).toBe('4-tier tracing — LuxeStay');
+          i18n.setLocale('vi');
+        }
+      }
+    } finally {
+      i18n.setLocale(original);
     }
-
-    const titleByAdminPath = new Map(adminChildren.map(route => [route.path, route.title]));
     expect(titleByAdminPath.get('dashboard')).toBe('Tổng quan vận hành — LuxeStay');
-    expect(titleByAdminPath.get('rooms')).toBe('Quản lý phòng & Sơ đồ Rack — LuxeStay');
+    expect(titleByAdminPath.get('rooms')).toBe('Sơ đồ và lịch phòng — LuxeStay');
     expect(titleByAdminPath.get('rates')).toBe('Bảng giá phòng & Lịch sử hiệu lực — LuxeStay');
     expect(titleByAdminPath.get('reports')).toBe('Báo cáo & Thống kê — LuxeStay');
     expect(titleByAdminPath.get('room-types')).toBe('Danh mục loại phòng — LuxeStay');

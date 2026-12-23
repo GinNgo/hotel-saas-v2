@@ -23,15 +23,30 @@ describe('Guest session initialization', () => {
       isTokenExpired: () => false,
       getMemberships: () => [], getActivePropertyId: () => 'old-staff-property',
       getActivePropertyName: () => 'Old property', getActivePropertyCode: () => 'OLD',
-      setTokens: vi.fn(), setMemberships: vi.fn(), clearActiveProperty: vi.fn()
+      setTokens: vi.fn(), setMemberships: vi.fn(), clearActiveProperty: vi.fn(),
+      getRefreshToken: () => null, clearTokens: vi.fn()
     };
     const injector = Injector.create({ providers: [AuthService,
       { provide: HttpClient, useValue: http },
       { provide: TokenStorageService, useValue: tokens },
       { provide: Router, useValue: { navigate: vi.fn() } }
     ] });
-    return { service: injector.get(AuthService), http, tokens };
+    return { service: injector.get(AuthService), router: injector.get(Router), http, tokens };
   }
+
+  it.each(['TenantStaff', 'SuperAdmin'])('returns %s to management login after logout', role => {
+    const { service, router, tokens } = create(role);
+    service.logout();
+    expect(tokens.clearTokens).toHaveBeenCalledOnce();
+    expect(service.currentUser).toBeNull();
+    expect(router.navigate).toHaveBeenCalledWith(['/auth/login'], { queryParams: { portal: 'admin' } });
+  });
+
+  it.each(['Customer', 'Guest'])('keeps %s on guest login after logout', role => {
+    const { service, router } = create(role);
+    service.logout();
+    expect(router.navigate).toHaveBeenCalledWith(['/login']);
+  });
 
   it.each(['Customer', 'Guest', 'SuperAdmin'])('does not restore staff context or request memberships for %s', role => {
     const { service, http } = create(role);
@@ -108,6 +123,12 @@ describe('Guest session initialization', () => {
     expect(http.post).toHaveBeenCalledWith(
       expect.stringContaining('/auth/google-login'),
       { idToken: 'google-id-tok', rememberMe: false }
+    );
+
+    service.googleLogin('staff-id-tok', false, true).subscribe();
+    expect(http.post).toHaveBeenCalledWith(
+      expect.stringContaining('/auth/google-login'),
+      { idToken: 'staff-id-tok', rememberMe: false, managementOnly: true }
     );
 
     service.verifyPhoneFirebase({ firebaseIdToken: 'fb-tok', rememberMe: false }).subscribe();

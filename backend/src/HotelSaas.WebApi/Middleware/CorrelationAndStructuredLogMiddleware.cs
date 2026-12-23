@@ -656,7 +656,8 @@ public sealed class CorrelationAndStructuredLogMiddleware
                                 elapsedMs,
                                 errorCode,
                                 unhandledException?.GetType().Name,
-                                unhandledException?.Message);
+                                context.Items[ExceptionHandlingMiddleware.DatabaseFailureItemKey] as string
+                                    ?? unhandledException?.Message);
                         }
                     }
 

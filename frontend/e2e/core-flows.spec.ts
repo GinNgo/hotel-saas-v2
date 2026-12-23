@@ -268,7 +268,7 @@ test('07 housekeeper self-claims and completes a disposable room task', async ({
   await expect(page).toHaveURL(/\/housekeeping/);
   await expectMutation(page, '/claim', () => page.getByRole('button', { name: `Tự nhận việc phòng ${room}`, exact: true }).click());
   await expectMutation(page, '/start', () => page.getByRole('button', { name: `Bắt đầu dọn phòng ${room}`, exact: true }).click());
-  await expectMutation(page, '/complete', () => page.getByRole('button', { name: `Hoàn tất sạch phòng ${room}`, exact: true }).click());
+  await expectMutation(page, '/complete', () => page.getByRole('button', { name: `Hoàn tất dọn phòng ${room}`, exact: true }).click());
 });
 
 test('08 manager approves D23, records one refund payout, and blocks duplicate payout', async ({ page }) => {

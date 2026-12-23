@@ -48,6 +48,28 @@ describe('AuthLayoutComponent', () => {
     document.body.removeAttribute('data-shell');
   });
 
+  it('shows the matching guest photograph without changing the staff or partner layout', async () => {
+    const fixture = TestBed.createComponent(AuthLayoutComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    for (const [url, photo] of [
+      ['/auth/login?returnUrl=%2Fbooking', '/images/dalat-pine-resort.webp'],
+      ['/register', '/images/danang-ocean-suites.webp'],
+      ['/auth/login?portal=admin', null],
+      ['/auth/partner-register', null]
+    ] as const) {
+      await router.navigateByUrl(url);
+      fixture.detectChanges();
+      const img = el.querySelector('.entry-photo img');
+      expect(el.querySelector('footer a[href="tel:19006868"]')?.textContent?.trim() ?? null)
+        .toBe(photo ? 'Gọi hỗ trợ 1900 6868' : null);
+      expect(!!el.querySelector('.entry-photo.compact')).toBe(url === '/register');
+      expect(img?.getAttribute('src') ?? null).toBe(photo);
+      expect(el.querySelector('main')?.classList.contains('guest-entry')).toBe(!!photo);
+    }
+  });
+
   it('defaults to marketplace shell and LuxeStay B2C brand without Cloud on guest auth routes', async () => {
     const router = TestBed.inject(Router);
     const fixture = TestBed.createComponent(AuthLayoutComponent);
@@ -86,6 +108,7 @@ describe('AuthLayoutComponent', () => {
     await router.navigateByUrl('/auth/login?portal=admin&returnUrl=/booking/profile');
     fixture.detectChanges();
     expect(fixture.componentInstance.isAdminPortal()).toBe(false);
+    expect(element.querySelector('main.guest-entry')).not.toBeNull();
     expect(shellRoot?.getAttribute('data-shell')).toBe('marketplace');
     expect(element.textContent).not.toContain('Cloud');
   });
@@ -106,12 +129,11 @@ describe('AuthLayoutComponent', () => {
     expect(document.body.getAttribute('data-shell')).toBe('pms-ops');
     expect(element.querySelector('footer')?.textContent).toContain('2026 LuxeStay Cloud. Bảo lưu mọi quyền.');
     expect(element.querySelector('[data-testid="auth-brand"]')?.textContent).toContain('Cloud');
-    expect(element.querySelector('[data-testid="auth-brand"]')?.textContent).toContain(
-      'Hệ thống quản trị vận hành khách sạn & chuỗi lưu trú'
-    );
+    expect(element.querySelector('[data-testid="auth-brand"] p')).toBeNull();
 
     await router.navigateByUrl('/auth/partner-register');
     fixture.detectChanges();
+    expect(element.querySelector('[data-testid="auth-brand"] p')?.textContent).toContain('Hệ thống quản trị');
     expect(fixture.componentInstance.wide()).toBe(true);
     expect(fixture.componentInstance.isAdminPortal()).toBe(true);
     expect(element.querySelector('[data-shell]')?.getAttribute('data-shell')).toBe('pms-ops');

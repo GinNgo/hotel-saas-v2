@@ -145,13 +145,14 @@ public sealed class AuthController : ControllerBase
 
     /// <summary>
     /// Authenticates or links a user via Google Social Login (Google Identity Services / OAuth).
-    /// Automatically provisions a guest account with verified email (Soft-Gating) or links to an existing account.
+    /// Management-only sign-in requires existing access. Guest sign-in can create a customer.
     /// </summary>
     [HttpPost("google-login")]
     [AllowAnonymous]
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GoogleLogin(
         [FromBody] HotelSaas.Application.Auth.Commands.GoogleLogin.GoogleLoginCommand command,
         CancellationToken cancellationToken)

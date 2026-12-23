@@ -69,9 +69,9 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        [title]="'Quản lý Nhân sự & Phân quyền (Staff & RBAC)'"
-        subtitle="Quản trị tài khoản nhân viên các chi nhánh, tạo chức vụ tùy biến và cấu hình cấp quyền xem, thêm, sửa, xóa (CRUD) theo từng phân hệ."
-        badgeLabel="Phân quyền ma trận CRUD"
+        [title]="'Nhân sự và phân quyền'"
+        subtitle="Tạo tài khoản nhân viên, chọn chi nhánh và cấp quyền xem, thêm, sửa hoặc xóa theo chức vụ."
+        badgeLabel="Quyền theo chức vụ"
         badgeColor="indigo"
       >
         <div class="flex items-center gap-2.5">
@@ -89,7 +89,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
             <button
               type="button"
               (click)="openCreateModal()"
-              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
             >
               <i class="pi pi-user-plus text-xs" aria-hidden="true"></i>
               <span>Thêm nhân viên</span>
@@ -128,7 +128,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           [ngClass]="activeTab() === 'staff' ? 'border-emerald-600 text-emerald-800 dark:text-emerald-300 bg-emerald-50/50 dark:bg-emerald-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
         >
           <i class="pi pi-users text-sm" aria-hidden="true"></i>
-          <span>Danh sách Nhân sự ({{ totalCount() }})</span>
+          <span>Nhân viên ({{ totalCount() }})</span>
         </button>
 
         <button
@@ -140,64 +140,27 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           [ngClass]="activeTab() === 'roles' ? 'border-indigo-600 text-indigo-800 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
         >
           <i class="pi pi-shield text-sm" aria-hidden="true"></i>
-          <span>Chức vụ &amp; Cấp quyền CRUD ({{ rolesWithPermissions().length }})</span>
+          <span>Chức vụ và quyền hạn ({{ rolesWithPermissions().length }})</span>
         </button>
       </div>
 
       <!-- Guide Banner: Quản lý tài khoản con & Cấp quyền chi nhánh -->
-      <div class="p-3.5 rounded-xl bg-gradient-to-r from-emerald-50 via-teal-50 to-indigo-50 dark:from-emerald-950/40 dark:via-slate-900 dark:to-indigo-950/40 border border-emerald-200/80 dark:border-emerald-800/60 text-xs text-slate-700 dark:text-slate-300 flex flex-col md:flex-row md:items-center justify-between gap-3 shadow-2xs">
-        <div class="flex items-start gap-2.5">
-          <div class="w-7 h-7 rounded-lg bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
-            <i class="pi pi-shield" aria-hidden="true"></i>
-          </div>
-          <div>
-            <span class="font-bold text-emerald-950 dark:text-emerald-200">Phân quyền Tài khoản con &amp; Ủy quyền Chi nhánh:</span>
-            <p class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-relaxed">
-              Chủ cơ sở (Owner) và Quản lý (Manager) có toàn quyền tạo tài khoản con cho nhân viên trực thuộc từng chi nhánh hoặc toàn chuỗi,
-              gán vai trò và cấu hình cấp quyền CRUD (<span class="font-bold text-emerald-700 dark:text-emerald-400">Xem - Thêm - Sửa - Xóa</span>) tương ứng với từng phân hệ.
-            </p>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0 flex-wrap">
-          <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/80 dark:bg-slate-800 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold text-emerald-800 dark:text-emerald-300">
-            <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-            <span>Multi-tenant Isolation</span>
-          </span>
-          <span class="inline-flex items-center gap-1 px-2 py-1 rounded bg-white/80 dark:bg-slate-800 border border-indigo-200 dark:border-indigo-800 text-[10px] font-bold text-indigo-800 dark:text-indigo-300">
-            <i class="pi pi-check text-[9px]" aria-hidden="true"></i>
-            <span>Ma trận CRUD RBAC</span>
-          </span>
-        </div>
-      </div>
+      <details class="group rounded-xl border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-950 dark:text-emerald-100">
+        <summary class="flex items-center gap-2 min-h-11 px-3 py-2 cursor-pointer font-semibold text-sm">
+          <i class="pi pi-shield" aria-hidden="true"></i>
+          Quyền truy cập theo chi nhánh
+          <i class="pi pi-chevron-down ml-auto group-open:rotate-180" aria-hidden="true"></i>
+        </summary>
+        <p class="px-3 pb-3 text-sm leading-relaxed">
+          Chủ cơ sở và quản lý chọn chi nhánh hoặc toàn chuỗi khi tạo tài khoản nhân viên.
+          Chọn chức vụ để cấp quyền xem, thêm, sửa và xóa cho từng phân hệ.
+        </p>
+      </details>
 
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
       <!-- TAB 1: DANH SÁCH NHÂN SỰ                                                -->
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
       @if (activeTab() === 'staff') {
-        <!-- Stat Cards -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng nhân sự</div>
-            <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ totalCount() }}</div>
-            <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">Toàn hệ thống</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quản lý / Chủ CS</div>
-            <div class="text-2xl font-extrabold text-indigo-900 dark:text-indigo-400 mt-1 tabular-nums">{{ countManagers() }}</div>
-            <div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">Cấp điều hành</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Lễ tân</div>
-            <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ countReceptionists() }}</div>
-            <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5 font-medium">Check-in &amp; Thu ngân</div>
-          </div>
-          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Buồng phòng</div>
-            <div class="text-2xl font-extrabold text-amber-900 dark:text-amber-400 mt-1 tabular-nums">{{ countHousekeepers() }}</div>
-            <div class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5 font-medium">Vệ sinh &amp; Dọn dẹp</div>
-          </div>
-        </div>
-
         <!-- Filters Toolbar -->
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
           <div class="flex-1 flex flex-col sm:flex-row gap-2.5">
@@ -249,10 +212,34 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           </button>
         </div>
 
+        <!-- Stat Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng nhân sự</div>
+            <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ totalCount() }}</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Toàn hệ thống</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quản lý và chủ cơ sở</div>
+            <div class="text-2xl font-extrabold text-indigo-900 dark:text-indigo-400 mt-1 tabular-nums">{{ countManagers() }}</div>
+            <div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">Cấp điều hành</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Lễ tân</div>
+            <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ countReceptionists() }}</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Nhận phòng và thu ngân</div>
+          </div>
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
+            <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Buồng phòng</div>
+            <div class="text-2xl font-extrabold text-amber-900 dark:text-amber-400 mt-1 tabular-nums">{{ countHousekeepers() }}</div>
+            <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">Dọn phòng</div>
+          </div>
+        </div>
+
         <!-- Staff Directory -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-xs overflow-hidden">
           @if (loading()) {
-            <div class="p-8 text-center text-slate-400 space-y-2">
+            <div class="p-8 text-center text-slate-600 space-y-2">
               <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
               <div class="text-xs">Đang tải danh sách nhân sự...</div>
             </div>
@@ -275,7 +262,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                       <div class="min-w-0">
                         <div class="font-bold text-slate-900 dark:text-slate-100 truncate">{{ member.fullName }}</div>
                         <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">{{ member.email }}</div>
-                        <div class="text-[11px] text-slate-400 tabular-nums">{{ member.phoneNumber || 'Chưa có SĐT' }}</div>
+                        <div class="text-[11px] text-slate-600 tabular-nums">{{ member.phoneNumber || 'Chưa có SĐT' }}</div>
                       </div>
                     </div>
                     <span
@@ -389,14 +376,14 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                           </div>
                           <div>
                             <div class="font-bold text-slate-900 dark:text-slate-100">{{ member.fullName }}</div>
-                            <div class="text-[10px] text-slate-400 font-mono tabular-nums">ID: {{ member.id.slice(0, 8) }}</div>
+                            <div class="text-[10px] text-slate-600 font-mono tabular-nums">ID: {{ member.id.slice(0, 8) }}</div>
                           </div>
                         </div>
                       </td>
 
                       <td class="px-5 py-3.5">
                         <div class="text-slate-800 dark:text-slate-200">{{ member.email }}</div>
-                        <div class="text-[11px] text-slate-400 tabular-nums">{{ member.phoneNumber || 'Chưa có SĐT' }}</div>
+                        <div class="text-[11px] text-slate-600 tabular-nums">{{ member.phoneNumber || 'Chưa có SĐT' }}</div>
                       </td>
 
                       <td class="px-5 py-3.5">
@@ -447,7 +434,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                           type="button"
                           (click)="confirmDelete(member)"
                           [attr.aria-label]="'Thu hồi phân công nhân viên ' + member.fullName"
-                          class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
+                          class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
                           title="Xóa phân công"
                         >
                           <i class="pi pi-trash text-xs" aria-hidden="true"></i>
@@ -502,7 +489,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
             <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
               <h2 id="staff-role-modal-title" class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
                 <i class="pi pi-shield text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ isEditingRole() ? 'Chỉnh sửa Quyền Chức vụ & Ma trận CRUD' : 'Tạo Chức vụ Mới & Cấp quyền CRUD' }}</span>
+                <span>{{ isEditingRole() ? 'Sửa quyền theo chức vụ' : 'Thêm chức vụ và cấp quyền' }}</span>
               </h2>
               <button
                 type="button"
@@ -526,7 +513,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                     placeholder="VD: ACCOUNTANT, SALES, SECURITY"
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
                   />
-                  <p class="text-[10px] text-slate-400 mt-1">Chữ hoa, số và gạch dưới (không đổi sau khi tạo).</p>
+                  <p class="text-[10px] text-slate-600 mt-1">Chữ hoa, số và gạch dưới (không đổi sau khi tạo).</p>
                 </div>
 
                 <div>
@@ -705,7 +692,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                 type="button"
                 (click)="submitCreate()"
                 [disabled]="submitting()"
-                class="min-h-11 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                class="min-h-11 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
               >
                 @if (submitting()) {
                   <i class="pi pi-spin pi-spinner mr-1" aria-hidden="true"></i>
@@ -792,7 +779,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                   />
                   <span class="font-semibold text-slate-800 dark:text-slate-100">Kích hoạt tài khoản làm việc</span>
                 </label>
-                <p class="text-[11px] text-slate-400 mt-0.5 ml-6">
+                <p class="text-[11px] text-slate-600 mt-0.5 ml-6">
                   Khi bỏ chọn, nhân viên sẽ bị tạm khóa quyền truy cập vào hệ thống PMS.
                 </p>
               </div>
@@ -810,7 +797,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                 type="button"
                 (click)="submitEdit()"
                 [disabled]="submitting()"
-                class="min-h-11 px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                class="min-h-11 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
               >
                 @if (submitting()) {
                   <i class="pi pi-spin pi-spinner mr-1" aria-hidden="true"></i>
@@ -955,7 +942,7 @@ export class StaffPage implements OnInit {
   }
 
   getSortIcon(field: StaffSortField): string {
-    if (this.sortField() !== field) return 'pi-sort-alt text-slate-400';
+    if (this.sortField() !== field) return 'pi-sort-alt text-slate-600';
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-emerald-600' : 'pi-sort-amount-down text-emerald-600';
   }
 
@@ -1012,7 +999,7 @@ export class StaffPage implements OnInit {
       .subscribe({
         next: res => {
           this.staffList.set(res.items);
-          this.totalCount.set(res.totalCount);
+          this.totalCount.set(res.totalCount ?? res.items?.length ?? 0);
           this.loading.set(false);
         },
         error: () => {
@@ -1328,7 +1315,7 @@ export class StaffPage implements OnInit {
         next: () => {
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền CRUD thành công.');
+          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền thành công.');
           this.loadRolesAndFunctions();
         },
         error: err => {
@@ -1348,7 +1335,7 @@ export class StaffPage implements OnInit {
         next: () => {
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền CRUD thành công.');
+          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền thành công.');
           this.loadRolesAndFunctions();
         },
         error: err => {

@@ -18,7 +18,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { of } from 'rxjs';
+import { Subject, of } from 'rxjs';
 import { RoomsPage, ExtendedRoomDto } from './rooms.page';
 import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -186,7 +186,114 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     fixture.detectChanges();
   });
 
+  it('distinguishes a missing rate from a zero rate on the room board', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const room = { ...sampleRooms[0] };
+    component.rooms.set([{ ...room, basePrice: undefined } as unknown as ExtendedRoomDto]);
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Chưa có giá');
+    component.rooms.set([{ ...room, basePrice: 0 }]);
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain('Chưa có giá');
+    expect(root.textContent).toMatch(/0\s*₫/);
+  });
+
+  it('groups numeric and serialized floors together when filtering and clearing', () => {
+    mockRoomService.getRooms.mockReturnValue(of({ items: [
+      sampleRooms[0],
+      { ...sampleRooms[1], floor: '2' },
+      { ...sampleRooms[0], id: 'room-201', roomNumber: '201', floor: 2 },
+    ] }));
+    component.loadData();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const toggle = root.querySelector<HTMLButtonElement>('[data-testid="room-more-filters"]')!;
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(component.availableFloors()).toEqual([1, 2]);
+    const select = root.querySelector<HTMLSelectElement>('select[aria-label="Lọc theo tầng"]')!;
+    select.value = '2';
+    select.dispatchEvent(new select.ownerDocument.defaultView!.Event('change'));
+    expect(component.filteredRooms()).toHaveLength(2);
+    expect(component.roomsByFloor().map(group => group.floor)).toEqual([2]);
+    component.resetRoomFilters();
+    expect(component.filteredRooms()).toHaveLength(3);
+  });
+
+  it('filters the rack by status and allows clearing all filters after an empty search', () => {
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('[data-testid="room-filter-Clean"]')!.click();
+    fixture.detectChanges();
+    expect(component.selectedStatus()).toBe('Clean');
+    expect(component.filteredRooms()).toEqual(component.rooms().filter(room => room.status === RoomStatus.Clean));
+    component.searchQuery.set('no such room');
+    component.selectedFloor.set(1);
+    component.selectedRoomTypeId.set('rt-std');
+    fixture.detectChanges();
+    expect(component.filteredRooms()).toHaveLength(0);
+    root.querySelector<HTMLButtonElement>('app-empty-state button')!.click();
+    expect(component.hasRoomFilters()).toBe(false);
+    expect(component.filteredRooms()).toEqual(component.rooms());
+  });
+
+  it.each([
+    [409, 'Trạng thái đã thay đổi'],
+    [403, 'Liên hệ quản lý ca']
+  ] as const)('explains a room status error (%s) before the next action', (status, hint) => {
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    const room = { ...component.rooms()[0], status: RoomStatus.Dirty };
+    const result = new Subject<never>();
+    mockRoomService.updateRoomStatus.mockReturnValueOnce(result);
+    component.changeRoomStatus(room, RoomStatus.Cleaning);
+    result.error({ status });
+    expect(component.roomUpdateErrors().get(room.id)).toContain(hint);
+    expect(component.updatingRooms().has(room.id)).toBe(false);
+  });
+
+  it('prevents duplicate room updates and provides a recovery path after failure', () => {
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    const room = { ...component.rooms()[0], status: RoomStatus.Dirty };
+    const result = new Subject<never>();
+    mockRoomService.updateRoomStatus.mockReturnValueOnce(result);
+    component.changeRoomStatus(room, RoomStatus.Cleaning);
+    component.changeRoomStatus(room, RoomStatus.Cleaning);
+    expect(mockRoomService.updateRoomStatus).toHaveBeenCalledTimes(1);
+    expect(component.updatingRooms().has(room.id)).toBe(true);
+    result.error(new Error('offline'));
+    expect(component.updatingRooms().has(room.id)).toBe(false);
+    expect(component.roomUpdateErrors().get(room.id)).toContain('Làm mới');
+    component.changeRoomStatus(room, RoomStatus.Cleaning);
+    expect(mockRoomService.updateRoomStatus).toHaveBeenCalledTimes(1);
+    component.loadData();
+    expect(component.roomUpdateErrors().has(room.id)).toBe(false);
+  });
+
+  it('opens room actions without changing housekeeping status and closes the previous room', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    const statusChange = vi.spyOn(component, 'changeRoomStatus');
+    const cards = root.querySelectorAll<HTMLButtonElement>('[data-testid="room-rack-card"] > button');
+    expect(cards.length).toBe(2);
+    cards[0].click();
+    fixture.detectChanges();
+    expect(cards[0].getAttribute('aria-expanded')).toBe('true');
+    cards[1].click();
+    fixture.detectChanges();
+    expect(cards[0].getAttribute('aria-expanded')).toBe('false');
+    expect(cards[1].getAttribute('aria-expanded')).toBe('true');
+    cards[1].click();
+    expect(component.expandedRoomId()).toBeNull();
+    expect(statusChange).not.toHaveBeenCalled();
+  });
+
   it('1. should mount with Rack view and load initial rooms and reservations', () => {
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Theo tầng');
+    expect(root.textContent).toContain('Lịch phòng');
+    expect(root.textContent).toContain('Khách tại quầy');
+    expect(root.textContent).not.toMatch(/Rack|Gantt|Walk-in/i);
+    expect(root.querySelector('[data-testid="room-filter-Clean"]')?.textContent).toContain('Sẵn sàng');
     expect(component.viewMode()).toBe('rack');
     expect(component.rooms().length).toBe(2);
     expect(component.cleanRoomsCount()).toBe(1);

@@ -50,6 +50,18 @@ describe('PlatformMonitoringService', () => {
     TestBed.resetTestingModule();
   });
 
+  it('sends a fixed demo warning without user data and uses the assigned correlation ID', () => {
+    let id = '';
+    service.sendDemoEvent().subscribe(res => id = res.correlationId);
+    const req = httpMock.expectOne('/api/platform/monitoring/client-errors');
+    expect(req.request.method).toBe('POST');
+    expect(req.request.body).toEqual({
+      route: '/booking/lookup', errorCode: 'DEMO_BOOKING_LOOKUP', message: expect.stringMatching(/^\[DEMO\]/)
+    });
+    req.flush({ accepted: true, correlationId: 'cli-test' }, { status: 202, statusText: 'Accepted' });
+    expect(id).toBe('cli-test');
+  });
+
   it('fetches 5 infrastructure health cards and PLG stack status from GET /api/platform/monitoring/health', () => {
     let actual: PlatformMonitoringHealthDto | undefined;
     service.getHealth().subscribe(res => {

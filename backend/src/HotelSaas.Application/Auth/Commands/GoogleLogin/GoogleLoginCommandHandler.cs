@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Auth.DTOs;
+using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -64,15 +65,30 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             .Include(si => si.User)
             .FirstOrDefaultAsync(si => si.Provider == provider && si.ProviderSubject == subject, cancellationToken);
 
+        var account = socialLink?.User ?? (socialLink != null
+            ? await _context.Users.FirstAsync(u => u.Id == socialLink.UserId, cancellationToken)
+            : await _context.Users.FirstOrDefaultAsync(u => u.Email.ToLower() == email, cancellationToken));
+
+        if (account is { IsActive: false })
+        {
+            throw new UnauthorizedAccessException("Tài khoản đã bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
+        }
+
+        // Validate access before creating an account, updating a social link or issuing tokens.
+        var sessionContext = account == null ? null :
+            await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, account.Id, cancellationToken);
+        if (request.ManagementOnly && account?.GlobalRole != GlobalUserRole.SuperAdmin &&
+            (account?.GlobalRole != GlobalUserRole.TenantStaff || sessionContext?.ValidMemberships.Count is not > 0))
+        {
+            throw new ForbiddenException("ERR_GOOGLE_MANAGEMENT_ACCESS",
+                "Tài khoản Google này chưa có quyền quản lý. Hãy dùng email được cấp quyền hoặc đăng ký cơ sở mới.");
+        }
+
         User user;
 
         if (socialLink != null)
         {
-            user = socialLink.User ?? await _context.Users.FirstAsync(u => u.Id == socialLink.UserId, cancellationToken);
-            if (!user.IsActive)
-            {
-                throw new UnauthorizedAccessException("Tài khoản đã bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
-            }
+            user = account!;
 
             // Google OAuth email is verified by Google
             user.EmailVerifiedAtUtc ??= now;
@@ -92,17 +108,9 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
         }
         else
         {
-            // 3. Check existing user by email
-            var existingUser = await _context.Users
-                .FirstOrDefaultAsync(u => u.Email.ToLower() == email, cancellationToken);
-
-            if (existingUser != null)
+            if (account != null)
             {
-                user = existingUser;
-                if (!user.IsActive)
-                {
-                    throw new UnauthorizedAccessException("Tài khoản đã bị tạm khóa. Vui lòng liên hệ bộ phận hỗ trợ.");
-                }
+                user = account;
 
                 user.EmailVerifiedAtUtc ??= now;
                 user.UpdatedAtUtc = now;
@@ -170,7 +178,7 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
         }
 
         // 4. Resolve context memberships consistently with LoginCommandHandler (including multi-branch TenantWide)
-        var sessionContext = await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
+        sessionContext ??= await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,

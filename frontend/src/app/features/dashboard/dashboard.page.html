@@ -1,0 +1,593 @@
+
+    <div class="max-w-7xl mx-auto space-y-6 pb-10">
+      <!-- ════════════════════════════════════════════════════════════════════════
+           PHÂN HỆ 1: DASHBOARD QUẢN TRỊ NỀN TẢNG SAAS (PLATFORM SUPERADMIN)
+           ════════════════════════════════════════════════════════════════════════ -->
+      @if (isSuperAdmin()) {
+        <!-- Platform Welcome Header -->
+        <div class="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-2xl p-5 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4 border border-slate-200 dark:border-slate-700">
+          <div class="space-y-1.5">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700">
+                <i class="pi pi-shield text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                <span>{{ 'dashboard.platform.badge' | t }}</span>
+              </span>
+              <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">
+                {{ 'dashboard.platform.ecosystem' | t }}
+              </span>
+            </div>
+            <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+              {{ 'dashboard.platform.title' | t: { name: currentUser()?.fullName || 'SuperAdmin' } }}
+            </h1>
+            <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 flex items-center gap-2 flex-wrap">
+              <span class="capitalize">{{ todayDateString() }}</span>
+              <span aria-hidden="true">&bull;</span>
+              <span class="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-semibold">
+                <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
+                {{ 'dashboard.platform.sla' | t }}
+              </span>
+            </p>
+          </div>
+
+          <div class="flex items-center gap-2.5 flex-wrap shrink-0">
+            <button
+              type="button"
+              (click)="loadPlatformDashboard()"
+              class="inline-flex items-center gap-2 min-h-11 px-3.5 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <i class="pi pi-refresh text-xs" [class.animate-spin]="loadingPlatform()" aria-hidden="true"></i>
+              <span>{{ 'common.refresh' | t }}</span>
+            </button>
+            <a
+              routerLink="/platform-tenants"
+              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <i class="pi pi-building text-xs" aria-hidden="true"></i>
+              <span>{{ 'dashboard.platform.tenantsAndApprovals' | t }}</span>
+            </a>
+            <a
+              routerLink="/plans"
+              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <i class="pi pi-sliders-v text-xs" aria-hidden="true"></i>
+              <span>{{ 'dashboard.platform.plansConfig' | t }}</span>
+            </a>
+            <a
+              routerLink="/contracts"
+              class="inline-flex items-center gap-2 min-h-11 px-4 py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]"
+            >
+              <i class="pi pi-file-edit text-xs" aria-hidden="true"></i>
+              <span>{{ 'dashboard.platform.partnerContracts' | t }}</span>
+            </a>
+          </div>
+        </div>
+
+        <!-- Platform KPI Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'dashboard.platform.kpi.tenantsBranches' | t }}</span>
+              <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 flex items-center justify-center border border-indigo-100 dark:border-indigo-800">
+                <i class="pi pi-building text-lg" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                {{ platformOverview()?.activeTenants ?? platformMetrics().activeContracts }}
+                <span class="text-base font-normal text-slate-500 dark:text-slate-400">/ {{ platformOverview()?.totalTenants ?? platformMetrics().totalContracts }}</span>
+              </div>
+              <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2 flex-wrap tabular-nums">
+                <span class="text-emerald-700 dark:text-emerald-400 font-semibold">{{ platformOverview()?.publishedBranches ?? 0 }} đã xuất bản</span>
+                <span aria-hidden="true">&bull;</span>
+                <span class="text-amber-700 dark:text-amber-400 font-semibold">{{ platformOverview()?.publishPendingBranches ?? 0 }} chờ duyệt</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">{{ 'dashboard.platform.kpi.saasRevenue' | t }}</span>
+              <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center border border-emerald-100 dark:border-emerald-800">
+                <i class="pi pi-wallet text-lg" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="text-xl xl:text-2xl leading-tight break-words font-extrabold text-emerald-700 dark:text-emerald-400 font-mono tabular-nums">
+                {{ (platformOverview()?.mrrVnd ?? platformMetrics().totalCommittedValue) | vndCurrency }}
+              </div>
+              <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                Đã thu: <strong class="text-slate-700 dark:text-slate-200">{{ (platformOverview()?.totalCollectedSaasRevenue ?? 0) | vndCurrency }}</strong> &bull;
+                HĐ: {{ (platformOverview()?.totalCommittedContractValue ?? platformMetrics().totalCommittedValue) | vndCurrency }}
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quy mô Phòng & Nhân sự</span>
+              <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 flex items-center justify-center border border-amber-100 dark:border-amber-800">
+                <i class="pi pi-box text-lg" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="text-3xl font-extrabold text-slate-900 dark:text-slate-100 font-mono tabular-nums">
+                {{ platformOverview()?.totalRooms ?? 0 }} <span class="text-base font-normal text-slate-500 dark:text-slate-400">phòng</span>
+              </div>
+              <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 truncate tabular-nums">
+                {{ platformOverview()?.totalStaff ?? 0 }} nhân sự &bull; Gói nổi bật: <strong class="text-indigo-700 dark:text-indigo-300">{{ platformMetrics().popularPlanName }}</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tiêu thụ Gemini AI toàn sàn</span>
+              <div class="w-10 h-10 rounded-xl bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 flex items-center justify-center border border-teal-100 dark:border-teal-800">
+                <i class="pi pi-sparkles text-lg" aria-hidden="true"></i>
+              </div>
+            </div>
+            <div class="mt-3">
+              <div class="text-2xl font-extrabold text-teal-700 dark:text-teal-400 tracking-tight font-mono tabular-nums">
+                {{ platformOverview()?.totalAiCalls ?? 0 }} lượt gọi
+              </div>
+              <div class="mt-1.5 text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                Tokens: {{ ((platformOverview()?.totalAiInputTokens ?? 0) + (platformOverview()?.totalAiOutputTokens ?? 0)) | number:'1.0-0' }} &bull; Thành công: {{ platformOverview()?.successfulAiCalls ?? 0 }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Platform MRR & Plan Breakdown Chart -->
+        @defer (on immediate) {
+          <app-chart-card
+            title="Phân bổ Doanh thu MRR theo Gói dịch vụ SaaS"
+            subtitle="Thống kê doanh thu định kỳ hàng tháng ước tính từ các thuê bao đang kích hoạt"
+            chartType="bar"
+            [labels]="platformPlanChartLabels()"
+            [datasets]="platformPlanChartDatasets()"
+            [loading]="loadingPlatform()"
+            valueUnit="₫"
+            emptyTitle="Chưa có dữ liệu doanh thu theo gói"
+            emptyDescription="Chưa có gói dịch vụ hoặc thuê bao hoạt động để thống kê biểu đồ."
+            (retry)="loadPlatformDashboard()"
+          />
+        }
+
+        <!-- Platform Main Content: Contracts Table (2 cols) + SaaS Plans Catalog (1 col) -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <!-- Left: Recent Partner Contracts -->
+          <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800 gap-2 flex-wrap">
+                <div>
+                  <h2 class="text-base font-bold text-slate-800 dark:text-slate-100">Hợp đồng Đối tác Khách sạn (Tenants)</h2>
+                  <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Danh sách hợp đồng pháp lý và trạng thái kích hoạt dịch vụ SaaS</p>
+                </div>
+                <a routerLink="/contracts" class="min-h-11 px-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline inline-flex items-center gap-1">
+                  <span>Quản lý tất cả hợp đồng</span>
+                  <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                </a>
+              </div>
+
+              @if (loadingPlatform()) {
+                <div role="status" aria-live="polite" class="py-12 text-center text-slate-600 dark:text-slate-400">
+                  <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
+                  <p class="text-xs">Đang tải dữ liệu nền tảng...</p>
+                </div>
+              } @else if (platformContracts().length === 0) {
+                <div class="py-10 text-center text-slate-500 dark:text-slate-400">
+                  <i class="pi pi-file text-3xl text-slate-300 mb-2" aria-hidden="true"></i>
+                  <p class="text-sm font-medium">Chưa có hợp đồng đối tác nào được tạo.</p>
+                </div>
+              } @else {
+                <!-- Mobile cards -->
+                <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800 mt-3">
+                  @for (c of sortedPlatformContracts().slice(0, 6); track c.id) {
+                    <article class="py-3 space-y-1.5 text-xs">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">{{ c.contractNumber }}</span>
+                        <span class="font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">{{ c.contractValue | vndCurrency }}</span>
+                      </div>
+                      <div class="font-semibold text-slate-800 dark:text-slate-200">{{ c.tenantName }}</div>
+                      <div class="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                        <span>{{ c.planName }}</span>
+                        <span>{{ c.status === 'Active' ? 'Hiệu lực' : c.status === 'PendingSignature' ? 'Chờ ký số' : c.status }}</span>
+                      </div>
+                    </article>
+                  }
+                </div>
+
+                <!-- Desktop table -->
+                <div class="hidden md:block overflow-x-auto mt-3">
+                  <table class="w-full text-left text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+                    <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200 dark:border-slate-700">
+                      <tr>
+                        <th scope="col" class="py-3 px-3" [attr.aria-sort]="getContractAriaSort('contractNumber')">
+                          <button type="button" (click)="toggleContractSort('contractNumber')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
+                            <span>Số HĐ</span>
+                            <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
+                          </button>
+                        </th>
+                        <th scope="col" class="py-3 px-3" [attr.aria-sort]="getContractAriaSort('tenantName')">
+                          <button type="button" (click)="toggleContractSort('tenantName')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
+                            <span>Đối tác / Chuỗi KS</span>
+                            <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
+                          </button>
+                        </th>
+                        <th scope="col" class="py-3 px-3">Gói cước</th>
+                        <th scope="col" class="py-3 px-3 text-right" [attr.aria-sort]="getContractAriaSort('contractValue')">
+                          <button type="button" (click)="toggleContractSort('contractValue')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
+                            <span>Giá trị</span>
+                            <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
+                          </button>
+                        </th>
+                        <th scope="col" class="py-3 px-3" [attr.aria-sort]="getContractAriaSort('status')">
+                          <button type="button" (click)="toggleContractSort('status')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
+                            <span>Trạng thái</span>
+                            <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
+                          </button>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                      @for (c of sortedPlatformContracts().slice(0, 6); track c.id) {
+                        <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/60 transition-colors">
+                          <td class="py-3 px-3 font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                            {{ c.contractNumber }}
+                          </td>
+                          <td class="py-3 px-3">
+                            <div class="font-semibold text-slate-900 dark:text-slate-100">{{ c.tenantName }}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">{{ c.representativeName }}</div>
+                          </td>
+                          <td class="py-3 px-3">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-100 dark:border-indigo-800">
+                              {{ c.planName }}
+                            </span>
+                          </td>
+                          <td class="py-3 px-3 text-right font-mono font-bold text-slate-900 dark:text-slate-100 whitespace-nowrap tabular-nums">
+                            {{ c.contractValue | vndCurrency }}
+                          </td>
+                          <td class="py-3 px-3 whitespace-nowrap">
+                            @if (c.status === 'Active') {
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span> Hiệu lực
+                              </span>
+                            } @else if (c.status === 'PendingSignature') {
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500" aria-hidden="true"></span> Chờ ký số
+                              </span>
+                            } @else {
+                              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                                {{ c.status }}
+                              </span>
+                            }
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              }
+            </div>
+          </div>
+
+          <!-- Right: SaaS Plans Catalog Summary -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 p-5 shadow-xs space-y-4">
+            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Danh mục Gói cước SaaS</h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Định giá & hạn mức tài nguyên Tenant</p>
+              </div>
+              <a routerLink="/plans" class="min-h-11 inline-flex items-center text-xs font-semibold text-indigo-700 dark:text-indigo-300 hover:underline">
+                Cấu hình <i class="pi pi-arrow-right ml-1 text-xs" aria-hidden="true"></i>
+              </a>
+            </div>
+
+            <div class="space-y-3">
+              @for (plan of platformPlans(); track plan.id) {
+                <div class="p-3.5 rounded-xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/60 hover:border-indigo-300 transition-colors space-y-2">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-indigo-100 dark:bg-indigo-950 text-indigo-800 dark:text-indigo-300">
+                        {{ plan.code }}
+                      </span>
+                      <span class="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">{{ plan.name }}</span>
+                    </div>
+                    @if (plan.isPopular) {
+                      <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 shrink-0">
+                        Phổ biến
+                      </span>
+                    }
+                  </div>
+                  <div class="flex items-baseline justify-between text-xs tabular-nums">
+                    <span class="text-slate-500 dark:text-slate-400">Đơn giá tháng:</span>
+                    <span class="font-mono font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">{{ plan.monthlyPrice | vndCurrency:'/tháng' }}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700 tabular-nums">
+                    <span>Tối đa {{ plan.maxProperties >= 999 ? 'Không giới hạn' : plan.maxProperties + ' cơ sở' }}</span>
+                    <span aria-hidden="true">&bull;</span>
+                    <span>{{ plan.maxRooms >= 999 ? 'Không giới hạn' : plan.maxRooms + ' phòng' }}</span>
+                    <span aria-hidden="true">&bull;</span>
+                    <span>{{ plan.maxStaff >= 999 ? '∞ NV' : plan.maxStaff + ' NV' }}</span>
+                  </div>
+                </div>
+              }
+            </div>
+          </div>
+        </div>
+
+      } @else {
+        @let hq = viewMode() === 'HQ';
+        @let summary = propertySummary();
+        @let amounts = paymentSummary();
+        @let reservations = authService.hasPermission('RESERVATIONS', 1);
+        @let payments = authService.hasPermission('PAYMENTS', 1);
+        @let reports = authService.hasPermission('REPORTS', 1);
+        @let canList = authService.hasPermission('PROPERTIES', 1);
+        <div class="desk">
+          <app-page-header
+            [title]="hq ? ('dashboard.desk.chain' | t) : ('dashboard.desk.today' | t)"
+            [subtitle]="(hq ? tenantBrandName() : (authService.activePropertyName() || '')) + ' · ' + todayDateString()">
+            @if (canViewChainHq()) {
+              @if (!hq) {
+                <button class="action" (click)="viewMode.set('HQ')">
+                  <i class="pi pi-sitemap" aria-hidden="true"></i>{{ 'dashboard.desk.group' | t }}
+                </button>
+              } @else if (authService.activePropertyId()) {
+                <button class="action" (click)="viewMode.set('PROPERTY')">
+                  <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ authService.activePropertyName() }}
+                </button>
+              }
+            }
+            @if (branchMemberships().length > 1) {
+              <select #branches class="action switch" [attr.aria-label]="'dashboard.desk.switch' | t" [disabled]="!!switchingBranchId()"
+                (change)="quickSwitchBranch(branches.value); branches.value = ''">
+                <option value="">{{ 'dashboard.desk.switch' | t }}</option>
+                @for (m of branchMemberships(); track m.propertyId) {
+                  <option [value]="m.propertyId">{{ m.propertyName }}</option>
+                }
+              </select>
+            }
+            <button class="action refresh" [attr.aria-label]="'common.refresh' | t" [title]="'common.refresh' | t"
+              (click)="hq ? loadChainHqData() : loadDashboardData()"
+              [disabled]="hq ? loadingHq() : (loading() || loadingPayments() || loadingReservations())">
+              <i class="pi pi-refresh" aria-hidden="true"></i>
+            </button>
+            @if (hq && canList) {
+              <a class="action primary" routerLink="/properties">{{ 'dashboard.hq.manageBranches' | t }}</a>
+            } @else if (!hq && canManageRooms()) {
+              <a class="action primary" routerLink="/rooms">
+                <i class="pi pi-th-large" aria-hidden="true"></i>{{ 'dashboard.property.roomMap' | t }}
+              </a>
+            }
+          </app-page-header>
+
+          @if (hq) {
+            @if (loadingHq()) {
+              <p class="panel loading-chain" role="status">{{ 'common.loading' | t }}</p>
+            } @else if (hqError()) {
+              <div class="panel line" role="alert">{{ 'dashboard.desk.chainError' | t }}
+                <button class="link" (click)="loadChainHqData()">{{ 'common.retry' | t }}</button>
+              </div>
+            } @else if (canList && chainProperties().length) {
+              @let chain = chainMetrics();
+              <dl class="totals">
+                <div><dt>{{ 'dashboard.desk.properties' | t }}</dt><dd>{{ chain.totalProperties }}</dd>
+                  <span class="hint">{{ chain.activeProperties }} {{ 'dashboard.desk.open' | t }}</span></div>
+                <div><dt>{{ 'dashboard.desk.rooms' | t }}</dt><dd>{{ chain.totalRooms }}</dd>
+                  <span class="hint">{{ chain.occupiedRooms }} {{ 'dashboard.desk.occupied' | t }}</span></div>
+                <div><dt>{{ 'dashboard.desk.occupancy' | t }}</dt><dd>{{ chain.occupancyRate }}%</dd>
+                  <span class="hint">{{ chain.availableRooms }} {{ 'dashboard.desk.vacant' | t }}</span></div>
+                <div><dt>{{ 'dashboard.desk.collected' | t }}</dt><dd class="amount">{{ chain.todayChainRevenue | vndCurrency }}</dd>
+                  <span class="hint">{{ 'dashboard.desk.group' | t }}</span></div>
+              </dl>
+              <section class="panel">
+                <div class="bar">
+                  <h2>{{ 'dashboard.desk.byBranch' | t }}</h2>
+                  @if (reports) { <a class="link" routerLink="/reports" [queryParams]="{ scope: 'group' }">{{ 'dashboard.desk.report' | t }} ↗</a> }
+                </div>
+                @for (p of chainProperties(); track p.id; let i = $index) {
+                  <div class="branch line">
+                    <div><strong>{{ p.name }}</strong> · {{ p.code }}
+                      <p class="hint">{{ p.address }} · {{ p.city }}</p>
+                      <details>
+                        <summary class="hint">{{ p.propertyTypeName }} · {{ (p.isActive === false ? 'dashboard.desk.paused' : 'dashboard.desk.open') | t }}</summary>
+                        @if (p.allowDailyBooking) { {{ 'dashboard.desk.daily' | t }} }
+                        @if (p.allowOvernightBooking) { {{ 'dashboard.desk.night' | t }} }
+                        @if (p.allowHourlyBooking) { {{ 'dashboard.desk.hour' | t }} }
+                      </details>
+                    </div>
+                    <div>{{ p.occupiedRooms }}/{{ p.totalRooms }} {{ 'dashboard.desk.occupied' | t }}
+                      <div class="meter"><span [style.width.%]="hqBranchOccupancyValues()[i]"></span></div>
+                    </div>
+                    <strong class="text-right">{{ p.todayRevenue | vndCurrency }}</strong>
+                    <button class="action" [disabled]="!!switchingBranchId()" (click)="quickSwitchBranch(p.id)"
+                      [attr.aria-label]="('dashboard.desk.openBranch' | t) + ' ' + p.name">
+                      {{ 'dashboard.desk.openBranch' | t }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                }
+              </section>
+              @defer (on viewport) {
+                <app-revenue-charts [performanceLabels]="hqBranchChartLabels()"
+                  [performanceRevenue]="hqBranchRevenueValues()" [performanceOccupancy]="hqBranchOccupancyValues()"
+                  [performanceDescription]="'dashboard.desk.byBranch' | t" [collections]="true" />
+              } @placeholder { <div class="min-h-64"></div> }
+            } @else {
+              <app-empty-state [title]="'dashboard.desk.noBranch' | t" [description]="'dashboard.desk.choose' | t" />
+            }
+            @if (authService.hasPermission('SUBSCRIPTIONS', 1)) {
+              <section class="panel">
+                <div class="bar"><h2>{{ 'dashboard.desk.plan' | t }}</h2>
+                  <a class="link" routerLink="/subscriptions">{{ 'dashboard.desk.details' | t }} ↗</a>
+                </div>
+                @if (subscription(); as sub) {
+                  <div class="line">
+                    <strong>{{ sub.tierName }} · {{ sub.status }}</strong>
+                    <span>{{ sub.pricePerCycle | vndCurrency }} {{ 'dashboard.desk.perCycle' | t }}</span>
+                    <span>{{ sub.currentPropertyCount }} / {{ sub.maxPropertiesAllowed >= 999 ? '∞' : sub.maxPropertiesAllowed }} {{ 'dashboard.desk.properties' | t }}</span>
+                    <span>{{ sub.currentRoomCount }} / {{ sub.maxRoomsAllowed >= 999 ? '∞' : sub.maxRoomsAllowed }} {{ 'dashboard.desk.rooms' | t }}</span>
+                  </div>
+                } @else { <p class="hint">{{ 'common.noData' | t }}</p> }
+              </section>
+            }
+            @if (authService.activePropertyId() && authService.hasPermission('AUDIT_LOGS', 1)) {
+              <section class="panel">
+                <div class="bar"><h2>{{ 'dashboard.hq.auditLogsTitle' | t }}</h2>
+                  <a class="link" routerLink="/audit-logs">{{ 'common.all' | t }} ↗</a>
+                </div>
+                @for (log of chainAuditLogs().slice(0,4); track log.id) {
+                  <div class="line"><strong>{{ getAuditEntityLabel(log.entityName) }} · {{ getAuditActionLabel(log.action) }}</strong>
+                    <span>{{ getAuditSummary(log) }}</span>
+                    <span class="hint">{{ log.propertyName }} · {{ log.userFullName || log.userEmail }}</span></div>
+                } @empty { <p class="hint">{{ 'common.noData' | t }}</p> }
+              </section>
+            }
+          } @else if (!authService.activePropertyId()) {
+            <app-empty-state [title]="'dashboard.desk.noBranch' | t" [description]="'dashboard.desk.choose' | t" />
+          } @else {
+            @if (error(); as message) {
+              <div class="line panel" role="alert">{{ message }}
+                <button class="link" (click)="loadDashboardData()">{{ 'common.retry' | t }}</button>
+              </div>
+            }
+            <dl class="totals" [attr.aria-busy]="loading() || loadingPayments()">
+              <div>
+                <dt>{{ 'dashboard.desk.ready' | t }}</dt>
+                <dd class="amount">{{ loading() || error() ? '—' : cleanRooms() }} <small>/ {{ loading() || error() ? '—' : totalRooms() }}</small></dd>
+                <span class="hint">{{ loading() || error() ? '—' : readyRate() + '%' }} {{ 'dashboard.desk.ofRooms' | t }}</span>
+              </div>
+              @if (reservations) {
+                <div>
+                  <dt>{{ 'dashboard.desk.arrivals' | t }}</dt>
+                  <dd>{{ summary?.todayCheckInsCount ?? '—' }}</dd>
+                  <span class="hint">{{ summary?.pendingDepositsCount ?? '—' }} {{ 'dashboard.desk.pending' | t }}</span>
+                </div>
+                <div>
+                  <dt>{{ 'dashboard.desk.departures' | t }}</dt>
+                  <dd>{{ summary?.todayCheckOutsCount ?? '—' }}</dd>
+                  <span class="hint">{{ summary?.inHouseGuestsCount ?? '—' }} {{ 'dashboard.desk.guests' | t }}</span>
+                </div>
+              }
+              @if (payments) {
+                <div>
+                  <dt>{{ 'dashboard.desk.collected' | t }}</dt>
+                  <dd class="amount">{{ amounts ? (amounts.totalCollected | vndCurrency) : '—' }}</dd>
+                  <span class="hint">{{ amounts?.completedCount ?? '—' }} {{ 'dashboard.desk.receipts' | t }}</span>
+                </div>
+              }
+            </dl>
+            <div class="operations" [class.split]="payments">
+              <section class="panel">
+                <div class="bar">
+                  <h2>{{ 'dashboard.desk.roomStatus' | t }}</h2>
+                  @if (authService.hasPermission('HOUSEKEEPING', 1)) {
+                    <a class="link" routerLink="/housekeeping">{{ 'nav.housekeeping' | t }} ↗</a>
+                  }
+                </div>
+                @if (loading()) { <p role="status">{{ 'common.loading' | t }}</p> }
+                @else if (error()) { <p class="hint">{{ 'common.noData' | t }}</p> }
+                @else if (totalRooms()) {
+                  <div class="occupancy">
+                    <strong>{{ (occupiedRooms() / totalRooms() * 100) | number:'1.0-1' }}%</strong>
+                    <span class="hint">{{ 'dashboard.desk.occupancy' | t }}</span>
+                  </div>
+                  <div class="strip" aria-hidden="true">
+                    @for (s of roomSegments(); track s.key) {
+                      @if (s.count) { <span [style.flex]="s.count" [style.background]="s.color"></span> }
+                    }
+                  </div>
+                  <dl class="legend">
+                    @for (s of roomSegments(); track s.key) {
+                      <div class="line">
+                        <dt><i class="dot" [style.background]="s.color"></i>{{ ('status.room.' + s.key) | t }}</dt>
+                        <dd>{{ s.count }}</dd>
+                      </div>
+                    }
+                  </dl>
+                } @else { <p class="hint">{{ 'dashboard.desk.noRooms' | t }}</p> }
+              </section>
+              @if (payments) {
+                <section class="panel">
+                  <div class="bar"><h2>{{ 'dashboard.desk.cashier' | t }}</h2>
+                    <a class="link" routerLink="/payments">{{ 'dashboard.desk.book' | t }} ↗</a>
+                  </div>
+                  @if (amounts) {
+                    <dl>
+                      <div class="line"><dt>{{ 'dashboard.desk.transfer' | t }}</dt><dd>{{ amounts.bankTransferCollected | vndCurrency }}</dd></div>
+                      <div class="line"><dt>{{ 'dashboard.desk.cash' | t }}</dt><dd>{{ amounts.cashCollected | vndCurrency }}</dd></div>
+                      <div class="line"><dt>{{ 'dashboard.desk.card' | t }}</dt><dd>{{ amounts.creditCardCollected | vndCurrency }}</dd></div>
+                      @if (otherCollections() > 0) {
+                        <div class="line"><dt>{{ 'dashboard.desk.other' | t }}</dt><dd>{{ otherCollections() | vndCurrency }}</dd></div>
+                      }
+                    </dl>
+                  } @else if (paymentError()) {
+                    <p role="alert">{{ 'dashboard.desk.paymentError' | t }}
+                      <button class="link" (click)="loadOperationalMetrics()">{{ 'common.retry' | t }}</button>
+                    </p>
+                  } @else { <p role="status">{{ 'common.loading' | t }}</p> }
+                  @if (reports) { <a class="link" routerLink="/reports">{{ 'dashboard.desk.report' | t }} ↗</a> }
+                </section>
+              }
+            </div>
+
+            @if (reservations) {
+              <section class="panel bookings">
+                <div class="bar">
+                  <h2>{{ 'dashboard.desk.recent' | t }}</h2>
+                  <a class="link" routerLink="/reservations">{{ 'nav.reservations' | t }} ↗</a>
+                </div>
+                @if (loadingReservations()) { <p role="status">{{ 'common.loading' | t }}</p> }
+                @else if (reservationError()) { <p role="alert">{{ 'dashboard.desk.reservationError' | t }}
+                  <button class="link" (click)="loadOperationalMetrics()">{{ 'common.retry' | t }}</button></p> }
+                @else {
+                  @for (r of recentReservations(); track r.id) {
+                    <div class="line reservation">
+                      <a routerLink="/reservations" [queryParams]="{ reservationId: r.id, code: r.confirmationCode }" class="guest">
+                        <strong>{{ r.guestName }}</strong><p class="hint">{{ r.confirmationCode }}</p>
+                      </a>
+                      <span>{{ r.roomNumber ? ('dashboard.desk.room' | t) + ' ' + r.roomNumber : '—' }}</span>
+                      <span class="hint">{{ r.checkInDate | businessDate }}</span>
+                      <app-status-badge type="reservation" [status]="r.status" />
+                      <strong class="text-right">{{ r.totalAmount | vndCurrency }}</strong>
+                    </div>
+                  } @empty { <p class="hint">{{ 'common.noData' | t }}</p> }
+                }
+                @if (summary) {
+                  <div class="line hint">
+                    <span>{{ summary.totalActiveReservations }} {{ 'dashboard.desk.bookings' | t }} ·
+                      {{ summary.checkedInCount }} {{ 'dashboard.desk.inHouse' | t }} ·
+                      {{ summary.upcomingConfirmedCount }} {{ 'dashboard.desk.upcoming' | t }}</span>
+                    @if (payments) { <span>{{ 'dashboard.desk.stayValue' | t }} {{ summary.totalBookingRevenue | vndCurrency }}</span> }
+                  </div>
+                }
+              </section>
+            }
+            @if (canManageRooms()) {
+              <section class="panel">
+                <div class="bar"><h2>{{ 'dashboard.desk.roomPreview' | t }}</h2>
+                  <div class="actions">
+                    @if (canManageRoomTypes()) { <a class="link" routerLink="/room-types">{{ 'nav.roomTypes' | t }} ↗</a> }
+                    <a class="link" routerLink="/rooms">{{ 'nav.rooms' | t }} ↗</a>
+                  </div>
+                </div>
+                @if (loadingRoomList()) { <p role="status">{{ 'common.loading' | t }}</p> }
+                @else if (roomListError()) { <p role="alert">{{ 'dashboard.desk.roomsError' | t }}
+                  <button class="link" (click)="loadDashboardData()">{{ 'common.retry' | t }}</button></p> }
+                @else {
+                  <div class="rooms">
+                    @for (r of rooms(); track r.id) {
+                      <div class="line">
+                        <strong>{{ r.roomNumber }}</strong>
+                        <app-status-badge type="room" [status]="r.status" />
+                        <p class="hint w-full">{{ 'dashboard.desk.floor' | t }} {{ r.floor }} · {{ r.roomTypeName }} · <span class="whitespace-nowrap">{{ r.basePrice | vndCurrency }}</span></p>
+                      </div>
+                    } @empty { <p class="hint">{{ 'dashboard.desk.noRooms' | t }}</p> }
+                  </div>
+                }
+              </section>
+            }
+          }
+        </div>
+      }
+    </div>

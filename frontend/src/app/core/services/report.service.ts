@@ -11,8 +11,9 @@ export class ReportService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/reports`;
 
-  getRoomTypes(): Observable<Array<{ id: string; name: string }>> {
-    return this.http.get<Array<{ id: string; name: string }>>(`${this.apiUrl}/room-types`);
+  getRoomTypes(propertyId?: string): Observable<Array<{ id: string; name: string }>> {
+    const params = propertyId ? new HttpParams().set('propertyId', propertyId) : new HttpParams();
+    return this.http.get<Array<{ id: string; name: string }>>(`${this.apiUrl}/room-types`, { params });
   }
 
   /**

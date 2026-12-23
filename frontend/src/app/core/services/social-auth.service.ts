@@ -150,9 +150,14 @@ export class SocialAuthService {
 
     await this.loadGoogleScript();
 
-    return new Promise((resolve, reject) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    return new Promise<SocialAuthUser>((resolve, reject) => {
       try {
         let resolved = false;
+        timer = setTimeout(() => {
+          resolved = true;
+          reject(new Error('Đã hết thời gian chờ Google. Vui lòng thử lại hoặc dùng email hay số điện thoại.'));
+        }, 60000);
         const g = typeof window !== 'undefined' ? window.google : null;
         if (!g?.accounts?.id) {
           throw new Error('Google Identity Services SDK chưa sẵn sàng.');
@@ -192,6 +197,7 @@ export class SocialAuthService {
 
         // Kích hoạt One Tap / Native Account Chooser prompt
         g.accounts.id.prompt((notification: GooglePromptMomentNotification) => {
+          if (resolved) return;
           if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
             // Khi trình duyệt chặn One Tap (3rd-party cookie restriction), chỉ cho phép fallback mock token trong chế độ Dev
             if (!isDevMode()) {
@@ -212,7 +218,7 @@ export class SocialAuthService {
       } catch (err) {
         reject(err);
       }
-    });
+    }).finally(() => clearTimeout(timer));
   }
 
   /**
@@ -268,42 +274,44 @@ export class SocialAuthService {
     });
   }
 
+  private googleScript: Promise<void> | null = null;
+
   private loadGoogleScript(): Promise<void> {
     if (typeof window !== 'undefined' && window.google?.accounts?.id) {
       return Promise.resolve();
     }
-
-    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) {
-      return Promise.reject(new Error('Google Identity Services SDK không khả dụng trong môi trường kiểm thử JSDOM.'));
+    if (typeof document === 'undefined' || (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent))) {
+      return Promise.reject(new Error('Không thể kết nối với Google. Vui lòng thử lại sau.'));
     }
+    if (this.googleScript) return this.googleScript;
 
-    return new Promise((resolve, reject) => {
-      if (typeof document === 'undefined') {
-        resolve();
-        return;
-      }
-
-      const existing = document.getElementById('google-jssdk') as HTMLScriptElement | null;
-      if (existing) {
-        if (window.google?.accounts?.id) {
+    // Share one request across theme changes and resizes. Remove failed scripts so a retry starts a new request.
+    this.googleScript = new Promise<void>((resolve, reject) => {
+      const existing = document.querySelector<HTMLScriptElement>('script#google-jssdk');
+      const script = existing ?? document.createElement('script');
+      const finish = (loaded: boolean) => {
+        clearTimeout(timer);
+        script.removeEventListener('load', onLoad);
+        script.removeEventListener('error', onError);
+        if (loaded && window.google?.accounts?.id) {
           resolve();
-          return;
+        } else {
+          script.remove();
+          reject(new Error('Không thể kết nối với Google. Vui lòng thử lại hoặc dùng email hay số điện thoại.'));
         }
-        existing.addEventListener('load', () => resolve(), { once: true });
-        existing.addEventListener('error', () => {
-          reject(new Error('Không thể tải Google Identity Services SDK (có thể do tiện ích chặn quảng cáo).'));
-        }, { once: true });
-        return;
+      };
+      const onLoad = () => finish(true);
+      const onError = () => finish(false);
+      const timer = setTimeout(onError, 12000);
+      script.addEventListener('load', onLoad);
+      script.addEventListener('error', onError);
+      if (!existing) {
+        script.id = 'google-jssdk';
+        script.src = 'https://accounts.google.com/gsi/client';
+        script.async = true;
+        document.head.appendChild(script);
       }
-
-      const script = document.createElement('script');
-      script.id = 'google-jssdk';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject(new Error('Không thể tải Google Identity Services SDK (có thể do tiện ích chặn quảng cáo).'));
-      document.head.appendChild(script);
-    });
+    }).finally(() => { this.googleScript = null; });
+    return this.googleScript;
   }
 }

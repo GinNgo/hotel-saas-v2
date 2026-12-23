@@ -116,6 +116,8 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     const page = TestBed.runInInjectionContext(() => new DashboardPage());
     return {
       page,
+      propertyService,
+      subscriptionService,
       granted,
       activePropertyId,
       reservationService,
@@ -265,5 +267,28 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     expect(roomService.getRooms).not.toHaveBeenCalled();
     expect(reservationService.getReservations).not.toHaveBeenCalled();
     expect(paymentService.getPaymentSummary).not.toHaveBeenCalled();
+  });
+
+  it('defers chain queries until opening HQ, then cancels the previous context', () => {
+    const { page, propertyService, subscriptionService, platformGovernanceService } = createDashboard(
+      new Set(['DASHBOARD', 'ROOMS', 'PROPERTIES', 'SUBSCRIPTIONS'])
+    );
+    TestBed.tick();
+    expect(platformGovernanceService.getDashboardSummary).toHaveBeenCalledTimes(1);
+    expect(propertyService.getTenantProperties).not.toHaveBeenCalled();
+    expect(subscriptionService.getCurrentSubscription).not.toHaveBeenCalled();
+    page.viewMode.set('HQ');
+    TestBed.tick();
+    expect(propertyService.getTenantProperties).toHaveBeenCalledTimes(1);
+    expect(subscriptionService.getCurrentSubscription).toHaveBeenCalledTimes(1);
+    expect(page.propertySummary()).toBeNull();
+  });
+
+  it('does not replace whole-property totals with a partial room preview', () => {
+    const { page, roomService } = createDashboard(new Set(['ROOMS']));
+    roomService.getRooms.mockReturnValueOnce(of({ items: [], totalCount: 48 }));
+    page.loadDashboardData();
+    expect(page.error()).toBeTruthy();
+    expect(page.loading()).toBe(false);
   });
 });

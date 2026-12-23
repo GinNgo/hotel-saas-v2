@@ -257,7 +257,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
                 <div>
-                  <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Nhân sự RBAC</span>
+                  <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Tài khoản nhân sự</span>
                   <span class="text-xs text-slate-500 dark:text-slate-400">
                     @if (computeQuotaUtilizationPercent(sub.currentStaffCount ?? 0, sub.maxStaffAllowed); as pct) {
                       <span class="tabular-nums">Đã dùng {{ pct }}%</span>

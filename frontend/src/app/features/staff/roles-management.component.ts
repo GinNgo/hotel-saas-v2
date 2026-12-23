@@ -56,14 +56,14 @@ type RoleSortField = 'name' | 'staffCount';
           <div>
             <div class="flex items-center flex-wrap gap-2.5">
               <h1 class="text-xl sm:text-2xl font-bold text-slate-800 dark:text-slate-100 tracking-tight">
-                Quản lý Vai trò &amp; Phân quyền (Roles Management)
+                Quản lý vai trò
               </h1>
               <span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0 whitespace-nowrap">
-                Phân quyền RBAC
+                Phân quyền theo vai trò
               </span>
             </div>
             <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Danh sách các chức vụ trong hệ thống, mô tả phạm vi trách nhiệm và cấu hình ma trận quyền Xem, Thêm, Sửa, Xóa (CRUD).
+              Xem trách nhiệm của từng chức vụ và cấp quyền xem, thêm, sửa, xóa.
             </p>
           </div>
 
@@ -94,7 +94,7 @@ type RoleSortField = 'name' | 'staffCount';
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tổng số vai trò</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Tổng số vai trò</div>
             <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-0.5 tabular-nums">{{ roles().length }}</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Đang áp dụng trên hệ thống</div>
           </div>
@@ -105,9 +105,9 @@ type RoleSortField = 'name' | 'staffCount';
 
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vai trò mặc định</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Vai trò mặc định</div>
             <div class="text-2xl font-extrabold text-emerald-800 dark:text-emerald-400 mt-0.5 tabular-nums">{{ systemRolesCount() }}</div>
-            <div class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-0.5">Chuẩn hóa vận hành khách sạn</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5">Chuẩn hóa vận hành khách sạn</div>
           </div>
           <div class="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
             <i class="pi pi-verified text-base" aria-hidden="true"></i>
@@ -116,9 +116,9 @@ type RoleSortField = 'name' | 'staffCount';
 
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex items-center justify-between">
           <div>
-            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Vai trò tùy biến (Tenant)</div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-slate-600">Vai trò tùy biến (Tenant)</div>
             <div class="text-2xl font-extrabold text-indigo-800 dark:text-indigo-400 mt-0.5 tabular-nums">{{ customRolesCount() }}</div>
-            <div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">Cho phép tùy chỉnh ma trận CRUD</div>
+            <div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5">Có thể thay đổi các quyền</div>
           </div>
           <div class="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-400 flex items-center justify-center">
             <i class="pi pi-sliders-h text-base" aria-hidden="true"></i>
@@ -132,7 +132,7 @@ type RoleSortField = 'name' | 'staffCount';
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center">
           <!-- 1. Search Bar by Name, Code, or Description -->
           <div class="relative sm:col-span-2 lg:col-span-4">
-            <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none" aria-hidden="true"></i>
+            <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-600 text-xs pointer-events-none" aria-hidden="true"></i>
             <input
               type="text"
               data-testid="roles-search-input"
@@ -146,7 +146,7 @@ type RoleSortField = 'name' | 'staffCount';
               <button
                 type="button"
                 (click)="searchQuery.set('')"
-                class="min-w-11 min-h-11 inline-flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                class="min-w-11 min-h-11 inline-flex items-center justify-center absolute right-0 top-1/2 -translate-y-1/2 text-slate-600 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
                 aria-label="Xóa từ khóa tìm kiếm"
               >
                 <i class="pi pi-times text-xs" aria-hidden="true"></i>
@@ -156,7 +156,7 @@ type RoleSortField = 'name' | 'staffCount';
 
           <!-- 2. Status Filter Dropdown (Trạng thái vai trò) -->
           <div class="relative lg:col-span-3">
-            <i class="pi pi-check-circle absolute left-3 top-1/2 -translate-y-1/2 text-emerald-600 text-xs pointer-events-none" aria-hidden="true"></i>
+            <i class="pi pi-check-circle absolute left-3 top-1/2 -translate-y-1/2 text-emerald-700 text-xs pointer-events-none" aria-hidden="true"></i>
             <select
               data-testid="roles-status-filter"
               [ngModel]="statusFilter()"
@@ -190,7 +190,7 @@ type RoleSortField = 'name' | 'staffCount';
 
           <!-- 4. Permission Coverage Level Filter Dropdown (Mức độ phân quyền) -->
           <div class="relative sm:col-span-2 lg:col-span-2">
-            <i class="pi pi-shield absolute left-3 top-1/2 -translate-y-1/2 text-amber-600 text-xs pointer-events-none" aria-hidden="true"></i>
+            <i class="pi pi-shield absolute left-3 top-1/2 -translate-y-1/2 text-amber-700 text-xs pointer-events-none" aria-hidden="true"></i>
             <select
               data-testid="roles-permission-filter"
               [ngModel]="permissionLevelFilter()"
@@ -278,10 +278,10 @@ type RoleSortField = 'name' | 'staffCount';
                 (click)="switchToInlineMatrixView()"
                 class="min-h-11 inline-flex items-center gap-1.5 px-3 py-2 rounded-md text-xs font-semibold transition-colors cursor-pointer"
                 [ngClass]="viewMode() === 'matrix' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-2xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
-                aria-label="Chế độ ma trận phân quyền CRUD"
+                aria-label="Xem bảng phân quyền"
               >
                 <i class="pi pi-sliders-h text-xs" aria-hidden="true"></i>
-                <span>Ma trận quyền CRUD</span>
+                <span>Bảng phân quyền</span>
               </button>
               <button
                 type="button"
@@ -311,7 +311,7 @@ type RoleSortField = 'name' | 'staffCount';
 
       <!-- Loading / Empty / Data Views -->
       @if (loading()) {
-        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 p-10 text-center text-slate-400 space-y-2 shadow-2xs">
+        <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 p-10 text-center text-slate-600 space-y-2 shadow-2xs">
           <i class="pi pi-spin pi-spinner text-2xl text-indigo-600" aria-hidden="true"></i>
           <div class="text-xs font-medium">Đang tải danh sách vai trò và ma trận phân quyền...</div>
         </div>
@@ -359,7 +359,7 @@ type RoleSortField = 'name' | 'staffCount';
                         </span>
                       }
                     </div>
-                    <div class="text-[11px] font-mono text-slate-400 mt-0.5">Mã: {{ role.code }}</div>
+                    <div class="text-[11px] font-mono text-slate-600 mt-0.5">Mã: {{ role.code }}</div>
                   </div>
                   <span class="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 tabular-nums shrink-0">
                     <i class="pi pi-users text-[10px]" aria-hidden="true"></i>
@@ -429,7 +429,7 @@ type RoleSortField = 'name' | 'staffCount';
                   </th>
                   <th scope="col" class="px-4 py-3.5 min-w-[210px]">Description (Mô tả nhiệm vụ)</th>
                   <th scope="col" class="px-4 py-3.5 whitespace-nowrap">Status (Trạng thái)</th>
-                  <th scope="col" class="px-4 py-3.5 min-w-[230px]">Phân quyền tính năng (CRUD)</th>
+                  <th scope="col" class="px-4 py-3.5 min-w-[230px]">Phân quyền theo tính năng</th>
                   <th scope="col" class="px-3 py-3.5 text-center whitespace-nowrap" [attr.aria-sort]="getAriaSort('staffCount')">
                     <button
                       type="button"
@@ -470,7 +470,7 @@ type RoleSortField = 'name' | 'staffCount';
                               </span>
                             }
                           </div>
-                          <div class="text-[11px] font-mono text-slate-400">
+                          <div class="text-[11px] font-mono text-slate-600">
                             Mã: <span class="text-slate-600 dark:text-slate-300 font-semibold">{{ role.code }}</span>
                           </div>
                         </div>
@@ -488,7 +488,7 @@ type RoleSortField = 'name' | 'staffCount';
                         </span>
                         <span>&bull;</span>
                         <span>
-                          <strong class="text-emerald-700 dark:text-emerald-400">{{ getRoleStats(role).totalCrudGrants }}</strong> quyền CRUD
+                          <strong class="text-emerald-700 dark:text-emerald-400">{{ getRoleStats(role).totalCrudGrants }}</strong> quyền
                         </span>
                       </div>
                     </td>
@@ -523,7 +523,7 @@ type RoleSortField = 'name' | 'staffCount';
                             <span>{{ isActiveRole(role) ? 'Đang hoạt động' : 'Tạm ngưng' }}</span>
                           </button>
                         }
-                        <span class="text-[10px] text-slate-400 tabular-nums">
+                        <span class="text-[10px] text-slate-600 tabular-nums">
                           {{ (role.staffCount || 0) > 0 ? 'Đang áp dụng (' + role.staffCount + ' NS)' : 'Chưa gán nhân sự' }}
                         </span>
                       </div>
@@ -550,7 +550,7 @@ type RoleSortField = 'name' | 'staffCount';
                           </button>
                         }
                         @if (getActivePermissions(role.permissions).length === 0) {
-                          <span class="text-[11px] text-slate-400 italic">Chưa cấp quyền cụ thể</span>
+                          <span class="text-[11px] text-slate-600 italic">Chưa cấp quyền cụ thể</span>
                         }
                       </div>
                     </td>
@@ -599,7 +599,7 @@ type RoleSortField = 'name' | 'staffCount';
                           <button
                             type="button"
                             (click)="confirmDeleteRole(role)"
-                            class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer border border-transparent hover:border-rose-200"
+                            class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-lg text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer border border-transparent hover:border-rose-200"
                             [attr.aria-label]="'Xóa chức vụ ' + role.name"
                             title="Xóa chức vụ"
                           >
@@ -724,7 +724,7 @@ type RoleSortField = 'name' | 'staffCount';
                         </span>
                       }
                     </div>
-                    <div class="text-[11px] font-mono text-slate-400 mt-0.5">
+                    <div class="text-[11px] font-mono text-slate-600 mt-0.5">
                       Mã: {{ role.code }}
                     </div>
                   </div>
@@ -742,7 +742,7 @@ type RoleSortField = 'name' | 'staffCount';
                 </p>
 
                 <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Quyền tính năng (CRUD):</div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-600">Quyền theo tính năng:</div>
                   <div class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
                     @for (p of getActivePermissions(role.permissions); track p.functionId) {
                       <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200/60 dark:border-slate-700 font-medium">
@@ -753,7 +753,7 @@ type RoleSortField = 'name' | 'staffCount';
                       </span>
                     }
                     @if (getActivePermissions(role.permissions).length === 0) {
-                      <span class="text-[11px] text-slate-400 italic">Chưa cấp quyền cụ thể</span>
+                      <span class="text-[11px] text-slate-600 italic">Chưa cấp quyền cụ thể</span>
                     }
                   </div>
                 </div>
@@ -824,9 +824,9 @@ type RoleSortField = 'name' | 'staffCount';
                   @if (isEditingSystemRole()) {
                     Chi tiết Quyền Vai trò Hệ thống (Chỉ đọc)
                   } @else if (isEditingRole()) {
-                    Chỉnh sửa Quyền Chức vụ &amp; Ma trận CRUD
+                    Chỉnh sửa quyền theo chức vụ
                   } @else {
-                    Tạo Chức vụ Mới &amp; Cấp quyền CRUD
+                    Tạo chức vụ và cấp quyền
                   }
                 </span>
               </h2>
@@ -861,7 +861,7 @@ type RoleSortField = 'name' | 'staffCount';
                     placeholder="VD: ACCOUNTANT, SALES, SECURITY"
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
                   />
-                  <p class="text-[10px] text-slate-400 mt-1">Chữ hoa, số và gạch dưới (không đổi sau khi tạo).</p>
+                  <p class="text-[10px] text-slate-600 mt-1">Chữ hoa, số và gạch dưới (không đổi sau khi tạo).</p>
                 </div>
 
                 <div>
@@ -1067,7 +1067,7 @@ export class RolesManagementComponent implements OnInit {
   }
 
   getSortIcon(field: RoleSortField): string {
-    if (this.sortField() !== field) return 'pi-sort-alt text-slate-400';
+    if (this.sortField() !== field) return 'pi-sort-alt text-slate-600';
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-indigo-600' : 'pi-sort-amount-down text-indigo-600';
   }
 
@@ -1351,7 +1351,7 @@ export class RolesManagementComponent implements OnInit {
           this.loadingOverlay.end(overlayTaskId);
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền CRUD thành công.');
+          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền thành công.');
           this.loadRolesAndFunctions();
           this.rolesChanged.emit();
         },
@@ -1375,7 +1375,7 @@ export class RolesManagementComponent implements OnInit {
           this.loadingOverlay.end(overlayTaskId);
           this.submittingRole.set(false);
           this.closeRoleModal();
-          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền CRUD thành công.');
+          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền thành công.');
           this.loadRolesAndFunctions();
           this.rolesChanged.emit();
         },

@@ -8,6 +8,7 @@ import {
   RentalType,
   SuggestedFilterChipDto,
 } from '../../../core/models/public-booking.model';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { AiService } from '../../../core/services/ai.service';
 import { VndCurrencyPipe } from '../../pipes/vnd-currency.pipe';
 
@@ -69,17 +70,17 @@ export type AiSmartSearchFilterSelection = Partial<Pick<PublicBookingSearchFilte
   `],
   template: `
     <div class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] p-4 text-[var(--text-primary)]">
-      <form (submit)="search($event)" [attr.aria-busy]="loading()" aria-label="Tìm kiếm bằng AI">
+      <form (submit)="search($event)" [attr.aria-busy]="loading()" [attr.aria-label]="i18n.pick('Tìm kiếm bằng AI', 'AI search')">
         <label for="ai-smart-search-query" class="mb-2 inline-flex items-center gap-2 text-sm font-semibold">
           <i class="pi pi-sparkles text-[var(--brand-primary)]" aria-hidden="true"></i>
-          Tìm kiếm bằng AI
+          {{ i18n.pick('Tìm kiếm bằng AI', 'AI search') }}
         </label>
         <div class="flex flex-col gap-2 sm:flex-row">
           <input
             id="ai-smart-search-query"
             type="search"
             maxlength="500"
-            placeholder="Phòng cho 2 khách dưới 1 triệu ở Đà Lạt"
+            [placeholder]="i18n.pick('Phòng cho 2 khách dưới 1 triệu ở Đà Lạt', 'Room for 2 in Da Lat under VND 1 million')"
             [value]="query()"
             [readOnly]="loading()"
             (input)="updateQuery($event)"
@@ -87,25 +88,25 @@ export type AiSmartSearchFilterSelection = Partial<Pick<PublicBookingSearchFilte
           />
           <button type="submit" [disabled]="loading() || !query().trim()"
             class="min-h-11 rounded-xl bg-[var(--brand-primary)] px-4 text-sm font-semibold text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] disabled:opacity-60">
-            Tìm bằng AI
+            {{ i18n.pick('Tìm bằng AI', 'Search with AI') }}
           </button>
         </div>
       </form>
 
       <div class="text-sm text-[var(--text-secondary)]" role="status">
         @if (loading()) {
-          <p class="mt-3">Đang phân tích yêu cầu…</p>
+          <p class="mt-3">{{ i18n.pick('Đang phân tích yêu cầu…', 'Analyzing your request…') }}</p>
         } @else if (result(); as searchResult) {
           <p class="mt-3">{{ searchResult.summaryMessage }}</p>
         }
       </div>
-      @if (error(); as message) {
-        <p role="alert" class="mt-3 text-sm text-[var(--status-danger-fg)]">{{ message }}</p>
+      @if (searchFailed()) {
+        <p role="alert" class="mt-3 text-sm text-[var(--status-danger-fg)]">{{ i18n.pick('Không thể tìm kiếm bằng AI. Vui lòng thử lại.', 'AI search failed. Please try again.') }}</p>
       }
       @if (result(); as searchResult) {
         @let criteria = searchResult.extractedFilters;
         @let selected = filters();
-        <ul aria-label="Tiêu chí tìm kiếm đã nhận diện" class="mt-3 flex list-none flex-wrap gap-2 text-xs">
+        <ul [attr.aria-label]="i18n.pick('Tiêu chí tìm kiếm đã nhận diện', 'Detected search criteria')" class="mt-3 flex list-none flex-wrap gap-2 text-xs">
           @if (criteria.destinationName || criteria.destinationKeyword || criteria.landmarkName) {
             <li class="pill">{{ criteria.destinationName || criteria.landmarkName || criteria.destinationKeyword }}</li>
           }
@@ -113,28 +114,28 @@ export type AiSmartSearchFilterSelection = Partial<Pick<PublicBookingSearchFilte
             <li class="pill">{{ criteria.district }}</li>
           }
           @if (selected.rentalType; as mode) {
-            <li class="pill">{{ rentalLabels[mode] }}</li>
+            <li class="pill">{{ i18n.pick(rentalLabels[mode], rentalLabelsEn[mode]) }}</li>
           }
           @if (selected.guests; as guests) {
-            <li class="pill">{{ guests }} khách</li>
+            <li class="pill">{{ guests }} {{ i18n.pick('khách', guests === 1 ? 'guest' : 'guests') }}</li>
           }
           @if (selected.checkInDate; as date) {
-            <li class="pill">Nhận phòng {{ date }}</li>
+            <li class="pill">{{ i18n.pick('Nhận phòng', 'Check-in') }} {{ date }}</li>
           }
           @if (selected.checkOutDate; as date) {
-            <li class="pill">Trả phòng {{ date }}</li>
+            <li class="pill">{{ i18n.pick('Trả phòng', 'Check-out') }} {{ date }}</li>
           }
           @if (selected.minPrice != null) {
-            <li class="pill">Từ {{ selected.minPrice | vndCurrency }}</li>
+            <li class="pill">{{ i18n.pick('Từ', 'From') }} {{ selected.minPrice | vndCurrency }}</li>
           }
           @if (selected.maxPrice != null) {
-            <li class="pill">Tối đa {{ selected.maxPrice | vndCurrency }}</li>
+            <li class="pill">{{ i18n.pick('Tối đa', 'Up to') }} {{ selected.maxPrice | vndCurrency }}</li>
           }
           @if (selected.maxDistanceMeters != null) {
-            <li class="pill">Trong {{ selected.maxDistanceMeters / 1000 }} km</li>
+            <li class="pill">{{ i18n.pick('Trong', 'Within') }} {{ selected.maxDistanceMeters / 1000 }} km</li>
           }
           @for (type of selected.propertyTypes || []; track type) {
-            <li class="pill">{{ propertyLabels[type] }}</li>
+            <li class="pill">{{ i18n.pick(propertyLabels[type], type === 'BedAndBreakfast' ? 'Bed and breakfast' : type) }}</li>
           }
           @for (amenity of criteria.amenities || []; track $index) {
             <li class="pill">{{ amenity }}</li>
@@ -142,10 +143,10 @@ export type AiSmartSearchFilterSelection = Partial<Pick<PublicBookingSearchFilte
         </ul>
 
         @if (hasApplicableFilters() || searchResult.suggestedFilterChips.length) {
-          <div class="mt-3 flex flex-wrap gap-2" role="group" aria-label="Áp dụng tiêu chí và gợi ý bộ lọc">
+          <div class="mt-3 flex flex-wrap gap-2" role="group" [attr.aria-label]="i18n.pick('Áp dụng tiêu chí và gợi ý bộ lọc', 'Apply criteria and suggested filters')">
             @if (hasApplicableFilters()) {
               <button type="button" class="filter-action font-semibold" (click)="applyFilters()">
-                Áp dụng bộ lọc
+                {{ i18n.pick('Áp dụng bộ lọc', 'Apply filters') }}
               </button>
             }
             @for (chip of searchResult.suggestedFilterChips; track chip.id) {
@@ -165,6 +166,7 @@ export type AiSmartSearchFilterSelection = Partial<Pick<PublicBookingSearchFilte
   `,
 })
 export class AiSmartSearchBarComponent {
+  readonly i18n = inject(I18nService);
   private readonly ai = inject(AiService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -177,9 +179,12 @@ export class AiSmartSearchBarComponent {
 
   protected readonly query = signal('');
   protected readonly result = signal<AiSmartSearchResponseDto | null>(null);
-  protected readonly error = signal('');
+  protected readonly searchFailed = signal(false);
   protected readonly loading = signal(false);
   protected readonly rentalLabels = RENTAL_LABELS;
+  protected readonly rentalLabelsEn: Record<RentalType, string> = {
+    Hourly: 'Hourly', Overnight: 'Overnight', Daily: 'Daily',
+  };
   protected readonly propertyLabels = PROPERTY_LABELS;
 
   protected readonly filters = computed<AiSmartSearchFilterSelection>(() => {
@@ -217,7 +222,7 @@ export class AiSmartSearchBarComponent {
     if (!(event.target instanceof HTMLInputElement)) return;
     this.query.set(event.target.value);
     this.result.set(null);
-    this.error.set('');
+    this.searchFailed.set(false);
   }
 
   /** Requests grounded suggestions for the current query and optional GPS location. */
@@ -227,7 +232,7 @@ export class AiSmartSearchBarComponent {
     if (!query || this.loading()) return;
 
     this.result.set(null);
-    this.error.set('');
+    this.searchFailed.set(false);
     this.loading.set(true);
     const latitude = this.userLatitude();
     const longitude = this.userLongitude();
@@ -239,7 +244,7 @@ export class AiSmartSearchBarComponent {
       finalize(() => this.loading.set(false)),
     ).subscribe({
       next: result => this.result.set(result),
-      error: () => this.error.set('Không thể tìm kiếm bằng AI. Vui lòng thử lại.'),
+      error: () => this.searchFailed.set(true),
     });
   }
 

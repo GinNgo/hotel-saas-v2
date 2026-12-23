@@ -108,9 +108,9 @@ public sealed class ReportsController : ControllerBase
         }
     }
 
-    /// <summary>Prioritizes eligible actions for the same authorized scope as the revenue report.</summary>
+    /// <summary>Prioritizes eligible actions for report readers with AI feature access.</summary>
     [HttpPost("ai-summary/prioritize")]
-    [RequirePermission("REPORTS", 1)]
+    [RequirePermission("AI_FEATURES", PermissionAction.Read)]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("ai-chat")]
     [ProducesResponseType(typeof(AiRevenueSummaryDto), StatusCodes.Status200OK)]
     public async Task<IActionResult> PrioritizeRevenueActions(

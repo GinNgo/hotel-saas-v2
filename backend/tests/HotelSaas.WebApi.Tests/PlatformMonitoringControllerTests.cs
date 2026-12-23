@@ -34,6 +34,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using Serilog;
 using Serilog.Core;
 using Serilog.Events;
 using Xunit;
@@ -842,6 +843,94 @@ public sealed class PlatformMonitoringControllerTests
         // Verify Prometheus output remains valid
         var promText = SystemMetricsRegistry.ExportPrometheusText();
         Assert.Contains("hotelsaas_http_requests_total", promText);
+    }
+
+    [Theory]
+    [InlineData("23505", "UX_Room_PropertyId_RoomNumber", 409, "ERR_CONFLICT", 4)]
+    [InlineData("23P01", "EXCLUDE_RoomTypeRates_NoOverlap", 409, "ERR_RATE_OVERLAP", 4)]
+    [InlineData("23514", "private_check", 500, "ERR_SYSTEM", 4)]
+    [InlineData(null, null, 409, "ERR_CONFLICT", 3)]
+    public async Task HandledFailures_KeepDatabaseOriginSeparateFromBusinessConflict(
+        string? sqlState, string? constraint, int status, string errorCode, int expectedTier)
+    {
+        const string correlation = "req-test-classification";
+        const string detail = "private-row-value";
+        Exception failure = sqlState == null
+            ? new HotelSaas.Application.Common.Exceptions.ConflictException("Business conflict")
+            : new DbUpdateException("Write failed", new Npgsql.PostgresException(
+                detail, "ERROR", "ERROR", sqlState, constraintName: constraint));
+
+        var store = new PlatformTelemetryStore();
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<IPlatformTelemetryStore>(store);
+        builder.Services.AddScoped<ICurrentTenantService, StubTenantService>();
+        builder.Services.AddScoped<ICurrentPropertyService, StubPropertyService>();
+        builder.Services.AddScoped<ICurrentUserContext, CurrentUserContext>();
+        using var output = new StringWriter();
+        using var logger = new Serilog.LoggerConfiguration()
+            .Enrich.FromLogContext()
+            .WriteTo.Sink(new MonitoringLogSink(output))
+            .CreateLogger();
+        builder.Logging.ClearProviders().AddSerilog(logger);
+
+        await using var app = builder.Build();
+        app.UseMiddleware<CorrelationAndStructuredLogMiddleware>();
+        app.UseMiddleware<ExceptionHandlingMiddleware>();
+        app.Run(_ => Task.FromException(failure));
+        await app.StartAsync();
+        using var client = app.GetTestClient();
+        client.DefaultRequestHeaders.Add(CorrelationAndStructuredLogMiddleware.CorrelationIdHeaderName, correlation);
+        using var response = await client.GetAsync("/api/test/write");
+        Assert.Equal(status, (int)response.StatusCode);
+        var body = await response.Content.ReadAsStringAsync();
+        using var doc = JsonDocument.Parse(body);
+        Assert.Equal(errorCode, doc.RootElement.GetProperty("errorCode").GetString());
+        Assert.DoesNotContain(detail, body);
+        if (sqlState != null)
+        {
+            Assert.DoesNotContain(sqlState, body);
+            Assert.DoesNotContain(detail, output.ToString());
+            Assert.DoesNotContain(constraint!, output.ToString());
+        }
+
+        var evt = Assert.Single(store.GetRecentEvents(15, correlation));
+        Assert.Equal(expectedTier, evt.TierNumber);
+        Assert.Equal(status == 409 ? "Warning" : "Error", evt.Level);
+        Assert.Equal(errorCode, evt.ErrorCode);
+        Assert.DoesNotContain(detail, evt.Message);
+        if (sqlState != null) Assert.Contains(sqlState, evt.Message);
+
+        // Re-read the actual rendered Serilog line with an empty in-process buffer.
+        var payload = JsonSerializer.Serialize(new
+        {
+            status = "success",
+            data = new { resultType = "streams", result = new[] { new
+            {
+                stream = new { container = "hotelsaas-backend-api" },
+                values = new[] { new[] { (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() * 1_000_000L).ToString(), output.ToString() } }
+            } } }
+        });
+        var obs = CreateObservabilityService(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent(payload, Encoding.UTF8, "application/json")
+        });
+        var service = new PlatformMonitoringService(new MonitoringFakeDbContext(), obs,
+            new PlatformTelemetryStore(), builder.Configuration);
+        var trace = Assert.Single((await service.GetTracesAsync(correlation)).Traces);
+        Assert.Equal(expectedTier, trace.FailedTier);
+        Assert.Equal(errorCode, Assert.Single(trace.Tiers[expectedTier - 1].Events).ErrorCode);
+        if (sqlState is "23505" or "23P01")
+            Assert.Contains(sqlState, trace.VietnameseDiagnosis);
+    }
+
+    private sealed class MonitoringLogSink(TextWriter output) : ILogEventSink
+    {
+        public void Emit(LogEvent logEvent)
+        {
+            if (logEvent.Properties.ContainsKey("ErrorCode"))
+                new HotelSaas.WebApi.Logging.RenderedJsonFormatter().Format(logEvent, output);
+        }
     }
 
     [Fact]
