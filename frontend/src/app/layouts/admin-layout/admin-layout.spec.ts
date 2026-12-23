@@ -343,6 +343,17 @@ describe('Admin sidebar permission boundaries', () => {
     await expectRoute(fixture, '/support-grants');
   });
 
+  it('includes the visible 4-Tier badge in the platform monitoring accessible name (WCAG 2.5.3)', () => {
+    const fixture = renderMenu({ globalRole: 'SuperAdmin', tenantId: undefined }, []);
+    const layout: HTMLElement = fixture.nativeElement;
+    const link = layout.querySelector<HTMLAnchorElement>('[data-testid="sidebar-platform-monitoring-link"]');
+    if (!link) throw new Error('Missing platform monitoring link for SuperAdmin');
+
+    const visibleLabel = Array.from(link.querySelectorAll('span'), span => span.textContent.trim()).join(' ');
+    expect(visibleLabel).toContain('4-Tier');
+    expect(link.getAttribute('aria-label')).toContain(visibleLabel);
+  });
+
   /** @returns A promise verifying SuperAdmin audit and platform access stay independent of tenant bits. */
   it('preserves SuperAdmin governance routes and rejects tenant permissions', async () => {
     const fixture = renderMenu({
