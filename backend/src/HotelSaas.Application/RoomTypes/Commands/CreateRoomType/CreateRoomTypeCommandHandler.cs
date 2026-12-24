@@ -15,6 +15,7 @@ namespace HotelSaas.Application.RoomTypes.Commands.CreateRoomType;
 public sealed class CreateRoomTypeCommandHandler : IRequestHandler<CreateRoomTypeCommand, RoomTypeDto>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IReviewPhotoProcessor? _processor;
     private readonly ICurrentTenantService _tenantService;
     private readonly ICurrentPropertyService _propertyService;
     private readonly ICurrentUserContext _userContext;
@@ -28,13 +29,16 @@ public sealed class CreateRoomTypeCommandHandler : IRequestHandler<CreateRoomTyp
     /// <param name="propertyService">Current property service.</param>
     /// <param name="userContext">Current user context.</param>
     /// <param name="membershipLookupService">Membership lookup service.</param>
+    /// <param name="processor">Decoder for new gallery photos.</param>
     public CreateRoomTypeCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService tenantService,
         ICurrentPropertyService propertyService,
         ICurrentUserContext userContext,
-        IMembershipLookupService membershipLookupService)
+        IMembershipLookupService membershipLookupService,
+        IReviewPhotoProcessor? processor = null)
     {
+        _processor = processor;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
@@ -193,9 +197,10 @@ public sealed class CreateRoomTypeCommandHandler : IRequestHandler<CreateRoomTyp
             BasePrice = request.BasePrice,
             MaxOccupancy = request.MaxOccupancy,
             BedType = request.BedType?.Trim(),
-            SquareMeters = request.SquareMeters,
-            ImageUrl = request.ImageUrl?.Trim()
+            SquareMeters = request.SquareMeters
         };
+        await RoomTypeGallery.ApplyAsync(roomType, request.ImageUrl, request.Images, request.Uploads,
+            _processor, _context, cancellationToken);
 
         _context.RoomTypes.Add(roomType);
         await _context.SaveChangesAsync(cancellationToken);
@@ -212,6 +217,7 @@ public sealed class CreateRoomTypeCommandHandler : IRequestHandler<CreateRoomTyp
             roomType.SquareMeters,
             roomType.ImageUrl,
             RoomCount: 0,
-            roomType.CreatedAtUtc);
+            roomType.CreatedAtUtc,
+            RoomTypeGallery.Read(roomType.ImageUrl, roomType.AdditionalImageUrls));
     }
 }

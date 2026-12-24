@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
+import { hotelImageSrcset } from '../../../core/utils/hotel-image.util';
 
 export interface GalleryPhotoItem {
   readonly url: string;
@@ -78,11 +79,13 @@ export interface GalleryPhotoItem {
           <div class="absolute inset-0 flex items-center justify-center p-2 sm:p-4">
             <img
               *ngIf="currentPhoto() && !currentImageFailed(); else missingImage"
+              sizes="(min-width: 1072px) 990px, 100vw"
+              [attr.srcset]="hotelImageSrcset(currentPhoto()?.url)"
               [src]="currentPhoto()?.url"
               [alt]="currentPhoto()?.title || title"
               width="1200"
               height="800"
-              class="w-full h-full min-h-0 object-contain rounded-xl shadow-2xl transition-all duration-300 ease-out"
+              class="w-full h-full min-h-0 object-scale-down rounded-xl shadow-2xl"
               loading="eager"
               (error)="onImageError($event)"
             />
@@ -152,6 +155,7 @@ export interface GalleryPhotoItem {
   `]
 })
 export class PhotoGalleryModalComponent {
+  protected readonly hotelImageSrcset = hotelImageSrcset;
   @Input() isOpen = false;
   @Input() title = '';
   private readonly photoList = signal<GalleryPhotoItem[]>([]);

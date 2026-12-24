@@ -1,3 +1,4 @@
+using HotelSaas.Domain.Entities;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -86,7 +87,8 @@ public static class SeedCatalogImageBackfill
         ApplicationDbContext context,
         ICurrentTenantService? currentTenant = null,
         ICurrentPropertyService? currentProperty = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool includeDemoGalleries = false)
     {
         ArgumentNullException.ThrowIfNull(context);
 
@@ -203,6 +205,23 @@ public static class SeedCatalogImageBackfill
                             modifiedForTenant = true;
                         }
 
+                        // A non-null array records an explicit edit, including a deliberately empty gallery.
+                        if (rt.AdditionalImageUrls != null) continue;
+                        if (includeDemoGalleries)
+                        {
+                            var illustrations = DemoGallery(rt, index);
+                            if (illustrations != null)
+                            {
+                                if (string.IsNullOrWhiteSpace(rt.ImageUrl))
+                                {
+                                    rt.ImageUrl = illustrations[0];
+                                    filledForTenant++;
+                                }
+                                rt.AdditionalImageUrls = illustrations.Skip(1).ToArray();
+                                modifiedForTenant = true;
+                                continue;
+                            }
+                        }
                         if (!string.IsNullOrWhiteSpace(rt.ImageUrl))
                         {
                             continue;
@@ -244,6 +263,29 @@ public static class SeedCatalogImageBackfill
         }
 
         return new SeedCatalogImageBackfillResult(propertiesInspected, roomTypesInspected, filled);
+    }
+
+    // Only augment known bundled seed images, never partner links or uploaded photos.
+    private static string[]? DemoGallery(RoomType room, int index)
+    {
+        string[] rooms = ["standard-twin-heritage", "deluxe-double-pine", "executive-suite-river",
+            "family-ocean-suite", "presidential-penthouse"];
+        string[] exteriors = ["dalat-pine-resort", "danang-ocean-suites", "hanoi-old-quarter-hotel",
+            "nhatrang-grand-hotel", "riverside-garden-retreat", "saigon-riverside-tower"];
+        var cover = room.ImageUrl?.Trim();
+        if (!string.IsNullOrEmpty(cover) && !rooms.Concat(exteriors).Any(name =>
+                cover == $"/images/{name}.png" || cover == $"/images/{name}.webp"))
+            return null;
+
+        var start = room.MaxOccupancy >= 4 ? 3 : index % rooms.Length;
+        var result = new List<string>();
+        if (!string.IsNullOrEmpty(cover)) result.Add(cover);
+        for (int i = 0; i < rooms.Length && result.Count < 3; i++)
+        {
+            var stem = "/images/" + rooms[(i + start) % rooms.Length];
+            if (cover != stem + ".png" && cover != stem + ".webp") result.Add(stem + ".webp");
+        }
+        return result.ToArray();
     }
 
     private static int IndexInCatalogue(RealPropertySeedDefinition def, string roomTypeCode)

@@ -14,6 +14,14 @@ public class RoomTypeConfiguration : IEntityTypeConfiguration<RoomType>
         builder.ToTable("RoomTypes");
 
         builder.HasKey(rt => rt.Id);
+        builder.Property(rt => rt.AdditionalImageUrls).HasColumnType("text[]").IsConcurrencyToken();
+        builder.Property(rt => rt.ImageUrl).IsConcurrencyToken();
+
+        builder.HasMany(rt => rt.Photos) // Keep image bytes out of all room projections.
+            .WithOne()
+            .HasForeignKey(photo => new { photo.TenantId, photo.PropertyId, photo.RoomTypeId })
+            .HasPrincipalKey(rt => new { rt.TenantId, rt.PropertyId, rt.Id })
+            .OnDelete(DeleteBehavior.Cascade);
 
         // Concurrency tokens for partition scope mutation guard
         builder.Property(rt => rt.TenantId).IsConcurrencyToken();

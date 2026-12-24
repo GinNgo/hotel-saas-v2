@@ -1,3 +1,6 @@
+using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.RoomTypes.Queries.GetRoomTypePhoto;
+using System.Text.Json;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.RoomTypes.Commands.CreateRoomType;
 using HotelSaas.Application.RoomTypes.Commands.DeleteRoomType;
@@ -22,6 +25,41 @@ namespace HotelSaas.WebApi.Controllers;
 public sealed class RoomTypesController : ControllerBase
 {
     private readonly ISender _mediator;
+
+    [HttpPost("with-photos")]
+    [RequirePermission("ROOM_TYPES", PermissionAction.Create)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ReviewPhotoUpload.MaxCount * ReviewPhotoUpload.MaxBytes + 128 * 1024)]
+    [RequestFormLimits(ValueLengthLimit = 32768, ValueCountLimit = 8)]
+    public async Task<IActionResult> CreateWithPhotos([FromForm] RoomGalleryForm form, CancellationToken cancellationToken)
+    {
+        var command = form.Read<CreateRoomTypeCommand>();
+        if (command == null) return BadRequest("Dữ liệu hạng phòng không hợp lệ.");
+        return await Create(command with { Uploads = form.Files() }, cancellationToken);
+    }
+
+    [HttpPut("{id:guid}/with-photos")]
+    [RequirePermission("ROOM_TYPES", PermissionAction.Update)]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(ReviewPhotoUpload.MaxCount * ReviewPhotoUpload.MaxBytes + 128 * 1024)]
+    [RequestFormLimits(ValueLengthLimit = 32768, ValueCountLimit = 8)]
+    public async Task<IActionResult> UpdateWithPhotos(Guid id, [FromForm] RoomGalleryForm form, CancellationToken cancellationToken)
+    {
+        var command = form.Read<UpdateRoomTypeCommand>();
+        if (command == null) return BadRequest("Dữ liệu hạng phòng không hợp lệ.");
+        return await Update(id, command with { Uploads = form.Files() }, cancellationToken);
+    }
+
+    [HttpGet("photos/{id:guid}")]
+    [RequirePermission("ROOM_TYPES", PermissionAction.Read)]
+    [Produces("image/jpeg")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Photo(Guid id, CancellationToken cancellationToken)
+    {
+        var image = await _mediator.Send(new GetRoomTypePhotoQuery(id, Staff: true), cancellationToken);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(image, "image/jpeg");
+    }
 
     /// <summary>
     /// Initializes a new instance of <see cref="RoomTypesController"/>.
@@ -210,5 +248,18 @@ public sealed class RoomTypesController : ControllerBase
         var finalCommand = command with { RoomTypeId = id };
         var result = await _mediator.Send(finalCommand, cancellationToken);
         return StatusCode(StatusCodes.Status201Created, ApiResponse.Ok(result, "Cấu hình bảng giá thành công."));
+    }
+}
+
+public sealed class RoomGalleryForm
+{
+    public required string Room { get; init; }
+    public IFormFile[] Photos { get; init; } = [];
+    public ReviewPhotoUpload[] Files() => Photos.Select(f => new ReviewPhotoUpload(f.Length, f.OpenReadStream)).ToArray();
+
+    public T? Read<T>() where T : class
+    {
+        try { return JsonSerializer.Deserialize<T>(Room, JsonSerializerOptions.Web); }
+        catch (JsonException) { return null; }
     }
 }

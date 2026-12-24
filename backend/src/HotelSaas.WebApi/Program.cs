@@ -287,7 +287,7 @@ if (!shouldSkipStartupInit)
             configuration: app.Configuration);
 
         // Additive, idempotent storefront image backfill for seed-owned demo properties.
-        // Runs on every startup DB init (incl. Staging) and only fills NULL/blank RoomType.ImageUrl.
+        // Demo galleries are opt-in outside staging and development.
         if (builder.Configuration.GetValue("SeedCatalogImageBackfill:Enabled", true))
         {
             try
@@ -295,7 +295,9 @@ if (!shouldSkipStartupInit)
                 var backfill = await SeedCatalogImageBackfill.BackfillMissingImagesAsync(
                     context,
                     scope.ServiceProvider.GetRequiredService<ICurrentTenantService>(),
-                    scope.ServiceProvider.GetRequiredService<ICurrentPropertyService>());
+                    scope.ServiceProvider.GetRequiredService<ICurrentPropertyService>(),
+                    includeDemoGalleries: builder.Configuration.GetValue("SeedCatalogImageBackfill:DemoGalleries",
+                        app.Environment.IsStaging() || app.Environment.IsDevelopment()));
                 Log.Information(
                     "SeedCatalogImageBackfill: inspected {Properties} seed properties / {RoomTypes} room types, filled {Filled} missing images.",
                     backfill.SeedPropertiesInspected,

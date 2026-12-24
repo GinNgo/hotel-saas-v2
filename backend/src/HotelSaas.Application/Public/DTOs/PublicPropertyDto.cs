@@ -55,6 +55,7 @@ public sealed class PublicPropertyDto
     public string? ImageUrl { get; set; }
     public string? ThumbnailUrl { get; set; }
     public List<string> GalleryUrls { get; set; } = new();
+    public bool HasRoomGallery { get; set; }
 
     [System.Text.Json.Serialization.JsonConverter(typeof(System.Text.Json.Serialization.JsonStringEnumConverter))]
     public PropertyType PropertyType { get; set; } = PropertyType.Hotel;

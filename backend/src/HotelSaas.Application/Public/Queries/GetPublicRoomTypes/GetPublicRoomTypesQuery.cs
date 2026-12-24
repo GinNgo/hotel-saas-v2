@@ -1,3 +1,4 @@
+using HotelSaas.Application.RoomTypes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -47,7 +48,7 @@ public sealed class GetPublicRoomTypesQueryHandler : IRequestHandler<GetPublicRo
         var roomTypes = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(rt => rt.PropertyId == property.Id)
+            .Where(rt => rt.PropertyId == property.Id && rt.TenantId == property.TenantId)
             .OrderBy(rt => rt.BasePrice)
             .Select(rt => new PublicRoomTypeDto
             {
@@ -60,6 +61,7 @@ public sealed class GetPublicRoomTypesQueryHandler : IRequestHandler<GetPublicRo
                 MaxOccupancy = rt.MaxOccupancy,
                 BedType = rt.BedType,
                 SquareMeters = rt.SquareMeters,
+                Images = RoomTypeGallery.Read(rt.ImageUrl, rt.AdditionalImageUrls),
                 ImageUrl = rt.ImageUrl
             })
             .ToListAsync(cancellationToken);

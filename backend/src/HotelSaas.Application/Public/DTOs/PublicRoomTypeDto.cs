@@ -17,4 +17,5 @@ public sealed class PublicRoomTypeDto
     public string? BedType { get; set; }
     public decimal? SquareMeters { get; set; }
     public string? ImageUrl { get; set; }
+    public string[] Images { get; set; } = [];
 }

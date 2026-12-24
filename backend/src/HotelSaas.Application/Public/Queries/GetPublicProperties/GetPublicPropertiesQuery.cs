@@ -1,3 +1,4 @@
+using HotelSaas.Application.RoomTypes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -1229,6 +1230,7 @@ internal static class PublicPropertyMappingHelper
             ImageUrl = null,
             ThumbnailUrl = thumbnailUrl,
             GalleryUrls = galleryUrls,
+            HasRoomGallery = (roomTypes ?? p.RoomTypes.ToList()).Any(rt => rt.AdditionalImageUrls != null),
             PropertyType = p.PropertyType,
             PropertyTypeName = GetPropertyTypeName(p.PropertyType),
             StarRating = p.StarRating,
@@ -1318,10 +1320,8 @@ internal static class PublicPropertyMappingHelper
             : (property.RoomTypes != null ? property.RoomTypes.ToList() : new List<RoomType>());
 
         var gallery = sourceRoomTypes
-            .Select(rt => rt.ImageUrl?.Trim())
-            .Where(url => !string.IsNullOrWhiteSpace(url))
-            .Select(url => url!)
-            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .SelectMany(rt => RoomTypeGallery.Read(rt.ImageUrl, rt.AdditionalImageUrls))
+            .Distinct(StringComparer.Ordinal)
             .ToList();
 
         var thumbnailUrl = gallery.Count > 0 ? gallery[0] : string.Empty;

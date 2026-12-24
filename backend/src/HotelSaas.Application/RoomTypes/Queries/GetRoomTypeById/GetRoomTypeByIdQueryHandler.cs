@@ -46,6 +46,7 @@ public sealed class GetRoomTypeByIdQueryHandler : IRequestHandler<GetRoomTypeByI
             roomType.SquareMeters,
             roomType.ImageUrl,
             roomType.Rooms.Count,
-            roomType.CreatedAtUtc);
+            roomType.CreatedAtUtc,
+            RoomTypeGallery.Read(roomType.ImageUrl, roomType.AdditionalImageUrls));
     }
 }
