@@ -112,6 +112,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
         // 2. Resolve active memberships and initial token scope consistently across login flows
         var sessionContext = await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
+        var sessionDeadline = AuthSessionHelper.GetSessionDeadline(request.RememberMe);
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,
             user.Email,
@@ -121,7 +122,8 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             sessionContext.PermissionClaims,
             sessionContext.PropertyId,
             sessionContext.Scope,
-            sessionContext.StaffRole);
+            sessionContext.StaffRole,
+            sessionDeadline);
 
         // Create and persist refresh token (stored as SHA-256 hex digest; raw token returned to client)
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -129,7 +131,7 @@ public sealed class LoginCommandHandler : IRequestHandler<LoginCommand, LoginRes
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(refreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(AuthSessionHelper.GetRefreshTokenExpirationDays(request.RememberMe))
+            ExpiresAtUtc = sessionDeadline
         };
 
         if (user.FailedLoginCount > 0 || user.LockoutEndUtc.HasValue)

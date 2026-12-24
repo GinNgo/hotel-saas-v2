@@ -23,6 +23,11 @@ internal static class AuthSessionHelper
     public static int GetRefreshTokenExpirationDays(bool rememberMe) =>
         rememberMe ? RememberMeRefreshTokenDays : SessionRefreshTokenDays;
 
+    // Normalize once at login to JWT precision so every rotation has the exact same deadline.
+    public static DateTime GetSessionDeadline(bool rememberMe) =>
+        DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow
+            .AddDays(GetRefreshTokenExpirationDays(rememberMe)).ToUnixTimeSeconds()).UtcDateTime;
+
     public sealed record ResolvedSessionContext(
         IReadOnlyList<UserMembershipDto> ValidMemberships,
         Guid? TenantId,

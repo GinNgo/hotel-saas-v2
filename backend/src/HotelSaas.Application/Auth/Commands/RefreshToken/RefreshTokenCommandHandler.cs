@@ -229,7 +229,8 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             permissionClaims,
             effectivePropertyId,
             scope,
-            staffRole);
+            staffRole,
+            storedToken.ExpiresAtUtc);
 
         var newRefreshTokenHash = ComputeRefreshTokenHash(newRefreshToken);
         storedToken.ReplacedByToken = newRefreshTokenHash;
@@ -239,7 +240,7 @@ public sealed class RefreshTokenCommandHandler : IRequestHandler<RefreshTokenCom
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = newRefreshTokenHash,
-            ExpiresAtUtc = now.AddDays(_jwtService.GetRefreshTokenExpirationDays())
+            ExpiresAtUtc = storedToken.ExpiresAtUtc
         };
 
         _context.RefreshTokens.Add(refreshTokenEntity);
