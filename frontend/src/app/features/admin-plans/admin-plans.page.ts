@@ -1,3 +1,5 @@
+import { billingCycleLabel } from '../../core/utils/billing-cycle';
+import { contractMonths, discountFields, planDiscounts, termPrice } from '../../core/utils/admin-plan-pricing';
 import {
   Component,
   DestroyRef,
@@ -297,6 +299,29 @@ import { TranslatePipe } from '../../core/i18n';
                 </div>
               </div>
 
+              <fieldset class="space-y-2">
+                <legend class="text-sm font-semibold text-slate-900 dark:text-slate-100">Giảm giá so với trả từng tháng</legend>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  @for (term of terms; track term.field) {
+                    <div class="min-w-0">
+                      <label [for]="term.field" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ term.label }} (%)</label>
+                      <input type="number" required min="0" max="99.99" step="0.01" [id]="term.field"
+                        [(ngModel)]="formDiscounts[term.field]" [attr.aria-describedby]="term.field + '-hint'"
+                        [attr.aria-invalid]="!validDiscount(formDiscounts[term.field])"
+                        class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums focus-visible:ring-2 focus-visible:ring-indigo-500" />
+                      <div [id]="term.field + '-hint'" class="text-xs mt-1 text-slate-600 dark:text-slate-300 tabular-nums">
+                        @if (!validDiscount(formDiscounts[term.field])) {
+                          <span class="text-rose-700 dark:text-rose-300">Nhập từ 0 đến 99,99%, tối đa 2 chữ số thập phân.</span>
+                        } @else if (formMonthlyPrice != null && formMonthlyPrice >= 0) {
+                          @let total = termPrice(formMonthlyPrice, term.months, formDiscounts[term.field]);
+                          <strong>{{ total | vndCurrency }}</strong> · Tiết kiệm {{ (formMonthlyPrice * term.months - total) | vndCurrency }}
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </fieldset>
+
               <div>
                 <label for="plan-description" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mô Tả Gói</label>
                 <textarea
@@ -437,6 +462,16 @@ export class AdminPlansPage implements OnInit {
   readonly isEditing = signal(false);
   readonly currentEditPlan = signal<AdminSubscriptionPlanDto | null>(null);
 
+  readonly terms = (Object.keys(discountFields) as Array<keyof typeof discountFields>).map(cycle => ({
+    field: discountFields[cycle], months: contractMonths[cycle], label: billingCycleLabel(cycle)
+  }));
+  formDiscounts = planDiscounts();
+  readonly termPrice = termPrice;
+
+  validDiscount(value: number): boolean {
+    return Number.isFinite(value) && value >= 0 && value <= 99.99 && Number(value.toFixed(2)) === value;
+  }
+
   formCode = '';
   formName = '';
   formMonthlyPrice = 299000;
@@ -486,6 +521,7 @@ export class AdminPlansPage implements OnInit {
   openCreateModal(): void {
     this.isEditing.set(false);
     this.currentEditPlan.set(null);
+    this.formDiscounts = planDiscounts();
     this.formCode = '';
     this.formName = '';
     this.formMonthlyPrice = 299000;
@@ -546,6 +582,7 @@ export class AdminPlansPage implements OnInit {
   openEditModal(plan: AdminSubscriptionPlanDto): void {
     this.isEditing.set(true);
     this.currentEditPlan.set(plan);
+    this.formDiscounts = planDiscounts(plan);
     this.formCode = plan.code;
     this.formName = plan.name;
     this.formMonthlyPrice = plan.monthlyPrice;
@@ -580,6 +617,10 @@ export class AdminPlansPage implements OnInit {
   }
 
   savePlan(): void {
+    if (this.terms.some(term => !this.validDiscount(this.formDiscounts[term.field]))) {
+      this.alertService.error('Mức giảm phải từ 0 đến 99,99% và có tối đa 2 chữ số thập phân.');
+      return;
+    }
     if (!this.formName.trim()) {
       this.alertService.error('Vui lòng nhập tên gói dịch vụ');
       return;
@@ -593,6 +634,7 @@ export class AdminPlansPage implements OnInit {
         name: this.formName,
         monthlyPrice: this.formMonthlyPrice,
         yearlyPrice: this.formYearlyPrice,
+        ...this.formDiscounts,
         description: this.formDescription,
         maxRooms: this.formMaxRooms,
         maxProperties: this.formMaxProperties,
@@ -631,6 +673,7 @@ export class AdminPlansPage implements OnInit {
         name: this.formName,
         monthlyPrice: this.formMonthlyPrice,
         yearlyPrice: this.formYearlyPrice,
+        ...this.formDiscounts,
         description: this.formDescription,
         maxRooms: this.formMaxRooms,
         maxProperties: this.formMaxProperties,

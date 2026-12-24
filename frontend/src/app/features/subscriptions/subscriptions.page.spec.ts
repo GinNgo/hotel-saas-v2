@@ -198,11 +198,24 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
 
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).not.toContain('Thanh toán qua VNPay');
-    expect(text).toContain('Nâng cấp qua VietQR (SePay)');
+    expect(text).toContain('VietQR (SePay)');
+    expect(text).toContain('Bạn đang có hóa đơn');
     expect(text).toContain('MBBank');
     expect(text).toContain('0999888777');
     expect(text).toContain('HOTEL SAAS PLATFORM');
     expect(text).toContain('NANGCAP SUB20261121ABC123');
+    expect(text).not.toContain('Bản demo chỉ yêu cầu chuyển');
+  });
+
+  it('distinguishes the plan price from the real transfer required by a demo QR', () => {
+    mockSubscriptionService.getSubscriptionVietQr.mockReturnValue(of({ ...sampleVietQr, amount: 2000 }));
+    fixture.detectChanges();
+    const region = (fixture.nativeElement as HTMLElement).querySelector('[aria-label="Hóa đơn gói cước đang chờ thanh toán"]');
+    const text = region?.textContent?.replace(/\s+/g, ' ');
+    expect(text).toContain('Giá gói 1.990.000 ₫');
+    expect(text).toContain('Số tiền cần chuyển 2.000 ₫');
+    expect(text).toContain('Bản demo chỉ yêu cầu chuyển 2.000 ₫');
+    expect(text).toContain('Giao dịch ngân hàng vẫn trừ tiền thật');
   });
 
   it('polls subscription status every 5 seconds and stops automatically when upgrade activates', () => {
@@ -231,5 +244,55 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
     // Further timer ticks must NOT keep polling after activation
     vi.advanceTimersByTime(15000);
     expect(mockSubscriptionService.getCurrentSubscription).toHaveBeenCalledTimes(2);
+  });
+
+  const active = { ...samplePendingSub, pendingPayment: null, currentPeriodEndUtc: '2099-01-01T00:00:00Z' };
+
+  it('quotes only legacy periods when prices are absent, including annual savings', () => {
+    fixture.detectChanges();
+    expect(component.availableTerms().map(t => t.months)).toEqual([1, 12]);
+    expect(component.quote(samplePlans[0], 1)?.savings).toBe(1980000);
+    expect(component.quote(samplePlans[0], 4)).toBeUndefined();
+    expect(component.quote({ ...samplePlans[0], prices: [] }, 0)).toBeUndefined();
+  });
+
+  it('uses the server quote and plan code for a renewal', async () => {
+    const plan: SubscriptionPackageDto = { ...samplePlans[0], planCode: 'STD', prices: [
+      { billingCycle: 4, months: 24, amount: 18000000, originalAmount: 23760000,
+        monthlyEquivalent: 750000, savings: 5760000, discountPercent: 24.24 }
+    ] };
+    mockSubscriptionService.getCurrentSubscription.mockReturnValue(of(active));
+    mockSubscriptionService.getAvailablePlans.mockReturnValue(of([plan]));
+    mockSubscriptionService.upgradeSubscription.mockReturnValue(of({ message: 'OK' }));
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent;
+    expect(text).toContain('18.000.000 ₫');
+    expect(text).toContain('750.000 ₫/tháng');
+    expect(text).toContain('5.760.000 ₫');
+    await component.upgradeTo(plan);
+    expect(mockAlertService.confirmAction.mock.calls[0][0].text).toContain('cộng tiếp');
+    expect(mockSubscriptionService.upgradeSubscription).toHaveBeenCalledWith(1, 4, expect.any(String), 18000000, 'STD');
+  });
+
+  it('blocks pending payments and active downgrades, and warns before replacing a paid term', async () => {
+    fixture.detectChanges();
+    await component.upgradeTo(samplePlans[1]);
+    component.currentSub.set({ ...active, tier: 2 });
+    await component.upgradeTo(samplePlans[0]);
+    expect(mockAlertService.confirmAction).not.toHaveBeenCalled();
+    mockAlertService.confirmAction.mockResolvedValue(false);
+    component.currentSub.set(active);
+    await component.upgradeTo(samplePlans[1]);
+    expect(mockAlertService.confirmAction.mock.calls[0][0].text).toContain('mất toàn bộ thời gian còn lại');
+    expect(mockSubscriptionService.upgradeSubscription).not.toHaveBeenCalled();
+  });
+
+  it('labels all cycle names and numeric values in Vietnamese', () => {
+    const names = ['Monthly', 'Annual', 'Quarterly', 'SemiAnnual', 'Biennial', 'Triennial'];
+    const months = [1, 12, 3, 6, 24, 36];
+    names.forEach((name, id) => {
+      expect(component.cycleLabel(name)).toBe(`${months[id]} tháng`);
+      expect(component.cycleLabel(id)).toBe(component.cycleLabel(name));
+    });
   });
 });

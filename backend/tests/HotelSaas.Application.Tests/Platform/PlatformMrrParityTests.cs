@@ -294,6 +294,37 @@ public sealed class PlatformMrrParityTests
         }
     }
 
+    [Theory]
+    [InlineData(BillingCycle.Monthly, 1)]
+    [InlineData(BillingCycle.Quarterly, 3)]
+    [InlineData(BillingCycle.SemiAnnual, 6)]
+    [InlineData(BillingCycle.Annual, 12)]
+    [InlineData(BillingCycle.Biennial, 24)]
+    [InlineData(BillingCycle.Triennial, 36)]
+    public void NormalizesSubscriptionAndContractAmounts(BillingCycle cycle, int months)
+    {
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var assignments = PlatformMrrCalculator.ComputeActiveTenantMrrAssignments(
+            [
+                new Tenant { Id = first, Name = "First", Code = "A", Slug = "a", Status = TenantStatus.Active },
+                new Tenant { Id = second, Name = "Second", Code = "B", Slug = "b", Status = TenantStatus.Active }
+            ],
+            [new Subscription
+            {
+                Id = Guid.NewGuid(), TenantId = first, Tier = SubscriptionTier.Pro,
+                BillingCycle = cycle, Status = SubscriptionStatus.Active, PricePerCycle = 500_000m * months
+            }],
+            [new TenantContract
+            {
+                Id = Guid.NewGuid(), TenantId = second, ContractNumber = "HD-1", PlanCode = "PRO",
+                BillingCycle = cycle, Status = TenantContractStatus.Active, ContractValue = 300_000m * months
+            }],
+            []);
+
+        Assert.Equal(800_000m, assignments.Sum(x => x.MonthlyMrr));
+    }
+
     [Fact]
     public async Task OverviewAndAdminPlans_ProduceIdenticalMrr_ExcludingTrialAndInactiveTenants_WithDedupProrationAndContracts()
     {

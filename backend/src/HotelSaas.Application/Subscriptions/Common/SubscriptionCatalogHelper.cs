@@ -26,6 +26,7 @@ public static class SubscriptionCatalogHelper
             Description = "Lý tưởng cho nhà nghỉ, khách sạn độc lập quy mô nhỏ vừa bắt đầu chuyển đổi số.",
             MonthlyPrice = 299000m,
             AnnualPrice = 2990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 299000m }),
             MaxRooms = 15,
             MaxProperties = 1,
             MaxStaff = 3,
@@ -43,6 +44,7 @@ public static class SubscriptionCatalogHelper
             Description = "Lựa chọn hàng đầu cho khách sạn boutique, chuỗi 2-3 chi nhánh cần tối ưu doanh thu.",
             MonthlyPrice = 699000m,
             AnnualPrice = 6990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 699000m }),
             MaxRooms = 50,
             MaxProperties = 3,
             MaxStaff = 10,
@@ -60,6 +62,7 @@ public static class SubscriptionCatalogHelper
             Description = "Giải pháp toàn diện cho chuỗi khách sạn lớn, resort cao cấp và tập đoàn quản trị lưu trú.",
             MonthlyPrice = 1499000m,
             AnnualPrice = 14990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 1499000m }),
             MaxRooms = 9999,
             MaxProperties = 50,
             MaxStaff = 100,
@@ -123,11 +126,6 @@ public static class SubscriptionCatalogHelper
         try
         {
             var query = context.SubscriptionPlans.AsNoTracking();
-            if (activeOnly)
-            {
-                query = query.Where(p => p.IsActive);
-            }
-
             dbPlans = await query
                 .OrderBy(p => p.SortOrder)
                 .ThenBy(p => p.MonthlyPrice)
@@ -146,6 +144,8 @@ public static class SubscriptionCatalogHelper
         var result = new List<SubscriptionPlanCatalogDto>(dbPlans.Count);
         foreach (var p in dbPlans)
         {
+            // An explicitly disabled catalog must stay empty, even when every plan is disabled.
+            if (activeOnly && !p.IsActive) continue;
             var mappedTier = MapPlanCodeToTier(p.Code, p.SortOrder);
             var advanced = mappedTier != SubscriptionTier.Basic && p.HasAdvancedReports;
             // Derive core claims from current entitlements. Keep unrelated custom benefits.
@@ -176,6 +176,7 @@ public static class SubscriptionCatalogHelper
                 Name = p.Name,
                 Description = description,
                 MonthlyPrice = p.MonthlyPrice,
+                Prices = SubscriptionPricing.Quote(p),
                 AnnualPrice = p.YearlyPrice > 0m ? p.YearlyPrice : p.MonthlyPrice * 10m,
                 MaxRooms = Math.Max(1, p.MaxRooms),
                 MaxProperties = Math.Max(1, p.MaxProperties),

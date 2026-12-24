@@ -18,7 +18,9 @@ public sealed record InitiateSubscriptionUpgradeCommand(
     int TargetTier,
     BillingCycle BillingCycle = BillingCycle.Monthly,
     string? ClientIp = null,
-    string? ReturnUrl = null
+    string? ReturnUrl = null,
+    decimal? ExpectedAmount = null,
+    string? PlanCode = null
 ) : IRequest<SubscriptionUpgradeInitiationDto>;
 
 public sealed class InitiateSubscriptionUpgradeCommandValidator
@@ -32,6 +34,9 @@ public sealed class InitiateSubscriptionUpgradeCommandValidator
 
         RuleFor(x => x.BillingCycle)
             .IsInEnum().WithMessage("Chu kỳ thanh toán không hợp lệ.");
+
+        RuleFor(x => x.PlanCode).MaximumLength(100);
+        RuleFor(x => x.ExpectedAmount).GreaterThan(0m);
 
         RuleFor(x => x.ReturnUrl)
             .MaximumLength(500).WithMessage("URL quay lại không được vượt quá 500 ký tự.")
@@ -73,8 +78,20 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
         }
 
         var targetTier = (SubscriptionTier)request.TargetTier;
-        var catalog = await SubscriptionCatalogHelper.LoadCatalogAsync(_context, activeOnly: false, cancellationToken);
-        var targetPlan = SubscriptionCatalogHelper.ResolvePlanForTier(catalog, targetTier);
+        var catalog = await SubscriptionCatalogHelper.LoadCatalogAsync(_context, activeOnly: true, cancellationToken);
+        var targetPlan = catalog.FirstOrDefault(p => p.Tier == request.TargetTier &&
+            (request.PlanCode == null || string.Equals(p.PlanCode, request.PlanCode.Trim(), StringComparison.OrdinalIgnoreCase)))
+            ?? throw new BadRequestException("ERR_PLAN_UNAVAILABLE", "Gói dịch vụ không còn được bán. Vui lòng tải lại bảng giá.");
+        var quote = targetPlan.Prices.SingleOrDefault(p => p.BillingCycle == (int)request.BillingCycle);
+        if (quote == null || quote.Amount <= 0m)
+        {
+            throw new BadRequestException("ERR_PRICE_UNAVAILABLE", "Chưa có giá hợp lệ cho kỳ thanh toán đã chọn.");
+        }
+        var amount = quote.Amount;
+        if (request.ExpectedAmount.HasValue && request.ExpectedAmount != amount)
+        {
+            throw new ConflictException("ERR_SUBSCRIPTION_PRICE_CHANGED", "Giá gói đã thay đổi. Vui lòng tải lại và xác nhận giá mới.");
+        }
 
         var now = DateTime.UtcNow;
         var subscription = await _context.Subscriptions
@@ -82,6 +99,12 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
             .Where(s => s.TenantId == tenantId.Value)
             .OrderByDescending(s => s.CreatedAtUtc)
             .FirstOrDefaultAsync(cancellationToken);
+
+        if (subscription is { Status: SubscriptionStatus.Active } &&
+            subscription.CurrentPeriodEndUtc > now && targetTier < subscription.Tier)
+        {
+            throw new ConflictException("ERR_SUBSCRIPTION_DOWNGRADE", "Chưa thể hạ gói khi gói đang dùng còn hạn.");
+        }
 
         if (subscription == null)
         {
@@ -92,30 +115,16 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
                 TenantId = tenantId.Value,
                 Tier = SubscriptionTier.Basic,
                 BillingCycle = BillingCycle.Monthly,
-                Status = SubscriptionStatus.Active,
+                Status = SubscriptionStatus.Trial,
                 PricePerCycle = basePlan.MonthlyPrice,
                 Currency = "VND",
                 CurrentPeriodStartUtc = now,
-                CurrentPeriodEndUtc = now.AddMonths(1),
+                CurrentPeriodEndUtc = now,
                 AutoRenew = true,
                 CreatedAtUtc = now,
                 UpdatedAtUtc = now
             };
             _context.Subscriptions.Add(subscription);
-        }
-
-        var amount = request.BillingCycle == BillingCycle.Annual
-            ? targetPlan.AnnualPrice
-            : targetPlan.MonthlyPrice;
-
-        if (amount <= 0m)
-        {
-            amount = targetTier switch
-            {
-                SubscriptionTier.Enterprise => request.BillingCycle == BillingCycle.Annual ? 14990000m : 1499000m,
-                SubscriptionTier.Pro => request.BillingCycle == BillingCycle.Annual ? 6990000m : 699000m,
-                _ => request.BillingCycle == BillingCycle.Annual ? 2990000m : 299000m
-            };
         }
 
         var shortSuffix = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
@@ -179,7 +188,7 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
             InvoiceNumber: invoiceNumber,
             PaymentUrl: paymentUrl,
             IsImmediateActivation: false,
-            Message: "Đã tạo hóa đơn thanh toán nâng cấp gói cước ở trạng thái Chờ xác nhận. Gói dịch vụ sẽ tự động nâng cấp sau khi giao dịch VNPay hoàn tất."
+            Message: $"Đã tạo hóa đơn {quote.Months} tháng. Gói dịch vụ sẽ được cập nhật sau khi xác nhận thanh toán."
         );
     }
 }

@@ -216,6 +216,21 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     );
   });
 
+  it('quotes each cycle and clamps month ends', () => {
+    component.ngOnInit();
+    component.openCreateModal();
+    component.newPlanCode = 'PRO';
+    const prices = component.cycles.map(cycle => {
+      component.newBillingCycle = cycle;
+      component.onPlanSelected();
+      return component.newContractValue;
+    });
+    expect(prices).toEqual([699000, 1992150, 3774600, 6990000, 12582000, 17614800]);
+    component.newBillingCycle = 'Quarterly';
+    component.newStartDateValue = new Date(2027, 10, 30);
+    expect(component.newEndDate).toBe('2028-02-29');
+  });
+
   it('should validate tenantId before submitting create contract', () => {
     component.openCreateModal();
     component.newTenantId = '';

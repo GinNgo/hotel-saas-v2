@@ -4,6 +4,9 @@ using System.Linq;
 using System.Net;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
+using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Subscriptions.DTOs;
+using HotelSaas.Application.Subscriptions.Queries.GetSubscriptionVietQr;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using HotelSaas.Infrastructure.Persistence;
@@ -89,6 +92,7 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
     {
         private readonly string _connectionString;
         private readonly string _testSchema;
+        public string WebhookKey { get; } = Guid.NewGuid().ToString("N");
 
         public const string TestJwtSecretKey = "SuperSecretKeyForAdminPipelineTestingMustBeAtLeast32Bytes!";
 
@@ -113,6 +117,11 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
             builder.UseSetting("JwtSettings:AccessTokenExpirationMinutes", "15");
             builder.UseSetting("JwtSettings:RefreshTokenExpirationDays", "7");
             builder.UseSetting("SkipStartupDatabaseInit", "true");
+            builder.UseSetting("Payment:Sepay:ApiKey", WebhookKey);
+            builder.UseSetting("Payment:Sepay:PlatformBankName", "MB");
+            builder.UseSetting("Payment:Sepay:PlatformAccountNumber", "0001234567");
+            builder.UseSetting("Payment:Sepay:PlatformAccountHolder", "TEST PLATFORM");
+            builder.UseSetting("Payment:Sepay:RequireBankAccountMatch", "true");
 
             builder.ConfigureServices(services =>
             {
@@ -283,6 +292,81 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
     }
 
     [Fact]
+    public async Task Subscription_QuotedPrices_SettleOncePerInvoice_AndExtendTheSamePlan()
+    {
+        var connStr = GetConnectionString();
+        var (schema, tenantId, _, ownerId) = await InitializeSchemaAsync(connStr);
+        try
+        {
+            using var factory = new AdminTestWebApplicationFactory(connStr, schema);
+            using var client = factory.CreateClient();
+            using var bank = factory.CreateClient();
+            var token = GenerateTenantOwnerJwt(ownerId, tenantId, AdminTestWebApplicationFactory.TestJwtSecretKey);
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+            bank.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Apikey", factory.WebhookKey);
+            const string subscriptions = "/api/subscriptions";
+            var plans = await client.GetFromJsonAsync<List<SubscriptionPlanCatalogDto>>(subscriptions + "/plans");
+            var plan = Assert.Single(plans!, item => item.PlanCode == "PRO");
+            Assert.Equal(new[] { 1, 3, 6, 12, 24, 36 }, plan.Prices.Select(price => price.Months));
+            Assert.Equal(plan.AnnualPrice, plan.Prices.Single(price => price.Months == 12).Amount);
+
+            DateTime? expiry = null;
+            foreach (var quote in plan.Prices)
+            {
+                var order = new UpgradeSubscriptionRequest
+                {
+                    TargetTier = plan.Tier,
+                    PlanCode = plan.PlanCode,
+                    BillingCycle = (BillingCycle)quote.BillingCycle,
+                    ExpectedAmount = quote.Amount
+                };
+                var response = await client.PostAsJsonAsync(subscriptions + "/upgrade", order);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var invoice = await response.Content.ReadFromJsonAsync<SubscriptionUpgradeInitiationDto>();
+                Assert.NotNull(invoice);
+                Assert.Equal(quote.Amount, invoice.Amount);
+                var qr = (await client.GetFromJsonAsync<ApiResponse<SubscriptionVietQrDto>>(
+                    $"{subscriptions}/payments/{invoice.PaymentId}/vietqr"))?.Data;
+                Assert.NotNull(qr);
+                Assert.Equal(invoice.Amount, qr.Amount);
+                Assert.Matches("^NANGCAP SUB[A-Z0-9]{12}$", qr.TransferContent);
+
+                async Task<string> TransferAsync(decimal amount, long id)
+                {
+                    var result = await bank.PostAsJsonAsync("/api/webhooks/sepay", new
+                    {
+                        id, accountNumber = qr.BankAccountNumber, transferType = "in",
+                        transferAmount = amount, content = qr.TransferContent
+                    });
+                    result.EnsureSuccessStatusCode();
+                    return (await result.Content.ReadFromJsonAsync<SepayWebhookHttpResponse>())!.Status;
+                }
+
+                var bankId = 10000L + quote.Months;
+                if (expiry == null)
+                {
+                    Assert.Equal("partial", await TransferAsync(qr.Amount - 1m, 9001));
+                    Assert.Equal("amount_mismatch", await TransferAsync(qr.Amount + 1m, 9002));
+                }
+                Assert.Equal("confirmed", await TransferAsync(qr.Amount, bankId));
+                Assert.Equal("duplicate", await TransferAsync(qr.Amount, bankId));
+                var current = await client.GetFromJsonAsync<TenantSubscriptionCurrentDto>(subscriptions + "/current");
+                Assert.NotNull(current);
+                Assert.Null(current.PendingPayment);
+                Assert.Equal(plan.Tier, current.Tier);
+                Assert.Equal(quote.Amount, current.PricePerCycle);
+                Assert.Equal(invoice.BillingCycle, current.BillingCycle);
+                Assert.Equal((expiry ?? current.CurrentPeriodStartUtc).AddMonths(quote.Months), current.CurrentPeriodEndUtc);
+                expiry = current.CurrentPeriodEndUtc;
+            }
+        }
+        finally
+        {
+            await CleanupSchemaAsync(connStr, schema);
+        }
+    }
+
+    [Fact]
     public async Task AdminPlans_CRUD_Pipeline_Succeeds()
     {
         var connStr = GetConnectionString();
@@ -311,6 +395,8 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
                 Name = "Gói Boutique Test",
                 MonthlyPrice = 450000,
                 YearlyPrice = 4500000,
+                QuarterlyDiscountPercent = 0m,
+                SemiAnnualDiscountPercent = 12.25m,
                 Description = "Dành riêng cho khách sạn boutique",
                 MaxRooms = 25,
                 MaxProperties = 2,
@@ -329,6 +415,10 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
             Assert.NotNull(created);
             Assert.Equal("TEST_BOUTIQUE", created.Code);
             Assert.Equal(25, created.MaxRooms);
+            Assert.Equal(0m, created.QuarterlyDiscountPercent);
+            Assert.Equal(12.25m, created.SemiAnnualDiscountPercent);
+            Assert.Equal(25m, created.BiennialDiscountPercent);
+            Assert.Equal(30m, created.TriennialDiscountPercent);
             Assert.True(created.IsActive);
 
             // 3. PUT /api/admin/plans/{id} -> Update plan
@@ -338,6 +428,8 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
                 Name = "Gói Boutique Cao Cấp (Updated)",
                 MonthlyPrice = 490000,
                 YearlyPrice = 4900000,
+                BiennialDiscountPercent = 0m,
+                TriennialDiscountPercent = 99.99m,
                 Description = "Mô tả mới",
                 MaxRooms = 30,
                 MaxProperties = 2,
@@ -353,6 +445,28 @@ public sealed class PlatformAdminAndPrintHttpPipelineTests
             var updateRes = await client.PutAsJsonAsync($"/api/admin/plans/{created.Id}", updateReq);
             Assert.Equal(HttpStatusCode.OK, updateRes.StatusCode);
             var updated = await updateRes.Content.ReadFromJsonAsync<AdminPlanItemDto>();
+            var saved = await client.GetFromJsonAsync<AdminPlanItemDto>($"/api/admin/plans/{created.Id}");
+            Assert.NotNull(saved);
+            Assert.Equal(0m, saved.QuarterlyDiscountPercent);
+            Assert.Equal(12.25m, saved.SemiAnnualDiscountPercent);
+            Assert.Equal(0m, saved.BiennialDiscountPercent);
+            Assert.Equal(99.99m, saved.TriennialDiscountPercent);
+
+            updateReq.QuarterlyDiscountPercent = -1m;
+            updateReq.SemiAnnualDiscountPercent = 10.001m;
+            updateReq.BiennialDiscountPercent = 100m;
+            updateReq.TriennialDiscountPercent = 0.001m;
+            foreach (var invalid in new[]
+            {
+                await client.PostAsJsonAsync("/api/admin/plans", updateReq),
+                await client.PutAsJsonAsync($"/api/admin/plans/{created.Id}", updateReq)
+            })
+            {
+                Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+                var errors = await invalid.Content.ReadAsStringAsync();
+                foreach (var months in new[] { 3, 6, 24, 36 })
+                    Assert.Contains($" {months} ", errors);
+            }
             Assert.NotNull(updated);
             Assert.Equal("Gói Boutique Cao Cấp (Updated)", updated.Name);
             Assert.Equal(30, updated.MaxRooms);

@@ -2326,6 +2326,11 @@ namespace HotelSaas.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal>("BiennialDiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(25m);
+
                     b.Property<string>("Code")
                         .IsRequired()
                         .HasColumnType("text");
@@ -2367,8 +2372,23 @@ namespace HotelSaas.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<decimal>("QuarterlyDiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(5m);
+
+                    b.Property<decimal>("SemiAnnualDiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(10m);
+
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
+
+                    b.Property<decimal>("TriennialDiscountPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasDefaultValue(30m);
 
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");

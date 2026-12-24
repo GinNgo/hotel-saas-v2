@@ -75,15 +75,28 @@ internal static class AdminContractHelper
         CreatedAtUtc = contract.CreatedAtUtc
     };
 
-    internal static BillingCycle ParseBillingCycle(string? rawCycle)
+    internal static bool TryParseBillingCycle(string? rawCycle, out BillingCycle cycle)
     {
-        return rawCycle?.Trim().ToUpperInvariant() switch
+        var value = rawCycle?.Trim();
+        if (string.IsNullOrEmpty(value))
         {
-            "YEARLY" or "ANNUAL" => BillingCycle.Annual,
-            "MONTHLY" => BillingCycle.Monthly,
-            _ => Enum.TryParse<BillingCycle>(rawCycle, true, out var cycle) ? cycle : BillingCycle.Monthly
-        };
+            cycle = BillingCycle.Monthly;
+            return true;
+        }
+
+        if (value.Equals("Yearly", StringComparison.OrdinalIgnoreCase))
+        {
+            cycle = BillingCycle.Annual;
+            return true;
+        }
+
+        return Enum.TryParse(value, true, out cycle) && Enum.IsDefined(cycle) && !value.Contains(',');
     }
+
+    internal static BillingCycle ParseBillingCycle(string? rawCycle) =>
+        TryParseBillingCycle(rawCycle, out var cycle)
+            ? cycle
+            : throw new BadRequestException("ERR_BILLING_CYCLE", "Chu kỳ thanh toán không hợp lệ.");
 
     internal static string GenerateDigitalSignatureHash(string contractNumber, Guid tenantId)
     {

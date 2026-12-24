@@ -1,4 +1,11 @@
-export interface AdminSubscriptionPlanDto {
+export interface PlanDiscounts {
+  quarterlyDiscountPercent: number;
+  semiAnnualDiscountPercent: number;
+  biennialDiscountPercent: number;
+  triennialDiscountPercent: number;
+}
+
+export interface AdminSubscriptionPlanDto extends Partial<PlanDiscounts> {
   id: string;
   code: string;
   name: string;
@@ -20,7 +27,7 @@ export interface AdminSubscriptionPlanDto {
   createdAtUtc?: string;
 }
 
-export interface CreateSubscriptionPlanRequest {
+export interface CreateSubscriptionPlanRequest extends Partial<PlanDiscounts> {
   code: string;
   name: string;
   monthlyPrice: number;
@@ -37,7 +44,7 @@ export interface CreateSubscriptionPlanRequest {
   isActive: boolean;
 }
 
-export interface UpdateSubscriptionPlanRequest {
+export interface UpdateSubscriptionPlanRequest extends Partial<PlanDiscounts> {
   name: string;
   monthlyPrice: number;
   yearlyPrice: number;

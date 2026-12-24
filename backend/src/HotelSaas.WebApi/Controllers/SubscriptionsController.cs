@@ -85,7 +85,9 @@ public sealed class SubscriptionsController : ControllerBase
             request.TargetTier,
             request.BillingCycle ?? BillingCycle.Monthly,
             clientIp,
-            request.ReturnUrl), cancellationToken);
+            request.ReturnUrl,
+            request.ExpectedAmount,
+            request.PlanCode), cancellationToken);
 
         return Ok(result);
     }
@@ -238,6 +240,8 @@ public sealed class UpgradeSubscriptionRequest
 {
     public int TargetTier { get; set; }
     public BillingCycle? BillingCycle { get; set; }
+    public decimal? ExpectedAmount { get; set; }
+    public string? PlanCode { get; set; }
     public string? ReturnUrl { get; set; }
 }
 

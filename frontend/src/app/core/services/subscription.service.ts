@@ -1,3 +1,4 @@
+import type { BillingCycleId } from '../utils/billing-cycle';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -55,10 +56,12 @@ export class SubscriptionService {
    */
   upgradeSubscription(
     targetTier: number,
-    billingCycle: 0 | 1 = 0,
-    returnUrl?: string
+    billingCycle: BillingCycleId = 0,
+    returnUrl?: string,
+    expectedAmount?: number,
+    planCode?: string
   ): Observable<SubscriptionUpgradeInitiationDto> {
-    const body: UpgradeSubscriptionRequest = { targetTier, billingCycle, returnUrl };
+    const body: UpgradeSubscriptionRequest = { targetTier, billingCycle, returnUrl, expectedAmount, planCode };
     return this.http
       .post<ApiEnvelope<SubscriptionUpgradeInitiationDto> | SubscriptionUpgradeInitiationDto>(
         `${this.apiUrl}/upgrade`,

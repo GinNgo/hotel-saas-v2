@@ -43,6 +43,15 @@ public sealed class TenantSubscriptionCurrentDto
     public List<SubscriptionPaymentHistoryDto> RecentPayments { get; set; } = new();
 }
 
+public sealed record SubscriptionTermPriceDto(
+    int BillingCycle,
+    int Months,
+    decimal OriginalAmount,
+    decimal Amount,
+    decimal Savings,
+    decimal DiscountPercent,
+    decimal MonthlyEquivalent);
+
 public sealed class SubscriptionPlanCatalogDto
 {
     public int Tier { get; set; }
@@ -51,6 +60,7 @@ public sealed class SubscriptionPlanCatalogDto
     public string Description { get; set; } = string.Empty;
     public decimal MonthlyPrice { get; set; }
     public decimal AnnualPrice { get; set; }
+    public IReadOnlyList<SubscriptionTermPriceDto> Prices { get; init; } = [];
     public int MaxRooms { get; set; }
     public int MaxProperties { get; set; }
     public int MaxStaff { get; set; }
