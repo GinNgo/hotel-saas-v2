@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { SimpleChange } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -380,6 +381,10 @@ describe('GoogleMapPickerComponent', () => {
 
     const probeImg = host.querySelector('img[src^="https://tile.openstreetmap.org/"]');
     probeImg?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
     const offlinePill = host.querySelector('[data-testid="osm-offline-pill"]');
     expect(offlinePill?.textContent).toContain(

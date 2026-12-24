@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -1179,11 +1179,15 @@ describe('Authoritative property availability and quote', () => {
     expect(roomName?.classList.contains('whitespace-normal')).toBe(true);
     expect(stickyBar?.textContent).not.toContain('Giữ Phòng Ngay');
 
-    // F5 & F6: exact GPS present + primary & fallback OSM tile hosts both fail -> shows offline pill (never "Bản đồ khu vực")
+    // F5 & F6: exact GPS present + raster and vector maps both fail -> shows offline pill (never "Bản đồ khu vực")
     expect(el.querySelector('[data-testid="property-approximate-location-pill"]')).toBeNull();
     const probeTile = el.querySelector('app-osm-tile-map img[src^="https://tile.openstreetmap.org/"]');
     expect(probeTile?.getAttribute('referrerpolicy')).toBe('origin');
     probeTile?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
     const offlinePill = el.querySelector('[data-testid="osm-offline-pill"]');
     expect(offlinePill?.textContent).toContain('Không tải được nền bản đồ — dùng nút Chỉ đường');

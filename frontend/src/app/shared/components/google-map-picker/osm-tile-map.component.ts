@@ -15,10 +15,11 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { OpenFreeMapLayerComponent } from './open-free-map-layer.component';
 
 /**
- * Lightweight, dependency-free slippy map rendering real OpenStreetMap raster tiles.
- * Works under the site CSP (img-src https:) without any API key; one pin per marker,
+ * Interactive map with OpenStreetMap raster tiles and a lazy OpenFreeMap vector fallback.
+ * No API key is needed. Each marker has one pin and
  * pins are only grouped into a cluster when they overlap on screen.
  */
 export interface MapMarker {
@@ -43,9 +44,6 @@ export interface MapTile {
   url: string;
   left: number;
   top: number;
-  zoom?: number;
-  wrappedX?: number;
-  ty?: number;
 }
 
 export const OSM_TILE_SIZE = 256;
@@ -295,8 +293,7 @@ export function computeVisibleTiles(
   center: { lat: number; lng: number },
   zoom: number,
   width: number,
-  height: number,
-  hostIndex = 0
+  height: number
 ): MapTile[] {
   const n = Math.pow(2, zoom);
   const c = latLngToWorldPx(center.lat, center.lng, zoom);
@@ -312,12 +309,9 @@ export function computeVisibleTiles(
       const wrappedX = ((tx % n) + n) % n;
       tiles.push({
         key: `${zoom}/${tx}/${ty}`,
-        url: buildOsmTileUrl(zoom, wrappedX, ty, hostIndex),
+        url: buildOsmTileUrl(zoom, wrappedX, ty),
         left: Math.round(tx * OSM_TILE_SIZE - originX),
         top: Math.round(ty * OSM_TILE_SIZE - originY),
-        zoom,
-        wrappedX,
-        ty,
       });
     }
   }
@@ -327,6 +321,7 @@ export function computeVisibleTiles(
 @Component({
   selector: 'app-osm-tile-map',
   standalone: true,
+  imports: [OpenFreeMapLayerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'flex flex-col relative w-full h-full' },
   template: `
@@ -391,6 +386,16 @@ export function computeVisibleTiles(
         </svg>
       }
 
+      @if (usingVectorMap()) {
+        <app-open-free-map-layer
+          [center]="center()"
+          [zoom]="zoom()"
+          [size]="size()"
+          (ready)="onVectorReady()"
+          (failed)="onVectorFailed()"
+        />
+      }
+
       @for (tile of renderedTiles(); track tile.key) {
         <img
           [src]="tile.url"
@@ -430,7 +435,7 @@ export function computeVisibleTiles(
             <button
               type="button"
               data-testid="map-pin-marker"
-              class="absolute -translate-x-1/2 -translate-y-1/2 min-h-11 max-w-[200px] sm:max-w-[260px] px-3 py-1.5 rounded-full text-xs font-bold tabular-nums shadow-md border transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
+              class="absolute -translate-x-1/2 -translate-y-1/2 min-h-11 max-w-[min(200px,100%-8rem)] sm:max-w-[min(260px,100%-8rem)] px-3 py-1.5 rounded-full text-xs font-bold tabular-nums shadow-md border transition-colors cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
               [class]="cluster.markers[0].id === selectedId()
                 ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-white z-20'
                 : 'bg-[var(--surface-card)] text-[var(--text-primary)] border-[var(--border-strong)] hover:bg-[var(--surface-subtle)] z-10'"
@@ -447,7 +452,7 @@ export function computeVisibleTiles(
               (click)="markerSelect.emit(cluster.markers[0].id)"
             >
               <i class="pi pi-map-marker text-xs shrink-0" aria-hidden="true"></i>
-              <span class="truncate">{{ cluster.markers[0].label }}</span>
+              <span class="min-w-0 truncate">{{ cluster.markers[0].label }}</span>
             </button>
           } @else {
             <button
@@ -471,7 +476,8 @@ export function computeVisibleTiles(
         }
       }
 
-      <div class="absolute top-3 right-3 z-30 flex flex-col rounded-lg overflow-hidden border border-[var(--border-strong)] bg-[var(--surface-card)] shadow-sm">
+      <!-- Allow 4rem on each side of a centred pin for the 44px controls, border and inset. -->
+      <div data-testid="map-zoom-controls" class="absolute top-3 right-3 z-30 flex flex-col rounded-lg overflow-hidden border border-[var(--border-strong)] bg-[var(--surface-card)] shadow-sm">
         <button
           type="button"
           class="w-11 h-11 inline-flex items-center justify-center text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] cursor-pointer text-base font-bold disabled:opacity-40"
@@ -508,16 +514,25 @@ export function computeVisibleTiles(
       <div
         data-testid="osm-attribution-badge"
         [class.max-sm:hidden]="tileLayerState() === 'offline'"
-        class="absolute bottom-0 right-0 z-30 bg-[var(--surface-card)] border-t border-l border-[var(--border-subtle)] px-2 text-xs text-[var(--text-secondary)] rounded-tl inline-flex items-center gap-1 shadow-xs"
+        [class.flex-wrap]="usingVectorMap()"
+        [style.font-size.px]="usingVectorMap() && size().width < 270 ? 11 : null"
+        class="absolute bottom-0 right-0 z-30 max-w-full justify-end bg-[var(--surface-card)] border-t border-l border-[var(--border-subtle)] px-2 text-xs text-[var(--text-secondary)] rounded-tl inline-flex items-center gap-1 shadow-xs"
       >
-        <span aria-hidden="true">©</span>
+        @if (usingVectorMap()) {
+          <a href="https://openfreemap.org/" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center min-h-11 underline" (pointerdown)="$event.stopPropagation()">OpenFreeMap</a>
+          <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener noreferrer"
+             class="inline-flex items-center min-h-11 underline" (pointerdown)="$event.stopPropagation()">© OpenMapTiles</a>
+        }
         <a
           href="https://www.openstreetmap.org/copyright"
+          aria-label="© OpenStreetMap"
+          title="OpenStreetMap"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center min-h-11 px-1.5 text-[var(--text-primary)] underline font-medium hover:text-[var(--brand-primary)]"
+          class="inline-flex items-center min-h-11 px-0.5 text-[var(--text-primary)] underline font-medium hover:text-[var(--brand-primary)]"
           (pointerdown)="$event.stopPropagation()"
-        >OpenStreetMap</a>
+        >© {{ usingVectorMap() && size().width < 330 ? 'OSM' : 'OpenStreetMap' }}</a>
       </div>
     </div>
 
@@ -595,11 +610,11 @@ export class OsmTileMapComponent {
   readonly center = signal<{ lat: number; lng: number }>({ lat: 16.0, lng: 106.5 });
   readonly size = signal<{ width: number; height: number }>({ width: 640, height: 400 });
   readonly failedTileKeys = signal<ReadonlySet<string>>(new Set());
-  readonly fallbackTileKeys = signal<ReadonlySet<string>>(new Set());
-  readonly activeTileHostIndex = signal<number>(0);
+  readonly usingVectorMap = signal(false);
   readonly tileLayerState = signal<'probing' | 'ready' | 'offline'>('probing');
   readonly focusedClusterKey = signal<string | null>(null);
   readonly probeTimeoutMs = 6500;
+  readonly vectorTimeoutMs = 12000;
   private probeTimer: ReturnType<typeof setTimeout> | null = null;
   private activeProbeKey: string | null = null;
   readonly loadedTileKeys = signal<ReadonlySet<string>>(new Set());
@@ -612,65 +627,65 @@ export class OsmTileMapComponent {
   }
 
   onTileLoad(key: string): void {
-    const prev = this.loadedTileKeys();
-    if (!prev.has(key)) {
-      this.loadedTileKeys.set(new Set([...prev, key]));
-    }
-    this.clearProbeTimer();
+    if (this.usingVectorMap() || this.tileLayerState() === 'offline') return;
+    this.loadedTileKeys.update(keys => new Set(keys).add(key));
     if (this.tileLayerState() === 'probing') {
+      this.clearProbeTimer();
       this.activeProbeKey = null;
       this.tileLayerState.set('ready');
     }
   }
 
   onTileError(key: string): void {
-    const isNavigatorOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    const loaded = this.loadedTileKeys();
-    if (loaded.has(key)) {
-      const updatedLoaded = new Set(loaded);
-      updatedLoaded.delete(key);
-      this.loadedTileKeys.set(updatedLoaded);
-    }
-
-    if (this.tileLayerState() === 'probing') {
-      const nextHostIndex = this.activeTileHostIndex() + 1;
-      if (!isNavigatorOffline && nextHostIndex < OSM_TILE_HOSTS.length) {
-        this.activeTileHostIndex.set(nextHostIndex);
-        this.startProbeTimer();
-        return;
-      }
-      this.activeProbeKey = null;
-      this.clearProbeTimer();
-      this.tileLayerState.set('offline');
+    if (this.usingVectorMap() || this.tileLayerState() === 'offline') return;
+    if (this.tileLayerState() === 'probing' || !this.isOnline()) {
+      this.tryVectorMap();
       return;
     }
 
-    const currentHostIndex = this.activeTileHostIndex();
-    const fallbacks = this.fallbackTileKeys();
-    if (!isNavigatorOffline && currentHostIndex + 1 < OSM_TILE_HOSTS.length && !fallbacks.has(key)) {
-      this.fallbackTileKeys.set(new Set([...fallbacks, key]));
+    const failed = new Set(this.failedTileKeys()).add(key);
+    this.failedTileKeys.set(failed);
+    const visible = this.tiles();
+    const errors = visible.filter(tile => failed.has(tile.key)).length;
+    const loaded = visible.filter(tile => !failed.has(tile.key) && this.isTileLoaded(tile.key)).length;
+    // A cached centre tile can succeed even when the rest of the viewport is unreachable.
+    if (errors === visible.length || (errors >= 2 && loaded <= 1)) this.tryVectorMap();
+  }
+
+  private isOnline(): boolean {
+    return typeof navigator === 'undefined' || navigator.onLine !== false;
+  }
+
+  private tryVectorMap(): void {
+    this.clearProbeTimer();
+    this.activeProbeKey = null;
+    if (!this.isOnline()) {
+      this.tileLayerState.set('offline');
       return;
     }
+    this.usingVectorMap.set(true);
+    this.tileLayerState.set('probing');
+    this.startProbeTimer();
+  }
 
-    const prev = this.failedTileKeys();
-    const next = prev.has(key) ? prev : new Set([...prev, key]);
-    if (next !== prev) {
-      this.failedTileKeys.set(next);
-    }
+  onVectorReady(): void {
+    if (!this.usingVectorMap()) return;
+    this.clearProbeTimer();
+    this.tileLayerState.set('ready');
+  }
 
-    const currentTiles = this.tiles();
-    const allCurrentFailed = currentTiles.length > 0 && currentTiles.every((t) => next.has(t.key));
-    const waveFailedWithNoAdditionalLoads = this.loadedTileKeys().size <= 1 && next.size >= 2;
-    if (this.tileLayerState() === 'ready' && (isNavigatorOffline || allCurrentFailed || waveFailedWithNoAdditionalLoads)) {
-      this.tileLayerState.set('offline');
-    }
+  onVectorFailed(): void {
+    if (!this.usingVectorMap()) return;
+    this.clearProbeTimer();
+    this.usingVectorMap.set(false);
+    this.tileLayerState.set('offline');
   }
 
   retryTiles(): void {
+    if (!this.isOnline()) return;
     this.clearProbeTimer();
     this.activeProbeKey = null;
-    this.activeTileHostIndex.set(0);
-    this.fallbackTileKeys.set(new Set());
+    this.usingVectorMap.set(false);
     this.loadedTileKeys.set(new Set());
     this.failedTileKeys.set(new Set());
     this.tileLayerState.set('probing');
@@ -689,11 +704,14 @@ export class OsmTileMapComponent {
     if (typeof window === 'undefined' || this.tileLayerState() !== 'probing') return;
     this.probeTimer = setTimeout(() => {
       if (!this.destroyed && this.tileLayerState() === 'probing') {
-        this.tileLayerState.set('offline');
+        if (this.usingVectorMap()) {
+          this.onVectorFailed();
+        } else {
+          this.tryVectorMap();
+        }
         this.cdr.markForCheck();
-        this.scheduleViewportRemeasure();
       }
-    }, this.probeTimeoutMs);
+    }, this.usingVectorMap() ? this.vectorTimeoutMs : this.probeTimeoutMs);
   }
 
   private dragStart: {
@@ -728,25 +746,12 @@ export class OsmTileMapComponent {
 
   readonly tiles = computed<MapTile[]>(() => {
     const { width, height } = this.size();
-    const baseHostIndex = this.activeTileHostIndex();
-    const perTileFallbacks = this.fallbackTileKeys();
-    const computedTiles = computeVisibleTiles(this.center(), this.zoom(), width, height, baseHostIndex);
+    const computedTiles = computeVisibleTiles(this.center(), this.zoom(), width, height);
     const stabilized = computedTiles.map((tile) => {
-      const effectiveHostIndex =
-        perTileFallbacks.has(tile.key) && baseHostIndex + 1 < OSM_TILE_HOSTS.length
-          ? baseHostIndex + 1
-          : baseHostIndex;
-      const effectiveUrl =
-        effectiveHostIndex === baseHostIndex || tile.zoom === undefined || tile.wrappedX === undefined || tile.ty === undefined
-          ? tile.url
-          : buildOsmTileUrl(tile.zoom, tile.wrappedX, tile.ty, effectiveHostIndex);
       const cached = this.tileObjectCache.get(tile.key);
-      if (cached && cached.url === effectiveUrl && cached.left === tile.left && cached.top === tile.top) {
-        return cached;
-      }
-      const resolvedTile: MapTile = effectiveUrl === tile.url ? tile : { ...tile, url: effectiveUrl };
-      this.tileObjectCache.set(tile.key, resolvedTile);
-      return resolvedTile;
+      if (cached && cached.left === tile.left && cached.top === tile.top) return cached;
+      this.tileObjectCache.set(tile.key, tile);
+      return tile;
     });
     if (
       stabilized.length === this.lastTiles.length &&
@@ -784,7 +789,7 @@ export class OsmTileMapComponent {
   readonly renderedTiles = computed<MapTile[]>(() => {
     const state = this.tileLayerState();
     let next: MapTile[];
-    if (state === 'offline') {
+    if (state === 'offline' || this.usingVectorMap()) {
       next = [];
     } else {
       const failed = this.failedTileKeys();
@@ -902,7 +907,7 @@ export class OsmTileMapComponent {
     });
 
     afterNextRender(() => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      if (!this.isOnline()) {
         this.tileLayerState.set('offline');
         this.cdr.markForCheck();
       } else {
