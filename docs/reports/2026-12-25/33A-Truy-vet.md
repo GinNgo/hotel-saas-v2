@@ -2,6 +2,29 @@
 
 Mốc [ccedbb9](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97254b9259399adf28b11ae99) có 73 ca trong danh mục khóa luận. Các mã UC giữ nguyên số hiệu gốc và có khoảng trống. Mỗi mã UC trong bảng mở vị trí mã nguồn đối chiếu. Mã AD và SD mở sơ đồ. Mã TC mở điều kiện, các bước, kết quả cần kiểm tra và ngoại lệ.
 
+## Bản K7 trên Staging
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium.
+
+| Phạm vi | Quy tắc cần kiểm tra | Mã nguồn |
+| --- | --- | --- |
+| Thuê bao | Đối chiếu đơn giá và số tiền phải trả ở cả sáu kỳ hạn. | [Tính giá](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/backend/src/HotelSaas.Application/Subscriptions/Common/SubscriptionPricing.cs#L11) |
+| Xác nhận giao dịch | Một giao dịch hoàn tất chỉ gia hạn một lần. | [Nhận lại xác nhận](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/backend/src/HotelSaas.Application/Subscriptions/Commands/ConfirmSubscriptionPayment/ConfirmSubscriptionPaymentCommand.cs#L222) |
+| Giữ phòng | So sánh thời điểm phòng khả dụng ở ba giao diện sau khi hết hạn. | [Tác vụ định kỳ](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/backend/src/HotelSaas.Infrastructure/Services/ExpiredHoldSweepBackgroundService.cs#L36) |
+
+Các dòng này mô tả điều kiện cần kiểm tra. Bốn ca trình duyệt công khai không thực hiện các giao dịch trên.
+
+## Giao diện của bản trước K7
+
+ [CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) đã triển khai [`644f454e`](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18) lên [Staging](https://luxustay.duckdns.org/) lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam). Các liên kết mã nguồn trong bảng gốc vẫn trỏ về phiên bản thiết kế.
+
+| Yêu cầu | Điểm cần kiểm tra ở phiên bản triển khai | Minh chứng kỹ thuật |
+|---|---|---|
+| US-4.5 · UC-40 · [TC-40](35A-Ca-nghiep-vu.md#tc-40) | Nếu một thẻ phía sau dùng trùng ảnh bìa, cơ sở đầu tiên vẫn xuất hiện ở vị trí nổi bật. Tên và liên kết phải đúng cả khi các ảnh lần lượt tải lỗi. | [Giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/booking.page.ts) và [ca thử ảnh trùng, ảnh lỗi](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) |
+| US-4.5 · UC-40 · [AD-40](33B-So-do.md#ad-40) | Với một cơ sở chỉ có một ảnh tải lên, giữ ảnh đó và ẩn điều khiển chuyển ảnh. Đối chiếu tên, loại hình và hạng sao với thông tin cơ sở. | [Kiểm thử hiển thị](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) và [phiếu B2C-01](37A-Phieu-thu.md) |
+
+Hai tình huống bổ sung cho UC-40 giữ nguyên số lượng ca trong danh mục. Việc kiểm tra phòng trống, báo giá và tạo giữ chỗ thuộc UC-42 đến UC-44.
+
 | Sơ đồ | Nhóm nghiệp vụ | Số ca | Đặc tả | Kiểm thử |
 | --- | --- | --- | --- | --- |
 | [UCD-01](33B-So-do.md#ucd-01) | Đối tác và thuê bao | 7 | [Yêu cầu](#ucd-01) | [Ca thử](35A-Ca-nghiep-vu.md#ucd-01) |
@@ -23,6 +46,8 @@ Mốc [ccedbb9](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97
 ## UCD-01
 
 **Đối tác và thuê bao**
+
+Với UC-04 và UC-05, xem [quy tắc báo giá sáu kỳ hạn](33-SRS-SDD.md) và [xử lý xác nhận thanh toán lặp lại](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Application/Subscriptions/Commands/ConfirmSubscriptionPayment/ConfirmSubscriptionPaymentCommand.cs#L222). Bảng bên dưới giữ mã yêu cầu của tài liệu gốc.
 
 | Mã và liên kết mã nguồn | Yêu cầu | Nghiệp vụ | Hoạt động và tuần tự | Ca thử |
 | --- | --- | --- | --- | --- |

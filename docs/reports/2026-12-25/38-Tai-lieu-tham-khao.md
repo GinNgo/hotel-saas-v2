@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:36 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -31,7 +31,7 @@ Trong quá trình thực hiện đề tài, nhóm tham khảo các công trình 
 
 ## 2. Danh mục tài liệu tham khảo
 
-Danh mục được trình bày theo thứ tự trích dẫn trong bản khóa luận đang đối chiếu.
+Số thứ tự và số trang trong bảng theo bản khóa luận dùng khi lập danh mục. Khi dàn trang lại, số trang trích dẫn có thể thay đổi.
 
 | STT | Tài liệu tham khảo | Ngôn ngữ | Trang trích dẫn trong khóa luận |
 | :-: | - | :-: | :-: |
@@ -42,7 +42,7 @@ Danh mục được trình bày theo thứ tự trích dẫn trong bản khóa l
 | 5 | Ferraiolo, D. và Kuhn, R. (1992). [Role-Based Access Controls](https://csrc.nist.gov/pubs/conference/1992/10/13/rolebased-access-controls/final). Proceedings of the 15th National Computer Security Conference, tr. 554–563. | EN | 7 |
 | 6 | Fowler, M. (2011). [CQRS](https://martinfowler.com/bliki/CQRS.html). MartinFowler.com. | EN | 8 |
 | 7 | FrontDesk Master. [Cloud-based Property Management System](https://www.frontdeskmaster.io/). | EN | 3 |
-| 8 | Google. [Function calling with the Gemini API](https://aistudio.google.com/docs/function-calling). Gemini API Documentation. | EN | 11 |
+| 8 | Google. [Function calling with the Gemini API](https://ai.google.dev/gemini-api/docs/function-calling). Gemini API Documentation. | EN | 11 |
 | 9 | Hotelogix. [Hotel Management Software & Cloud PMS](https://www.hotelogix.com/). | EN | 3 |
 | 10 | Mell, P. và Grance, T. (2011). [The NIST Definition of Cloud Computing](https://csrc.nist.gov/pubs/sp/800/145/final). NIST Special Publication 800-145. | EN | 7 |
 | 11 | Mews. [The Hospitality Management Software of the Future](https://www.mews.com/en). | EN | 3 |
@@ -70,6 +70,14 @@ Danh mục được trình bày theo thứ tự trích dẫn trong bản khóa l
 | Đánh giá khả năng sử dụng | [3] | Xây dựng phiếu khảo sát và phương pháp tính điểm System Usability Scale (SUS). |
 
 Các tài liệu giới thiệu sản phẩm được sử dụng để khảo sát và so sánh chức năng do nhà cung cấp công bố. Các tài liệu nghiên cứu và tài liệu kỹ thuật được sử dụng làm cơ sở cho việc phân tích, thiết kế và triển khai hệ thống.
+
+## 4. Nguồn đối chiếu phiên bản triển khai
+
+**Bản đối chiếu ngày 25/12/2026**
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
+
+[Nhật ký CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) ghi nhận bản trước đó [644f454e](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18) trên Staging. [Báo cáo minh chứng](39-Minh-chung.md) ghi lại tình trạng dịch vụ ngày 25/12 và các lần kiểm thử trước đó. Nhóm dùng các nguồn này để xác định phạm vi kết quả thực nghiệm và thống kê riêng 18 tài liệu tham khảo ở mục 2.
 
 ---
 
