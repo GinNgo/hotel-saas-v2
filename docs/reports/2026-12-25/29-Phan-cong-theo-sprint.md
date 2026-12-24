@@ -8,7 +8,7 @@ Cập nhật đến ngày **24/12/2026**
 
 ## Phạm vi phụ trách
 
-Báo cáo tổng hợp công việc của ba thành viên từ ngày 03/10 đến ngày 24/12/2026. Mỗi thành viên phụ trách một phần nghiệp vụ xuyên suốt và phối hợp kiểm tra các bước bàn giao giữa khách đặt phòng, lễ tân và thu ngân.
+Ba thành viên thực hiện các nhiệm vụ dưới đây theo [lộ trình nhóm][lotrinh]. Báo cáo tổng hợp kết quả của 11 sprint từ ngày 03/10/2026 đến hết ngày 24/12/2026.
 
 | Thành viên | MSSV | Trách nhiệm xuyên suốt |
 |---|---|---|
@@ -16,11 +16,11 @@ Báo cáo tổng hợp công việc của ba thành viên từ ngày 03/10 đế
 | **Nguyễn Khôi Nguyên** | 24TX810011 | Quản lý danh mục, bảng giá, hóa đơn và báo cáo doanh thu. Đo tải tìm kiếm và chuẩn bị khảo sát trải nghiệm đặt phòng. |
 | **Trần Trọng Tân** | 24TX810025 | Phát triển nghiệp vụ lễ tân, thu ngân và buồng phòng. Kiểm thử liên thông và chuẩn bị nghiệm thu với nhân viên. |
 
-Bảng tổng hợp 11 sprint đầu của [lộ trình nhóm][lotrinh]. Mỗi khoảng ngày trong tiêu đề có liên kết tới dòng ghi thời gian của sprint. Sprint 01–10 dùng thời gian ghi trong báo cáo tuần. Ngày 02/11 xuất hiện trong cả [tuần 04][t04] và [tuần 05][t05]. Riêng tuần 06, nhóm dùng [báo cáo của Tân][tan06] để xác định ngày vì báo cáo chung gộp hai tuần 05 và 06.
+Thời gian của các sprint 01–10 lấy theo báo cáo tuần. Ngày 02/11 xuất hiện trong cả [tuần 04][t04] và [tuần 05][t05]. Riêng sprint 06 dùng mốc trong [báo cáo của Tân][tan06] vì báo cáo nhóm gộp hai tuần 05 và 06.
 
-Theo [kế hoạch tuần 11][kh11], sprint 11 kéo dài từ 17 đến 25/12/2026. Kết quả trong bảng được cập nhật đến [ngày 24/12][ngaycapnhat]. Lịch nộp trên [cổng trường][cong578] được tính riêng.
+Theo [kế hoạch][kh11], sprint 11 kéo dài từ 17 đến 25/12/2026. [Báo cáo nhóm][ky11] ghi nhận công việc từ 17 đến 21/12. Bảng này bổ sung kết quả từ các báo cáo cá nhân và bản triển khai đến [ngày 24/12][ngaycapnhat].
 
-Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cáo hoặc minh chứng tương ứng. Các mã như C01, N01 và T01 là mã công việc trong kế hoạch của từng tuần.
+Nhấn vào **tên thành viên** để xem minh chứng cho từng nhiệm vụ hoặc **khoảng ngày** để đối chiếu lịch sprint. C01, N01 và T01 là mã công việc trong kế hoạch tuần.
 
 ## Công việc và kết quả theo tuần
 
@@ -39,7 +39,7 @@ Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cá
 | Thành viên | Nhiệm vụ | Kết quả thực hiện |
 |---|---|---|
 | **[An][an-w02]** | Xây dựng cổng đặt phòng cho khách | Tách trang tìm phòng khỏi giao diện quản trị. Khách có thể tìm cơ sở theo địa danh hoặc khoảng cách từ vị trí của mình. |
-| **[Nguyên][nguyen-w02]** | Lập lịch phòng cho lễ tân | Kết nối dữ liệu phòng với lưới lịch và biểu mẫu đặt tại quầy. Lễ tân có thể kiểm tra sức chứa và hiệu lực của báo giá trước khi xác nhận. |
+| **[Nguyên][nguyen-w02]** | Lập lịch phòng cho lễ tân | Lễ tân xem phòng trống trên lưới lịch và lập đơn tại quầy. Khi lễ tân đổi hạng phòng, thời gian lưu trú hoặc số khách, hệ thống tính lại giá dự kiến. |
 | **[Tân][tan-w02]** | Xử lý nhận phòng, thu tiền và trả phòng | Ghi nhận khoản thu bằng tiền mặt hoặc chuyển khoản. Khi trả phòng, hệ thống kiểm tra số dư trên bảng kê để lễ tân xử lý khoản còn thiếu. |
 
 **Minh chứng** · [Báo cáo tuần 02][t02]
@@ -60,17 +60,17 @@ Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cá
 |---|---|---|
 | **[An][an-w04]** | Kết nối VNPay Sandbox | Kiểm tra chữ ký trên thông báo thanh toán gửi về máy chủ. Khi cổng xác nhận giao dịch hợp lệ, hệ thống cập nhật trạng thái đơn đặt phòng. |
 | **[Nguyên][nguyen-w04]** | Xuất báo cáo và hóa đơn | Tạo bảng kê doanh thu, đơn đặt phòng trong Excel và hóa đơn PDF có chi tiết dịch vụ. Giới hạn số liệu xuất theo phạm vi nhân viên được phép xem. |
-| **[Tân][tan-w04]** | Cảnh báo hết hạn và xử lý hủy đơn | Gửi thông báo cho lễ tân khi còn ba phút giữ chỗ. Cho phép gia hạn một lần thêm năm phút và bổ sung cách tính phí khi khách hủy đơn. |
+| **[Tân][tan-w04]** | Cảnh báo hết hạn giữ phòng và xử lý hủy đơn | Trang giữ phòng hiển thị cảnh báo khi còn tối đa ba phút. Khách có thể gia hạn một lần thêm năm phút và xem trước phí hủy đơn. |
 
 **Minh chứng** · [Báo cáo tuần 04][t04]
 
-### Sprint 05 · [02–09/11][ngay05] · Xác thực tài khoản, tra cứu hóa đơn và hoàn tiền
+### Sprint 05 · [02–09/11][ngay05] · Xác thực tài khoản, tra cứu đơn từ hóa đơn và hoàn tiền
 
 | Thành viên | Nhiệm vụ | Kết quả thực hiện |
 |---|---|---|
-| **[An][an-w05]** | Xác thực khách hàng và tự động triển khai | Kết hợp xác minh email với mã OTP điện thoại, bổ sung đăng nhập Google và thiết lập quy trình đưa phiên bản mới lên máy chủ thử nghiệm. |
-| **[Nguyên][nguyen-w05]** | Bổ sung mã tra cứu hóa đơn | Nhúng mã QR vào hóa đơn PDF để khách mở lại thông tin giao dịch. Lưu phương thức thanh toán ưu tiên và thêm bộ lọc cho báo cáo doanh thu. |
-| **[Tân][tan-w05]** | Kiểm soát phê duyệt và chi hoàn tiền | Tách bước duyệt khỏi bước chi theo quy trình D23. Dùng khóa giao dịch để ngăn hai thu ngân cùng chi một khoản, đồng thời gửi thông báo đến đúng chi nhánh. |
+| **[An][an-w05]** | Xác thực tài khoản và tự động triển khai | Khách xác thực số điện thoại bằng OTP trước khi giữ phòng. Tài khoản nhân viên cần có email hoặc số điện thoại đã xác thực để đăng nhập. An bổ sung đăng nhập Google và tự động hóa việc triển khai lên máy chủ thử nghiệm. |
+| **[Nguyên][nguyen-w05]** | Tra cứu đơn đặt phòng từ hóa đơn | Khách quét mã QR trên hóa đơn PDF để xem thông tin và trạng thái đơn đặt phòng. Hệ thống lưu phương thức thanh toán khách chọn và cho phép lọc doanh thu theo kỳ và loại phòng. |
+| **[Tân][tan-w05]** | Kiểm soát duyệt và chi hoàn tiền theo quy trình D23 | Tách bước duyệt khỏi bước chi và gửi thông báo theo chi nhánh. Khi nhóm mô phỏng hai thu ngân cùng xác nhận chi cho một hồ sơ, hệ thống chỉ ghi nhận một lần. |
 
 **Minh chứng** · [Báo cáo tuần 05][t05]
 
@@ -98,7 +98,7 @@ Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cá
 
 | Thành viên | Nhiệm vụ | Kết quả thực hiện |
 |---|---|---|
-| **[An][an-w08]** | Tích hợp Gemini và ổn định máy chủ | Kết nối tính năng gợi ý phòng với Gemini. Sửa lỗi thu thập chỉ số trên máy chủ và che dữ liệu nhạy cảm trong nhật ký yêu cầu. |
+| **[An][an-w08]** | Tích hợp Gemini và ổn định máy chủ | Viết mã gợi ý phòng bằng Gemini, sửa lỗi thu thập chỉ số và che dữ liệu nhạy cảm trong nhật ký. Nhóm chuyển việc cấu hình khóa API và kiểm tra tính năng trên máy chủ thử nghiệm sang sprint 09. |
 | **[Nguyên][nguyen-w08]** | Xây dựng kịch bản tìm phòng bằng k6 | Mô phỏng tìm kiếm tại 34 tỉnh, thành với ngày nhận phòng, ngày trả phòng, số khách và khoảng giá. Chuẩn bị hai mức tải chính cho lần đo tuần sau. |
 | **[Tân][tan-w08]** | Xử lý hai vấn đề từ sprint 07 | Kết nối bảng buồng phòng với SignalR để nhân viên nhận thay đổi ngay. Bổ sung xử lý hồ sơ khách thiếu số điện thoại và kiểm tra các luồng chính bằng Playwright. |
 
@@ -119,7 +119,7 @@ Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cá
 | Thành viên | Nhiệm vụ | Kết quả thực hiện |
 |---|---|---|
 | **[An][an-w10]** | Khắc phục lỗi sau xác thực OTP | Tìm ra nguyên nhân khách đã xác thực nhưng chưa nhận mã giữ phòng. Sửa cấu hình Firebase trên máy chủ và kiểm tra lại thao tác đặt phòng. |
-| **[Nguyên][nguyen-w10]** | Tối ưu API danh mục tỉnh | Lưu đệm danh mục tỉnh để giảm thời gian xử lý mỗi yêu cầu. Trong hai lần đo đối chứng ở mức 100 người dùng ảo, p99 giảm từ 510,54 ms xuống 213,66 ms, đạt ngưỡng dưới 400 ms. |
+| **[Nguyên][nguyen-w10]** | Tối ưu API danh mục tỉnh | Ngày 12/12, với 100 người dùng ảo, p99 giảm từ 510,54 ms xuống 213,66 ms sau khi bổ sung bộ nhớ đệm. Khi [nhóm đo lại ngày 17/12][do17], p99 là 446,82 ms, vượt ngưỡng 400 ms. |
 | **[Tân][tan-w10]** | Kiểm tra lại quy trình tại quầy | Điều chỉnh ca kiểm thử nhận phòng để giờ chạy không làm sai kết quả. Chuẩn bị 29 tình huống cho lễ tân, thu ngân và buồng phòng. |
 
 **Minh chứng** · [Báo cáo tuần 10][t10] · [Số đo k6 trước và sau tối ưu][k6] · [Kết quả chạy lại 17/17 kịch bản ngày 17/12][e2e]
@@ -128,11 +128,11 @@ Trong mỗi bảng, **nhấn vào tên thành viên** để mở phần báo cá
 
 | Thành viên | Nhiệm vụ | Kết quả thực hiện |
 |---|---|---|
-| **[An][giamsat]** | Tích hợp bản phát hành và đối chiếu lỗi | Bổ sung [cảnh báo HTTP][canhbao] và kiểm tra quyền xem màn hình giám sát. Tích hợp [lịch sử trò chuyện, hỗ trợ khách và bàn giao ca][hotro] vào bản phát hành ngày 24/12. |
-| **[Nguyên][nguyen11]** | Kiểm tra giao diện và chuẩn bị đo trải nghiệm | Sửa nhãn liên kết giám sát và chạy lại 11/11 ca kiểm thử bố cục quản trị trên máy cá nhân. Bàn giao [bảng đo thời gian tìm và giữ phòng][mau] cùng [phiếu khảo sát SUS][khaosat]. |
-| **[Tân][tan11]** | Diễn tập và đối chiếu tồn phòng | [Diễn tập tự động][tapduot] 29 tình huống gồm 9 ca lễ tân, 11 ca thu ngân và 9 ca buồng phòng. Đối chiếu dữ liệu tồn phòng và khoảng đệm 30 phút dành cho dọn phòng. |
+| **[An][an-w11]** | Kiểm tra hệ thống giám sát và tồn phòng | Ngày 17/12, An kiểm tra quyền truy cập và chạy thành công [19/19 kịch bản Playwright][giamsat] trên bản `2db3912`. An xác nhận [47/47 cơ sở][dem17] đặt thời gian đệm dọn phòng 30 phút. An cũng bổ sung [cảnh báo HTTP][canhbao]. |
+| **[Nguyên][nguyen-w11]** | Sửa nhãn liên kết giám sát và chuẩn bị khảo sát | Sau khi sửa nhãn, Nguyên chạy lại bộ kiểm thử bố cục quản trị trên máy cá nhân và [đạt 11/11 ca][nhan11]. Trang giám sát còn chờ quét lại trên máy chủ thử nghiệm. Nguyên chuẩn bị [bảng đo thời gian tìm và giữ phòng][mau] và [phiếu khảo sát SUS][khaosat]. |
+| **[Tân][tan-w11]** | Diễn tập nghiệp vụ và kiểm tra lại tồn phòng | Ngày 22/12, Tân [kiểm tra lại tồn phòng][dem22] và xác nhận 48/48 cơ sở đặt thời gian đệm 30 phút. Trên máy cá nhân, [29/29 ca kiểm thử tự động][tapduot] đều đạt, gồm 9 ca lễ tân, 11 ca thu ngân và 9 ca buồng phòng. |
 
-**Minh chứng** · [Kế hoạch tuần 11][kh11] · [Kiểm thử trang giám sát][giamsat] · [Báo cáo của Nguyên][nguyen11] · [Báo cáo của Tân][tan11] · [Biên bản tồn phòng][tonphong]
+**Minh chứng** · [Báo cáo nhóm đến 21/12][t11] · [Báo cáo của Tân ngày 22/12][tan11] · [Báo cáo của Nguyên ngày 24/12][nguyen11] · [Biên bản đối chiếu tồn phòng][tonphong]
 
 ## Phối hợp và bàn giao đến ngày 24/12
 
@@ -140,11 +140,11 @@ Có thể đối chiếu phần việc của cả ba thành viên qua luồng gi
 
 | Nội dung | Kết quả và trách nhiệm còn lại |
 |---|---|
-| Bản chạy thử | Nhóm hợp nhất mã nguồn tại [PR #93][pr93]. [Kiểm thử tự động][ci] và [triển khai lên máy chủ][cd] đều thành công ngày 24/12. |
-| Báo cáo hội đồng | Theo [phân công viết báo cáo][phancong], An tổng hợp các chương và đối chiếu minh chứng. Nguyên viết phần hiệu năng, giao diện và phương pháp phân tích khảo sát. Tân tổng hợp nghiệp vụ vận hành, kiểm thử và tồn phòng. |
-| Nghiệm thu với người dùng | Tân chuẩn bị kịch bản thao tác tại quầy. Nguyên phối hợp đo thời gian đặt phòng và thu phiếu khảo sát. Nhóm đã có [biểu mẫu nghiệm thu][uat] và đang chờ dữ liệu thực tế để tính thời gian thao tác và điểm dễ sử dụng (SUS). |
+| Bản chạy thử | An tích hợp [lịch sử trò chuyện, hỗ trợ khách và bàn giao ca][hotro]. Ngày 24/12, nhóm hợp nhất [PR #93][pr93]. Cả [kiểm thử tự động][ci] và [triển khai lên máy chủ][cd] đều thành công trên bản `8356a94b`. |
+| Báo cáo hội đồng | Theo [phân công][phancong], An tổng hợp các chương và đối chiếu minh chứng. Nguyên [đã gửi đủ 7 mục][giaonhan] về kỹ thuật và phương pháp phân tích khảo sát. Tân [đã soạn phần vận hành, kiểm thử và tồn phòng][banthao]. |
+| Nghiệm thu với người dùng | Tân chuẩn bị công cụ bấm giờ và kịch bản cho lễ tân, thu ngân và nhân viên buồng phòng. Nguyên chuẩn bị đo thời gian đặt phòng và thu phiếu khảo sát. [Biên bản ngày 22/12][uat] ghi nhận chưa có người dùng thực hiện 29 ca nghiệm thu. Nhóm chưa có số đo thời gian hay phiếu SUS hợp lệ. |
 
-Trong [bảng theo dõi 19 chỉ số][chiso], nhóm tách kết quả kiểm thử tự động khỏi số đo của người dùng. Điểm SUS sẽ được tính khi nhóm thu đủ tối thiểu 10 phiếu hợp lệ.
+Nhóm theo dõi riêng kiểm thử tự động và nghiệm thu với người dùng trong [bảng 19 chỉ số][chiso]. Đến [ngày 24/12][tinhtrang], nhóm vẫn đang chờ dữ liệu thực tế. Để tính điểm khả dụng (SUS), nhóm cần ít nhất 10 phiếu hợp lệ.
 
 [lotrinh]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/team/ROADMAP-CHI-TIET-3-THANH-VIEN.md
 [phancong]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/team/PHAN-CONG-HOI-DONG-TUAN-11.md
@@ -222,3 +222,15 @@ Trong [bảng theo dõi 19 chỉ số][chiso], nhóm tách kết quả kiểm th
 [ngay11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/team/KE-HOACH-CHI-TIET-TUAN-11.md?plain=1#L13
 [sanpham]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md?plain=1#L5
 [ngaycapnhat]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L5
+[t11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md
+[ky11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L10-L13
+[an-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L54-L82
+[nguyen-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L8-L17
+[tan-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L103-L123
+[do17]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md?plain=1#L138-L142
+[giaonhan]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/team/PHAN-CONG-HOI-DONG-TUAN-11.md?plain=1#L7-L13
+[dem17]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md?plain=1#L12-L19
+[dem22]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md?plain=1#L99-L116
+[nhan11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L31-L45
+[banthao]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L208
+[tinhtrang]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L8-L10
