@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Quotes.Services;
@@ -44,19 +45,8 @@ public sealed class CalculatePublicQuoteQueryHandler : IRequestHandler<Calculate
             throw new BadRequestException("ERR_INVALID_SLUG", "Mã đường dẫn cơ sở không hợp lệ.");
         }
 
-        var normalizedSlug = request.PropertySlug.Trim().ToLowerInvariant();
-
-        var property = await _context.Properties
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Status == PropertyStatus.Active && p.IsPublished &&
-                                     (p.Slug.ToLower() == normalizedSlug || p.Id.ToString() == normalizedSlug),
-                                 cancellationToken);
-
-        if (property == null)
-        {
-            throw new NotFoundException("Không tìm thấy cơ sở lưu trú.");
-        }
+        var (property, _) = await PublicPropertyMappingHelper.LoadPublicPropertyAsync(
+            _context, request.PropertySlug, cancellationToken);
 
         var roomType = await _context.RoomTypes
             .IgnoreQueryFilters()

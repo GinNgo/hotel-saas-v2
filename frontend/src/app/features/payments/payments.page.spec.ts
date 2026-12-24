@@ -1651,6 +1651,48 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     });
 
     describe('Cashier Quick-Charge Inline Folio Item Form', () => {
+      it.each([
+        { unitPrice: 18000 },
+        { category: 'Laundry' },
+        { name: 'Nước khoáng' },
+        { unit: 'lon' }
+      ])('requires a new selection after a catalog refresh changes %o', change => {
+        mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+        component = TestBed.createComponent(PaymentsPage).componentInstance;
+        component.loadFolio('res-001-bbbb');
+        component.toggleAddFolioItemForm();
+        const original = component.catalog.items()[0];
+        component.applyFolioItemPreset(original);
+        const updated = { ...original, ...change };
+        vi.spyOn(TestBed.inject(ServiceCatalogService), 'list').mockReturnValue(of([updated]));
+        component.catalog.load();
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(mockReservationService.addFolioItem).not.toHaveBeenCalled();
+        expect(component.folioItemError()).toContain('chọn lại');
+        expect(component.selectedPresetItemCode).toBeNull();
+
+        component.applyFolioItemPreset(updated);
+        component.folioItemUnitPrice = 1;
+        mockReservationService.addFolioItem.mockReturnValueOnce(of(sampleFolio));
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(mockReservationService.addFolioItem).toHaveBeenCalledWith('res-001-bbbb', expect.objectContaining({
+          itemCode: updated.code, description: updated.name, category: updated.category, unitPrice: updated.unitPrice
+        }));
+      });
+
+      it('requires one whole unit in stock only for tracked items', () => {
+        component = TestBed.createComponent(PaymentsPage).componentInstance;
+        component.toggleAddFolioItemForm();
+        const item = component.catalog.items()[0];
+        vi.spyOn(TestBed.inject(ServiceCatalogService), 'list').mockReturnValue(of([
+          { ...item, code: 'LOW', trackStock: true, stockQuantity: 0.99 },
+          { ...item, code: 'ONE', trackStock: true, stockQuantity: 1 },
+          { ...item, code: 'FEE', trackStock: false, stockQuantity: 0 }
+        ]));
+        component.catalog.load();
+        expect(component.catalog.items().map(row => row.code)).toEqual(['ONE', 'FEE']);
+      });
+
       it('should toggle + Phụ thu / Minibar form, submit preset Minibar and custom Surcharge items, update folio() signal, and guard double-submit', () => {
         mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
         const updatedMinibarFolio: FolioDto = {

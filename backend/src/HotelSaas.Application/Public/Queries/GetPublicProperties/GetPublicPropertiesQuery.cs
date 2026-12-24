@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Utils;
 using HotelSaas.Application.Public.DTOs;
@@ -755,32 +756,23 @@ internal static class PublicPropertyMappingHelper
         }
     }
 
-    internal static async Task<Tenant?> LoadActiveTenantByIdAsync(
+    internal static async Task<(Property Property, Tenant Tenant)> LoadPublicPropertyAsync(
         IApplicationDbContext context,
-        Guid tenantId,
+        string slugOrId,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var tenantsSet = context.Tenants;
-            if (tenantsSet is null)
-            {
-                return null;
-            }
+        var key = slugOrId.Trim().ToLowerInvariant();
+        var matches = await (
+            from property in context.Properties.IgnoreQueryFilters().AsNoTracking()
+            join tenant in context.Tenants.IgnoreQueryFilters().AsNoTracking() on property.TenantId equals tenant.Id
+            where tenant.Status == TenantStatus.Active && property.Status == PropertyStatus.Active &&
+                  property.IsPublished && (property.Slug.ToLower() == key || property.Id.ToString() == key)
+            select new { Property = property, Tenant = tenant })
+            .Take(1)
+            .ToListAsync(cancellationToken);
 
-            var tenants = await tenantsSet
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(t => t.Id == tenantId && t.Status == TenantStatus.Active)
-                .Take(1)
-                .ToListAsync(cancellationToken);
-
-            return tenants.FirstOrDefault();
-        }
-        catch (NotImplementedException)
-        {
-            return null;
-        }
+        var match = matches.FirstOrDefault() ?? throw new NotFoundException("Không tìm thấy cơ sở lưu trú.");
+        return (match.Property, match.Tenant);
     }
 
     internal static async Task<List<RoomTypeRate>> LoadActiveRatesAsync(

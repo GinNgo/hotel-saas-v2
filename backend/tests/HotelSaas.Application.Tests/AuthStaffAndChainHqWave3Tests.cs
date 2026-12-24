@@ -443,6 +443,37 @@ public sealed class AuthStaffAndChainHqWave3Tests
     }
 
     [Fact]
+    public async Task StaffRoleOnly_RejectsConflictingSystemRole_AndAllowsCustomJobTitle()
+    {
+        var service = new StubTenantService { TenantId = Guid.NewGuid() };
+        var db = new FakeWave3DbContext(service);
+        var role = new AccessRole { Id = Guid.NewGuid(), Code = "MANAGER", IsSystemRole = true };
+        db.AccessRoleList.Add(role);
+        var member = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = service.TenantId!.Value, UserId = Guid.NewGuid(),
+            RoleId = role.Id, Role = role, StaffRole = StaffRole.Manager, IsActive = true,
+            PropertyId = Guid.NewGuid()
+        };
+        db.TenantStaffList.Add(member);
+        var handler = new UpdateStaffMemberCommandHandler(db, service);
+        var request = new UpdateStaffMemberCommand { Id = member.Id, StaffRole = StaffRole.Housekeeper };
+        var error = await Assert.ThrowsAsync<BadRequestException>(() =>
+            handler.Handle(request with { IsActive = false, PropertyId = Guid.Empty }, default));
+        Assert.Equal("ERR_STAFF_ROLE_REQUIRED", error.ErrorCode);
+        Assert.Equal(StaffRole.Manager, member.StaffRole);
+        Assert.True(member.IsActive);
+        Assert.NotNull(member.PropertyId);
+        await Assert.ThrowsAsync<BadRequestException>(() => handler.Handle(request with { RoleId = Guid.Empty }, default));
+        await Assert.ThrowsAsync<BadRequestException>(() => handler.Handle(request with { StaffRole = (StaffRole)999 }, default));
+        role.IsSystemRole = false;
+        role.TenantId = member.TenantId;
+        var saved = await handler.Handle(request, default);
+        Assert.Equal(StaffRole.Housekeeper, saved.StaffRole);
+        Assert.Equal(role.Id, saved.RoleId);
+    }
+
+    [Fact]
     public async Task LegacyAssignment_AgreesWithLoginClaimsAndFilteredTotalsBeforePaging()
     {
         var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };

@@ -1896,7 +1896,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
   folioItemDescription = '';
   folioItemQuantity = 1;
   folioItemUnitPrice = 0;
-  selectedPresetItemCode: string | null = null;
+  private selectedPreset: Readonly<ServiceCatalogItem> | null = null;
+  get selectedPresetItemCode(): string | null {
+    return this.selectedPreset?.code ?? null;
+  }
   private folioSub?: Subscription;
   private submitPaymentSub?: Subscription;
   private addFolioItemSub?: Subscription;
@@ -3246,7 +3249,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   applyFolioItemPreset(preset: ServiceCatalogItem): void {
     if (!this.catalog.items().includes(preset)) return;
-    this.selectedPresetItemCode = preset.code;
+    this.selectedPreset = { ...preset };
     this.folioItemDescription = preset.name;
     this.folioItemCategory.set(preset.category);
     this.folioItemQuantity = 1;
@@ -3255,16 +3258,16 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   onFolioItemFieldEdited(): void {
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
   }
 
   onFolioItemCategoryChange(category: FolioItemCategory): void {
     this.folioItemCategory.set(category);
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
   }
 
   private resetAddFolioItemForm(): void {
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
     this.folioItemDescription = '';
     this.folioItemCategory.set('Surcharge');
     this.folioItemQuantity = 1;
@@ -3284,7 +3287,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
     }
 
     const preset = this.catalog.items().find(item => item.code === this.selectedPresetItemCode);
-    if (!preset && (this.selectedPresetItemCode || !this.catalog.canEnterFee())) {
+    const selected = this.selectedPreset;
+    if (selected && (!preset || preset.id !== selected.id || preset.unitPrice !== selected.unitPrice ||
+        preset.category !== selected.category || preset.name !== selected.name || preset.unit !== selected.unit)) {
+      this.resetAddFolioItemForm();
+      this.folioItemError.set('Dịch vụ đã thay đổi hoặc không còn sẵn bán. Vui lòng chọn lại dịch vụ.');
+      return;
+    }
+    if (!preset && !this.catalog.canEnterFee()) {
       this.folioItemError.set('Vui lòng chọn dịch vụ của cơ sở hiện tại.');
       return;
     }

@@ -90,6 +90,17 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
         var roomsByProperty = await RoomCapacity.LoadAsync(
             _context, tenantId.Value, propertyIds, null, effectiveFrom, effectiveTo, cancellationToken);
 
+        // Count active rooms with a live check-in independently of the historical reporting window.
+        var checkedIn = _context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && propertyIds.Contains(r.PropertyId) &&
+                        r.Status == ReservationStatus.CheckedIn);
+        var occupiedByProperty = await _context.Rooms.IgnoreQueryFilters().AsNoTracking()
+            .Where(room => room.TenantId == tenantId.Value && propertyIds.Contains(room.PropertyId) &&
+                           room.IsActive && checkedIn.Any(r => r.PropertyId == room.PropertyId && r.RoomId == room.Id))
+            .GroupBy(room => room.PropertyId)
+            .Select(group => new { PropertyId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.PropertyId, row => row.Count, cancellationToken);
+
         // 3. Tải đơn đặt phòng trong kỳ báo cáo
         var allReservations = await _context.Reservations
             .IgnoreQueryFilters()
@@ -127,8 +138,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             .ToList();
 
         // 4. Tải thanh toán đã hoàn tất
-        var fromUtc = effectiveFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = effectiveTo.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        var (fromUtc, toUtcExclusive) = ReportPaymentPeriod.UtcBounds(effectiveFrom, effectiveTo);
 
         var paymentTotals = await _context.Payments
             .IgnoreQueryFilters()
@@ -138,7 +148,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
                         p.Status == PaymentStatus.Completed &&
                         (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")) &&
                         p.PaidAtUtc >= fromUtc &&
-                        p.PaidAtUtc <= toUtc)
+                        p.PaidAtUtc < toUtcExclusive)
             .GroupBy(payment => payment.Method)
             .Select(group => new { Method = group.Key, Amount = group.Sum(payment => payment.Amount), Count = group.Count() })
             .ToListAsync(cancellationToken);
@@ -160,7 +170,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             totalPortfolioAvailableNights += availableNights;
 
             // Số phòng đang ở tại thời điểm hiện tại
-            var currentlyOccupied = allReservations.Count(r => r.PropertyId == p.Id && r.Status == ReservationStatus.CheckedIn);
+            var currentlyOccupied = occupiedByProperty.GetValueOrDefault(p.Id);
             var currentlyAvailable = Math.Max(0, totalRooms - currentlyOccupied);
 
             var pRes = validReservations.Where(r => r.PropertyId == p.Id).ToList();

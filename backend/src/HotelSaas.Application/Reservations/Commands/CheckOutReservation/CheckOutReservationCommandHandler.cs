@@ -144,11 +144,18 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
         // 2. Lock room row first to serialize all lifecycle operations on this room
         await _context.LockRoomRowAsync(resHeader.RoomId, tenantId.Value, request.PropertyId, cancellationToken);
 
-        // 3. Load fresh tracked reservation and room under the exclusive lock
+        // Cashiers lock the reservation independently of the room.
+        await _context.LockReservationRowAsync(resHeader.Id, tenantId.Value, request.PropertyId, cancellationToken);
+
+        // A tracking query would reuse a reservation already loaded by this unit of work.
+        if (_context is DbContext db && db.Set<Reservation>().Local.FindEntry(resHeader.Id) is { } tracked)
+            await tracked.ReloadAsync(cancellationToken);
+
+        // 3. Load the reservation only if it still belongs to the locked room
         var reservation = await _context.Reservations
             .Include(r => r.Room)
                 .ThenInclude(room => room!.RoomType)
-            .FirstOrDefaultAsync(r => r.Id == request.ReservationId &&
+            .FirstOrDefaultAsync(r => r.Id == request.ReservationId && r.RoomId == resHeader.RoomId &&
                                       r.PropertyId == request.PropertyId &&
                                       r.TenantId == tenantId.Value, cancellationToken);
 

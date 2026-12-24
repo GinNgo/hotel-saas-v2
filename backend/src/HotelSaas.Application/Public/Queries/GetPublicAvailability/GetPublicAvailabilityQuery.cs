@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Quotes.Services;
 using HotelSaas.Application.Reservations.Services;
@@ -45,19 +46,8 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
             throw new BadRequestException("ERR_INVALID_SLUG", "Mã đường dẫn cơ sở không hợp lệ.");
         }
 
-        var normalizedSlug = request.PropertySlug.Trim().ToLowerInvariant();
-
-        var property = await _context.Properties
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Status == PropertyStatus.Active && p.IsPublished &&
-                                     (p.Slug.ToLower() == normalizedSlug || p.Id.ToString() == normalizedSlug),
-                                 cancellationToken);
-
-        if (property == null)
-        {
-            throw new NotFoundException("Không tìm thấy cơ sở lưu trú.");
-        }
+        var (property, _) = await PublicPropertyMappingHelper.LoadPublicPropertyAsync(
+            _context, request.PropertySlug, cancellationToken);
 
         DateTime effectiveStartUtc;
         DateTime effectiveEndUtc;

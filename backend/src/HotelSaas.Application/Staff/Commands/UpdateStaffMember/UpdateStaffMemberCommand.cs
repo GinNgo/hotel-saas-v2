@@ -51,6 +51,18 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             throw new NotFoundException(nameof(TenantStaff), request.Id);
         }
 
+        if (request.StaffRole is { } occupation)
+        {
+            if (!Enum.IsDefined(occupation))
+                throw new BadRequestException("ERR_STAFF_ROLE", "Chức danh nhân sự không hợp lệ.");
+
+            // System roles grant their own permissions. A job title alone cannot replace them.
+            if ((!request.RoleId.HasValue || request.RoleId == Guid.Empty) &&
+                (staff.Role == null || StaffRoleMapping.Resolve(staff.Role, occupation) != occupation))
+                throw new BadRequestException("ERR_STAFF_ROLE_REQUIRED",
+                    "Vui lòng chọn vai trò phân quyền tương ứng khi đổi chức danh hệ thống.");
+        }
+
         if (request.PropertyId.HasValue)
         {
             if (request.PropertyId.Value == Guid.Empty)
@@ -86,9 +98,9 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             staff.RoleId = requestedRole.Id;
             staff.StaffRole = StaffRoleMapping.Resolve(requestedRole, request.StaffRole ?? staff.StaffRole);
         }
-        else if (request.StaffRole.HasValue && staff.Role != null)
+        else if (request.StaffRole.HasValue)
         {
-            staff.StaffRole = StaffRoleMapping.Resolve(staff.Role, request.StaffRole.Value);
+            staff.StaffRole = request.StaffRole.Value;
         }
 
         if (request.IsActive.HasValue)

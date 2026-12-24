@@ -57,7 +57,7 @@ public sealed class CatalogHandler(IApplicationDbContext db, ICurrentUserContext
         // The sale picker only needs sellable items. Preserve existing stock controls after
         // a downgrade without exposing balances or unit costs to a cashier or Starter.
         var results = await items.AsNoTracking()
-            .Where(x => request.IncludeInactive || (x.IsActive && (!x.TrackStock || x.StockQuantity > 0)))
+            .Where(x => request.IncludeInactive || (x.IsActive && (!x.TrackStock || x.StockQuantity >= 1m)))
             .OrderBy(x => x.Category).ThenBy(x => x.Name).ThenBy(x => x.Code)
             .Select(x => Map(x, management)).ToArrayAsync(ct);
         return ApiResponse.Ok(results);

@@ -560,8 +560,10 @@ public sealed class P5_GuestBookingTests
         Assert.Equal(ReservationStatus.PendingPayment.ToString(), result.Status);
     }
 
-    [Fact]
-    public async Task GetGuestBookingByToken_MasksPII_AndReturnsMetrics()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetGuestBookingByToken_MasksPII_AndReturnsMetrics(bool suspendTenant)
     {
         await using var fixture = await TestFixture.CreateAsync(this, roomCount: 2);
         var tenantSvc = new MockTenantService();
@@ -588,8 +590,16 @@ public sealed class P5_GuestBookingTests
         );
 
         var hold = await holdHandler.Handle(request, CancellationToken.None);
-        var property = await ctx.Properties.IgnoreQueryFilters().SingleAsync(p => p.Id == fixture.PropertyId);
-        property.IsPublished = false;
+        if (suspendTenant)
+        {
+            var tenant = await ctx.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == fixture.TenantId);
+            tenant.Status = TenantStatus.Suspended;
+        }
+        else
+        {
+            var property = await ctx.Properties.IgnoreQueryFilters().SingleAsync(p => p.Id == fixture.PropertyId);
+            property.IsPublished = false;
+        }
         await ctx.SaveChangesAsync();
 
         foreach (var key in new[] { fixture.PropertySlug, fixture.PropertyId.ToString() })

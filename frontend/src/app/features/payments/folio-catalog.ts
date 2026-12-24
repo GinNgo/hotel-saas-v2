@@ -30,7 +30,7 @@ export class FolioCatalog {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: rows => {
-          const available = rows.filter(row => row.isActive && (!row.trackStock || row.stockQuantity > 0));
+          const available = rows.filter(row => row.isActive && (!row.trackStock || row.stockQuantity >= 1));
           this.entries.set(available);
           this.message.set(available.length ? '' : 'Cơ sở chưa có dịch vụ sẵn bán.');
         },

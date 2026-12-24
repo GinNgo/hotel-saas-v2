@@ -33,7 +33,7 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
     /// <inheritdoc />
     public async Task<RevenueSummaryDto> Handle(GetRevenueSummaryQuery request, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = Ai.Common.AiHelper.GetVietnamToday();
         var effectiveFrom = request.FromDate ?? today.AddDays(-29);
         var effectiveTo = request.ToDate ?? today;
 
@@ -44,16 +44,38 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
         var reservationsQuery = scope.Reservations;
         var stays = await GroupStayTotals(reservationsQuery).ToListAsync(cancellationToken);
 
-        var totalRevenue = stays.Sum(stay => stay.Revenue);
-        var totalBookings = stays.Sum(stay => stay.Bookings);
+        var totalRevenue = 0m;
+        var totalBookings = 0;
+        var days = effectiveTo.DayNumber - effectiveFrom.DayNumber + 1;
+        var revenues = new decimal[days];
+        var bookings = new int[days];
+        foreach (var stay in stays)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var allocation = StayAllocation.Calculate(stay.CheckInDate, stay.CheckOutDate, stay.Revenue,
+                null, effectiveFrom, effectiveTo);
+            if (allocation.SoldUnits == 0) continue;
+
+            totalRevenue += allocation.Total;
+            totalBookings += stay.Bookings;
+            var first = Math.Max(0, stay.CheckInDate.DayNumber - effectiveFrom.DayNumber);
+            var perNight = allocation.Total / allocation.SoldUnits;
+            for (var i = first; i < first + allocation.SoldUnits; i++)
+            {
+                revenues[i] += perNight;
+                bookings[i] += stay.Bookings;
+            }
+        }
+
+        var (fromUtc, toUtcExclusive) = ReportPaymentPeriod.UtcBounds(effectiveFrom, effectiveTo);
 
         var paymentsQuery = _context.Payments
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId &&
                         p.Status == PaymentStatus.Completed &&
-                        p.PaidAtUtc >= effectiveFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc) &&
-                        p.PaidAtUtc <= effectiveTo.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc));
+                        p.PaidAtUtc >= fromUtc &&
+                        p.PaidAtUtc < toUtcExclusive);
 
         if (effectivePropertyId.HasValue)
         {
@@ -85,30 +107,21 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             new() { Method = "Thẻ tín dụng (Card)", Amount = paymentAmount(PaymentMethod.CreditCard), Count = paymentCount(PaymentMethod.CreditCard) }
         };
 
-        var dailySeries = new List<DailyRevenuePointDto>();
-        for (var dayNumber = effectiveFrom.DayNumber; dayNumber <= effectiveTo.DayNumber; dayNumber++)
+        var dailySeries = new List<DailyRevenuePointDto>(days);
+        // Carry fractional VND forward so the displayed daily values reconcile with the period.
+        var runningRevenue = 0m;
+        for (var i = 0; i < days; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var day = DateOnly.FromDayNumber(dayNumber);
-            var dayRevenue = 0m;
-            var dayBookings = 0;
-            foreach (var stay in stays)
-            {
-                if ((stay.CheckInDate == day && stay.CheckOutDate == day) ||
-                    (stay.CheckInDate <= day && stay.CheckOutDate > day))
-                {
-                    var nights = Math.Max(1, stay.CheckOutDate.DayNumber - stay.CheckInDate.DayNumber);
-                    dayRevenue += stay.Revenue / nights;
-                    dayBookings += stay.Bookings;
-                }
-            }
-
+            var day = effectiveFrom.AddDays(i);
+            var previous = Math.Round(runningRevenue);
+            runningRevenue = i == days - 1 ? totalRevenue : runningRevenue + revenues[i];
             dailySeries.Add(new DailyRevenuePointDto
             {
                 Date = day.ToString("yyyy-MM-dd"),
                 DisplayDate = day.ToString("dd/MM"),
-                Revenue = Math.Round(dayRevenue, 0),
-                BookingsCount = dayBookings
+                Revenue = Math.Round(runningRevenue) - previous,
+                BookingsCount = bookings[i]
             });
         }
 
@@ -117,7 +130,7 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             TenantId = tenantId,
             FromDate = effectiveFrom.ToString("yyyy-MM-dd"),
             ToDate = effectiveTo.ToString("yyyy-MM-dd"),
-            TotalRevenue = totalRevenue,
+            TotalRevenue = Math.Round(totalRevenue),
             TotalBookings = totalBookings,
             AverageBookingValue = totalBookings > 0 ? Math.Round(totalRevenue / totalBookings, 0) : 0m,
             PaymentBreakdown = paymentBreakdown,

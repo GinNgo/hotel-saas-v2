@@ -44,6 +44,27 @@ public sealed partial class RegisterPartnerCommandTests
     }
 
     [Fact]
+    public async Task Catalog_SaleRequiresOneWholeUnit_WithoutHidingFractionalStockFromManagement()
+    {
+        var user = CatalogUser();
+        var db = new PartnerDbContextStub();
+        db.Subscriptions.Add(new Subscription { TenantId = user.TenantId!.Value, Tier = SubscriptionTier.Pro,
+            Status = SubscriptionStatus.Active, CurrentPeriodEndUtc = DateTime.UtcNow.AddMonths(1) });
+        var handler = new CatalogHandler(db, user);
+        var item = ServiceCatalogItem.Defaults(user.TenantId.Value, user.PropertyId!.Value)[0];
+        item.TrackStock = true;
+        item.AdjustStock(0.5m, "Kiểm đếm", user.UserId, null);
+        db.ServiceCatalogItems.Add(item);
+
+        Assert.Equal(0.5m, Assert.Single((await handler.Handle(new ListCatalogQuery(true), default)).Data!).StockQuantity);
+        Assert.Empty((await handler.Handle(new ListCatalogQuery(false), default)).Data!);
+        user.StaffRole = StaffRole.Receptionist;
+        Assert.Empty((await handler.Handle(new ListCatalogQuery(false), default)).Data!);
+        item.AdjustStock(0.5m, "Nhập thêm", user.UserId, null);
+        Assert.Equal(item.Id, Assert.Single((await handler.Handle(new ListCatalogQuery(false), default)).Data!).Id);
+    }
+
+    [Fact]
     public async Task Catalog_AfterDowngrade_PreservesExistingStockButHidesBalancesAndCosts()
     {
         var user = CatalogUser();
