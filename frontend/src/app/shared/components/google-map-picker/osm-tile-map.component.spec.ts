@@ -12,8 +12,9 @@ if (typeof document === 'undefined') {
 }
 
 import { TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   MapMarker,
   OSM_TILE_HOSTS,
@@ -134,7 +135,7 @@ describe('OsmTileMapComponent rendering', () => {
     expect(cmp.zoom()).toBe(cmp.maxZoom);
   });
 
-  it('uses exclusively tile.openstreetmap.org with referrerpolicy="origin" and transitions directly to offline on single-host probe failure (F1)', async () => {
+  it('tries OpenFreeMap after a failed OSM probe, then shows offline guidance if both sources fail (F1)', async () => {
     expect(OSM_TILE_HOSTS).toEqual(['https://tile.openstreetmap.org']);
 
     await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
@@ -149,8 +150,15 @@ describe('OsmTileMapComponent rendering', () => {
     expect(initialTiles[0].getAttribute('referrerpolicy')).toBe('origin');
     expect(fixture.componentInstance.tileLayerState()).toBe('probing');
 
-    // Single-host failure immediately trips offline circuit-breaker (no gated third-party tile host)
+    // The alternative source only loads after the raster probe fails.
     initialTiles[0].dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.tileLayerState()).toBe('probing');
+    expect(host.querySelectorAll('img')).toHaveLength(0);
+    expect(host.querySelector('[data-testid="osm-offline-pill"]')).toBeNull();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
 
     expect(fixture.componentInstance.tileLayerState()).toBe('offline');
@@ -191,6 +199,72 @@ describe('OsmTileMapComponent rendering', () => {
     expect(host.querySelectorAll('img').length).toBe(0);
   });
 
+  it('keeps the camera and selected pin while switching sources and ignores late raster events', async () => {
+    await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(OsmTileMapComponent);
+    fixture.componentRef.setInput('markers', [SAIGON[0]]);
+    fixture.componentRef.setInput('selectedId', 'a');
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('app-open-free-map-layer')).toBeNull();
+    const probe = cmp.probeTile()!;
+    const before = cmp.center();
+    const zoom = cmp.zoom();
+    cmp.onTileError(probe.key);
+    fixture.detectChanges();
+    expect(cmp.usingVectorMap()).toBe(true);
+    cmp.onTileLoad(probe.key);
+    cmp.onTileError(probe.key);
+    expect(cmp.tileLayerState()).toBe('probing');
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    fallback.triggerEventHandler('ready');
+    fixture.detectChanges();
+    expect(cmp.tileLayerState()).toBe('ready');
+    expect(cmp.center()).toEqual(before);
+    expect(cmp.zoom()).toBe(zoom);
+    expect(host.querySelector('[data-testid="map-pin-marker"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('[data-testid="osm-probing-pill"]')).toBeNull();
+    expect(host.querySelectorAll('[data-testid="osm-attribution-badge"] a')).toHaveLength(3);
+    cmp.zoomBy(1);
+    fixture.detectChanges();
+    expect(cmp.zoom()).toBe(zoom + 1);
+    expect(host.querySelectorAll('img')).toHaveLength(0);
+    fallback.triggerEventHandler('failed');
+    fixture.detectChanges();
+    expect(cmp.tileLayerState()).toBe('offline');
+    expect(host.querySelector('app-open-free-map-layer')).toBeNull();
+  });
+
+  it('skips the vector download when offline and retries the primary source when connectivity returns', async () => {
+    await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(OsmTileMapComponent);
+    fixture.componentRef.setInput('markers', [SAIGON[0]]);
+    fixture.detectChanges();
+    const cmp = fixture.componentInstance;
+    // Run the afterNextRender hook that registers the online listener.
+    TestBed.tick();
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    try {
+      cmp.onTileError(cmp.probeTile()!.key);
+      fixture.detectChanges();
+      expect(cmp.tileLayerState()).toBe('offline');
+      expect(cmp.usingVectorMap()).toBe(false);
+      expect(cmp.renderedTiles()).toHaveLength(0);
+
+      online.mockReturnValue(true);
+      window.dispatchEvent(new Event('online'));
+      fixture.detectChanges();
+      expect(cmp.tileLayerState()).toBe('probing');
+      expect(cmp.renderedTiles()).toHaveLength(1);
+      cmp.onTileLoad(cmp.probeTile()!.key);
+      expect(cmp.tileLayerState()).toBe('ready');
+      expect(cmp.usingVectorMap()).toBe(false);
+    } finally {
+      online.mockRestore();
+    }
+  });
+
   it('expands from single probe tile to full viewport tile grid once probe loads', async () => {
     await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
     const fixture = TestBed.createComponent(OsmTileMapComponent);
@@ -212,7 +286,7 @@ describe('OsmTileMapComponent rendering', () => {
     expect(fixture.componentInstance.tiles().length).toBeGreaterThan(1);
   });
 
-  it('trips circuit-breaker to offline if probe tile times out without loading', async () => {
+  it('falls back after a stalled probe, then goes offline if the vector map also stalls', async () => {
     vi.useFakeTimers();
     try {
       await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
@@ -223,6 +297,10 @@ describe('OsmTileMapComponent rendering', () => {
 
       expect(fixture.componentInstance.tileLayerState()).toBe('probing');
       vi.advanceTimersByTime(fixture.componentInstance.probeTimeoutMs + 50);
+      fixture.detectChanges();
+      expect(fixture.componentInstance.usingVectorMap()).toBe(true);
+      expect(fixture.componentInstance.tileLayerState()).toBe('probing');
+      vi.advanceTimersByTime(fixture.componentInstance.vectorTimeoutMs);
       fixture.detectChanges();
 
       expect(fixture.componentInstance.tileLayerState()).toBe('offline');
@@ -262,7 +340,7 @@ describe('OsmTileMapComponent rendering', () => {
     expect(osmLink.className).toContain('min-h-11');
   });
 
-  it('stabilizes tile object references across resizes and trips offline if ready-wave tiles fail after a cached probe (F12)', async () => {
+  it('stabilizes tile object references across resizes and switches to vectors if surrounding tiles fail after a cached probe (F12)', async () => {
     await TestBed.configureTestingModule({ imports: [OsmTileMapComponent] }).compileComponents();
     const fixture = TestBed.createComponent(OsmTileMapComponent);
     fixture.componentRef.setInput('markers', [SAIGON[0]]);
@@ -294,14 +372,15 @@ describe('OsmTileMapComponent rendering', () => {
     cmp.size.set({ width: 700, height: 400 });
     expect(cmp.tiles()).toBe(readyTilesBefore);
 
-    // If surrounding tiles fail while only probe loaded, trip circuit-breaker offline on single host
+    // A cached centre tile must not hide DNS failure.
     const imgs = Array.from(host.querySelectorAll('img[src^="https://tile.openstreetmap.org/"]'));
     expect(imgs.length).toBeGreaterThan(2);
     imgs[1].dispatchEvent(new Event('error'));
     imgs[2].dispatchEvent(new Event('error'));
     fixture.detectChanges();
 
-    expect(cmp.tileLayerState()).toBe('offline');
+    expect(cmp.usingVectorMap()).toBe(true);
+    expect(cmp.tileLayerState()).toBe('probing');
     expect(host.querySelectorAll('img').length).toBe(0);
   });
 
@@ -408,6 +487,10 @@ describe('OsmTileMapComponent rendering', () => {
       .find((img) => img !== probeImg)!;
     secondFailedImg.dispatchEvent(new Event('error'));
     fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
+    fixture.detectChanges();
 
     expect(fixture.componentInstance.tileLayerState()).toBe('offline');
     const offlinePill = host.querySelector('[data-testid="osm-offline-pill"]');
@@ -464,6 +547,10 @@ describe('OsmTileMapComponent rendering', () => {
 
     const probeImg = host.querySelector('img[src^="https://tile.openstreetmap.org/"]') as HTMLImageElement;
     probeImg.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
 
     expect(cmp.tileLayerState()).toBe('offline');
@@ -596,6 +683,10 @@ describe('OsmTileMapComponent rendering', () => {
 
     // Custom offlineHint renders when tile probe errors
     host.querySelector('img[src^="https://tile.openstreetmap.org/"]')?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
     expect(host.querySelector('[data-testid="osm-offline-pill"]')?.textContent).toContain(
       'Không tải được nền bản đồ — chạm chọn trên khung phác thảo hoặc dán link Google Maps'
