@@ -728,14 +728,18 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(heroSection?.className).toContain('z-20');
       expect(heroSection?.className).not.toContain('overflow-hidden');
 
-      // F25: Brand chip strip hides native horizontal scrollbar & Hero Showcase uses flat-at-rest shadow-sm + canonical star badge
+      // Keep the brand strip scrollbar hidden and the featured stay's name, link and stars together.
       const brandStrip = el.querySelector('[data-testid="home-brand-chip-strip"]');
       expect(brandStrip?.className).toContain('[scrollbar-width:none]');
       expect(brandStrip?.className).toContain('[&::-webkit-scrollbar]:hidden');
-      const heroShowcaseCol = heroSection?.querySelector('.lg\\:col-span-5');
-      expect(heroShowcaseCol?.innerHTML).not.toContain('shadow-xl');
-      expect(heroShowcaseCol?.innerHTML).toContain('shadow-sm');
-      expect(heroShowcaseCol?.textContent).toContain('Resort nghỉ dưỡng · 4★');
+      const heroCaption = heroSection?.querySelector('.stay-caption');
+      const link = heroCaption?.querySelector('.stay-link');
+      expect(link?.textContent).toContain(component.featuredProperty()!.name);
+      expect(link?.tagName).toBe('A');
+      expect(link?.getAttribute('aria-label')).toContain(component.featuredProperty()!.name);
+      expect(heroCaption?.querySelector('.stay-meta')).not.toBeNull();
+      expect(heroCaption?.innerHTML).not.toContain('shadow-xl');
+      expect(heroCaption?.textContent).toContain('Resort nghỉ dưỡng · 4★');
       expect(el.textContent).toContain('Resort nghỉ dưỡng · 4★');
       expect(component.destinationSuggestions().filter((s) => s.type === 'Province').length).toBe(34);
 
@@ -1077,6 +1081,78 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       const threeBrandStrip = el.querySelector('[data-testid="home-brand-chip-strip"]')!;
       expect(threeBrandStrip.querySelectorAll('button').length).toBe(4);
       expect(threeBrandStrip.querySelector('[data-testid="home-more-brands-pill"]')).toBeNull();
+    });
+
+    it('keeps the featured stay visible when its demo cover is repeated on a later card', () => {
+      const tower = '/images/saigon-riverside-tower.png';
+      const garden = '/images/riverside-garden-retreat.webp';
+      const other = '/images/standard-twin-heritage.webp';
+      const first = {
+        ...sampleProperties[0],
+        slug: 'an-lam-retreats-saigon-river',
+        name: 'An Lâm Retreats Saigon River',
+        thumbnailUrl: tower,
+        hasRoomGallery: true,
+        galleryUrls: [tower, other],
+        availableRoomTypes: [],
+      };
+      const cards = Array.from({length: 6}, (_, i) => ({
+        ...first,
+        slug: 'stay-' + i,
+        propertyId: 'card-' + i,
+        thumbnailUrl: i === 2 ? tower : '/uploads/stay-' + i + '.jpg',
+        galleryUrls: [],
+      }));
+      mockBookingService.getProperties.mockReturnValue(of([first, ...cards]));
+      component.ngOnInit();
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const hero = () => el.querySelector<HTMLImageElement>('.stay-hero img');
+      const thumbnails = component.displayedCardThumbnails();
+      expect(thumbnails[2]).toBe('/images/saigon-riverside-tower.webp');
+      expect(hero()?.getAttribute('src')).toBe(garden);
+      expect(hero()?.getAttribute('srcset')).toContain('riverside-garden-retreat.png 1376w');
+      expect(thumbnails).not.toContain(garden);
+      expect(component.heroSlides()[0].property.slug).toBe(first.slug);
+      hero()!.dispatchEvent(new window.Event('error'));
+      fixture.detectChanges();
+      expect(hero()?.getAttribute('src')).toBe(other);
+      expect(component.displayedCardThumbnails()).toEqual(thumbnails);
+      expect(component.activeHero().property.slug).toBe(first.slug);
+      expect(hero()?.getAttribute('srcset')).toBeNull();
+      hero()!.dispatchEvent(new window.Event('error'));
+      fixture.detectChanges();
+      expect(hero()?.getAttribute('src')).toBe('/images/saigon-riverside-tower.webp');
+      hero()!.dispatchEvent(new window.Event('error'));
+      fixture.detectChanges();
+      expect(hero()).toBeNull();
+      expect(el.querySelector('.stay-link')?.textContent).toContain(first.name);
+    });
+
+    it('prioritizes real uploads and keeps the only property visible with one gallery photo', () => {
+      const upload = '/uploads/property/one.jpg';
+      const second = '/uploads/property/two.jpg';
+      const first = {
+        ...sampleProperties[0],
+        slug: 'an-lam-retreats-saigon-river',
+        hasRoomGallery: true,
+        thumbnailUrl: upload,
+        galleryUrls: [upload, second, '/images/standard-twin-heritage.png'],
+        availableRoomTypes: [],
+      };
+      mockBookingService.getProperties.mockReturnValue(of([first]));
+      component.ngOnInit();
+      fixture.detectChanges();
+      expect(component.activeHero().image).toBe(second);
+      const el = fixture.nativeElement as HTMLElement;
+      expect(el.querySelector('.stay-hero')?.textContent).not.toContain('Ảnh minh họa');
+      mockBookingService.getProperties.mockReturnValue(of([{...first, galleryUrls: [upload]}]));
+      component.ngOnInit();
+      fixture.detectChanges();
+      expect(component.heroSlides()).toHaveLength(1);
+      expect(component.activeHero().image).toBe(upload);
+      expect(el.querySelector('.stay-controls button')).toBeNull();
+      expect(el.querySelector('.stay-hero img')?.getAttribute('src')).toBe(upload);
     });
 
     it('keeps hero controls manual and shows the selected property without replacing the results', () => {
