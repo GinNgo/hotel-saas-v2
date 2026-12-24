@@ -89,10 +89,10 @@
         <dt>{{ 'reports.summary.revenue' | t }}</dt>
         <dd class="amount">{{ data.totalRevenue | vndCurrency }}</dd>
         @if (comparison) {
-          <span class="delta" [class]="getDeltaClass(comparison.percentageChange.revenue)">
-            {{ formatDeltaPercent(comparison.percentageChange.revenue) }}
+          <span class="delta" [class]="getDeltaClass(revenueDelta())">
+            {{ formatDeltaPercent(revenueDelta()) }}
           </span>
-          @if (comparison.percentageChange.revenue !== null) {
+          @if (revenueDelta() !== null) {
             <span class="hint"> {{ 'reports.summary.vs' | t }}</span>
           }
         } @else { <span class="hint">{{ 'reports.summary.byStay' | t }}</span> }
@@ -114,6 +114,19 @@
       </div>
     </dl>
 
+    @if (kpi(); as branch) {
+      @if (branch.roomRevenue != null && branch.nonRoomRevenue != null) {
+        <dl class="totals">
+          <div><dt>{{ 'reports.summary.roomOnly' | t }}</dt><dd>{{ branch.roomRevenue | vndCurrency }}</dd></div>
+          <div><dt>{{ 'reports.summary.extras' | t }}</dt><dd>{{ branch.nonRoomRevenue | vndCurrency }}</dd></div>
+          <div><dt>{{ 'reports.summary.hourly' | t }}</dt><dd>{{ branch.hourlyRoomRevenue | vndCurrency }}</dd></div>
+          <div><dt>{{ 'reports.summary.hourlyCount' | t }}</dt><dd>{{ branch.hourlyBookings | number }}</dd></div>
+        </dl>
+      }
+    }
+    @if (advancedReports()) {
+      <p class="hint">{{ 'reports.summary.rateNote' | t }}</p>
+    }
     <div class="split">
       @defer (on immediate) {
         <app-chart-card [title]="(trend().monthly ? 'reports.summary.monthly' : 'reports.summary.daily') | t"
@@ -167,7 +180,7 @@
                 <th scope="row">{{ ('reports.summary.' + row.key) | t }}</th>
                 <td>
                   <span class="period-label" aria-hidden="true">{{ 'reports.summary.current' | t }}</span>
-                  {{ row.money ? (row.current | vndCurrency) : (row.current | number) + row.unit }}
+                  {{ row.current == null ? '—' : row.money ? (row.current | vndCurrency) : (row.current | number) + row.unit }}
                 </td>
                 <td>
                   <span class="period-label" aria-hidden="true">{{ 'reports.summary.prior' | t }}</span>
@@ -232,7 +245,7 @@
           <table>
             <thead>
               <tr>
-                @for (key of columns; track key) {
+                @for (key of columns(); track key) {
                   <th scope="col" [attr.aria-sort]="getPropertyAriaSort(key)">
                     <button class="link" (click)="togglePropertySort(key)">
                       {{ key === 'adr' ? 'ADR' : key === 'revPar' ? 'RevPAR' : ('reports.summary.' + key) | t }}
@@ -253,8 +266,10 @@
                   <td>{{ p.totalRooms }}<p class="hint">{{ p.availableRooms }} {{ 'reports.summary.free' | t }}</p></td>
                   <td><strong>{{ p.revenue | vndCurrency }}</strong><p class="hint">{{ p.bookingsCount }} {{ 'dashboard.desk.bookings' | t }}</p></td>
                   <td>{{ p.occupancyRate | number }}%<p class="hint">{{ p.totalSoldNights }} {{ 'reports.summary.nights' | t }}</p></td>
-                  <td>{{ p.adr | vndCurrency }}</td>
-                  <td>{{ p.revPar | vndCurrency }}</td>
+                  @if (advancedReports()) {
+                    <td>{{ p.adr | vndCurrency }}</td>
+                    <td>{{ p.revPar | vndCurrency }}</td>
+                  }
                   <td>{{ p.revenueContributionPercent | number }}%</td>
                 </tr>
               }

@@ -10,6 +10,31 @@ post {
   auth: none
 }
 
+script:pre-request {
+  bru.setVar("expectedTotalAmount", null);
+  const vnOffsetMs = 7 * 60 * 60 * 1000;
+  const nowVn = new Date(Date.now() + vnOffsetMs);
+  const checkIn = new Date(nowVn);
+  checkIn.setUTCDate(checkIn.getUTCDate() + 7);
+  const checkOut = new Date(checkIn);
+  checkOut.setUTCDate(checkOut.getUTCDate() + 1);
+
+  const fmtDate = (d) => d.toISOString().slice(0, 10);
+  const checkInDate = fmtDate(checkIn);
+  const checkOutDate = fmtDate(checkOut);
+
+  bru.setVar("checkInDate", checkInDate);
+  bru.setVar("checkOutDate", checkOutDate);
+  bru.setVar("startAtUtc", `${checkInDate}T07:00:00Z`);
+  bru.setVar("endAtUtc", `${checkOutDate}T05:00:00Z`);
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && res.body.totalAmount > 0) {
+    bru.setVar("expectedTotalAmount", res.body.totalAmount);
+  }
+}
+
 body:json {
   {
     "propertySlug": "{{propertySlug}}",
@@ -20,18 +45,6 @@ body:json {
     "checkInDate": "{{checkInDate}}",
     "checkOutDate": "{{checkOutDate}}"
   }
-}
-
-script:pre-request {
-  const now = new Date();
-  const checkIn = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const checkOut = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
-  const checkInDate = checkIn.toISOString().slice(0, 10);
-  const checkOutDate = checkOut.toISOString().slice(0, 10);
-  bru.setVar("checkInDate", checkInDate);
-  bru.setVar("checkOutDate", checkOutDate);
-  bru.setVar("startAtUtc", `${checkInDate}T07:00:00Z`);
-  bru.setVar("endAtUtc", `${checkOutDate}T05:00:00Z`);
 }
 
 assert {

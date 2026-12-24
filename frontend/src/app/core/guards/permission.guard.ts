@@ -3,6 +3,11 @@ import { CanActivateFn, Router, ActivatedRouteSnapshot } from '@angular/router';
 import { TokenStorageService } from '../services/token-storage.service';
 import { NotificationService } from '../services/notification.service';
 
+/** The room grid loads room types and reservations on entry. */
+export const isCatalogManager = (role?: string | null): boolean => role === 'Owner' || role === 'Manager';
+
+export const ROOM_GRID_READ_PERMISSIONS = ['ROOMS', 'ROOM_TYPES', 'RESERVATIONS'] as const;
+
 /**
  * Enforces the action mask configured in route data. SuperAdmin can enter the shared audit page
  * because it uses the separate platform audit API for that role. Tenant audit list and detail
@@ -28,7 +33,11 @@ export const permissionGuard: CanActivateFn = (route: ActivatedRouteSnapshot) =>
   }
 
   const canReadPlatformAudit = isSuperAdmin && permission === 'AUDIT_LOGS';
-  const hasAccess = canReadPlatformAudit || tokenStorage.hasPermission(permission, action);
+  const canManageCatalog = route.data['catalog'] !== true ||
+    (isCatalogManager(tokenStorage.getDecodedToken()?.staffRole) && tokenStorage.hasPermission('RESERVATIONS', 1));
+  const hasAccess = canManageCatalog && (canReadPlatformAudit || (permission === 'ROOMS'
+    ? ROOM_GRID_READ_PERMISSIONS.every(code => tokenStorage.hasPermission(code, action))
+    : tokenStorage.hasPermission(permission, action)));
 
   if (hasAccess) {
     return true;

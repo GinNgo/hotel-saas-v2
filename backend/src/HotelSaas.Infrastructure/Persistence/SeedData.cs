@@ -221,64 +221,25 @@ public static class SeedData
             return;
         }
 
-        var starter = new SubscriptionPlan
+        var defaults = HotelSaas.Application.Subscriptions.Common.SubscriptionCatalogHelper.BuildFallbackCatalog();
+        context.SubscriptionPlans.AddRange(defaults.Select(plan => new SubscriptionPlan
         {
             Id = Guid.NewGuid(),
-            Code = "STARTER",
-            Name = "Gói Khởi Nghiệp (Starter)",
-            MonthlyPrice = 299000,
-            YearlyPrice = 2990000,
-            Description = "Phù hợp cho nhà nghỉ, homestay và khách sạn mini quy mô dưới 15 phòng.",
-            MaxRooms = 15,
-            MaxProperties = 1,
-            MaxStaff = 3,
-            FeaturesJson = "[\"Quản lý sơ đồ phòng trực quan\",\"Đặt phòng theo Giờ, Đêm, Ngày\",\"In hóa đơn & phiếu VietQR tự động\",\"Báo cáo doanh thu & công suất cơ bản\"]",
-            IsPopular = false,
-            SortOrder = 1,
-            HasVnPay = true,
-            HasAdvancedReports = false,
+            Code = plan.PlanCode,
+            Name = plan.Name,
+            MonthlyPrice = plan.MonthlyPrice,
+            YearlyPrice = plan.AnnualPrice,
+            Description = plan.Description,
+            MaxRooms = plan.MaxRooms,
+            MaxProperties = plan.MaxProperties,
+            MaxStaff = plan.MaxStaff,
+            FeaturesJson = System.Text.Json.JsonSerializer.Serialize(plan.Features),
+            IsPopular = plan.IsPopular,
+            SortOrder = plan.Tier,
+            HasVnPay = plan.HasVnPay,
+            HasAdvancedReports = plan.HasAdvancedReports,
             IsActive = true
-        };
-
-        var pro = new SubscriptionPlan
-        {
-            Id = Guid.NewGuid(),
-            Code = "PRO",
-            Name = "Gói Chuyên Nghiệp (Pro)",
-            MonthlyPrice = 699000,
-            YearlyPrice = 6990000,
-            Description = "Tối ưu cho khách sạn boutique, chuỗi 2-3 cơ sở với tính năng AI gợi ý giá và thanh toán tự động.",
-            MaxRooms = 50,
-            MaxProperties = 3,
-            MaxStaff = 10,
-            FeaturesJson = "[\"Toàn bộ tính năng gói Starter\",\"Hỗ trợ chuỗi tối đa 3 chi nhánh\",\"AI gợi ý giá phòng & phân tích công suất\",\"Đồng bộ cổng thanh toán VietQR & VNPay\",\"Báo cáo chuyên sâu P&L và công suất phòng\",\"Quản lý kho mini-bar & dịch vụ giặt là\"]",
-            IsPopular = true,
-            SortOrder = 2,
-            HasVnPay = true,
-            HasAdvancedReports = true,
-            IsActive = true
-        };
-
-        var enterprise = new SubscriptionPlan
-        {
-            Id = Guid.NewGuid(),
-            Code = "ENTERPRISE",
-            Name = "Gói Doanh Nghiệp (Enterprise)",
-            MonthlyPrice = 1499000,
-            YearlyPrice = 14990000,
-            Description = "Giải pháp toàn diện cho chuỗi khách sạn lớn, resort cao cấp không giới hạn chi nhánh và phòng.",
-            MaxRooms = 9999,
-            MaxProperties = 50,
-            MaxStaff = 100,
-            FeaturesJson = "[\"Không giới hạn số phòng và số chi nhánh\",\"Hệ thống Loyalty & tích điểm thành viên chuỗi\",\"Tích hợp API phần mềm kế toán & khóa từ thông minh\",\"Hỗ trợ kỹ thuật 24/7 & chuyên viên triển khai riêng\",\"Ký hợp đồng dịch vụ SLA cam kết 99.9% uptime\"]",
-            IsPopular = false,
-            SortOrder = 3,
-            HasVnPay = true,
-            HasAdvancedReports = true,
-            IsActive = true
-        };
-
-        context.SubscriptionPlans.AddRange(starter, pro, enterprise);
+        }));
         await context.SaveChangesAsync();
     }
 

@@ -291,6 +291,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     Slug = "non-nuoc-p5",
                     Address = "100 Vo Nguyen Giap",
                     City = "Da Nang",
+                    IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
                     CheckOutTime = new TimeOnly(12, 0),
@@ -307,6 +308,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     Slug = "my-khe-p5",
                     Address = "200 Vo Nguyen Giap",
                     City = "Da Nang",
+                    IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
                     CheckOutTime = new TimeOnly(12, 0),
@@ -1252,6 +1254,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     Slug = "non-nuoc-t05",
                     Address = "100 Vo Nguyen Giap",
                     City = "Da Nang",
+                    IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
                     CheckOutTime = new TimeOnly(12, 0),
@@ -1268,6 +1271,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     Slug = "my-khe-t05",
                     Address = "200 Vo Nguyen Giap",
                     City = "Da Nang",
+                    IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
                     CheckOutTime = new TimeOnly(12, 0),
@@ -1698,6 +1702,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     CheckOutTime = new TimeOnly(12, 0),
                     BufferMinutes = 30,
                     MaxHourlyHours = 12,
+                    IsPublished = true,
                     Status = PropertyStatus.Active
                 };
 

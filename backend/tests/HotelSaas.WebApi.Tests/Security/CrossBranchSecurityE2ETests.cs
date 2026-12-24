@@ -1069,8 +1069,37 @@ public sealed class CrossBranchSecurityE2ETests
             Assert.Equal(HttpStatusCode.OK, revenueResp.StatusCode);
 
             using var revenueDoc = JsonDocument.Parse(await revenueResp.Content.ReadAsStringAsync());
-            Assert.Equal(1_500_000m, revenueDoc.RootElement.GetProperty("totalRevenue").GetDecimal());
+            // The seeded stay spans two nights. Only the first night falls in this one-day report.
+            Assert.Equal(750_000m, revenueDoc.RootElement.GetProperty("totalRevenue").GetDecimal());
             Assert.Equal(1, revenueDoc.RootElement.GetProperty("totalBookings").GetInt32());
+            Assert.Equal(750_000m, revenueDoc.RootElement.GetProperty("averageBookingValue").GetDecimal());
+            Assert.Equal(750_000m, Assert.Single(revenueDoc.RootElement.GetProperty("dailySeries").EnumerateArray())
+                .GetProperty("revenue").GetDecimal());
+
+            foreach (var (from, to, expectedValue, count) in new[]
+            {
+                (0, 1, 1_500_000m, 1),
+                (1, 1, 750_000m, 1),
+                (2, 2, 0m, 0)
+            })
+            {
+                using var period = await SendAuthorizedAsync(
+                    ctx.Factory, HttpMethod.Get,
+                    $"/api/reports/revenue-summary?propertyId={ctx.BranchAId}&fromDate={ctx.Today.AddDays(from):yyyy-MM-dd}&toDate={ctx.Today.AddDays(to):yyyy-MM-dd}",
+                    managerAToken, propertyIdHeader: ctx.BranchAId);
+                Assert.Equal(HttpStatusCode.OK, period.StatusCode);
+                using var periodDoc = JsonDocument.Parse(await period.Content.ReadAsStringAsync());
+                var summary = periodDoc.RootElement;
+                Assert.Equal(expectedValue, summary.GetProperty("totalRevenue").GetDecimal());
+                Assert.Equal(count, summary.GetProperty("totalBookings").GetInt32());
+                Assert.Equal(expectedValue, summary.GetProperty("dailySeries").EnumerateArray()
+                    .Sum(day => day.GetProperty("revenue").GetDecimal()));
+                Assert.All(summary.GetProperty("paymentBreakdown").EnumerateArray(), method =>
+                {
+                    Assert.Equal(0m, method.GetProperty("amount").GetDecimal());
+                    Assert.Equal(0, method.GetProperty("count").GetInt32());
+                });
+            }
 
             foreach (var breakdownItem in revenueDoc.RootElement.GetProperty("paymentBreakdown").EnumerateArray())
             {

@@ -13,6 +13,7 @@ using HotelSaas.Application.Reports.Queries.GetGroupAnalytics;
 using HotelSaas.Application.Reports.Queries.GetPmsKpi;
 using HotelSaas.Application.Reports.Queries.GetReportRoomTypes;
 using HotelSaas.Application.Reports.Queries.GetRevenueSummary;
+using HotelSaas.Application.Subscriptions.Queries.GetCurrentSubscription;
 using HotelSaas.WebApi.Authorization;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
@@ -39,6 +40,9 @@ public sealed class ReportsController : ControllerBase
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
+    private async Task<bool> HasAdvancedReportsAsync(CancellationToken cancellationToken) =>
+        (await _mediator.Send(new GetSubscriptionFeaturesQuery(), cancellationToken)).HasAdvancedReports;
+
     /// <summary>
     /// Retrieves consolidated multi-property portfolio KPIs, cross-branch comparison matrix, daily trends, and distribution channels.
     /// </summary>
@@ -51,6 +55,12 @@ public sealed class ReportsController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = await _mediator.Send(new GetGroupAnalyticsQuery(fromDate, toDate), cancellationToken);
+        if (result.Data is { } group && !await HasAdvancedReportsAsync(cancellationToken))
+        {
+            group.PortfolioAdr = group.PortfolioRevPar = null;
+            foreach (var branch in group.Properties)
+                branch.Adr = branch.RevPar = null;
+        }
         return Ok(result);
     }
 
@@ -84,6 +94,7 @@ public sealed class ReportsController : ControllerBase
     /// Analyzes scoped revenue and hospitality KPIs against the previous period of equal length.
     /// </summary>
     [HttpGet("ai-summary")]
+    [RequireAdvancedReports]
     [RequirePermission("REPORTS", 1)]
     [ProducesResponseType(typeof(AiRevenueSummaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -110,6 +121,7 @@ public sealed class ReportsController : ControllerBase
 
     /// <summary>Prioritizes eligible actions for report readers with AI feature access.</summary>
     [HttpPost("ai-summary/prioritize")]
+    [RequireAdvancedReports]
     [RequirePermission("AI_FEATURES", PermissionAction.Read)]
     [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("ai-chat")]
     [ProducesResponseType(typeof(AiRevenueSummaryDto), StatusCodes.Status200OK)]
@@ -141,6 +153,8 @@ public sealed class ReportsController : ControllerBase
             var kpi = await _mediator.Send(
                 new GetPmsKpiQuery(fromDate, toDate, propertyId, roomTypeId),
                 cancellationToken);
+            if (!await HasAdvancedReportsAsync(cancellationToken))
+                kpi.AverageDailyRate = kpi.RevPAR = null;
             return Ok(kpi);
         }
         catch (BadRequestException ex)

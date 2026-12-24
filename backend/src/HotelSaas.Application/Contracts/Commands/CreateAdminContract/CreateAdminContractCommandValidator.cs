@@ -1,4 +1,5 @@
 using FluentValidation;
+using HotelSaas.Application.Contracts.Common;
 
 namespace HotelSaas.Application.Contracts.Commands.CreateAdminContract;
 
@@ -34,7 +35,8 @@ public sealed class CreateAdminContractCommandValidator : AbstractValidator<Crea
 
         RuleFor(x => x.BillingCycle)
             .MaximumLength(50)
-            .When(x => x.BillingCycle != null);
+            .Must(value => AdminContractHelper.TryParseBillingCycle(value, out _))
+            .WithMessage("Chu kỳ thanh toán không hợp lệ.");
 
         RuleFor(x => x.ContractValue)
             .GreaterThanOrEqualTo(0);

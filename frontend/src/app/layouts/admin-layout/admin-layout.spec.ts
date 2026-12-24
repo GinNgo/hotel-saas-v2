@@ -274,7 +274,7 @@ describe('Admin sidebar permission boundaries', () => {
     const switching = firstValueFrom(auth.switchContext('branch-b'));
     http.expectOne(request => request.method === 'POST' && request.url.endsWith('/auth/switch-context'))
       .flush({
-        accessToken: testAccessToken({ propertyId: 'branch-b', permissions: '["ROOMS:1"]' }),
+        accessToken: testAccessToken({ propertyId: 'branch-b', permissions: '["ROOMS:1","ROOM_TYPES:1","RESERVATIONS:1"]' }),
         refreshToken: 'test-refresh',
         currentContext: { tenantId: 'tenant-1', propertyId: 'branch-b', scope: 'Property', roleName: 'Receptionist' },
       });
@@ -319,9 +319,18 @@ describe('Admin sidebar permission boundaries', () => {
     await expectRoute(fixture, '/audit-logs', '/forbidden');
   });
 
+  it('hides and blocks the grid for housekeeping without room types or reservations', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1","HOUSEKEEPING:1"]' }, [
+      membership('branch-a', 'Housekeeper'),
+    ]);
+    expectMenuLinks(fixture, ['/housekeeping'], ['/rooms']);
+    await expectRoute(fixture, '/rooms', '/forbidden');
+    await expectRoute(fixture, '/housekeeping');
+  });
+
   /** @returns A promise verifying ROOMS:1 does not satisfy the dedicated housekeeping guard. */
-  it('keeps housekeeping out of a Receptionist menu with ROOMS:1 only', async () => {
-    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1"]' }, [
+  it('keeps housekeeping out of a Receptionist menu with room grid grants only', async () => {
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1","ROOM_TYPES:1","RESERVATIONS:1"]' }, [
       membership('branch-a', 'Receptionist'),
     ]);
 
@@ -332,7 +341,7 @@ describe('Admin sidebar permission boundaries', () => {
 
   /** @returns A promise verifying that new grants refresh an unchanged OnPush user context. */
   it('updates the menu after token replacement in the same role and property', async () => {
-    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1"]' }, [
+    const fixture = renderMenu({ propertyId: 'branch-a', permissions: '["ROOMS:1","ROOM_TYPES:1","RESERVATIONS:1"]' }, [
       membership('branch-a', 'Receptionist'),
     ]);
     expectMenuLinks(fixture, ['/rooms'], ['/staff', '/support-grants']);

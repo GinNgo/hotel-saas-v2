@@ -10,6 +10,8 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Queries.GetAiRevenueSummary;
 using HotelSaas.Application.Reports.Queries.GetRevenueSummary;
+using HotelSaas.Application.Reports.Queries.GetPmsKpi;
+using HotelSaas.Application.Reports.Queries.GetGroupAnalytics;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -196,6 +198,7 @@ public sealed class RevenueSummaryAndAiSummaryTests
         public FakeDbSet<Invoice> InvoicesSet { get; } = new();
         public FakeDbSet<InvoiceItem> InvoiceItemsSet { get; } = new();
 
+        public DbSet<AuditLog> AuditLogs { get; } = new FakeDbSet<AuditLog>();
         public DbSet<Property> Properties => PropertiesSet;
         public DbSet<RoomType> RoomTypes => RoomTypesSet;
         public DbSet<Room> Rooms => RoomsSet;
@@ -276,6 +279,99 @@ public sealed class RevenueSummaryAndAiSummaryTests
     }
 
     #endregion
+
+    private sealed class GroupScope(Guid tenantId) : ICurrentTenantService, ICurrentPropertyService
+    {
+        public Guid? TenantId { get; set; } = tenantId;
+        public Guid? PropertyId { get; set; }
+        public Guid? HeaderPropertyId { get; set; }
+        public Guid? TokenPropertyId { get; set; }
+        public bool IsTenantWide { get; set; } = true;
+        public IReadOnlyList<Guid> ExcludedPropertyIds { get; set; } = [];
+    }
+
+    [Fact]
+    public async Task RevenueSummary_AllocatesOverlappingNightsAndSameDayStaysOnly()
+    {
+        var tenant = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var start = new DateOnly(2026, 11, 10);
+        var db = new FakeReportsDbContext();
+        Reservation Stay(int arrival, int departure, decimal amount) => new()
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, Status = ReservationStatus.CheckedOut,
+            CheckInDate = start.AddDays(arrival), CheckOutDate = start.AddDays(departure), TotalAmount = amount
+        };
+        db.ReservationsSet.AddRange(Stay(-2, 0, 900m), Stay(-1, 2, 100m), Stay(1, 3, 200m), Stay(0, 0, 40m));
+        var user = new FakeCurrentUserContext { TenantId = tenant, PropertyId = branch };
+        var result = await new GetRevenueSummaryQueryHandler(db, user)
+            .Handle(new GetRevenueSummaryQuery(start, start.AddDays(1)), CancellationToken.None);
+
+        Assert.Equal(207m, result.TotalRevenue);
+        Assert.Equal(3, result.TotalBookings);
+        Assert.Equal(69m, result.AverageBookingValue);
+        Assert.Equal(new[] { 73m, 134m }, result.DailySeries.Select(day => day.Revenue));
+        Assert.Equal(new[] { 2, 2 }, result.DailySeries.Select(day => day.BookingsCount));
+    }
+
+    [Fact]
+    public async Task GroupAnalytics_CurrentOccupancyIsIndependentOfReportingDates()
+    {
+        var tenant = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var room = Guid.NewGuid();
+        var today = DateOnly.FromDateTime(DateTime.UtcNow.AddHours(7));
+        var db = new FakeReportsDbContext();
+        db.PropertiesSet.Add(new Property { Id = branch, TenantId = tenant, Name = "Branch" });
+        db.RoomsSet.AddRange(
+            new Room { Id = room, PropertyId = branch, TenantId = tenant, Status = RoomStatus.Occupied },
+            new Room { Id = Guid.NewGuid(), PropertyId = branch, TenantId = tenant });
+        db.ReservationsSet.Add(new Reservation
+        {
+            TenantId = tenant, PropertyId = branch, RoomId = room, Status = ReservationStatus.CheckedIn,
+            CheckInDate = today, CheckOutDate = today.AddDays(1), TotalAmount = 500m
+        });
+        var scope = new GroupScope(tenant);
+        var handler = new GetGroupAnalyticsQueryHandler(db, scope, scope);
+        foreach (var day in new[] { today.AddDays(-60), today })
+        {
+            var report = await handler.Handle(new GetGroupAnalyticsQuery(day, day), CancellationToken.None);
+            var property = Assert.Single(report.Data!.Properties);
+            Assert.Equal(1, property.OccupiedRooms);
+            Assert.Equal(1, property.AvailableRooms);
+            Assert.Equal(day == today ? 1 : 0, property.TotalSoldNights);
+            Assert.Equal(day == today ? 500m : 0m, property.Revenue);
+        }
+    }
+
+    [Fact]
+    public async Task BothReports_PaymentsIncludeVietnamMidnightAndExcludeNextMidnight()
+    {
+        var tenant = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var day = new DateOnly(2026, 11, 10);
+        var start = new DateTime(2026, 11, 9, 17, 0, 0, DateTimeKind.Utc);
+        var db = new FakeReportsDbContext();
+        db.PropertiesSet.Add(new Property { Id = branch, TenantId = tenant, Name = "Branch" });
+        Payment Cash(DateTime time, decimal amount) => new()
+        {
+            Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, Status = PaymentStatus.Completed,
+            Method = PaymentMethod.Cash, Amount = amount, PaidAtUtc = time
+        };
+        db.PaymentsSet.AddRange(Cash(start.AddSeconds(-1), 10), Cash(start, 20),
+            Cash(start.AddDays(1).AddSeconds(-1), 40), Cash(start.AddDays(1), 80));
+        var user = new FakeCurrentUserContext { TenantId = tenant, PropertyId = branch };
+        var summary = await new GetRevenueSummaryQueryHandler(db, user)
+            .Handle(new GetRevenueSummaryQuery(day, day), CancellationToken.None);
+        var scope = new GroupScope(tenant);
+        var group = await new GetGroupAnalyticsQueryHandler(db, scope, scope)
+            .Handle(new GetGroupAnalyticsQuery(day, day), CancellationToken.None);
+
+        Assert.Equal(2, summary.PaymentBreakdown.Sum(p => p.Count));
+        Assert.Equal(60m, summary.PaymentBreakdown.Sum(p => p.Amount));
+        Assert.Equal(2, group.Data!.PaymentDistribution.Sum(p => p.Count));
+        Assert.Equal(60m, group.Data!.PaymentDistribution.Sum(p => p.Amount));
+    }
 
     [Fact]
     public async Task GetRevenueSummary_GroupedQueriesComputeTotalsPaymentBreakdownAndDailySeries()
@@ -499,6 +595,56 @@ public sealed class RevenueSummaryAndAiSummaryTests
         Assert.Equal(valid ? "gemini-test" : "deterministic", result.ModelUsed);
         Assert.Equal(valid ? baseline.Recommendations.Reverse().ToArray() : baseline.Recommendations.ToArray(),
             result.Recommendations.ToArray());
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(30)]
+    public async Task NewRoomsAndHourlySalesHaveIdenticalPmsAndComparisonMetrics(int days)
+    {
+        var tenant = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var day = new DateOnly(2026, 12, 24);
+        var db = new FakeReportsDbContext();
+        var user = new FakeCurrentUserContext { TenantId = tenant, PropertyId = branch, IsTenantWide = false };
+        for (var i = 0; i < 3; i++)
+        {
+            var room = new Room { Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, IsActive = true };
+            db.RoomsSet.Add(room);
+            db.AuditLogs.Add(new AuditLog
+            {
+                TenantId = tenant, PropertyId = branch, EntityName = nameof(Room), EntityId = room.Id,
+                Action = AuditActions.Create, CreatedAtUtc = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+            });
+            if (i == 2) continue;
+            db.ReservationsSet.Add(new Reservation
+            {
+                Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, RoomId = room.Id,
+                Status = ReservationStatus.CheckedOut, CheckInDate = day, CheckOutDate = day.AddDays(1 - i),
+                TotalAmount = i == 0 ? 640_000m : 150_000m,
+                Notes = i == 0
+                    ? """{"Breakdown":[{"Category":"Room","Amount":500000},{"Category":"Service","Amount":35000},{"Category":"Minibar","Amount":80000},{"Category":"Surcharge","Amount":25000}]}"""
+                    : """{"RentalType":1}"""
+            });
+        }
+
+        var from = day.AddDays(1 - days);
+        var pms = await new GetPmsKpiQueryHandler(db, user).Handle(new(from, day), default);
+        var ai = await new GetAiRevenueSummaryQueryHandler(db, user).Handle(new(from, day), default);
+        Assert.Equal(3, pms.TotalAvailableNights);
+        Assert.Equal(2, pms.TotalSoldNights);
+        Assert.Equal(1, pms.HourlyBookings);
+        Assert.Equal(150_000m, pms.HourlyRoomRevenue);
+        Assert.Equal(650_000m, pms.RoomRevenue);
+        Assert.Equal(140_000m, pms.NonRoomRevenue);
+        Assert.Equal(790_000m, pms.TotalRevenue);
+        Assert.Equal(325_000m, pms.AverageDailyRate);
+        Assert.Equal(216_667m, pms.RevPAR);
+        Assert.Equal(66.7m, ai.Metrics.Occupancy);
+        Assert.Equal(pms.TotalRevenue, ai.Metrics.Revenue);
+        Assert.Equal(pms.AverageDailyRate, ai.Metrics.Adr);
+        Assert.Equal(pms.RevPAR, ai.Metrics.RevPar);
+        Assert.Equal(0m, ai.Comparison.PreviousPeriod.Occupancy);
     }
 
     private sealed class PriorityClient(string? priority) : IGeminiAiClient

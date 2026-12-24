@@ -380,15 +380,13 @@ public sealed class ReservationsController : ControllerBase
         [FromBody] AddFolioItemRequest request,
         CancellationToken cancellationToken)
     {
-        var targetPropertyId = (propertyId.HasValue && propertyId.Value != Guid.Empty)
-            ? propertyId.Value
-            : (request.PropertyId.HasValue && request.PropertyId.Value != Guid.Empty
-                ? request.PropertyId.Value
-                : Guid.Empty);
-
-        if (targetPropertyId == Guid.Empty && Request.Headers.TryGetValue("X-Property-Id", out var headerProp) && Guid.TryParse(headerProp, out var parsedProp))
+        if (!Request.Headers.TryGetValue("X-Property-Id", out var headerProp) ||
+            !Guid.TryParse(headerProp, out var targetPropertyId) || targetPropertyId == Guid.Empty ||
+            (propertyId.HasValue && propertyId.Value != targetPropertyId) ||
+            (request.PropertyId.HasValue && request.PropertyId.Value != targetPropertyId))
         {
-            targetPropertyId = parsedProp;
+            throw new HotelSaas.Application.Common.Exceptions.BadRequestException(
+                "ERR_CONTEXT_MISMATCH", "Vui lòng chọn đúng cơ sở trước khi ghi phí.");
         }
 
         var command = new HotelSaas.Application.Payments.Commands.AddFolioItem.AddFolioItemCommand(
@@ -402,6 +400,23 @@ public sealed class ReservationsController : ControllerBase
 
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/folio/items/{lineId:guid}/adjustments")]
+    [RequirePermission("RESERVATIONS", PermissionAction.Read)]
+    [RequirePermission("RESERVATIONS", PermissionAction.Update)]
+    [RequirePermission("PAYMENTS", PermissionAction.Update)]
+    [ProducesResponseType(typeof(FolioDto), StatusCodes.Status200OK)]
+    public async Task<IActionResult> AdjustFolioItem(Guid id, Guid lineId, [FromBody] AdjustFolioItemRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(Request.Headers["X-Property-Id"], out var propertyId) || propertyId == Guid.Empty)
+            throw new HotelSaas.Application.Common.Exceptions.BadRequestException(
+                "ERR_CONTEXT_MISMATCH", "Vui lòng chọn cơ sở trước khi điều chỉnh.");
+
+        var command = new HotelSaas.Application.Payments.Commands.AdjustFolioItem.AdjustFolioItemCommand(
+            id, propertyId, lineId, request.Reason, request.Void, request.DiscountAmount);
+        return Ok(await _mediator.Send(command, cancellationToken));
     }
 
     /// <summary>
@@ -502,6 +517,8 @@ public sealed class ReservationsController : ControllerBase
         return (resolvedPropertyId, resolvedReason);
     }
 }
+
+public sealed record AdjustFolioItemRequest(string Reason, bool Void, decimal DiscountAmount);
 
 public sealed record AddFolioItemRequest(
     string ItemCode,

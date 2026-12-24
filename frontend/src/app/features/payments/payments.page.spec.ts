@@ -25,6 +25,7 @@ import {
   formatUtcDateTimeString
 } from './payments.page';
 import { PaymentService } from '../../core/services/payment.service';
+import { ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -55,6 +56,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
   let mockAuthService: any;
   let mockReservationService: {
     getReservations: ReturnType<typeof vi.fn>;
+    adjustFolioItem: ReturnType<typeof vi.fn>;
     addFolioItem: ReturnType<typeof vi.fn>;
   };
   let mockAlertService: {
@@ -201,6 +203,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     currentUserSubject = new Subject<any>();
 
     mockAuthService = {
+      activeRoleName: signal('Manager'),
       activePropertyId: activePropertyIdSignal,
       activePropertyName: activePropertyNameSignal,
       hasPermission: hasPermissionMock,
@@ -232,6 +235,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         page: 1,
         pageSize: 50
       })),
+      adjustFolioItem: vi.fn(),
       addFolioItem: vi.fn()
     };
 
@@ -244,6 +248,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     await TestBed.configureTestingModule({
       imports: [PaymentsPage],
       providers: [
+        { provide: ServiceCatalogService, useValue: { list: () => of([{ isActive: true, code: 'MINI-AQUA', name: 'Nước suối', unitPrice: 15000, category: 'Minibar', unit: 'chai' }, { isActive: false, code: 'DISABLED' }]) } },
         { provide: AuthService, useValue: mockAuthService },
         { provide: PaymentService, useValue: mockPaymentService },
         { provide: NotificationService, useValue: mockNotificationService },
@@ -1612,8 +1617,84 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       });
     });
 
+    it.each([true, false])('adjusts an eligible sale once, void=%s', voidSale => {
+      mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+      mockAuthService.activeStaffRole = 'Manager';
+      fixture = TestBed.createComponent(PaymentsPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const item = { description: 'Nước', quantity: 2, unitPrice: 15000, amount: 30000, folioLineId: 'sale-1' };
+      const f = { ...sampleFolio, status: ReservationStatus.CheckedIn, breakdown: [item] };
+      component.folio.set(f);
+      expect(component.canAdjust(f, item)).toBe(true);
+      expect(component.canAdjust({ ...f, remainingBalance: 0 }, item)).toBe(false);
+      expect(component.canAdjust(f, { ...item, discountAmount: 10 })).toBe(false);
+      mockAuthService.activeStaffRole = 'Receptionist';
+      expect(component.canAdjust(f, item)).toBe(false);
+      mockAuthService.activeStaffRole = 'Owner';
+      component.openAdjustment(item, voidSale);
+      component.submitAdjustment(f, item);
+      expect(mockReservationService.adjustFolioItem).not.toHaveBeenCalled();
+      component.saleReason = 'Sai giá';
+      component.saleDiscount = 5000;
+      const pending = new Subject<FolioDto>();
+      mockReservationService.adjustFolioItem.mockReturnValue(pending);
+      component.submitAdjustment(f, item);
+      component.submitAdjustment(f, item);
+      expect(mockReservationService.adjustFolioItem).toHaveBeenCalledTimes(1);
+      expect(mockReservationService.adjustFolioItem).toHaveBeenCalledWith(f.reservationId, 'sale-1',
+        { reason: 'Sai giá', void: voidSale, discountAmount: voidSale ? 0 : 5000 });
+      pending.next({ ...f, remainingBalance: 10000 });
+      pending.complete();
+      expect(component.paymentAmount).toBe(10000);
+      expect(component.adjustingLine()).toBeNull();
+    });
+
     describe('Cashier Quick-Charge Inline Folio Item Form', () => {
+      it.each([
+        { unitPrice: 18000 },
+        { category: 'Laundry' },
+        { name: 'Nước khoáng' },
+        { unit: 'lon' }
+      ])('requires a new selection after a catalog refresh changes %o', change => {
+        mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+        component = TestBed.createComponent(PaymentsPage).componentInstance;
+        component.loadFolio('res-001-bbbb');
+        component.toggleAddFolioItemForm();
+        const original = component.catalog.items()[0];
+        component.applyFolioItemPreset(original);
+        const updated = { ...original, ...change };
+        vi.spyOn(TestBed.inject(ServiceCatalogService), 'list').mockReturnValue(of([updated]));
+        component.catalog.load();
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(mockReservationService.addFolioItem).not.toHaveBeenCalled();
+        expect(component.folioItemError()).toContain('chọn lại');
+        expect(component.selectedPresetItemCode).toBeNull();
+
+        component.applyFolioItemPreset(updated);
+        component.folioItemUnitPrice = 1;
+        mockReservationService.addFolioItem.mockReturnValueOnce(of(sampleFolio));
+        component.submitAddFolioItem('res-001-bbbb');
+        expect(mockReservationService.addFolioItem).toHaveBeenCalledWith('res-001-bbbb', expect.objectContaining({
+          itemCode: updated.code, description: updated.name, category: updated.category, unitPrice: updated.unitPrice
+        }));
+      });
+
+      it('requires one whole unit in stock only for tracked items', () => {
+        component = TestBed.createComponent(PaymentsPage).componentInstance;
+        component.toggleAddFolioItemForm();
+        const item = component.catalog.items()[0];
+        vi.spyOn(TestBed.inject(ServiceCatalogService), 'list').mockReturnValue(of([
+          { ...item, code: 'LOW', trackStock: true, stockQuantity: 0.99 },
+          { ...item, code: 'ONE', trackStock: true, stockQuantity: 1 },
+          { ...item, code: 'FEE', trackStock: false, stockQuantity: 0 }
+        ]));
+        component.catalog.load();
+        expect(component.catalog.items().map(row => row.code)).toEqual(['ONE', 'FEE']);
+      });
+
       it('should toggle + Phụ thu / Minibar form, submit preset Minibar and custom Surcharge items, update folio() signal, and guard double-submit', () => {
+        mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
         const updatedMinibarFolio: FolioDto = {
           ...sampleFolio,
           totalAmount: 2030000,
@@ -1660,7 +1741,9 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         // Click quick preset chip "Nước suối 15k" and adjust quantity to 2
         const aquaBtn = el.querySelector('[data-testid="folio-preset-MINI-AQUA"]') as HTMLButtonElement | null;
         expect(aquaBtn).not.toBeNull();
+        expect(aquaBtn!.textContent).toContain('/ chai');
         aquaBtn!.click();
+        component.folioItemUnitPrice = 1;
         component.folioItemQuantity = 2;
         fixture.detectChanges();
 
@@ -1707,7 +1790,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         mockReservationService.addFolioItem.mockReturnValueOnce(pendingSubject.asObservable());
         component.toggleAddFolioItemForm();
         component.folioItemDescription = 'Giặt ủi nhanh';
-        component.onFolioItemCategoryChange('Laundry');
+        component.onFolioItemCategoryChange('Incidental');
         component.folioItemQuantity = 1;
         component.folioItemUnitPrice = 50000;
         component.submitAddFolioItem('res-001-bbbb');

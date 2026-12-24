@@ -111,6 +111,10 @@ internal static class AdminPlanMappingHelper
             Description = plan.Description,
             MonthlyPrice = plan.MonthlyPrice,
             YearlyPrice = plan.YearlyPrice,
+            QuarterlyDiscountPercent = plan.QuarterlyDiscountPercent,
+            SemiAnnualDiscountPercent = plan.SemiAnnualDiscountPercent,
+            BiennialDiscountPercent = plan.BiennialDiscountPercent,
+            TriennialDiscountPercent = plan.TriennialDiscountPercent,
             MaxRooms = plan.MaxRooms,
             MaxProperties = plan.MaxProperties,
             MaxStaff = plan.MaxStaff,
@@ -189,6 +193,16 @@ public sealed class GetAdminPlanByIdQueryHandler : IRequestHandler<GetAdminPlanB
     }
 }
 
+internal static class AdminPlanDiscountRules
+{
+    internal static void DiscountPercent<T>(this IRuleBuilder<T, decimal?> rule, int months)
+    {
+        rule.Must(value => value is null ||
+                (value is >= 0m and <= 99.99m && decimal.Round(value.Value, 2) == value.Value))
+            .WithMessage($"Mức giảm giá cho kỳ {months} tháng phải từ 0 đến 99,99% và có tối đa 2 chữ số thập phân.");
+    }
+}
+
 public sealed record CreateAdminPlanCommand(
     string Code,
     string Name,
@@ -203,7 +217,11 @@ public sealed record CreateAdminPlanCommand(
     bool IsActive,
     bool IsPopular,
     int SortOrder,
-    IReadOnlyList<string>? Features
+    IReadOnlyList<string>? Features,
+    decimal? QuarterlyDiscountPercent = null,
+    decimal? SemiAnnualDiscountPercent = null,
+    decimal? BiennialDiscountPercent = null,
+    decimal? TriennialDiscountPercent = null
 ) : IRequest<AdminPlanDto>;
 
 public sealed class CreateAdminPlanCommandValidator : AbstractValidator<CreateAdminPlanCommand>
@@ -223,6 +241,11 @@ public sealed class CreateAdminPlanCommandValidator : AbstractValidator<CreateAd
 
         RuleFor(x => x.YearlyPrice)
             .GreaterThanOrEqualTo(0).WithMessage("Giá gói theo năm không hợp lệ.");
+
+        RuleFor(x => x.QuarterlyDiscountPercent).DiscountPercent(3);
+        RuleFor(x => x.SemiAnnualDiscountPercent).DiscountPercent(6);
+        RuleFor(x => x.BiennialDiscountPercent).DiscountPercent(24);
+        RuleFor(x => x.TriennialDiscountPercent).DiscountPercent(36);
 
         RuleFor(x => x.MaxRooms)
             .GreaterThan(0).WithMessage("Số lượng phòng tối đa phải lớn hơn 0.");
@@ -281,6 +304,11 @@ public sealed class CreateAdminPlanCommandHandler : IRequestHandler<CreateAdminP
             UpdatedAtUtc = now
         };
 
+        plan.QuarterlyDiscountPercent = request.QuarterlyDiscountPercent ?? plan.QuarterlyDiscountPercent;
+        plan.SemiAnnualDiscountPercent = request.SemiAnnualDiscountPercent ?? plan.SemiAnnualDiscountPercent;
+        plan.BiennialDiscountPercent = request.BiennialDiscountPercent ?? plan.BiennialDiscountPercent;
+        plan.TriennialDiscountPercent = request.TriennialDiscountPercent ?? plan.TriennialDiscountPercent;
+
         _context.SubscriptionPlans.Add(plan);
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -303,7 +331,11 @@ public sealed record UpdateAdminPlanCommand(
     bool IsActive,
     bool IsPopular,
     int SortOrder,
-    IReadOnlyList<string>? Features
+    IReadOnlyList<string>? Features,
+    decimal? QuarterlyDiscountPercent = null,
+    decimal? SemiAnnualDiscountPercent = null,
+    decimal? BiennialDiscountPercent = null,
+    decimal? TriennialDiscountPercent = null
 ) : IRequest<AdminPlanDto>;
 
 public sealed class UpdateAdminPlanCommandValidator : AbstractValidator<UpdateAdminPlanCommand>
@@ -322,6 +354,11 @@ public sealed class UpdateAdminPlanCommandValidator : AbstractValidator<UpdateAd
 
         RuleFor(x => x.YearlyPrice)
             .GreaterThanOrEqualTo(0).WithMessage("Giá gói theo năm không hợp lệ.");
+
+        RuleFor(x => x.QuarterlyDiscountPercent).DiscountPercent(3);
+        RuleFor(x => x.SemiAnnualDiscountPercent).DiscountPercent(6);
+        RuleFor(x => x.BiennialDiscountPercent).DiscountPercent(24);
+        RuleFor(x => x.TriennialDiscountPercent).DiscountPercent(36);
 
         RuleFor(x => x.MaxRooms)
             .GreaterThan(0).WithMessage("Số lượng phòng tối đa phải lớn hơn 0.");
@@ -361,6 +398,10 @@ public sealed class UpdateAdminPlanCommandHandler : IRequestHandler<UpdateAdminP
         plan.Description = request.Description?.Trim();
         plan.MonthlyPrice = request.MonthlyPrice;
         plan.YearlyPrice = request.YearlyPrice > 0 ? request.YearlyPrice : request.MonthlyPrice * 10m;
+        plan.QuarterlyDiscountPercent = request.QuarterlyDiscountPercent ?? plan.QuarterlyDiscountPercent;
+        plan.SemiAnnualDiscountPercent = request.SemiAnnualDiscountPercent ?? plan.SemiAnnualDiscountPercent;
+        plan.BiennialDiscountPercent = request.BiennialDiscountPercent ?? plan.BiennialDiscountPercent;
+        plan.TriennialDiscountPercent = request.TriennialDiscountPercent ?? plan.TriennialDiscountPercent;
         plan.MaxRooms = request.MaxRooms;
         plan.MaxProperties = Math.Max(1, request.MaxProperties);
         plan.MaxStaff = Math.Max(1, request.MaxStaff);

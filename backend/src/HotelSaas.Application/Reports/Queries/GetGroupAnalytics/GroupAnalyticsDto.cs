@@ -19,8 +19,10 @@ public sealed class GroupAnalyticsDto
     public int TotalSoldNights { get; set; }
     public decimal TotalRevenue { get; set; }
     public double AverageOccupancyRate { get; set; }
-    public decimal PortfolioAdr { get; set; }
-    public decimal PortfolioRevPar { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PortfolioAdr { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? PortfolioRevPar { get; set; }
     public int TotalBookings { get; set; }
     public int TotalGuests { get; set; }
     public int CancelledBookings { get; set; }
@@ -55,8 +57,10 @@ public sealed class PropertyPerformanceDto
     public int TotalSoldNights { get; set; }
     public decimal Revenue { get; set; }
     public double OccupancyRate { get; set; }
-    public decimal Adr { get; set; }
-    public decimal RevPar { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? Adr { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? RevPar { get; set; }
     public int BookingsCount { get; set; }
     public double RevenueContributionPercent { get; set; }
     public string PerformanceRank { get; set; } = string.Empty; // "Top Performer", "Standard", "Needs Attention"

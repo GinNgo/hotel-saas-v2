@@ -1,3 +1,6 @@
+import { contractCycles } from '../../core/models/admin-contract.model';
+import { contractMonths, discountFields, planDiscounts, termPrice } from '../../core/utils/admin-plan-pricing';
+import { billingCycleLabel } from '../../core/utils/billing-cycle';
 import {
   Component,
   DestroyRef,
@@ -412,11 +415,12 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                   <select
                     id="contract-cycle-select"
                     [(ngModel)]="newBillingCycle"
-                    (change)="onPlanSelected()"
+                    (ngModelChange)="onPlanSelected(); suggestEndDate()"
                     class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
-                    <option value="Annual">Hàng năm (Annual)</option>
-                    <option value="Monthly">Hàng tháng (Monthly)</option>
+                    @for (cycle of cycles; track cycle) {
+                      <option [value]="cycle">{{ getBillingCycleLabel(cycle) }}</option>
+                    }
                   </select>
                 </div>
               </div>
@@ -551,6 +555,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   newTenantId = '';
   newPlanCode = 'PRO';
   newPlanName = 'Gói Chuyên Nghiệp (Pro)';
+  readonly cycles = contractCycles;
   newBillingCycle: ContractBillingCycle = 'Annual';
   newRepName = '';
   newRepEmail = '';
@@ -565,6 +570,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
   set newStartDateValue(val: Date | null) {
     this.newStartDate = formatCalendarDate(val);
+    this.suggestEndDate();
   }
 
   get newEndDateValue(): Date | null {
@@ -689,10 +695,15 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
 
   private initDefaultDates(): void {
     const today = new Date();
-    this.newStartDate = today.toISOString().split('T')[0];
-    const nextYear = new Date(today);
-    nextYear.setFullYear(today.getFullYear() + 1);
-    this.newEndDate = nextYear.toISOString().split('T')[0];
+    this.newStartDateValue = today;
+  }
+
+  suggestEndDate(): void {
+    const start = this.newStartDateValue;
+    if (!start) return;
+    const month = start.getMonth() + contractMonths[this.newBillingCycle];
+    const lastDay = new Date(start.getFullYear(), month + 1, 0).getDate();
+    this.newEndDateValue = new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay));
   }
 
   loadContracts(): void {
@@ -721,25 +732,16 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       });
   }
 
-  getBillingCycleLabel(cycle?: string): string {
-    switch ((cycle || '').toLowerCase()) {
-      case 'monthly':
-        return 'Hàng tháng';
-      case 'quarterly':
-        return 'Hàng quý';
-      case 'annual':
-      case 'yearly':
-        return 'Hàng năm';
-      default:
-        return cycle || 'Hàng tháng';
-    }
-  }
+  readonly getBillingCycleLabel = billingCycleLabel;
 
   onPlanSelected(): void {
     const p = this.availablePlans().find(x => x.code === this.newPlanCode);
     if (p) {
       this.newPlanName = p.name;
-      this.newContractValue = this.newBillingCycle === 'Monthly' ? p.monthlyPrice : p.yearlyPrice;
+      const cycle = this.newBillingCycle;
+      this.newContractValue = cycle === 'Monthly' ? p.monthlyPrice
+        : cycle === 'Annual' ? (p.yearlyPrice || p.monthlyPrice * 10)
+        : termPrice(p.monthlyPrice, contractMonths[cycle], planDiscounts(p)[discountFields[cycle]]);
     }
   }
 
@@ -751,11 +753,11 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
         this.newTenantId = this.tenantOptions()[0].value;
       }
     }
+    this.newBillingCycle = 'Annual';
     this.initDefaultDates();
     this.newRepName = '';
     this.newRepEmail = '';
     this.newRepPhone = '';
-    this.newBillingCycle = 'Annual';
     if (this.availablePlans().length > 0 && !this.availablePlans().some(x => x.code === this.newPlanCode)) {
       this.newPlanCode = this.availablePlans()[0].code;
     }

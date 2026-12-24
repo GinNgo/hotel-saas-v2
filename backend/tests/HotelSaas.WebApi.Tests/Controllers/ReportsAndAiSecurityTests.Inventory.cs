@@ -105,6 +105,7 @@ public sealed partial class ReportsAndAiSecurityTests
         db.RoomsSet.AddRange(soldRoom, reopened, inactive);
         db.ReservationsSet.Add(new Reservation
         {
+            GuestUserId = Guid.NewGuid(), BuyerCompanyName = "Company billing address",
             Id = Guid.NewGuid(), PropertyId = propertyId, TenantId = tenantId, RoomId = soldRoom.Id,
             CheckInDate = day, CheckOutDate = day.AddDays(3), TotalAmount = 2_400_000m,
             Status = ReservationStatus.CheckedOut
@@ -129,6 +130,8 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.Equal(2, group.TotalRooms);
         Assert.Equal(2, pms.TotalRooms);
         Assert.Equal(800_000m * (end - start + 1), group.TotalRevenue);
+        Assert.Equal(group.TotalBookings, group.ChannelDistribution.Sum(c => c.BookingsCount));
+        Assert.Equal(group.TotalRevenue, group.ChannelDistribution.Sum(c => c.Revenue));
         Assert.Equal(group.TotalRevenue, pms.TotalRevenue);
         Assert.Equal((decimal)expectedRevPar, pms.RevPAR);
         Assert.Equal(pms.RevPAR, group.PortfolioRevPar);

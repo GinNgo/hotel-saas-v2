@@ -13,6 +13,8 @@ import { InvoicePrintModalService } from '../../core/services/invoice-print-moda
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { PaymentService } from '../../core/services/payment.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { FolioCatalog } from '../payments/folio-catalog';
+import type { ServiceCatalogItem } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { RoomDto, CreateRoomRequest, UpdateRoomRequest } from '../../core/models/room.model';
@@ -58,13 +60,7 @@ export interface TimelineDateCol {
   isWeekend: boolean;
 }
 
-export interface QuickMinibarCatalogItem {
-  code: string;
-  name: string;
-  price: number;
-  category: string;
-  icon: string;
-}
+
 
 @Component({
   selector: 'app-rooms',
@@ -1139,7 +1135,8 @@ export interface QuickMinibarCatalogItem {
             </div>
 
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-              @for (item of quickMinibarCatalog; track item.code) {
+              @if (catalog.message()) { <span role="status">{{ catalog.message() }}</span> }
+              @for (item of catalog.items(); track item.code) {
                 <button
                   type="button"
                   [disabled]="isAddingFolioItem()"
@@ -1148,7 +1145,7 @@ export interface QuickMinibarCatalogItem {
                 >
                   <div class="flex items-center justify-between">
                     <div class="w-6 h-6 rounded-lg bg-white flex items-center justify-center border border-slate-200/80">
-                      <i [class]="'pi ' + item.icon + ' text-indigo-600 text-xs'"></i>
+                      <i class="pi pi-shopping-bag text-indigo-600 text-xs"></i>
                     </div>
                     <span class="text-[10px] font-bold text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity">+ Thêm</span>
                   </div>
@@ -1156,14 +1153,14 @@ export interface QuickMinibarCatalogItem {
                     {{ item.name }}
                   </div>
                   <div class="text-[11px] font-mono text-emerald-700 font-bold mt-0.5 tabular-nums">
-                    {{ item.price | vndCurrency }}
+                    {{ item.unitPrice | vndCurrency }} / {{ item.unit }}
                   </div>
                 </button>
               }
             </div>
           </div>
 
-          <!-- Custom Item Entry Form -->
+          @if (catalog.canEnterFee()) {
           <div class="bg-slate-50/90 border border-slate-200 rounded-xl p-3.5 space-y-2.5">
             <span class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
               <i class="pi pi-plus-circle text-slate-500 text-xs"></i>
@@ -1202,6 +1199,7 @@ export interface QuickMinibarCatalogItem {
             </div>
           </div>
 
+          }
           <!-- Existing Breakdown Items in Folio -->
           @if (currentFolio()?.breakdown && currentFolio()!.breakdown!.length > 0) {
             <div class="space-y-1.5">
@@ -1529,6 +1527,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   private fallbackDestroyCallbacks: Array<() => void> = [];
   private isFallbackDestroyed = false;
   private readonly destroyRef = inject(DestroyRef, { optional: true }) ?? this.createFallbackDestroyRef();
+  readonly catalog = new FolioCatalog(this.destroyRef);
   readonly RoomStatus = RoomStatus;
   readonly isMobile = signal<boolean>(typeof window !== 'undefined' && window.innerWidth < 768);
   private readonly vndPipe = new VndCurrencyPipe();
@@ -1557,7 +1556,7 @@ export class RoomsPage implements OnInit, OnDestroy {
           initialized = true;
           return;
         }
-        untracked(() => this.loadData());
+        untracked(() => { this.closeFolioModal(); this.loadData(); });
       });
     } catch {
       // Ignore in isolated DI tests without injection effect scheduler
@@ -1753,22 +1752,13 @@ export class RoomsPage implements OnInit, OnDestroy {
 
   customItemName = signal<string>('');
   customItemPrice = signal<number | null>(null);
-  customItemCategory = signal<string>('Minibar');
+  customItemCategory = signal<string>('Surcharge');
 
   timelineStartDate = signal<string>(this.getTodayVnDate());
   timelineDaysCount = signal<number>(7);
   allTimelineReservations = signal<ReservationDto[]>([]);
 
-  readonly quickMinibarCatalog: QuickMinibarCatalogItem[] = [
-    { code: 'MINI-AQUA', name: 'Nước khoáng Aquafina 500ml', price: 15000, category: 'Minibar', icon: 'pi-bolt' },
-    { code: 'MINI-COCA', name: 'Coca Cola / Pepsi lon', price: 20000, category: 'Minibar', icon: 'pi-box' },
-    { code: 'MINI-REDBULL', name: 'Nước tăng lực Redbull (Bò Húc)', price: 25000, category: 'Minibar', icon: 'pi-bolt' },
-    { code: 'MINI-BEER', name: 'Bia Heineken / Tiger lon', price: 30000, category: 'Minibar', icon: 'pi-star' },
-    { code: 'MINI-NOODLE', name: 'Mì ly Handy Hảo Hảo', price: 20000, category: 'Minibar', icon: 'pi-shopping-bag' },
-    { code: 'SVC-LAUNDRY', name: 'Dịch vụ Giặt sấy lấy liền (1 kg)', price: 35000, category: 'Service', icon: 'pi-sync' },
-    { code: 'SVC-MOTO', name: 'Thuê xe máy theo ngày (AirBlade)', price: 150000, category: 'Service', icon: 'pi-compass' },
-    { code: 'FB-BUFFET', name: 'Suất Buffet sáng tại nhà hàng', price: 120000, category: 'FoodBeverage', icon: 'pi-heart' },
-  ];
+
 
   readonly walkinCheckInDateValue = computed(() => parseCalendarDate(this.walkinForm?.get('checkInDate')?.value));
   readonly walkinCheckOutDateValue = computed(() => parseCalendarDate(this.walkinForm?.get('checkOutDate')?.value));
@@ -2415,6 +2405,9 @@ export class RoomsPage implements OnInit, OnDestroy {
     const propId = this.authService.activePropertyId();
     if (!propId) return;
 
+    if (res.propertyId !== propId) return;
+    this.currentFolio.set(null);
+    this.catalog.load();
     this.activeFolioReservation.set(res);
     const matchedRoom = room || this.rooms().find(r => r.id === res.roomId) || null;
     this.selectedFolioRoom.set(matchedRoom);
@@ -2427,6 +2420,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (folio) => {
+          if (this.activeFolioReservation()?.id !== res.id || this.authService.activePropertyId() !== propId) return;
           this.currentFolio.set(folio);
           this.cdr?.markForCheck();
         },
@@ -2485,10 +2479,10 @@ export class RoomsPage implements OnInit, OnDestroy {
     }
   }
 
-  addQuickMinibarItem(item: QuickMinibarCatalogItem): void {
+  addQuickMinibarItem(item: ServiceCatalogItem): void {
     const res = this.activeFolioReservation();
     const propId = this.authService.activePropertyId();
-    if (!res || !propId) return;
+    if (!res || !propId || res.propertyId !== propId || !this.catalog.items().includes(item) || this.isAddingFolioItem()) return;
 
     this.isAddingFolioItem.set(true);
     const req: AddFolioItemRequest = {
@@ -2496,7 +2490,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       itemCode: item.code,
       description: item.name,
       quantity: 1,
-      unitPrice: item.price,
+      unitPrice: item.unitPrice,
       category: item.category
     };
 
@@ -2506,11 +2500,13 @@ export class RoomsPage implements OnInit, OnDestroy {
       .subscribe({
         next: (updatedFolio) => {
           this.isAddingFolioItem.set(false);
+          if (this.activeFolioReservation()?.id !== res.id || this.authService.activePropertyId() !== propId) return;
           this.currentFolio.set(updatedFolio);
           this.alertService.toastSuccess(
-            `Đã thêm "${item.name}" (${this.vndPipe.transform(item.price)}) vào hóa đơn phòng ${this.selectedFolioRoom()?.roomNumber || ''}.`,
+            `Đã thêm "${item.name}" (${this.vndPipe.transform(item.unitPrice)}) vào hóa đơn phòng ${this.selectedFolioRoom()?.roomNumber || ''}.`,
             'Thêm phụ phí thành công!'
           );
+          this.catalog.load();
           this.loadTimelineReservations();
           this.cdr?.markForCheck();
         },
@@ -2524,6 +2520,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   submitCustomFolioItem(): void {
+    if (!this.catalog.canEnterFee() || this.isAddingFolioItem()) return;
     const res = this.activeFolioReservation();
     const propId = this.authService.activePropertyId();
     const name = this.customItemName().trim();
@@ -2550,6 +2547,7 @@ export class RoomsPage implements OnInit, OnDestroy {
       .subscribe({
         next: (updatedFolio) => {
           this.isAddingFolioItem.set(false);
+          if (this.activeFolioReservation()?.id !== res.id || this.authService.activePropertyId() !== propId) return;
           this.currentFolio.set(updatedFolio);
           this.customItemName.set('');
           this.customItemPrice.set(null);
@@ -2557,6 +2555,7 @@ export class RoomsPage implements OnInit, OnDestroy {
             `Đã thêm "${name}" (${this.vndPipe.transform(price)}) vào hóa đơn.`,
             'Thêm thành công!'
           );
+          this.catalog.load();
           this.loadTimelineReservations();
           this.cdr?.markForCheck();
         },

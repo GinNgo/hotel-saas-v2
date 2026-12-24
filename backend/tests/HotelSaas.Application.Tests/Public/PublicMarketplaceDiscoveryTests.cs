@@ -384,12 +384,12 @@ public sealed class PublicMarketplaceDiscoveryTests
         Assert.DoesNotContain(dto.GalleryUrls, u => u.Contains("unsplash.com", StringComparison.OrdinalIgnoreCase));
         Assert.NotEmpty(dto.NearbyLandmarks);
 
-        // 1-arg constructor must still succeed when Tenants/GuestReviews/RoomTypes are null or unimplemented
+        // 1-arg constructor must still succeed when GuestReviews/RoomTypes are null or unimplemented
         var minimalHandler = new GetPublicPropertyBySlugQueryHandler(
-            new MarketplaceFakeDbContext(new[] { property }, tenants: null, rates: new[] { rate }, reviews: null));
+            new MarketplaceFakeDbContext(new[] { property }, tenants: new[] { tenant }, rates: new[] { rate }, reviews: null));
         var minimalDto = await minimalHandler.Handle(new GetPublicPropertyBySlugQuery("urban-express-suites-quan-1"), CancellationToken.None);
-        Assert.Equal(property.Name, minimalDto.TenantBrandName);
-        Assert.Equal(property.Slug, minimalDto.TenantSlug);
+        Assert.Equal(tenant.Name, minimalDto.TenantBrandName);
+        Assert.Equal(tenant.Slug, minimalDto.TenantSlug);
         Assert.Equal(0.0, minimalDto.RatingAverage);
         Assert.Equal(string.Empty, minimalDto.ThumbnailUrl);
         Assert.Empty(minimalDto.GalleryUrls);
@@ -460,7 +460,14 @@ public sealed class PublicMarketplaceDiscoveryTests
             new MarketplaceFakeDbContext(properties, new[] { tenant }, rates, null, roomTypes, rooms, reservations),
             LocationService);
 
-        // 1. OnlyPublished excludes draft
+        // A public client cannot opt out of the publication filter.
+        foreach (var query in new[] { new GetPublicPropertiesQuery(), new GetPublicPropertiesQuery(OnlyPublished: false) })
+        {
+            var visible = await handler.Handle(query, CancellationToken.None);
+            Assert.Equal(3, visible.Count);
+            Assert.DoesNotContain(visible, p => p.Id == pDraftId);
+        }
+
         var publishedOnly = await handler.Handle(new GetPublicPropertiesQuery(OnlyPublished: true), CancellationToken.None);
         Assert.Equal(3, publishedOnly.Count);
         Assert.DoesNotContain(publishedOnly, p => p.Id == pDraftId);
@@ -507,6 +514,7 @@ public sealed class PublicMarketplaceDiscoveryTests
         {
             new Property { Id = p1Id, TenantId = activeBrand.Id, Name = "Grand Hà Nội", Code = "GH1", Slug = "grand-hn", Address = "15 Ngô Quyền", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true },
             new Property { Id = p2Id, TenantId = activeBrand.Id, Name = "Grand Đà Nẵng", Code = "GH2", Slug = "grand-dn", Address = "200 Võ Nguyên Giáp", City = "Đà Nẵng", PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, IsPublished = true },
+            new Property { Id = Guid.NewGuid(), TenantId = activeBrand.Id, Name = "Draft", Code = "D1", Slug = "draft", Address = "1 ABC", City = "Hanoi", Status = PropertyStatus.Active, IsPublished = false },
             new Property { Id = Guid.NewGuid(), TenantId = suspendedBrand.Id, Name = "Suspended Hotel", Code = "SH1", Slug = "susp-1", Address = "1 ABC", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true }
         };
         var rates = new[]
@@ -766,6 +774,7 @@ public sealed class PublicMarketplaceDiscoveryTests
         };
 
         var context = new QuoteFakeDbContext(
+            new Tenant { Id = tenantId, Name = "Heritage", Slug = "heritage", Status = TenantStatus.Active },
             new[] { property },
             new[] { roomType },
             new[] { rate });
@@ -840,10 +849,12 @@ public sealed class PublicMarketplaceDiscoveryTests
     private sealed class QuoteFakeDbContext : IApplicationDbContext
     {
         public QuoteFakeDbContext(
+            Tenant tenant,
             IEnumerable<Property> properties,
             IEnumerable<RoomType> roomTypes,
             IEnumerable<RoomTypeRate> rates)
         {
+            Tenants = new QuoteAsyncDbSet<Tenant>(new[] { tenant });
             Properties = new QuoteAsyncDbSet<Property>(properties);
             RoomTypes = new QuoteAsyncDbSet<RoomType>(roomTypes);
             RoomTypeRates = new QuoteAsyncDbSet<RoomTypeRate>(rates);
@@ -859,7 +870,7 @@ public sealed class PublicMarketplaceDiscoveryTests
 
         public DbSet<User> Users => throw new NotImplementedException();
         public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();
-        public DbSet<Tenant> Tenants => throw new NotImplementedException();
+        public DbSet<Tenant> Tenants { get; }
         public DbSet<AccessRole> AccessRoles => throw new NotImplementedException();
         public DbSet<PermissionFunction> PermissionFunctions => throw new NotImplementedException();
         public DbSet<RolePermission> RolePermissions => throw new NotImplementedException();

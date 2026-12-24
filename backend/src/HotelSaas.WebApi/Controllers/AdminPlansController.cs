@@ -75,7 +75,11 @@ public sealed class AdminPlansController : ControllerBase
             request.IsActive,
             request.IsPopular,
             request.SortOrder,
-            request.Features), cancellationToken);
+            request.Features,
+            request.QuarterlyDiscountPercent,
+            request.SemiAnnualDiscountPercent,
+            request.BiennialDiscountPercent,
+            request.TriennialDiscountPercent), cancellationToken);
 
         var dto = MapToLegacyItemDto(created);
         return CreatedAtAction(nameof(GetPlanById), new { id = dto.Id }, dto);
@@ -104,7 +108,11 @@ public sealed class AdminPlansController : ControllerBase
             request.IsActive,
             request.IsPopular,
             request.SortOrder,
-            request.Features), cancellationToken);
+            request.Features,
+            request.QuarterlyDiscountPercent,
+            request.SemiAnnualDiscountPercent,
+            request.BiennialDiscountPercent,
+            request.TriennialDiscountPercent), cancellationToken);
 
         return Ok(MapToLegacyItemDto(updated));
     }
@@ -129,6 +137,10 @@ public sealed class AdminPlansController : ControllerBase
         Description = dto.Description,
         MonthlyPrice = dto.MonthlyPrice,
         YearlyPrice = dto.YearlyPrice,
+        QuarterlyDiscountPercent = dto.QuarterlyDiscountPercent,
+        SemiAnnualDiscountPercent = dto.SemiAnnualDiscountPercent,
+        BiennialDiscountPercent = dto.BiennialDiscountPercent,
+        TriennialDiscountPercent = dto.TriennialDiscountPercent,
         MaxRooms = dto.MaxRooms,
         MaxProperties = dto.MaxProperties,
         MaxStaff = dto.MaxStaff,
@@ -151,6 +163,10 @@ public sealed class AdminPlanItemDto
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
     public decimal YearlyPrice { get; set; }
+    public decimal QuarterlyDiscountPercent { get; set; }
+    public decimal SemiAnnualDiscountPercent { get; set; }
+    public decimal BiennialDiscountPercent { get; set; }
+    public decimal TriennialDiscountPercent { get; set; }
     public int MaxRooms { get; set; }
     public int MaxProperties { get; set; }
     public int MaxStaff { get; set; }
@@ -171,6 +187,10 @@ public sealed class SavePlanRequest
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
     public decimal YearlyPrice { get; set; }
+    public decimal? QuarterlyDiscountPercent { get; set; }
+    public decimal? SemiAnnualDiscountPercent { get; set; }
+    public decimal? BiennialDiscountPercent { get; set; }
+    public decimal? TriennialDiscountPercent { get; set; }
     public int MaxRooms { get; set; }
     public int MaxProperties { get; set; } = 1;
     public int MaxStaff { get; set; } = 3;

@@ -39,7 +39,7 @@ public sealed class StaffController : ControllerBase
     /// </summary>
     [HttpGet]
     [RequirePermission("STAFF", 1)]
-    [ProducesResponseType(typeof(ApiResponse<PagedResult<StaffMemberDto>>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ApiResponse<StaffPageResult>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetStaffMembers(
         [FromQuery] string? search,
         [FromQuery] Guid? propertyId,

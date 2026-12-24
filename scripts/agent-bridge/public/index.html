@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Antigravity ↔ Astra Live Bridge</title>
+  <style>
+    :root {
+      --bg: #0a0f1d;
+      --panel: #11182b;
+      --panel-alt: #172038;
+      --panel-soft: #1b2744;
+      --border: #253252;
+      --text: #ecf2ff;
+      --muted: #8fa1c7;
+      --emerald: #10b981;
+      --cyan: #06b6d4;
+      --amber: #f59e0b;
+      --rose: #f43f5e;
+      --indigo: #818cf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1440px; margin: 0 auto; padding: 16px 20px 36px; display: flex; flex-direction: column; gap: 16px; }
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo-badge {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--emerald), var(--cyan));
+      display: grid; place-items: center; font-weight: 800; color: #042018; font-size: 14px;
+    }
+    .title { font-size: 16px; font-weight: 700; margin: 0; }
+    .sub { font-size: 12px; color: var(--muted); }
+    .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill-live {
+      display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; background: rgba(16,185,129,0.14); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35);
+    }
+    .pill-live.offline { background: rgba(244,63,94,0.15); color: #fda4af; border-color: rgba(244,63,94,0.35); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; flex-shrink: 0; }
+    .dot.pulse { animation: pulse 1.4s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.45); opacity: 0.45; } }
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--panel-alt); color: var(--text); padding: 8px 13px; font-size: 13px; font-weight: 600;
+      transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+    button:hover { border-color: #4f6496; background: #1e2a48; }
+    button:active { transform: translateY(1px); }
+    button.primary { background: var(--emerald); color: #032118; border-color: transparent; }
+    button.primary:hover { background: #34d399; }
+    button.cyan { background: var(--cyan); color: #042229; border-color: transparent; }
+    button.cyan:hover { background: #22d3ee; }
+    button.rose { background: rgba(244,63,94,0.18); color: #fda4af; border-color: rgba(244,63,94,0.45); }
+    button.rose:hover { background: rgba(244,63,94,0.3); }
+    button.ghost-sm { padding: 4px 9px; font-size: 11px; border-radius: 7px; }
+
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px; padding: 3px 8px; border-radius: 6px; background: var(--panel-soft); border: 1px solid var(--border); color: var(--muted);
+    }
+    .chip.ok { background: rgba(16,185,129,0.14); color: #6ee7b7; border-color: rgba(16,185,129,0.35); }
+    .chip.warn { background: rgba(245,158,11,0.14); color: #fcd34d; border-color: rgba(245,158,11,0.35); }
+    .chip.err { background: rgba(244,63,94,0.14); color: #fda4af; border-color: rgba(244,63,94,0.35); }
+    .chip.live { background: rgba(6,182,212,0.15); color: #67e8f9; border-color: rgba(6,182,212,0.4); }
+
+    /* 2-Card Live Mission Strip: ĐANG LÀM GÌ vs ĐÃ HOÀN TẤT */
+    .mission-grid { display: grid; grid-template-columns: 1.25fr 1fr; gap: 14px; }
+    @media (max-width: 960px) { .mission-grid { grid-template-columns: 1fr; } }
+    .mission-card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+      display: flex; flex-direction: column; gap: 10px;
+    }
+    .mission-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .sec-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .agent-row {
+      display: flex; align-items: center; gap: 10px; padding: 9px 11px; border-radius: 11px;
+      background: var(--panel-alt); border: 1px solid var(--border);
+    }
+    .avatar {
+      width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center;
+      font-weight: 800; font-size: 12px; flex-shrink: 0;
+    }
+    .avatar.anti { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    .avatar.astra { background: rgba(6,182,212,0.2); color: #67e8f9; border: 1px solid rgba(6,182,212,0.4); }
+    .agent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+    .agent-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .agent-action { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .state-badge {
+      display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px;
+      font-size: 11px; font-weight: 700; flex-shrink: 0;
+    }
+    .st-idle { background: rgba(147,163,199,0.14); color: #cbd5e1; }
+    .st-working { background: rgba(6,182,212,0.18); color: #67e8f9; border: 1px solid rgba(6,182,212,0.4); }
+    .st-waiting { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.4); }
+    .st-verifying { background: rgba(16,185,129,0.2); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.45); }
+
+    .metrics-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+    .metric-pill {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .metric-val { font-size: 18px; font-weight: 800; }
+    .done-list { display: flex; flex-direction: column; gap: 6px; }
+    .done-item {
+      display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px;
+      background: var(--panel-alt); border: 1px solid var(--border); font-size: 12px; cursor: pointer;
+    }
+    .done-item:hover { border-color: var(--emerald); }
+    .done-item-title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+
+    /* Scannable Kanban Grid */
+    .kanban { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+    @media (max-width: 1120px) { .kanban { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px) { .kanban { grid-template-columns: 1fr; } }
+    .col {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px;
+      min-height: 220px; display: flex; flex-direction: column; gap: 10px;
+    }
+    .col-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 700; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+    .count-badge { padding: 2px 8px; border-radius: 999px; font-size: 11px; background: var(--panel-alt); color: var(--muted); }
+    .card {
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px;
+      display: flex; flex-direction: column; gap: 9px; cursor: pointer; transition: border-color 0.12s ease, transform 0.12s ease;
+    }
+    .card:hover { border-color: var(--cyan); transform: translateY(-1px); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+    .prio { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; }
+    .prio-P0 { background: rgba(244,63,94,0.2); color: #fda4af; }
+    .prio-P1 { background: rgba(245,158,11,0.2); color: #fcd34d; }
+    .prio-P2 { background: rgba(99,102,241,0.2); color: #c7d2fe; }
+    .card-title {
+      font-size: 13px; font-weight: 700; color: var(--text);
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+    }
+    .now-strip {
+      display: flex; align-items: center; gap: 7px; padding: 6px 8px; border-radius: 8px;
+      background: #0d1527; border: 1px solid var(--border); font-size: 12px; color: #cbd5e1;
+    }
+    .now-strip-text { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pills-row { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
+
+    /* 4-Dot Stage Stepper (Replaces % progress bar) */
+    .stepper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding-top: 2px; }
+    .st-step { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 10px; color: var(--muted); }
+    .st-track { width: 100%; height: 4px; border-radius: 999px; background: #222e4c; }
+    .st-step.done .st-track { background: var(--emerald); }
+    .st-step.done { color: #a7f3d0; }
+    .st-step.active .st-track { background: var(--cyan); }
+    .st-step.active { color: #67e8f9; font-weight: 700; }
+    .st-step.rework .st-track { background: var(--rose); }
+    .st-step.rework { color: #fda4af; font-weight: 700; }
+
+    .empty-col { font-size: 12px; color: var(--muted); text-align: center; padding: 24px 8px; border: 1px dashed var(--border); border-radius: 10px; }
+
+    /* Compact Activity Strip */
+    .activity-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 12px 16px;
+      display: flex; flex-direction: column; gap: 8px;
+    }
+    .activity-list { display: flex; flex-direction: column; gap: 5px; max-height: 170px; overflow-y: auto; }
+    .act-row {
+      display: flex; align-items: center; gap: 8px; font-size: 12px; padding: 6px 9px; border-radius: 8px;
+      background: var(--panel-alt); cursor: pointer;
+    }
+    .act-row:hover { background: #1e2947; }
+    .act-msg { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* Drawer / Modal */
+    .backdrop {
+      position: fixed; inset: 0; background: rgba(3, 6, 16, 0.72); backdrop-filter: blur(3px);
+      display: none; align-items: center; justify-content: flex-end; z-index: 40;
+    }
+    .backdrop.open { display: flex; }
+    .backdrop.center { justify-content: center; padding: 16px; }
+    .drawer {
+      width: min(620px, 100vw); height: 100vh; overflow-y: auto; background: var(--panel);
+      border-left: 1px solid var(--border); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .modal {
+      width: min(620px, 100%); max-height: 90vh; overflow-y: auto; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .section { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+    .now-box { background: rgba(6,182,212,0.08); border-color: rgba(6,182,212,0.35); }
+    .stream-box {
+      background: #080d1a; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: #bae6fd;
+      max-height: 140px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;
+    }
+
+    /* Vertical Visual Timeline (Đã làm gì) */
+    .v-timeline { display: flex; flex-direction: column; gap: 8px; padding-left: 4px; }
+    .v-item {
+      display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px;
+      border-radius: 9px; background: #0d1527; border: 1px solid var(--border);
+    }
+    .v-icon { font-size: 14px; line-height: 1.2; flex-shrink: 0; margin-top: 1px; }
+    .v-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+    .v-meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+    .v-text { font-size: 12px; color: var(--text); word-break: break-word; }
+
+    details.accordion { background: var(--panel-alt); border: 1px solid var(--border); border-radius: 11px; padding: 9px 12px; }
+    details.accordion summary {
+      cursor: pointer; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+      user-select: none;
+    }
+    details.accordion[open] summary { color: var(--text); margin-bottom: 8px; }
+
+    pre {
+      margin: 0; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px; background: #090e1b; border: 1px solid var(--border); padding: 10px; border-radius: 9px; color: #dbeafe;
+    }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    label.inline { flex-direction: row; align-items: center; gap: 8px; color: var(--text); cursor: pointer; }
+    input, textarea, select {
+      font: inherit; background: #0b1020; color: var(--text); border: 1px solid var(--border);
+      border-radius: 9px; padding: 8px 10px; font-size: 13px;
+    }
+    input[type="checkbox"] { width: 16px; height: 16px; padding: 0; accent-color: var(--emerald); }
+    textarea { min-height: 76px; resize: vertical; }
+    .row-gap { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .toast {
+      position: fixed; right: 18px; bottom: 18px; background: #10b981; color: #032118; font-weight: 700;
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; display: none; z-index: 60; box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    .toast.err { background: #f43f5e; color: #fff; }
+    .toast.show { display: block; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo-badge">A↔A</div>
+        <div>
+          <h1 class="title">Antigravity ↔ Astra Live Bridge</h1>
+          <div class="sub" id="runnerSub">Đang tải...</div>
+        </div>
+      </div>
+      <div class="actions">
+        <span id="liveBadge" class="pill-live offline">
+          <span class="dot"></span>
+          <span id="liveText">Đang kết nối...</span>
+        </span>
+        <button type="button" id="btnConnectModal">Kết nối MCP</button>
+        <button type="button" class="primary" id="btnNewTask">+ Giao việc mới</button>
+      </div>
+    </header>
+
+    <!-- 2-Card Live Mission Control: Đang làm gì vs Đã hoàn tất -->
+    <section class="mission-grid" aria-label="Tổng quan đang làm và đã xong">
+      <div class="mission-card">
+        <div class="mission-head">
+          <span class="sec-title">Đang làm gì (Live)</span>
+          <span class="sub" id="lastSyncText">—</span>
+        </div>
+        <div class="agent-row">
+          <div class="avatar astra">AS</div>
+          <div class="agent-main">
+            <div class="agent-top">
+              <strong style="font-size:13px;">Astra</strong>
+              <span class="state-badge st-idle" id="astraBadge"><span class="dot"></span><span id="astraStateText">—</span></span>
+              <span class="chip" id="astraTaskChip">—</span>
+            </div>
+            <div class="agent-action" id="astraNote">—</div>
+          </div>
+        </div>
+        <div class="agent-row">
+          <div class="avatar anti">AG</div>
+          <div class="agent-main">
+            <div class="agent-top">
+              <strong style="font-size:13px;">Antigravity</strong>
+              <span class="state-badge st-idle" id="antiBadge"><span class="dot"></span><span id="antiStateText">—</span></span>
+              <span class="chip" id="antiTaskChip">—</span>
+            </div>
+            <div class="agent-action" id="antiNote">—</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mission-card">
+        <div class="mission-head">
+          <span class="sec-title">Đã hoàn tất & Kết quả</span>
+          <span class="sub" id="totalTasksSub">—</span>
+        </div>
+        <div class="metrics-row">
+          <div class="metric-pill"><span class="sub">Đang chạy</span><span class="metric-val" style="color:var(--cyan);" id="mWorking">0</span></div>
+          <div class="metric-pill"><span class="sub">Chờ duyệt</span><span class="metric-val" style="color:var(--amber);" id="mVerify">0</span></div>
+          <div class="metric-pill"><span class="sub">Đã chốt</span><span class="metric-val" style="color:var(--emerald);" id="mDone">0</span></div>
+        </div>
+        <div class="done-list" id="recentDoneList"></div>
+      </div>
+    </section>
+
+    <!-- Scannable 4-Column Task Board -->
+    <section class="kanban" aria-label="Bảng tác vụ trực quan">
+      <div class="col">
+        <div class="col-head"><span>1. Chờ Astra nhận</span><span class="count-badge" id="cnt-assigned">0</span></div>
+        <div id="col-assigned" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+      <div class="col">
+        <div class="col-head"><span>2. Astra đang làm</span><span class="count-badge" id="cnt-progress">0</span></div>
+        <div id="col-progress" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+      <div class="col">
+        <div class="col-head"><span>3. Chờ kiểm chứng</span><span class="count-badge" id="cnt-verify">0</span></div>
+        <div id="col-verify" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+      <div class="col">
+        <div class="col-head"><span>4. Đã chốt / Sửa lại</span><span class="count-badge" id="cnt-done">0</span></div>
+        <div id="col-done" style="display:flex;flex-direction:column;gap:9px;"></div>
+      </div>
+    </section>
+
+    <!-- Compact Recent Activity Strip -->
+    <section class="activity-box">
+      <div class="row-gap" style="justify-content:space-between;">
+        <span class="sec-title">Nhật ký ngắn gọn (8 sự kiện mới nhất · bấm để mở chi tiết)</span>
+      </div>
+      <div class="activity-list" id="activityList"></div>
+    </section>
+  </div>
+
+  <!-- Visual Task Detail Drawer -->
+  <div class="backdrop" id="drawerBackdrop">
+    <div class="drawer" role="dialog" aria-modal="true" aria-label="Chi tiết tác vụ">
+      <div class="row-gap" style="justify-content:space-between;">
+        <div class="row-gap">
+          <span class="chip" id="dTaskId">TSK-000</span>
+          <span class="chip" id="dStatusChip">—</span>
+        </div>
+        <button type="button" id="btnCloseDrawer">Đóng</button>
+      </div>
+      <h2 style="margin:0;font-size:16px;" id="dTitle">—</h2>
+
+      <div class="row-gap">
+        <button type="button" class="cyan" id="btnDispatchCli">Chạy Astra CLI</button>
+        <button type="button" id="btnCopyPrompt">Copy lệnh</button>
+        <button type="button" class="primary" id="btnVerifyPass">Nghiệm thu ĐẠT</button>
+        <button type="button" class="rose" id="btnVerifyRework">Trả về sửa</button>
+      </div>
+
+      <!-- Box 1: ĐANG LÀM GÌ (Now) -->
+      <div class="section now-box">
+        <div class="row-gap" style="justify-content:space-between;">
+          <span class="sec-title" style="color:#67e8f9;">Đang làm gì (Hiện tại)</span>
+          <span class="sub" id="dNowUpdated">—</span>
+        </div>
+        <div id="dNowStatus" style="font-size:13px;font-weight:600;">—</div>
+        <div class="stream-box" id="dStreamBox" style="display:none;"></div>
+      </div>
+
+      <!-- Box 2: ĐÃ LÀM GÌ (Timeline + File Pills + Test Pills) -->
+      <div class="section">
+        <div class="sec-title">Đã làm gì (Dòng thời gian)</div>
+        <div class="v-timeline" id="dTimeline"></div>
+        <div class="pills-row" id="dTouchedFiles"></div>
+        <div class="pills-row" id="dCommandBadges"></div>
+      </div>
+
+      <label>
+        Ghi chú khi nghiệm thu / trả về sửa
+        <input type="text" id="verifyNotesInput" placeholder="VD: Đã kiểm tra git diff và pass test" />
+      </label>
+
+      <!-- Collapsible Technical Accordions (closed by default) -->
+      <details class="accordion">
+        <summary>Đề bài chi tiết & Phạm vi file</summary>
+        <div id="dObjective" style="font-size:12px;white-space:pre-wrap;margin-bottom:8px;"></div>
+        <div class="pills-row" id="dFiles"></div>
+      </details>
+
+      <details class="accordion" id="dReportAccordion">
+        <summary>Báo cáo đầy đủ từ Astra</summary>
+        <div id="dReportSummary" style="font-size:12px;white-space:pre-wrap;margin-bottom:8px;">Chưa có báo cáo.</div>
+        <div class="pills-row" id="dReportSources" style="margin-bottom:8px;"></div>
+        <pre id="dReportEvidence" style="display:none;"></pre>
+      </details>
+
+      <details class="accordion">
+        <summary>Lệnh Handoff Prompt gửi Astra</summary>
+        <pre id="dPromptBox">Đang tải...</pre>
+      </details>
+
+      <details class="accordion">
+        <summary>Kết quả kiểm chứng & Git Diff</summary>
+        <div id="dVerifyMeta" style="font-size:12px;color:var(--muted);margin-bottom:8px;"></div>
+        <pre id="dGitDiff" style="display:none;"></pre>
+      </details>
+    </div>
+  </div>
+
+  <!-- Create Task Modal -->
+  <div class="backdrop center" id="newTaskBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Giao việc mới">
+      <div class="row-gap" style="justify-content:space-between;">
+        <h3 style="margin:0;font-size:16px;">Giao việc mới vào Cầu nối</h3>
+        <button type="button" id="btnCloseNewTask">Đóng</button>
+      </div>
+      <label>
+        Tiêu đề ngắn
+        <input type="text" id="newTitle" placeholder="VD: Gắn authGuard cho /booking/profile" />
+      </label>
+      <label>
+        Mô tả chi tiết & Tiêu chí hoàn thành
+        <textarea id="newObjective" placeholder="Nêu rõ việc cần Astra làm và điều kiện nghiệm thu..."></textarea>
+      </label>
+      <div class="row-gap">
+        <label style="flex:1;min-width:140px;">
+          Độ ưu tiên
+          <select id="newPriority">
+            <option value="P0">P0 — Khẩn</option>
+            <option value="P1" selected>P1 — Quan trọng</option>
+            <option value="P2">P2 — Cải thiện</option>
+          </select>
+        </label>
+        <label style="flex:2;min-width:220px;">
+          File được phép sửa (cách nhau dấu phẩy)
+          <input type="text" id="newFiles" placeholder="frontend/src/app/app.routes.ts" />
+        </label>
+      </div>
+      <label>
+        Lệnh kiểm chứng (cách nhau dấu ;;)
+        <input type="text" id="newVerifyCmds" placeholder="npm --prefix frontend run build" />
+      </label>
+      <label class="inline">
+        <input type="checkbox" id="newAutoDispatch" checked />
+        <span>Tự chạy Astra CLI ngay sau khi tạo</span>
+      </label>
+      <div class="row-gap" style="justify-content:flex-end;">
+        <button type="button" class="primary" id="btnSubmitNewTask">Tạo tác vụ & Giao cho Astra</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Connect Astra Modal -->
+  <div class="backdrop center" id="connectBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-label="Cách nối Astra">
+      <div class="row-gap" style="justify-content:space-between;">
+        <h3 style="margin:0;font-size:16px;">Kết nối Astra (MCP / Auto CLI)</h3>
+        <button type="button" id="btnCloseConnect">Đóng</button>
+      </div>
+      <div class="section">
+        <div class="row-gap" style="justify-content:space-between;">
+          <span class="sec-title">Cấu hình MCP Server</span>
+          <button type="button" class="cyan" id="btnCopyMcpConfig">Copy MCP Config</button>
+        </div>
+        <pre id="mcpConfigPre"></pre>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script>
+    (function () {
+      const stateRef = { data: null, selectedTaskId: null };
+      const el = (id) => document.getElementById(id);
+
+      const STAGE_LABELS = ['Giao', 'Làm', 'Duyệt', 'Xong'];
+      const STATUS_LABELS = {
+        ASSIGNED_TO_ASTRA: { text: 'Chờ nhận', cls: 'warn', dotColor: 'var(--amber)' },
+        IN_PROGRESS_ASTRA: { text: 'Đang làm', cls: 'live', dotColor: 'var(--cyan)' },
+        READY_FOR_VERIFY: { text: 'Chờ duyệt', cls: 'warn', dotColor: 'var(--amber)' },
+        REWORK_REQUIRED: { text: 'Cần sửa', cls: 'err', dotColor: 'var(--rose)' },
+        VERIFIED: { text: 'Hoàn tất', cls: 'ok', dotColor: 'var(--emerald)' }
+      };
+
+      function showToast(msg, isErr) {
+        const box = el('toastBox');
+        box.textContent = msg;
+        box.className = 'toast show' + (isErr ? ' err' : '');
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { box.className = 'toast'; }, 2800);
+      }
+
+      async function apiFetch(url, options) {
+        const res = await fetch(url, options);
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(json.error || ('HTTP ' + res.status));
+        return json;
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) node.removeChild(node.firstChild);
+      }
+
+      function makeChip(text, extraCls) {
+        const span = document.createElement('span');
+        span.className = 'chip' + (extraCls ? ' ' + extraCls : '');
+        span.textContent = text;
+        return span;
+      }
+
+      function formatElapsed(iso) {
+        if (!iso) return '00:00';
+        const sec = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+        return String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0');
+      }
+
+      function sanitizeLine(raw, fallback) {
+        const text = String(raw || '')
+          .replace(/[A-Za-z]:\\[^\s"'`]*codex\.exe/gi, 'Astra CLI')
+          .replace(/Auto-dispatch\s*\(([^)]+)\):\s*/gi, 'Tự chạy ($1): ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        return text || (fallback || '—');
+      }
+
+      function clipText(raw, maxLen) {
+        const s = sanitizeLine(raw, '');
+        if (!s) return '—';
+        return s.length > maxLen ? s.slice(0, maxLen - 1) + '…' : s;
+      }
+
+      function baseName(filePath) {
+        const clean = String(filePath || '').trim().split(':')[0];
+        const parts = clean.split(/[\\/]/).filter(Boolean);
+        return parts.length ? parts[parts.length - 1] : clean;
+      }
+
+      function mapAgentBadge(agentState) {
+        switch (agentState) {
+          case 'WORKING': return { cls: 'st-working', label: 'Đang làm', pulse: true };
+          case 'WAITING_ASTRA': return { cls: 'st-waiting', label: 'Chờ Astra', pulse: true };
+          case 'VERIFYING': return { cls: 'st-verifying', label: 'Đang duyệt', pulse: true };
+          default: return { cls: 'st-idle', label: 'Sẵn sàng', pulse: false };
+        }
+      }
+
+      function liveActionForTask(data, task) {
+        if (!task) return '';
+        const stream = data?.liveStreams?.[task.id];
+        if (task.status === 'IN_PROGRESS_ASTRA' && stream?.currentAction) {
+          return clipText(stream.currentAction, 100);
+        }
+        if (task.status === 'VERIFIED' && task.verification?.notes) {
+          return 'Đã chốt: ' + clipText(task.verification.notes, 92);
+        }
+        if (task.status === 'READY_FOR_VERIFY' && task.astraReport?.summary) {
+          return 'Đã nộp: ' + clipText(task.astraReport.summary, 92);
+        }
+        return clipText(task.progressNote || task.title, 96);
+      }
+
+      function renderAgentsAndSummary(data) {
+        const anti = data.agents.antigravity;
+        const astra = data.agents.astra;
+        const antiMeta = mapAgentBadge(anti.state);
+        const astraMeta = mapAgentBadge(astra.state);
+        const tasks = data.tasks || [];
+
+        const astraTask = tasks.find((t) => t.id === astra.currentTaskId) || tasks.find((t) => t.status === 'IN_PROGRESS_ASTRA');
+        const astraStreamText = astraTask && data.liveStreams?.[astraTask.id]?.currentAction;
+
+        el('astraBadge').className = 'state-badge ' + astraMeta.cls;
+        el('astraBadge').firstElementChild.className = 'dot' + (astraMeta.pulse ? ' pulse' : '');
+        el('astraStateText').textContent = astraMeta.label;
+        el('astraTaskChip').textContent = (astra.currentTaskId || '—') + ' · ' + formatElapsed(astra.updatedAt);
+        el('astraNote').textContent = clipText(astraStreamText || astra.note || 'Chưa có việc đang chạy', 110);
+
+        el('antiBadge').className = 'state-badge ' + antiMeta.cls;
+        el('antiBadge').firstElementChild.className = 'dot' + (antiMeta.pulse ? ' pulse' : '');
+        el('antiStateText').textContent = antiMeta.label;
+        el('antiTaskChip').textContent = (anti.currentTaskId || '—') + ' · ' + formatElapsed(anti.updatedAt);
+        el('antiNote').textContent = clipText(anti.note || 'Sẵn sàng nghiệm thu', 110);
+
+        const runnerTxt = data.runner && data.runner.available
+          ? ('Tự động CLI sẵn sàng · Codex')
+          : 'Chế độ MCP thủ công (chưa có codex.exe)';
+        el('runnerSub').textContent = runnerTxt;
+
+        const workingCount = tasks.filter((t) => t.status === 'IN_PROGRESS_ASTRA').length;
+        const verifyCount = tasks.filter((t) => t.status === 'READY_FOR_VERIFY').length;
+        const doneTasks = tasks.filter((t) => t.status === 'VERIFIED');
+        el('mWorking').textContent = String(workingCount);
+        el('mVerify').textContent = String(verifyCount);
+        el('mDone').textContent = String(doneTasks.length);
+        el('totalTasksSub').textContent = tasks.length + ' tác vụ';
+
+        const recentDoneBox = el('recentDoneList');
+        clearNode(recentDoneBox);
+        const topDone = doneTasks.slice(0, 3);
+        if (!topDone.length) {
+          const emp = document.createElement('div');
+          emp.className = 'sub';
+          emp.textContent = 'Chưa có tác vụ nào hoàn tất.';
+          recentDoneBox.appendChild(emp);
+        } else {
+          topDone.forEach((t) => {
+            const row = document.createElement('div');
+            row.className = 'done-item';
+            row.onclick = () => openDrawer(t.id);
+            row.appendChild(makeChip('✓ ' + t.id, 'ok'));
+            const title = document.createElement('span');
+            title.className = 'done-item-title';
+            title.textContent = t.title;
+            row.appendChild(title);
+            recentDoneBox.appendChild(row);
+          });
+        }
+      }
+
+      function buildStepper(status) {
+        const stepper = document.createElement('div');
+        stepper.className = 'stepper';
+        let activeIdx = 1;
+        let isRework = false;
+        switch (status) {
+          case 'ASSIGNED_TO_ASTRA': activeIdx = 1; break;
+          case 'IN_PROGRESS_ASTRA': activeIdx = 2; break;
+          case 'REWORK_REQUIRED': activeIdx = 2; isRework = true; break;
+          case 'READY_FOR_VERIFY': activeIdx = 3; break;
+          case 'VERIFIED': activeIdx = 5; break;
+        }
+
+        STAGE_LABELS.forEach((lbl, idx) => {
+          const stepNo = idx + 1;
+          const node = document.createElement('div');
+          let cls = 'st-step';
+          if (stepNo < activeIdx) cls += ' done';
+          else if (stepNo === activeIdx) cls += (isRework ? ' rework' : ' active');
+          node.className = cls;
+
+          const track = document.createElement('div');
+          track.className = 'st-track';
+          const text = document.createElement('span');
+          text.textContent = (isRework && stepNo === activeIdx) ? 'Sửa lại' : lbl;
+
+          node.appendChild(track);
+          node.appendChild(text);
+          stepper.appendChild(node);
+        });
+        return stepper;
+      }
+
+      function buildTaskCard(data, task) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.onclick = () => openDrawer(task.id);
+
+        const stMeta = STATUS_LABELS[task.status] || { text: task.status, cls: '', dotColor: 'var(--muted)' };
+
+        const top = document.createElement('div');
+        top.className = 'card-top';
+        const leftTop = document.createElement('div');
+        leftTop.className = 'row-gap';
+        leftTop.style.gap = '5px';
+        leftTop.appendChild(makeChip(task.id));
+        const prio = document.createElement('span');
+        prio.className = 'prio prio-' + (task.priority || 'P1');
+        prio.textContent = task.priority || 'P1';
+        leftTop.appendChild(prio);
+        top.appendChild(leftTop);
+        top.appendChild(makeChip(stMeta.text, stMeta.cls));
+
+        const title = document.createElement('div');
+        title.className = 'card-title';
+        title.textContent = task.title;
+
+        const nowStrip = document.createElement('div');
+        nowStrip.className = 'now-strip';
+        const dot = document.createElement('span');
+        dot.className = 'dot' + (task.status === 'IN_PROGRESS_ASTRA' ? ' pulse' : '');
+        dot.style.color = stMeta.dotColor;
+        const nowText = document.createElement('span');
+        nowText.className = 'now-strip-text';
+        nowText.textContent = liveActionForTask(data, task);
+        nowStrip.appendChild(dot);
+        nowStrip.appendChild(nowText);
+
+        const pills = document.createElement('div');
+        pills.className = 'pills-row';
+        const fileList = (task.astraReport?.filesChanged?.length ? task.astraReport.filesChanged : task.filesTouched) || [];
+        const uniqueNames = [...new Set(fileList.map(baseName).filter(Boolean))];
+        uniqueNames.slice(0, 2).forEach((name) => pills.appendChild(makeChip(name)));
+        if (uniqueNames.length > 2) {
+          pills.appendChild(makeChip('+' + (uniqueNames.length - 2) + ' file'));
+        }
+        const cmds = task.verification?.commandResults || [];
+        if (cmds.length) {
+          const passed = cmds.filter((c) => c.passed).length;
+          pills.appendChild(makeChip((passed === cmds.length ? '✓ ' : '! ') + passed + '/' + cmds.length + ' check', passed === cmds.length ? 'ok' : 'err'));
+        }
+
+        card.appendChild(top);
+        card.appendChild(title);
+        card.appendChild(nowStrip);
+        if (pills.childNodes.length) card.appendChild(pills);
+        card.appendChild(buildStepper(task.status));
+        return card;
+      }
+
+      function renderKanban(data) {
+        const tasks = data.tasks || [];
+        const buckets = {
+          assigned: tasks.filter((t) => t.status === 'ASSIGNED_TO_ASTRA'),
+          progress: tasks.filter((t) => t.status === 'IN_PROGRESS_ASTRA'),
+          verify: tasks.filter((t) => t.status === 'READY_FOR_VERIFY'),
+          done: tasks.filter((t) => t.status === 'VERIFIED' || t.status === 'REWORK_REQUIRED')
+        };
+
+        [['assigned', 'col-assigned', 'cnt-assigned'], ['progress', 'col-progress', 'cnt-progress'], ['verify', 'col-verify', 'cnt-verify'], ['done', 'col-done', 'cnt-done']].forEach(([key, colId, cntId]) => {
+          const list = buckets[key];
+          el(cntId).textContent = String(list.length);
+          const col = el(colId);
+          clearNode(col);
+          if (!list.length) {
+            const empty = document.createElement('div');
+            empty.className = 'empty-col';
+            empty.textContent = 'Trống';
+            col.appendChild(empty);
+            return;
+          }
+          list.forEach((t) => col.appendChild(buildTaskCard(data, t)));
+        });
+      }
+
+      function renderActivity(data) {
+        const listEl = el('activityList');
+        clearNode(listEl);
+        const recent = (data.activity || []).slice(-8).reverse();
+        if (!recent.length) {
+          const empty = document.createElement('div');
+          empty.className = 'sub';
+          empty.textContent = 'Chưa có sự kiện nào.';
+          listEl.appendChild(empty);
+        } else {
+          recent.forEach((ev) => {
+            const row = document.createElement('div');
+            row.className = 'act-row';
+            if (ev.taskId) row.onclick = () => openDrawer(ev.taskId);
+
+            row.appendChild(makeChip(new Date(ev.at).toLocaleTimeString('vi-VN', { hour12: false })));
+            if (ev.taskId) row.appendChild(makeChip(ev.taskId));
+            const msg = document.createElement('span');
+            msg.className = 'act-msg';
+            msg.textContent = clipText(ev.message, 110);
+            row.appendChild(msg);
+            listEl.appendChild(row);
+          });
+        }
+        el('lastSyncText').textContent = 'Đồng bộ: ' + new Date(data.updatedAt).toLocaleTimeString('vi-VN', { hour12: false });
+      }
+
+      function timelineVisualMeta(eventType) {
+        switch (eventType) {
+          case 'CREATED': return { icon: '📥', label: 'Giao việc' };
+          case 'CLAIMED': return { icon: '⚡', label: 'Nhận việc' };
+          case 'PROGRESS': return { icon: '🔧', label: 'Cập nhật' };
+          case 'SUBMITTED': return { icon: '📦', label: 'Nộp bài' };
+          case 'REWORK_REQUIRED': return { icon: '↩️', label: 'Yêu cầu sửa' };
+          case 'VERIFIED': return { icon: '✅', label: 'Nghiệm thu ĐẠT' };
+          default: return { icon: '•', label: eventType };
+        }
+      }
+
+      function renderTimelineStep(entry) {
+        const meta = timelineVisualMeta(entry.event);
+        const item = document.createElement('div');
+        item.className = 'v-item';
+
+        const icon = document.createElement('span');
+        icon.className = 'v-icon';
+        icon.textContent = meta.icon;
+
+        const body = document.createElement('div');
+        body.className = 'v-body';
+
+        const top = document.createElement('div');
+        top.className = 'v-meta';
+        top.appendChild(makeChip(new Date(entry.at).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', hour12: false })));
+        top.appendChild(makeChip(entry.actor === 'antigravity' ? 'Antigravity' : 'Astra'));
+        const lbl = document.createElement('strong');
+        lbl.style.color = 'var(--text)';
+        lbl.textContent = meta.label;
+        top.appendChild(lbl);
+
+        const rawText = sanitizeLine(entry.detail || '', '—');
+        const txt = document.createElement('div');
+        txt.className = 'v-text';
+        const needsToggle = rawText.length > 180;
+        let expanded = false;
+        txt.textContent = needsToggle ? rawText.slice(0, 179) + '…' : rawText;
+
+        body.appendChild(top);
+        body.appendChild(txt);
+        if (needsToggle) {
+          const toggleBtn = document.createElement('button');
+          toggleBtn.type = 'button';
+          toggleBtn.className = 'ghost-sm';
+          toggleBtn.style.alignSelf = 'flex-start';
+          toggleBtn.textContent = 'Xem thêm';
+          toggleBtn.onclick = () => {
+            expanded = !expanded;
+            txt.textContent = expanded ? rawText : rawText.slice(0, 179) + '…';
+            toggleBtn.textContent = expanded ? 'Thu gọn' : 'Xem thêm';
+          };
+          body.appendChild(toggleBtn);
+        }
+
+        item.appendChild(icon);
+        item.appendChild(body);
+        return item;
+      }
+
+      async function populateDrawer(taskId) {
+        const task = (stateRef.data?.tasks || []).find((t) => t.id === taskId);
+        if (!task) return;
+
+        const stMeta = STATUS_LABELS[task.status] || { text: task.status, cls: '' };
+        el('dTaskId').textContent = task.id + ' · ' + (task.priority || 'P1');
+        el('dStatusChip').className = 'chip ' + stMeta.cls;
+        el('dStatusChip').textContent = stMeta.text;
+        el('dTitle').textContent = task.title;
+
+        // Box 1: ĐANG LÀM GÌ
+        const stream = stateRef.data?.liveStreams?.[task.id];
+        el('dNowStatus').textContent = liveActionForTask(stateRef.data, task);
+        el('dNowUpdated').textContent = stream?.updatedAt
+          ? ('Live: ' + new Date(stream.updatedAt).toLocaleTimeString('vi-VN', { hour12: false }))
+          : ('Cập nhật: ' + new Date(task.updatedAt).toLocaleTimeString('vi-VN', { hour12: false }));
+
+        const streamBox = el('dStreamBox');
+        clearNode(streamBox);
+        if (stream?.lines?.length) {
+          streamBox.style.display = 'flex';
+          stream.lines.forEach((ln) => {
+            const lineEl = document.createElement('div');
+            const hhmm = new Date(ln.at).toLocaleTimeString('vi-VN', { hour12: false });
+            lineEl.textContent = '[' + hhmm + '] ' + ln.text;
+            streamBox.appendChild(lineEl);
+          });
+          streamBox.scrollTop = streamBox.scrollHeight;
+        } else {
+          streamBox.style.display = 'none';
+        }
+
+        // Box 2: ĐÃ LÀM GÌ (Timeline + Files + Command results)
+        const timelineBox = el('dTimeline');
+        clearNode(timelineBox);
+        (task.timeline || []).forEach((entry) => timelineBox.appendChild(renderTimelineStep(entry)));
+
+        const touchedBox = el('dTouchedFiles');
+        clearNode(touchedBox);
+        const touched = (task.astraReport?.filesChanged?.length ? task.astraReport.filesChanged : task.filesTouched) || [];
+        [...new Set(touched.map(baseName).filter(Boolean))].forEach((name) => touchedBox.appendChild(makeChip('📄 ' + name)));
+
+        const cmdBox = el('dCommandBadges');
+        clearNode(cmdBox);
+        (task.verification?.commandResults || []).forEach((cmd) => {
+          cmdBox.appendChild(makeChip((cmd.passed ? '✓ ' : '✗ ') + cmd.command.slice(0, 56), cmd.passed ? 'ok' : 'err'));
+        });
+
+        // Collapsible Accordions (đề bài, báo cáo, prompt, git diff)
+        el('dObjective').textContent = task.objective;
+        const filesBox = el('dFiles');
+        clearNode(filesBox);
+        (task.allowedFiles || []).forEach((f) => filesBox.appendChild(makeChip(f)));
+
+        if (task.astraReport) {
+          el('dReportSummary').textContent = task.astraReport.summary || '—';
+          const srcBox = el('dReportSources');
+          clearNode(srcBox);
+          (task.astraReport.sources || []).forEach((s) => srcBox.appendChild(makeChip(s)));
+          if (task.astraReport.testEvidence) {
+            el('dReportEvidence').style.display = 'block';
+            el('dReportEvidence').textContent = task.astraReport.testEvidence;
+          } else {
+            el('dReportEvidence').style.display = 'none';
+          }
+        } else {
+          el('dReportSummary').textContent = 'Astra chưa nộp báo cáo cho tác vụ này.';
+          clearNode(el('dReportSources'));
+          el('dReportEvidence').style.display = 'none';
+        }
+
+        try {
+          const pData = await apiFetch('/api/tasks/' + encodeURIComponent(task.id) + '/prompt');
+          el('dPromptBox').textContent = pData.prompt || '';
+        } catch {
+          el('dPromptBox').textContent = 'Không tải được prompt.';
+        }
+
+        if (task.verification) {
+          el('dVerifyMeta').textContent = task.verification.verdict.toUpperCase() + ': ' + task.verification.notes;
+          if (task.verification.gitDiffStat) {
+            el('dGitDiff').style.display = 'block';
+            el('dGitDiff').textContent = task.verification.gitDiffStat;
+          } else {
+            el('dGitDiff').style.display = 'none';
+          }
+        } else {
+          el('dVerifyMeta').textContent = 'Chưa kiểm chứng.';
+          el('dGitDiff').style.display = 'none';
+        }
+      }
+
+      async function openDrawer(taskId) {
+        stateRef.selectedTaskId = taskId;
+        el('drawerBackdrop').classList.add('open');
+        await populateDrawer(taskId);
+      }
+
+      function renderAll(data) {
+        stateRef.data = data;
+        renderAgentsAndSummary(data);
+        renderKanban(data);
+        renderActivity(data);
+        if (stateRef.selectedTaskId && el('drawerBackdrop').classList.contains('open')) {
+          populateDrawer(stateRef.selectedTaskId);
+        }
+      }
+
+      el('btnCloseDrawer').onclick = () => el('drawerBackdrop').classList.remove('open');
+      el('drawerBackdrop').onclick = (e) => { if (e.target === el('drawerBackdrop')) el('drawerBackdrop').classList.remove('open'); };
+      el('btnNewTask').onclick = () => el('newTaskBackdrop').classList.add('open');
+      el('btnCloseNewTask').onclick = () => el('newTaskBackdrop').classList.remove('open');
+      el('btnCloseConnect').onclick = () => el('connectBackdrop').classList.remove('open');
+      el('btnConnectModal').onclick = () => {
+        const mcp = stateRef.data?.mcpCommand || { command: 'node', args: ['scripts/agent-bridge/mcp-server.mjs'] };
+        el('mcpConfigPre').textContent = JSON.stringify({ mcpServers: { 'hotelsaas-agent-bridge': mcp } }, null, 2);
+        el('connectBackdrop').classList.add('open');
+      };
+
+      el('btnCopyPrompt').onclick = async () => {
+        try { await navigator.clipboard.writeText(el('dPromptBox').textContent || ''); showToast('Đã copy lệnh cho Astra!'); }
+        catch { showToast('Không thể copy tự động.', true); }
+      };
+      el('btnCopyMcpConfig').onclick = async () => {
+        try { await navigator.clipboard.writeText(el('mcpConfigPre').textContent || ''); showToast('Đã copy cấu hình MCP!'); }
+        catch { showToast('Không thể copy.', true); }
+      };
+
+      el('btnDispatchCli').onclick = async () => {
+        if (!stateRef.selectedTaskId) return;
+        try {
+          await apiFetch('/api/tasks/' + encodeURIComponent(stateRef.selectedTaskId) + '/dispatch-cli', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          showToast('Đã kích hoạt Astra CLI tự chạy!');
+        } catch (err) { showToast(err.message, true); }
+      };
+
+      async function handleVerify(verdict) {
+        if (!stateRef.selectedTaskId) return;
+        const notes = el('verifyNotesInput').value.trim();
+        try {
+          await apiFetch('/api/tasks/' + encodeURIComponent(stateRef.selectedTaskId) + '/verify', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ verdict, notes, runGitCheck: true, runVerification: verdict === 'verified' })
+          });
+          el('verifyNotesInput').value = '';
+          showToast(verdict === 'verified' ? 'Đã nghiệm thu ĐẠT!' : 'Đã trả về sửa lại.');
+        } catch (err) { showToast(err.message, true); }
+      }
+
+      el('btnVerifyPass').onclick = () => handleVerify('verified');
+      el('btnVerifyRework').onclick = () => handleVerify('rework');
+
+      el('btnSubmitNewTask').onclick = async () => {
+        const title = el('newTitle').value.trim();
+        const objective = el('newObjective').value.trim();
+        if (!title || !objective) return showToast('Vui lòng nhập tiêu đề và mô tả.', true);
+        try {
+          const created = await apiFetch('/api/tasks', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              title, objective,
+              priority: el('newPriority').value,
+              allowedFiles: el('newFiles').value,
+              verificationCommands: el('newVerifyCmds').value,
+              autoDispatch: el('newAutoDispatch').checked
+            })
+          });
+          el('newTitle').value = '';
+          el('newObjective').value = '';
+          el('newFiles').value = '';
+          el('newVerifyCmds').value = '';
+          el('newTaskBackdrop').classList.remove('open');
+          showToast(created.dispatch?.accepted ? ('Đã tạo & tự chạy ' + created.id + '!') : ('Đã tạo ' + created.id + '!'));
+        } catch (err) { showToast(err.message, true); }
+      };
+
+      const es = new EventSource('/api/events');
+      es.addEventListener('state', (ev) => {
+        el('liveBadge').className = 'pill-live';
+        el('liveText').textContent = 'LIVE SSE';
+        try { renderAll(JSON.parse(ev.data)); } catch {}
+      });
+      es.onerror = () => {
+        el('liveBadge').className = 'pill-live offline';
+        el('liveText').textContent = 'RECONNECTING';
+      };
+
+      apiFetch('/api/state').then(renderAll).catch((err) => showToast(err.message, true));
+      setInterval(() => {
+        if (stateRef.data) renderAgentsAndSummary(stateRef.data);
+      }, 1000);
+    })();
+  </script>
+</body>
+</html>

@@ -375,6 +375,10 @@ public sealed class SmartLockLifecycleRegressionTests
         public List<Property> PropertyList { get; } = new();
         public List<RoomType> RoomTypeList { get; } = new();
         public List<Room> RoomList { get; } = new();
+        public List<ServiceCatalogItem> CatalogList { get; } = new();
+        public List<ServiceStockMovement> MovementList { get; } = new();
+        public DbSet<ServiceCatalogItem> ServiceCatalogItems => new InMemoryDbSet<ServiceCatalogItem>(CatalogList, _tenantService);
+        public DbSet<ServiceStockMovement> ServiceStockMovements => new InMemoryDbSet<ServiceStockMovement>(MovementList, _tenantService);
         public List<Reservation> ReservationList { get; } = new();
         public List<Payment> PaymentList { get; } = new();
         public List<Invoice> InvoiceList { get; } = new();
@@ -868,6 +872,72 @@ public sealed class SmartLockLifecycleRegressionTests
         var devicesQuery = new GetSmartLockDevicesQueryHandler(db, tenantSvc, propSvc, userCtx);
         var devicesAfterCheckOut = await devicesQuery.Handle(new GetSmartLockDevicesQuery(room104.Id), CancellationToken.None);
         Assert.Equal("None", Assert.Single(devicesAfterCheckOut.Items).ActivePinStatus);
+    }
+
+    [Theory]
+    [InlineData("cancel")]
+    [InlineData("noShow")]
+    [InlineData("audit")]
+    public async Task BeforeArrival_ReturnsOnlyPostedStockForTheCorrectBranch(string action)
+    {
+        var (db, tenantSvc, propSvc, userCtx, memberSvc, tenant, property, roomType, _, room, _) = CreateFixture();
+        var item = ServiceCatalogItem.Defaults(tenant.Id, property.Id)[0];
+        var other = ServiceCatalogItem.Defaults(tenant.Id, Guid.NewGuid())[0];
+        item.TrackStock = other.TrackStock = true;
+        db.CatalogList.AddRange([item, other]);
+        var start = DateTime.UtcNow.AddDays(action == "cancel" ? 3 : -3);
+        var date = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(start, ReservationTimeHelper.GetVietnamTimeZone()));
+        var first = Guid.NewGuid();
+        var second = Guid.NewGuid();
+        var stay = new Reservation
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, PropertyId = property.Id, RoomId = room.Id, Room = room,
+            ConfirmationCode = "RES-RETURN", GuestName = "Test", CheckInDate = date, CheckOutDate = date.AddDays(1),
+            TotalAmount = 1_045_000m, Status = ReservationStatus.Confirmed,
+            Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+            {
+                RoomTypeId = roomType.Id, RoomTypeName = "Standard", RentalType = RentalType.Overnight,
+                StartAtUtc = start, EndAtUtc = start.AddDays(1), TotalAmount = 1_045_000m,
+                StockDebitedLines = [first, second],
+                Breakdown =
+                [
+                    new QuoteBreakdownItemDto { Category = "Room", Quantity = 1, Amount = 1_000_000m },
+                    new QuoteBreakdownItemDto { CatalogItemId = item.Id, FolioLineId = first, Quantity = 1, Amount = 15_000m },
+                    new QuoteBreakdownItemDto { CatalogItemId = item.Id, FolioLineId = second, Quantity = 2, Amount = 30_000m }
+                ]
+            })
+        };
+        db.ReservationList.Add(stay);
+        if (action == "cancel")
+        {
+            var handler = new CancelReservationCommandHandler(db, tenantSvc, userCtx, memberSvc, propSvc);
+            await handler.Handle(new CancelReservationCommand(stay.Id, property.Id, "Khách hủy"), default);
+        }
+        else if (action == "noShow")
+        {
+            var handler = new MarkNoShowCommandHandler(db, tenantSvc, userCtx, memberSvc, propSvc);
+            await handler.Handle(new MarkNoShowCommand(stay.Id, property.Id, "Khách vắng mặt"), default);
+        }
+        else
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton<IApplicationDbContext>(db);
+            services.AddSingleton<ICurrentTenantService>(tenantSvc);
+            services.AddSingleton<ICurrentPropertyService>(propSvc);
+            await using var provider = services.BuildServiceProvider();
+            var audit = new NightAuditBackgroundService(provider.GetRequiredService<IServiceScopeFactory>(),
+                NullLogger<NightAuditBackgroundService>.Instance);
+            Assert.Equal(1, await audit.ExecuteNightAuditIterationAsync(default));
+            Assert.Equal(0, await audit.ExecuteNightAuditIterationAsync(default));
+        }
+
+        Assert.Equal(action == "cancel" ? ReservationStatus.Cancelled : ReservationStatus.NoShow, stay.Status);
+        Assert.Equal(3m, item.StockQuantity);
+        Assert.Equal(0m, other.StockQuantity);
+        var movement = Assert.Single(db.MovementList);
+        Assert.Equal(stay.Id, movement.ReservationId);
+        Assert.Equal(property.Id, movement.PropertyId);
+        Assert.Equal(3m, movement.QuantityDelta);
     }
 
     [Fact]

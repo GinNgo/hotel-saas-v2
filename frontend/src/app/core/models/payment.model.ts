@@ -81,6 +81,12 @@ export interface FolioDto {
   financialSettlementStatus?: string | null;
 }
 
+export interface AdjustFolioItemRequest {
+  reason: string;
+  void: boolean;
+  discountAmount: number;
+}
+
 export interface AddFolioItemRequest {
   propertyId: string;
   itemCode: string;

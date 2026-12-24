@@ -19,6 +19,8 @@ public interface IApplicationDbContext
 
     /// <summary>Physical branches/properties belonging to tenants.</summary>
     DbSet<Property> Properties { get; }
+    DbSet<ServiceCatalogItem> ServiceCatalogItems => throw new NotSupportedException();
+    DbSet<ServiceStockMovement> ServiceStockMovements => throw new NotSupportedException();
 
     /// <summary>RBAC access roles.</summary>
     DbSet<AccessRole> AccessRoles { get; }

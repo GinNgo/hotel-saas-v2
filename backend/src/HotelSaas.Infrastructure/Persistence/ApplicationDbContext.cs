@@ -36,6 +36,8 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     /// <summary>Physical branches/properties belonging to tenants.</summary>
     public DbSet<Property> Properties => Set<Property>();
+    public DbSet<ServiceCatalogItem> ServiceCatalogItems => Set<ServiceCatalogItem>();
+    public DbSet<ServiceStockMovement> ServiceStockMovements => Set<ServiceStockMovement>();
 
     /// <summary>Platform user accounts.</summary>
     public DbSet<User> Users => Set<User>();

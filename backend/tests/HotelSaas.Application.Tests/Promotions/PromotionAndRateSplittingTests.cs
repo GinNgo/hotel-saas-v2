@@ -1285,6 +1285,7 @@ public sealed class PromotionAndRateSplittingTests
             TenantId = tenantId,
             Name = "Other Branch",
             Slug = "other-branch",
+            IsPublished = true,
             Status = PropertyStatus.Active
         });
 

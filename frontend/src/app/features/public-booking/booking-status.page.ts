@@ -242,6 +242,7 @@ export interface StatusErrorState {
 
           <section
             id="guest-faq"
+            style="scroll-margin-top: 80px"
             data-testid="guest-faq-section"
             aria-labelledby="guest-faq-heading"
             class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-6 sm:p-8 shadow-xs space-y-4 print:hidden"

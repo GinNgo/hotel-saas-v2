@@ -260,6 +260,24 @@ describe('Authoritative property availability and quote', () => {
     }
   });
 
+  it('keeps uploaded room photos and omits unrelated bundled illustrations in seeded galleries', () => {
+    service.getPropertyBySlug.mockReturnValue(of({ ...property, slug: 'an-lam-retreats-saigon-river',
+      hasRoomGallery: true, thumbnailUrl: '/images/saigon-riverside-tower.png' } as PublicPropertyDto));
+    const component = setup();
+    const actual = 'https://cdn.example.com/room.jpg';
+    expect(component.roomImages({ ...suite, imageUrl: '/images/saigon-riverside-tower.png',
+      images: [actual, actual] })).toEqual([actual]);
+  });
+
+  it('hides synthetic landmark distances when the hotel has no pin', () => {
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    const hotel = { ...property, latitude: undefined, longitude: undefined,
+      nearbyLandmarks: [{ landmarkId: 'l', landmarkName: 'Mỹ Khê', landmarkSlug: 'my-khe', category: 'Center', distanceMeters: 800 }]
+    } as PublicPropertyDto;
+    expect(fixture.componentInstance.nearestLandmarkSummary(hotel)).toBe('');
+    expect(fixture.componentInstance.nearestLandmarkSummary({ ...hotel, latitude: 16, longitude: 108 })).toContain('800');
+  });
+
   it('renders a real OpenStreetMap pin for the location (no empty embed box), deduped address and user-facing copy', () => {
     service.getPropertyBySlug.mockReturnValue(of({
       ...property,
@@ -1103,6 +1121,7 @@ describe('Authoritative property availability and quote', () => {
       addressLine: '21/4 Khu phố Trung, Vĩnh Phú, Thuận An, Bình Dương',
       thumbnailUrl: '/images/saigon-riverside-tower.png',
       galleryUrls: ['/images/saigon-riverside-tower.png'],
+      latitude: 10.8745, longitude: 106.6985,
       nearbyLandmarks: [
         { landmarkId: 'lm-1', landmarkName: 'Sông Sài Gòn', landmarkSlug: 'song-sai-gon', category: 'Heritage', distanceMeters: 120 },
       ],
@@ -1429,6 +1448,7 @@ describe('Authoritative property availability and quote', () => {
       thumbnailUrl: 'https://cdn.example.com/broken-hero.jpg',
       galleryUrls: ['https://cdn.example.com/broken-hero.jpg'],
       availableRoomTypes: [seededRoom],
+      latitude: 10.8745, longitude: 106.6985,
       nearbyLandmarks: [
         { landmarkId: 'lm-1', landmarkName: 'Chợ đêm Đà Lạt', landmarkSlug: 'cho-dem', category: 'NightMarket' as any, distanceMeters: 250 },
         { landmarkId: 'lm-2', landmarkName: 'Phố cổ Hội An', landmarkSlug: 'pho-co', category: 'Heritage', distanceMeters: 400 },
@@ -1503,6 +1523,7 @@ describe('Authoritative property availability and quote', () => {
       addressLine: '21/4 Đường Trung, Phường Vĩnh Phú, TP. Hồ Chí Minh',
       thumbnailUrl: '/images/saigon-riverside-tower.png',
       galleryUrls: ['/images/saigon-riverside-tower.png'],
+      latitude: 10.8745, longitude: 106.6985,
       nearbyLandmarks: [
         { landmarkId: 'lm-1', landmarkName: 'Sông Sài Gòn', landmarkSlug: 'song-sai-gon', category: 'River' as any, distanceMeters: 120 },
       ],

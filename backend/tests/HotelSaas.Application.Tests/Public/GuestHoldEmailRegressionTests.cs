@@ -3,7 +3,9 @@ using HotelSaas.Application.Public.Commands.CreateGuestHold;
 using HotelSaas.Application.Public.Commands.RescheduleGuestBooking;
 using HotelSaas.Application.Public.Queries.GetGuestBookingByToken;
 using HotelSaas.Application.Public.Services;
+using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Quotes.Services;
+using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Domain.Enums;
 using Xunit;
@@ -48,6 +50,53 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
     [InlineData(" guest@example.com ", "g***t@example.com")]
     public void MaskEmail_HandlesLegacyAddresses(string? email, string expected)
         => Assert.Equal(expected, PiiMaskingHelper.MaskEmail(email));
+
+    [Fact]
+    public async Task Reschedule_ConfirmedWithPostedService_PreservesFolioAndStockHistory()
+    {
+        var (tenant, branch, user, ctx, property, roomType, room) = CreateSeededFixture();
+        var calculator = new PricingCalculator(ctx);
+        var checkIn = DateOnly.FromDateTime(DateTime.UtcNow.AddDays(5));
+        var checkOut = checkIn.AddDays(1);
+        var (start, end) = ReservationTimeHelper.GetOvernightUtcInterval(
+            checkIn, checkOut, property.CheckInTime, property.CheckOutTime);
+        var hold = await new CreateGuestHoldCommandHandler(ctx, calculator, tenant, branch).Handle(
+            new CreateGuestHoldCommand(property.Slug, roomType.Id, RentalType.Daily,
+                start, end, "Guest", " guest+booking@example.com ", "0912345678",
+                CheckInDate: checkIn, CheckOutDate: checkOut, FirebaseIdToken: "mock-token"), default);
+
+        var reservation = Assert.Single(ctx.ReservationList);
+        reservation.Room = room;
+        reservation.Status = ReservationStatus.Confirmed;
+        var snapshot = ReservationSnapshotHelper.TryDeserialize(reservation.Notes)!;
+        var lineId = Guid.NewGuid();
+        var line = new QuoteBreakdownItemDto
+        {
+            Description = "Giặt đồ", Category = "Service", Quantity = 1, UnitPrice = 35000, Amount = 35000,
+            FolioLineId = lineId, CatalogItemId = Guid.NewGuid(), ItemCode = "SVC-LAUNDRY"
+        };
+        snapshot.Breakdown = snapshot.Breakdown.Append(line).ToList();
+        reservation.TotalAmount += line.Amount;
+        snapshot.TotalAmount = reservation.TotalAmount;
+        snapshot.StockDebitedLines.Add(lineId);
+        snapshot.ServiceUnitCosts[snapshot.Breakdown.Count - 1] = 12000;
+        var notes = ReservationSnapshotHelper.Serialize(snapshot);
+        reservation.Notes = notes;
+        var handler = new RescheduleGuestBookingCommandHandler(ctx, calculator, tenant, branch, user);
+        var request = new RescheduleGuestBookingCommand(hold.LookupToken, start, end.AddDays(1),
+            checkIn, checkOut.AddDays(1));
+
+        foreach (var preview in new[] { true, false })
+        {
+            var error = await Assert.ThrowsAsync<ConflictException>(
+                () => handler.Handle(request with { PreviewOnly = preview }, default));
+            Assert.Equal("ERR_RESCHEDULE_FOLIO", error.ErrorCode);
+            Assert.Equal(notes, reservation.Notes);
+            Assert.Equal(snapshot.TotalAmount, reservation.TotalAmount);
+            Assert.Equal(checkOut, reservation.CheckOutDate);
+            Assert.Empty(ctx.AuditLogList);
+        }
+    }
 
     [Fact]
     public async Task Reschedule_LegacyEmail_ReturnsSamePriceAndExpiryAsLookup()

@@ -36,7 +36,7 @@ public sealed class PublicBrandDto
 /// Retrieves active tenant brands that operate at least one active property,
 /// aggregating branch counts, covered provinces, property types, honest review scores, and lowest starting prices.
 /// </summary>
-public sealed record GetPublicBrandsQuery(bool OnlyPublished = false) : IRequest<IReadOnlyList<PublicBrandDto>>;
+public sealed record GetPublicBrandsQuery(bool OnlyPublished = true) : IRequest<IReadOnlyList<PublicBrandDto>>;
 
 public sealed class GetPublicBrandsQueryHandler : IRequestHandler<GetPublicBrandsQuery, IReadOnlyList<PublicBrandDto>>
 {
@@ -70,7 +70,7 @@ public sealed class GetPublicBrandsQueryHandler : IRequestHandler<GetPublicBrand
             .AsNoTracking()
             .Where(p => p.Status == PropertyStatus.Active &&
                         activeTenantIds.Contains(p.TenantId) &&
-                        (!request.OnlyPublished || p.IsPublished))
+                        p.IsPublished)
             .OrderBy(p => p.Name)
             .ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);

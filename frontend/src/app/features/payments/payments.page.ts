@@ -1,3 +1,5 @@
+import type { QuoteBreakdownItemDto as SaleLine } from '../../core/models/reservation.model';
+import { finalize as finishAdjustment } from 'rxjs';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -21,6 +23,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { Subscription } from 'rxjs';
+import { FolioCatalog } from './folio-catalog';
+import type { ServiceCatalogItem } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { NotificationService } from '../../core/services/notification.service';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -71,46 +75,9 @@ type ShiftReportViewDto = ShiftReportDto & {
   netCollected?: number;
 };
 
-export type FolioItemCategory = 'Minibar' | 'FoodBeverage' | 'Laundry' | 'Surcharge' | 'Service';
+export type FolioItemCategory = 'Minibar' | 'FoodBeverage' | 'Laundry' | 'Surcharge' | 'Service' | 'Incidental';
 
-interface FolioItemPreset {
-  label: string;
-  itemCode: string;
-  description: string;
-  category: FolioItemCategory;
-  unitPrice: number;
-}
 
-const FOLIO_ITEM_PRESETS: readonly FolioItemPreset[] = [
-  {
-    label: 'Nước suối 15k',
-    itemCode: 'MINI-AQUA',
-    description: 'Nước suối',
-    category: 'Minibar',
-    unitPrice: 15000
-  },
-  {
-    label: 'Bò Húc 25k',
-    itemCode: 'MINI-REDBULL',
-    description: 'Bò Húc',
-    category: 'Minibar',
-    unitPrice: 25000
-  },
-  {
-    label: 'Buffet sáng 120k',
-    itemCode: 'FB-BUFFET',
-    description: 'Buffet sáng',
-    category: 'FoodBeverage',
-    unitPrice: 120000
-  },
-  {
-    label: 'Phụ thu trả muộn 200k',
-    itemCode: 'SURCHARGE-LATE',
-    description: 'Phụ thu trả muộn',
-    category: 'Surcharge',
-    unitPrice: 200000
-  }
-];
 
 /**
  * Helper: Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (UTC+7).
@@ -837,16 +804,17 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
 
                     <!-- Quick Preset Chips -->
                     <div class="flex flex-wrap gap-1.5">
-                      @for (preset of folioItemPresets; track preset.itemCode) {
+                      @if (catalog.message()) { <span role="status">{{ catalog.message() }}</span> }
+                      @for (preset of catalog.items(); track preset.code) {
                         <button
                           type="button"
-                          [attr.data-testid]="'folio-preset-' + preset.itemCode"
-                          [attr.aria-label]="'Chọn nhanh ' + preset.label"
+                          [attr.data-testid]="'folio-preset-' + preset.code"
+                          [attr.aria-label]="'Chọn nhanh ' + preset.name"
                           (click)="applyFolioItemPreset(preset)"
                           [disabled]="isAddingFolioItem()"
                           class="min-h-11 px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100 text-emerald-800 text-[11px] font-medium transition-colors cursor-pointer disabled:opacity-50"
                         >
-                          {{ preset.label }}
+                          {{ preset.name }} ({{ preset.unitPrice | vndCurrency }} / {{ preset.unit }})
                         </button>
                       }
                     </div>
@@ -862,6 +830,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                         <label for="folioItemDescriptionInput" class="block text-[11px] font-medium text-slate-600 mb-1">Mô tả</label>
                         <input
                           id="folioItemDescriptionInput"
+                          [readonly]="!!selectedPresetItemCode || !catalog.canEnterFee()"
                           name="folioItemDescription"
                           type="text"
                           [(ngModel)]="folioItemDescription"
@@ -877,17 +846,19 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                         <label for="folioItemCategorySelect" class="block text-[11px] font-medium text-slate-600 mb-1">Danh mục</label>
                         <select
                           id="folioItemCategorySelect"
+                          [disabled]="!!selectedPresetItemCode || !catalog.canEnterFee()"
                           name="folioItemCategory"
                           [ngModel]="folioItemCategory()"
                           (ngModelChange)="onFolioItemCategoryChange($event)"
                           aria-label="Danh mục khoản phụ thu hoặc dịch vụ"
                           class="w-full min-h-11 px-3 py-1.5 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                         >
-                          <option value="Minibar">Minibar</option>
-                          <option value="FoodBeverage">Ăn uống (FoodBeverage)</option>
-                          <option value="Laundry">Giặt ủi (Laundry)</option>
-                          <option value="Surcharge">Phụ thu (Surcharge)</option>
-                          <option value="Service">Dịch vụ (Service)</option>
+                          @if (selectedPresetItemCode) {
+                            <option [value]="folioItemCategory()">{{ folioItemCategory() }}</option>
+                          } @else {
+                            <option value="Surcharge">Phụ thu</option>
+                            <option value="Incidental">Phí phát sinh</option>
+                          }
                         </select>
                       </div>
 
@@ -908,6 +879,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                         <label for="folioItemUnitPriceInput" class="block text-[11px] font-medium text-slate-600 mb-1">Đơn giá (VND)</label>
                         <input
                           id="folioItemUnitPriceInput"
+                          [readonly]="!!selectedPresetItemCode || !catalog.canEnterFee()"
                           name="folioItemUnitPrice"
                           type="number"
                           min="0"
@@ -932,7 +904,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       <button
                         type="submit"
                         data-testid="submit-add-folio-item-btn"
-                        [disabled]="isAddingFolioItem()"
+                        [disabled]="savingAdjustment() || isAddingFolioItem() || (!selectedPresetItemCode && !catalog.canEnterFee())"
                         aria-label="Xác nhận thêm khoản phụ thu hoặc dịch vụ vào Folio"
                         class="min-h-11 px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
@@ -997,9 +969,43 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                     <div class="space-y-1.5 bg-slate-50/70 p-2.5 rounded-lg border border-slate-100 text-[11px]">
                       @for (item of f.breakdown; track $index) {
                         <div class="flex justify-between items-center text-slate-600">
-                          <span class="truncate max-w-[240px]" [title]="item.description">{{ item.description }}</span>
+                          <span class="min-w-0 break-words">{{ item.description }}
+                            @if (item.isVoided) { <strong> · Đã hủy</strong> }
+                            @else if (item.discountAmount) { <strong> · Đã giảm {{ item.discountAmount | vndCurrency }}</strong> }
+                          </span>
                           <span class="font-mono font-medium text-slate-700 tabular-nums">{{ item.amount | vndCurrency }}</span>
                         </div>
+                        @if (canAdjust(f, item)) {
+                          @if (adjustingLine() === item) {
+                            <form class="space-y-2 rounded-lg border border-slate-200 bg-white p-3 text-xs" (ngSubmit)="submitAdjustment(f, item)">
+                              <fieldset [disabled]="savingAdjustment()" class="space-y-2">
+                                <legend class="font-semibold">{{ voidSale ? 'Hủy dòng dịch vụ' : 'Giảm giá cả dòng' }} · Chỉ được điều chỉnh một lần</legend>
+                                @if (!voidSale) {
+                                  <label class="block">Số tiền giảm (VND)
+                                    <input type="number" required min="1" step="1" name="discount" [(ngModel)]="saleDiscount" class="block w-full rounded border p-2">
+                                  </label>
+                                }
+                                <label class="block">Lý do
+                                  <input required maxlength="250" name="reason" [(ngModel)]="saleReason" class="block w-full rounded border p-2">
+                                </label>
+                                @if (adjustmentError()) { <p role="alert" class="text-red-700">{{ adjustmentError() }}</p> }
+                                <div class="flex flex-wrap gap-3">
+                                  <button class="rounded bg-slate-800 px-3 py-2 text-white" type="submit">
+                                    {{ savingAdjustment() ? 'Đang lưu…' : voidSale ? 'Xác nhận hủy dòng' : 'Xác nhận giảm giá' }}
+                                  </button>
+                                  <button type="button" (click)="adjustingLine.set(null)">Bỏ qua</button>
+                                </div>
+                              </fieldset>
+                            </form>
+                          } @else {
+                            <div class="flex gap-4 text-xs font-semibold">
+                              <button type="button" class="py-2 text-indigo-700" [disabled]="savingAdjustment()" (click)="openAdjustment(item, false)">Giảm giá</button>
+                              @if (item.amount <= f.remainingBalance) {
+                                <button type="button" class="py-2 text-red-700" [disabled]="savingAdjustment()" (click)="openAdjustment(item, true)">Hủy dòng</button>
+                              }
+                            </div>
+                          }
+                        }
                       }
                     </div>
                   }
@@ -1288,7 +1294,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   <button
                     type="button"
                     (click)="submitPayment(f.reservationId)"
-                    [disabled]="paymentAmount <= 0 || isSubmittingPayment() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
+                    [disabled]="savingAdjustment() || paymentAmount <= 0 || isSubmittingPayment() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
                     class="w-full min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:cursor-not-allowed tabular-nums"
                   >
                     @if (isSubmittingPayment()) {
@@ -1757,6 +1763,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   private fallbackDestroyCallbacks: Array<() => void> = [];
   private isFallbackDestroyed = false;
   private readonly destroyRef = inject(DestroyRef, { optional: true }) ?? this.createFallbackDestroyRef();
+  readonly catalog = new FolioCatalog(this.destroyRef);
 
   readonly showContextSelector = signal(false);
   openContextSelector(): void {
@@ -1766,7 +1773,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   readonly PaymentMethod = PaymentMethod;
   readonly PaymentStatus = PaymentStatus;
   readonly ReservationStatus = ReservationStatus;
-  readonly folioItemPresets = FOLIO_ITEM_PRESETS;
+
 
   // Active Tab Signal: Cashier vs Refunds (D23)
   readonly activeTab = signal<'cashier' | 'refunds'>('cashier');
@@ -1885,11 +1892,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
   readonly showAddFolioItemForm = signal<boolean>(false);
   readonly isAddingFolioItem = signal<boolean>(false);
   readonly folioItemError = signal<string | null>(null);
-  readonly folioItemCategory = signal<FolioItemCategory>('Minibar');
+  readonly folioItemCategory = signal<string>('Surcharge');
   folioItemDescription = '';
   folioItemQuantity = 1;
   folioItemUnitPrice = 0;
-  private selectedPresetItemCode: string | null = null;
+  private selectedPreset: Readonly<ServiceCatalogItem> | null = null;
+  get selectedPresetItemCode(): string | null {
+    return this.selectedPreset?.code ?? null;
+  }
   private folioSub?: Subscription;
   private submitPaymentSub?: Subscription;
   private addFolioItemSub?: Subscription;
@@ -2099,6 +2109,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.paymentsError.set(message);
     this.shiftReportError.set(message);
 
+    this.adjustingLine.set(null);
     this.folio.set(null);
     this.folioError.set(null);
     this.showAddFolioItemForm.set(false);
@@ -2169,6 +2180,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.shiftReportError.set(null);
     this.isLoadingShiftReport.set(false);
     this.currentPage.set(1);
+    this.adjustingLine.set(null);
     this.folio.set(null);
     this.folioError.set(null);
     this.showAddFolioItemForm.set(false);
@@ -2987,7 +2999,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   submitPayment(reservationId: string): void {
-    if (this.isAccessDenied() || this.isSubmittingPayment()) return;
+    if (this.savingAdjustment() || this.isAccessDenied() || this.isSubmittingPayment()) return;
     const propId = this.activePropertyId();
     if (!propId) return;
 
@@ -3144,6 +3156,72 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.receiptVoucher.set(null);
   }
 
+  readonly adjustingLine = signal<SaleLine | null>(null);
+  readonly savingAdjustment = signal(false);
+  readonly adjustmentError = signal('');
+  saleReason = '';
+  saleDiscount: number | null = null;
+  voidSale = false;
+
+  canAdjust(f: FolioDto, item: SaleLine): boolean {
+    const status = String(f.status).toLowerCase();
+    return !!item.folioLineId && !item.isVoided && !item.discountAmount && item.amount > 0 &&
+      f.remainingBalance > 0 && ['checkedin', 'confirmed', String(ReservationStatus.CheckedIn), String(ReservationStatus.Confirmed)].includes(status) &&
+      !!this.activePropertyId() && !this.isAccessDenied() && !this.isLoadingFolio() &&
+      !this.isAddingFolioItem() && !this.isSubmittingPayment() &&
+      ['Manager', 'Owner'].includes(this.authService.activeStaffRole ?? '') &&
+      this.authService.hasPermission('RESERVATIONS', 1) && this.authService.hasPermission('RESERVATIONS', 4) &&
+      this.authService.hasPermission('PAYMENTS', 4);
+  }
+
+  openAdjustment(item: SaleLine, voidSale: boolean): void {
+    if (this.savingAdjustment()) return;
+    this.adjustingLine.set(item);
+    this.voidSale = voidSale;
+    this.saleReason = '';
+    this.saleDiscount = null;
+    this.adjustmentError.set('');
+  }
+
+  submitAdjustment(f: FolioDto, item: SaleLine): void {
+    if (this.savingAdjustment() || this.adjustingLine() !== item || !item.folioLineId ||
+        this.folio() !== f || !f.breakdown?.includes(item) || !this.canAdjust(f, item)) return;
+    const reason = this.saleReason.trim();
+    const discountAmount = this.voidSale ? 0 : this.saleDiscount ?? 0;
+    if (!reason || reason.length > 250) return this.adjustmentError.set('Nhập lý do tối đa 250 ký tự.');
+    if (!this.voidSale && (!Number.isSafeInteger(discountAmount) || discountAmount <= 0 || discountAmount >= item.amount))
+      return this.adjustmentError.set('Tiền giảm phải là số nguyên dương nhỏ hơn giá trị dòng.');
+    if ((this.voidSale ? item.amount : discountAmount) > f.remainingBalance)
+      return this.adjustmentError.set('Khoản điều chỉnh vượt số tiền còn phải thu.');
+    const service = this.resolveReservationService();
+    if (!service) return this.adjustmentError.set('Chưa kết nối được dịch vụ đặt phòng.');
+    const branch = this.activePropertyId();
+    this.savingAdjustment.set(true);
+    this.adjustmentError.set('');
+    service.adjustFolioItem(f.reservationId, item.folioLineId, { reason, discountAmount, void: this.voidSale })
+      .pipe(takeUntilDestroyed(this.destroyRef), finishAdjustment(() => this.savingAdjustment.set(false)))
+      .subscribe({
+        next: updated => {
+          if (branch !== this.activePropertyId() || this.isAccessDenied()) return;
+          this.catalog.load();
+          if (this.folio() !== f) {
+            if (this.folio()?.reservationId === f.reservationId) this.loadFolio(f.reservationId);
+            return;
+          }
+          this.adjustingLine.set(null);
+          this.folio.set(updated);
+          this.paymentAmount = Math.max(0, updated.remainingBalance);
+          this.isBankTransferConfirmed.set(false);
+          if (this.paymentMethod() === PaymentMethod.BankTransfer && this.paymentAmount) this.loadCashierVietQr();
+          this.resolveAlertService()?.toastSuccess('Đã điều chỉnh dịch vụ.');
+        },
+        error: err => {
+          if (branch === this.activePropertyId() && this.folio() === f)
+            this.adjustmentError.set(err?.error?.message || 'Không thể điều chỉnh dịch vụ. Vui lòng tải lại hóa đơn.');
+        }
+      });
+  }
+
   canAddFolioItem(folio: FolioDto | null): boolean {
     if (!folio) return false;
     const raw = folio.status as ReservationStatus | string | number;
@@ -3163,14 +3241,16 @@ export class PaymentsPage implements OnInit, OnDestroy {
     const nextOpen = !this.showAddFolioItemForm();
     this.showAddFolioItemForm.set(nextOpen);
     this.folioItemError.set(null);
+    if (nextOpen) this.catalog.load();
     if (!nextOpen) {
       this.resetAddFolioItemForm();
     }
   }
 
-  applyFolioItemPreset(preset: FolioItemPreset): void {
-    this.selectedPresetItemCode = preset.itemCode;
-    this.folioItemDescription = preset.description;
+  applyFolioItemPreset(preset: ServiceCatalogItem): void {
+    if (!this.catalog.items().includes(preset)) return;
+    this.selectedPreset = { ...preset };
+    this.folioItemDescription = preset.name;
     this.folioItemCategory.set(preset.category);
     this.folioItemQuantity = 1;
     this.folioItemUnitPrice = preset.unitPrice;
@@ -3178,25 +3258,25 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   onFolioItemFieldEdited(): void {
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
   }
 
   onFolioItemCategoryChange(category: FolioItemCategory): void {
     this.folioItemCategory.set(category);
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
   }
 
   private resetAddFolioItemForm(): void {
-    this.selectedPresetItemCode = null;
+    this.selectedPreset = null;
     this.folioItemDescription = '';
-    this.folioItemCategory.set('Minibar');
+    this.folioItemCategory.set('Surcharge');
     this.folioItemQuantity = 1;
     this.folioItemUnitPrice = 0;
     this.folioItemError.set(null);
   }
 
   submitAddFolioItem(reservationId: string): void {
-    if (this.isAccessDenied() || this.isAddingFolioItem()) return;
+    if (this.savingAdjustment() || this.isAccessDenied() || this.isAddingFolioItem()) return;
     const propId = this.activePropertyId();
     if (!propId) return;
 
@@ -3206,19 +3286,35 @@ export class PaymentsPage implements OnInit, OnDestroy {
       return;
     }
 
-    const description = this.folioItemDescription.trim();
+    const preset = this.catalog.items().find(item => item.code === this.selectedPresetItemCode);
+    const selected = this.selectedPreset;
+    if (selected && (!preset || preset.id !== selected.id || preset.unitPrice !== selected.unitPrice ||
+        preset.category !== selected.category || preset.name !== selected.name || preset.unit !== selected.unit)) {
+      this.resetAddFolioItemForm();
+      this.folioItemError.set('Dịch vụ đã thay đổi hoặc không còn sẵn bán. Vui lòng chọn lại dịch vụ.');
+      return;
+    }
+    if (!preset && !this.catalog.canEnterFee()) {
+      this.folioItemError.set('Vui lòng chọn dịch vụ của cơ sở hiện tại.');
+      return;
+    }
+    const description = preset?.name ?? this.folioItemDescription.trim();
     if (!description) {
       this.folioItemError.set('Vui lòng nhập mô tả khoản phụ thu hoặc dịch vụ.');
       return;
     }
 
     const quantity = Number(this.folioItemQuantity);
-    if (!Number.isFinite(quantity) || quantity < 1) {
+    if (!Number.isInteger(quantity) || quantity < 1) {
       this.folioItemError.set('Số lượng phải lớn hơn hoặc bằng 1.');
       return;
     }
 
-    const unitPrice = Number(this.folioItemUnitPrice);
+    const unitPrice = preset?.unitPrice ?? Number(this.folioItemUnitPrice);
+    if (!preset && (!['Surcharge', 'Incidental'].includes(this.folioItemCategory()) || unitPrice <= 0)) {
+      this.folioItemError.set('Chọn khoản phụ thu hoặc phí phát sinh và nhập đơn giá dương.');
+      return;
+    }
     if (!Number.isFinite(unitPrice) || unitPrice < 0) {
       this.folioItemError.set('Đơn giá phải lớn hơn hoặc bằng 0.');
       return;
@@ -3230,7 +3326,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       return;
     }
 
-    const category = this.folioItemCategory();
+    const category = preset?.category ?? this.folioItemCategory();
     const generatedCode = `CASHIER-${category.toUpperCase()}`.slice(0, 50);
     const itemCode = (this.selectedPresetItemCode ?? generatedCode).slice(0, 50);
 
@@ -3238,7 +3334,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       propertyId: propId,
       itemCode,
       description,
-      quantity: Math.floor(quantity),
+      quantity,
       unitPrice,
       category
     };

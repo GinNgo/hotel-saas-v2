@@ -5,7 +5,7 @@
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
-**GVHD:** TS. Huỳnh Xuân Phụng\
+**GVHD:** Huỳnh Xuân Phụng\
 **Ngày cập nhật:** 24/12/2026\
 **Hạn nộp:** 22:33 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\

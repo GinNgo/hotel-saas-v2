@@ -1,3 +1,5 @@
+import { billingCycleLabel } from '../../core/utils/billing-cycle';
+import { contractMonths, discountFields, planDiscounts, termPrice } from '../../core/utils/admin-plan-pricing';
 import {
   Component,
   DestroyRef,
@@ -130,7 +132,7 @@ import { TranslatePipe } from '../../core/i18n';
 
               <h3 class="text-xl font-bold text-slate-900 dark:text-slate-100">{{ plan.name }}</h3>
               <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 min-h-[36px] line-clamp-2">
-                {{ plan.description || 'Chưa có mô tả cho gói này.' }}
+                {{ visibleDescription(plan) || 'Chưa có mô tả cho gói này.' }}
               </p>
 
               <!-- Price Box -->
@@ -142,7 +144,7 @@ import { TranslatePipe } from '../../core/i18n';
                   <span class="text-xs text-slate-500 dark:text-slate-400 font-medium">/ tháng</span>
                 </div>
                 <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 tabular-nums">
-                  Gói năm: <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{{ plan.yearlyPrice | vndCurrency }}</span> (Tiết kiệm ~2 tháng)
+                  Gói năm: <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{{ plan.yearlyPrice | vndCurrency }}</span>
                 </div>
                 <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
                   <span>Tenant đang dùng: <strong class="text-indigo-700 dark:text-indigo-300">{{ plan.activeTenantsCount ?? 0 }}</strong></span>
@@ -156,43 +158,31 @@ import { TranslatePipe } from '../../core/i18n';
                   <span class="text-slate-600 dark:text-slate-400 flex items-center gap-2">
                     <i class="pi pi-home text-indigo-500" aria-hidden="true"></i> Số cơ sở / chi nhánh
                   </span>
-                  <span class="font-bold text-slate-900 dark:text-slate-100">{{ plan.maxProperties >= 999 ? 'Không giới hạn' : plan.maxProperties + ' cơ sở' }}</span>
+                  <span class="font-bold text-slate-900 dark:text-slate-100">{{ plan.maxProperties + ' cơ sở' }}</span>
                 </div>
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-slate-600 dark:text-slate-400 flex items-center gap-2">
                     <i class="pi pi-th-large text-emerald-500" aria-hidden="true"></i> Giới hạn phòng
                   </span>
                   <span class="font-bold text-slate-900 dark:text-slate-100">
-                    {{ plan.maxRooms >= 999 ? 'Không giới hạn' : plan.maxRooms + ' phòng' }}
+                    {{ plan.maxRooms + ' phòng' }}
                   </span>
                 </div>
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-slate-600 dark:text-slate-400 flex items-center gap-2">
                     <i class="pi pi-users text-amber-500" aria-hidden="true"></i> Tài khoản nhân viên
                   </span>
-                  <span class="font-bold text-slate-900 dark:text-slate-100">{{ plan.maxStaff >= 999 ? 'Không giới hạn' : plan.maxStaff + ' nhân viên' }}</span>
+                  <span class="font-bold text-slate-900 dark:text-slate-100">{{ plan.maxStaff + ' nhân viên' }}</span>
                 </div>
               </div>
 
               <!-- Features List -->
               <div class="space-y-2 mb-6">
                 <div class="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wider mb-2">Tính năng bao gồm:</div>
-                @for (feat of plan.features; track feat) {
+                @for (feat of visibleFeatures(plan); track feat) {
                   <div class="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
                     <i class="pi pi-check text-emerald-600 dark:text-emerald-400 mt-0.5 text-xs" aria-hidden="true"></i>
                     <span>{{ feat }}</span>
-                  </div>
-                }
-                @if (plan.hasVnPay) {
-                  <div class="flex items-center gap-2 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                    <i class="pi pi-credit-card text-xs" aria-hidden="true"></i>
-                    <span>Hỗ trợ Cổng VNPay &amp; VietQR Động</span>
-                  </div>
-                }
-                @if (plan.hasAdvancedReports) {
-                  <div class="flex items-center gap-2 text-xs text-indigo-600 dark:text-indigo-400 font-medium">
-                    <i class="pi pi-chart-line text-xs" aria-hidden="true"></i>
-                    <span>Báo cáo doanh thu &amp; công suất nâng cao</span>
                   </div>
                 }
               </div>
@@ -309,6 +299,29 @@ import { TranslatePipe } from '../../core/i18n';
                 </div>
               </div>
 
+              <fieldset class="space-y-2">
+                <legend class="text-sm font-semibold text-slate-900 dark:text-slate-100">Giảm giá so với trả từng tháng</legend>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  @for (term of terms; track term.field) {
+                    <div class="min-w-0">
+                      <label [for]="term.field" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">{{ term.label }} (%)</label>
+                      <input type="number" required min="0" max="99.99" step="0.01" [id]="term.field"
+                        [(ngModel)]="formDiscounts[term.field]" [attr.aria-describedby]="term.field + '-hint'"
+                        [attr.aria-invalid]="!validDiscount(formDiscounts[term.field])"
+                        class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums focus-visible:ring-2 focus-visible:ring-indigo-500" />
+                      <div [id]="term.field + '-hint'" class="text-xs mt-1 text-slate-600 dark:text-slate-300 tabular-nums">
+                        @if (!validDiscount(formDiscounts[term.field])) {
+                          <span class="text-rose-700 dark:text-rose-300">Nhập từ 0 đến 99,99%, tối đa 2 chữ số thập phân.</span>
+                        } @else if (formMonthlyPrice != null && formMonthlyPrice >= 0) {
+                          @let total = termPrice(formMonthlyPrice, term.months, formDiscounts[term.field]);
+                          <strong>{{ total | vndCurrency }}</strong> · Tiết kiệm {{ (formMonthlyPrice * term.months - total) | vndCurrency }}
+                        }
+                      </div>
+                    </div>
+                  }
+                </div>
+              </fieldset>
+
               <div>
                 <label for="plan-description" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Mô Tả Gói</label>
                 <textarea
@@ -397,18 +410,14 @@ import { TranslatePipe } from '../../core/i18n';
               </div>
 
               <!-- Options Checkboxes -->
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
                 <label class="flex items-center gap-2 min-h-11 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" [(ngModel)]="formIsPopular" class="w-4 h-4 rounded text-indigo-600" />
                   <span>Gói nổi bật</span>
                 </label>
                 <label class="flex items-center gap-2 min-h-11 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                  <input type="checkbox" [(ngModel)]="formHasVnPay" class="w-4 h-4 rounded text-indigo-600" />
-                  <span>Có VNPay</span>
-                </label>
-                <label class="flex items-center gap-2 min-h-11 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" [(ngModel)]="formHasReports" class="w-4 h-4 rounded text-indigo-600" />
-                  <span>Báo cáo Pro</span>
+                  <span>Báo cáo AI (Pro và Enterprise)</span>
                 </label>
                 <label class="flex items-center gap-2 min-h-11 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
                   <input type="checkbox" [(ngModel)]="formIsActive" class="w-4 h-4 rounded text-indigo-600" />
@@ -453,6 +462,16 @@ export class AdminPlansPage implements OnInit {
   readonly isEditing = signal(false);
   readonly currentEditPlan = signal<AdminSubscriptionPlanDto | null>(null);
 
+  readonly terms = (Object.keys(discountFields) as Array<keyof typeof discountFields>).map(cycle => ({
+    field: discountFields[cycle], months: contractMonths[cycle], label: billingCycleLabel(cycle)
+  }));
+  formDiscounts = planDiscounts();
+  readonly termPrice = termPrice;
+
+  validDiscount(value: number): boolean {
+    return Number.isFinite(value) && value >= 0 && value <= 99.99 && Number(value.toFixed(2)) === value;
+  }
+
   formCode = '';
   formName = '';
   formMonthlyPrice = 299000;
@@ -464,7 +483,7 @@ export class AdminPlansPage implements OnInit {
   readonly formFeatures = signal<string[]>([]);
   newFeatureInput = '';
   formIsPopular = false;
-  formHasVnPay = true;
+  formHasVnPay = false;
   formHasReports = false;
   formIsActive = true;
 
@@ -502,6 +521,7 @@ export class AdminPlansPage implements OnInit {
   openCreateModal(): void {
     this.isEditing.set(false);
     this.currentEditPlan.set(null);
+    this.formDiscounts = planDiscounts();
     this.formCode = '';
     this.formName = '';
     this.formMonthlyPrice = 299000;
@@ -517,15 +537,52 @@ export class AdminPlansPage implements OnInit {
     ]);
     this.newFeatureInput = '';
     this.formIsPopular = false;
-    this.formHasVnPay = true;
+    this.formHasVnPay = false;
     this.formHasReports = false;
     this.formIsActive = true;
     this.showModal.set(true);
   }
 
+  private isPaidTier(plan: AdminSubscriptionPlanDto): boolean {
+    const code = plan.code.trim().toUpperCase();
+    return ['PRO', 'PROFESSIONAL', 'ENTERPRISE', 'ENT'].includes(code)
+      || (!['STARTER', 'BASIC'].includes(code) && plan.sortOrder >= 2);
+  }
+
+  private isLegacyCopy(plan: AdminSubscriptionPlanDto, text: string): boolean {
+    return /vn\s*pay|không giới hạn|unlimited|dưới 15 phòng|SLA|P&L|khóa từ|24\/7|loyalty|tích điểm|thanh toán tự động|toàn bộ tính năng gói|hỗ trợ chuỗi tối đa|báo cáo doanh thu & công suất cơ bản/i.test(text)
+      || ((!this.isPaidTier(plan) || !plan.hasAdvancedReports) && /\bAI\b|\bADR\b|\bRevPAR\b|trí tuệ nhân tạo|gợi ý giá|báo cáo nâng cao/i.test(text))
+      || (!this.isPaidTier(plan) && /\bkho\b|giá vốn|lợi nhuận|inventory|profit/i.test(text));
+  }
+
+  visibleDescription(plan: AdminSubscriptionPlanDto): string {
+    const description = plan.description ?? '';
+    return this.isLegacyCopy(plan, description) ? '' : description;
+  }
+
+  visibleFeatures(plan: AdminSubscriptionPlanDto): string[] {
+    const features = new Set([
+      'Danh mục và bán dịch vụ theo cơ sở, ghi vào hóa đơn phòng',
+      'Báo cáo doanh thu và công suất',
+    ]);
+    if (this.isPaidTier(plan)) {
+      features.add('Quản lý tồn kho, giá vốn và lợi nhuận gộp dịch vụ');
+      if (plan.hasAdvancedReports) {
+        features.add('Giá phòng bình quân (ADR) và doanh thu trên mỗi phòng khả dụng (RevPAR)');
+        features.add('Xem và áp dụng gợi ý giá phòng AI');
+        features.add('Tóm tắt doanh thu và ưu tiên hành động bằng AI');
+      }
+    }
+    for (const text of plan.features) {
+      if (text && !this.isLegacyCopy(plan, text)) features.add(text);
+    }
+    return [...features];
+  }
+
   openEditModal(plan: AdminSubscriptionPlanDto): void {
     this.isEditing.set(true);
     this.currentEditPlan.set(plan);
+    this.formDiscounts = planDiscounts(plan);
     this.formCode = plan.code;
     this.formName = plan.name;
     this.formMonthlyPrice = plan.monthlyPrice;
@@ -560,6 +617,10 @@ export class AdminPlansPage implements OnInit {
   }
 
   savePlan(): void {
+    if (this.terms.some(term => !this.validDiscount(this.formDiscounts[term.field]))) {
+      this.alertService.error('Mức giảm phải từ 0 đến 99,99% và có tối đa 2 chữ số thập phân.');
+      return;
+    }
     if (!this.formName.trim()) {
       this.alertService.error('Vui lòng nhập tên gói dịch vụ');
       return;
@@ -573,6 +634,7 @@ export class AdminPlansPage implements OnInit {
         name: this.formName,
         monthlyPrice: this.formMonthlyPrice,
         yearlyPrice: this.formYearlyPrice,
+        ...this.formDiscounts,
         description: this.formDescription,
         maxRooms: this.formMaxRooms,
         maxProperties: this.formMaxProperties,
@@ -611,6 +673,7 @@ export class AdminPlansPage implements OnInit {
         name: this.formName,
         monthlyPrice: this.formMonthlyPrice,
         yearlyPrice: this.formYearlyPrice,
+        ...this.formDiscounts,
         description: this.formDescription,
         maxRooms: this.formMaxRooms,
         maxProperties: this.formMaxProperties,

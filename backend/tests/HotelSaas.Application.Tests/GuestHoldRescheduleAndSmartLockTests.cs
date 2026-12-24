@@ -12,6 +12,7 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Public.Commands.CreateGuestHold;
 using HotelSaas.Application.Public.Commands.RescheduleGuestBooking;
+using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Quotes.Services;
 using HotelSaas.Application.Reservations.Commands.RegenerateSmartLockPin;
 using HotelSaas.Application.Reservations.Commands.RevokeSmartLockPin;
@@ -348,6 +349,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         public List<Property> PropertyList { get; } = new();
         public List<RoomType> RoomTypeList { get; } = new();
         public List<Room> RoomList { get; } = new();
+        public List<ServiceCatalogItem> CatalogList { get; } = new();
+        public List<ServiceStockMovement> MovementList { get; } = new();
         public List<Reservation> ReservationList { get; } = new();
         public List<Payment> PaymentList { get; } = new();
         public List<PropertySurchargePolicy> SurchargePolicyList { get; } = new();
@@ -366,6 +369,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
             Properties = new StubAsyncDbSet<Property>(PropertyList, tenantService);
             RoomTypes = new StubAsyncDbSet<RoomType>(RoomTypeList, tenantService);
             Rooms = new StubAsyncDbSet<Room>(RoomList, tenantService);
+            ServiceCatalogItems = new StubAsyncDbSet<ServiceCatalogItem>(CatalogList, tenantService);
+            ServiceStockMovements = new StubAsyncDbSet<ServiceStockMovement>(MovementList, tenantService);
             Reservations = new StubAsyncDbSet<Reservation>(ReservationList, tenantService);
             Payments = new StubAsyncDbSet<Payment>(PaymentList, tenantService);
             PropertySurchargePolicies = new StubAsyncDbSet<PropertySurchargePolicy>(SurchargePolicyList, tenantService);
@@ -388,6 +393,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         public DbSet<TenantStaff> TenantStaffMembers => throw new NotImplementedException();
         public DbSet<RoomType> RoomTypes { get; }
         public DbSet<Room> Rooms { get; }
+        public DbSet<ServiceCatalogItem> ServiceCatalogItems { get; }
+        public DbSet<ServiceStockMovement> ServiceStockMovements { get; }
         public DbSet<Reservation> Reservations { get; }
         public DbSet<Payment> Payments { get; }
         public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
@@ -686,8 +693,10 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
 
     #region RescheduleGuestBooking (G0-05) Tests
 
-    [Fact]
-    public async Task RescheduleGuestBooking_ConfirmedDailyBooking_RecalculatesQuotePreservesSnapshotAndWritesAudit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RescheduleGuestBooking_ConfirmedDailyBooking_RecalculatesQuotePreservesSnapshotAndWritesAudit(bool withVoidedService)
     {
         var (tenantSvc, propSvc, userCtx, ctx, property, roomType, room) = CreateSeededFixture();
         var pc = new PricingCalculator(ctx);
@@ -733,6 +742,21 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
             TokenExpiresAtUtc = DateTime.UtcNow.AddDays(30),
             IsPhoneVerified = true
         };
+
+        var lineId = Guid.NewGuid();
+        var service = new QuoteBreakdownItemDto
+        {
+            FolioLineId = lineId, CatalogItemId = Guid.NewGuid(), ItemCode = "WATER",
+            UnitPrice = 20_000m, Quantity = 1, Amount = 0m, IsVoided = true
+        };
+        var adjustment = new ServiceAdjustment(Guid.NewGuid(), DateTime.UtcNow, "Returned", 20_000m);
+        if (withVoidedService)
+        {
+            snapshot.Breakdown = [service];
+            snapshot.ServiceUnitCosts[0] = 8_000m;
+            snapshot.StockDebitedLines.Add(lineId);
+            snapshot.ServiceAdjustments.Add(lineId, adjustment);
+        }
 
         var guestId = Guid.NewGuid();
         var reservation = new Reservation
@@ -803,6 +827,18 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         Assert.Equal("SAVE10", updatedSnap.PromoCode);
         Assert.Equal(160_000m, updatedSnap.PromoDiscountAmount);
         Assert.Equal(RentalType.Daily, updatedSnap.RentalType);
+
+        if (withVoidedService)
+        {
+            Assert.Equal(service, updatedSnap.Breakdown.Last());
+            Assert.True(updatedSnap.Breakdown.Count > 1);
+            var cost = Assert.Single(updatedSnap.ServiceUnitCosts);
+            Assert.Equal(updatedSnap.Breakdown.Count - 1, cost.Key);
+            Assert.Equal(8_000m, cost.Value);
+            Assert.Equal(lineId, Assert.Single(updatedSnap.StockDebitedLines));
+            Assert.Equal(adjustment, updatedSnap.ServiceAdjustments[lineId]);
+            await ReservationStock.ReturnBeforeArrivalAsync(ctx, reservation, guestId, "Cancel", CancellationToken.None);
+        }
 
         var audit = Assert.Single(ctx.AuditLogList);
         Assert.Equal("Reschedule", audit.Action);

@@ -166,6 +166,18 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
                 $"Chỉ hỗ trợ đổi lịch cho đơn đang giữ chỗ (PendingPayment) hoặc đã xác nhận (Confirmed). Trạng thái hiện tại: {reservation.Status}.");
         }
 
+        // A replacement room quote cannot account for services already posted to the folio.
+        var services = (snapshot.Breakdown ?? Array.Empty<QuoteBreakdownItemDto>())
+            .Select((line, index) => (line, index))
+            .Where(x => !string.IsNullOrWhiteSpace(x.line?.ItemCode))
+            .ToArray();
+        if (services.Any(x => !x.line.IsVoided || x.line.Amount != 0m))
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_RESCHEDULE_FOLIO",
+                "Đơn đã ghi phí dịch vụ. Vui lòng liên hệ cơ sở để đối soát trước khi đổi lịch.");
+        }
+
         var nowUtc = DateTime.UtcNow;
         if (reservation.Status == ReservationStatus.PendingPayment &&
             snapshot.IsOnlineHold &&
@@ -263,6 +275,17 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
         var finalTotalAmount = Math.Max(0m, quote.TotalAmount - effectivePointsDiscount);
         var newDepositRequired = Math.Round(finalTotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
 
+        // Costs use breakdown positions. The new room quote can have a different
+        // number of nights and discounts, while stock and adjustments use stable IDs.
+        var breakdown = quote.Breakdown.ToList();
+        var costs = new Dictionary<int, decimal>();
+        foreach (var (line, index) in services)
+        {
+            if (snapshot.ServiceUnitCosts.TryGetValue(index, out var cost))
+                costs[breakdown.Count] = cost;
+            breakdown.Add(line);
+        }
+
         var updatedSnapshot = new ReservationSnapshot
         {
             RentalType = snapshot.RentalType,
@@ -278,7 +301,10 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             IsBlacklisted = snapshot.IsBlacklisted,
             PromoDiscountAmount = quote.PromoDiscountAmount,
             Currency = quote.Currency,
-            Breakdown = quote.Breakdown,
+            Breakdown = breakdown,
+            ServiceUnitCosts = costs,
+            StockDebitedLines = snapshot.StockDebitedLines,
+            ServiceAdjustments = snapshot.ServiceAdjustments,
             AppliedPolicies = quote.AppliedPolicies,
             CustomerNotes = snapshot.CustomerNotes,
             IdempotencyKey = snapshot.IdempotencyKey,

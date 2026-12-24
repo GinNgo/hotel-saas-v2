@@ -48,7 +48,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
                 "Chỉ tài khoản cấp Chuỗi/Tập đoàn (Tenant-Wide) mới có quyền truy cập báo cáo hợp nhất đa chi nhánh.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = Ai.Common.AiHelper.GetVietnamToday();
         var effectiveFrom = request.FromDate ?? today.AddDays(-29);
         var effectiveTo = request.ToDate ?? today;
 
@@ -90,6 +90,17 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
         var roomsByProperty = await RoomCapacity.LoadAsync(
             _context, tenantId.Value, propertyIds, null, effectiveFrom, effectiveTo, cancellationToken);
 
+        // Count active rooms with a live check-in independently of the historical reporting window.
+        var checkedIn = _context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.TenantId == tenantId.Value && propertyIds.Contains(r.PropertyId) &&
+                        r.Status == ReservationStatus.CheckedIn);
+        var occupiedByProperty = await _context.Rooms.IgnoreQueryFilters().AsNoTracking()
+            .Where(room => room.TenantId == tenantId.Value && propertyIds.Contains(room.PropertyId) &&
+                           room.IsActive && checkedIn.Any(r => r.PropertyId == room.PropertyId && r.RoomId == room.Id))
+            .GroupBy(room => room.PropertyId)
+            .Select(group => new { PropertyId = group.Key, Count = group.Count() })
+            .ToDictionaryAsync(row => row.PropertyId, row => row.Count, cancellationToken);
+
         // 3. Tải đơn đặt phòng trong kỳ báo cáo
         var allReservations = await _context.Reservations
             .IgnoreQueryFilters()
@@ -97,13 +108,14 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             .Where(r => r.TenantId == tenantId.Value &&
                         propertyIds.Contains(r.PropertyId) &&
                         r.CheckInDate <= effectiveTo &&
-                        r.CheckOutDate >= effectiveFrom)
+                        (r.CheckOutDate > effectiveFrom || r.CheckInDate == effectiveFrom))
             .Select(r => new
             {
                 r.PropertyId,
                 r.CheckInDate,
                 r.CheckOutDate,
                 r.TotalAmount,
+                r.Notes,
                 r.NumberOfGuests,
                 r.Status,
                 r.GuestUserId,
@@ -115,11 +127,18 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             .Where(r => r.Status != ReservationStatus.Cancelled &&
                         r.Status != ReservationStatus.NoShow &&
                         r.Status != ReservationStatus.PendingPayment)
+            .Select(r => new
+            {
+                r.PropertyId, r.CheckInDate, r.CheckOutDate, r.TotalAmount, r.NumberOfGuests,
+                r.GuestUserId, r.BuyerCompanyName,
+                Allocation = StayAllocation.Calculate(r.CheckInDate, r.CheckOutDate, r.TotalAmount, r.Notes,
+                    effectiveFrom, effectiveTo)
+            })
+            .Where(r => r.Allocation.SoldUnits > 0)
             .ToList();
 
         // 4. Tải thanh toán đã hoàn tất
-        var fromUtc = effectiveFrom.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var toUtc = effectiveTo.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+        var (fromUtc, toUtcExclusive) = ReportPaymentPeriod.UtcBounds(effectiveFrom, effectiveTo);
 
         var paymentTotals = await _context.Payments
             .IgnoreQueryFilters()
@@ -129,7 +148,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
                         p.Status == PaymentStatus.Completed &&
                         (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")) &&
                         p.PaidAtUtc >= fromUtc &&
-                        p.PaidAtUtc <= toUtc)
+                        p.PaidAtUtc < toUtcExclusive)
             .GroupBy(payment => payment.Method)
             .Select(group => new { Method = group.Key, Amount = group.Sum(payment => payment.Amount), Count = group.Count() })
             .ToListAsync(cancellationToken);
@@ -142,6 +161,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
         var totalPortfolioSoldNights = 0;
         var totalPortfolioAvailableNights = 0;
         decimal totalPortfolioRevenue = 0m;
+        decimal portfolioRoomRevenue = 0m;
         var totalPortfolioGuests = 0;
 
         foreach (var p in properties)
@@ -150,35 +170,24 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             totalPortfolioAvailableNights += availableNights;
 
             // Số phòng đang ở tại thời điểm hiện tại
-            var currentlyOccupied = allReservations.Count(r => r.PropertyId == p.Id && r.Status == ReservationStatus.CheckedIn);
+            var currentlyOccupied = occupiedByProperty.GetValueOrDefault(p.Id);
             var currentlyAvailable = Math.Max(0, totalRooms - currentlyOccupied);
 
             var pRes = validReservations.Where(r => r.PropertyId == p.Id).ToList();
             var soldNights = 0;
             decimal pRevenue = 0m;
 
-            var effectiveToExclusive = effectiveTo.AddDays(1);
+            decimal roomRevenue = 0m;
             foreach (var r in pRes)
             {
-                int overlapDays;
-                if (r.CheckInDate == r.CheckOutDate)
-                {
-                    overlapDays = r.CheckInDate >= effectiveFrom && r.CheckInDate <= effectiveTo ? 1 : 0;
-                }
-                else
-                {
-                    var overlapStart = r.CheckInDate > effectiveFrom ? r.CheckInDate : effectiveFrom;
-                    var overlapEnd = r.CheckOutDate < effectiveToExclusive ? r.CheckOutDate : effectiveToExclusive;
-                    overlapDays = Math.Max(0, overlapEnd.DayNumber - overlapStart.DayNumber);
-                }
-
-                soldNights += overlapDays;
+                var allocation = r.Allocation;
+                soldNights += allocation.SoldUnits;
                 totalPortfolioGuests += r.NumberOfGuests;
-
-                var fullNights = Math.Max(1, r.CheckOutDate.DayNumber - r.CheckInDate.DayNumber);
-                pRevenue += (r.TotalAmount / fullNights) * overlapDays;
+                pRevenue += allocation.Total;
+                roomRevenue += allocation.Room;
             }
 
+            portfolioRoomRevenue += roomRevenue;
             pRevenue = Math.Round(pRevenue, 0);
             totalPortfolioSoldNights += soldNights;
             totalPortfolioRevenue += pRevenue;
@@ -187,8 +196,8 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
                 ? Math.Min(100.0, Math.Round((double)soldNights / availableNights * 100, 1))
                 : 0.0;
 
-            var adr = soldNights > 0 ? Math.Round(pRevenue / soldNights, 0) : 0m;
-            var revPar = availableNights > 0 ? Math.Round(pRevenue / availableNights, 0) : 0m;
+            var adr = soldNights > 0 ? Math.Round(roomRevenue / soldNights, 0) : 0m;
+            var revPar = availableNights > 0 ? Math.Round(roomRevenue / availableNights, 0) : 0m;
 
             propertyMetrics.Add(new PropertyPerformanceDto
             {
@@ -242,11 +251,11 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             : 0.0;
 
         var portfolioAdr = totalPortfolioSoldNights > 0
-            ? Math.Round(totalPortfolioRevenue / totalPortfolioSoldNights, 0)
+            ? Math.Round(portfolioRoomRevenue / totalPortfolioSoldNights, 0)
             : 0m;
 
         var portfolioRevPar = totalPortfolioAvailableNights > 0
-            ? Math.Round(totalPortfolioRevenue / totalPortfolioAvailableNights, 0)
+            ? Math.Round(portfolioRoomRevenue / totalPortfolioAvailableNights, 0)
             : 0m;
 
         var cancelledBookings = allReservations.Count(r => r.Status == ReservationStatus.Cancelled);
@@ -288,14 +297,19 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
         }
 
         // 9. Phân bổ kênh đặt phòng (Channel Distribution)
-        var onlineCount = validReservations.Count(r => r.GuestUserId.HasValue);
-        var onlineRev = validReservations.Where(r => r.GuestUserId.HasValue).Sum(r => r.TotalAmount);
-
-        var corporateCount = validReservations.Count(r => !string.IsNullOrEmpty(r.BuyerCompanyName));
-        var corporateRev = validReservations.Where(r => !string.IsNullOrEmpty(r.BuyerCompanyName)).Sum(r => r.TotalAmount);
-
-        var walkInCount = validReservations.Count(r => !r.GuestUserId.HasValue && string.IsNullOrEmpty(r.BuyerCompanyName));
-        var walkInRev = validReservations.Where(r => !r.GuestUserId.HasValue && string.IsNullOrEmpty(r.BuyerCompanyName)).Sum(r => r.TotalAmount);
+        // One channel per stay. A company billing address alone does not turn an online
+        // booking into a second booking. Use the same portion of the stay as the KPI totals.
+        var online = validReservations.Where(r => r.GuestUserId.HasValue).ToList();
+        var corporate = validReservations.Where(r => !r.GuestUserId.HasValue &&
+            !string.IsNullOrWhiteSpace(r.BuyerCompanyName)).ToList();
+        var walkIn = validReservations.Where(r => !r.GuestUserId.HasValue &&
+            string.IsNullOrWhiteSpace(r.BuyerCompanyName)).ToList();
+        var onlineCount = online.Count;
+        var onlineRev = Math.Round(online.Sum(r => r.Allocation.Total));
+        var corporateCount = corporate.Count;
+        var corporateRev = Math.Round(corporate.Sum(r => r.Allocation.Total));
+        var walkInCount = walkIn.Count;
+        var walkInRev = Math.Round(walkIn.Sum(r => r.Allocation.Total));
 
         var totalResCount = Math.Max(1, validReservations.Count);
         var channelList = new List<GroupChannelDistributionDto>

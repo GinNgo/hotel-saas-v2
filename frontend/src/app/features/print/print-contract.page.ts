@@ -1,3 +1,4 @@
+import { billingCycleLabel } from '../../core/utils/billing-cycle';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -224,15 +225,7 @@ export class PrintContractPage implements OnInit {
     return this.tokenStorage.getDecodedToken()?.globalRole === 'SuperAdmin';
   }
 
-  getBillingCycleLabel(cycle?: string | null): string {
-    switch ((cycle || '').toLowerCase()) {
-      case 'monthly': return 'Hàng tháng';
-      case 'quarterly': return 'Hàng quý';
-      case 'annual':
-      case 'yearly': return 'Hàng năm';
-      default: return cycle || 'Theo kỳ';
-    }
-  }
+  readonly getBillingCycleLabel = billingCycleLabel;
 
   getStatusLabel(status?: string | null): string {
     switch ((status || '').toLowerCase()) {

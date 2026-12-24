@@ -65,7 +65,7 @@ public static class SystemMetricsRegistry
     private static long _vnpayIpnInvalidAmountCount;
     private static long _vnpayIpnInvalidChecksumCount;
 
-    private static readonly ConcurrentDictionary<string, long> RouteRequestCounts = new();
+    private static readonly HttpRouteMetrics Routes = new();
     private static readonly ConcurrentDictionary<string, long> IsolationBlockReasons = new();
     private static readonly ConcurrentDictionary<string, long> TenantActiveRequests = new();
     private static readonly ConcurrentDictionary<string, long> SepayWebhookCounts = new(StringComparer.OrdinalIgnoreCase);
@@ -116,17 +116,7 @@ public static class SystemMetricsRegistry
             }
         }
 
-        var normalizedRoute = NormalizeRoute(path);
-        if (statusCode == StatusCodes.Status404NotFound &&
-            !normalizedRoute.StartsWith("/api/", StringComparison.Ordinal) &&
-            !normalizedRoute.StartsWith("/hubs/", StringComparison.Ordinal) &&
-            !normalizedRoute.StartsWith("/health", StringComparison.Ordinal))
-        {
-            normalizedRoute = "/_unmatched";
-        }
-
-        var key = $"{method}:{normalizedRoute}:{statusCode}";
-        IncrementBounded(RouteRequestCounts, key, $"OTHER:/_overflow:{statusCode}", "OTHER:/_overflow:other");
+        Routes.Record(method, path, statusCode);
 
         if (statusCode is >= 200 and < 300)
         {
@@ -171,7 +161,7 @@ public static class SystemMetricsRegistry
     }
 
     public static (int RouteKeys, int IsolationReasonKeys, int TenantActiveKeys) GetCardinalitySnapshot() =>
-        (RouteRequestCounts.Count, IsolationBlockReasons.Count, TenantActiveRequests.Count);
+        (Routes.Count, IsolationBlockReasons.Count, TenantActiveRequests.Count);
 
     /// <summary>
     /// Returns a thread-safe snapshot of HTTP request status counters and avg/p95/p99 latencies (ms)
@@ -254,33 +244,23 @@ public static class SystemMetricsRegistry
                 return;
             }
 
-            if (dict.Count < MaxMetricCardinality - 1)
+            // Keep one slot for overflow in the first status and, for routes, a second
+            // for all other statuses. Never attribute a 404 to an existing 200 counter.
+            var reserved = fallbackOverflowKey == null ? 1 : 2;
+            if (dict.Count < MaxMetricCardinality - reserved)
             {
                 dict.AddOrUpdate(key, 1, (_, c) => c + 1);
                 return;
             }
 
-            if (dict.ContainsKey(overflowKey) || dict.Count < MaxMetricCardinality)
+            if (dict.ContainsKey(overflowKey) || dict.Count < MaxMetricCardinality - reserved + 1)
             {
                 dict.AddOrUpdate(overflowKey, 1, (_, c) => c + 1);
                 return;
             }
 
-            if (!string.IsNullOrEmpty(fallbackOverflowKey) &&
-                (dict.ContainsKey(fallbackOverflowKey) || dict.Count < MaxMetricCardinality))
-            {
+            if (fallbackOverflowKey != null)
                 dict.AddOrUpdate(fallbackOverflowKey, 1, (_, c) => c + 1);
-                return;
-            }
-
-            foreach (var existing in dict.Keys)
-            {
-                if (existing.StartsWith("OTHER:/_overflow:", StringComparison.Ordinal))
-                {
-                    dict.AddOrUpdate(existing, 1, (_, c) => c + 1);
-                    return;
-                }
-            }
         }
     }
 
@@ -406,38 +386,65 @@ public static class SystemMetricsRegistry
             sb.AppendLine($"hotelsaas_rate_limited_total{{policy=\"{EscapeLabelValue(kvp.Key)}\"}} {kvp.Value}");
         }
 
-        if (!RouteRequestCounts.IsEmpty)
-        {
-            sb.AppendLine("# HELP hotelsaas_http_route_requests_total Total HTTP requests grouped by method, normalized route, and status code.");
-            sb.AppendLine("# TYPE hotelsaas_http_route_requests_total counter");
-            foreach (var kvp in RouteRequestCounts)
-            {
-                var parts = kvp.Key.Split(':');
-                if (parts.Length == 3)
-                {
-                    sb.AppendLine($"hotelsaas_http_route_requests_total{{method=\"{EscapeLabelValue(parts[0])}\",route=\"{EscapeLabelValue(parts[1])}\",status=\"{EscapeLabelValue(parts[2])}\"}} {kvp.Value}");
-                }
-            }
-        }
-
+        Routes.AppendTo(sb);
         return sb.ToString();
     }
 
     private static string EscapeLabelValue(string value) =>
         value.Replace("\\", "\\\\").Replace("\"", "\\\"");
 
-    private static string NormalizeRoute(string path)
+    // Each host uses the shared instance. Keeping route state together lets tests exercise
+    // normalization and the series cap without inheriting traffic from other test servers.
+    internal sealed class HttpRouteMetrics
     {
-        if (string.IsNullOrWhiteSpace(path)) return "/";
-        var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        for (int i = 0; i < segments.Length; i++)
+        private readonly ConcurrentDictionary<string, long> counts = new();
+        internal int Count => counts.Count;
+
+        internal void Record(string method, string path, int statusCode)
         {
-            if (Guid.TryParse(segments[i], out _))
+            var normalizedRoute = NormalizeRoute(path);
+            if (statusCode == StatusCodes.Status404NotFound &&
+                !normalizedRoute.StartsWith("/api/", StringComparison.Ordinal) &&
+                !normalizedRoute.StartsWith("/hubs/", StringComparison.Ordinal) &&
+                !normalizedRoute.StartsWith("/health", StringComparison.Ordinal))
             {
-                segments[i] = "{id}";
+                normalizedRoute = "/_unmatched";
+            }
+
+            var key = $"{method}:{normalizedRoute}:{statusCode}";
+            IncrementBounded(counts, key, $"OTHER:/_overflow:{statusCode}", "OTHER:/_overflow:other");
+        }
+
+        internal void AppendTo(StringBuilder sb)
+        {
+            if (!counts.IsEmpty)
+            {
+                sb.AppendLine("# HELP hotelsaas_http_route_requests_total Total HTTP requests grouped by method, normalized route, and status code.");
+                sb.AppendLine("# TYPE hotelsaas_http_route_requests_total counter");
+                foreach (var kvp in counts)
+                {
+                    var parts = kvp.Key.Split(':');
+                    if (parts.Length == 3)
+                    {
+                        sb.AppendLine($"hotelsaas_http_route_requests_total{{method=\"{EscapeLabelValue(parts[0])}\",route=\"{EscapeLabelValue(parts[1])}\",status=\"{EscapeLabelValue(parts[2])}\"}} {kvp.Value}");
+                    }
+                }
             }
         }
-        return "/" + string.Join("/", segments).ToLowerInvariant();
+
+        private static string NormalizeRoute(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return "/";
+            var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = 0; i < segments.Length; i++)
+            {
+                if (Guid.TryParse(segments[i], out _))
+                {
+                    segments[i] = "{id}";
+                }
+            }
+            return "/" + string.Join("/", segments).ToLowerInvariant();
+        }
     }
 }
 

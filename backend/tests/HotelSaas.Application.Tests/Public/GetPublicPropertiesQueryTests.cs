@@ -169,7 +169,7 @@ public sealed class GetPublicPropertiesQueryTests
             Address = "12 Hàng Buồm, Phường Hàng Buồm",
             City = "Hà Nội",
             Status = PropertyStatus.Active,
-            IsPublished = false, // Active but not published (tested to ensure Active-only semantics preserved per approved contract)
+            IsPublished = true,
             CheckInTime = new TimeOnly(14, 0),
             CheckOutTime = new TimeOnly(12, 0),
             BufferMinutes = 30,
@@ -198,7 +198,7 @@ public sealed class GetPublicPropertiesQueryTests
     }
 
     [Fact]
-    public async Task Handle_BlankOrNullSearch_ReturnsAllActivePropertiesInOrder()
+    public async Task Handle_BlankOrNullSearch_ReturnsAllPublishedActivePropertiesInOrder()
     {
         var testSchema = $"test_search_{Guid.NewGuid():N}"[..24];
         var conn = await CreateTestConnectionAsync(testSchema);

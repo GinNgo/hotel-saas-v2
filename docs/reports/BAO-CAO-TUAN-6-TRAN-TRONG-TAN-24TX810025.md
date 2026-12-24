@@ -82,3 +82,6 @@ Trong Tuần 06, em tập trung giải quyết dứt điểm yêu cầu nâng ca
 1. Đối chiếu toàn diện phân quyền `HOUSEKEEPING:ReadUpdate` cho vai trò `HOUSEKEEPER` giữa `RoomsController.cs` và `SeedData.cs`.
 2. Refactor các Fat Operations Controller sang thuần MediatR CQRS và bổ sung FluentValidation cho Reservation/Payment.
 3. Mở rộng ma trận kiểm thử E2E phủ âm tính RBAC đầy đủ cho 18 `PermissionFunction`.
+
+
+[Báo cáo kiểm thử chi tiết và minh chứng tuần 6 của Trần Trọng Tân](https://github.com/GinNgo/hotel-saas-v2/blob/71daa2faf8ff17c401524f96b4cf2071efcfec6e/docs/reports/BAO-CAO-TUAN-6-TRAN-TRONG-TAN-24TX810025.md)

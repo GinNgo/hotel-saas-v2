@@ -7,6 +7,11 @@ namespace HotelSaas.Application.Quotes.DTOs;
 /// </summary>
 public sealed record QuoteBreakdownItemDto
 {
+    public Guid? FolioLineId { get; init; }
+    public bool IsVoided { get; init; }
+    public decimal DiscountAmount { get; init; }
+    public Guid? CatalogItemId { get; init; }
+    public string? ItemCode { get; init; }
     public string Description { get; init; } = string.Empty;
     public decimal UnitPrice { get; init; }
     public int Quantity { get; init; }

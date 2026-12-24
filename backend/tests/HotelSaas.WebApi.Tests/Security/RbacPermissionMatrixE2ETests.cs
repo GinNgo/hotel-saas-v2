@@ -321,6 +321,13 @@ public sealed class RbacPermissionMatrixE2ETests
                     });
                 }
 
+                // Test role permissions independently of the subscription gate.
+                db.Subscriptions.Add(new Subscription
+                {
+                    Id = Guid.NewGuid(), TenantId = fixture.TenantAId, Tier = SubscriptionTier.Pro,
+                    Status = SubscriptionStatus.Active, CurrentPeriodStartUtc = DateTime.UtcNow.AddDays(-1),
+                    CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(29), Currency = "VND"
+                });
                 await db.SaveChangesAsync();
             }
 
@@ -377,6 +384,36 @@ public sealed class RbacPermissionMatrixE2ETests
                 Assert.True(
                     resp.StatusCode == HttpStatusCode.Forbidden,
                     $"Seeded {roleCode} negative contract for {code} ({probe.Method} {probe.Route}) expected HTTP 403, got {(int)resp.StatusCode}");
+            }
+
+            // The same authorized user must lose advanced endpoints when the plan changes.
+            if (roleCode == "OWNER")
+            {
+                await using var db = CrossBranchSecurityE2ETests.CreateSeedDbContext(
+                    fixture.BaseConnectionString, fixture.TestSchema, fixture.TenantAId);
+                var subscription = await db.Subscriptions.IgnoreQueryFilters()
+                    .SingleAsync(s => s.TenantId == fixture.TenantAId && s.Tier == SubscriptionTier.Pro);
+                foreach (var tier in new[] { SubscriptionTier.Basic, SubscriptionTier.Enterprise })
+                {
+                    subscription.Tier = tier;
+                    await db.SaveChangesAsync();
+                    var starter = tier == SubscriptionTier.Basic;
+                    foreach (var probe in new[] { probesByCode["AI_FEATURES"], new Probe("REPORTS", "GET", "/api/reports/ai-summary") })
+                    {
+                        using var response = await client.SendAsync(Request(probe, fixture.BranchAId, token));
+                        Assert.Equal(starter ? HttpStatusCode.Forbidden : HttpStatusCode.OK, response.StatusCode);
+                        if (starter) Assert.Contains("ERR_PLAN_FEATURE_REQUIRED", await response.Content.ReadAsStringAsync());
+                    }
+                    var kpis = new Probe("REPORTS", "GET", "/api/reports/pms-kpi");
+                    using var report = await client.SendAsync(Request(kpis, fixture.BranchAId, token));
+                    Assert.Equal(HttpStatusCode.OK, report.StatusCode);
+                    using var json = JsonDocument.Parse(await report.Content.ReadAsStringAsync());
+                    var root = json.RootElement;
+                    if (root.TryGetProperty("data", out var data)) root = data;
+                    Assert.True(root.TryGetProperty("occupancyRate", out _));
+                    Assert.Equal(!starter, root.TryGetProperty("averageDailyRate", out _));
+                    Assert.Equal(!starter, root.TryGetProperty("revPAR", out _));
+                }
             }
 
             // 3. Platform SuperAdmin positive control vs non-SuperAdmin 403 guard
