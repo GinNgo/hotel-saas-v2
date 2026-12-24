@@ -172,7 +172,7 @@ public sealed class CreateRoomTypeCommandHandler : IRequestHandler<CreateRoomTyp
             throw new ConflictException("ERR_PROPERTY_INACTIVE", "Chi nhánh hiện không ở trạng thái hoạt động.");
         }
 
-        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        var normalizedCode = RoomTypeCode.Normalize(request.Code);
         var codeExists = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AnyAsync(rt => rt.TenantId == tenantId.Value && rt.PropertyId == targetPropertyId && rt.Code == normalizedCode, cancellationToken);

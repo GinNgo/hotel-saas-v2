@@ -137,7 +137,7 @@ public sealed class UpdateRoomTypeCommandHandler : IRequestHandler<UpdateRoomTyp
         }
 
         // 7. Verify branch Code uniqueness
-        var normalizedCode = request.Code.Trim().ToUpperInvariant();
+        var normalizedCode = RoomTypeCode.Normalize(request.Code);
         var codeExists = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AnyAsync(rt => rt.TenantId == tenantId.Value &&
