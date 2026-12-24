@@ -30,5 +30,6 @@ public sealed record RefundRequestDto(
     DateTime? PaidAtUtc,
     string? RejectionReason,
     string? Notes,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    Guid? PaidByUserId = null
 );

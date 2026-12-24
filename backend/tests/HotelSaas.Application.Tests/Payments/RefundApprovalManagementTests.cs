@@ -482,7 +482,13 @@ public sealed class RefundApprovalManagementTests
                 ActionMask = 51 // Has bit 16
             });
 
-            // Seed approved refund payment
+            var approver = new User
+            {
+                Id = Guid.NewGuid(), TenantId = tenant.Id, Username = "approver",
+                FullName = "Manager A", Email = "approver@example.test"
+            };
+            context.Users.Add(approver);
+            var approvedAt = DateTime.UtcNow.Date.AddHours(-1);
             var reservation = new Reservation
             {
                 Id = reservationId,
@@ -507,7 +513,7 @@ public sealed class RefundApprovalManagementTests
                 Amount = 700_000m,
                 Method = PaymentMethod.BankTransfer,
                 Status = PaymentStatus.Pending,
-                TransactionRef = "REFUND-APPROVED-REF99999",
+                TransactionRef = $"REFUND-APPROVED-REF99999|By:{approver.Id}|At:{approvedAt:o}|Notes:Approved",
                 CreatedAtUtc = DateTime.UtcNow
             };
             context.Payments.Add(refundPayment);
@@ -528,6 +534,18 @@ public sealed class RefundApprovalManagementTests
             Assert.Equal("Completed", result.Status);
             Assert.Equal("Đã hoàn tiền", result.StatusName);
             Assert.Equal("VCB-1234567890", result.BankTransactionRef);
+            Assert.Equal(approver.Id, result.ApprovedByUserId);
+            Assert.Equal(approver.FullName, result.ApprovedByUserName);
+            Assert.Equal(approvedAt, result.ApprovedAtUtc);
+            Assert.Equal(userId, result.PaidByUserId);
+            Assert.True(result.PaidAtUtc > result.ApprovedAtUtc);
+            var details = await new GetRefundRequestDetailQueryHandler(
+                context, tenantService, userContext, membershipService, new CancellationPolicyService(), propertyService)
+                .Handle(new GetRefundRequestDetailQuery(paymentId, property.Id), CancellationToken.None);
+            Assert.Equal(result.ApprovedByUserId, details.ApprovedByUserId);
+            Assert.Equal(result.ApprovedByUserName, details.ApprovedByUserName);
+            Assert.Equal(result.ApprovedAtUtc, details.ApprovedAtUtc);
+            Assert.Equal(result.PaidByUserId, details.PaidByUserId);
             Assert.NotNull(result.PaidAtUtc);
 
             // Verify in DB
@@ -1437,6 +1455,9 @@ public sealed class RefundApprovalManagementTests
             var payoutDto = await payoutHandler.Handle(confirmCmd, CancellationToken.None);
             Assert.Equal("Completed", payoutDto.Status);
             Assert.Equal(300_000m, payoutDto.RefundableAmount);
+            Assert.Null(payoutDto.ApprovedByUserId);
+            Assert.Null(payoutDto.ApprovedAtUtc);
+            Assert.Equal(userId, payoutDto.PaidByUserId);
 
             // Re-sending confirmation must be rejected (idempotency / no double payout)
             await Assert.ThrowsAsync<ConflictException>(() => payoutHandler.Handle(confirmCmd, CancellationToken.None));

@@ -255,7 +255,8 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
             DateTime? approvedAtUtc = null;
 
             var atStr = ExtractSegment(txRef, "At:");
-            if (!string.IsNullOrEmpty(atStr) && DateTime.TryParse(atStr, out var parsedAt))
+            if (!string.IsNullOrEmpty(atStr) && DateTime.TryParse(atStr, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal, out var parsedAt))
             {
                 approvedAtUtc = parsedAt;
             }
@@ -294,7 +295,8 @@ public sealed class GetRefundRequestsQueryHandler : IRequestHandler<GetRefundReq
                 PaidAtUtc: p.PaidAtUtc,
                 RejectionReason: rejectionReason,
                 Notes: reservation?.CancellationReason,
-                CreatedAtUtc: p.CreatedAtUtc
+                CreatedAtUtc: p.CreatedAtUtc,
+                PaidByUserId: status == "Completed" && Guid.TryParse(ExtractSegment(txRef, "PaidBy:"), out var payer) ? payer : null
             ));
         }
 

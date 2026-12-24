@@ -174,14 +174,23 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         // 5. FSM Transition Validation
         if (reservation.Status == ReservationStatus.Cancelled)
         {
-            // Idempotent retry: return detail view without repeating mutations
-            await tx.RollbackAsync(cancellationToken);
+            // Read the current refund state under the same reservation lock without duplicating any writes.
             var prop = await _context.Properties
                 .IgnoreQueryFilters()
                 .AsNoTracking()
                 .FirstOrDefaultAsync(p => p.Id == reservation.PropertyId, cancellationToken);
 
-            return await MapToDetailDtoAsync(reservation, prop, initialSnap, cancellationToken);
+            var retryPaidAmount = await _context.Payments
+                .IgnoreQueryFilters()
+                .AsNoTracking()
+                .Where(p => p.TenantId == reservation.TenantId && p.PropertyId == reservation.PropertyId &&
+                            p.ReservationId == reservation.Id && p.Status == PaymentStatus.Completed &&
+                            (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")))
+                .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
+            var summary = await GuestCancellationSummary.ReadAsync(_context, reservation, retryPaidAmount, cancellationToken);
+            var retry = await MapToDetailDtoAsync(reservation, prop, initialSnap, retryPaidAmount, summary, cancellationToken);
+            await tx.RollbackAsync(cancellationToken);
+            return retry;
         }
 
         if (reservation.Status == ReservationStatus.CheckedIn)
@@ -226,7 +235,9 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         var payments = await _context.Payments
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.ReservationId == reservation.Id)
+            .Where(p => p.TenantId == reservation.TenantId && p.PropertyId == reservation.PropertyId &&
+                        p.ReservationId == reservation.Id &&
+                        (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")))
             .ToListAsync(cancellationToken);
 
         var paidAmount = payments
@@ -350,6 +361,9 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             _propertyService.IsTenantWide = false;
         }
 
+        var outcome = new GuestCancellationSummary(estimate.CancellationFee, estimate.RefundableAmount,
+            estimate.RefundableAmount > 0 ? "PendingApproval" : "None");
+        var dto = await MapToDetailDtoAsync(reservation, property, initialSnap, paidAmount, outcome, cancellationToken);
         await _context.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
@@ -380,10 +394,6 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             }
         }
 
-        var dto = await MapToDetailDtoAsync(reservation, property, initialSnap, cancellationToken);
-        dto.CancellationFee = estimate.CancellationFee;
-        dto.RefundableAmount = estimate.RefundableAmount;
-        dto.RefundStatus = estimate.RefundableAmount > 0 ? "PendingApproval" : "None";
         return dto;
     }
 
@@ -391,14 +401,10 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         Reservation reservation,
         Property? property,
         ReservationSnapshot snapshot,
+        decimal paidAmount,
+        GuestCancellationSummary summary,
         CancellationToken cancellationToken)
     {
-        var paidAmount = await _context.Payments
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(p => p.ReservationId == reservation.Id && p.Status == PaymentStatus.Completed)
-            .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
-
         var depositRequired = snapshot.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
         var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
         var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
@@ -445,6 +451,9 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             CreatedAtUtc = reservation.CreatedAtUtc,
             CancelledAtUtc = reservation.CancelledAtUtc,
             CancellationReason = reservation.CancellationReason,
+            CancellationFee = summary.Fee,
+            RefundableAmount = summary.RefundableAmount,
+            RefundStatus = summary.RefundStatus,
             IsPhoneVerified = snapshot.IsPhoneVerified,
             PromoCode = snapshot.PromoCode,
             PromoDiscountAmount = snapshot.PromoDiscountAmount,
