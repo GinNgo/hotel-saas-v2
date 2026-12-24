@@ -28,6 +28,8 @@ import { BusinessDatePipe, VndCurrencyPipe } from '../../shared';
 import { ReservationService } from '../../core/services/reservation.service';
 import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
+import { FolioCatalog } from '../payments/folio-catalog';
+import type { ServiceCatalogItem } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
@@ -1307,7 +1309,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         }
                       </div>
                       <div class="flex flex-wrap gap-2">
-                        @for (mItem of quickMinibarCatalog; track mItem.code) {
+                        @if (catalog.message()) { <span role="status">{{ catalog.message() }}</span> }
+                        @for (mItem of catalog.items(); track mItem.code) {
                           <button
                             type="button"
                             [disabled]="isAddingQuickMinibar()"
@@ -1315,7 +1318,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                             class="min-h-11 px-3 py-1.5 rounded-lg border border-indigo-200 bg-white hover:bg-indigo-50 text-indigo-800 text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 disabled:opacity-50 tabular-nums"
                           >
                             <i class="pi pi-plus text-[10px]"></i>
-                            <span>{{ mItem.name }} ({{ mItem.price | vndCurrency }})</span>
+                            <span>{{ mItem.name }} ({{ mItem.unitPrice | vndCurrency }} / {{ mItem.unit }})</span>
                           </button>
                         }
                       </div>
@@ -2773,6 +2776,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private fallbackDestroyCallbacks: Array<() => void> = [];
   private isFallbackDestroyed = false;
   private readonly destroyRef = inject(DestroyRef, { optional: true }) ?? this.createFallbackDestroyRef();
+  readonly catalog = new FolioCatalog(this.destroyRef);
 
   @ViewChild('reservationSearchInput') searchInputRef?: ElementRef<HTMLInputElement>;
 
@@ -3011,11 +3015,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly isLoadingFolio = signal<boolean>(false);
   readonly isSubmittingPayment = signal<boolean>(false);
   readonly isAddingQuickMinibar = signal<boolean>(false);
-  readonly quickMinibarCatalog = [
-    { code: 'MB-WATER', name: 'Nước suối', price: 20000 },
-    { code: 'MB-DRINK', name: 'Nước ngọt / Bia', price: 35000 },
-    { code: 'SVC-LAUNDRY', name: 'Giặt ủi nhanh', price: 50000 }
-  ];
+
   readonly isSummaryModalOpen = signal<boolean>(false);
   readonly paymentSummary = signal<PaymentSummaryDto | null>(null);
   readonly isLoadingSummary = signal<boolean>(false);
@@ -3590,6 +3590,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           if (reqId !== this.detailRequestId || this.activeProperty()?.id !== propId || this.detailReservationId() !== res.id) return;
           this.resetPmsPinReveal();
           this.selectedReservationDetail.set(detail);
+          if (detail.status === ReservationStatus.CheckedIn && this.canCheckInOut()) this.catalog.load();
           this.cdr?.markForCheck();
         },
         error: () => {
@@ -4016,6 +4017,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           this.alertService.toastSuccess(`Nhận phòng thành công cho đơn ${updated.confirmationCode}!`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.selectedReservationDetail.set(updated);
+            if (updated.status === ReservationStatus.CheckedIn && this.canCheckInOut()) this.catalog.load();
           }
           // Notify Housekeeping Board via real-time signal
           this.roomService?.notifyRoomStatusChanged?.(res.roomId, RoomStatus.Occupied, res.roomNumber);
@@ -4587,10 +4589,11 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   addQuickMinibarToReservation(
     detail: ReservationDetailDto,
-    item: { code: string; name: string; price: number }
+    item: ServiceCatalogItem
   ): void {
     const propId = this.activeProperty()?.id;
     if (!propId || detail.propertyId !== propId || this.isAddingQuickMinibar()) return;
+    if (!this.catalog.items().includes(item) || this.selectedReservationDetail()?.id !== detail.id || !this.canCheckInOut()) return;
     if (typeof this.reservationService.addFolioItem !== 'function') return;
 
     this.isAddingQuickMinibar.set(true);
@@ -4601,17 +4604,19 @@ export class ReservationsPage implements OnInit, OnDestroy {
         itemCode: item.code,
         description: item.name,
         quantity: 1,
-        unitPrice: item.price,
-        category: 'Minibar'
+        unitPrice: item.unitPrice,
+        category: item.category
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updatedFolio) => {
           this.isAddingQuickMinibar.set(false);
+          if (this.activeProperty()?.id !== propId) return;
           if (this.selectedReservationDetail()?.id === detail.id) {
+            this.catalog.load();
             this.folio.set(updatedFolio);
           }
-          this.alertService.toastSuccess(`Đã thêm "${item.name}" (${this.vndPipe.transform(item.price)}) vào Folio.`);
+          this.alertService.toastSuccess(`Đã thêm "${item.name}" (${this.vndPipe.transform(item.unitPrice)}) vào Folio.`);
           this.cdr?.markForCheck();
         },
         error: (err) => {

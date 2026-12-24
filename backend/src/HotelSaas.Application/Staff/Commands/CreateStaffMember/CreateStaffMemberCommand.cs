@@ -188,7 +188,8 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         AccessRole? role = null;
         if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
         {
-            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value, cancellationToken);
+            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Id == request.RoleId.Value &&
+                    (r.TenantId == tenantId.Value || (r.TenantId == null && r.IsSystemRole)), cancellationToken);
             if (role == null)
             {
                 throw new NotFoundException(nameof(AccessRole), request.RoleId.Value);
@@ -202,9 +203,9 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         else
         {
             var targetCode = request.StaffRole.ToString().ToUpperInvariant();
-            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Code == targetCode, cancellationToken)
-                ?? await _context.AccessRoles.FirstOrDefaultAsync(r => r.IsSystemRole, cancellationToken);
-            roleId = role?.Id ?? Guid.Empty;
+            role = await _context.AccessRoles.FirstOrDefaultAsync(r => r.Code == targetCode && r.IsSystemRole && r.TenantId == null, cancellationToken)
+                ?? throw new NotFoundException(nameof(AccessRole), targetCode);
+            roleId = role.Id;
         }
 
         // Verify property exists if property scoped
@@ -228,7 +229,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             PropertyId = targetPropertyId,
             UserId = user.Id,
             RoleId = roleId,
-            StaffRole = request.StaffRole,
+            StaffRole = StaffRoleMapping.Resolve(role, request.StaffRole),
             IsActive = true,
             CreatedAtUtc = now
         };

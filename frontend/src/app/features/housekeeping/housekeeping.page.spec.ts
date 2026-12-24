@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
 import { of, throwError, Subject } from 'rxjs';
 import { HousekeepingPage } from './housekeeping.page';
@@ -103,6 +103,11 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
     }
   ];
 
+  const pages: HousekeepingPage[] = [];
+  afterEach(() => {
+    for (const page of pages.splice(0)) page.ngOnDestroy();
+  });
+
   beforeEach(() => {
     mockRoomService = {
       getRooms: vi.fn().mockReturnValue(of({ items: samplePage1Rooms, totalCount: 150 })),
@@ -131,7 +136,9 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
         { provide: AuthService, useValue: mockAuthService }
       ]
     });
-    return runInInjectionContext(injector, () => new HousekeepingPage());
+    const page = runInInjectionContext(injector, () => new HousekeepingPage());
+    pages.push(page);
+    return page;
   }
 
   it('loads rooms and calculates KPI counts strictly on current page ("trên trang đang hiển thị")', () => {

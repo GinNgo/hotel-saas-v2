@@ -22,7 +22,7 @@ export interface AiRevenueMetricsDto {
 /** Previous values and percentage changes, with null indicating no comparison baseline. */
 export interface AiRevenueComparisonDto {
   previousPeriod: AiRevenueMetricsDto;
-  percentageChange: { [Metric in keyof AiRevenueMetricsDto]: number | null };
+  percentageChange: { [Metric in keyof AiRevenueMetricsDto]?: number | null };
 }
 
 /** Vietnamese analysis generated from report-period data. */
@@ -50,14 +50,18 @@ export interface DailyRevenuePointDto {
 }
 
 export interface PmsKpiDto {
+  roomRevenue?: number;
+  nonRoomRevenue?: number;
+  hourlyRoomRevenue?: number;
+  hourlyBookings?: number;
   fromDate: string;
   toDate: string;
   totalRooms: number;
   totalAvailableNights: number;
   totalSoldNights: number;
   occupancyRate: number;
-  averageDailyRate: number;
-  revPAR: number;
+  averageDailyRate?: number | null;
+  revPAR?: number | null;
   totalRevenue: number;
   totalGuests: number;
   totalBookings: number;
@@ -75,8 +79,8 @@ export interface GroupAnalyticsDto {
   totalSoldNights: number;
   totalRevenue: number;
   averageOccupancyRate: number;
-  portfolioAdr: number;
-  portfolioRevPar: number;
+  portfolioAdr?: number | null;
+  portfolioRevPar?: number | null;
   totalBookings: number;
   totalGuests: number;
   cancelledBookings: number;
@@ -99,8 +103,8 @@ export interface PropertyPerformanceDto {
   totalSoldNights: number;
   revenue: number;
   occupancyRate: number;
-  adr: number;
-  revPar: number;
+  adr?: number | null;
+  revPar?: number | null;
   bookingsCount: number;
   revenueContributionPercent: number;
   performanceRank: string;

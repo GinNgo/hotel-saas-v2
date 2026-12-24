@@ -628,7 +628,8 @@ public sealed class ProcessSepayWebhookCommandHandler
             _tenantService.TenantId = subPaymentHeader.TenantId;
         }
 
-        await _context.LockIdempotencyKeyAsync(subPaymentHeader.TenantId, sepayKey, cancellationToken);
+        await _context.LockIdempotencyKeyAsync(Guid.Empty, sepayKey, cancellationToken);
+        await _context.LockIdempotencyKeyAsync(subPaymentHeader.TenantId, ConfirmSubscriptionPaymentCommandHandler.ActivationLock, cancellationToken);
 
         var duplicateBySepayId = await _context.SubscriptionPayments
             .IgnoreQueryFilters()
@@ -645,7 +646,8 @@ public sealed class ProcessSepayWebhookCommandHandler
 
         var payment = await _context.SubscriptionPayments
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == subPaymentHeader.Id, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == subPaymentHeader.Id && p.TenantId == subPaymentHeader.TenantId &&
+                                      p.SubscriptionId == subPaymentHeader.SubscriptionId, cancellationToken);
 
         if (payment == null)
         {
@@ -675,10 +677,10 @@ public sealed class ProcessSepayWebhookCommandHandler
             ? Math.Min(payment.Amount, request.OverrideRequiredAmountVnd.Value)
             : payment.Amount;
 
-        if (request.TransferAmount < effectiveRequiredAmount - RoundingToleranceVnd)
+        if (request.TransferAmount != effectiveRequiredAmount)
         {
             _logger?.LogWarning(
-                "SePay webhook {SepayId} partial amount {Amount} VND for subscription payment {PaymentId} requiring {Required} VND.",
+                "SePay webhook {SepayId} mismatched amount {Amount} VND for subscription payment {PaymentId} requiring {Required} VND.",
                 request.Id,
                 request.TransferAmount,
                 payment.Id,
@@ -686,8 +688,8 @@ public sealed class ProcessSepayWebhookCommandHandler
 
             await tx.CommitAsync(cancellationToken);
             return new ProcessSepayWebhookResult(
-                "partial",
-                $"Transfer amount ({request.TransferAmount:N0} VND) is below required subscription amount ({effectiveRequiredAmount:N0} VND).",
+                request.TransferAmount < effectiveRequiredAmount ? "partial" : "amount_mismatch",
+                $"Transfer amount ({request.TransferAmount:N0} VND) differs from required subscription amount ({effectiveRequiredAmount:N0} VND).",
                 SubscriptionPaymentId: payment.Id);
         }
 

@@ -1,3 +1,4 @@
+import { SubscriptionService } from '../../core/services/subscription.service';
 import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
@@ -18,6 +19,7 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
   let mockRoomTypeService: any;
   let mockAuthService: any;
   let mockAlertService: any;
+  let advanced = true;
   let mockAiService: any;
   let mockRoute: any;
   let mockRouter: any;
@@ -97,6 +99,7 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
   ];
 
   beforeEach(() => {
+    advanced = true;
     queryParamsSubject = new Subject<any>();
 
     mockRateService = {
@@ -197,6 +200,7 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
         { provide: RoomTypeService, useValue: mockRoomTypeService },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService },
+        { provide: SubscriptionService, useValue: { getFeatures: () => of({ hasAdvancedReports: advanced }) } },
         { provide: AiService, useValue: mockAiService },
         { provide: ActivatedRoute, useValue: mockRoute },
         { provide: Router, useValue: mockRouter }
@@ -589,6 +593,16 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     expect(comp.getActionLabel('Trimmed_Head')).toBe('Cắt đầu khoảng giá');
     expect(comp.getActionBadgeClass('Split_TailCreated')).toContain('teal');
     expect(comp.getActionBadgeClass('Trimmed_Head')).toContain('orange');
+  });
+
+  it('does not request pricing or allow AI changes for Starter', () => {
+    advanced = false;
+    const comp = createComponent();
+    comp.toggleAiPricingPanel();
+    comp.loadAiPricingRecommendations();
+    expect(comp.showAiPanel()).toBe(false);
+    expect(comp.canApplyAi()).toBe(false);
+    expect(mockAiService.getDynamicPricingRecommendations).not.toHaveBeenCalled();
   });
 
   it('17. should require confirmation before applying AI Dynamic Pricing recommendation', () => {

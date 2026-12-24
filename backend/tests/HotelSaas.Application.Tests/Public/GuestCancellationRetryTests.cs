@@ -1,4 +1,6 @@
 using HotelSaas.Application.Public.Commands.CancelGuestBooking;
+using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.Quotes.DTOs;
 using HotelSaas.Application.Public.Queries.GetGuestBookingByToken;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -8,6 +10,38 @@ namespace HotelSaas.Application.Tests;
 
 public sealed partial class GuestHoldRescheduleAndSmartLockTests
 {
+    [Fact]
+    public async Task GuestCancellation_OnlyReturnsOutstandingStockOnce_EvenIfItemIsInactive()
+    {
+        var (tenant, branch, user, context, _, _, room) = CreateSeededFixture();
+        var (booking, _, token) = SeedCancellationVoucher(context, room, 72);
+        var item = ServiceCatalogItem.Defaults(room.TenantId, room.PropertyId)[0];
+        item.TrackStock = true;
+        item.IsActive = false;
+        context.CatalogList.Add(item);
+        var snapshot = ReservationSnapshotHelper.TryDeserialize(booking.Notes)!;
+        var line = new QuoteBreakdownItemDto
+        {
+            CatalogItemId = item.Id, FolioLineId = Guid.NewGuid(), ItemCode = item.Code,
+            Quantity = 2, UnitPrice = item.UnitPrice, Amount = 2 * item.UnitPrice
+        };
+        var removed = line with { FolioLineId = Guid.NewGuid(), IsVoided = true, Amount = 0 };
+        var untracked = line with { FolioLineId = Guid.NewGuid() };
+        snapshot.Breakdown = [line, removed, untracked];
+        snapshot.StockDebitedLines = [line.FolioLineId!.Value, removed.FolioLineId!.Value];
+        booking.Notes = ReservationSnapshotHelper.Serialize(snapshot);
+        var handler = new CancelGuestBookingCommandHandler(context, user,
+            tenantService: tenant, propertyService: branch);
+        await handler.Handle(new CancelGuestBookingCommand(token), default);
+        await handler.Handle(new CancelGuestBookingCommand(token), default);
+
+        Assert.Equal(2m, item.StockQuantity);
+        var entry = Assert.Single(context.MovementList);
+        Assert.Equal(booking.Id, entry.ReservationId);
+        Assert.Equal(room.PropertyId, entry.PropertyId);
+        Assert.Equal(2m, entry.QuantityDelta);
+    }
+
     [Theory]
     [InlineData(0, 0, 0, null, PaymentStatus.Pending, "None")]
     [InlineData(300000, 300000, 0, null, PaymentStatus.Pending, "None")]

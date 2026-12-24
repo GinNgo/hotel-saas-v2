@@ -308,6 +308,7 @@ public sealed class HousekeepingAndCheckoutInvoiceTests
         public List<RoomTypeRate> RoomTypeRateList { get; } = new();
         public List<RoomTypeRateAudit> RoomTypeRateAuditList { get; } = new();
         public List<AuditLog> AuditLogList { get; } = new();
+        public DbSet<ServiceCatalogItem> ServiceCatalogItems => new InMemoryAsyncDbSet<ServiceCatalogItem>(new List<ServiceCatalogItem>(), _tenantService);
         public List<Invoice> InvoiceList { get; } = new();
         public List<InvoiceItem> InvoiceItemList { get; } = new();
         public List<GuestLoyaltyMembership> MembershipList { get; } = new();
@@ -798,6 +799,11 @@ public sealed class HousekeepingAndCheckoutInvoiceTests
             RoomId = roomId,
             GuestName = "Folio Guest",
             ConfirmationCode = "RES-FOLIO",
+            Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+            {
+                TotalAmount = 1_130_000m,
+                Breakdown = [new QuoteBreakdownItemDto { Description = "Room", Quantity = 1, UnitPrice = 1_130_000m, Amount = 1_130_000m, Category = "Room" }]
+            }),
             TotalAmount = 1_130_000m,
             Status = ReservationStatus.CheckedIn
         });
@@ -831,14 +837,28 @@ public sealed class HousekeepingAndCheckoutInvoiceTests
         };
 
         var handler = new AddFolioItemCommandHandler(db, tenantSvc, userCtx, memberSvc, sender);
-        await handler.Handle(new AddFolioItemCommand(resId, propId, "MINIBAR", "Minibar Water", 1, 113_000m, "Minibar"), CancellationToken.None);
+        var charge = new AddFolioItemCommand(resId, propId, "CUSTOM-INCIDENTAL", "Extra charge", 1, 113_000m, "Incidental");
+        var issued = await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(charge, CancellationToken.None));
+        Assert.Equal("ERR_INVOICE_ISSUED", issued.ErrorCode);
+        Assert.Equal(1_130_000m, existingInvoice.GrandTotal);
+        Assert.Empty(existingInvoice.InvoiceItems);
+
+        existingInvoice.Status = InvoiceStatus.Draft;
+        existingInvoice.GrandTotal -= 1m;
+        var stale = await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(charge, CancellationToken.None));
+        Assert.Equal("ERR_FOLIO_INVOICE", stale.ErrorCode);
+        Assert.Empty(existingInvoice.InvoiceItems);
+        existingInvoice.GrandTotal += 1m;
+        await handler.Handle(charge, CancellationToken.None);
 
         Assert.Equal(1_243_000m, existingInvoice.GrandTotal);
         Assert.Equal(1_100_000m, existingInvoice.Subtotal);
         Assert.Equal(88_000m, existingInvoice.TaxAmount);
         Assert.Equal(55_000m, existingInvoice.ServiceFeeAmount);
         Assert.Equal(113_000m, existingInvoice.Balance);
-        Assert.Single(existingInvoice.InvoiceItems);
+        var savedItem = Assert.Single(db.InvoiceItemList);
+        Assert.Equal(existingInvoice.Id, savedItem.InvoiceId);
+        Assert.Equal(113_000m, savedItem.Amount);
     }
 
     [Fact]

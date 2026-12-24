@@ -1,3 +1,4 @@
+import { isCatalogManager, ROOM_GRID_READ_PERMISSIONS } from '../../core/guards/permission.guard';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -209,7 +210,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             </div>
 
             <!-- Nhóm 2: Thiết lập cơ sở -->
-            @if (hasPropertiesPermission() || hasRoomTypesPermission()) {
+            @if (hasPropertiesPermission() || hasRoomTypesPermission() || hasServiceCatalogPermission()) {
               <div class="space-y-1 mt-3 pt-3 border-t border-[var(--border-subtle)]">
                 <div class="px-3 pb-1.5 text-xs font-bold text-[var(--text-muted)] uppercase tracking-wider">{{ 'nav.groupPropertySetup' | t }}</div>
 
@@ -247,6 +248,18 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   >
                     <i class="pi pi-dollar text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>{{ 'nav.rates' | t }}</span>
+                  </a>
+                }
+
+                @if (hasServiceCatalogPermission()) {
+                  <a
+                    routerLink="/service-catalog"
+                    routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+                    (click)="onNavItemClick()"
+                    class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all"
+                  >
+                    <i class="pi pi-box text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+                    <span>{{ 'nav.serviceCatalog' | t }}</span>
                   </a>
                 }
 
@@ -686,15 +699,20 @@ export class AdminLayoutComponent {
   readonly hasPropertiesPermission = computed(() => this.hasSidebarReadPermission('PROPERTIES'));
 
   /**
-   * Mirrors the ROOMS:1 requirement on the rooms route.
+   * Mirrors the read requirements on the rooms route.
    * @returns Whether the active token grants room read access.
    */
-  readonly hasRoomsPermission = computed(() => this.hasSidebarReadPermission('ROOMS'));
+  readonly hasRoomsPermission = computed(() => ROOM_GRID_READ_PERMISSIONS.every(code => this.hasSidebarReadPermission(code)));
 
   /**
    * Supplies the shared ROOM_TYPES:1 decision for the room types and rates routes.
    * @returns Whether the active token grants room type read access.
    */
+  readonly hasServiceCatalogPermission = computed(() =>
+    this.hasSidebarReadPermission('RESERVATIONS') && this.authService.hasPermission('PROPERTIES', 4) &&
+    isCatalogManager(this.authService.activeStaffRole)
+  );
+
   readonly hasRoomTypesPermission = computed(() => this.hasSidebarReadPermission('ROOM_TYPES'));
 
   /**

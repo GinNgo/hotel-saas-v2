@@ -1,3 +1,5 @@
+import type { BillingCycleId } from '../utils/billing-cycle';
+
 export interface SubscriptionPaymentHistoryDto {
   id: string;
   amount: number;
@@ -36,7 +38,18 @@ export interface TenantSubscriptionDto {
   recentPayments?: SubscriptionPaymentHistoryDto[];
 }
 
+export interface SubscriptionPriceDto {
+  billingCycle: BillingCycleId;
+  months: number;
+  originalAmount: number;
+  amount: number;
+  savings: number;
+  discountPercent: number;
+  monthlyEquivalent: number;
+}
+
 export interface SubscriptionPackageDto {
+  prices?: SubscriptionPriceDto[];
   tier: number;
   planCode?: string;
   name: string;
@@ -55,7 +68,9 @@ export interface SubscriptionPackageDto {
 
 export interface UpgradeSubscriptionRequest {
   targetTier: number;
-  billingCycle?: number;
+  billingCycle?: BillingCycleId;
+  expectedAmount?: number;
+  planCode?: string;
   returnUrl?: string;
 }
 

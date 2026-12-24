@@ -1838,6 +1838,14 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
       // Direct price chip handler remains aligned with sidebar brackets if invoked programmatically
       comp.onSmartChipClick({ id: 'chip-price-800k', label: 'Dưới 800k', category: 'price', filterKey: 'maxPrice', filterValue: 800000 });
       expect(comp.selectedPriceRangeKey()).toBe('under_800k');
+      expect(comp.maxPrice()).toBe(799999);
+      for (const price of [799999, 800000, 800001, 2000000, 2000001]) {
+        const matches = comp.budgetPresets.filter(range => range.key !== 'all' &&
+          (range.min === null || price >= range.min) && (range.max === null || price <= range.max));
+        expect(matches.map(range => range.key)).toEqual([
+          price < 800000 ? 'under_800k' : price > 2000000 ? 'above_2000k' : '800k_2000k'
+        ]);
+      }
       comp.onSmartChipClick({ id: 'chip-price-800k-2000k', label: '800k – 2 triệu', category: 'price', filterKey: 'maxPrice', filterValue: 2000000 });
       expect(comp.selectedPriceRangeKey()).toBe('800k_2000k');
       expect(comp.minPrice()).toBe(800000);

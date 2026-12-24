@@ -1,3 +1,4 @@
+using HotelSaas.Application.Staff;
 using System.Data;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
@@ -51,10 +52,14 @@ public sealed class MembershipLookupService : IMembershipLookupService
         Guid? targetPropertyId,
         CancellationToken cancellationToken = default)
     {
+        // Retain invalid assignments as inactive so they still block tenant-wide fallback.
         const string sql = @"
-            SELECT s.""Id"", s.""RoleId"", s.""StaffRole"", s.""PropertyId"", s.""IsActive"", 
-                   u.""IsActive"" AS ""UserIsActive"", t.""Status"" AS ""TenantStatus""
+            SELECT s.""Id"", s.""RoleId"", s.""StaffRole"", s.""PropertyId"", (s.""IsActive"" AND r.""Id"" IS NOT NULL),
+                   u.""IsActive"" AS ""UserIsActive"", t.""Status"" AS ""TenantStatus"",
+                   CASE WHEN r.""IsSystemRole"" THEN r.""Code"" END
             FROM ""TenantStaffMembers"" s
+            LEFT JOIN ""AccessRoles"" r ON r.""Id"" = s.""RoleId""
+                AND (r.""TenantId"" = s.""TenantId"" OR (r.""TenantId"" IS NULL AND r.""IsSystemRole""))
             JOIN ""Users"" u ON u.""Id"" = s.""UserId""
             JOIN ""Tenants"" t ON t.""Id"" = s.""TenantId""
             WHERE s.""TenantId"" = @tenantId AND s.""UserId"" = @userId;";
@@ -75,7 +80,7 @@ public sealed class MembershipLookupService : IMembershipLookupService
             {
                 var id = reader.GetGuid(0);
                 var roleId = reader.GetGuid(1);
-                var staffRole = (StaffRole)reader.GetInt32(2);
+                var staffRole = StaffRoleMapping.Resolve(reader.IsDBNull(7) ? null : reader.GetString(7), (StaffRole)reader.GetInt32(2));
                 var propId = reader.IsDBNull(3) ? (Guid?)null : reader.GetGuid(3);
                 var isActive = reader.GetBoolean(4);
                 var userIsActive = reader.GetBoolean(5);

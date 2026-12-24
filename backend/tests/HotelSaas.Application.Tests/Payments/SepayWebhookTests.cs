@@ -404,8 +404,14 @@ public sealed class SepayWebhookTests
         Assert.Empty(db.PaymentList);
     }
 
-    [Fact]
-    public async Task ProcessSepayWebhook_SubscriptionUpgrade_ActivatesTenantSubscription_AndDeduplicates()
+    [Theory]
+    [InlineData(BillingCycle.Monthly, 1)]
+    [InlineData(BillingCycle.Quarterly, 3)]
+    [InlineData(BillingCycle.SemiAnnual, 6)]
+    [InlineData(BillingCycle.Annual, 12)]
+    [InlineData(BillingCycle.Biennial, 24)]
+    [InlineData(BillingCycle.Triennial, 36)]
+    public async Task ProcessSepayWebhook_SubscriptionUpgrade_ActivatesTenantSubscription_AndDeduplicates(BillingCycle cycle, int months)
     {
         var db = new SepayFakeDbContext();
         var tenant = new Tenant
@@ -440,8 +446,8 @@ public sealed class SepayWebhookTests
             Amount = 699_000m,
             Method = PaymentMethod.VNPay,
             Status = PaymentStatus.Pending,
-            TransactionRef = "SUB_2_1_A1B2C3D4E5",
-            InvoiceNumber = "INV-SUB-20261121-2-1-A1B2C3",
+            TransactionRef = $"SUB_2_{(int)cycle}_A1B2C3D4E5",
+            InvoiceNumber = $"INV-SUB-20261121-2-{(int)cycle}-A1B2C3",
             CreatedAtUtc = DateTime.UtcNow
         };
         db.SubscriptionPaymentList.Add(subPayment);
@@ -455,13 +461,17 @@ public sealed class SepayWebhookTests
             AccountNumber: "0999888777",
             SubAccount: null,
             Code: null,
-            Content: "NANGCAP SUB21A1B2C3D4E5",
+            Content: $"NANGCAP SUB2{(int)cycle}A1B2C3D4E5",
             TransferType: "in",
             Description: "Upgrade to Pro",
             TransferAmount: 699_000m,
             Accumulated: null,
             ReferenceCode: "FT-SUB-01",
             ExpectedPlatformAccountNumber: "0999888777");
+
+        Assert.Equal("partial", (await handler.Handle(cmd with { TransferAmount = 698_999m }, CancellationToken.None)).Status);
+        Assert.Equal("amount_mismatch", (await handler.Handle(cmd with { TransferAmount = 699_001m }, CancellationToken.None)).Status);
+        Assert.Equal(PaymentStatus.Pending, subPayment.Status);
 
         // Act 1: Confirm & activate subscription upgrade
         var result = await handler.Handle(cmd, CancellationToken.None);
@@ -471,6 +481,8 @@ public sealed class SepayWebhookTests
         Assert.Equal(PaymentStatus.Completed, subPayment.Status);
         Assert.Equal(PaymentMethod.BankTransfer, subPayment.Method);
         Assert.NotNull(subPayment.PaidAtUtc);
+        Assert.Equal(cycle, subscription.BillingCycle);
+        Assert.Equal(subPayment.PaidAtUtc.Value.AddMonths(months), subscription.CurrentPeriodEndUtc);
         Assert.Equal(SubscriptionTier.Pro, subscription.Tier);
         Assert.Equal(SubscriptionStatus.Active, subscription.Status);
         Assert.Equal(SubscriptionTier.Pro, tenant.SubscriptionTier);
@@ -479,6 +491,64 @@ public sealed class SepayWebhookTests
         // Act 2: Duplicate webhook -> idempotent duplicate
         var duplicate = await handler.Handle(cmd, CancellationToken.None);
         Assert.Equal("duplicate", duplicate.Status);
+        Assert.Equal(subPayment.PaidAtUtc.Value.AddMonths(months), subscription.CurrentPeriodEndUtc);
+        Assert.Single(db.AuditLogList);
+
+        var end = new DateTime(DateTime.UtcNow.Year + 1, 2, 28, 12, 0, 0, DateTimeKind.Utc);
+        subscription.CurrentPeriodEndUtc = end;
+        var renewal = new SubscriptionPayment
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, SubscriptionId = subscription.Id,
+            Amount = subPayment.Amount, Status = PaymentStatus.Pending,
+            TransactionRef = $"SUB_2_{(int)cycle}_SECOND1234"
+        };
+        db.SubscriptionPaymentList.Add(renewal);
+        var renew = cmd with { Id = 88002, Content = $"NANGCAP SUB2{(int)cycle}SECOND1234" };
+        Assert.Equal("confirmed", (await handler.Handle(renew, CancellationToken.None)).Status);
+        Assert.Equal(end.AddMonths(months), subscription.CurrentPeriodEndUtc);
+    }
+
+    [Theory]
+    [InlineData(SubscriptionStatus.Trial, SubscriptionTier.Basic, false)]
+    [InlineData(SubscriptionStatus.Active, SubscriptionTier.Enterprise, true)]
+    public async Task SubscriptionTransfer_RespectsExistingEntitlement(
+        SubscriptionStatus status, SubscriptionTier tier, bool reject)
+    {
+        var db = new SepayFakeDbContext();
+        var tenant = new Tenant { Id = Guid.NewGuid(), SubscriptionTier = tier };
+        db.TenantList.Add(tenant);
+        var originalEnd = DateTime.UtcNow.AddDays(15);
+        var subscription = new Subscription
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, Tier = tier, Status = status,
+            PricePerCycle = 100000m, CurrentPeriodEndUtc = originalEnd
+        };
+        db.SubscriptionList.Add(subscription);
+        var payment = new SubscriptionPayment
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, SubscriptionId = subscription.Id,
+            Amount = 100000m, Status = PaymentStatus.Pending, TransactionRef = "SUB_1_2_TRIAL12345"
+        };
+        db.SubscriptionPaymentList.Add(payment);
+        var handler = new ProcessSepayWebhookCommandHandler(db, new CurrentTenantService(), new CurrentPropertyService());
+        var cmd = new ProcessSepayWebhookCommand(
+            Id: 88004, Gateway: "MBBank", TransactionDate: "2026-11-21 13:00:00", AccountNumber: "0999888777",
+            SubAccount: null, Code: null, Content: "NANGCAP SUB12TRIAL12345", TransferType: "in", Description: null,
+            TransferAmount: payment.Amount, Accumulated: null, ReferenceCode: null, ExpectedPlatformAccountNumber: "0999888777");
+        if (reject)
+        {
+            await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.ConflictException>(
+                () => handler.Handle(cmd, CancellationToken.None));
+            Assert.Equal(PaymentStatus.Pending, payment.Status);
+            Assert.Equal(originalEnd, subscription.CurrentPeriodEndUtc);
+            Assert.Equal(tier, tenant.SubscriptionTier);
+            Assert.Empty(db.AuditLogList);
+            return;
+        }
+
+        Assert.Equal("confirmed", (await handler.Handle(cmd, CancellationToken.None)).Status);
+        Assert.NotNull(payment.PaidAtUtc);
+        Assert.Equal(payment.PaidAtUtc.Value.AddMonths(3), subscription.CurrentPeriodEndUtc);
     }
 
     [Fact]

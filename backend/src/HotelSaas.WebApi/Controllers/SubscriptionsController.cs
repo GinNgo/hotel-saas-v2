@@ -39,6 +39,10 @@ public sealed class SubscriptionsController : ControllerBase
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
+    [HttpGet("features")]
+    public async Task<IActionResult> GetFeatures(CancellationToken cancellationToken)
+        => Ok(await _mediator.Send(new GetSubscriptionFeaturesQuery(), cancellationToken));
+
     /// <summary>
     /// Retrieves the current tenant's active subscription status, live DB limits, resource utilization, and billing history.
     /// </summary>
@@ -81,7 +85,9 @@ public sealed class SubscriptionsController : ControllerBase
             request.TargetTier,
             request.BillingCycle ?? BillingCycle.Monthly,
             clientIp,
-            request.ReturnUrl), cancellationToken);
+            request.ReturnUrl,
+            request.ExpectedAmount,
+            request.PlanCode), cancellationToken);
 
         return Ok(result);
     }
@@ -234,6 +240,8 @@ public sealed class UpgradeSubscriptionRequest
 {
     public int TargetTier { get; set; }
     public BillingCycle? BillingCycle { get; set; }
+    public decimal? ExpectedAmount { get; set; }
+    public string? PlanCode { get; set; }
     public string? ReturnUrl { get; set; }
 }
 

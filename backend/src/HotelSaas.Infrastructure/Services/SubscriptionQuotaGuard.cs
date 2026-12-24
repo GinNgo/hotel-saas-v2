@@ -1,3 +1,4 @@
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Domain.Entities;
@@ -74,71 +75,7 @@ public sealed class SubscriptionQuotaGuard : ISubscriptionQuotaGuard
         Guid tenantId,
         CancellationToken cancellationToken)
     {
-        Subscription? activeSub = null;
-        try
-        {
-            activeSub = await _context.Subscriptions
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(s => s.TenantId == tenantId &&
-                            (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial))
-                .OrderByDescending(s => s.CreatedAtUtc)
-                .FirstOrDefaultAsync(cancellationToken);
-        }
-        catch (NotImplementedException)
-        {
-            return (15, 1, 3, SubscriptionTier.Basic, "Khởi Nghiệp (Starter)");
-        }
-
-        var tier = activeSub?.Tier ?? SubscriptionTier.Basic;
-
-        SubscriptionPlan? matchedPlan = null;
-        try
-        {
-            var plans = await _context.SubscriptionPlans
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .ToListAsync(cancellationToken);
-
-            matchedPlan = plans.FirstOrDefault(p => PlanMatchesTier(p.Code, tier));
-        }
-        catch (NotImplementedException)
-        {
-            matchedPlan = null;
-        }
-
-        if (matchedPlan != null)
-        {
-            return (
-                Math.Max(1, matchedPlan.MaxRooms),
-                Math.Max(1, matchedPlan.MaxProperties),
-                Math.Max(1, matchedPlan.MaxStaff),
-                tier,
-                matchedPlan.Name);
-        }
-
-        return tier switch
-        {
-            SubscriptionTier.Enterprise => (9999, 999, 999, SubscriptionTier.Enterprise, "Doanh Nghiệp (Enterprise)"),
-            SubscriptionTier.Pro => (50, 3, 10, SubscriptionTier.Pro, "Chuyên Nghiệp (Pro)"),
-            _ => (15, 1, 3, SubscriptionTier.Basic, "Khởi Nghiệp (Starter)")
-        };
-    }
-
-    internal static bool PlanMatchesTier(string? planCode, SubscriptionTier tier)
-    {
-        if (string.IsNullOrWhiteSpace(planCode))
-        {
-            return false;
-        }
-
-        var code = planCode.Trim().ToUpperInvariant();
-        return tier switch
-        {
-            SubscriptionTier.Basic => code is "STARTER" or "BASIC",
-            SubscriptionTier.Pro => code == "PRO",
-            SubscriptionTier.Enterprise => code is "ENTERPRISE" or "ENT",
-            _ => string.Equals(code, tier.ToString(), StringComparison.OrdinalIgnoreCase)
-        };
+        var plan = await SubscriptionCatalogHelper.GetTenantPlanAsync(_context, tenantId, cancellationToken);
+        return (plan.MaxRooms, plan.MaxProperties, plan.MaxStaff, (SubscriptionTier)plan.Tier, plan.Name);
     }
 }

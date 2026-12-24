@@ -246,6 +246,8 @@ public sealed class CancelReservationCommandHandler : IRequestHandler<CancelRese
             await PromotionUsageService.ReleaseAsync(_context, reservation, nowUtc, cancellationToken);
         }
 
+        await ReservationStock.ReturnBeforeArrivalAsync(_context, reservation, _userContext.UserId,
+            "Hủy đặt phòng", cancellationToken);
         reservation.Status = ReservationStatus.Cancelled;
         reservation.CancelledAtUtc = nowUtc;
         reservation.CancellationReason = reason;

@@ -24,6 +24,7 @@ import { RoomService } from '../../core/services/room.service';
 import { ReservationService } from '../../core/services/reservation.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { PaymentService } from '../../core/services/payment.service';
+import { ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { RoomStatus } from '../../core/models/enums';
@@ -157,6 +158,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     };
 
     mockAuthService = {
+      activeRoleName: signal('Manager'),
       activePropertyId: activePropertyIdSignal,
       hasPermission: vi.fn((code: string, mask: number) => code === 'HOUSEKEEPING' && mask === 4),
       currentUser$: of({ email: 'reception@hotel.com', role: 'Staff' })
@@ -176,6 +178,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
         { provide: ReservationService, useValue: mockReservationService },
         { provide: RoomTypeService, useValue: mockRoomTypeService },
         { provide: PaymentService, useValue: mockPaymentService },
+        { provide: ServiceCatalogService, useValue: { list: () => of([{ isActive: true, code: 'MINI-REDBULL', name: 'Nước tăng lực Redbull (Bò Húc)', unitPrice: 25000, category: 'Minibar', unit: 'lon' }, { isActive: false, code: 'DISABLED' }]) } },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService }
       ]
@@ -348,11 +351,25 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     expect(component.currentFolio()?.totalAmount).toBe(1800000);
   });
 
-  it('6. should add quick Minibar item and update folio state with new balance', () => {
-    component.activeFolioReservation.set(sampleRooms[1].activeReservation!);
-    component.currentFolio.set(sampleFolio);
+  it('rejects an old branch item and manual charges by reception', () => {
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(false);
+    component.openFolioModalForReservation(sampleRooms[1].activeReservation!);
+    const item = component.catalog.items()[0];
+    component.customItemName.set('Phí');
+    component.customItemPrice.set(10000);
+    component.submitCustomFolioItem();
+    activePropertyIdSignal.set('other');
+    expect(component.catalog.items()).toEqual([]);
+    component.addQuickMinibarItem(item);
+    expect(mockReservationService.addFolioItem).not.toHaveBeenCalled();
+  });
 
-    const redbullItem = component.quickMinibarCatalog.find(i => i.code === 'MINI-REDBULL')!;
+  it('6. should add quick Minibar item and update folio state with new balance', () => {
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    component.openFolioModalForReservation(sampleRooms[1].activeReservation!);
+
+    expect(component.catalog.items()).toHaveLength(1);
+    const redbullItem = component.catalog.items().find(i => i.code === 'MINI-REDBULL')!;
     component.addQuickMinibarItem(redbullItem);
 
     expect(mockReservationService.addFolioItem).toHaveBeenCalledWith(
@@ -369,8 +386,8 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
   });
 
   it('7. should submit custom incidental item into Folio', () => {
-    component.activeFolioReservation.set(sampleRooms[1].activeReservation!);
-    component.currentFolio.set(sampleFolio);
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    component.openFolioModalForReservation(sampleRooms[1].activeReservation!);
 
     component.customItemName.set('Đền bù vỡ cốc thủy tinh');
     component.customItemPrice.set(50000);
@@ -464,6 +481,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
         { provide: ReservationService, useValue: mockReservationService },
         { provide: RoomTypeService, useValue: mockRoomTypeService },
         { provide: PaymentService, useValue: mockPaymentService },
+        { provide: ServiceCatalogService, useValue: { list: () => of([{ isActive: true, code: 'MINI-REDBULL', name: 'Nước tăng lực Redbull (Bò Húc)', unitPrice: 25000, category: 'Minibar', unit: 'lon' }, { isActive: false, code: 'DISABLED' }]) } },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService }
       ]

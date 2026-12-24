@@ -185,7 +185,7 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
                 Currency = snapshot?.Currency ?? "VND",
                 Status = r.Status,
                 ConfirmationCode = r.ConfirmationCode,
-                Notes = snapshot?.CustomerNotes ?? r.Notes,
+                Notes = ReservationSnapshotHelper.CleanCustomerNotes(r.Notes, snapshot),
                 HasSmartLock = smartLock.HasSmartLock,
                 SmartLockDeviceCode = smartLock.SmartLockDeviceCode,
                 SmartLockPin = smartLock.SmartLockPin,

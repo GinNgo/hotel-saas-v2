@@ -1,3 +1,4 @@
+using HotelSaas.Application.Staff;
 using HotelSaas.Application.Auth.DTOs;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Domain.Enums;
@@ -43,6 +44,7 @@ public sealed class GetMyMembershipsQueryHandler : IRequestHandler<GetMyMembersh
             .Include(ts => ts.Tenant)
             .Include(ts => ts.Property)
             .Include(ts => ts.Role)
+            .Where(ts => ts.Role == null || ts.Role.TenantId == ts.TenantId || (ts.Role.TenantId == null && ts.Role.IsSystemRole))
             .Where(ts => ts.UserId == userId && ts.IsActive)
             .Where(ts => ts.Tenant != null && ts.Tenant.Status == TenantStatus.Active)
             .Where(ts => ts.PropertyId == null || (ts.Property != null && ts.Property.Status == PropertyStatus.Active))
@@ -75,8 +77,8 @@ public sealed class GetMyMembershipsQueryHandler : IRequestHandler<GetMyMembersh
                 m.PropertyId,
                 m.Property?.Name,
                 m.Property?.Code,
-                m.StaffRole.ToString(),
-                m.Role?.Name ?? m.StaffRole.ToString(),
+                (m.Role == null ? m.StaffRole : StaffRoleMapping.Resolve(m.Role, m.StaffRole)).ToString(),
+                m.Role?.Name ?? (m.Role == null ? m.StaffRole : StaffRoleMapping.Resolve(m.Role, m.StaffRole)).ToString(),
                 m.PropertyId == null));
         }
 
@@ -107,8 +109,8 @@ public sealed class GetMyMembershipsQueryHandler : IRequestHandler<GetMyMembersh
                     prop.Id,
                     prop.Name,
                     prop.Code,
-                    twm.StaffRole.ToString(),
-                    twm.Role?.Name ?? twm.StaffRole.ToString(),
+                    (twm.Role == null ? twm.StaffRole : StaffRoleMapping.Resolve(twm.Role, twm.StaffRole)).ToString(),
+                    twm.Role?.Name ?? (twm.Role == null ? twm.StaffRole : StaffRoleMapping.Resolve(twm.Role, twm.StaffRole)).ToString(),
                     IsTenantWide: false));
             }
         }

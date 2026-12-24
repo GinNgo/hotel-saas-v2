@@ -304,13 +304,14 @@ internal static class PlatformMrrCalculator
         return false;
     }
 
+    private static decimal NormalizeMonthly(decimal amount, BillingCycle cycle) =>
+        cycle == BillingCycle.Monthly ? amount : Math.Round(amount / cycle.Months(), 0);
+
     private static decimal ResolveSubscriptionMonthlyMrr(Subscription sub, IReadOnlyList<SubscriptionPlan> plans)
     {
         if (sub.PricePerCycle > 0m)
         {
-            return sub.BillingCycle == BillingCycle.Annual
-                ? Math.Round(sub.PricePerCycle / 12m, 0)
-                : sub.PricePerCycle;
+            return NormalizeMonthly(sub.PricePerCycle, sub.BillingCycle);
         }
 
         var matchedPlan = plans.FirstOrDefault(p =>
@@ -322,9 +323,7 @@ internal static class PlatformMrrCalculator
     {
         if (contract.ContractValue > 0m)
         {
-            return contract.BillingCycle == BillingCycle.Annual
-                ? Math.Round(contract.ContractValue / 12m, 0)
-                : contract.ContractValue;
+            return NormalizeMonthly(contract.ContractValue, contract.BillingCycle);
         }
 
         return plans.FirstOrDefault(p =>

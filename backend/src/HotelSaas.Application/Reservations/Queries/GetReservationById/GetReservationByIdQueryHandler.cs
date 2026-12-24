@@ -170,17 +170,7 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             refundableAmount = cancelEstimate.RefundableAmount;
         }
 
-        string? customerNotes = snapshot?.CustomerNotes ?? r.Notes;
-        if (!string.IsNullOrWhiteSpace(customerNotes))
-        {
-            var trimmedNotes = customerNotes.Trim();
-            if ((trimmedNotes.StartsWith('{') && trimmedNotes.EndsWith('}')) ||
-                trimmedNotes.Contains("15-min hold", StringComparison.OrdinalIgnoreCase) ||
-                trimmedNotes.Contains("Guest online reservation", StringComparison.OrdinalIgnoreCase))
-            {
-                customerNotes = null;
-            }
-        }
+        var customerNotes = ReservationSnapshotHelper.CleanCustomerNotes(r.Notes, snapshot);
 
         var hardware = await _smartLockLifecycle.GetRoomHardwareInfoAsync(
             tenantId.Value,

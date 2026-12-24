@@ -14,9 +14,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Subscriptions.Common;
 
-internal static class SubscriptionCatalogHelper
+public static class SubscriptionCatalogHelper
 {
-    internal static List<SubscriptionPlanCatalogDto> BuildFallbackCatalog() => new()
+    public static List<SubscriptionPlanCatalogDto> BuildFallbackCatalog() => new()
     {
         new SubscriptionPlanCatalogDto
         {
@@ -26,6 +26,7 @@ internal static class SubscriptionCatalogHelper
             Description = "Lý tưởng cho nhà nghỉ, khách sạn độc lập quy mô nhỏ vừa bắt đầu chuyển đổi số.",
             MonthlyPrice = 299000m,
             AnnualPrice = 2990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 299000m }),
             MaxRooms = 15,
             MaxProperties = 1,
             MaxStaff = 3,
@@ -33,14 +34,7 @@ internal static class SubscriptionCatalogHelper
             HasAdvancedReports = false,
             Badge = "Tiết kiệm",
             IsPopular = false,
-            Features = new List<string>
-            {
-                "Quản lý tối đa 15 phòng",
-                "1 cơ sở độc lập",
-                "3 tài khoản nhân viên",
-                "Đặt phòng theo Giờ & Đêm",
-                "Báo cáo sổ cái thu ngân cơ bản"
-            }
+            Features = StandardFeatures(SubscriptionTier.Basic, false)
         },
         new SubscriptionPlanCatalogDto
         {
@@ -50,21 +44,15 @@ internal static class SubscriptionCatalogHelper
             Description = "Lựa chọn hàng đầu cho khách sạn boutique, chuỗi 2-3 chi nhánh cần tối ưu doanh thu.",
             MonthlyPrice = 699000m,
             AnnualPrice = 6990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 699000m }),
             MaxRooms = 50,
             MaxProperties = 3,
             MaxStaff = 10,
-            HasVnPay = true,
+            HasVnPay = false,
             HasAdvancedReports = true,
             Badge = "Phổ biến nhất",
             IsPopular = true,
-            Features = new List<string>
-            {
-                "Quản lý tối đa 50 phòng",
-                "Mở rộng tối đa 3 chi nhánh",
-                "10 tài khoản nhân viên phân quyền",
-                "Báo cáo tài chính chuyên sâu (ADR, RevPAR)",
-                "Thanh toán VNPay & Gemini AI Concierge"
-            }
+            Features = StandardFeatures(SubscriptionTier.Pro, true)
         },
         new SubscriptionPlanCatalogDto
         {
@@ -74,22 +62,60 @@ internal static class SubscriptionCatalogHelper
             Description = "Giải pháp toàn diện cho chuỗi khách sạn lớn, resort cao cấp và tập đoàn quản trị lưu trú.",
             MonthlyPrice = 1499000m,
             AnnualPrice = 14990000m,
+            Prices = SubscriptionPricing.Quote(new SubscriptionPlan { MonthlyPrice = 1499000m }),
             MaxRooms = 9999,
             MaxProperties = 50,
             MaxStaff = 100,
-            HasVnPay = true,
+            HasVnPay = false,
             HasAdvancedReports = true,
             Badge = "Toàn diện",
             IsPopular = false,
-            Features = new List<string>
-            {
-                "Không giới hạn quy mô phòng & chuỗi chi nhánh",
-                "Phân quyền đa cơ sở & kiểm toán tập trung",
-                "Toàn quyền AI Smart Pricing & Concierge",
-                "Hỗ trợ kỹ thuật ưu tiên SLA 99.9%"
-            }
+            Features = StandardFeatures(SubscriptionTier.Enterprise, true)
         }
     };
+
+    private static List<string> StandardFeatures(SubscriptionTier tier, bool advanced)
+    {
+        var features = new List<string>
+        {
+            "Quản lý phòng và đặt phòng theo giờ, đêm, ngày",
+            "Danh mục và bán dịch vụ theo cơ sở, ghi vào hóa đơn phòng",
+            "Báo cáo doanh thu và công suất",
+            "In hóa đơn và phiếu VietQR"
+        };
+        if (tier is SubscriptionTier.Pro or SubscriptionTier.Enterprise)
+        {
+            features.Add("Quản lý tồn kho, giá vốn và lợi nhuận gộp dịch vụ");
+        }
+        if (advanced)
+        {
+            features.Add("Giá phòng bình quân (ADR) và doanh thu trên mỗi phòng khả dụng (RevPAR)");
+            features.Add("Xem và áp dụng gợi ý giá phòng AI");
+            features.Add("Tóm tắt doanh thu và ưu tiên hành động bằng AI");
+        }
+        return features;
+    }
+
+    public static async Task<SubscriptionPlanCatalogDto> GetTenantPlanAsync(
+        IApplicationDbContext context, Guid tenantId, CancellationToken cancellationToken)
+    {
+        Subscription? subscription;
+        try
+        {
+            subscription = await context.Subscriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(s => s.TenantId == tenantId &&
+                    (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial))
+                .OrderByDescending(s => s.CreatedAtUtc)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+        catch (NotImplementedException)
+        {
+            return ResolvePlanForTier([], SubscriptionTier.Basic);
+        }
+
+        var tier = subscription?.Tier ?? SubscriptionTier.Basic;
+        return ResolvePlanForTier(await LoadCatalogAsync(context, false, cancellationToken), tier);
+    }
 
     internal static async Task<List<SubscriptionPlanCatalogDto>> LoadCatalogAsync(
         IApplicationDbContext context,
@@ -100,11 +126,6 @@ internal static class SubscriptionCatalogHelper
         try
         {
             var query = context.SubscriptionPlans.AsNoTracking();
-            if (activeOnly)
-            {
-                query = query.Where(p => p.IsActive);
-            }
-
             dbPlans = await query
                 .OrderBy(p => p.SortOrder)
                 .ThenBy(p => p.MonthlyPrice)
@@ -123,8 +144,25 @@ internal static class SubscriptionCatalogHelper
         var result = new List<SubscriptionPlanCatalogDto>(dbPlans.Count);
         foreach (var p in dbPlans)
         {
+            // An explicitly disabled catalog must stay empty, even when every plan is disabled.
+            if (activeOnly && !p.IsActive) continue;
             var mappedTier = MapPlanCodeToTier(p.Code, p.SortOrder);
-            var features = ParseFeatures(p.FeaturesJson);
+            var advanced = mappedTier != SubscriptionTier.Basic && p.HasAdvancedReports;
+            // Derive core claims from current entitlements. Keep unrelated custom benefits.
+            var features = StandardFeatures(mappedTier, advanced);
+            foreach (var feature in ParseFeatures(p.FeaturesJson))
+            {
+                if (!string.IsNullOrWhiteSpace(feature) && !IsLegacyClaim(feature, mappedTier, advanced)
+                    && !features.Contains(feature.Trim(), StringComparer.OrdinalIgnoreCase))
+                {
+                    features.Add(feature.Trim());
+                }
+            }
+            var description = p.Description ?? string.Empty;
+            if (IsLegacyClaim(description, mappedTier, advanced))
+            {
+                description = BuildFallbackCatalog().First(d => d.Tier == (int)mappedTier).Description;
+            }
             var badge = p.IsPopular
                 ? "Phổ biến nhất"
                 : mappedTier == SubscriptionTier.Enterprise
@@ -136,14 +174,15 @@ internal static class SubscriptionCatalogHelper
                 Tier = (int)mappedTier,
                 PlanCode = p.Code,
                 Name = p.Name,
-                Description = p.Description ?? string.Empty,
+                Description = description,
                 MonthlyPrice = p.MonthlyPrice,
+                Prices = SubscriptionPricing.Quote(p),
                 AnnualPrice = p.YearlyPrice > 0m ? p.YearlyPrice : p.MonthlyPrice * 10m,
-                MaxRooms = p.MaxRooms,
+                MaxRooms = Math.Max(1, p.MaxRooms),
                 MaxProperties = Math.Max(1, p.MaxProperties),
                 MaxStaff = Math.Max(1, p.MaxStaff),
-                HasVnPay = p.HasVnPay,
-                HasAdvancedReports = p.HasAdvancedReports,
+                HasVnPay = false,
+                HasAdvancedReports = advanced,
                 Badge = badge,
                 IsPopular = p.IsPopular,
                 Features = features
@@ -151,6 +190,17 @@ internal static class SubscriptionCatalogHelper
         }
 
         return result;
+    }
+
+    internal static bool IsLegacyClaim(string text, SubscriptionTier tier, bool advanced)
+    {
+        static bool Matches(string input, string pattern) =>
+            System.Text.RegularExpressions.Regex.IsMatch(input, pattern,
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        return Matches(text, @"vn\s*pay|không giới hạn|unlimited|dưới 15 phòng|SLA|99\.9%|P&L|khóa từ|24/7|loyalty|tích điểm|thanh toán tự động|toàn bộ tính năng gói|hỗ trợ chuỗi tối đa|báo cáo doanh thu & công suất cơ bản")
+            || (!advanced && Matches(text, @"\bAI\b|\bADR\b|\bRevPAR\b|trí tuệ nhân tạo|gợi ý giá|báo cáo nâng cao"))
+            || (tier == SubscriptionTier.Basic && Matches(text, @"\bkho\b|giá vốn|lợi nhuận|inventory|profit"));
     }
 
     internal static SubscriptionPlanCatalogDto ResolvePlanForTier(

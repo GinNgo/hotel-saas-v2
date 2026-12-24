@@ -1,0 +1,142 @@
+<div class="desk">
+  <app-page-header title="Dịch vụ và minibar" [subtitle]="auth.activePropertyName() || 'Danh mục theo cơ sở'" />
+  @if (!branch()) {
+    <app-empty-state title="Chọn cơ sở" description="Chuyển từ tổng quan chuỗi sang cơ sở cần quản lý." />
+  } @else if (catalog.error()) {
+    <div role="alert">Không tải được danh mục hoặc thông tin gói.
+      <button class="action" (click)="catalog.reload()">Thử lại</button>
+    </div>
+  } @else if (catalog.isLoading()) {
+    <p role="status">Đang tải danh mục…</p>
+  } @else if (catalog.hasValue()) {
+    @if (notice()) { <p role="status">{{ notice() }}</p> }
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    @if (!pro()) { <p class="hint">Giá vốn và theo dõi tồn kho có từ gói Pro.</p> }
+    @if (mode() === 'list' && mayReport()) {
+      <details class="panel">
+        <summary class="cursor-pointer font-semibold">Doanh thu và lãi gộp dịch vụ</summary>
+        <p class="hint">Theo ngày trả phòng trên đơn đã hoàn tất. Chỉ tính các dòng bán từ danh mục. Dấu — cho biết thiếu giá vốn tại thời điểm bán.</p>
+        <form [formGroup]="period" class="actions" (ngSubmit)="showSales()" (input)="salesQuery.set(undefined)">
+          <label>Từ ngày<input type="date" formControlName="from"></label>
+          <label>Đến ngày<input type="date" formControlName="to"></label>
+          <button type="submit" class="action" [disabled]="sales.isLoading()">Xem báo cáo</button>
+        </form>
+        @if (sales.isLoading()) { <p role="status">Đang tổng hợp…</p> }
+        @else if (sales.error()) { <p role="alert">Chưa tải được báo cáo. Vui lòng thử lại.</p> }
+        @else if (salesQuery() && sales.hasValue()) {
+          <div class="overflow-x-auto">
+            <table class="w-full text-right text-sm tabular-nums">
+              <thead><tr>
+                <th class="py-2 text-left">Dịch vụ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn</th><th>Lãi gộp</th>
+              </tr></thead>
+              <tbody>
+                @for (sale of sales.value(); track sale.code) {
+                  <tr class="border-t border-[var(--border-subtle)]">
+                    <th scope="row" class="py-2 text-left">{{ sale.name }} <span class="hint">{{ sale.code }}</span></th>
+                    <td>{{ sale.quantity }}</td><td>{{ sale.revenue | vndCurrency }}</td>
+                    <td>{{ sale.cost === null ? '—' : (sale.cost | vndCurrency) }}</td>
+                    <td>{{ sale.grossProfit === null ? '—' : (sale.grossProfit | vndCurrency) }}</td>
+                  </tr>
+                } @empty { <tr><td colspan="5" class="py-3 text-left">Chưa có dịch vụ trong kỳ này.</td></tr> }
+              </tbody>
+            </table>
+          </div>
+        }
+      </details>
+    }
+    @if (mode() === 'edit') {
+      <form class="panel" [formGroup]="form" (ngSubmit)="save()">
+        <h2 class="bar">{{ selected() ? 'Sửa dịch vụ' : 'Thêm dịch vụ' }}</h2>
+        <div class="fields">
+          <label>Mã dịch vụ<input formControlName="code" required maxlength="40" [readOnly]="!!selected()" placeholder="VD. MINI-AQUA">
+            <span class="hint">Chữ không dấu, số, dấu gạch ngang hoặc gạch dưới.</span>
+          </label>
+          <label>Tên dịch vụ<input formControlName="name" maxlength="150" required></label>
+          <label>Nhóm<select formControlName="category">
+            @for (pair of categories; track pair[0]) { <option [value]="pair[0]">{{ pair[1] }}</option> }
+          </select></label>
+          <label>Đơn vị tính<input formControlName="unit" maxlength="30" required placeholder="chai, kg, lần…"></label>
+          <label>Giá bán (₫)<input formControlName="unitPrice" type="number" min="0" step="0.01" required></label>
+          @if (pro()) {
+            <label>Giá vốn (₫)<input formControlName="unitCost" type="number" min="0" step="0.01"></label>
+          }
+          <label>Đường dẫn ảnh<input formControlName="imageUrl" maxlength="1000" placeholder="https://… hoặc /uploads/…"></label>
+        </div>
+        <div class="actions">
+          <label><input type="checkbox" formControlName="isActive"> Đang bán</label>
+          @if (pro()) { <label><input type="checkbox" formControlName="trackStock"> Theo dõi tồn kho</label> }
+        </div>
+        @if (form.invalid && form.touched) { <p role="alert">Kiểm tra mã, tên, đơn vị, giá và đường dẫn ảnh.</p> }
+        <div class="actions">
+          <button class="action primary" [disabled]="saving()">Lưu dịch vụ</button>
+          <button class="action" type="button" (click)="close()" [disabled]="saving()">Hủy</button>
+        </div>
+      </form>
+    } @else if (mode() === 'stock' && pro()) {
+      @if (selected(); as item) {
+        <section class="panel">
+          <div class="bar">
+            <h2>{{ item.name }} · Còn {{ item.stockQuantity }} {{ item.unit }}</h2>
+            <button class="action" (click)="close()" [disabled]="saving()">Đóng</button>
+          </div>
+          <form [formGroup]="stock" (ngSubmit)="adjust()">
+            <div class="fields">
+              <label>Thao tác<select formControlName="kind">
+                <option>Nhập kho</option><option>Xuất kho</option><option>Hoàn kho</option>
+              </select></label>
+              <label>Số lượng ({{ item.unit }})<input formControlName="quantity" type="number" min="0.01" step="0.01" required></label>
+              <label>Lý do<input formControlName="reason" required maxlength="230"></label>
+            </div>
+            @if (stock.touched && stock.invalid) { <p role="alert">Nhập số lượng dương và lý do điều chỉnh.</p> }
+            <button class="action primary mb-4" [disabled]="saving()">Ghi nhận</button>
+          </form>
+          <h2>Lịch sử kho</h2>
+          @if (history.error()) {
+            <p role="alert">Không tải được lịch sử. <button class="link" (click)="history.reload()">Thử lại</button></p>
+          } @else if (history.isLoading()) { <p role="status">Đang tải…</p> }
+          @else if (history.hasValue()) {
+            @for (row of history.value(); track $index) {
+              <div class="line">
+                <span>{{ row.createdAtUtc | businessDateTime }} · {{ row.reason }}</span>
+                <strong>{{ row.quantityDelta > 0 ? '+' : '' }}{{ row.quantityDelta }} · Tồn {{ row.balanceAfter }} {{ item.unit }}</strong>
+              </div>
+            } @empty { <p class="hint">Chưa phát sinh giao dịch.</p> }
+          }
+        </section>
+      }
+    } @else {
+      <section class="panel">
+        <div class="bar">
+          <label>Tìm dịch vụ<input #search type="search" placeholder="Tên hoặc mã" [value]="query()" (input)="query.set(search.value)"></label>
+          <div class="actions">
+            <button class="action" (click)="catalog.reload()">Tải lại</button>
+            <button class="action primary" (click)="edit()">Thêm dịch vụ</button>
+          </div>
+        </div>
+        @for (item of filtered(); track item.id) {
+          <div class="line">
+            <div class="actions">
+              @if (item.imageUrl) {
+                <img #thumb [src]="item.imageUrl" loading="lazy" alt="" referrerpolicy="no-referrer" (error)="thumb.hidden = true">
+              }
+              <div>
+                <strong>{{ item.name }}</strong>
+                <p class="hint">{{ item.code }} · {{ categoryLabel(item.category) }} · {{ item.isActive ? 'Đang bán' : 'Ngừng bán' }}</p>
+              </div>
+            </div>
+            <div>
+              <strong class="amount">{{ item.unitPrice | vndCurrency }} / {{ item.unit }}</strong>
+              @if (pro() && item.unitCost !== null) { <p class="hint">Giá vốn {{ item.unitCost | vndCurrency }}</p> }
+            </div>
+            <div class="actions">
+              @if (pro() && item.trackStock) {
+                <button class="action" (click)="openStock(item)">Kho · {{ item.stockQuantity }} {{ item.unit }}</button>
+              }
+              <button class="action" [attr.aria-label]="'Sửa ' + item.name" (click)="edit(item)">Sửa</button>
+            </div>
+          </div>
+        } @empty { <app-empty-state title="Không có dịch vụ" description="Thử đổi từ khóa hoặc thêm dịch vụ." /> }
+      </section>
+    }
+  }
+</div>

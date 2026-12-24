@@ -86,7 +86,7 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
             }
 
             payment = await _context.SubscriptionPayments
-                .IgnoreQueryFilters()
+                .IgnoreQueryFilters().AsNoTracking()
                 .FirstOrDefaultAsync(p => p.TransactionRef == verify.TxnRef, cancellationToken);
 
             if (payment == null)
@@ -103,7 +103,7 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
                 }
             }
 
-            if (verify.Amount > 0m && Math.Abs(payment.Amount - verify.Amount) > 100m)
+            if (verify.Amount <= 0m || payment.Amount != verify.Amount)
             {
                 throw new BadRequestException("ERR_AMOUNT_MISMATCH", "Số tiền thanh toán VNPay không khớp với hóa đơn nâng cấp.");
             }
@@ -120,7 +120,7 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
             }
 
             payment = await _context.SubscriptionPayments
-                .IgnoreQueryFilters()
+                .IgnoreQueryFilters().AsNoTracking()
                 .FirstOrDefaultAsync(
                     p => p.Id == request.PaymentId.Value &&
                          (isSuperAdmin || p.TenantId == tenantId!.Value),
@@ -144,7 +144,9 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
             throw new NotFoundException("Không tìm thấy giao dịch thanh toán gói cước.");
         }
 
-        return await ActivatePaymentAndUpgradeAsync(
+        await using var tx = await BeginConfirmationAsync(_context, payment, cancellationToken);
+        payment = await LoadPaymentAsync(_context, payment, cancellationToken);
+        var result = await ActivatePaymentAndUpgradeAsync(
             _context,
             _tenantService,
             _currentUser.UserId != Guid.Empty ? _currentUser.UserId : null,
@@ -152,7 +154,38 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
             payment,
             externalTxnNo,
             cancellationToken);
+        if (tx != null) await tx.CommitAsync(cancellationToken);
+        return result;
     }
+
+    internal const string ActivationLock = "subscription-activation";
+
+    // Serialize all gateways and distinct pending invoices for a tenant before reading tracked state.
+    internal static async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction?> BeginConfirmationAsync(
+        IApplicationDbContext context, SubscriptionPayment header, CancellationToken cancellationToken)
+    {
+        if (context is not DbContext db || db.Database.ProviderName != "Npgsql.EntityFrameworkCore.PostgreSQL")
+            return null;
+
+        var tx = db.Database.CurrentTransaction == null ? await context.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            await context.LockIdempotencyKeyAsync(header.TenantId, ActivationLock, cancellationToken);
+            return tx;
+        }
+        catch
+        {
+            if (tx != null) await tx.DisposeAsync();
+            throw;
+        }
+    }
+
+    internal static async Task<SubscriptionPayment> LoadPaymentAsync(
+        IApplicationDbContext context, SubscriptionPayment header, CancellationToken cancellationToken)
+        => await context.SubscriptionPayments.IgnoreQueryFilters().FirstOrDefaultAsync(
+            p => p.Id == header.Id && p.TenantId == header.TenantId && p.SubscriptionId == header.SubscriptionId &&
+                 p.Amount == header.Amount, cancellationToken)
+            ?? throw new NotFoundException(nameof(SubscriptionPayment), header.Id);
 
     internal static async Task<ConfirmSubscriptionPaymentResultDto> ActivatePaymentAndUpgradeAsync(
         IApplicationDbContext context,
@@ -212,6 +245,15 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
         var now = DateTime.UtcNow;
         var previousTier = subscription.Tier;
 
+        var unexpired = subscription.Status == SubscriptionStatus.Active && subscription.CurrentPeriodEndUtc > now;
+        if (unexpired && targetTier < previousTier)
+        {
+            throw new ConflictException("ERR_SUBSCRIPTION_DOWNGRADE", "Không thể hạ gói khi gói hiện tại còn hiệu lực.");
+        }
+
+        var renewal = unexpired && previousTier == targetTier && subscription.PricePerCycle > 0m;
+        var periodEnd = (renewal ? subscription.CurrentPeriodEndUtc : now).AddMonths(billingCycle.Months());
+
         payment.Status = PaymentStatus.Completed;
         payment.PaidAtUtc = now;
         payment.UpdatedAtUtc = now;
@@ -220,10 +262,11 @@ public sealed class ConfirmSubscriptionPaymentCommandHandler
         subscription.BillingCycle = billingCycle;
         subscription.Status = SubscriptionStatus.Active;
         subscription.PricePerCycle = payment.Amount;
-        subscription.CurrentPeriodStartUtc = now;
-        subscription.CurrentPeriodEndUtc = billingCycle == BillingCycle.Annual
-            ? now.AddYears(1)
-            : now.AddMonths(1);
+        if (!renewal) subscription.CurrentPeriodStartUtc = now;
+        subscription.CurrentPeriodEndUtc = periodEnd;
+        subscription.TrialEndsAtUtc = null;
+        subscription.CancelledAtUtc = null;
+        subscription.CancelReason = null;
         subscription.UpdatedAtUtc = now;
 
         var tenant = await context.Tenants
@@ -320,7 +363,7 @@ public sealed class ProcessSubscriptionVnpayIpnCommandHandler
         }
 
         var payment = await _context.SubscriptionPayments
-            .IgnoreQueryFilters()
+            .IgnoreQueryFilters().AsNoTracking()
             .FirstOrDefaultAsync(p => p.TransactionRef == verify.TxnRef, cancellationToken);
 
         if (payment == null)
@@ -328,11 +371,13 @@ public sealed class ProcessSubscriptionVnpayIpnCommandHandler
             return new VnpayIpnResponseDto("01", "Order not found");
         }
 
-        if (verify.Amount > 0m && Math.Abs(payment.Amount - verify.Amount) > 100m)
+        if (verify.Amount <= 0m || payment.Amount != verify.Amount)
         {
             return new VnpayIpnResponseDto("04", "Invalid amount");
         }
 
+        await using var tx = await ConfirmSubscriptionPaymentCommandHandler.BeginConfirmationAsync(_context, payment, cancellationToken);
+        payment = await ConfirmSubscriptionPaymentCommandHandler.LoadPaymentAsync(_context, payment, cancellationToken);
         if (payment.Status == PaymentStatus.Completed)
         {
             return new VnpayIpnResponseDto("02", "Order already confirmed");
@@ -343,6 +388,7 @@ public sealed class ProcessSubscriptionVnpayIpnCommandHandler
             payment.Status = PaymentStatus.Failed;
             payment.UpdatedAtUtc = DateTime.UtcNow;
             await _context.SaveChangesAsync(cancellationToken);
+            if (tx != null) await tx.CommitAsync(cancellationToken);
             return new VnpayIpnResponseDto("00", "Confirm Failed Transaction");
         }
 
@@ -355,6 +401,7 @@ public sealed class ProcessSubscriptionVnpayIpnCommandHandler
             verify.TransactionNo,
             cancellationToken);
 
+        if (tx != null) await tx.CommitAsync(cancellationToken);
         return new VnpayIpnResponseDto("00", "Confirm Success");
     }
 }

@@ -13,7 +13,7 @@ import {
   RentalType,
   ReservationStatus
 } from '../models/reservation.model';
-import { FolioDto, AddFolioItemRequest } from '../models/payment.model';
+import { FolioDto, AdjustFolioItemRequest, AddFolioItemRequest } from '../models/payment.model';
 
 function normalizeReservation<T extends ReservationDto>(reservation: T): T {
   const status = typeof reservation.status === 'string'
@@ -236,6 +236,12 @@ export class ReservationService {
     }).pipe(
       map(res => res.items)
     );
+  }
+
+  adjustFolioItem(reservationId: string, lineId: string, request: AdjustFolioItemRequest): Observable<FolioDto> {
+    return this.http
+      .post<ApiEnvelope<FolioDto> | FolioDto>(this.apiUrl + '/' + reservationId + '/folio/items/' + lineId + '/adjustments', request)
+      .pipe(map(unwrapApiEnvelope));
   }
 
   /**

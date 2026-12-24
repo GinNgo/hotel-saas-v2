@@ -5,9 +5,8 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reports.DTOs;
-using HotelSaas.Domain.Enums;
+using HotelSaas.Application.Reports.Queries.GetPmsKpi;
 using MediatR;
-using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Reports.Queries.GetAiRevenueSummary;
 
@@ -44,43 +43,10 @@ public sealed class GetAiRevenueSummaryQueryHandler(
         }
 
         var previousFrom = from.AddDays(-days);
-        var rooms = context.Rooms.IgnoreQueryFilters().AsNoTracking()
-            .Where(room => room.TenantId == tenantId);
-        var reservations = context.Reservations.IgnoreQueryFilters().AsNoTracking()
-            .Where(reservation => reservation.TenantId == tenantId &&
-                reservation.CheckInDate <= to &&
-                (reservation.CheckOutDate > previousFrom ||
-                 (reservation.CheckOutDate == reservation.CheckInDate && reservation.CheckInDate == previousFrom)));
-
-        if (propertyId is Guid selectedPropertyId)
-        {
-            rooms = rooms.Where(room => room.PropertyId == selectedPropertyId);
-            reservations = reservations.Where(reservation => reservation.PropertyId == selectedPropertyId);
-        }
-
-        if (excludedPropertyIds.Length > 0)
-        {
-            rooms = rooms.Where(room => !excludedPropertyIds.Contains(room.PropertyId));
-            reservations = reservations.Where(reservation => !excludedPropertyIds.Contains(reservation.PropertyId));
-        }
-
-        if (request.RoomTypeId is Guid roomTypeId && roomTypeId != Guid.Empty)
-        {
-            rooms = rooms.Where(room => room.RoomTypeId == roomTypeId);
-            var roomIds = rooms.Select(room => room.Id);
-            reservations = reservations.Where(reservation => roomIds.Contains(reservation.RoomId));
-        }
-
-        var roomCount = await rooms.CountAsync(cancellationToken);
-        var stays = await reservations
-            .GroupBy(reservation => new { reservation.CheckInDate, reservation.CheckOutDate, reservation.Status })
-            .Select(group => new StayTotals(
-                group.Key.CheckInDate, group.Key.CheckOutDate, group.Key.Status,
-                group.Sum(reservation => reservation.TotalAmount), group.Count()))
-            .ToListAsync(cancellationToken);
-
-        var current = CalculateMetrics(stays, from.DayNumber, to.DayNumber + 1, roomCount);
-        var previous = CalculateMetrics(stays, previousFrom.DayNumber, from.DayNumber, roomCount);
+        var query = new GetPmsKpiQuery(from, to, propertyId, request.RoomTypeId);
+        var current = ToMetrics(await PeriodKpis.LoadAsync(context, currentUser, query, cancellationToken));
+        var previous = ToMetrics(await PeriodKpis.LoadAsync(context, currentUser,
+            query with { FromDate = previousFrom, ToDate = from.AddDays(-1) }, cancellationToken));
         var change = new AiRevenuePercentageChangeDto(
             Change(current.Revenue, previous.Revenue),
             Change(current.Occupancy, previous.Occupancy),
@@ -132,51 +98,9 @@ public sealed class GetAiRevenueSummaryQueryHandler(
 
     private sealed record PrioritySelection(string? Priority);
 
-    private static AiRevenueMetricsDto CalculateMetrics(
-        IReadOnlyList<StayTotals> stays, int from, int toExclusive, int roomCount)
-    {
-        decimal revenue = 0;
-        long soldNights = 0;
-        var bookings = 0;
-        var totalReservations = 0;
-        var cancelled = 0;
-
-        foreach (var stay in stays)
-        {
-            var checkIn = stay.CheckIn.DayNumber;
-            // Count a day-use reservation as one room night on its check-in date.
-            var checkOut = Math.Max(checkIn + 1, stay.CheckOut.DayNumber);
-            var overlapNights = Math.Min(checkOut, toExclusive) - Math.Max(checkIn, from);
-            if (overlapNights <= 0)
-            {
-                continue;
-            }
-
-            totalReservations += stay.Count;
-            if (stay.Status == ReservationStatus.Cancelled)
-            {
-                cancelled += stay.Count;
-            }
-
-            if (stay.Status is ReservationStatus.Cancelled or ReservationStatus.NoShow or ReservationStatus.PendingPayment)
-            {
-                continue;
-            }
-
-            bookings += stay.Count;
-            soldNights += (long)stay.Count * overlapNights;
-            revenue += stay.Revenue * overlapNights / (checkOut - checkIn);
-        }
-
-        var availableNights = (long)roomCount * (toExclusive - from);
-        return new AiRevenueMetricsDto(
-            Math.Round(revenue),
-            availableNights > 0 ? Math.Min(100m, Math.Round(soldNights * 100m / availableNights, 1)) : 0m,
-            soldNights > 0 ? Math.Round(revenue / soldNights) : 0m,
-            availableNights > 0 ? Math.Round(revenue / availableNights) : 0m,
-            bookings,
-            totalReservations > 0 ? Math.Round(cancelled * 100m / totalReservations, 1) : 0m);
-    }
+    private static AiRevenueMetricsDto ToMetrics(PmsKpiDto period) =>
+        new(period.TotalRevenue, (decimal)period.OccupancyRate, period.AverageDailyRate.GetValueOrDefault(),
+            period.RevPAR.GetValueOrDefault(), period.TotalBookings, (decimal)period.CancellationRate);
 
     private static decimal? Change(decimal current, decimal previous) =>
         previous == 0 ? null : Math.Round((current - previous) * 100m / previous, 1);
@@ -235,7 +159,4 @@ public sealed class GetAiRevenueSummaryQueryHandler(
         actions.Add("monitor_revpar", "Theo dõi công suất và RevPAR theo ngày trước khi điều chỉnh giá phòng.");
         return actions;
     }
-
-    private sealed record StayTotals(
-        DateOnly CheckIn, DateOnly CheckOut, ReservationStatus Status, decimal Revenue, int Count);
 }

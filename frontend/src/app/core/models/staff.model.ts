@@ -5,6 +5,16 @@ export enum StaffRole {
   Housekeeper = 4
 }
 
+export function parseStaffRole(value: string | number): StaffRole | undefined {
+  switch (String(value).trim().toUpperCase()) {
+    case '1': case 'OWNER': return StaffRole.Owner;
+    case '2': case 'MANAGER': return StaffRole.Manager;
+    case '3': case 'RECEPTIONIST': return StaffRole.Receptionist;
+    case '4': case 'HOUSEKEEPER': return StaffRole.Housekeeper;
+    default: return undefined;
+  }
+}
+
 export const STAFF_ROLE_LABELS: Record<StaffRole, string> = {
   [StaffRole.Owner]: 'Chủ cơ sở (Owner)',
   [StaffRole.Manager]: 'Quản lý (Manager)',
@@ -126,4 +136,18 @@ export interface UpdateStaffMemberRequest {
   roleId?: string;
   staffRole?: StaffRole;
   isActive?: boolean;
+}
+
+export interface StaffRoleCounts {
+  managers: number;
+  receptionists: number;
+  housekeepers: number;
+}
+
+export function staffRoleCounts(items: StaffMemberDto[], totals?: StaffRoleCounts): StaffRoleCounts {
+  return totals ?? {
+    managers: items.filter(s => s.staffRole === StaffRole.Owner || s.staffRole === StaffRole.Manager).length,
+    receptionists: items.filter(s => s.staffRole === StaffRole.Receptionist).length,
+    housekeepers: items.filter(s => s.staffRole === StaffRole.Housekeeper).length
+  };
 }

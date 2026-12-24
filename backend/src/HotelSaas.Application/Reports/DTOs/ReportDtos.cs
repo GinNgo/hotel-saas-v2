@@ -38,9 +38,15 @@ public sealed class PmsKpiDto
     public int TotalAvailableNights { get; set; }
     public int TotalSoldNights { get; set; }
     public double OccupancyRate { get; set; }
-    public decimal AverageDailyRate { get; set; }
-    public decimal RevPAR { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? AverageDailyRate { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public decimal? RevPAR { get; set; }
     public decimal TotalRevenue { get; set; }
+    public decimal RoomRevenue { get; set; }
+    public decimal NonRoomRevenue => TotalRevenue - RoomRevenue;
+    public decimal HourlyRoomRevenue { get; set; }
+    public int HourlyBookings { get; set; }
     public int TotalGuests { get; set; }
     public int TotalBookings { get; set; }
     public int CancelledBookings { get; set; }

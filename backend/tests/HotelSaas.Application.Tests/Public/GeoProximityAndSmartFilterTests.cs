@@ -61,6 +61,7 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "Vũng Tàu",
             Latitude = 10.3345,
             Longitude = 107.0895,
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -81,7 +82,7 @@ public sealed class GeoProximityAndSmartFilterTests
     }
 
     [Fact]
-    public void AutoMatchNearbyLandmarks_Layer2_ProvinceAdministrative_AssignsTopLandmarks()
+    public void AutoMatchNearbyLandmarks_Layer2_ProvinceSuggestsZoneWithoutInventingDistances()
     {
         // Property without GPS coordinates but located in Da Lat
         var property = new Property
@@ -92,23 +93,18 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "Đà Lạt",
             Latitude = null,
             Longitude = null,
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
         GeoProximityHelper.AutoMatchNearbyLandmarks(property, _locationService, provinceCode: "68");
 
-        Assert.False(string.IsNullOrWhiteSpace(property.NearbyLandmarksJson));
+        Assert.Null(property.NearbyLandmarksJson);
         Assert.Equal("da-lat", property.TouristZoneSlug);
-
-        using var doc = JsonDocument.Parse(property.NearbyLandmarksJson);
-        var array = doc.RootElement.EnumerateArray().ToList();
-        Assert.NotEmpty(array);
-        Assert.Contains(array, el => el.GetProperty("Name").GetString()!.Contains("Chợ đêm") ||
-                                     el.GetProperty("Name").GetString()!.Contains("Hồ Xuân Hương"));
     }
 
     [Fact]
-    public void AutoMatchNearbyLandmarks_Layer3_AddressTextMatching_DetectsFamousLandmark()
+    public void AutoMatchNearbyLandmarks_Layer3_AddressTextDoesNotInventDistances()
     {
         // Property with no coordinates and no province code, but address states "Chợ Bến Thành"
         var property = new Property
@@ -119,18 +115,13 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "",
             Latitude = null,
             Longitude = null,
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
         GeoProximityHelper.AutoMatchNearbyLandmarks(property, _locationService);
 
-        Assert.False(string.IsNullOrWhiteSpace(property.NearbyLandmarksJson));
-        using var doc = JsonDocument.Parse(property.NearbyLandmarksJson);
-        var names = doc.RootElement.EnumerateArray()
-            .Select(x => x.GetProperty("Name").GetString())
-            .ToList();
-
-        Assert.Contains(names, n => n != null && n.Contains("Chợ Bến Thành"));
+        Assert.Null(property.NearbyLandmarksJson);
     }
 
     // ── 3. UNACCENTED LANDMARK QUERY MATCHING ────────────────────────────────
@@ -221,6 +212,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = code,
             Address = "Hồ Chí Minh",
             City = "Hồ Chí Minh",
+            IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
             Longitude = longitude
@@ -272,6 +264,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Longitude = 107.0895,
             TouristZoneSlug = "vung-tau",
             TouristZoneName = "Vũng Tàu",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -287,6 +280,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Longitude = 107.0750,
             TouristZoneSlug = "vung-tau",
             TouristZoneName = "Vũng Tàu",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -327,6 +321,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.7745,
             Longitude = 106.7036,
             TouristZoneSlug = "quan-1-tphcm",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -341,6 +336,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 11.9404,
             Longitude = 108.4452,
             TouristZoneSlug = "da-lat",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -377,6 +373,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = $"hotel-{metres}",
             Address = "Thùy Vân",
             City = "Vũng Tàu",
+            IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = landmark.Latitude + metres * 180 / (Math.PI * 6_371_000),
             Longitude = landmark.Longitude
@@ -419,6 +416,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = code,
             Address = "Cà Mau",
             City = "Cà Mau",
+            IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
             Longitude = longitude
@@ -452,6 +450,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = null,
             Longitude = null,
             TouristZoneSlug = "quan-1-tphcm",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -488,6 +487,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.3350,
             Longitude = 107.0895,
             TouristZoneSlug = "vung-tau",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
         var expandedProp = new Property
@@ -501,6 +501,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.3550,
             Longitude = 107.0750,
             TouristZoneSlug = "vung-tau",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -541,6 +542,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = null,
             Longitude = null,
             TouristZoneSlug = "quan-1-tphcm",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -556,6 +558,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.77365,
             Longitude = 106.7024,
             TouristZoneSlug = "quan-1-tphcm",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -571,6 +574,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.87455,
             Longitude = 106.7009,
             TouristZoneSlug = null,
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 

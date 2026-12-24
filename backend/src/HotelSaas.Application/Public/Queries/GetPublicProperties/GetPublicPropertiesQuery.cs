@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Utils;
 using HotelSaas.Application.Public.DTOs;
@@ -64,7 +65,7 @@ public sealed record GetPublicPropertiesQuery(
     DateOnly? CheckOutDate = null,
     int? Page = null,
     int? PageSize = null,
-    bool OnlyPublished = false,
+    bool OnlyPublished = true,
     string? SortBy = null) : IRequest<IReadOnlyList<PublicPropertyDto>>;
 
 public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicPropertiesQuery, IReadOnlyList<PublicPropertyDto>>
@@ -142,7 +143,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         var query = _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.Status == PropertyStatus.Active && (!request.OnlyPublished || p.IsPublished));
+            .Where(p => p.Status == PropertyStatus.Active && p.IsPublished);
 
         if (!useDisjunctiveFacetPool && matchingTenantIds != null)
         {
@@ -193,7 +194,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             var fallbackQuery = _context.Properties
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(p => p.Status == PropertyStatus.Active && (!request.OnlyPublished || p.IsPublished));
+                .Where(p => p.Status == PropertyStatus.Active && p.IsPublished);
 
             if (!useDisjunctiveFacetPool && matchingTenantIds != null)
             {
@@ -755,32 +756,23 @@ internal static class PublicPropertyMappingHelper
         }
     }
 
-    internal static async Task<Tenant?> LoadActiveTenantByIdAsync(
+    internal static async Task<(Property Property, Tenant Tenant)> LoadPublicPropertyAsync(
         IApplicationDbContext context,
-        Guid tenantId,
+        string slugOrId,
         CancellationToken cancellationToken)
     {
-        try
-        {
-            var tenantsSet = context.Tenants;
-            if (tenantsSet is null)
-            {
-                return null;
-            }
+        var key = slugOrId.Trim().ToLowerInvariant();
+        var matches = await (
+            from property in context.Properties.IgnoreQueryFilters().AsNoTracking()
+            join tenant in context.Tenants.IgnoreQueryFilters().AsNoTracking() on property.TenantId equals tenant.Id
+            where tenant.Status == TenantStatus.Active && property.Status == PropertyStatus.Active &&
+                  property.IsPublished && (property.Slug.ToLower() == key || property.Id.ToString() == key)
+            select new { Property = property, Tenant = tenant })
+            .Take(1)
+            .ToListAsync(cancellationToken);
 
-            var tenants = await tenantsSet
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(t => t.Id == tenantId && t.Status == TenantStatus.Active)
-                .Take(1)
-                .ToListAsync(cancellationToken);
-
-            return tenants.FirstOrDefault();
-        }
-        catch (NotImplementedException)
-        {
-            return null;
-        }
+        var match = matches.FirstOrDefault() ?? throw new NotFoundException("Không tìm thấy cơ sở lưu trú.");
+        return (match.Property, match.Tenant);
     }
 
     internal static async Task<List<RoomTypeRate>> LoadActiveRatesAsync(
@@ -1230,52 +1222,36 @@ internal static class PublicPropertyMappingHelper
     {
         var list = new List<PublicLandmarkDistanceDto>();
 
-        if (!string.IsNullOrWhiteSpace(property.NearbyLandmarksJson))
+        // Older automatic matches stored made-up distances based on search rank.
+        // Do not publish a numeric distance without coordinates for both endpoints.
+        if (property.Latitude is not double latitude || property.Longitude is not double longitude ||
+            !double.IsFinite(latitude) || !double.IsFinite(longitude) ||
+            latitude is < -90 or > 90 || longitude is < -180 or > 180 ||
+            (latitude == 0 && longitude == 0) || locationService == null)
+            return list;
+
+        var landmarks = locationService.GetLandmarks(touristZoneSlug: property.TouristZoneSlug);
+        if (landmarks.Count == 0)
         {
-            try
-            {
-                using var doc = JsonDocument.Parse(property.NearbyLandmarksJson);
-                foreach (var el in doc.RootElement.EnumerateArray())
-                {
-                    var name = el.TryGetProperty("Name", out var n) ? n.GetString() ?? "" : "";
-                    var cat = el.TryGetProperty("Category", out var c) ? c.GetString() : null;
-                    var dist = el.TryGetProperty("DistanceKm", out var d) ? d.GetDouble() : 0.0;
-                    if (!string.IsNullOrWhiteSpace(name))
-                    {
-                        var formatted = dist < 1.0 ? $"Cách {Math.Round(dist * 1000)}m" : $"Cách {dist:0.0}km";
-                        list.Add(new PublicLandmarkDistanceDto(name, cat, dist, formatted));
-                    }
-                }
-            }
-            catch
-            {
-                // Json parsing error ignored safely
-            }
+            landmarks = locationService.GetLandmarks();
         }
 
-        if (list.Count == 0 && property.Latitude.HasValue && property.Longitude.HasValue && locationService != null)
-        {
-            var landmarks = locationService.GetLandmarks(touristZoneSlug: property.TouristZoneSlug);
-            if (landmarks.Count == 0)
+        var computed = landmarks
+            .Where(lm => lm.Latitude is >= -90 and <= 90 && lm.Longitude is >= -180 and <= 180 &&
+                (lm.Latitude != 0 || lm.Longitude != 0))
+            .Select(lm =>
             {
-                landmarks = locationService.GetLandmarks();
-            }
+                var dist = GetPublicPropertiesQueryHandler.CalculateDistanceKm(latitude, longitude, lm.Latitude, lm.Longitude);
+                return (lm.Name, lm.Category, DistanceKm: dist);
+            })
+            .Where(l => l.DistanceKm <= 20.0)
+            .OrderBy(l => l.DistanceKm)
+            .Take(4)
+            .Select(l => new PublicLandmarkDistanceDto(l.Name, l.Category, Math.Round(l.DistanceKm, 3),
+                GeoProximityHelper.FormatDistance(l.DistanceKm * 1000.0)))
+            .ToList();
 
-            var computed = landmarks
-                .Select(lm =>
-                {
-                    var dist = GetPublicPropertiesQueryHandler.CalculateDistanceKm(property.Latitude.Value, property.Longitude.Value, lm.Latitude, lm.Longitude);
-                    return (lm.Name, lm.Category, DistanceKm: dist);
-                })
-                .Where(l => l.DistanceKm <= 20.0)
-                .OrderBy(l => l.DistanceKm)
-                .Take(4)
-                .Select(l => new PublicLandmarkDistanceDto(l.Name, l.Category, Math.Round(l.DistanceKm, 1),
-                    GeoProximityHelper.FormatDistance(l.DistanceKm * 1000.0)))
-                .ToList();
-
-            list.AddRange(computed);
-        }
+        list.AddRange(computed);
 
         return list;
     }

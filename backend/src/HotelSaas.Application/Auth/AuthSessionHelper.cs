@@ -1,3 +1,4 @@
+using HotelSaas.Application.Staff;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -53,6 +54,7 @@ internal static class AuthSessionHelper
             .Include(ts => ts.Role!)
                 .ThenInclude(r => r.Permissions)
                     .ThenInclude(rp => rp.Function)
+            .Where(ts => ts.Role == null || ts.Role.TenantId == ts.TenantId || (ts.Role.TenantId == null && ts.Role.IsSystemRole))
             .Where(ts => ts.UserId == userId)
             .ToListAsync(cancellationToken);
 
@@ -70,8 +72,8 @@ internal static class AuthSessionHelper
             ts.PropertyId,
             ts.Property?.Name,
             ts.Property?.Code,
-            ts.StaffRole.ToString(),
-            ts.Role?.Name ?? ts.StaffRole.ToString(),
+            (ts.Role == null ? ts.StaffRole : StaffRoleMapping.Resolve(ts.Role, ts.StaffRole)).ToString(),
+            ts.Role?.Name ?? (ts.Role == null ? ts.StaffRole : StaffRoleMapping.Resolve(ts.Role, ts.StaffRole)).ToString(),
             ts.PropertyId == null
         )).ToList();
 
@@ -88,7 +90,7 @@ internal static class AuthSessionHelper
             var isTenantWide = single.PropertyId == null;
             propertyId = single.PropertyId;
             scope = isTenantWide ? "TenantWide" : "PropertyScoped";
-            staffRole = single.StaffRole.ToString();
+            staffRole = (single.Role == null ? single.StaffRole : StaffRoleMapping.Resolve(single.Role, single.StaffRole)).ToString();
             permissionClaims = single.Role?.Permissions
                 .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
                 .ToList();
@@ -101,7 +103,7 @@ internal static class AuthSessionHelper
                 tenantId = tenantWideProfile.TenantId;
                 propertyId = null;
                 scope = "TenantWide";
-                staffRole = tenantWideProfile.StaffRole.ToString();
+                staffRole = (tenantWideProfile.Role == null ? tenantWideProfile.StaffRole : StaffRoleMapping.Resolve(tenantWideProfile.Role, tenantWideProfile.StaffRole)).ToString();
                 permissionClaims = tenantWideProfile.Role?.Permissions
                     .Select(rp => $"{rp.Function!.Code}:{rp.ActionMask}")
                     .ToList();

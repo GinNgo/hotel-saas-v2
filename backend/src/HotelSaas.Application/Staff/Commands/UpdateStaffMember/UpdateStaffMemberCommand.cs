@@ -51,6 +51,18 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             throw new NotFoundException(nameof(TenantStaff), request.Id);
         }
 
+        if (request.StaffRole is { } occupation)
+        {
+            if (!Enum.IsDefined(occupation))
+                throw new BadRequestException("ERR_STAFF_ROLE", "Chức danh nhân sự không hợp lệ.");
+
+            // System roles grant their own permissions. A job title alone cannot replace them.
+            if ((!request.RoleId.HasValue || request.RoleId == Guid.Empty) &&
+                (staff.Role == null || StaffRoleMapping.Resolve(staff.Role, occupation) != occupation))
+                throw new BadRequestException("ERR_STAFF_ROLE_REQUIRED",
+                    "Vui lòng chọn vai trò phân quyền tương ứng khi đổi chức danh hệ thống.");
+        }
+
         if (request.PropertyId.HasValue)
         {
             if (request.PropertyId.Value == Guid.Empty)
@@ -73,7 +85,8 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         {
             var requestedRole = await _context.AccessRoles
                 .AsNoTracking()
-                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value, cancellationToken);
+                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value &&
+                    (r.TenantId == tenantId.Value || (r.TenantId == null && r.IsSystemRole)), cancellationToken);
             if (requestedRole == null)
             {
                 throw new NotFoundException(nameof(AccessRole), request.RoleId.Value);
@@ -82,10 +95,10 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             {
                 throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
             }
-            staff.RoleId = request.RoleId.Value;
+            staff.RoleId = requestedRole.Id;
+            staff.StaffRole = StaffRoleMapping.Resolve(requestedRole, request.StaffRole ?? staff.StaffRole);
         }
-
-        if (request.StaffRole.HasValue)
+        else if (request.StaffRole.HasValue)
         {
             staff.StaffRole = request.StaffRole.Value;
         }

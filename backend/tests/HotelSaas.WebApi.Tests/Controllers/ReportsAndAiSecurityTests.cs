@@ -22,6 +22,7 @@ using HotelSaas.Application.Reports.Queries.ExportReportPdf;
 using HotelSaas.Application.Reports.Queries.ExportReservationInvoicePdf;
 using HotelSaas.Application.Reports.Queries.GetGroupAnalytics;
 using HotelSaas.Application.Reports.Queries.GetPmsKpi;
+using HotelSaas.Application.Subscriptions.Queries.GetCurrentSubscription;
 using HotelSaas.Application.Reports.Queries.GetReportRoomTypes;
 using HotelSaas.Application.Reports.Queries.GetRevenueSummary;
 using HotelSaas.Domain.Entities;
@@ -318,6 +319,38 @@ public sealed partial class ReportsAndAiSecurityTests
             throw new NotImplementedException();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ReportPlan_FiltersRatesForBothScopesButKeepsRevenueAndOccupancy(bool advanced)
+    {
+        var pms = new PmsKpiDto { TotalRevenue = 100, OccupancyRate = 50, AverageDailyRate = 90, RevPAR = 45 };
+        var group = new GroupAnalyticsDto
+        {
+            TotalRevenue = 100, AverageOccupancyRate = 50, PortfolioAdr = 90, PortfolioRevPar = 45,
+            Properties = [new PropertyPerformanceDto { Adr = 90, RevPar = 45, Revenue = 100 }]
+        };
+        var controller = new ReportsController(new StubSender((req, _) => Task.FromResult<object?>(req switch
+        {
+            GetSubscriptionFeaturesQuery => new SubscriptionFeatures(advanced, advanced),
+            GetPmsKpiQuery => pms,
+            GetGroupAnalyticsQuery => ApiResponse.Ok(group),
+            _ => throw new NotSupportedException()
+        })));
+        var basic = Assert.IsType<OkObjectResult>(await controller.GetPmsKpi(null, null, null, null, default));
+        var combined = Assert.IsType<OkObjectResult>(await controller.GetGroupAnalytics(null, null, default));
+        var metrics = Assert.IsType<PmsKpiDto>(basic.Value);
+        var portfolio = Assert.IsType<ApiResponse<GroupAnalyticsDto>>(combined.Value).Data!;
+        Assert.Equal((100m, 50d), (metrics.TotalRevenue, metrics.OccupancyRate));
+        Assert.Equal((100m, 50d), (portfolio.TotalRevenue, portfolio.AverageOccupancyRate));
+        decimal? adr = advanced ? 90m : null;
+        decimal? revPar = advanced ? 45m : null;
+        Assert.Equal((adr, revPar), (metrics.AverageDailyRate, metrics.RevPAR));
+        Assert.Equal((adr, revPar), (portfolio.PortfolioAdr, portfolio.PortfolioRevPar));
+        var branch = Assert.Single(portfolio.Properties);
+        Assert.Equal((adr, revPar), (branch.Adr, branch.RevPar));
+    }
+
     private static ReportsController CreateReportsController(
         FakeReportsDbContext db,
         CurrentUserContext userCtx,
@@ -332,6 +365,7 @@ public sealed partial class ReportsAndAiSecurityTests
         };
         var sender = new StubSender(async (req, ct) => req switch
         {
+            GetSubscriptionFeaturesQuery => new SubscriptionFeatures(true, true),
             GetGroupAnalyticsQuery q => await new GetGroupAnalyticsQueryHandler(db, tenantSvc, propSvc).Handle(q, ct),
             GetRevenueSummaryQuery q => await new GetRevenueSummaryQueryHandler(db, userCtx).Handle(q, ct),
             GetPmsKpiQuery q => await new GetPmsKpiQueryHandler(db, userCtx).Handle(q, ct),

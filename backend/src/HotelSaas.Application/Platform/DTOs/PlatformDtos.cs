@@ -129,6 +129,10 @@ public sealed class AdminPlanDto
     public string? Description { get; set; }
     public decimal MonthlyPrice { get; set; }
     public decimal YearlyPrice { get; set; }
+    public decimal QuarterlyDiscountPercent { get; set; }
+    public decimal SemiAnnualDiscountPercent { get; set; }
+    public decimal BiennialDiscountPercent { get; set; }
+    public decimal TriennialDiscountPercent { get; set; }
     public int MaxRooms { get; set; }
     public int MaxProperties { get; set; }
     public int MaxStaff { get; set; }

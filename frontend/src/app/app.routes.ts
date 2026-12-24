@@ -215,6 +215,7 @@ export const routes: Routes = [
       { path: 'rooms', redirectTo: '/rooms', pathMatch: 'full' },
       { path: 'room-types', redirectTo: '/room-types', pathMatch: 'full' },
       { path: 'housekeeping', redirectTo: '/housekeeping', pathMatch: 'full' },
+      { path: 'service-catalog', redirectTo: '/service-catalog', pathMatch: 'full' },
       { path: 'policies', redirectTo: '/policies', pathMatch: 'full' },
       { path: 'rates', redirectTo: '/rates', pathMatch: 'full' },
       { path: 'reservations', redirectTo: '/reservations', pathMatch: 'full' },
@@ -281,6 +282,13 @@ export const routes: Routes = [
         canActivate: [permissionGuard],
         data: { permission: 'HOUSEKEEPING', action: 1 },
         loadComponent: () => import('./features/housekeeping/housekeeping.page').then(m => m.HousekeepingPage)
+      },
+      {
+        path: 'service-catalog',
+        title: 'Dịch vụ & Minibar — LuxeStay',
+        canActivate: [permissionGuard],
+        data: { permission: 'PROPERTIES', action: 4, catalog: true },
+        loadComponent: () => import('./features/service-catalog/service-catalog.page').then(m => m.ServiceCatalogPage)
       },
       {
         path: 'policies',

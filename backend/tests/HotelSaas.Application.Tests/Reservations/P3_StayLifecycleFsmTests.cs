@@ -268,6 +268,63 @@ public sealed class P3_StayLifecycleFsmTests
         await ctx.SaveChangesAsync();
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StayTransition_WaitsForCashierBeforeValidatingStatus(bool checkout)
+    {
+        var testSchema = $"p3_fsm_{Guid.NewGuid():N}";
+        var conn = await CreateTestConnectionAsync(testSchema);
+
+        var tenantId = Guid.NewGuid();
+        var propId = Guid.NewGuid();
+        var rtId = Guid.NewGuid();
+        var roomId = Guid.NewGuid();
+        var resId = Guid.NewGuid();
+
+        var tenantSvc = new MockTenantService { TenantId = tenantId };
+        var propSvc = new MockPropertyService { PropertyId = propId, HeaderPropertyId = propId, TokenPropertyId = propId };
+        var userCtx = new MockUserContext { TenantId = tenantId, PropertyId = propId };
+        var memberSvc = new MockMembershipLookupService();
+
+        try
+        {
+            var connStr = GetConnectionString();
+            await using (var seedCtx = CreateDbContext(connStr, testSchema, tenantSvc, propSvc))
+            {
+                await seedCtx.Database.MigrateAsync();
+                await SeedHierarchyAsync(seedCtx, tenantId, propId, rtId, roomId, resId,
+                    ReservationStatus.Cancelled, RoomStatus.Clean);
+            }
+
+            await using var cashier = CreateDbContext(connStr, testSchema, tenantSvc, propSvc);
+            await using var tx = await cashier.Database.BeginTransactionAsync();
+            await cashier.LockReservationRowAsync(resId, tenantId, propId);
+
+            await using var desk = CreateDbContext(connStr, testSchema, tenantSvc, propSvc);
+            await desk.Database.OpenConnectionAsync();
+            await desk.Database.ExecuteSqlRawAsync("SET lock_timeout = '500ms'");
+
+            // Cancelled stays would fail status validation before any UPDATE.
+            // The lock timeout therefore proves we waited before checking the status.
+            var error = await Assert.ThrowsAsync<PostgresException>(async () =>
+            {
+                if (checkout)
+                    await new CheckOutReservationCommandHandler(desk, tenantSvc, userCtx, memberSvc, propSvc)
+                        .Handle(new CheckOutReservationCommand(resId, propId), CancellationToken.None);
+                else
+                    await new CheckInReservationCommandHandler(desk, tenantSvc, userCtx, memberSvc, propSvc)
+                        .Handle(new CheckInReservationCommand(resId, propId, true), CancellationToken.None);
+            });
+            Assert.Equal(PostgresErrorCodes.LockNotAvailable, error.SqlState);
+            await tx.RollbackAsync();
+        }
+        finally
+        {
+            await CleanupTestSchemaAsync(conn, testSchema);
+        }
+    }
+
     [Fact]
     public async Task CheckIn_WhenConfirmedAndRoomClean_TransitionsReservationToCheckedIn_AndRoomToOccupied()
     {

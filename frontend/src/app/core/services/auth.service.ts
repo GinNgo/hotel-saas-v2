@@ -48,6 +48,10 @@ export class AuthService {
   readonly activePropertyId = signal<string | null>(null);
   readonly activePropertyName = signal<string | null>(null);
   readonly activePropertyCode = signal<string | null>(null);
+  get activeStaffRole(): string | undefined {
+    return this.tokenStorage.getDecodedToken()?.staffRole;
+  }
+
   readonly activeRoleName = signal<string | null>(null);
 
   constructor() {

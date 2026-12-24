@@ -17,7 +17,7 @@ using Microsoft.EntityFrameworkCore.Query;
 
 namespace HotelSaas.Application.Tests.Auth;
 
-public sealed class RegisterPartnerCommandTests
+public sealed partial class RegisterPartnerCommandTests
 {
     private static readonly LocationLookupService LocationService = new();
 
@@ -154,6 +154,8 @@ public sealed class RegisterPartnerCommandTests
         public WritableAsyncDbSet<Property> PropertiesSet { get; } = new();
         public WritableAsyncDbSet<AccessRole> AccessRolesSet { get; }
         public WritableAsyncDbSet<TenantStaff> TenantStaffSet { get; } = new();
+        public DbSet<ServiceCatalogItem> ServiceCatalogItems { get; } = new WritableAsyncDbSet<ServiceCatalogItem>();
+        public DbSet<ServiceStockMovement> ServiceStockMovements { get; } = new WritableAsyncDbSet<ServiceStockMovement>();
         public WritableAsyncDbSet<Subscription> SubscriptionsSet { get; } = new();
         public WritableAsyncDbSet<RoomType>? RoomTypesSet { get; }
         public WritableAsyncDbSet<Room>? RoomsSet { get; }
@@ -194,7 +196,7 @@ public sealed class RegisterPartnerCommandTests
         public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();
         public DbSet<PermissionFunction> PermissionFunctions => throw new NotImplementedException();
         public DbSet<RolePermission> RolePermissions => throw new NotImplementedException();
-        public DbSet<Reservation> Reservations => throw new NotImplementedException();
+        public DbSet<Reservation> Reservations { get; } = new WritableAsyncDbSet<Reservation>();
         public DbSet<Payment> Payments => throw new NotImplementedException();
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
@@ -372,6 +374,7 @@ public sealed class RegisterPartnerCommandTests
         Assert.True(property.IsPublished);
         Assert.Equal(PropertyStatus.Active, property.Status);
 
+        Assert.Equal(9, ctx.ServiceCatalogItems.Count(x => x.TenantId == tenant.Id && x.PropertyId == property.Id));
         var roomType = Assert.Single(ctx.RoomTypesSet!.Items);
         Assert.Equal("STD", roomType.Code);
         Assert.Equal("Phòng Tiêu Chuẩn", roomType.Name);

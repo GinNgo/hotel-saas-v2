@@ -989,7 +989,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
               </div>
 
               <!-- Địa danh xung quanh -->
-              @if (hotel.nearbyLandmarks?.length) {
+              @if (isValidMapCoordinateForHotel(hotel) && hotel.nearbyLandmarks?.length) {
                 <div class="space-y-2 pt-1">
                   <div class="flex flex-wrap items-center justify-between gap-1 text-xs text-[var(--text-primary)] font-semibold">
                     <span class="flex items-center gap-1.5">
@@ -2165,7 +2165,12 @@ export class PropertyDetailPageComponent implements OnInit {
     return `${this.i18n.pick('Hỗ trợ thuê', 'Stay options')} ${labels.join(' · ')}`;
   }
 
+  isValidMapCoordinateForHotel(hotel: PublicPropertyDto): boolean {
+    return isValidMapCoordinate(hotel.latitude, hotel.longitude);
+  }
+
   nearestLandmarkSummary(hotel: PublicPropertyDto): string {
+    if (!this.isValidMapCoordinateForHotel(hotel)) return '';
     const landmarks = (hotel.nearbyLandmarks ?? []).filter(
       lm => Boolean((lm.landmarkName || lm.name || '').trim())
     );
@@ -2216,7 +2221,7 @@ export class PropertyDetailPageComponent implements OnInit {
 
   propertyGalleryUrls(hotel: PublicPropertyDto): string[] {
     const failed = this.failedImageUrls();
-    if (hotel.hasRoomGallery) {
+    if (hotel.hasRoomGallery && !isLiveSeededCatalogPropertySlug(hotel.slug)) {
       const urls = this.validPhotos([hotel.thumbnailUrl, ...(hotel.galleryUrls ?? [])]);
       const real = urls.filter(url => !isSystemFallbackImageUrl(url));
       return real.length ? real : urls;
@@ -2249,7 +2254,10 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   roomImages(room: PublicRoomTypeAvailabilityDto): string[] {
-    return this.validPhotos([room.imageUrl, ...(room.images ?? [])]);
+    const photos = this.validPhotos([room.imageUrl, ...(room.images ?? [])]);
+    const property = this.property();
+    if (!property || !isLiveSeededCatalogPropertySlug(property.slug)) return photos;
+    return photos.filter(url => !isSystemFallbackImageUrl(url));
   }
 
   private photoTitle(title: string, url: string): string {

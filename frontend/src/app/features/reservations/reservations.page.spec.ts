@@ -10,6 +10,7 @@ import { ReservationService } from '../../core/services/reservation.service';
 import { RoomTypeService } from '../../core/services/room-type.service';
 import { PolicyService } from '../../core/services/policy.service';
 import { PaymentService } from '../../core/services/payment.service';
+import { ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PropertyPoliciesDto } from '../../core/models/policy.model';
@@ -333,6 +334,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     activePropertyCodeSignal = signal<string | null>('BD');
 
     mockAuthService = {
+      activeRoleName: signal('Manager'),
       activePropertyId: activePropertyIdSignal,
       activePropertyName: activePropertyNameSignal,
       activePropertyCode: activePropertyCodeSignal,
@@ -365,6 +367,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         { provide: LocationService, useValue: mockLocationService },
         { provide: PolicyService, useValue: mockPolicyService },
         { provide: PaymentService, useValue: mockPaymentService },
+        { provide: ServiceCatalogService, useValue: { list: () => of([{ isActive: true, code: 'SVC-WASH', name: 'Giặt', unitPrice: 35000, category: 'Service', unit: 'kg' }, { isActive: false, code: 'DISABLED' }]) } },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService }
       ]
@@ -479,6 +482,22 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     comp.onPageSizeChange({ target: { value: '25' } } as any);
     expect(comp.pageSize()).toBe(25);
     expect(comp.currentPage()).toBe(1);
+  });
+
+  it('uses the property price and service category for laundry', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    const detail = { ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn };
+    mockReservationService.getReservationById.mockReturnValue(of(detail));
+    mockReservationService.addFolioItem = vi.fn().mockReturnValue(of(sampleFolio));
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    comp.viewDetails(sampleReservationDto);
+    expect(comp.catalog.items()).toHaveLength(1);
+    comp.addQuickMinibarToReservation(detail, comp.catalog.items()[0]);
+    expect(mockReservationService.addFolioItem).toHaveBeenCalledWith(detail.id, {
+      propertyId: detail.propertyId, itemCode: 'SVC-WASH', description: 'Giặt',
+      unitPrice: 35000, quantity: 1, category: 'Service'
+    });
   });
 
   it('4. should open detail modal and fetch full reservation detail with immutable breakdown', () => {
@@ -2216,7 +2235,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
           { provide: LocationService, useValue: mockLocationService },
           { provide: PolicyService, useValue: mockPolicyService },
           { provide: PaymentService, useValue: mockPaymentService },
-          { provide: AuthService, useValue: mockAuthService },
+          { provide: ServiceCatalogService, useValue: { list: () => of([{ isActive: true, code: 'SVC-WASH', name: 'Giặt', unitPrice: 35000, category: 'Service', unit: 'kg' }, { isActive: false, code: 'DISABLED' }]) } },
+        { provide: AuthService, useValue: mockAuthService },
           { provide: AlertService, useValue: mockAlertService }
         ]
       }).compileComponents();

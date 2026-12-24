@@ -27,6 +27,11 @@ public class SubscriptionPlan : BaseEntity
     /// </summary>
     public decimal YearlyPrice { get; set; }
 
+    public decimal QuarterlyDiscountPercent { get; set; } = 5m;
+    public decimal SemiAnnualDiscountPercent { get; set; } = 10m;
+    public decimal BiennialDiscountPercent { get; set; } = 25m;
+    public decimal TriennialDiscountPercent { get; set; } = 30m;
+
     /// <summary>
     /// Mô tả chi tiết gói dịch vụ.
     /// </summary>

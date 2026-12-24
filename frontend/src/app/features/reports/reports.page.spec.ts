@@ -5,6 +5,7 @@ import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReportsPage } from './reports.page';
+import { SubscriptionService } from '../../core/services/subscription.service';
 import { ReportService } from '../../core/services/report.service';
 import { InvoiceService } from '../../core/services/invoice.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -267,6 +268,9 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
       providers: [
         provideRouter([]),
         { provide: ReportService, useValue: mockReportService },
+        { provide: SubscriptionService, useValue: {
+          getFeatures: vi.fn().mockReturnValue(of({ hasAdvancedReports: true, hasInventory: false }))
+        } },
         { provide: InvoiceService, useValue: mockInvoiceService },
         { provide: AuthService, useValue: mockAuthService },
         { provide: AlertService, useValue: mockAlertService }
@@ -524,6 +528,60 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
 
     expect(component.aiSummaryError()).toBeNull();
     expect(component.aiSummary()).toEqual(sampleAiSummary);
+  });
+
+  it('keeps basic metrics without requesting AI for a Starter subscription', () => {
+    vi.mocked(TestBed.inject(SubscriptionService).getFeatures)
+      .mockReturnValue(of({ hasAdvancedReports: false, hasInventory: false }));
+    fixture.detectChanges();
+    component.loadAiSummary();
+    component.loadAiSummary(true);
+    expect(mockReportService.getAiRevenueSummary).not.toHaveBeenCalled();
+    expect(component.canPrioritize()).toBe(false);
+    expect(fixture.nativeElement.querySelector('.analysis')).toBeNull();
+    expect(fixture.nativeElement.querySelectorAll('.comparison tbody tr')).toHaveLength(4);
+    expect(component.comparisonRows().map(row => row.key)).toEqual(['revenue', 'occupancy', 'bookings', 'cancellationRate']);
+    expect(component.columns()).toEqual(['propertyName', 'totalRooms', 'revenue', 'occupancyRate']);
+    expect(fixture.nativeElement.textContent).not.toMatch(/ADR|RevPAR/);
+  });
+
+  it('shows hourly room revenue within room charges and separates extras', () => {
+    fixture.detectChanges();
+    mockReportService.getPmsKpi.mockReturnValue(of({
+      ...samplePmsKpi, totalRevenue: 790000, roomRevenue: 650000, nonRoomRevenue: 140000,
+      hourlyRoomRevenue: 150000, hourlyBookings: 1
+    }));
+    component.switchTab('branch');
+    fixture.detectChanges();
+    const amounts = Array.from(fixture.nativeElement.querySelectorAll('dl.totals dd') as NodeListOf<HTMLElement>,
+      cell => cell.innerText?.replace(/\D/g, '') ?? cell.textContent?.replace(/\D/g, ''));
+    expect(amounts).toContain('790000');
+    expect(amounts.slice(-4)).toEqual(['650000', '140000', '150000', '1']);
+  });
+
+  it('renders every PMS metric when the API omits null percentage changes', () => {
+    mockReportService.getAiRevenueSummary.mockReturnValue(of({
+      ...sampleAiSummary,
+      metrics: { ...sampleAiSummary.metrics, occupancy: 99 },
+      comparison: {
+        previousPeriod: { revenue: 0, occupancy: 0, adr: 0, revPar: 0, bookings: 0, cancellationRate: 0 },
+        percentageChange: {}
+      }
+    }));
+    fixture.detectChanges();
+    const rows: NodeListOf<HTMLTableRowElement> = fixture.nativeElement.querySelectorAll('.comparison tbody tr');
+    expect(rows).toHaveLength(6);
+    rows.forEach(row => expect(row.cells[3].textContent).toContain('Kỳ trước bằng 0'));
+    expect(fixture.nativeElement.querySelector('.totals .delta').textContent).toContain('Kỳ trước bằng 0');
+    expect(component.comparisonRows()[1].current).toBe(component.overview()?.occupancyRate);
+  });
+
+  it('keeps valid zero changes distinct from missing and non-finite changes', () => {
+    expect(component.formatDeltaPercent(0)).toBe('0%');
+    for (const value of [undefined, null, NaN, Infinity, -Infinity]) {
+      expect(component.formatDeltaPercent(value)).toBe('Kỳ trước bằng 0');
+      expect(component.getDeltaClass(value)).toBe(component.getDeltaClass(0));
+    }
   });
 
   it('shows six KPIs and keeps the report usable when optional prioritization fails', () => {

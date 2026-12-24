@@ -23,6 +23,10 @@ public sealed class ReservationSnapshot
     public BookedPromotion? PromoTerms { get; set; }
     public string Currency { get; set; } = "VND";
     public IReadOnlyList<QuoteBreakdownItemDto> Breakdown { get; set; } = Array.Empty<QuoteBreakdownItemDto>();
+    // Cost belongs only to the internal snapshot. The guest-facing line DTO never carries it.
+    public Dictionary<int, decimal> ServiceUnitCosts { get; set; } = new();
+    public HashSet<Guid> StockDebitedLines { get; set; } = new();
+    public Dictionary<Guid, ServiceAdjustment> ServiceAdjustments { get; set; } = new();
     public AppliedPoliciesDto AppliedPolicies { get; set; } = null!;
     public string? CustomerNotes { get; set; }
     public bool? IsVip { get; set; }
@@ -42,6 +46,8 @@ public sealed class ReservationSnapshot
     public PaymentMethodPreference PaymentMethodPreference { get; set; } = PaymentMethodPreference.VNPay;
     public bool PreferFullPayment { get; set; }
 }
+
+public sealed record ServiceAdjustment(Guid UserId, DateTime AtUtc, string Reason, decimal OriginalAmount);
 
 /// <summary>Terms accepted at booking, independent of later campaign edits or closing sales.</summary>
 public sealed record BookedPromotion(

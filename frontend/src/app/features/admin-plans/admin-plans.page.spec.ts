@@ -169,11 +169,28 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
       expect.objectContaining({
         name: 'Gói Mới',
         code: 'NEW_PLAN',
+        quarterlyDiscountPercent: 5, semiAnnualDiscountPercent: 10,
+        biennialDiscountPercent: 25, triennialDiscountPercent: 30,
         monthlyPrice: 500000
       })
     );
     expect(mockAlertService.success).toHaveBeenCalledWith('Đã tạo mới gói dịch vụ thành công!');
     expect(component.showModal()).toBe(false);
+  });
+
+  it('keeps zero discounts and validates precision before updating', () => {
+    component.openEditModal({ ...samplePlans[0], quarterlyDiscountPercent: 0 });
+    for (const value of [-1, 100, 12.345]) {
+      component.formDiscounts.semiAnnualDiscountPercent = value;
+      component.savePlan();
+    }
+    expect(mockPlansService.updatePlan).not.toHaveBeenCalled();
+    component.formDiscounts.semiAnnualDiscountPercent = 99.99;
+    component.savePlan();
+    expect(mockPlansService.updatePlan).toHaveBeenCalledWith(samplePlans[0].id, expect.objectContaining({
+      quarterlyDiscountPercent: 0, semiAnnualDiscountPercent: 99.99
+    }));
+    expect(component.termPrice(10, 3, 5)).toBe(29);
   });
 
   it('should toggle active status and update state', () => {

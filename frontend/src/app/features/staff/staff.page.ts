@@ -17,6 +17,7 @@ import { PropertyManagementService } from '../../core/services/property-manageme
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
+  staffRoleCounts,
   StaffMemberDto,
   AccessRoleDto,
   PermissionFunctionDto,
@@ -221,17 +222,17 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quản lý và chủ cơ sở</div>
-            <div class="text-2xl font-extrabold text-indigo-900 dark:text-indigo-400 mt-1 tabular-nums">{{ countManagers() }}</div>
+            <div class="text-2xl font-extrabold text-indigo-900 dark:text-indigo-400 mt-1 tabular-nums">{{ roleCounts().managers }}</div>
             <div class="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">Cấp điều hành</div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Lễ tân</div>
-            <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ countReceptionists() }}</div>
+            <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ roleCounts().receptionists }}</div>
             <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Nhận phòng và thu ngân</div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Buồng phòng</div>
-            <div class="text-2xl font-extrabold text-amber-900 dark:text-amber-400 mt-1 tabular-nums">{{ countHousekeepers() }}</div>
+            <div class="text-2xl font-extrabold text-amber-900 dark:text-amber-400 mt-1 tabular-nums">{{ roleCounts().housekeepers }}</div>
             <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">Dọn phòng</div>
           </div>
         </div>
@@ -879,17 +880,7 @@ export class StaffPage implements OnInit {
 
   matrixRows = signal<PermissionMatrixRow[]>([]);
 
-  countManagers = computed(() =>
-    this.staffList().filter(s => s.staffRole === StaffRole.Manager || s.staffRole === StaffRole.Owner).length
-  );
-
-  countReceptionists = computed(() =>
-    this.staffList().filter(s => s.staffRole === StaffRole.Receptionist).length
-  );
-
-  countHousekeepers = computed(() =>
-    this.staffList().filter(s => s.staffRole === StaffRole.Housekeeper).length
-  );
+  readonly roleCounts = signal(staffRoleCounts([]));
 
   sortedStaffList = computed(() => {
     const field = this.sortField();
@@ -999,6 +990,7 @@ export class StaffPage implements OnInit {
       .subscribe({
         next: res => {
           this.staffList.set(res.items);
+          this.roleCounts.set(staffRoleCounts(res.items, res.roleCounts));
           this.totalCount.set(res.totalCount ?? res.items?.length ?? 0);
           this.loading.set(false);
         },
@@ -1150,7 +1142,6 @@ export class StaffPage implements OnInit {
       id: member.id,
       propertyId: member.propertyId || null,
       roleId: member.roleId,
-      staffRole: member.staffRole,
       isActive: member.isActive
     };
     this.showEditModal.set(true);

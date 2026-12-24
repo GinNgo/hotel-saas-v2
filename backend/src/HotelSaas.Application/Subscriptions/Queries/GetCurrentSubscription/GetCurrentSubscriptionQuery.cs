@@ -100,7 +100,7 @@ public sealed class GetCurrentSubscriptionQueryHandler
         var cycle = subscription?.BillingCycle ?? BillingCycle.Monthly;
         var price = subscription?.PricePerCycle > 0m
             ? subscription.PricePerCycle
-            : (cycle == BillingCycle.Annual ? plan.AnnualPrice : plan.MonthlyPrice);
+            : plan.Prices.Single(p => p.BillingCycle == (int)cycle).Amount;
 
         var maxRooms = Math.Max(1, plan.MaxRooms);
 

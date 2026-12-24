@@ -1,3 +1,4 @@
+using HotelSaas.Application.Payments.Commands.AdjustFolioItem;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -94,6 +95,8 @@ public sealed class FolioItemTests
 
     private sealed class DummyMembershipLookupService : IMembershipLookupService
     {
+        public StaffRole Role { get; set; } = StaffRole.Receptionist;
+
         public Task<MembershipLookupResult> ResolveMembershipAsync(
             Guid tenantId,
             Guid userId,
@@ -102,7 +105,7 @@ public sealed class FolioItemTests
         {
             return Task.FromResult(MembershipLookupResult.Succeeded(
                 Guid.NewGuid(),
-                StaffRole.Receptionist,
+                Role,
                 targetPropertyId,
                 isTenantWide: true,
                 Array.Empty<Guid>()));
@@ -278,30 +281,103 @@ public sealed class FolioItemTests
             context.Reservations.Add(reservation);
             await context.SaveChangesAsync();
 
-            // Execute AddFolioItemCommand: 2 x Red Bull @ 30,000 = 60,000 VND
+            var service = ServiceCatalogItem.Defaults(tenantId, propertyId).First();
+            service.Code = "TEST-MINIBAR";
+            service.TrackStock = true;
+            context.ServiceCatalogItems.Add(service);
+            context.ServiceStockMovements.Add(service.AdjustStock(3m, "Initial stock", userId, null));
+            await context.SaveChangesAsync();
             var mediator = new DummyMediator(context, tenantService, userContext, membershipService);
             var handler = new AddFolioItemCommandHandler(context, tenantService, userContext, membershipService, mediator);
 
             var command = new AddFolioItemCommand(
                 ReservationId: reservation.Id,
                 PropertyId: propertyId,
-                ItemCode: "MINIBAR_REDBULL",
-                Description: "Bò Húc Red Bull lon",
+                ItemCode: service.Code,
+                Description: service.Name,
                 Quantity: 2,
-                UnitPrice: 30000m,
-                Category: "Service");
+                UnitPrice: service.UnitPrice,
+                Category: service.Category);
+
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                handler.Handle(command with { ItemCode = "UNKNOWN" }, CancellationToken.None));
+            await Assert.ThrowsAsync<ConflictException>(() =>
+                handler.Handle(command with { UnitPrice = service.UnitPrice + 1 }, CancellationToken.None));
+            await Assert.ThrowsAsync<ConflictException>(() =>
+                handler.Handle(command with { Category = "Room" }, CancellationToken.None));
+            await Assert.ThrowsAsync<ConflictException>(() =>
+                handler.Handle(command with { Description = "Fake item" }, CancellationToken.None));
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                handler.Handle(command with { ItemCode = "CUSTOM-INCIDENTAL", Category = "Room" }, CancellationToken.None));
+            Assert.Equal(2000000m, reservation.TotalAmount);
+            await Assert.ThrowsAsync<ConflictException>(() =>
+                handler.Handle(command with { Quantity = 4 }, CancellationToken.None));
+            service.IsActive = false;
+            await context.SaveChangesAsync();
+            await Assert.ThrowsAsync<BadRequestException>(() =>
+                handler.Handle(command, CancellationToken.None));
+            service.IsActive = true;
+            await context.SaveChangesAsync();
+            Assert.Single(context.ServiceStockMovements.Local);
+            Assert.Equal(3m, service.StockQuantity);
 
             var folio = await handler.Handle(command, CancellationToken.None);
+            var amount = 2 * service.UnitPrice;
+            Assert.Equal(2000000m + amount, folio.TotalAmount);
+            Assert.Equal(folio.TotalAmount, folio.RemainingBalance);
+            Assert.Equal(amount, folio.ServicesAmount);
+            Assert.Contains(folio.Breakdown, b => b.Description.Contains(service.Name) && b.Amount == amount);
 
-            Assert.NotNull(folio);
-            Assert.Equal(2060000m, folio.TotalAmount);
-            Assert.Equal(2060000m, folio.RemainingBalance);
-            Assert.Equal(60000m, folio.ServicesAmount);
-            Assert.Contains(folio.Breakdown, b => b.Description.Contains("Bò Húc") && b.Amount == 60000m);
-
-            // Verify DB update
-            var updatedRes = await context.Reservations.IgnoreQueryFilters().FirstAsync(r => r.Id == reservation.Id);
-            Assert.Equal(2060000m, updatedRes.TotalAmount);
+            var updatedRes = await context.Reservations.AsNoTracking().SingleAsync(r => r.Id == reservation.Id);
+            var line = ReservationSnapshotHelper.TryDeserialize(updatedRes.Notes)!.Breakdown.Last();
+            Assert.Equal(service.Code, line.ItemCode);
+            Assert.Equal(service.UnitPrice, line.UnitPrice);
+            Assert.Equal(service.Category, line.Category);
+            Assert.Equal(folio.TotalAmount, updatedRes.TotalAmount);
+            var sale = await context.ServiceStockMovements.AsNoTracking()
+                .SingleAsync(m => m.ReservationId == reservation.Id);
+            Assert.Equal(-2m, sale.QuantityDelta);
+            Assert.Equal(1m, sale.BalanceAfter);
+            Assert.Equal(userId, sale.CreatedByUserId);
+            Assert.Equal(1m, await context.ServiceCatalogItems.AsNoTracking()
+                .Where(i => i.Id == service.Id).Select(i => i.StockQuantity).SingleAsync());
+            var surcharge = await handler.Handle(command with
+            {
+                ItemCode = "CASHIER-SURCHARGE", Description = "Phụ thu", Category = "Surcharge",
+                Quantity = 1, UnitPrice = 50000m
+            }, CancellationToken.None);
+            Assert.Equal(50000m, surcharge.SurchargesAmount);
+            Assert.Equal(folio.TotalAmount + 50000m, surcharge.TotalAmount);
+            var adjust = new AdjustFolioItemCommandHandler(context, tenantService, userContext, membershipService, mediator);
+            var discount = new AdjustFolioItemCommand(reservation.Id, propertyId, line.FolioLineId!.Value,
+                "Ưu đãi khách quen", false, 1000m);
+            await Assert.ThrowsAsync<ForbiddenException>(() => adjust.Handle(discount, default));
+            membershipService.Role = StaffRole.Manager;
+            await Assert.ThrowsAsync<BadRequestException>(() => adjust.Handle(discount with { DiscountAmount = amount }, default));
+            var reduced = await adjust.Handle(discount, default);
+            Assert.Equal(surcharge.TotalAmount - 1000m, reduced.TotalAmount);
+            Assert.Equal(amount - 1000m, reduced.ServicesAmount);
+            await Assert.ThrowsAsync<ConflictException>(() => adjust.Handle(discount, default));
+            var second = await handler.Handle(command with { Quantity = 1 }, default);
+            var cancel = discount with { LineId = second.Breakdown!.Last().FolioLineId!.Value, Void = true, DiscountAmount = 0 };
+            service.UnitPrice += 5000m;
+            await context.SaveChangesAsync();
+            membershipService.Role = StaffRole.Owner;
+            var corrected = await adjust.Handle(cancel, default);
+            Assert.Equal(reduced.TotalAmount, corrected.TotalAmount);
+            var voided = corrected.Breakdown!.Last();
+            Assert.True(voided.IsVoided);
+            Assert.Equal(command.UnitPrice, voided.UnitPrice);
+            Assert.Equal(0m, voided.Amount);
+            await Assert.ThrowsAsync<ConflictException>(() => adjust.Handle(cancel, default));
+            Assert.Equal(1m, await context.ServiceCatalogItems.AsNoTracking()
+                .Where(i => i.Id == service.Id).Select(i => i.StockQuantity).SingleAsync());
+            var notes = await context.Reservations.AsNoTracking().Where(r => r.Id == reservation.Id)
+                .Select(r => r.Notes).SingleAsync();
+            var audit = ReservationSnapshotHelper.TryDeserialize(notes)!.ServiceAdjustments[cancel.LineId];
+            Assert.Equal(userId, audit.UserId);
+            Assert.Equal(cancel.Reason, audit.Reason);
+            Assert.Equal(command.UnitPrice, audit.OriginalAmount);
         }
         finally
         {

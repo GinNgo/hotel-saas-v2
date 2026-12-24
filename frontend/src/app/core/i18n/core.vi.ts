@@ -109,6 +109,7 @@ export const CORE_VI = {
   'nav.groupPropertySetup': 'Thiết lập cơ sở',
   'nav.properties': 'Cơ sở & Chi nhánh',
   'nav.roomTypes': 'Loại phòng',
+  'nav.serviceCatalog': 'Dịch vụ & Minibar',
   'nav.rates': 'Bảng giá phòng',
   'nav.policies': 'Chính sách & Mẫu in',
   'nav.groupSalesGuests': 'Kinh doanh & Khách hàng',

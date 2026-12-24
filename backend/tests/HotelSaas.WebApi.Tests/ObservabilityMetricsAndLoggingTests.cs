@@ -433,20 +433,18 @@ public sealed class ObservabilityMetricsAndLoggingTests
     [Fact]
     public void SystemMetricsRegistry_404NonApiRoute_NormalizesToUnmatched()
     {
-        var beforeText = SystemMetricsRegistry.ExportPrometheusText();
-        var beforeUnmatched = GetMetricValueOrZero(beforeText, "hotelsaas_http_route_requests_total{method=\"GET\",route=\"/_unmatched\",status=\"404\"}");
-        var beforeApi404 = GetMetricValueOrZero(beforeText, "hotelsaas_http_route_requests_total{method=\"GET\",route=\"/api/missing-endpoint\",status=\"404\"}");
-
-        SystemMetricsRegistry.RecordHttpRequest("GET", "/wp-login.php", StatusCodes.Status404NotFound, 1.2, null, null);
-        SystemMetricsRegistry.RecordHttpRequest("GET", "/robots.txt", StatusCodes.Status404NotFound, 0.8, null, null);
-        SystemMetricsRegistry.RecordHttpRequest("GET", "/api/missing-endpoint", StatusCodes.Status404NotFound, 2.0, null, null);
-
-        var afterText = SystemMetricsRegistry.ExportPrometheusText();
+        var routes = new SystemMetricsRegistry.HttpRouteMetrics();
+        var sb = new System.Text.StringBuilder();
+        routes.Record("GET", "/wp-login.php", StatusCodes.Status404NotFound);
+        routes.Record("GET", "/robots.txt", StatusCodes.Status404NotFound);
+        routes.Record("GET", "/api/missing-endpoint", StatusCodes.Status404NotFound);
+        routes.AppendTo(sb);
+        var afterText = sb.ToString();
         var afterUnmatched = GetMetricValueOrZero(afterText, "hotelsaas_http_route_requests_total{method=\"GET\",route=\"/_unmatched\",status=\"404\"}");
         var afterApi404 = GetMetricValueOrZero(afterText, "hotelsaas_http_route_requests_total{method=\"GET\",route=\"/api/missing-endpoint\",status=\"404\"}");
 
-        Assert.Equal(beforeUnmatched + 2, afterUnmatched);
-        Assert.Equal(beforeApi404 + 1, afterApi404);
+        Assert.Equal(2, afterUnmatched);
+        Assert.Equal(1, afterApi404);
     }
 
     [Fact]
@@ -957,14 +955,32 @@ public sealed class ObservabilityMetricsAndLoggingTests
     }
 
     [Fact]
+    public void HttpRouteMetrics_OverflowPreservesStatusAndTotal()
+    {
+        var routes = new SystemMetricsRegistry.HttpRouteMetrics();
+        for (var i = 0; i < 300; i++)
+            routes.Record("GET", $"/api/unique-route-{i}", StatusCodes.Status200OK);
+        routes.Record("POST", "/api/new", StatusCodes.Status404NotFound);
+        routes.Record("POST", "/api/new", StatusCodes.Status500InternalServerError);
+        var sb = new System.Text.StringBuilder();
+        routes.AppendTo(sb);
+        var text = sb.ToString();
+        Assert.Equal(256, routes.Count);
+        Assert.Equal(46, GetMetricValueOrZero(text, "hotelsaas_http_route_requests_total{method=\"OTHER\",route=\"/_overflow\",status=\"200\"}"));
+        Assert.Equal(2, GetMetricValueOrZero(text, "hotelsaas_http_route_requests_total{method=\"OTHER\",route=\"/_overflow\",status=\"other\"}"));
+    }
+
+    [Fact]
     [TestPriority(100)]
     public void SystemMetricsRegistry_BoundsAllDictionariesAtMax256Keys_WithOverflowBucketing()
     {
+        var routes = new SystemMetricsRegistry.HttpRouteMetrics();
         for (int i = 0; i < 300; i++)
         {
+            routes.Record("GET", $"/api/cardinality-route-{i}", StatusCodes.Status200OK);
             SystemMetricsRegistry.RecordHttpRequest(
                 "GET",
-                $"/api/cardinality-route-{i}",
+                "/api/cardinality",
                 StatusCodes.Status200OK,
                 1.0,
                 Guid.NewGuid(),
@@ -979,7 +995,10 @@ public sealed class ObservabilityMetricsAndLoggingTests
         Assert.InRange(snapshot.TenantActiveKeys, 1, 256);
 
         var promText = SystemMetricsRegistry.ExportPrometheusText();
-        var overflowRoutes = GetMetricValueOrZero(promText, "hotelsaas_http_route_requests_total{method=\"OTHER\",route=\"/_overflow\",status=\"200\"}");
+        var routeText = new System.Text.StringBuilder();
+        routes.AppendTo(routeText);
+        Assert.InRange(routes.Count, 1, 256);
+        var overflowRoutes = GetMetricValueOrZero(routeText.ToString(), "hotelsaas_http_route_requests_total{method=\"OTHER\",route=\"/_overflow\",status=\"200\"}");
         var overflowReasons = GetMetricValueOrZero(promText, "hotelsaas_tenant_isolation_blocks_by_reason_total{error_code=\"OTHER_OVERFLOW\"}");
 
         Assert.True(overflowRoutes >= 45, $"Expected >= 45 overflow route hits, got {overflowRoutes}");
