@@ -3,6 +3,7 @@ using ClosedXML.Excel;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Options;
+using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -27,23 +28,16 @@ public sealed class ReportExportService(
         DateOnly fromDate,
         DateOnly toDate,
         Guid? propertyId,
+        Guid? roomTypeId,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId
-            ?? throw new InvalidOperationException("Tenant context is required to export reports.");
-
-        var query = context.Reservations
-            .IgnoreQueryFilters()
-            .AsNoTracking()
+        var scope = new RevenueReportScope(context, currentUser, fromDate, toDate, propertyId, roomTypeId);
+        var roomTypeLabel = await scope.GetRoomTypeLabelAsync(cancellationToken);
+        var tenantId = scope.TenantId;
+        var effectivePropertyId = scope.PropertyId;
+        var query = scope.Reservations
             .Include(reservation => reservation.Property)
-            .Include(reservation => reservation.Room)
-            .Include(reservation => reservation.Payments)
-            .Where(reservation => reservation.TenantId == tenantId &&
-                reservation.CheckInDate <= toDate && reservation.CheckOutDate >= fromDate);
-
-        var effectivePropertyId = ResolvePropertyId(propertyId);
-        if (effectivePropertyId.HasValue && effectivePropertyId.Value != Guid.Empty)
-            query = query.Where(reservation => reservation.PropertyId == effectivePropertyId.Value);
+            .Include(reservation => reservation.Payments);
 
         var propertiesQuery = context.Properties
             .IgnoreQueryFilters()
@@ -51,6 +45,11 @@ public sealed class ReportExportService(
             .Where(property => property.TenantId == tenantId);
         if (effectivePropertyId.HasValue && effectivePropertyId.Value != Guid.Empty)
             propertiesQuery = propertiesQuery.Where(property => property.Id == effectivePropertyId.Value);
+        if (currentUser.ExcludedPropertyIds.Count > 0)
+        {
+            var excluded = currentUser.ExcludedPropertyIds.ToArray();
+            propertiesQuery = propertiesQuery.Where(property => !excluded.Contains(property.Id));
+        }
         var propertyInfo = await propertiesQuery
             .OrderBy(property => property.Name)
             .Select(property => property.Name + " — " + property.Address)
@@ -82,26 +81,28 @@ public sealed class ReportExportService(
                         (payment.TransactionRef == null ||
                          !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
                     .Sum(payment => payment.Amount),
-                reservation.Status.ToString());
+                reservation.Status.ToString(),
+                reservation.TotalAmount);
         }).ToArray();
-        return CreateRevenueWorkbook(fromDate, toDate, rows, propertyInfo.Count == 0 ? "Toàn bộ cơ sở" : string.Join(" | ", propertyInfo));
+        return CreateRevenueWorkbook(fromDate, toDate, rows, propertyInfo.Count == 0 ? "Toàn bộ cơ sở" : string.Join(" | ", propertyInfo), roomTypeLabel);
     }
 
     public static byte[] CreateRevenueWorkbook(
         DateOnly fromDate,
         DateOnly toDate,
         IReadOnlyCollection<RevenueExportRow> rows,
-        string propertyInfo = "Toàn bộ cơ sở")
+        string propertyInfo = "Toàn bộ cơ sở",
+        string roomTypeLabel = "Tất cả")
     {
         using var workbook = new XLWorkbook();
         var sheet = workbook.Worksheets.Add("Doanh thu");
         sheet.Cell(1, 1).Value = "BÁO CÁO DOANH THU & SỔ CÁI";
-        sheet.Range(1, 1, 1, 10).Merge();
+        sheet.Range(1, 1, 1, 11).Merge();
         sheet.Cell(2, 1).Value = $"Cơ sở: {propertyInfo}";
-        sheet.Range(2, 1, 2, 10).Merge();
-        sheet.Cell(3, 1).Value = $"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}    |    Ngày xuất: {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC";
-        sheet.Range(3, 1, 3, 10).Merge();
-        var headers = new[] { "Mã đặt phòng", "Khách hàng", "Cơ sở", "Ngày nhận", "Ngày trả", "Tiền phòng", "Phụ thu", "VAT", "Thực thu", "Trạng thái" };
+        sheet.Range(2, 1, 2, 11).Merge();
+        sheet.Cell(3, 1).Value = $"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}    |    Hạng phòng: {roomTypeLabel}    |    Ngày xuất: {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC";
+        sheet.Range(3, 1, 3, 11).Merge();
+        var headers = new[] { "Mã đặt phòng", "Khách hàng", "Cơ sở", "Ngày nhận", "Ngày trả", "Tiền phòng", "Phụ thu", "VAT", "Thực thu", "Trạng thái", "Giá trị đơn" };
         for (var column = 0; column < headers.Length; column++)
             sheet.Cell(4, column + 1).Value = headers[column];
         var header = sheet.Range(4, 1, 4, headers.Length);
@@ -122,14 +123,19 @@ public sealed class ReportExportService(
             sheet.Cell(row, 8).Value = item.VatAmount;
             sheet.Cell(row, 9).Value = item.PaidAmount;
             sheet.Cell(row, 10).Value = item.Status;
+            sheet.Cell(row, 11).Value = item.BookingAmount ?? item.RoomAmount;
             row++;
         }
 
-        var columnNames = new[] { "A", "B", "C", "D", "E", "F", "G", "H", "I", "J" };
         sheet.Cell(row, 5).Value = "TỔNG CỘNG";
-        for (var column = 6; column <= 9; column++)
-            sheet.Cell(row, column).FormulaA1 = $"SUM({columnNames[column - 1]}5:{columnNames[column - 1]}{row - 1})";
-        sheet.Range(row, 5, row, 9).Style.Font.Bold = true;
+        foreach (var column in new[] { "F", "G", "H", "I", "K" })
+        {
+            var total = sheet.Cell($"{column}{row}");
+            if (row == 5) total.Value = 0;
+            else total.FormulaA1 = $"SUM({column}5:{column}{row - 1})";
+        }
+        sheet.Range(row, 5, row, 11).Style.Font.Bold = true;
+        sheet.Range(5, 11, row, 11).Style.NumberFormat.Format = "#,##0 ₫";
         sheet.Range(5, 6, row, 9).Style.NumberFormat.Format = "#,##0 \u20ab";
         sheet.Range(5, 4, Math.Max(5, row - 1), 5).Style.DateFormat.Format = "dd/mm/yyyy";
         sheet.SheetView.FreezeRows(4);
@@ -137,7 +143,7 @@ public sealed class ReportExportService(
         sheet.Column(2).Width = Math.Min(34, Math.Max(sheet.Column(2).Width, 20));
         sheet.Column(3).Width = Math.Min(36, Math.Max(sheet.Column(3).Width, 20));
         using var stream = new MemoryStream();
-        workbook.SaveAs(stream);
+        workbook.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true });
         return stream.ToArray();
     }
 
@@ -145,21 +151,12 @@ public sealed class ReportExportService(
         DateOnly fromDate,
         DateOnly toDate,
         Guid? propertyId,
+        Guid? roomTypeId,
         CancellationToken cancellationToken)
     {
-        var tenantId = currentUser.TenantId
-            ?? throw new InvalidOperationException("Tenant context is required to export reports.");
-        var query = context.Reservations
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Include(reservation => reservation.Property)
-            .Include(reservation => reservation.Payments)
-            .Where(reservation => reservation.TenantId == tenantId &&
-                reservation.CheckInDate <= toDate && reservation.CheckOutDate >= fromDate);
-        var effectivePropertyId = ResolvePropertyId(propertyId);
-        if (effectivePropertyId.HasValue && effectivePropertyId.Value != Guid.Empty)
-            query = query.Where(reservation => reservation.PropertyId == effectivePropertyId.Value);
-        var rawRows = await query.OrderBy(reservation => reservation.CheckInDate)
+        var scope = new RevenueReportScope(context, currentUser, fromDate, toDate, propertyId, roomTypeId);
+        var roomTypeLabel = await scope.GetRoomTypeLabelAsync(cancellationToken);
+        var rawRows = await scope.Reservations.OrderBy(reservation => reservation.CheckInDate)
             .ThenBy(reservation => reservation.ConfirmationCode)
             .Select(reservation => new
             {
@@ -168,6 +165,7 @@ public sealed class ReportExportService(
                 PropertyName = reservation.Property != null ? reservation.Property.Name : string.Empty,
                 reservation.CheckInDate,
                 reservation.CheckOutDate,
+                reservation.TotalAmount,
                 CompletedPayments = reservation.Payments
                     .Where(payment => payment.Status == PaymentStatus.Completed)
                     .Select(payment => new { payment.Amount, payment.TransactionRef })
@@ -181,6 +179,7 @@ public sealed class ReportExportService(
             reservation.PropertyName,
             reservation.CheckInDate,
             reservation.CheckOutDate,
+            reservation.TotalAmount,
             PaidAmount = reservation.CompletedPayments
                 .Where(payment => payment.TransactionRef == null ||
                     !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase))
@@ -197,6 +196,7 @@ public sealed class ReportExportService(
             {
                 header.Item().Text("BÁO CÁO DOANH THU & SỔ CÁI").FontSize(18).Bold();
                 header.Item().Text($"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}");
+                header.Item().Text($"Hạng phòng: {roomTypeLabel}");
                 header.Item().Text($"Ngày xuất: {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC");
             });
             page.Content().PaddingVertical(16).Table(table =>
@@ -206,6 +206,7 @@ public sealed class ReportExportService(
                     columns.RelativeColumn(1.3f);
                     columns.RelativeColumn(1.3f);
                     columns.RelativeColumn(1.7f);
+                    columns.RelativeColumn(1.1f);
                     columns.RelativeColumn(1f);
                     columns.RelativeColumn(1f);
                     columns.RelativeColumn(1f);
@@ -217,6 +218,7 @@ public sealed class ReportExportService(
                     header.Cell().Text("Cơ sở").Bold();
                     header.Cell().Text("Nhận phòng").Bold();
                     header.Cell().Text("Trả phòng").Bold();
+                    header.Cell().AlignRight().Text("Giá trị đơn").Bold();
                     header.Cell().AlignRight().Text("Thực thu").Bold();
                 });
                 foreach (var row in rows)
@@ -226,10 +228,11 @@ public sealed class ReportExportService(
                     table.Cell().Text(row.PropertyName);
                     table.Cell().Text(row.CheckInDate.ToString("dd/MM/yyyy"));
                     table.Cell().Text(row.CheckOutDate.ToString("dd/MM/yyyy"));
+                    table.Cell().AlignRight().Text(row.TotalAmount.ToString("N0") + " ₫");
                     table.Cell().AlignRight().Text(row.PaidAmount.ToString("N0") + " ₫");
                 }
             });
-            page.Footer().AlignRight().Text($"Tổng thực thu: {rows.Sum(row => row.PaidAmount):N0} ₫");
+            page.Footer().AlignRight().Text($"Tổng giá trị đơn: {rows.Sum(row => row.TotalAmount):N0} ₫    |    Tổng thực thu: {rows.Sum(row => row.PaidAmount):N0} ₫");
         })).GeneratePdf();
     }
 
@@ -475,34 +478,6 @@ public sealed class ReportExportService(
         var qrCode = new PngByteQRCode(data);
         return qrCode.GetGraphic(8);
     }
-
-    private Guid? ResolvePropertyId(Guid? requestedPropertyId)
-    {
-        if (currentUser.IsTenantWide)
-        {
-            return requestedPropertyId.HasValue && requestedPropertyId.Value != Guid.Empty
-                ? requestedPropertyId.Value
-                : null;
-        }
-
-        if (!currentUser.PropertyId.HasValue || currentUser.PropertyId.Value == Guid.Empty)
-        {
-            throw new ForbiddenException(
-                "ERR_PROPERTY_REQUIRED",
-                "Yêu cầu ngữ cảnh chi nhánh hợp lệ để xuất báo cáo.");
-        }
-
-        if (requestedPropertyId.HasValue &&
-            requestedPropertyId.Value != Guid.Empty &&
-            requestedPropertyId.Value != currentUser.PropertyId.Value)
-        {
-            throw new ForbiddenException(
-                "ERR_PROPERTY_FORBIDDEN",
-                "Nhân viên chi nhánh không được phép truy cập báo cáo của chi nhánh khác.");
-        }
-
-        return currentUser.PropertyId.Value;
-    }
 }
 
 public sealed record RevenueExportRow(
@@ -515,4 +490,5 @@ public sealed record RevenueExportRow(
     decimal SurchargeAmount,
     decimal VatAmount,
     decimal PaidAmount,
-    string Status);
+    string Status,
+    decimal? BookingAmount = null);

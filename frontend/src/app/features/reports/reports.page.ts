@@ -454,11 +454,15 @@ export class ReportsPage implements OnInit {
     return Math.max(...trends.map(t => t.totalRevenue), 1);
   }
 
+  private getExportRoomTypeId(): string | undefined {
+    return this.activeTab() === 'branch' ? this.selectedRoomTypeId() || undefined : undefined;
+  }
+
   exportCsv(): void {
     const { fromDate, toDate } = this;
     this.isExporting.set(true);
     this.reportService
-      .exportCsv(this.fromDate, this.toDate, this.getScopedPropertyId())
+      .exportCsv(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
@@ -484,7 +488,7 @@ export class ReportsPage implements OnInit {
     const { fromDate, toDate } = this;
     this.isExporting.set(true);
     this.reportService
-      .exportExcel(this.fromDate, this.toDate, this.getScopedPropertyId())
+      .exportExcel(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {
@@ -503,7 +507,7 @@ export class ReportsPage implements OnInit {
     const { fromDate, toDate } = this;
     this.isExporting.set(true);
     this.reportService
-      .exportPdf(this.fromDate, this.toDate, this.getScopedPropertyId())
+      .exportPdf(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: blob => {

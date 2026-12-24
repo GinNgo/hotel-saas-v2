@@ -41,7 +41,7 @@ using Xunit;
 
 namespace HotelSaas.WebApi.Tests.Controllers;
 
-public sealed class ReportsAndAiSecurityTests
+public sealed partial class ReportsAndAiSecurityTests
 {
     [Fact]
     public void RevenuePriorityRequiresReportAndAiAccessWhileOrdinaryComparisonRemainsAvailable()
@@ -227,6 +227,7 @@ public sealed class ReportsAndAiSecurityTests
         public FakeDbSet<Property> PropertiesSet { get; } = new();
         public FakeDbSet<RoomType> RoomTypesSet { get; } = new();
         public FakeDbSet<Room> RoomsSet { get; } = new();
+        public DbSet<AuditLog> AuditLogs { get; } = new FakeDbSet<AuditLog>();
         public FakeDbSet<Reservation> ReservationsSet { get; } = new();
         public FakeDbSet<Payment> PaymentsSet { get; } = new();
         public FakeDbSet<Invoice> InvoicesSet { get; } = new();
@@ -844,7 +845,7 @@ public sealed class ReportsAndAiSecurityTests
         var branchAUser = CreateUserContext(tenantId, propA.Id, isTenantWide: false);
         var exportService = new ReportExportService(db, branchAUser);
 
-        var xlsxBytes = await exportService.ExportReservationsExcelAsync(day, day.AddDays(1), null, CancellationToken.None);
+        var xlsxBytes = await exportService.ExportReservationsExcelAsync(day, day.AddDays(1), null, null, CancellationToken.None);
         Assert.NotEmpty(xlsxBytes);
         using (var workbook = new XLWorkbook(new MemoryStream(xlsxBytes)))
         {
@@ -854,7 +855,7 @@ public sealed class ReportsAndAiSecurityTests
             Assert.True(string.IsNullOrWhiteSpace(sheet.Cell("A6").GetString()));
         }
 
-        var pdfBytes = await exportService.ExportRevenuePdfAsync(day, day.AddDays(1), null, CancellationToken.None);
+        var pdfBytes = await exportService.ExportRevenuePdfAsync(day, day.AddDays(1), null, null, CancellationToken.None);
         Assert.True(pdfBytes.Length > 500);
         Assert.StartsWith("%PDF", System.Text.Encoding.ASCII.GetString(pdfBytes, 0, 4));
 

@@ -73,34 +73,26 @@ export class ReportService {
       .pipe(map(unwrapApiEnvelope));
   }
 
-  /**
-   * Downloads Excel-friendly UTF-8 BOM CSV report.
-   */
-  exportCsv(fromDate?: string, toDate?: string, propertyId?: string): Observable<Blob> {
-    let params = new HttpParams();
-    if (fromDate) params = params.set('fromDate', fromDate);
-    if (toDate) params = params.set('toDate', toDate);
-    if (propertyId) params = params.set('propertyId', propertyId);
-
-    return this.http.get(`${this.apiUrl}/export-csv`, {
-      params,
-      responseType: 'blob'
-    });
+  exportCsv(fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string): Observable<Blob> {
+    return this.downloadReport('csv', fromDate, toDate, propertyId, roomTypeId);
   }
 
-  exportExcel(fromDate?: string, toDate?: string, propertyId?: string): Observable<Blob> {
-    let params = new HttpParams();
-    if (fromDate) params = params.set('fromDate', fromDate);
-    if (toDate) params = params.set('toDate', toDate);
-    if (propertyId) params = params.set('propertyId', propertyId);
-    return this.http.get(`${this.apiUrl}/export-excel`, { params, responseType: 'blob' });
+  exportExcel(fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string): Observable<Blob> {
+    return this.downloadReport('excel', fromDate, toDate, propertyId, roomTypeId);
   }
 
-  exportPdf(fromDate?: string, toDate?: string, propertyId?: string): Observable<Blob> {
+  exportPdf(fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string): Observable<Blob> {
+    return this.downloadReport('pdf', fromDate, toDate, propertyId, roomTypeId);
+  }
+
+  private downloadReport(
+    format: 'csv' | 'excel' | 'pdf', fromDate?: string, toDate?: string, propertyId?: string, roomTypeId?: string
+  ): Observable<Blob> {
     let params = new HttpParams();
     if (fromDate) params = params.set('fromDate', fromDate);
     if (toDate) params = params.set('toDate', toDate);
     if (propertyId) params = params.set('propertyId', propertyId);
-    return this.http.get(`${this.apiUrl}/export-pdf`, { params, responseType: 'blob' });
+    if (roomTypeId) params = params.set('roomTypeId', roomTypeId);
+    return this.http.get(`${this.apiUrl}/export-${format}`, { params, responseType: 'blob' });
   }
 }

@@ -72,7 +72,7 @@ export const CATALOG_REPORTS_EN: TranslationDictionary = {
   'reports.summary.calendar': 'Calendar',
   'reports.summary.custom': 'Pick dates',
   'reports.summary.allTypes': 'All room types',
-  'reports.summary.exportNote': 'Downloads include all room types. This filter applies to the screen only.',
+  'reports.summary.exportNote': 'CSV, Excel and PDF downloads include only the selected room type.',
   'reports.summary.exporting': 'Preparing download…',
   'reports.summary.revenue': 'Room revenue',
   'reports.summary.collected': 'Payments received',

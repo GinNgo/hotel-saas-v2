@@ -26,33 +26,21 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
 
     public async Task<ExportedReportFileDto> Handle(ExportReportCsvQuery request, CancellationToken cancellationToken)
     {
-        var tenantId = ReportScopeHelper.EnsureTenantId(_currentUser);
-        var effectivePropertyId = ReportScopeHelper.ResolveScopedPropertyId(_currentUser, request.PropertyId);
-
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var effectiveFrom = request.FromDate ?? today.AddDays(-30);
+        var effectiveFrom = request.FromDate ?? today.AddDays(-29);
         var effectiveTo = request.ToDate ?? today;
 
-        var query = _context.Reservations
-            .IgnoreQueryFilters()
-            .AsNoTracking()
+        var scope = new RevenueReportScope(_context, _currentUser, effectiveFrom, effectiveTo,
+            request.PropertyId, request.RoomTypeId);
+        var roomTypeLabel = await scope.GetRoomTypeLabelAsync(cancellationToken);
+        var list = await scope.Reservations
             .Include(r => r.Property)
             .Include(r => r.Room)
-            .Where(r => r.TenantId == tenantId &&
-                        r.CheckInDate <= effectiveTo &&
-                        r.CheckOutDate >= effectiveFrom);
-
-        if (effectivePropertyId.HasValue)
-        {
-            query = query.Where(r => r.PropertyId == effectivePropertyId.Value);
-        }
-
-        var list = await query
             .OrderByDescending(r => r.CreatedAtUtc)
             .ToListAsync(cancellationToken);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Mã Đặt Phòng,Khách Hàng,Email,Số Điện Thoại,Chi Nhánh,Số Phòng,Ngày Nhận Phòng,Ngày Trả Phòng,Số Khách,Tổng Tiền (VND),Trạng Thái,Ngày Tạo");
+        sb.AppendLine("Mã Đặt Phòng,Khách Hàng,Email,Số Điện Thoại,Chi Nhánh,Số Phòng,Ngày Nhận Phòng,Ngày Trả Phòng,Số Khách,Tổng Tiền (VND),Trạng Thái,Ngày Tạo,Bộ lọc hạng phòng,Từ ngày,Đến ngày");
 
         foreach (var r in list)
         {
@@ -69,7 +57,7 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
 
             var line = string.Format(
                 CultureInfo.InvariantCulture,
-                "\"{0}\",\"{1}\",\"{2}\",\"{3}\",\"{4}\",\"{5}\",\"{6}\",\"{7}\",{8},{9},\"{10}\",\"{11}\"",
+                "\"{0}\",\"{1}\",\"{2}\",\"{3}\",\"{4}\",\"{5}\",\"{6}\",\"{7}\",{8},{9},\"{10}\",\"{11}\",\"{12}\",\"{13:dd/MM/yyyy}\",\"{14:dd/MM/yyyy}\"",
                 ReportScopeHelper.EscapeCsv(r.ConfirmationCode),
                 ReportScopeHelper.EscapeCsv(r.GuestName),
                 ReportScopeHelper.EscapeCsv(r.GuestEmail),
@@ -81,7 +69,10 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
                 r.NumberOfGuests,
                 r.TotalAmount.ToString("F0", CultureInfo.InvariantCulture),
                 statusText,
-                r.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm")
+                r.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm"),
+                ReportScopeHelper.EscapeCsv(roomTypeLabel),
+                effectiveFrom,
+                effectiveTo
             );
 
             sb.AppendLine(line);

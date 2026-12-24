@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Reports.Common;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -57,8 +58,6 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             effectiveTo = today;
         }
 
-        var totalDays = Math.Max(1, effectiveTo.DayNumber - effectiveFrom.DayNumber + 1);
-
         var excludedPropertyIds = _currentPropertyService.ExcludedPropertyIds;
 
         // 1. Tải toàn bộ chi nhánh thuộc Tenant (loại trừ chi nhánh đã bị thu hồi quyền - PO Decision 3)
@@ -88,15 +87,8 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
 
         var propertyIds = properties.Select(p => p.Id).ToList();
 
-        // 2. Tải toàn bộ phòng vật lý trong chuỗi (sử dụng IgnoreQueryFilters để vượt qua filter chi nhánh đơn lẻ của nhân viên)
-        var roomCounts = await _context.Rooms
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(r => r.TenantId == tenantId.Value && propertyIds.Contains(r.PropertyId))
-            .GroupBy(r => r.PropertyId)
-            .Select(group => new { PropertyId = group.Key, Count = group.Count() })
-            .ToListAsync(cancellationToken);
-        var roomsByProperty = roomCounts.ToDictionary(row => row.PropertyId, row => row.Count);
+        var roomsByProperty = await RoomCapacity.LoadAsync(
+            _context, tenantId.Value, propertyIds, null, effectiveFrom, effectiveTo, cancellationToken);
 
         // 3. Tải đơn đặt phòng trong kỳ báo cáo
         var allReservations = await _context.Reservations
@@ -154,8 +146,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
 
         foreach (var p in properties)
         {
-            var totalRooms = roomsByProperty.TryGetValue(p.Id, out var roomCount) ? roomCount : 0;
-            var availableNights = totalRooms * totalDays;
+            var (totalRooms, availableNights) = roomsByProperty.GetValueOrDefault(p.Id);
             totalPortfolioAvailableNights += availableNights;
 
             // Số phòng đang ở tại thời điểm hiện tại
@@ -372,7 +363,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             FromDate = effectiveFrom.ToString("yyyy-MM-dd"),
             ToDate = effectiveTo.ToString("yyyy-MM-dd"),
             TotalProperties = properties.Count,
-            TotalRooms = roomCounts.Sum(room => room.Count),
+            TotalRooms = roomsByProperty.Values.Sum(capacity => capacity.ActiveRooms),
             TotalAvailableNights = totalPortfolioAvailableNights,
             TotalSoldNights = totalPortfolioSoldNights,
             TotalRevenue = totalPortfolioRevenue,

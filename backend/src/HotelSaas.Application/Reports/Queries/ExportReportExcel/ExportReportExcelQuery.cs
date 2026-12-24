@@ -7,5 +7,6 @@ namespace HotelSaas.Application.Reports.Queries.ExportReportExcel;
 public sealed record ExportReportExcelQuery(
     DateOnly? FromDate = null,
     DateOnly? ToDate = null,
-    Guid? PropertyId = null
+    Guid? PropertyId = null,
+    Guid? RoomTypeId = null
 ) : IRequest<ExportedReportFileDto>;
