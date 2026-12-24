@@ -1,4 +1,34 @@
-# 35B. Kết quả 19 kịch bản Playwright
+# 35B. Kết quả kiểm thử trình duyệt theo phiên bản
+
+## Bản K7 sau khi cập nhật máy chủ
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Nhóm chạy lại cùng bốn ca trên Chromium, kết thúc lúc 02:33 ngày 25/12. Tệp giao diện đã được xác minh trong [mục 36](36-CI-CD.md).
+
+| Kịch bản | Quan sát | Kết quả |
+| --- | --- | --- |
+| [Tìm kiếm](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/frontend/e2e/core-flows.spec.ts#L5) | Danh mục 34 tỉnh, thành, thanh lọc và liên kết đến cơ sở khi lọc theo tỉnh. | Đạt |
+| [Chi tiết](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/frontend/e2e/core-flows.spec.ts#L19) | Mở cơ sở từ danh sách và xem phần chọn phòng. | Đạt |
+| [Đổi ngôn ngữ trên màn hình rộng](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/frontend/e2e/guest-language.spec.ts#L4) | Giữ điều kiện tìm kiếm với chiều rộng 1.440 px. | Đạt |
+| [Đổi ngôn ngữ trên điện thoại](https://github.com/GinNgo/hotel-saas-v2/blob/f5653e525b3bf7eff302cb291cecebdb814178b3/frontend/e2e/guest-language.spec.ts#L4) | Giữ điều kiện tìm kiếm với chiều rộng 375 px. | Đạt |
+
+Đợt này đạt **4/4**. Hai đợt ngày 25/12 dùng cùng bốn kịch bản. Nhóm thống kê riêng từng lần để tránh đếm trùng.
+
+## Đợt trước tại 644f454e lúc 02:04
+
+[CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) đã đưa [`644f454e`](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18) lên VPS. Lúc 02:04 ngày 25/12, tệp JavaScript chính trên trang đặt phòng trùng SHA-256 với bản dựng từ commit này. [Mục 36](36-CI-CD.md) ghi cách đối chiếu.
+
+Nhóm chạy bốn ca công khai bằng Chromium từ 02:04 đến 02:06, mỗi ca chạy một lần. Các ca chỉ đọc dữ liệu, không tạo đơn hay thanh toán.
+
+| Mã | Thao tác và kết quả quan sát | Kết quả |
+| --- | --- | --- |
+| [01](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e/core-flows.spec.ts#L5-L17) | API trả 34 tỉnh, thành. Trang đặt phòng và kết quả lọc tỉnh có thanh lọc và liên kết đến cơ sở. | Đạt |
+| [02](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e/core-flows.spec.ts#L19-L26) | Mở cơ sở từ danh sách. Trình duyệt chuyển đến trang chi tiết và hiển thị khu vực chọn phòng. | Đạt |
+| [1440 px](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e/guest-language.spec.ts) | Đổi ngôn ngữ trên màn hình rộng và giữ điều kiện tìm kiếm. | Đạt |
+| [375 px](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e/guest-language.spec.ts) | Đổi ngôn ngữ qua trình đơn trên điện thoại và giữ điều kiện tìm kiếm. | Đạt |
+
+Kết quả **4/4** chỉ bao gồm các ca trên. Đợt này chưa chạy lại các luồng có tài khoản, hết hạn giữ phòng, thu tiền hay nhận và trả phòng. Bốn ca không được cộng vào tổng số của đợt ngày 17/12.
+
+## Kết quả 19 kịch bản ngày 17/12/2026
 
 Ngày 17/12/2026, 19/19 kịch bản đã đạt trên Staging tại [2db3912](https://github.com/GinNgo/hotel-saas-v2/commit/2db3912d01c58ad1f900f17ccbf0bd8d68a9a67c). Mã E2E mở kịch bản tự động ở đúng phiên bản kiểm thử. Liên kết UC mở ca nghiệp vụ tương ứng trong hồ sơ thiết kế. Một kịch bản có thể bao phủ một phần của nhiều ca sử dụng.
 

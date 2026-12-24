@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:34 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -19,7 +19,19 @@
 
 ---
 
+**Bản đối chiếu ngày 25/12/2026**
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
+
+### Kiểm tra mã K7
+
+[CI #625](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724) trên `d81fb015` ghi nhận [1.455/1.455 ca Frontend trong 111 tệp](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159656413310) và [1.461 ca Backend đạt, một ca bỏ qua, không có lỗi](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159656413625).
+
+[CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750) kiểm tra đúng phiên bản `f5653e52` trên `main`. [Frontend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662525113) đạt 1.455/1.455 ca trong 111 tệp. [Backend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662524856) đạt 1.212 ca Application, 4 ca Domain và 245 ca Web API. Tổng cộng 1.461 ca đạt, 1 ca Web API bỏ qua và 0 ca lỗi. [Security Scan](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159666991691) đã đạt trong phạm vi cấu hình của lượt này. Tác vụ [Security Scan](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159660734438) của cùng lượt CI đã đạt. Các kết quả phân tích tĩnh và quét thư viện ở những phần sau giữ nguyên phạm vi từng lần chạy.
+
 ## 1. Phạm vi và công cụ kiểm tra
+
+[CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) triển khai [644f454e](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18) lên Staging lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam). [CI #623](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350) trên nhánh develop đạt cả bốn bước chính ở phiên bản 04ad3b7d. [CD #255](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427/job/159642266779) bỏ qua bước triển khai VPS. Nhóm giữ riêng kết quả của bản 644f454e trước khi triển khai K7.
 
 Ngày 23/12/2026, nhóm phân tích mã nguồn tại commit [b0cad3e](https://github.com/GinNgo/hotel-saas-v2/commit/b0cad3e9c1863c2f74122034436988ec396909f8), gồm 1.602 mục do Git quản lý. Phạm vi không bao gồm tệp chưa commit, cấu hình bí mật trên máy chủ và dữ liệu giao dịch. Kết quả CI được đối chiếu ngày 24/12/2026.
 
@@ -91,9 +103,15 @@ Bước Lint thực hiện `npm run lint --if-present` và trả về PASS. Fron
 
 - [Kết quả tổng hợp CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292).
 
-- [Cấu hình CI Pipeline](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/ci.yml).
+- [Cấu hình CI Pipeline](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/.github/workflows/ci.yml).
 
-- [Cấu hình Frontend package.json](https://github.com/GinNgo/hotel-saas-v2/blob/develop/frontend/package.json).
+- [Cấu hình Frontend package.json](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/package.json).
+
+### 2.4. Đối chiếu mã nguồn Staging ngày 25/12/2026
+
+Bản sửa 644f454e thay đổi bốn tệp ở cổng đặt phòng công khai. Nhóm đối chiếu [giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/booking.page.ts), [quy tắc hiển thị ảnh](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking-display.util.ts) và [ca kiểm thử](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts#L1086-L1160). Khi ảnh không tải được, giao diện cần giữ đúng tên và liên kết của cơ sở nổi bật trong lúc chuyển sang ảnh dự phòng.
+
+Ngày 25/12, nhóm biên dịch Frontend cục bộ tại 644f454e bằng lệnh `npm --prefix frontend run build`. Angular tạo gói thành công sau 165,936 giây. [Cấu hình npm](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/package.json) vẫn thiếu script lint. Lần biên dịch này chưa đo lại số khai báo `any`, tỷ lệ OnPush hay phạm vi sử dụng HttpClient.
 
 ## 3. Báo cáo quét secret
 
@@ -238,10 +256,10 @@ Các loại commit thường dùng gồm `feat`, `fix`, `docs`, `refactor`, `tes
 
 | Tài liệu | Nội dung |
 | :- | :- |
-| [coding-convention.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/guidelines/coding-convention.md) | Quy ước C#, TypeScript, Git và thiết kế API. |
-| [AGENTS.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/AGENTS.md) | Quy định kỹ thuật, kiến trúc, bảo mật và kiểm tra mã nguồn. |
-| [.gitleaks.toml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.gitleaks.toml) | Cấu hình và quy tắc ngoại lệ khi quét secret. |
-| [ci.yml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/ci.yml) | Cấu hình kiểm tra tự động trong CI Pipeline. |
+| [coding-convention.md](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/guidelines/coding-convention.md) | Quy ước C#, TypeScript, Git và thiết kế API. |
+| [AGENTS.md](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/AGENTS.md) | Quy định kỹ thuật, kiến trúc, bảo mật và kiểm tra mã nguồn. |
+| [.gitleaks.toml](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/.gitleaks.toml) | Cấu hình và quy tắc ngoại lệ khi quét secret. |
+| [ci.yml](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/.github/workflows/ci.yml) | Cấu hình kiểm tra tự động trong CI Pipeline. |
 
 ## 6. Lệnh kiểm tra
 
@@ -305,9 +323,11 @@ Phép phân tích tĩnh ngày 23/12 dùng bộ nhớ đệm NuGet và tắt NuGe
 
 ## 7. Kết luận
 
-Tại mốc 24/12/2026, các bước biên dịch, kiểm tra kiểu dữ liệu và các bộ phân tích được bật đã hoàn thành. CI #597 không ghi nhận lỗ hổng thư viện .NET hoặc npm; chỉ số Critical npm đạt ngưỡng cam kết M15.
+Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệp JavaScript chính trên Staging](36-CI-CD.md) có cùng mã SHA-256 với bản dựng cục bộ. [Mục 35](35-Kiem-thu.md) ghi nhận 1.423/1.423 ca Vitest đạt ở lần chạy lại.
 
-S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
+Kết quả quét thư viện thuộc phiên bản 1f0ba35. CI #597 không ghi nhận lỗ hổng thư viện .NET hoặc npm; chỉ số Critical npm đạt ngưỡng cam kết M15.
+
+Chưa có kết quả quét toàn bộ lịch sử đến 644f454e trong hồ sơ này. S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
 
 ---
 

@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
 
@@ -35,9 +35,9 @@ Các công cụ AI hỗ trợ phát triển phần mềm được phân biệt v
 | 08 | [Khai báo tuần 08](../reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md) | Giám sát Prometheus, Loki, Promtail và Grafana; kiểm thử Playwright và k6; cải thiện khả năng tiếp cận. |
 | 09 | [Khai báo tuần 09](../reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md) | Tích hợp Gemini, ca thu ngân, hồ sơ khách hàng, khóa phòng thông minh, đo tải và kiểm thử E2E. |
 | 10 | [Khai báo tuần 10](../reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) | Tối ưu danh mục tỉnh, xác thực Firebase JWKS, hóa đơn walk-in, WCAG 2.1 AA, VietQR, SmartLock và kiểm thử hồi quy. |
-| 11 | [Báo cáo cá nhân của Trần Trọng Tân, mục 14](../reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md#L212-L217) | Phân tích yêu cầu, kiểm thử hồi quy, chuẩn bị công cụ thu thập dữ liệu UAT, KPI và SUS. Cần bổ sung khai báo của Ngô Võ Tuấn An và Nguyễn Khôi Nguyên. |
+| 11 | [Bản khai nhóm](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L138-L148) · [Bốn prompt](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L15-L20) · [Bản khai của Tân](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L212-L217) | Giám sát, khôi phục, kiểm tra khả năng tiếp cận, thử nghiệm và báo cáo. Nhóm ghi nhận cả ba thành viên. |
 
-Trong tuần 11, Trần Trọng Tân khai báo sử dụng ChatGPT (GPT-6.2 Sol) và Google Antigravity (Gemini 4 Neon). Ngày 23/12/2026, OpenAI Codex được sử dụng để hỗ trợ tổng hợp hồ sơ; ngày 24/12/2026, Trần Trọng Tân sử dụng ChatGPT để rà soát văn phong, số liệu và đường dẫn minh chứng. Thành viên thực hiện lượt sử dụng Codex ngày 23/12 và tên mô hình của các lượt hỗ trợ tổng hợp hồ sơ chưa được xác nhận đầy đủ.
+Báo cáo tuần 11 ghi cả ba thành viên dùng Google Antigravity. Tân còn khai ChatGPT (GPT-6.2 Sol). Ngày 23/12, nhóm dùng Codex tổng hợp hồ sơ. Ngày 24/12, Tân dùng ChatGPT để rà văn phong, số liệu và đường dẫn. Ngày 25/12, Codex hỗ trợ đối chiếu, lập phụ lục mục 32, kiểm tra Staging và cập nhật các mục 33–39 cùng phụ lục L. Nhóm ghi riêng các lượt biên tập sau ngày 21/12.
 
 ## 2. Nhật ký phát hiện lỗi và chỉnh sửa kết quả AI
 
@@ -233,7 +233,7 @@ Các trường hợp dưới đây ghi lại thời gian, thành viên thực hi
 
 ## 4. Tình trạng hồ sơ khai báo AI
 
-Đến ngày 24/12/2026, hồ sơ đã có bản khai theo tuần 01–10 và 12 trường hợp kỹ thuật kèm commit minh chứng. Khai báo AI tuần 11 của Trần Trọng Tân được ghi nhận trong báo cáo cá nhân. Ngô Võ Tuấn An và Nguyễn Khôi Nguyên cần xác nhận phần khai báo tuần 11; các nội dung prompt chỉ còn bản tóm tắt và thông tin công cụ chưa thống nhất cần được đối chiếu với hồ sơ thực tế.
+Đến 25/12/2026, [phụ lục 32A](../reports/2026-12-25/32A-Doi-chieu-prompt.md) đối chiếu 116 mục của tuần 01–11, gồm 42 câu trích từ bản khai và 74 mô tả hoặc tóm tắt. Nhóm còn cần bổ sung câu lệnh gốc, xác nhận công cụ trong mục 005, phiên bản mô hình của Nguyên tuần 11 và người thực hiện các phiên Codex biên soạn hồ sơ.
 
 ---
 

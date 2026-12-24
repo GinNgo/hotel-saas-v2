@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:36 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -19,7 +19,27 @@
 
 ---
 
+**Bản đối chiếu ngày 25/12/2026**
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
+
 ## 1. Kết quả kỹ thuật nổi bật
+
+### Lần kiểm tra trước khi triển khai K7
+
+Lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam), [CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) hoàn tất triển khai thủ công từ nhánh `fix/booking-gallery-cover`, commit [644f454e](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18). [CD #255](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427/job/159642266779) của nhánh `develop` tại `04ad3b7d` đã bỏ qua bước triển khai lên VPS.
+
+Lúc 01:54 ngày 25/12/2026 (giờ Việt Nam), nhóm kiểm tra trực tiếp ba địa chỉ trên Staging.
+
+| Địa chỉ | HTTP | Kết quả quan sát |
+| - | :-: | - |
+| [Trang chủ](https://luxustay.duckdns.org/) | 200 | Máy chủ trả về trang chủ. |
+| [/health](https://luxustay.duckdns.org/health) | 200 | Dịch vụ báo trạng thái `healthy`. |
+| [/health/ready](https://luxustay.duckdns.org/health/ready) | 200 | Dịch vụ báo trạng thái `ready`. |
+
+Ba phản hồi xác nhận dịch vụ sẵn sàng tại thời điểm kiểm tra. Đến 02:04, tệp giao diện trùng khớp với bản dựng từ `644f454e` theo [phép đối chiếu SHA-256](36-CI-CD.md). Nhóm chạy [bốn ca Playwright công khai](35B-Playwright.md) về tìm kiếm, xem chi tiết và đổi ngôn ngữ. Cả bốn ca đều đạt.
+
+Các mục 1.1–1.3 trình bày kết quả đo ngày 12 và 17/12 trên các phiên bản trước. Cần chạy lại từng bộ kiểm thử trên `f5653e52` để so sánh hiệu năng, nghiệp vụ và độ chính xác của phản hồi AI.
 
 ### 1.1. Tối ưu hiệu năng API danh mục tỉnh
 
@@ -72,7 +92,7 @@ Các kịch bản nghiệp vụ và kiểm soát quyền truy cập đều đạ
 
 - [Phụ lục 35B – Danh sách kịch bản Playwright](35B-Playwright.md).
 
-- [Mã nguồn kiểm thử E2E](../../../frontend/e2e).
+- [Mã nguồn kiểm thử E2E](https://github.com/GinNgo/hotel-saas-v2/tree/2db3912d01c58ad1f900f17ccbf0bd8d68a9a67c/frontend/e2e).
 
 ### 1.3. Kiểm chứng độ chính xác dữ liệu trong chức năng AI
 
@@ -98,7 +118,7 @@ Cả tám truy vấn đều trả về kết quả phù hợp với dữ liệu 
 
 ## 2. Điều kiện bổ sung minh chứng chính thức
 
-Tính đến ngày 24/12/2026, nhóm chưa có minh chứng chính thức về công bố khoa học, giải thưởng, ứng dụng tại đơn vị sử dụng hoặc sở hữu trí tuệ.
+Tính đến ngày 25/12/2026, hồ sơ của nhóm chưa có minh chứng chính thức về công bố khoa học, giải thưởng, ứng dụng tại đơn vị sử dụng hoặc sở hữu trí tuệ.
 
 | Loại kết quả | Minh chứng cần bổ sung |
 | - | - |
