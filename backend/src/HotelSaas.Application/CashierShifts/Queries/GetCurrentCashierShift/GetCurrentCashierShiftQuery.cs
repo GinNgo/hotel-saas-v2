@@ -61,38 +61,10 @@ public sealed class GetCurrentCashierShiftQueryHandler : IRequestHandler<GetCurr
         var utcNow = DateTime.UtcNow;
         var effectiveNowUtc = utcNow < shift.OpenedAtUtc ? shift.OpenedAtUtc : utcNow;
 
-        var paymentSamples = await _context.Payments
-            .AsNoTracking()
-            .Where(p => p.TenantId == tenantId.Value &&
-                        p.PropertyId == propertyId.Value &&
-                        p.PaidAtUtc.HasValue &&
-                        p.PaidAtUtc.Value >= shift.OpenedAtUtc &&
-                        p.PaidAtUtc.Value <= effectiveNowUtc)
-            .Select(p => new CashierShiftTransactionSample(
-                p.Id,
-                p.TenantId,
-                p.PropertyId,
-                p.Amount,
-                p.Method,
-                p.Status,
-                p.TransactionRef,
-                p.PaidAtUtc,
-                null))
-            .ToListAsync(cancellationToken);
+        var liveRecon = await CashierDrawerReconciliation.CalculateAsync(
+            _context, shift, effectiveNowUtc, shift.OpeningFloatVnd, cancellationToken);
 
-        var liveRecon = CashierShiftReconciliationCalculator.Reconcile(
-            new CashierShiftReconciliationInput(
-                TenantId: tenantId.Value,
-                PropertyId: propertyId.Value,
-                OpenedAtUtc: shift.OpenedAtUtc,
-                ClosedAtUtc: effectiveNowUtc,
-                OpeningFloatVnd: shift.OpeningFloatVnd,
-                ActualCountedCashVnd: shift.OpeningFloatVnd,
-                Transactions: paymentSamples,
-                CashierUserId: shift.CashierUserId,
-                AttributionScope: CashierShiftAttributionScope.PropertyWindow));
-
-        var dto = CashierShiftDto.FromEntity(shift, shift.Property?.Name, liveRecon.CashRefundPayoutVnd, liveRecon);
+        var dto = CashierShiftDto.FromEntity(shift, shift.Property?.Name, liveReconciliation: liveRecon);
         return new CurrentCashierShiftResponse(true, dto);
     }
 }

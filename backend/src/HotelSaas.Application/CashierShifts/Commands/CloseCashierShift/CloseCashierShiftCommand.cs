@@ -87,36 +87,8 @@ public sealed class CloseCashierShiftCommandHandler : IRequestHandler<CloseCashi
         var utcNow = DateTime.UtcNow;
         var effectiveClosedAtUtc = utcNow < shift.OpenedAtUtc ? shift.OpenedAtUtc : utcNow;
 
-        var paymentSamples = await _context.Payments
-            .AsNoTracking()
-            .Where(p => p.TenantId == tenantId.Value &&
-                        p.PropertyId == propertyId.Value &&
-                        p.PaidAtUtc.HasValue &&
-                        p.PaidAtUtc.Value >= shift.OpenedAtUtc &&
-                        p.PaidAtUtc.Value <= effectiveClosedAtUtc)
-            .Select(p => new CashierShiftTransactionSample(
-                p.Id,
-                p.TenantId,
-                p.PropertyId,
-                p.Amount,
-                p.Method,
-                p.Status,
-                p.TransactionRef,
-                p.PaidAtUtc,
-                null))
-            .ToListAsync(cancellationToken);
-
-        var reconciliation = CashierShiftReconciliationCalculator.Reconcile(
-            new CashierShiftReconciliationInput(
-                TenantId: tenantId.Value,
-                PropertyId: propertyId.Value,
-                OpenedAtUtc: shift.OpenedAtUtc,
-                ClosedAtUtc: effectiveClosedAtUtc,
-                OpeningFloatVnd: shift.OpeningFloatVnd,
-                ActualCountedCashVnd: request.ActualCountedCashVnd,
-                Transactions: paymentSamples,
-                CashierUserId: shift.CashierUserId,
-                AttributionScope: CashierShiftAttributionScope.PropertyWindow));
+        var reconciliation = await CashierDrawerReconciliation.CalculateAsync(
+            _context, shift, effectiveClosedAtUtc, request.ActualCountedCashVnd, cancellationToken);
 
         var oldValues = new
         {
@@ -157,6 +129,7 @@ public sealed class CloseCashierShiftCommandHandler : IRequestHandler<CloseCashi
                     shift.CashRevenueVnd,
                     shift.TransferRevenueVnd,
                     shift.RefundPayoutVnd,
+                    reconciliation.UnattributedCashExcludedCount,
                     shift.ExpectedCashVnd,
                     shift.ActualCountedCashVnd,
                     shift.VarianceVnd,
@@ -166,6 +139,6 @@ public sealed class CloseCashierShiftCommandHandler : IRequestHandler<CloseCashi
                 cancellationToken: cancellationToken);
         }
 
-        return CashierShiftDto.FromEntity(shift, shift.Property?.Name, reconciliation.CashRefundPayoutVnd);
+        return CashierShiftDto.FromEntity(shift, shift.Property?.Name, liveReconciliation: reconciliation);
     }
 }

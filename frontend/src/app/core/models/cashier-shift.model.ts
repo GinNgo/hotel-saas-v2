@@ -16,6 +16,7 @@ export interface CashierShiftDto {
   transferRevenueVnd: number;
   refundPayoutVnd: number;
   cashRefundPayoutVnd?: number;
+  unattributedCashExcludedCount?: number;
   expectedCashVnd: number;
   actualCountedCashVnd?: number | null;
   varianceVnd?: number | null;
