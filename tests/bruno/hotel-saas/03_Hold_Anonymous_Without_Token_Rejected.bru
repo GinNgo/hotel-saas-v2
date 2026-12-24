@@ -10,6 +10,12 @@ post {
   auth: none
 }
 
+script:pre-request {
+  if (!bru.getVar("expectedTotalAmount") || !bru.getVar("startAtUtc") || !bru.getVar("endAtUtc")) {
+    throw new Error("Run request 02 first to calculate the quote.");
+  }
+}
+
 body:json {
   {
     "propertySlug": "{{propertySlug}}",
@@ -18,24 +24,12 @@ body:json {
     "startAtUtc": "{{startAtUtc}}",
     "endAtUtc": "{{endAtUtc}}",
     "guestName": "Attacker Ghost",
-    "guestEmail": "attacker@ghost.com",
+    "guestEmail": "bruno@example.com",
     "guestPhone": "{{validPhone}}",
     "numberOfGuests": 2,
-    "expectedTotalAmount": 3200000,
+    "expectedTotalAmount": {{expectedTotalAmount}},
     "firebaseIdToken": null
   }
-}
-
-script:pre-request {
-  const now = new Date();
-  const checkIn = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const checkOut = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
-  const checkInDate = checkIn.toISOString().slice(0, 10);
-  const checkOutDate = checkOut.toISOString().slice(0, 10);
-  bru.setVar("checkInDate", checkInDate);
-  bru.setVar("checkOutDate", checkOutDate);
-  bru.setVar("startAtUtc", `${checkInDate}T07:00:00Z`);
-  bru.setVar("endAtUtc", `${checkOutDate}T05:00:00Z`);
 }
 
 assert {

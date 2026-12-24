@@ -1,0 +1,84 @@
+================================================================================
+KHAI BÁO SỬ DỤNG TRÍ TUỆ NHÂN TẠO (AI) VÀ PROMPT THỰC HIỆN TUẦN 05 - TUẦN 06
+================================================================================
+Trường: Đại học Sư phạm Kỹ thuật TP.HCM - Khoa CNTT - Bộ môn Công nghệ Phần mềm
+Mã đề tài: 578 - Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)
+Giảng viên hướng dẫn: ThS. Huỳnh Xuân Phụng (phunghx@hcmute.edu.vn)
+Thời gian tổng hợp: 02/11/2026 - 18/11/2026 (Tuần 05: PR #21-#22; Tuần 06: PR #23-#28)
+GitHub: https://github.com/GinNgo/hotel-saas-v2 (develop @ c297b58 | main @ 5cf0a78)
+VPS Staging: https://luxustay.duckdns.org
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 1: NGÔ VÕ TUẤN AN (MSSV: 24TX810001 - NHÓM TRƯỞNG, KIẾN TRÚC & HẠ TẦNG)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+Google Antigravity IDE
+
+[Ô 2: Phiên bản / model]
+Gemini 3.8 Flash (Tuần 05) và Gemini trong Google Antigravity IDE (Tuần 06)
+
+[Ô 3: Prompt đã dùng (Tuần 05 - Tuần 06)]
+- [Tuần 05 - Prompt 1 - Firebase Phone OTP & Sandbox]: Tích hợp Firebase Web SDK v13 xác thực SĐT khách vãng lai theo chuẩn E.164 (+84) kèm reCAPTCHA Invisible; bổ sung số sandbox <TEST_PHONE> (mã <OTP_TEST>) để kiểm thử không tốn cước SMS và tách màn hình đăng ký thành 2 tab Email / SĐT.
+- [Tuần 05 - Prompt 2 - Dual-Verification, Social OAuth & CI/CD VPS]: Áp dụng chính sách Dual-Verification cho khách giữ phòng và nhân sự PMS; tích hợp Google OAuth (Google.Apis.Auth) và Facebook OAuth native; viết migration tự xác thực cho tài khoản nhân sự test và workflow .github/workflows/cd-vps.yml tự động build GHCR, deploy VPS Staging.
+- [Tuần 06 - Prompt 3 - Cụm giám sát PLG trên VPS dùng chung]: Thiết lập Prometheus, Loki, Promtail, Grafana tại docker/docker-compose.observability.yml chạy chung mạng treeseo-production_edge với dịch vụ sẵn có; thêm bộ lọc theo container, level, tenant_id, property_id và panel Loki Error Log; cấu hình Caddy mở /hubs/*, /grafana*, chặn /metrics, /swagger* từ Internet và bổ sung --rollback trong deploy/deploy.sh.
+- [Tuần 06 - Prompt 4 - Clean Architecture, bảo mật token & địa lý 34 tỉnh]: Tách interface ISystemMetricsRecorder ở tầng Application để ProcessVnpayIpnCommand và NotificationHub ghi metric thật; chặn dev-mock-token: trên Production/Staging ở cả backend lẫn frontend; hoàn thiện tìm kiếm 34 tỉnh/thành, reverse geocode GPS và kiểm soát CORS/in ấn.
+
+[Ô 4: Nội dung AI tạo ra còn sai sót]
+- Tuần 05: AI ban đầu chỉ viết luồng gửi SMS thật gây cạn hạn ngạch Firebase (auth/quota-exceeded); chặn luôn các tài khoản nhân sự test PMS (ERR_VERIFICATION_REQUIRED); đề xuất build Docker trực tiếp trên VPS làm quá tải RAM; dùng modal giả lập thay vì popup OAuth native.
+- Tuần 06: AI tạo thư mục monitoring thừa và chạy thêm container Caddy trùng cổng 80/443; gọi trực tiếp SystemMetricsRegistry (WebApi) từ Infrastructure vi phạm Clean Architecture; để Frontend tự bật isMockMode = true ngay cả trên môi trường thật.
+
+[Ô 5: Phần sinh viên đã sửa và kiểm chứng]
+- Tuần 05: Bổ sung sandbox OTP <OTP_TEST> (<TEST_PHONE>), viết migration 20261111163000_AutoVerifyPersonnelTestAccounts kèm cơ chế tự khôi phục cờ xác thực cho tài khoản seed khi đăng nhập; chuyển build Docker sang GitHub Actions + GHCR và deploy PR #22 thành công (Backend 600/600, Frontend 628/628).
+- Tuần 06: Gom toàn bộ cấu hình vào docker-compose.observability.yml nối mạng treeseo-production_edge, khóa CIDR Grafana 127.0.0.1/32; tách ISystemMetricsRecorder (17 cases ObservabilityMetricsAndLoggingTests); thêm guard !environment.production kèm unit test (CI Backend 633/633, Vitest 640/640, Staging /health, /health/ready, /grafana/api/health trả HTTP 200).
+
+Minh chứng Commit GitHub: 4f60765, 894cc4d, 8a8ebbe, 02038cb, ef4693d, a634207, 4938464, 706c3ac, 2c76cb5, e57aa4a, 3deffa2
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 2: NGUYỄN KHÔI NGUYÊN (MSSV: 24TX810011 - HÓA ĐƠN QR, K6 & BÁO CÁO)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+OpenAI Codex và Google Antigravity IDE
+
+[Ô 2: Phiên bản / model]
+GPT-6 Astra (Tuần 05) và OpenAI Codex / Google Antigravity IDE (Tuần 06)
+
+[Ô 3: Prompt đã dùng (Tuần 05 - Tuần 06)]
+- [Tuần 05 - Prompt 1 - Nhúng mã QR vào hóa đơn PDF]: Dùng thư viện QRCoder sinh ảnh PNG mã QR trực tiếp trong bộ nhớ backend nhúng vào hóa đơn PDF A4, trỏ về trang tra cứu đơn đặt phòng theo LookupToken mà không gọi API ngoài.
+- [Tuần 05 - Prompt 2 - Phương thức thanh toán ưu tiên & lọc báo cáo]: Bổ sung cột PaymentMethodPreference vào bảng Reservations; thêm bộ lọc báo cáo doanh thu theo tuần, tháng, quý, năm, loại phòng và tối ưu LINQ GroupBy / Sum chạy tại PostgreSQL.
+- [Tuần 06 - Prompt 3 - Chuẩn hóa bộ test tải k6]: Tham số hóa scripts/load-tests/signalr-hub.k6.js và vnpay-checkout-ipn.k6.js theo 3 cấp smoke / load / stress; tạo tenant và tài khoản thật trong setup(); thêm warmupSignalRHub() tránh nhiễu JIT và che token nhạy cảm trước khi xuất JSON.
+- [Tuần 06 - Prompt 4 - Phân quyền RBAC & làm sạch Báo cáo]: Gắn [RequirePermission("REPORTS", 1)] tại ReportsController.cs, bổ sung kiểm tra IsTenantWide và EnsurePropertyAccess chặn xem chéo chi nhánh; xóa bỏ tỷ lệ thanh toán giả ở backend và dữ liệu fallback cứng trong reports.page.ts.
+
+[Ô 4: Nội dung AI tạo ra còn sai sót]
+- Tuần 05: AI đề xuất gọi dịch vụ API ngoài để sinh mã QR gây phụ thuộc mạng; tải toàn bộ đơn đặt phòng về RAM backend rồi mới lọc bằng C#.
+- Tuần 06: AI bắn k6 thẳng 150 VUs không ramp-up kèm JWT giả demo-load-test-jwt-token gây HTTP 401, không warmup JIT và trỏ .NET user-secrets vào DB từ xa gây chậm WAN RTT (~30ms); giữ tỷ lệ thanh toán giả 0.45 / 0.35 / 0.20 ở backend, fallback cứng 784000000 / 493000000 trong reports.page.ts và thiếu kiểm tra quyền đọc báo cáo.
+
+[Ô 5: Phần sinh viên đã sửa và kiểm chứng]
+- Tuần 05: Sinh QR in-memory bằng QRCoder và quét kiểm chứng trực tiếp bằng camera điện thoại; chuyển phép tổng hợp sang PostgreSQL GroupBy (PR #21).
+- Tuần 06: Chia 3 cấp smoke / load / stress, thêm warmupSignalRHub(), tạo tenant thật trong setup(), ép nối DB local 5435 khi đo và chạy smoke đạt 100% (SignalR 1,530/1,530 checks, p95 negotiate 4.02ms; VNPay 300/300 checks, p95 IPN 19.75ms, 0 lỗi 5xx; mức load/stress đã kiểm tra bằng k6 inspect, chưa chạy lên VPS Staging); gắn [RequirePermission("REPORTS", 1)] và xóa sạch số liệu giả BE + FE.
+
+Minh chứng Commit GitHub: 96a559a, b8bef69, a634207, 4938464, e57aa4a
+
+--------------------------------------------------------------------------------
+THÀNH VIÊN 3: TRẦN TRỌNG TÂN (MSSV: 24TX810025 - HOÀN TIỀN D23, REALTIME & E2E)
+--------------------------------------------------------------------------------
+[Ô 1: Công cụ AI]
+Google Antigravity IDE và OpenAI Codex
+
+[Ô 2: Phiên bản / model]
+Gemini 3.8 Flash và GPT-6 Astra
+
+[Ô 3: Prompt đã dùng (Tuần 05 - Tuần 06)]
+- [Tuần 05 - Prompt 1 - Hoàn tiền D23 chống chi trùng]: Xây dựng màn hình và MediatR command duyệt/chi hoàn tiền D23 tại quầy thu ngân với khóa giao dịch PostgreSQL pg_advisory_xact_lock chống chi trùng khi nhiều thu ngân thao tác cùng lúc.
+- [Tuần 05 - Prompt 2 - SignalR 3 sự kiện & quét giữ phòng hết hạn]: Mở rộng NotificationHub thêm 3 sự kiện phân luồng theo TenantId + PropertyId; viết ExpiredHoldSweepBackgroundService quét đơn giữ phòng quá hạn mỗi 15 giây và cập nhật scripts/verify-signalr-e2e.mjs.
+- [Tuần 06 - Prompt 3 - HTTP E2E cô lập chéo chi nhánh]: Viết 7 test [Fact] trong CrossBranchSecurityE2ETests.cs chạy qua WebApplicationFactory<Program>, JwtService thật, TenantPropertyContextMiddleware và PostgreSQL thật để kiểm chứng chặn giả mạo X-Property-Id và truy cập chéo chi nhánh/tenant.
+- [Tuần 06 - Prompt 4 - Bruno Staging & ổn định fixture test]: Tạo tests/bruno/hotel-saas/environments/Staging.bru không dùng token mock, chuyển ngày cố định sang script:pre-request động và sửa lỗi lệch mốc ca 22:00 giờ Việt Nam trong RefundApprovalManagementTests.cs.
+
+[Ô 4: Nội dung AI tạo ra còn sai sót]
+- Tuần 05: AI cộng tiền chi hoàn vào tổng doanh thu thu ngân; chỉ dùng SemaphoreSlim trong RAM không chống trùng khi chạy nhiều container; gọi API nội bộ thay vì API công khai trong script E2E và chỉ kiểm tra hết hạn giữ phòng ở frontend.
+- Tuần 06: AI viết sai route /api/v1/properties/.../rooms và gợi ý mock ICurrentTenantService trong HTTP E2E; giữ ngày quá khứ cố định 2026-11-20 trong Bruno và để fixture test D23 lỗi khi chạy sau 22:00 UTC+7.
+
+[Ô 5: Phần sinh viên đã sửa và kiểm chứng]
+- Tuần 05: Tách riêng công thức thu và hoàn tiền, bổ sung pg_advisory_xact_lock kèm test Task.WhenAll (15/15 pass) và ExpiredHoldSweepBackgroundService (17/17 pass); sửa scripts/verify-signalr-e2e.mjs chạy đúng luồng công khai từ tìm phòng đến hoàn tiền D23.
+- Tuần 06: Sửa đúng route thật chạy qua JwtService + PostgreSQL trong CrossBranchSecurityE2ETests.cs (7/7 [Fact] pass); thêm Staging.bru + script:pre-request động và cố định mốc ca trong RefundApprovalManagementTests.cs (PR #26).
+
+Minh chứng Commit GitHub: f74bb52, b553c9b, a634207, 48184cc, e57aa4a
