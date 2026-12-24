@@ -118,6 +118,7 @@ export const CORE_EN = {
   'nav.staff': 'Staff & permissions',
   'nav.roles': 'Roles & Permissions',
   'nav.subscriptions': 'SaaS Subscription',
+  'nav.supportInbox': 'System support',
   'nav.supportGrants': 'Support Access Grants',
   'nav.auditLogs': 'Activity log',
   'nav.groupPlatformAdmin': 'General',

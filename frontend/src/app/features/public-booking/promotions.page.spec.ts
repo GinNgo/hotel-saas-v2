@@ -116,6 +116,8 @@ describe('PromotionsPageComponent', () => {
     mockBookingService.getPromotions.mockReturnValue(of([sampleDeal]));
     const router = TestBed.inject(Router);
     const navigateSpy = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
 
     const fixture = TestBed.createComponent(PromotionsPageComponent);
     fixture.detectChanges();
@@ -137,7 +139,14 @@ describe('PromotionsPageComponent', () => {
 
     const applyBtn = host.querySelector<HTMLButtonElement>('[data-testid="apply-deal-btn"]');
     expect(applyBtn).not.toBeNull();
-    applyBtn!.click();
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
+      applyBtn!.click();
+      expect(writeText).toHaveBeenCalledWith('LUXE20');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
 
     expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1);
     expect(navigateSpy).toHaveBeenCalledWith(['/booking/explore'], {

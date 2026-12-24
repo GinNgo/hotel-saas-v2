@@ -3,6 +3,8 @@ import {
   DestroyRef,
   Injector,
   Input,
+  OnChanges,
+  SimpleChanges,
   computed,
   inject,
   signal,
@@ -15,8 +17,10 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { filter, map, startWith } from 'rxjs';
-import { AiChatLocation, AiChatMessage, AiChatResponse, SuggestedRoomCardDto } from '../../../core/models/ai.model';
+import { filter, map, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
+import { GuestBookingSummaryDto } from '../../../core/models/guest-account.model';
+import { GuestConversationsService } from '../../../core/services/guest-conversations.service';
+import { GuestConversation, AiChatLocation, AiChatMessage, AiChatResponse, SuggestedRoomCardDto } from '../../../core/models/ai.model';
 import { AiSmartExtractedFiltersDto, RentalType } from '../../../core/models/public-booking.model';
 import { readPublicStay } from '../../../core/models/public-stay-context';
 import { I18nService } from '../../../core/i18n/i18n.service';
@@ -25,6 +29,7 @@ import { getStartOfNextDayUtc, resolveRoomThumbnail } from '../../../core/utils'
 import { VndCurrencyPipe } from '../../pipes/vnd-currency.pipe';
 
 interface ChatSubmission {
+  clientMessageId: string;
   message: string;
   history: AiChatMessage[];
   location?: AiChatLocation;
@@ -37,6 +42,7 @@ interface ChatThreadMessage extends AiChatMessage {
   localEnglishText?: string;
   response?: AiChatResponse;
   retry?: ChatSubmission;
+  restored?: boolean;
 }
 
 interface RoomBookingParams {
@@ -57,14 +63,12 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [CommonModule, A11yModule, RouterLink, VndCurrencyPipe],
   template: `
-    <!-- Floating Trigger Button: compact 48x48 round FAB below xl (1280px) so it stays unobtrusive on
-         narrow viewports; labeled Indochine Jade pill from xl (1280px+, including 1440x900).
-         On /booking/explore, the closed FAB hides only below lg so it never covers mobile map controls,
-         while keeping the FAB visible on lg+ and the open chat dialog accessible everywhere.
-         Pages with a sticky bottom CTA bar can raise it via the --ai-fab-offset CSS variable. -->
+    @if (isOpen()) {
+      <div class="fixed inset-0 z-50 bg-[var(--surface-overlay)]" aria-hidden="true" (click)="close()"></div>
+    }
     @if (showFloatingTrigger || isOpen()) {
       <div
-        data-testid="ai-fab-container"
+        data-testid="ai-fab-container" [style.z-index]="isOpen() ? 1001 : null"
         class="fixed flex flex-col items-end max-w-[calc(100vw-1.5rem)] pointer-events-none"
         [ngClass]="isOpen()
           ? 'bottom-3 right-3 sm:bottom-3 sm:right-6 z-50'
@@ -76,21 +80,22 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             type="button"
             (click)="open()"
             data-testid="ai-fab"
-            [ngClass]="isExploreRoute() ? 'hidden lg:flex' : 'flex'"
-            class="pointer-events-auto group relative w-12 h-12 xl:w-auto xl:h-auto min-h-11 min-w-11 items-center justify-center xl:justify-start gap-2 p-0 xl:px-3.5 xl:py-2.5 max-w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] rounded-full shadow-lg border border-[var(--brand-primary-hover)] hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
+            [class.explore]="isExploreRoute()"
+            [attr.aria-expanded]="false"
+            class="flex pointer-events-auto group relative w-12 h-12 xl:w-auto xl:h-auto min-h-11 min-w-11 items-center justify-center xl:justify-start gap-2 p-0 xl:px-3.5 xl:py-2.5 max-w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] rounded-full shadow-lg border border-[var(--brand-primary-hover)] hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
             [attr.aria-label]="i18n.pick('Mở Trợ lý AI LuxeStay', 'Open LuxeStay AI assistant')"
             [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
             aria-haspopup="dialog"
           >
-            <div class="relative flex items-center justify-center w-7 h-7 rounded-full bg-[var(--brand-primary-hover)] shrink-0">
-              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                <path d="M20 3v4"/>
-                <path d="M22 5h-4"/>
-                <path d="M4 17v2"/>
-                <path d="M5 18H3"/>
-              </svg>
-            </div>
+            <svg viewBox="0 0 50 54" class="ai-lantern w-10 h-10 shrink-0" aria-hidden="true" fill="none">
+              <path stroke="currentColor" stroke-width="2" d="M20 10a5 5 0 0 1 10 0M25 40v9"/>
+              <path fill="#F59E0B" d="M25 43l-4 9h8z"/>
+              <rect x="5" y="10" width="40" height="31" rx="15.5" fill="#F59E0B"/>
+              <ellipse cx="25" cy="25" rx="13" ry="16" fill="#FBBF24"/>
+              <path d="M17 11h16m-16 29h16" stroke="#0D2E28" stroke-width="4" stroke-linecap="round"/>
+              <path d="M18 23v2m14-2v2m-10 4q3 4 6 0" stroke="#0D2E28" stroke-width="2.8" stroke-linecap="round"/>
+              <path fill="currentColor" d="M42 3l1.7 5 5.3 2-5.3 2-1.7 5-1.8-5-5.2-2 5.2-2z"/>
+            </svg>
             <span class="hidden xl:inline text-xs font-bold tracking-wide whitespace-nowrap pr-0.5" data-testid="ai-fab-label">
               {{ i18n.pick('Trợ lý AI', 'AI assistant') }}
             </span>
@@ -101,15 +106,20 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
       @if (isOpen()) {
         <div
           cdkTrapFocus
-          class="pointer-events-auto ai-dialog w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:w-[400px] sm:max-w-[400px] max-h-[calc(100dvh-5rem)] bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl shadow-2xl border border-[var(--border-subtle)] flex flex-col overflow-hidden motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 duration-200"
-          [ngClass]="messages().length > 1 || loading() ? 'h-[480px] sm:h-[520px]' : 'h-auto'"
+          class="pointer-events-auto ai-dialog w-[calc(100vw-1.5rem)] max-w-[calc(100vw-1.5rem)] sm:w-[400px] sm:max-w-[400px] bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl shadow-2xl border border-[var(--border-subtle)] flex flex-col overflow-hidden "
+          data-testid="ai-chat-panel"
+          [class.sheet]="showFloatingTrigger"
+          [style.--visible-height]="viewportHeight()"
+          [style.--keyboard-inset]="keyboardInset()"
+          [style.height]="showFloatingTrigger ? null : (messages().length > 1 || loading() ? 'min(520px, 80dvh)' : 'auto')"
           role="dialog"
           aria-modal="true"
           [attr.aria-label]="i18n.pick('Khung trò chuyện với Trợ lý AI LuxeStay', 'Chat with the LuxeStay AI assistant')"
           (keydown.escape)="closeOnEscape($event)"
         >
+          <div class="flex flex-col min-h-0 flex-auto" [attr.inert]="preview() ? '' : null">
           <!-- Chat Header -->
-          <div data-testid="ai-chat-header" class="px-2.5 py-1.5 sm:px-3 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-between gap-1.5 shadow-xs">
+          <div data-testid="ai-chat-header" class="shrink-0 px-2.5 py-1.5 sm:px-3 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-between gap-1.5 shadow-xs">
             <div class="flex items-center gap-2 min-w-0">
               <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shadow-inner shrink-0">
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -126,23 +136,32 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 </div>
                 <div class="text-xs leading-tight text-[var(--brand-primary-fg)] opacity-90 flex items-center gap-1 truncate tabular-nums">
                   <span class="w-1.5 h-1.5 rounded-full bg-[var(--brand-primary-fg)] shrink-0"></span>
-                  <span class="truncate">{{ i18n.pick('Tư vấn phòng & điểm lân cận', 'Rooms & nearby attractions') }}</span>
+                  <span class="truncate">{{ i18n.pick('Phòng & điểm đến', 'Rooms & places') }}</span>
                 </div>
               </div>
             </div>
 
             <div class="flex items-center gap-0.5 shrink-0">
+              @if (saveHistory && accountKey) {
+                <button type="button" data-testid="ai-history" (click)="toggleHistory()"
+                  [attr.aria-expanded]="historyOpen()" [disabled]="historyBusy()"
+                  class="grid place-items-center min-h-11 min-w-11 rounded-lg hover:bg-black/10"
+                  [attr.aria-label]="i18n.pick('Lịch sử trò chuyện', 'Chat history')" [title]="i18n.pick('Lịch sử trò chuyện', 'Chat history')">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 12a9 9 0 1 0 3-6.7L3 8m0-5v5h5m4 0v5l3 1"/>
+                  </svg>
+                </button>
+              }
               <button
-                type="button"
+                type="button" data-testid="ai-chat-new"
                 (click)="clearHistory()"
                 [disabled]="loading()"
                 class="min-h-11 min-w-11 flex items-center justify-center text-[var(--brand-primary-fg)] hover:opacity-80 rounded-lg hover:bg-black/10 transition-colors cursor-pointer"
-                [title]="i18n.pick('Làm mới cuộc trò chuyện', 'Start a new chat')"
-                [attr.aria-label]="i18n.pick('Làm mới cuộc trò chuyện', 'Start a new chat')"
+                [title]="i18n.pick('Trò chuyện mới', 'Start a new chat')"
+                [attr.aria-label]="i18n.pick('Trò chuyện mới', 'Start a new chat')"
               >
                 <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                  <path d="M3 3v5h5"/>
+                  <path d="M12 3v18M3 12h18"/>
                 </svg>
               </button>
               <button
@@ -161,80 +180,51 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             </div>
           </div>
 
-          <!-- Quick Suggestion Chips & GPS Toggle -->
-          @if (messages().length <= 1 || locationStatus()) {
-            <div class="px-2.5 py-1.5 bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] space-y-1 min-w-0">
-              @if (messages().length <= 1) {
-                <div
-                  data-testid="ai-quick-prompts"
-                  class="flex flex-wrap items-center gap-1.5 max-w-full text-xs"
-                >
-                  <button
-                    type="button"
-                    (click)="toggleUserLocation()"
-                    [disabled]="locatingGps()"
-                    [ngClass]="userLocation()
-                      ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
-                      : 'bg-[var(--surface-card)] text-[var(--brand-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)]'"
-                    class="min-h-11 px-2.5 py-1.5 rounded-full border transition-colors font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                  >
-                    @if (locatingGps()) {
-                      <svg class="w-3.5 h-3.5 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
-                      </svg>
-                      <span>{{ i18n.pick('Đang định vị...', 'Finding location...') }}</span>
-                    } @else if (userLocation()) {
-                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                        <circle cx="12" cy="10" r="3"/>
-                      </svg>
-                      <span>{{ i18n.pick('Đã bật vị trí', 'Location on') }}</span>
-                    } @else {
-                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
-                        <circle cx="12" cy="10" r="3"/>
-                      </svg>
-                      <span>{{ i18n.pick('Định vị gần tôi', 'Near me') }}</span>
-                    }
-                  </button>
-                  @for (prompt of quickPrompts(); track prompt) {
-                    <button
-                      type="button"
-                      (click)="sendQuickPrompt(prompt)"
-                      [disabled]="loading()"
-                      class="min-h-11 max-w-full px-2.5 py-1.5 rounded-full bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-left transition-colors font-medium cursor-pointer disabled:opacity-50"
-                    >
-                      {{ prompt }}
+          @if (historyOpen()) {
+            <section class="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 text-sm" data-testid="ai-history-panel">
+              <button type="button" class="min-h-11 font-semibold text-[var(--brand-primary)]" (click)="toggleHistory()">
+                ← {{ i18n.pick('Quay lại', 'Back to chat') }}
+              </button>
+              <h2 class="text-lg font-bold">{{ i18n.pick('Lịch sử trò chuyện', 'Chat history') }}</h2>
+              <p class="mb-3 text-xs text-[var(--text-secondary)]">{{ i18n.pick('Mỗi cuộc trò chuyện tự xóa sau 90 ngày kể từ tin cuối.', 'Each chat expires 90 days after its last message.') }}</p>
+              @if (historyBusy()) { <p role="status">{{ i18n.pick('Đang tải…', 'Loading…') }}</p> }
+              @if (historyError()) {
+                <p role="alert">{{ i18n.pick('Không thể cập nhật lịch sử.', 'Could not update chat history.') }}</p>
+                <button type="button" (click)="loadHistory()" class="min-h-11 text-[var(--brand-primary)]">{{ i18n.pick('Thử lại', 'Retry') }}</button>
+              }
+              @for (item of conversations(); track item.id) {
+                <div class="py-2 border-t border-[var(--border-subtle)]">
+                  <div class="flex gap-2 items-center">
+                    <button type="button" class="min-w-0 grow text-left min-h-11" data-testid="ai-chat-resume"
+                      [disabled]="historyBusy() || loading()" (click)="resume(item)">
+                      <span class="block truncate font-semibold">{{ item.title || i18n.pick('Trò chuyện mới', 'New chat') }}</span>
+                      <span class="block text-xs text-[var(--text-muted)]">
+                        {{ i18n.pick('Tự xóa ngày', 'Expires') }} {{ item.expiresAt | date:'dd/MM/yyyy HH:mm' }}
+                      </span>
                     </button>
+                    <button type="button" class="min-h-11 px-2 font-medium text-[var(--status-danger-fg)]" data-testid="ai-chat-delete"
+                      [disabled]="historyBusy()" (click)="confirmId.set(item.id)" [attr.aria-label]="i18n.pick('Xóa cuộc trò chuyện ', 'Delete chat ') + item.title">
+                      {{ i18n.pick('Xóa', 'Delete') }}
+                    </button>
+                  </div>
+                  @if (confirmId() === item.id) {
+                    <div class="rounded-lg px-3 py-2 bg-[var(--surface-subtle)]">
+                      <p>{{ i18n.pick('Xóa vĩnh viễn cuộc trò chuyện này?', 'Permanently delete this chat?') }}</p>
+                      <button type="button" class="min-h-11 mr-4 font-bold text-[var(--status-danger-fg)]"
+                        [disabled]="historyBusy()" (click)="removeConversation(item.id)">{{ i18n.pick('Xác nhận xóa', 'Confirm deletion') }}</button>
+                      <button type="button" class="min-h-11" (click)="confirmId.set(null)">{{ i18n.pick('Hủy', 'Cancel') }}</button>
+                    </div>
                   }
                 </div>
+              } @empty {
+                @if (!historyBusy() && !historyError()) { <p>{{ i18n.pick('Chưa có cuộc trò chuyện nào.', 'No saved chats yet.') }}</p> }
               }
-              @if (locationStatus(); as status) {
-                <div class="text-xs text-[var(--text-secondary)] px-1 flex items-center justify-between gap-2">
-                  <span>{{ i18n.pick(status[0], status[1]) }}</span>
-                  <button
-                    type="button"
-                    (click)="locationStatus.set(null)"
-                    class="min-h-11 min-w-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded-lg"
-                    [attr.aria-label]="i18n.pick('Đóng trạng thái định vị', 'Dismiss location message')"
-                  >
-                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M18 6 6 18"/>
-                      <path d="m6 6 12 12"/>
-                    </svg>
-                  </button>
-                </div>
-              }
-            </div>
-          }
-
+            </section>
+          } @else {
           <!-- Message Thread (Scrollable) -->
           <div
             #scrollContainer
-            class="overflow-y-auto bg-[var(--surface-canvas)] text-xs"
-            [ngClass]="messages().length > 1 || loading()
-              ? 'flex-1 min-h-0 p-3 space-y-3'
-              : 'px-3 py-1.5 space-y-1.5 max-h-[120px]'"
+            class="overflow-y-auto overscroll-contain bg-[var(--surface-canvas)] text-sm flex-auto min-h-0 p-3 space-y-3"
             role="log"
             aria-live="polite"
             [attr.aria-label]="i18n.pick('Tin nhắn với Trợ lý AI', 'AI assistant messages')"
@@ -308,21 +298,69 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                 </div>
 
                 @if (msg.response; as response) {
+                  @if (!accountKey && response.modelUsed === 'sign-in-required') {
+                    <a routerLink="/auth/login" [queryParams]="{ portal: 'guest', returnUrl: loginReturnUrl() }"
+                      (click)="close()" data-testid="ai-login"
+                      class="inline-flex items-center min-h-11 px-3 text-sm font-bold underline text-[var(--brand-primary)]">
+                      {{ i18n.pick('Đăng nhập để xem lịch sử', 'Sign in to see your history') }}
+                    </a>
+                  }
+                  @if (accountKey && saveHistory && response.modelUsed === 'account-history' && response.guestBookingId; as id) {
+                    <button type="button" data-testid="ai-booking" (click)="showBooking(msg.id, id)"
+                      [attr.aria-expanded]="bookingMessage() === msg.id"
+                      class="inline-flex items-center min-h-11 px-3 text-sm font-bold underline text-[var(--brand-primary)]">
+                      {{ bookingMessage() === msg.id ? i18n.pick('Thu gọn', 'Collapse') : i18n.pick('Xem chi tiết đơn', 'View booking details') }}
+                    </button>
+                    @if (bookingMessage() === msg.id) {
+                      <div class="rounded-xl bg-[var(--surface-subtle)] p-3 text-sm break-words" role="status">
+                        @if (bookingDetail(); as booking) {
+                          <h3 class="font-bold">{{ booking.property.name }}</h3>
+                          <p>{{ booking.roomTypeName }}</p>
+                          <p>{{ booking.checkInDate | date:'dd/MM/yyyy' }} – {{ booking.checkOutDate | date:'dd/MM/yyyy' }}</p>
+                          <p>{{ bookingStatus(booking.status) }}</p>
+                        } @else if (bookingError()) {
+                          {{ i18n.pick('Chưa thể xem đơn. Vui lòng thử lại.', 'Booking unavailable. Please try again.') }}
+                        } @else {
+                          {{ i18n.pick('Đang kiểm tra đơn…', 'Checking booking…') }}
+                        }
+                      </div>
+                    }
+                  }
+                  @if (showImages) {
+                    @for (image of response.destinationImages; track image.url) {
+                      @if (isCatalogImage(image.url)) {
+                        <figure #photo class="w-full overflow-hidden rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
+                          <button #zoom type="button" class="block w-full cursor-zoom-in" data-testid="ai-destination-image"
+                            [attr.aria-label]="i18n.pick('Phóng to ', 'Enlarge ') + image.alt"
+                            (click)="openPreview(zoom, image.url, image.alt, image.source, image.illustrative)">
+                            <img [src]="image.url" [alt]="image.alt" (error)="photo.hidden = true" class="aspect-video object-cover w-full" />
+                          </button>
+                          <figcaption class="px-3 py-2 text-xs text-[var(--text-secondary)] break-words">
+                            {{ image.alt }} · {{ image.illustrative ? i18n.pick('Ảnh minh họa · ', 'Illustration · ') : '' }}{{ image.source }}
+                          </figcaption>
+                        </figure>
+                      }
+                    }
+                  }
                   @for (room of response.recommendedRooms; track room.roomTypeId; let index = $index) {
                     @let stay = bookingParams(room, response.extractedFilters);
                     @let nightlyPrice = room.nightlyPrice ?? room.basePriceNight;
-                    @let canHold = stay.rentalType !== 'Hourly' && response.extractedFilters?.checkIn &&
+                    @let canHold = !msg.restored && stay.rentalType !== 'Hourly' && response.extractedFilters?.checkIn &&
                       response.extractedFilters?.checkOut && (room.availableRooms ?? 0) > 0 && (room.estimatedPrice ?? 0) > 0;
                     <article class="min-w-0 w-full rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 text-[var(--text-primary)]">
                       <div class="flex items-start gap-3">
-                        <div class="relative w-16 h-16 shrink-0 grid place-items-center overflow-hidden rounded-lg bg-[var(--surface-subtle)] text-[var(--text-muted)]" aria-hidden="true">
+                        <div class="relative w-16 h-16 shrink-0 grid place-items-center overflow-hidden rounded-lg bg-[var(--surface-subtle)] text-[var(--text-muted)]">
                           <svg class="w-5 h-5 pi-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <rect width="18" height="18" x="3" y="3" rx="2" ry="2"/>
                             <circle cx="9" cy="9" r="2"/>
                             <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/>
                           </svg>
-                          @if (resolveRoomThumbnail(room.roomTypeName, index, room.imageUrl); as thumbnail) {
-                            <img #roomThumbnail [src]="thumbnail" alt="" loading="lazy" (error)="roomThumbnail.hidden = true" class="absolute inset-0 w-full h-full object-cover" />
+                          @if (showImages && room.imageUrl && isCatalogImage(room.imageUrl) && resolveRoomThumbnail(room.roomTypeName, index, room.imageUrl); as thumbnail) {
+                            <button #roomPhoto type="button" class="absolute inset-0 cursor-zoom-in"
+                              [attr.aria-label]="i18n.pick('Xem ảnh ', 'View photo of ') + room.roomTypeName + ' · ' + room.propertyName"
+                              (click)="openPreview(roomPhoto, thumbnail, room.roomTypeName, room.propertyName)">
+                              <img [src]="thumbnail" [alt]="room.roomTypeName + ' · ' + room.propertyName" loading="lazy" (error)="roomPhoto.hidden = true" class="w-full h-full object-cover" />
+                            </button>
                           }
                         </div>
                         <div class="min-w-0 grow">
@@ -343,7 +381,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
                         </div>
                       </div>
                       <div class="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[var(--text-secondary)]">
-                        @if (room.availableRooms != null && room.availableRooms > 0 && stay.rentalType !== 'Hourly') {
+                        @if (!msg.restored && room.availableRooms != null && room.availableRooms > 0 && stay.rentalType !== 'Hourly') {
                           <span class="rounded-md bg-[var(--status-success-bg)] border border-[var(--status-success-border)] px-2 py-1 font-semibold text-[var(--status-success-fg)] tabular-nums">{{ i18n.pick('Còn ' + room.availableRooms + ' phòng', room.availableRooms + (room.availableRooms === 1 ? ' room left' : ' rooms left')) }}</span>
                         }
                         @if (room.distanceFormatted) { <span>{{ room.distanceFormatted }}</span> }
@@ -388,6 +426,76 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               </div>
             }
 
+          <!-- Quick Suggestion Chips & GPS Toggle -->
+          @if (messages()[0]?.id === 0 && messages().length === 1 || locationStatus()) {
+            <div class="py-1.5 space-y-1 min-w-0">
+              @if (messages()[0]?.id === 0 && messages().length === 1) {
+                <div
+                  data-testid="ai-quick-prompts"
+                  class="flex flex-wrap items-center gap-1.5 max-w-full text-xs"
+                >
+                  <button
+                    type="button"
+                    (click)="toggleUserLocation()"
+                    [disabled]="locatingGps()"
+                    [ngClass]="userLocation()
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
+                      : 'bg-[var(--surface-card)] text-[var(--brand-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)]'"
+                    class="min-h-11 px-2.5 py-1.5 rounded-full border transition-colors font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                  >
+                    @if (locatingGps()) {
+                      <svg class="w-3.5 h-3.5 shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
+                      </svg>
+                      <span>{{ i18n.pick('Đang định vị...', 'Finding location...') }}</span>
+                    } @else if (userLocation()) {
+                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                        <circle cx="12" cy="10" r="3"/>
+                      </svg>
+                      <span>{{ i18n.pick('Đã bật vị trí', 'Location on') }}</span>
+                    } @else {
+                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+                        <circle cx="12" cy="10" r="3"/>
+                      </svg>
+                      <span>{{ i18n.pick('Định vị gần tôi', 'Near me') }}</span>
+                    }
+                  </button>
+                  @for (prompt of quickPrompts(); track prompt) {
+                    <button
+                      type="button"
+                      (click)="sendQuickPrompt(prompt)"
+                      [disabled]="loading()"
+                      class="min-h-11 max-w-full px-2.5 py-1.5 rounded-full bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-secondary)] hover:text-[var(--brand-primary)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-left transition-colors font-medium cursor-pointer disabled:opacity-50"
+                    >
+                      {{ prompt }}
+                    </button>
+                  }
+                </div>
+              }
+              @if (locationStatus(); as status) {
+                <div class="text-xs text-[var(--text-secondary)] px-1 flex items-center justify-between gap-2">
+                  <span>{{ i18n.pick(status[0], status[1]) }}</span>
+                  <button
+                    type="button"
+                    (click)="locationStatus.set(null)"
+                    class="min-h-11 min-w-11 flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer rounded-lg"
+                    [attr.aria-label]="i18n.pick('Đóng trạng thái định vị', 'Dismiss location message')"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M18 6 6 18"/>
+                      <path d="m6 6 12 12"/>
+                    </svg>
+                  </button>
+                </div>
+              }
+            </div>
+          }
+
+            @if (saveHistory && accountKey && messages().length === 1 && messages()[0]?.id === 0) {
+              <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Tin nhắn được lưu trong tài khoản và tự xóa sau 90 ngày kể từ tin cuối.', 'Chats are saved to your account and expire 90 days after the last message.') }}</p>
+            }
             @if (loading()) {
               <div class="flex items-end gap-1.5 max-w-[85%] items-start">
                 <div class="w-6 h-6 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center text-xs shrink-0">
@@ -406,19 +514,18 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
           </div>
 
           <!-- Input Footer -->
-          <div class="px-2.5 py-1.5 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] flex items-start gap-2">
+          <div class="shrink-0 px-2.5 py-1.5 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] flex items-start gap-2">
             <div class="flex-1 min-w-0">
               <textarea
-                #draft
+                #draft data-testid="ai-chat-input"
                 [value]="userInput()"
                 (input)="userInput.set(draft.value.slice(0, 500))"
                 (keydown)="onInputKeydown($event)"
-                [placeholder]="i18n.pick('Nhập yêu cầu tìm phòng...', 'Describe the room you need...')"
+                [placeholder]="i18n.pick('Hỏi về điểm đến, phòng…', 'Ask about places or rooms…')"
                 [attr.aria-label]="i18n.pick('Nhập câu hỏi cho Trợ lý AI', 'Ask the AI assistant')"
                 aria-describedby="ai-chat-character-count"
                 maxlength="500"
                 rows="1"
-                [disabled]="loading()"
                 [ngClass]="userInput().includes('\n') || userInput().length > 36 ? 'overflow-y-auto' : 'overflow-y-hidden h-11'"
                 class="block w-full min-h-11 px-3 py-2 text-base rounded-xl border border-[var(--border-strong)] bg-[var(--surface-subtle)] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 focus:bg-[var(--surface-card)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)] focus:border-[var(--brand-primary)] resize-none max-h-24 motion-safe:transition-colors"
               ></textarea>
@@ -443,6 +550,17 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               </svg>
             </button>
           </div>
+          }
+          </div>
+          @if (preview(); as image) {
+            <figure class="absolute inset-0 flex flex-col bg-[var(--surface-card)] p-3" data-testid="ai-image-preview">
+              <button #closePreviewButton class="min-h-11 px-2 self-end font-semibold text-[var(--brand-primary)]" type="button" (click)="closePreview()">
+                {{ i18n.pick('Đóng ảnh', 'Close image') }} ×
+              </button>
+              <img class="flex-1 min-h-0 w-full object-contain" [src]="image.url" [alt]="image.alt" (error)="closePreview()" />
+              <figcaption class="py-3 text-sm break-words">{{ image.alt }} · {{ image.illustrative ? i18n.pick('Ảnh minh họa · ', 'Illustration · ') : '' }}{{ image.source }}</figcaption>
+            </figure>
+          }
         </div>
       }
       </div>
@@ -463,6 +581,20 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
         bottom: calc(var(--ai-fab-offset, 1.25rem) + env(safe-area-inset-bottom, 0px));
       }
     }
+    .ai-dialog { position: relative; max-height: calc(100dvh - 1.5rem); }
+    .ai-dialog.sheet {
+      height: calc(var(--visible-height, 100dvh) * 0.85);
+      margin-bottom: var(--keyboard-inset, 0px);
+    }
+    @media (max-width: 1023px) {
+      .explore { margin-bottom: 4.5rem; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .ai-lantern { transform-origin: center top; animation: sway 4s ease-in-out infinite; }
+      .sheet { animation: reveal 200ms ease-out; }
+    }
+    @keyframes sway { 0%,100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
+    @keyframes reveal { from { transform: translateY(32px); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
       .ai-dialog, .ai-dialog * {
         animation: none;
@@ -471,7 +603,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
     }
   `
 })
-export class AiConciergeChatComponent {
+export class AiConciergeChatComponent implements OnChanges {
   readonly i18n = inject(I18nService);
   private readonly aiService = inject(AiService);
   private readonly destroyRef = inject(DestroyRef);
@@ -484,6 +616,214 @@ export class AiConciergeChatComponent {
   private triggerElement?: HTMLElement;
 
   @Input() showFloatingTrigger: boolean = true;
+
+  @Input() accountKey: string | null = null;
+  @Input() saveHistory = false;
+  @Input() showImages = true;
+
+  private readonly cancelTurn = new Subject<void>();
+  private readonly cancelHistory = new Subject<void>();
+  private readonly closePreviewButton = viewChild<ElementRef<HTMLButtonElement>>('closePreviewButton');
+  private readonly draft = viewChild<ElementRef<HTMLTextAreaElement>>('draft');
+  private previewOpener?: HTMLButtonElement;
+  private selection?: [number, number];
+  private savedScroll?: number;
+  private generation = 0;
+  private conversationId?: string;
+  private createKey?: string;
+  private expiryTimer?: ReturnType<typeof setTimeout>;
+  protected readonly preview = signal<{url: string; alt: string; source: string; illustrative: boolean} | null>(null);
+  protected readonly viewportHeight = signal<string | null>(null);
+  protected readonly keyboardInset = signal<string | null>(null);
+  protected readonly historyOpen = signal(false);
+  protected readonly historyBusy = signal(false);
+  protected readonly historyError = signal(false);
+  protected readonly confirmId = signal<string | null>(null);
+  protected readonly conversations = signal<GuestConversation[]>([]);
+
+  private get api(): GuestConversationsService {
+    return this.injector.get(GuestConversationsService);
+  }
+
+  constructor() {
+    this.destroyRef.onDestroy(() => {
+      this.stopViewport();
+      clearTimeout(this.expiryTimer);
+      this.generation++;
+    });
+  }
+
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes['accountKey'] || changes['saveHistory']) {
+      this.clearHistory();
+      this.conversations.set([]);
+    }
+    if (!this.showImages && this.preview()) this.closePreview();
+  }
+
+  private readonly measure = (): void => {
+    const vp = window.visualViewport;
+    this.viewportHeight.set(vp ? vp.height + 'px' : null);
+    this.keyboardInset.set(vp ? Math.max(0, window.innerHeight - vp.height - vp.offsetTop) + 'px' : null);
+  };
+
+  private stopViewport(): void {
+    if (typeof window === 'undefined') return;
+    window.visualViewport?.removeEventListener('resize', this.measure);
+    window.visualViewport?.removeEventListener('scroll', this.measure);
+    window.removeEventListener('resize', this.measure);
+  }
+
+  private readonly cancelBooking = new Subject<void>();
+  protected readonly bookingMessage = signal<number | null>(null);
+  protected readonly bookingError = signal(false);
+  protected readonly bookingDetail = signal<Pick<GuestBookingSummaryDto,
+    'property' | 'roomTypeName' | 'checkInDate' | 'checkOutDate' | 'status'> | null>(null);
+
+  protected loginReturnUrl(): string {
+    const path = this.currentUrl().split(/[?#]/)[0];
+    return ['/booking', '/booking/explore', '/booking/lookup'].includes(path) ? path : '/booking';
+  }
+
+  protected bookingStatus(status: string): string {
+    switch (status) {
+      case 'Confirmed': return this.i18n.pick('Đã xác nhận', 'Confirmed');
+      case 'CheckedIn': return this.i18n.pick('Đang lưu trú', 'Checked in');
+      case 'CheckedOut': return this.i18n.pick('Đã trả phòng', 'Checked out');
+      case 'Cancelled': return this.i18n.pick('Đã hủy', 'Cancelled');
+      case 'NoShow': return this.i18n.pick('Không đến', 'No show');
+      case 'PendingPayment': return this.i18n.pick('Chờ thanh toán', 'Pending payment');
+      default: return status;
+    }
+  }
+
+  private clearBooking(): void {
+    this.cancelBooking.next();
+    this.bookingMessage.set(null);
+    this.bookingDetail.set(null);
+    this.bookingError.set(false);
+  }
+
+  protected showBooking(messageId: number, id: string): void {
+    const collapse = this.bookingMessage() === messageId;
+    this.clearBooking();
+    if (!this.accountKey || !this.saveHistory || collapse) return;
+    this.bookingMessage.set(messageId);
+    this.api.booking(id).pipe(takeUntil(this.cancelBooking), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: data => {
+        this.bookingDetail.set(data);
+        this.scrollAfterRender();
+      },
+      error: () => this.bookingError.set(true),
+    });
+  }
+
+  protected isCatalogImage(url: string): boolean {
+    return /^\/images\/(?:[\w-]+\/)*[\w.-]+\.(?:webp|png|jpe?g|avif)$/i.test(url);
+  }
+
+  protected openPreview(opener: HTMLButtonElement, url: string, alt: string, source: string, illustrative = false): void {
+    this.previewOpener = opener;
+    this.preview.set({ url, alt, source, illustrative });
+    afterNextRender(() => this.closePreviewButton()?.nativeElement.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  protected closePreview(): void {
+    this.preview.set(null);
+    const opener = this.previewOpener;
+    this.previewOpener = undefined;
+    afterNextRender(() => opener?.focus({ preventScroll: true }), { injector: this.injector });
+  }
+
+  protected toggleHistory(): void {
+    this.historyOpen.update(value => !value);
+    if (this.historyOpen()) {
+      this.savedScroll = this.scrollContainer()?.nativeElement.scrollTop;
+      this.loadHistory();
+    } else {
+      this.cancelHistory.next();
+      this.historyBusy.set(false);
+      this.restorePosition();
+    }
+  }
+
+  protected loadHistory(): void {
+    if (!this.accountKey || !this.saveHistory) return;
+    this.cancelHistory.next();
+    this.historyBusy.set(true);
+    this.historyError.set(false);
+    this.confirmId.set(null);
+    this.conversations.set([]);
+    this.api.list().pipe(takeUntil(this.cancelHistory), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: rows => {
+        this.conversations.set(rows.filter(row => Date.parse(row.expiresAt) > Date.now()));
+        this.historyBusy.set(false);
+      },
+      error: () => this.historyFailed(),
+    });
+  }
+
+  private historyFailed(): void {
+    this.historyBusy.set(false);
+    this.historyError.set(true);
+  }
+
+  protected resume(item: GuestConversation): void {
+    if (this.historyBusy() || this.loading()) return;
+    this.historyBusy.set(true);
+    this.historyError.set(false);
+    this.api.messages(item.id).pipe(takeUntil(this.cancelHistory), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: rows => {
+        this.clearHistory();
+        if (Date.parse(item.expiresAt) <= Date.now()) return;
+        this.conversationId = item.id;
+        this.watchExpiry(Date.parse(item.expiresAt));
+        if (rows.length) this.messages.set(rows.map(row => ({
+          role: row.role, content: row.content, timestamp: new Date(row.createdAt), id: this.nextMessageId++,
+          response: row.response ?? undefined, restored: true,
+          markdown: row.role === 'assistant' ? renderChatMarkdown(row.content) : undefined,
+        })));
+        this.scrollAfterRender();
+      },
+      error: () => this.historyFailed(),
+    });
+  }
+
+  protected removeConversation(id: string): void {
+    if (this.historyBusy() || this.confirmId() !== id) return;
+    this.historyBusy.set(true);
+    this.historyError.set(false);
+    if (id === this.conversationId) this.resetThread();
+    this.api.delete(id).pipe(takeUntil(this.cancelHistory), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.conversations.update(items => items.filter(item => item.id !== id));
+        this.confirmId.set(null);
+        this.historyBusy.set(false);
+      },
+      error: () => this.historyFailed(),
+    });
+  }
+
+  // Cap the interval well below the browser's 32-bit timer limit.
+  private watchExpiry(deadline: number): void {
+    clearTimeout(this.expiryTimer);
+    const remaining = deadline - Date.now();
+    if (!Number.isFinite(remaining) || remaining <= 0) {
+      this.clearHistory();
+      return;
+    }
+    this.expiryTimer = setTimeout(() => this.watchExpiry(deadline), Math.min(remaining, 86_400_000));
+  }
+
+  private restorePosition(): void {
+    if (this.savedScroll === undefined) this.scrollAfterRender();
+    afterNextRender(() => {
+      const thread = this.scrollContainer()?.nativeElement;
+      if (thread && this.savedScroll !== undefined) thread.scrollTop = this.savedScroll;
+      const draft = this.draft()?.nativeElement;
+      if (draft && this.selection) draft.setSelectionRange(...this.selection);
+    }, { injector: this.injector });
+  }
 
   private readonly currentUrl = toSignal(
     this.router.events.pipe(
@@ -513,24 +853,29 @@ export class AiConciergeChatComponent {
     this.i18n.pick('Phòng theo giờ TP.HCM', 'Hourly rooms in Ho Chi Minh City')
   ]);
 
-  protected readonly messages = signal<ChatThreadMessage[]>([
-    {
-      id: 0,
-      role: 'assistant',
-      content: 'Chào bạn! Tôi hỗ trợ tìm phòng trống, chính sách lưu trú và điểm lân cận.',
-      localEnglishText: 'Hi! I can help you find available rooms, check stay policies and explore nearby places.',
-      timestamp: new Date()
-    }
-  ]);
+  protected readonly messages = signal<ChatThreadMessage[]>([this.greeting()]);
+
+  private greeting(): ChatThreadMessage {
+    return {
+      id: 0, role: 'assistant', timestamp: new Date(),
+      content: 'Chào bạn! Bạn muốn khám phá nơi nào hay tìm phòng cho chuyến đi?',
+      localEnglishText: 'Hi! Would you like to explore a destination or find a room?',
+    };
+  }
 
   /** Opens the dialog and moves focus to its close button after rendering. */
   open(triggerEl?: HTMLElement): void {
     this.triggerElement = triggerEl ?? this.openButton()?.nativeElement;
+    this.measure();
+    window.visualViewport?.addEventListener('resize', this.measure);
+    window.visualViewport?.addEventListener('scroll', this.measure);
+    window.addEventListener('resize', this.measure);
     this.isOpen.set(true);
     afterNextRender({ write: () => this.closeButton()?.nativeElement.focus({ preventScroll: true }) }, {
       injector: this.injector,
     });
-    this.scrollAfterRender();
+    if (this.historyOpen()) this.loadHistory();
+    this.restorePosition();
   }
 
   /** Toggles the AI concierge dialog from an external trigger such as the docked header button. */
@@ -544,7 +889,14 @@ export class AiConciergeChatComponent {
 
   /** Closes the dialog and restores focus once the opening button is rendered. */
   protected close(): void {
+    this.clearBooking();
     const target = this.triggerElement;
+    this.stopViewport();
+    this.savedScroll = this.scrollContainer()?.nativeElement.scrollTop ?? this.savedScroll;
+    const draft = this.draft()?.nativeElement;
+    if (draft) this.selection = [draft.selectionStart, draft.selectionEnd];
+    this.preview.set(null);
+    this.previewOpener = undefined;
     this.isOpen.set(false);
     afterNextRender({
       write: () => {
@@ -559,19 +911,37 @@ export class AiConciergeChatComponent {
   protected closeOnEscape(event: Event): void {
     event.preventDefault();
     event.stopPropagation();
-    this.close();
+    if (this.preview()) this.closePreview();
+    else if (this.historyOpen()) this.toggleHistory();
+    else this.close();
   }
 
   protected clearHistory(): void {
-    this.messages.set([
-      {
-        id: 0,
-        role: 'assistant',
-        content: 'Đã làm mới cuộc trò chuyện. Bạn muốn tìm phòng hay hỏi thông tin về khách sạn?',
-        localEnglishText: 'Chat cleared. Would you like to find a room or ask about a hotel?',
-        timestamp: new Date()
-      }
-    ]);
+    this.cancelHistory.next();
+    this.historyOpen.set(false);
+    this.historyBusy.set(false);
+    this.historyError.set(false);
+    this.confirmId.set(null);
+    this.resetThread();
+  }
+
+  private resetThread(): void {
+    this.clearBooking();
+    this.cancelTurn.next();
+    clearTimeout(this.expiryTimer);
+    this.generation++;
+    this.loading.set(false);
+    this.userInput.set('');
+    this.selection = undefined;
+    this.savedScroll = undefined;
+    this.preview.set(null);
+    this.previewOpener = undefined;
+    this.conversationId = undefined;
+    this.createKey = undefined;
+    this.userLocation.set(null);
+    this.locatingGps.set(false);
+    this.locationStatus.set(null);
+    this.messages.set([this.greeting()]);
   }
 
   protected toggleUserLocation(): void {
@@ -586,10 +956,12 @@ export class AiConciergeChatComponent {
       return;
     }
 
+    const generation = this.generation;
     this.locatingGps.set(true);
     this.locationStatus.set(['Đang lấy tọa độ hiện tại...', 'Getting your current location...']);
 
     const onSuccess = (pos: GeolocationPosition): void => {
+      if (generation !== this.generation) return;
       this.locatingGps.set(false);
       const latitude = Number(pos.coords.latitude.toFixed(6));
       const longitude = Number(pos.coords.longitude.toFixed(6));
@@ -601,6 +973,7 @@ export class AiConciergeChatComponent {
     };
 
     const onError = (err: GeolocationPositionError): void => {
+      if (generation !== this.generation) return;
       this.locatingGps.set(false);
       this.locationStatus.set(
         err.code === 1
@@ -612,6 +985,7 @@ export class AiConciergeChatComponent {
     navigator.geolocation.getCurrentPosition(
       onSuccess,
       (err: GeolocationPositionError) => {
+        if (generation !== this.generation) return;
         if (err.code === 2 || err.code === 3) {
           navigator.geolocation.getCurrentPosition(onSuccess, onError, {
             enableHighAccuracy: false,
@@ -655,7 +1029,7 @@ export class AiConciergeChatComponent {
       timestamp: new Date()
     }]);
     this.userInput.set('');
-    this.requestReply({ message, history, location: this.userLocation() ?? undefined }, this.nextMessageId++);
+    this.requestReply({ clientMessageId: crypto.randomUUID(), message, history, location: this.userLocation() ?? undefined }, this.nextMessageId++);
   }
 
   /** A retry replaces the assistant's error bubble at the original position. */
@@ -663,29 +1037,56 @@ export class AiConciergeChatComponent {
     if (this.loading()) return;
     this.loading.set(true);
     this.scrollAfterRender();
-    this.aiService.sendChatMessage(submission.message, submission.history, submission.location)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    const privateChat = !!this.accountKey && this.saveHistory;
+    const result = privateChat
+      ? (this.conversationId ? of({ id: this.conversationId }) : this.api.create(this.createKey ??= crypto.randomUUID())).pipe(
+          switchMap(({ id }) => {
+            this.conversationId = id;
+            return this.api.send(id, submission.clientMessageId, submission.message, submission.location);
+          }),
+        )
+      : this.aiService.sendChatMessage(submission.message, submission.history, submission.location);
+    result.pipe(takeUntil(this.cancelTurn), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: response => this.finishReply({
-          id: replyId,
-          role: 'assistant',
-          content: response.text,
-          markdown: renderChatMarkdown(response.text),
-          timestamp: new Date(),
-          response,
-        }),
-        error: () => this.finishReply({
-          id: replyId,
-          role: 'assistant',
-          content: 'Chưa thể nhận phản hồi từ Trợ lý AI. Bạn có thể gửi lại câu hỏi.',
-          localEnglishText: 'The AI assistant could not respond. Please try sending your question again.',
-          timestamp: new Date(),
-          retry: submission,
-        }),
+        next: response => {
+          if (privateChat) {
+            const expiresAt = Date.parse(response.conversationExpiresAt ?? '');
+            this.watchExpiry(Number.isFinite(expiresAt) ? expiresAt : Date.now() + 90 * 86_400_000);
+          }
+          this.finishReply({
+            id: replyId,
+            role: 'assistant',
+            content: response.text,
+            markdown: renderChatMarkdown(response.text),
+            timestamp: new Date(),
+            response,
+          });
+        },
+        error: (error: { status?: number }) => {
+          if (privateChat && [401, 403, 404, 410].includes(error.status ?? 0)) {
+            this.clearHistory();
+            this.conversations.set([]);
+            this.messages.set([{
+              id: 0, role: 'assistant', timestamp: new Date(),
+              content: 'Cuộc trò chuyện hoặc phiên đăng nhập đã hết hạn. Vui lòng mở cuộc trò chuyện mới.',
+              localEnglishText: 'This chat or session has expired. Start a new chat.',
+            }]);
+            return;
+          }
+          this.finishReply({
+            id: replyId,
+            role: 'assistant',
+            content: 'Chưa thể nhận phản hồi từ Trợ lý AI. Bạn có thể gửi lại câu hỏi.',
+            localEnglishText: 'The AI assistant could not respond. Please try sending your question again.',
+            timestamp: new Date(),
+            retry: submission,
+          });
+        },
       });
   }
 
   private finishReply(reply: ChatThreadMessage): void {
+    this.savedScroll = undefined;
     this.messages.update(messages => messages.some(message => message.id === reply.id)
       ? messages.map(message => message.id === reply.id ? reply : message)
       : [...messages, reply]);

@@ -15,6 +15,9 @@ export const SKIP_OVERLAY_HEADER = 'X-Skip-Loading-Overlay';
 
 const SILENT_URL_PATTERNS: readonly string[] = [
   '/hubs/notifications',
+  '/hubs/support',
+  '/api/support/',
+  '/api/guest/conversations',
   '/health',
   '/metrics',
   '/api/notifications/unread-count',

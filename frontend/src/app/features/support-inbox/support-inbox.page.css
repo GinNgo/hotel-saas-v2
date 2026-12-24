@@ -1,0 +1,196 @@
+:host {
+  display: block;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+button,
+input,
+select,
+textarea {
+  min-height: var(--touch-min);
+  padding: 8px 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  color: var(--text-primary);
+  max-width: 100%;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  line-height: 1.4;
+}
+button:hover,
+.ticket[aria-current='true'] {
+  background: var(--surface-subtle);
+}
+.primary {
+  background: var(--brand-primary);
+  color: var(--brand-primary-fg);
+  border-color: transparent;
+}
+.primary:hover {
+  background: var(--brand-primary-hover);
+}
+button:disabled {
+  cursor: not-allowed;
+  background: var(--surface-subtle);
+  color: var(--text-muted);
+  border-color: var(--border-subtle);
+}
+:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: -3px;
+}
+input,
+textarea,
+select,
+label {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+label {
+  font-weight: 600;
+}
+label :is(input, textarea, select) {
+  margin-top: 6px;
+  font-weight: 400;
+}
+textarea {
+  resize: vertical;
+  max-height: 12rem;
+}
+.muted,
+time {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.box,
+dialog {
+  background: var(--surface-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  color: inherit;
+}
+.box {
+  display: grid;
+  grid-template-columns: minmax(15rem, 32%) minmax(0, 1fr);
+  height: max(28rem, calc(100dvh - 17rem));
+  overflow: hidden;
+}
+.thread {
+  display: grid;
+  grid-template-rows: auto minmax(9rem, 1fr) auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+}
+.ticket {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 16px;
+}
+.ticket[aria-current='true'] {
+  box-shadow: inset 4px 0 var(--brand-primary);
+}
+.line {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.info,
+.danger,
+.success {
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.info {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+}
+.danger,
+.danger:hover {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+.success {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+.feed {
+  background: var(--surface-canvas);
+}
+.bubble {
+  width: fit-content;
+  max-width: 88%;
+  padding: 10px 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 4px 16px 16px;
+  background: var(--surface-card);
+}
+.mine {
+  margin-left: auto;
+  background: var(--status-info-bg);
+  border-color: var(--status-info-border);
+  border-radius: 16px 4px 16px 16px;
+}
+dialog {
+  margin: auto;
+  padding: 24px;
+  width: min(30rem, 94vw);
+  max-height: 90dvh;
+  overflow: auto;
+}
+dialog::backdrop {
+  background: rgb(15 23 42/0.55);
+}
+@media (max-width: 850px) {
+  .box {
+    display: block;
+    height: auto;
+    min-height: 20rem;
+  }
+  .box aside {
+    max-height: 70dvh;
+  }
+  .box .thread {
+    min-height: calc(100dvh - 16rem);
+    max-height: max(38rem, calc(100dvh - 14rem));
+  }
+  .box.show-thread aside,
+  .box:not(.show-thread) .detail {
+    display: none;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+@media (min-width: 851px) {
+  /* Reserve the call controls above the conversation when both are visible. */
+  :host:has(.call-controls) .box {
+    height: max(28rem, calc(100dvh - 21rem));
+  }
+  .back {
+    display: none;
+  }
+  aside {
+    border-right: 1px solid var(--border-subtle);
+  }
+}
