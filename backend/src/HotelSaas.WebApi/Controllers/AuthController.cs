@@ -13,6 +13,7 @@ using HotelSaas.Application.Auth.Commands.SwitchContext;
 using HotelSaas.Application.Auth.Commands.UnlinkSocialAccount;
 using HotelSaas.Application.Auth.Commands.UpdateDisplayName;
 using HotelSaas.Application.Auth.Queries.GetSocialIdentities;
+using HotelSaas.Application.Common.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -255,6 +256,19 @@ public sealed class AuthController : ControllerBase
         [FromBody] SwitchContextCommand command,
         CancellationToken cancellationToken)
     {
+        var deadline = User.FindFirst(IJwtService.SessionExpiryClaim)?.Value;
+        if (deadline is not null)
+        {
+            if (!long.TryParse(deadline, out var unixSeconds) ||
+                unixSeconds <= DateTimeOffset.UtcNow.ToUnixTimeSeconds() ||
+                unixSeconds > DateTimeOffset.MaxValue.ToUnixTimeSeconds())
+            {
+                return Unauthorized();
+            }
+
+            command = command with { SessionExpiresAtUtc = DateTimeOffset.FromUnixTimeSeconds(unixSeconds).UtcDateTime };
+        }
+
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(new { success = true, data = result });
     }

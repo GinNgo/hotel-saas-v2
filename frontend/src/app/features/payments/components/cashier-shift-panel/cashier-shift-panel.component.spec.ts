@@ -29,6 +29,17 @@ describe('CashierShiftPanelComponent (UI Prototype — Presentational)', () => {
     return TestBed.createComponent(CashierShiftPanelComponent);
   };
 
+  it('flags ambiguous receipts only when they require manual reconciliation', async () => {
+    const fixture = await createComponent();
+    fixture.componentRef.setInput('activeShift', { ...ACTIVE_SHIFT_FIXTURE, unattributedCashExcludedCount: 2 });
+    fixture.detectChanges();
+    const warning = () => fixture.nativeElement.querySelector('[data-testid="ambiguous-cash"]');
+    expect(warning().textContent).toContain('2 chứng từ');
+    fixture.componentRef.setInput('activeShift', ACTIVE_SHIFT_FIXTURE);
+    fixture.detectChanges();
+    expect(warning()).toBeNull();
+  });
+
   it('shows prototype banner, validates negative opening float, and emits valid openShiftRequested', async () => {
     const fixture = await createComponent();
     const emitted: OpenCashierShiftRequest[] = [];

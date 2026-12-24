@@ -321,9 +321,9 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   </div>
                   <span
                     class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border shrink-0"
-                    [ngClass]="getStatusBadgeClass(res.status)"
+                    [ngClass]="getStatusBadgeClass(res)"
                   >
-                    {{ getStatusLabel(res.status) }}
+                    {{ getStatusLabel(res) }}
                   </span>
                 </div>
 
@@ -356,7 +356,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   >
                     Chi tiết
                   </button>
-                  @if (canCheckInOut() && (res.status === ReservationStatus.Confirmed || res.status === ReservationStatus.PendingPayment)) {
+                  @if (canCheckInOut() && isCheckInEligible(res)) {
                     <button
                       type="button"
                       [disabled]="actionReservationId() === res.id || isActionLoading()"
@@ -386,7 +386,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       In hóa đơn
                     </button>
                   }
-                  @if (canCancel() && (res.status === ReservationStatus.Confirmed || res.status === ReservationStatus.PendingPayment)) {
+                  @if (canCancel() && canCancelReservation(res)) {
                     <button
                       type="button"
                       [disabled]="actionReservationId() === res.id || isActionLoading()"
@@ -507,9 +507,9 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       <td class="py-3 px-4 text-center">
                         <span
                           class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-semibold border"
-                          [ngClass]="getStatusBadgeClass(res.status)"
+                          [ngClass]="getStatusBadgeClass(res)"
                         >
-                          {{ getStatusLabel(res.status) }}
+                          {{ getStatusLabel(res) }}
                         </span>
                       </td>
 
@@ -526,7 +526,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                           </button>
 
                           @if (canCheckInOut()) {
-                            @if (res.status === ReservationStatus.Confirmed || res.status === ReservationStatus.PendingPayment) {
+                            @if (isCheckInEligible(res)) {
                               <button
                                 type="button"
                                 [disabled]="actionReservationId() === res.id || isActionLoading()"
@@ -578,7 +578,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                           }
 
                           @if (canCancel()) {
-                            @if (res.status === ReservationStatus.Confirmed || res.status === ReservationStatus.PendingPayment) {
+                            @if (canCancelReservation(res)) {
                               <button
                                 type="button"
                                 [disabled]="actionReservationId() === res.id || isActionLoading()"
@@ -624,8 +624,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   </div>
                   <div class="col-span-1 text-right font-bold text-slate-800 tabular-nums">{{ res.totalAmount | vndCurrency }}</div>
                   <div class="col-span-1 text-center">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border" [ngClass]="getStatusBadgeClass(res.status)">
-                      {{ getStatusLabel(res.status) }}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border" [ngClass]="getStatusBadgeClass(res)">
+                      {{ getStatusLabel(res) }}
                     </span>
                   </div>
                   <div class="col-span-2 flex items-center justify-center gap-1">
@@ -1015,8 +1015,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   </div>
                   <div>
                     Trạng thái:
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border" [ngClass]="getStatusBadgeClass(detail.status)">
-                      {{ getStatusLabel(detail.status) }}
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border" [ngClass]="getStatusBadgeClass(detail)">
+                      {{ getStatusLabel(detail) }}
                     </span>
                   </div>
                 </div>
@@ -1230,7 +1230,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
 
                   <!-- Record Manual Payment Section -->
                   @if (canCreatePayment() && folio(); as f) {
-                    @if (f.reservationId === detail.id && !f.isFullyPaid && !isLoadingFolio() && detail.status !== ReservationStatus.Cancelled && detail.status !== ReservationStatus.CheckedOut) {
+                    @if (f.reservationId === detail.id && !f.isFullyPaid && !isLoadingFolio() && detail.status !== ReservationStatus.Cancelled && detail.status !== ReservationStatus.CheckedOut && !isExpiredHold(detail)) {
                       <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
                         <div class="flex items-center justify-between">
                           <span class="font-bold text-slate-700 text-xs flex items-center gap-1.5">
@@ -1358,7 +1358,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <i class="pi pi-key text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
                   <span>Phòng sử dụng chìa khóa cơ / thẻ từ tiêu chuẩn (chưa gắn thiết bị SmartLock)</span>
                 </div>
-              } @else if (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.PendingPayment) {
+              } @else if (canCancelReservation(detail)) {
                 <div
                   data-testid="pms-smartlock-pending-note"
                   class="bg-[var(--status-info-bg)] border border-[var(--status-info-border)] text-[var(--text-primary)] p-3.5 rounded-xl flex items-start gap-2.5 text-xs"
@@ -1514,7 +1514,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   @if (canCheckInOut()) {
-                    @if (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.PendingPayment) {
+                    @if (isCheckInEligible(detail)) {
                       <button
                         type="button"
                         [disabled]="isActionLoading()"
@@ -1564,7 +1564,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <span>In hóa đơn</span>
                   </button>
                   @if (canCancel()) {
-                    @if (detail.status === ReservationStatus.Confirmed || detail.status === ReservationStatus.PendingPayment) {
+                    @if (canCancelReservation(detail)) {
                       <button
                         type="button"
                         [disabled]="isActionLoading()"
@@ -2151,6 +2151,9 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   placeholder="Nhập lý do khách hủy hoặc ghi chú hủy phòng..."
                   class="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-600 bg-white shadow-2xs"
                 ></textarea>
+                @if (isExpiredHold(targetRes)) {
+                  <p role="status" class="mt-2 text-xs text-rose-800">Đã hết hạn giữ phòng. Phòng đã được giải phóng.</p>
+                }
               </div>
             </div>
 
@@ -2165,7 +2168,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               </button>
               <button
                 type="button"
-                [disabled]="isActionLoading()"
+                [disabled]="isActionLoading() || isExpiredHold(targetRes)"
                 (click)="confirmCancelReservation()"
                 class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-rose-600 hover:bg-rose-700 active:bg-rose-800 disabled:opacity-50 rounded-xl transition shadow-sm shadow-rose-600/30 flex items-center gap-2 cursor-pointer"
               >
@@ -2318,7 +2321,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 </button>
                 <button
                   type="button"
-                  [disabled]="isActionLoading() || !isIdentityVerified()"
+                  [disabled]="isActionLoading() || !isIdentityVerified() || !isCheckInEligible(res)"
                   (click)="confirmCheckInModal()"
                   class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
                 >
@@ -3059,6 +3062,9 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private currentPaymentIdempotencyKey: string | null = null;
   private lastPaymentFingerprint: string | null = null;
 
+  // Wake OnPush views at the next deadline, without polling every reservation.
+  private readonly holdClock = signal(0);
+
   private loadedPropertyId: string | null | undefined;
 
   constructor() {
@@ -3067,6 +3073,23 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     // Auto-reload reservations when active branch changes
     try {
+      effect(onCleanup => {
+        this.holdClock();
+        const now = Date.now();
+        let next = Infinity;
+        for (const res of [
+          ...this.reservations(), ...this.timelineReservations(),
+          this.selectedReservationDetail(), this.cancelModalReservation(), this.checkInModalReservation()
+        ]) {
+          if (!res || res.status !== ReservationStatus.PendingPayment || res.isHoldExpired) continue;
+          const deadline = this.holdDeadline(res);
+          if (deadline > now) next = Math.min(next, deadline);
+        }
+        if (Number.isFinite(next)) {
+          const timer = setTimeout(() => this.holdClock.update(tick => tick + 1), Math.min(next - now, 2_147_483_647));
+          onCleanup(() => clearTimeout(timer));
+        }
+      });
       effect(() => {
         const propId = this.authService.activePropertyId();
         if (this.loadedPropertyId !== undefined && propId !== this.loadedPropertyId) {
@@ -3938,9 +3961,34 @@ export class ReservationsPage implements OnInit, OnDestroy {
       });
   }
 
+  private holdDeadline(res: ReservationDto): number {
+    return res.holdDeadlineMs ?? Date.parse(res.holdExpiresAtUtc ?? '');
+  }
+
+  isExpiredHold(res: ReservationDto): boolean {
+    if (res.status !== ReservationStatus.PendingPayment) return false;
+    if (res.isHoldExpired) return true;
+    if (res.holdExpiresAtUtc == null) return res.holdEvaluatedAtUtc != null;
+    this.holdClock();
+    const deadline = this.holdDeadline(res);
+    return !Number.isFinite(deadline) || deadline <= Date.now();
+  }
+
+  isCheckInEligible(res: ReservationDto): boolean {
+    // The API requires a confirmed deposit even before an online hold expires.
+    return res.status === ReservationStatus.Confirmed ||
+      (res.status === ReservationStatus.PendingPayment && !res.isHoldExpired &&
+        res.holdExpiresAtUtc == null && res.holdEvaluatedAtUtc == null);
+  }
+
+  canCancelReservation(res: ReservationDto): boolean {
+    return res.status === ReservationStatus.Confirmed ||
+      (res.status === ReservationStatus.PendingPayment && !this.isExpiredHold(res));
+  }
+
   // Stay Lifecycle Actions
   onCheckIn(res: ReservationDto | ReservationDetailDto): void {
-    if (!this.canCheckInOut() || this.isActionLoading() || this.actionReservationId() !== null) {
+    if (!this.canCheckInOut() || !this.isCheckInEligible(res) || this.isActionLoading() || this.actionReservationId() !== null) {
       return;
     }
     const propId = this.activeProperty()?.id;
@@ -4315,7 +4363,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   // Check-In Modal Handlers
   openCheckInModal(res: ReservationDto | ReservationDetailDto): void {
-    if (!this.canCheckInOut() || this.isActionLoading()) return;
+    if (!this.canCheckInOut() || !this.isCheckInEligible(res) || this.isActionLoading()) return;
     if (this.selectedReservationDetail()?.id === res.id) this.closeDetailModal();
     this.checkInModalReservation.set(res);
     this.isIdentityVerified.set(false);
@@ -4366,7 +4414,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   confirmCheckInModal(): void {
     const res = this.checkInModalReservation();
-    if (!res || !this.isIdentityVerified()) return;
+    if (!res || !this.isIdentityVerified() || !this.isCheckInEligible(res)) return;
     this.closeCheckInModal();
     this.onCheckIn(res);
   }
@@ -4575,7 +4623,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   openCancelModal(res: ReservationDto | ReservationDetailDto): void {
-    if (!this.canCancel() || this.isActionLoading()) return;
+    if (!this.canCancel() || this.isActionLoading() || !this.canCancelReservation(res)) return;
     const propId = this.activeProperty()?.id;
     if (!propId || res.propertyId !== propId) return;
     if (this.selectedReservationDetail()?.id === res.id) this.closeDetailModal();
@@ -4604,7 +4652,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
     const propId = this.activeProperty()?.id;
     const modalPropId = this.cancelModalTargetPropertyId();
 
-    if (!target || !propId || target.propertyId !== propId || modalPropId !== propId) {
+    if (!target || !this.canCancelReservation(target) || !propId || target.propertyId !== propId || modalPropId !== propId) {
       this.closeCancelModal();
       return;
     }
@@ -4644,12 +4692,15 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   // Formatting helpers
-  getStatusLabel(status: ReservationStatus): string {
-    return RESERVATION_STATUS_LABELS[status] || 'Không xác định';
+  getStatusLabel(res: ReservationDto): string {
+    if (this.isExpiredHold(res)) return 'Đã hết hạn giữ phòng';
+    if (res.status === ReservationStatus.PendingPayment && res.holdExpiresAtUtc) return 'Chờ xác nhận cọc';
+    return RESERVATION_STATUS_LABELS[res.status] || 'Không xác định';
   }
 
-  getStatusBadgeClass(status: ReservationStatus): string {
-    return RESERVATION_STATUS_BADGE_CLASSES[status] || 'bg-slate-100 text-slate-600 border-slate-200';
+  getStatusBadgeClass(res: ReservationDto): string {
+    if (this.isExpiredHold(res)) return RESERVATION_STATUS_BADGE_CLASSES[ReservationStatus.Cancelled];
+    return RESERVATION_STATUS_BADGE_CLASSES[res.status] || 'bg-slate-100 text-slate-600 border-slate-200';
   }
 
   formatVietnamFullDateTime(utcDateStr?: string | null): string {
@@ -4788,7 +4839,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   onRecordPayment(detail: ReservationDetailDto): void {
-    if (!this.canCreatePayment() || this.isSubmittingPayment() || this.paymentForm.invalid) {
+    if (!this.canCreatePayment() || this.isExpiredHold(detail) || this.isSubmittingPayment() || this.paymentForm.invalid) {
       return;
     }
     const propId = this.activeProperty()?.id;
@@ -5076,7 +5127,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   getRoomBookingsForDate(roomId: string, dateStr: string): ReservationDto[] {
     return this.timelineReservations().filter(res => {
       if (res.roomId !== roomId) return false;
-      if (res.status === ReservationStatus.Cancelled) return false;
+      if (res.status === ReservationStatus.Cancelled || this.isExpiredHold(res)) return false;
 
       if (res.rentalType === RentalType.Hourly) {
         return res.checkInDate === dateStr;
@@ -5112,7 +5163,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
         : res.rentalType === RentalType.Daily
           ? 'Theo ngày'
           : 'Theo đêm';
-    const statusLabel = this.getStatusLabel(res.status);
+    const statusLabel = this.getStatusLabel(res);
     return `${res.confirmationCode} - ${res.guestName}\n${rentalTypeLabel} | ${statusLabel}\nSĐT: ${res.guestPhone || 'Không có'}\nTổng tiền: ${this.vndPipe.transform(res.totalAmount)}`;
   }
 

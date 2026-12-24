@@ -44,7 +44,8 @@ public sealed record RefundRequestDetailDto(
     DateTime CreatedAtUtc,
     bool CanApprove, // Whether caller has PAYMENTS:Approve permission
     IReadOnlyList<RefundPaymentHistoryDto> OriginalPayments,
-    IReadOnlyList<RefundAuditStepDto> AuditTrail
+    IReadOnlyList<RefundAuditStepDto> AuditTrail,
+    Guid? PaidByUserId = null
 );
 
 public sealed record RefundPaymentHistoryDto(

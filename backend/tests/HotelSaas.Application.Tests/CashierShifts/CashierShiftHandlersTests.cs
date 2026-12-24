@@ -417,6 +417,69 @@ public sealed class CashierShiftHandlersTests
             }, CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task OverlappingDrawers_UseCollectorAndPayer_NotCloserOrApprover(bool closeAFirst)
+    {
+        var (db, tenant, property, user, audit, tenantId, propertyId, cashierA) = CreateFixture();
+        var cashierB = Guid.NewGuid();
+        var midnight = DateTime.UtcNow.Date.AddDays(-1);
+        CashierShift Drawer(Guid cashier, int start) => new()
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = propertyId,
+            CashierUserId = cashier, OpenedAtUtc = midnight.AddMinutes(start),
+            OpeningFloatVnd = 100_000m, Status = CashierShiftStatus.Open
+        };
+        var a = Drawer(cashierA, -90);
+        var b = Drawer(cashierB, -30);
+        db.CashierShiftRows.AddRange([a, b]);
+        void Receipt(int minute, decimal amount, PaymentMethod method, string? reference)
+        {
+            db.PaymentRows.Add(new Payment
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = propertyId, PaidAtUtc = midnight.AddMinutes(minute),
+                Amount = amount, Method = method, Status = PaymentStatus.Completed, TransactionRef = reference
+            });
+        }
+
+        Receipt(-45, 5_000m, PaymentMethod.Cash, null); // only A open
+        Receipt(-15, 300_000m, PaymentMethod.Cash, $"[PURPOSE:DEPOSIT][IK:key][BY:{cashierA}]");
+        Receipt(-1, 110_000m, PaymentMethod.BankTransfer, $"[BY:{cashierB}]");
+        Receipt(1, 60_000m, PaymentMethod.Cash, $"REFUND-COMPLETED-X|By:{cashierA}|At:{midnight:o}|PaidBy:{cashierB}|BankRef:PC|Notes:[BY:{cashierA}]");
+        Receipt(2, 25_000m, PaymentMethod.BankTransfer, $"REFUND-COMPLETED-Y|PaidBy:{cashierA}|BankRef:CK");
+        Receipt(4, 80_000m, PaymentMethod.Cash, null); // ambiguous, requires review
+
+        var current = new GetCurrentCashierShiftQueryHandler(db, tenant, property, user);
+        var close = new CloseCashierShiftCommandHandler(db, tenant, property, user, audit);
+        foreach (var drawer in closeAFirst ? new[] { a, b } : new[] { b, a })
+        {
+            user.UserId = drawer.CashierUserId;
+            var preview = (await current.Handle(new GetCurrentCashierShiftQuery(), default)).Shift!;
+            Assert.Equal(drawer == a ? 405_000m : 40_000m, preview.ExpectedCashVnd);
+            Assert.Equal(1, preview.UnattributedCashExcludedCount);
+            user.UserId = Guid.NewGuid();
+            user.StaffRole = StaffRole.Manager;
+            var closed = await close.Handle(new CloseCashierShiftCommand
+            {
+                ShiftId = drawer.Id, ActualCountedCashVnd = preview.ExpectedCashVnd
+            }, default);
+            Assert.Equal(preview.ExpectedCashVnd, closed.ExpectedCashVnd);
+            Assert.Equal(0m, closed.VarianceVnd);
+            Assert.Equal(1, closed.UnattributedCashExcludedCount);
+        }
+
+        Assert.Equal(305_000m, a.CashRevenueVnd + b.CashRevenueVnd);
+        Assert.Equal(110_000m, b.TransferRevenueVnd);
+        Assert.Equal(0m, a.TransferRevenueVnd);
+        Assert.Equal(25_000m, a.RefundPayoutVnd);
+        Assert.Equal(60_000m, b.RefundPayoutVnd);
+        var history = await new GetCashierShiftHistoryQueryHandler(db, tenant, property, user)
+            .Handle(new GetCashierShiftHistoryQuery(), default);
+        Assert.Equal(60_000m, history.Items.Single(x => x.Id == b.Id).CashRefundPayoutVnd);
+        Assert.Equal(0m, history.Items.Single(x => x.Id == a.Id).CashRefundPayoutVnd);
+    }
+
     [Fact]
     public async Task GetCurrentShift_AndHistory_RespectTenantAndPropertyScoping()
     {

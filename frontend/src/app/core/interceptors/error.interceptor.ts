@@ -54,6 +54,13 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
       // Không xử lý lỗi từ refresh-token endpoint hoặc health probe (tránh loop / toast ngoài ý muốn)
+      // Conversations handle expiry, stale versions and reconnects locally.
+      // Keep the shared authentication refresh path for expired sessions.
+      const isConversation = requestPath.startsWith(`${apiPath}/support/`) ||
+        requestPath.startsWith(`${apiPath}/guest/conversations`);
+      if (isConversation && error.status !== 401) {
+        return throwError(() => error);
+      }
       if (isHealthProbe || isPublicAuth || (isPublicBooking && (error.status === 401 || error.status === 403))) {
         return throwError(() => error);
       }

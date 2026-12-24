@@ -11,7 +11,9 @@ namespace HotelSaas.Application.CashierShifts;
 public enum CashierShiftAttributionScope
 {
     PropertyWindow = 0,
-    CashierActorStrict = 1
+    CashierActorStrict = 1,
+    // Legacy receipts without an actor belong to the sole open drawer, if any.
+    CashierOrSoleDrawer = 2
 }
 
 /// <summary>
@@ -28,7 +30,8 @@ public sealed record CashierShiftTransactionSample(
     PaymentStatus Status,
     string? TransactionRef,
     DateTime? PaidAtUtc,
-    Guid? ActorUserId = null);
+    Guid? ActorUserId = null,
+    bool IsSoleDrawer = false);
 
 /// <summary>
 /// Inputs required to reconcile a single cashier shift drawer without requiring
@@ -89,16 +92,14 @@ public static partial class CashierShiftReconciliationCalculator
             return null;
         }
 
-        var byMatch = ByTagRegex().Match(transactionRef);
-        if (byMatch.Success && Guid.TryParse(byMatch.Groups[1].Value, out var byGuid) && byGuid != Guid.Empty)
+        // Refund notes and bank references can contain free text. Only the
+        // payout metadata identifies the cashier, never the approver or note.
+        var actor = transactionRef.StartsWith(CompletedRefundPrefix, StringComparison.OrdinalIgnoreCase)
+            ? PaidByTagRegex().Match(transactionRef)
+            : ByTagRegex().Match(transactionRef);
+        if (actor.Success && Guid.TryParse(actor.Groups[1].Value, out var id) && id != Guid.Empty)
         {
-            return byGuid;
-        }
-
-        var paidByMatch = PaidByTagRegex().Match(transactionRef);
-        if (paidByMatch.Success && Guid.TryParse(paidByMatch.Groups[1].Value, out var paidByGuid) && paidByGuid != Guid.Empty)
-        {
-            return paidByGuid;
+            return id;
         }
 
         return null;
@@ -133,7 +134,7 @@ public static partial class CashierShiftReconciliationCalculator
             throw new ArgumentOutOfRangeException(nameof(input), "ActualCountedCashVnd must be a non-negative integral VND amount within allowed bounds.");
         }
 
-        if (input.AttributionScope == CashierShiftAttributionScope.CashierActorStrict &&
+        if (input.AttributionScope != CashierShiftAttributionScope.PropertyWindow &&
             (!input.CashierUserId.HasValue || input.CashierUserId.Value == Guid.Empty))
         {
             throw new ArgumentException("CashierUserId is required when AttributionScope is CashierActorStrict.", nameof(input));
@@ -186,16 +187,24 @@ public static partial class CashierShiftReconciliationCalculator
                 continue;
             }
 
-            if (input.AttributionScope == CashierShiftAttributionScope.CashierActorStrict)
+            if (input.AttributionScope != CashierShiftAttributionScope.PropertyWindow)
             {
                 var resolvedActor = tx.ActorUserId.HasValue && tx.ActorUserId.Value != Guid.Empty
                     ? tx.ActorUserId
                     : ExtractActorUserId(tx.TransactionRef);
 
+                if (!resolvedActor.HasValue &&
+                    input.AttributionScope == CashierShiftAttributionScope.CashierOrSoleDrawer &&
+                    tx.IsSoleDrawer)
+                {
+                    resolvedActor = input.CashierUserId;
+                }
+
                 if (!resolvedActor.HasValue)
                 {
                     excludedCount++;
-                    if (tx.Method == PaymentMethod.Cash)
+                    if (tx.Method == PaymentMethod.Cash &&
+                        (tx.Status == PaymentStatus.Completed || tx.Status == PaymentStatus.Refunded))
                     {
                         unattributedCashExcluded++;
                     }
@@ -280,9 +289,9 @@ public static partial class CashierShiftReconciliationCalculator
             UnattributedCashExcludedCount: unattributedCashExcluded);
     }
 
-    [GeneratedRegex(@"\[BY:([0-9a-fA-F\-]{36})\]", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:\[PURPOSE:DEPOSIT\])?(?:\[IK:[^\]]+\])?\[BY:([0-9a-fA-F\-]{36})\]", RegexOptions.CultureInvariant)]
     private static partial Regex ByTagRegex();
 
-    [GeneratedRegex(@"\|PaidBy:([0-9a-fA-F\-]{36})(?:\||$)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^[^|]+(?:\|By:[^|]*)?(?:\|At:[^|]*)?\|PaidBy:([0-9a-fA-F\-]{36})(?:\||$)", RegexOptions.CultureInvariant)]
     private static partial Regex PaidByTagRegex();
 }

@@ -176,7 +176,7 @@ internal static class AiHelper
             @"^(?:cho\s+)?\d+\s*(?:khach|nguoi|guests?)[.!?]*$|" +
             @"^(?:hom nay|toi nay|dem nay|ngay mai|toi mai|tonight|tomorrow)(?:[,\s]+(?:o\s+)?\d+\s*(?:dem|nights?))?[.!?]*$|" +
             @"^(?:con|the con|vay neu|neu|van|them|duoi|toi da|ngan sach|toi thieu|ngay mai|tomorrow|what about|and|same)\b|" +
-            @"\b(?:thi sao|doi sang|doi thanh|chuyen sang|thay bang|giu nguyen|o do|khu vuc do|phong do|khach san do|re hon|instead|same place|change to)\b");
+            @"\b(?:thi sao|doi sang|doi thanh|chuyen sang|thay bang|giu nguyen|o do|gan do|gan noi do|quanh do|cho do|noi do|khu vuc do|phong do|khach san do|re hon|instead|same place|change to|near there|nearby)\b");
     }
 
     /// <summary>

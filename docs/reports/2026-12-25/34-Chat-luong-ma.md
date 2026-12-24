@@ -1,68 +1,314 @@
-# 34. Phân tích tĩnh, quét thông tin xác thực và quy ước lập trình
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-Đề tài 578 · Xây dựng Hệ thống Quản lý Khách sạn sử dụng công nghệ Web
+# BÁO CÁO PHÂN TÍCH TĨNH MÃ NGUỒN, QUÉT SECRET VÀ QUY ƯỚC LẬP TRÌNH
 
-Hạn nộp 22:34 ngày 25/12/2026 (giờ Việt Nam) · Số liệu đến 23/12/2026
+**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
+**Tên sản phẩm:** LuxeStay Cloud\
+**GVHD:** Huỳnh Xuân Phụng\
+**Ngày cập nhật:** 24/12/2026\
+**Hạn nộp:** 22:34 ngày 25/12/2026\
+**Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
+**Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
 
-Trên phiên bản [b0cad3e](https://github.com/GinNgo/hotel-saas-v2/commit/b0cad3e9c1863c2f74122034436988ec396909f8), cả bảy dự án .NET biên dịch thành công ở chế độ Release. Kiểm tra kiểu và mẫu giao diện Angular cũng hoàn tất. **Gitleaks ghi nhận ba cảnh báo cần rà soát.** Nhóm chưa kết luận đạt yêu cầu về thông tin xác thực trong M15.
-
-## Phạm vi và kết quả phân tích tĩnh
-
-Nhóm xuất riêng 1.602 mục do Git quản lý tại mã phiên bản trên. Phép kiểm không bao gồm tệp chưa commit, cấu hình bí mật trên máy chủ hay dữ liệu giao dịch thực tế.
-
-| Phép kiểm | Công cụ và phạm vi | Kết quả |
-|---|---|---|
-| Biên dịch máy chủ | .NET SDK 10.0.301, Release, bật bộ phân tích | 0 lỗi, 0 cảnh báo. Cả 7 dự án bật kiểm tra kiểu có thể nhận giá trị rỗng. |
-| Quy tắc C# | `dotnet format analyzers`, từ mức cảnh báo | Mã thoát 0. Không cần chỉnh sửa theo các quy tắc được bật ở mức này. |
-| Kiểu TypeScript | TypeScript 6.0.3, tách cấu hình ứng dụng và kiểm thử | Cả hai lần trả mã 0. Tùy chọn `skipLibCheck` giới hạn việc kiểm tra tệp khai báo thư viện. |
-| Mẫu Angular | Angular compiler-cli 22.2.3 | Mã thoát 0 trên `tsconfig.app.json`. |
-| Quy ước Angular | Phân tích cây cú pháp của 211 tệp ứng dụng và 100 tệp kiểm thử | 93/93 thành phần khai báo `OnPush`. Không có tệp thành phần nhập trực tiếp `HttpClient` theo tên. |
-
-Bộ đếm tìm thấy 289 nút kiểu `any` trong mã kiểm thử và 0 trong mã ứng dụng. Số đếm này chỉ phản ánh cách khai báo trực tiếp. Khi sửa các đối tượng mô phỏng, nhóm cần ưu tiên những trường hợp mà sai kiểu dữ liệu có thể làm một ca kiểm thử đạt dù phản hồi API thực tế khác dự kiến.
-
-## Quét thông tin xác thực
-
-Nhóm chạy Gitleaks 8.30.1 từ thư mục gốc với [cấu hình của dự án](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/.gitleaks.toml) và bật che toàn bộ giá trị. Cả hai phép quét đều ghi nhận ba cảnh báo. Nhóm phân loại theo vị trí trong cây mã nguồn.
-
-| Đối tượng | Khối lượng Gitleaks báo cáo | Số cảnh báo | Mã thoát |
-|---|---|---:|---:|
-| Bản xuất của cây mã nguồn | 21,17 MB | 3 | 1 |
-| Lịch sử đến `b0cad3e` | 356 commit, 26,54 MB | 3 | 1 |
-
-Git có 459 commit truy cập được từ mốc này. Gitleaks đếm số commit đã xử lý trong phần thay đổi. Hai số đếm có phạm vi khác nhau. Việc quét không đảm bảo đọc được mọi tệp nhị phân hoặc tệp nén.
-
-| Mã | Vị trí | Nhận định ban đầu |
-|---|---|---|
-| S01 | [policies.page.spec.ts · dòng 78](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/policies/policies.page.spec.ts#L78) | Trường SePay trong đối tượng mô phỏng của bài kiểm thử chính sách. Cần xác nhận nguồn dữ liệu trước khi thêm ngoại lệ. |
-| S02 | [saved-properties.service.spec.ts · dòng 7](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/public-booking/saved-properties.service.spec.ts#L7) | Tên khóa lưu danh sách cơ sở trong sessionStorage dùng cho kiểm thử. |
-| S03 | [saved-properties.service.ts · dòng 6](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/public-booking/saved-properties.service.ts#L6) | Tên khóa lưu danh sách cơ sở trong sessionStorage của trình duyệt. |
-
-Khi truyền đường dẫn tuyệt đối, một số biểu thức ngoại lệ neo ở đầu đường dẫn không còn khớp. Kết quả tăng từ 3 lên 29 cảnh báo trên cùng mã nguồn. Chênh lệch 26 vị trí gồm 23 vị trí kiểm thử máy chủ, 2 cấu hình Firebase Web và 1 nhãn lưu trữ giao diện. Người rà soát cần kiểm tra lại phạm vi ngoại lệ trước khi sử dụng kết quả này để nghiệm thu.
-
-## Quy ước lập trình và cách xử lý
-
-1. **Kiến trúc.** Tầng miền độc lập. Tầng ứng dụng tham chiếu miền và khai báo giao diện cho hạ tầng. Bộ điều khiển chuyển yêu cầu cho bộ xử lý, tách thao tác đọc khỏi thao tác ghi.
-2. **Phạm vi dữ liệu.** Xác định doanh nghiệp và chi nhánh từ ngữ cảnh đã xác thực. Từ chối yêu cầu thiếu quyền. Kiểm tra cả kết quả truy vấn và thao tác lưu.
-3. **Giao diện.** Tách gọi HTTP vào dịch vụ, khai báo kiểu dữ liệu cụ thể, dùng thành phần dùng chung và kiểm tra hiển thị khi dữ liệu rỗng. Xem [quy ước của kho](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/AGENTS.md).
-4. **Rà soát cảnh báo.** Xác minh nguồn gốc trường thử nghiệm S01 và cách sử dụng hai tên khóa S02–S03. Ghi người kiểm tra, bằng chứng và quyết định cho từng mã. Chỉ thêm ngoại lệ hẹp khi đã xác nhận. Nếu phát hiện thông tin xác thực thật, báo riêng cho người có thẩm quyền để thu hồi, thay thế và quét lại.
-
-## Cách tái lập
-
-Lượt đo dùng bộ nhớ đệm NuGet cục bộ và tắt NuGetAudit khi khôi phục gói. Kết quả không bao gồm đánh giá lỗ hổng thư viện. Sau khi khôi phục phụ thuộc .NET và cài gói giao diện, chạy các lệnh sau từ gốc bản sao đúng phiên bản. Phép quét thư mục dùng bản xuất sạch không có thư mục biên dịch hoặc phụ thuộc. Phép quét lịch sử dùng bản Git đầy đủ tại cùng mã.
-
-```sh
-dotnet build backend/HotelSaas.slnx -c Release --no-restore --no-incremental -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:UseSharedCompilation=false -maxcpucount:2
-dotnet format analyzers backend/HotelSaas.slnx --no-restore --verify-no-changes --severity warn
-node frontend/node_modules/typescript/bin/tsc -p frontend/tsconfig.app.json --noEmit
-node frontend/node_modules/typescript/bin/tsc -p frontend/tsconfig.spec.json --noEmit
-node frontend/node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js -p frontend/tsconfig.app.json --noEmit
-```
-
-```sh
-gitleaks dir . --config .gitleaks.toml --redact=100
-gitleaks git . --config .gitleaks.toml --redact=100 --log-opts=b0cad3e9c1863c2f74122034436988ec396909f8
-```
+| STT | Họ và tên | MSSV | GitHub |
+| :-: | :- | :-: | :- |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | 24TX810001 | [GinNgo](https://github.com/GinNgo) |
+| 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
+| 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
 ---
 
-[Danh mục báo cáo ngày 25/12](README.md)
+## 1. Phạm vi và công cụ kiểm tra
+
+Ngày 23/12/2026, nhóm phân tích mã nguồn tại commit [b0cad3e](https://github.com/GinNgo/hotel-saas-v2/commit/b0cad3e9c1863c2f74122034436988ec396909f8), gồm 1.602 mục do Git quản lý. Phạm vi không bao gồm tệp chưa commit, cấu hình bí mật trên máy chủ và dữ liệu giao dịch. Kết quả CI được đối chiếu ngày 24/12/2026.
+
+| Công cụ | Phiên bản | Mục đích |
+| :- | :- | :- |
+| .NET SDK | 10.0.301 | Biên dịch và phân tích mã nguồn C#. |
+| .NET Analyzers | Theo .NET SDK | Kiểm tra các quy tắc và cảnh báo mã nguồn. |
+| dotnet format | Theo .NET SDK | Kiểm tra quy tắc lập trình C#. |
+| TypeScript | 6.0.3 | Kiểm tra kiểu dữ liệu Frontend. |
+| Angular Compiler CLI | 22.2.3 | Kiểm tra mã nguồn và mẫu giao diện Angular. |
+| Gitleaks | 8.30.1 (cục bộ), 8.24.3 (CI) | Quét secret trong mã nguồn và lịch sử Git. |
+| NuGet Dependency Audit | Theo .NET SDK | Kiểm tra lỗ hổng thư viện .NET. |
+| npm audit | Theo môi trường Node.js | Kiểm tra lỗ hổng thư viện Frontend. |
+| GitHub Actions | CI Pipeline | Tự động hóa các bước kiểm tra. |
+
+## 2. Kết quả phân tích tĩnh mã nguồn
+
+### 2.1. Backend
+
+| Nội dung kiểm tra | Kết quả |
+| :- | :- |
+| Số dự án .NET | 7 |
+| Số dự án biên dịch thành công | 7/7 |
+| Chế độ biên dịch | Release |
+| Lỗi biên dịch | 0 |
+| Cảnh báo biên dịch | 0 |
+| Kiểm tra Nullable Reference Types | 7/7 dự án được bật |
+| Kiểm tra C# bằng dotnet format analyzers (mức cảnh báo trở lên) | Exit code 0 |
+
+### 2.2. Frontend
+
+| Nội dung kiểm tra | Kết quả |
+| :- | :- |
+| TypeScript – cấu hình ứng dụng | PASS |
+| TypeScript – cấu hình kiểm thử | PASS |
+| Angular Template Compiler | PASS |
+| Số tệp mã nguồn ứng dụng được phân tích | 211 |
+| Số tệp kiểm thử được phân tích | 100 |
+| Thành phần khai báo OnPush | 93/93 |
+| Thành phần nhập trực tiếp HttpClient theo tên | 0 |
+| Số nút khai báo kiểu any trong mã ứng dụng | 0 |
+| Số nút khai báo kiểu any trong mã kiểm thử | 289 |
+
+Các số liệu `any`, `OnPush` và `HttpClient` được lấy từ cây cú pháp của phiên bản b0cad3e. Cần bổ sung kiểu dữ liệu cho các đối tượng mô phỏng trong mã kiểm thử. Cấu hình TypeScript bật `skipLibCheck`.
+
+### 2.3. Kết quả GitHub Actions
+
+Ngày 24/12/2026, quy trình CI #597 tại phiên bản [1f0ba35](https://github.com/GinNgo/hotel-saas-v2/commit/1f0ba35c8eb470862d4a71b30c14a6b78b4657de) ghi nhận:
+
+| Nội dung | Kết quả |
+| :- | :- |
+| Backend Build | PASS |
+| Lỗi biên dịch Backend | 0 |
+| Cảnh báo biên dịch Backend | 0 |
+| Backend Tests | 1.236/1.236 PASS |
+| Frontend Build | PASS |
+| Frontend Lint (bước CI) | PASS |
+| Frontend Tests | 1.375/1.375 PASS |
+| Security Scan | PASS |
+| CI Status | PASS |
+
+Bước Lint thực hiện `npm run lint --if-present` và trả về PASS. Frontend chưa khai báo script `lint` trong `package.json` nên ESLint chưa được chạy.
+
+**Minh chứng:**
+
+- [Backend CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292/job/159144161083).
+
+- [Frontend CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292/job/159144160607).
+
+- [Kết quả tổng hợp CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292).
+
+- [Cấu hình CI Pipeline](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/ci.yml).
+
+- [Cấu hình Frontend package.json](https://github.com/GinNgo/hotel-saas-v2/blob/develop/frontend/package.json).
+
+## 3. Báo cáo quét secret
+
+### 3.1. Kết quả quét ngày 23/12/2026
+
+Quét bằng Gitleaks 8.30.1 tại phiên bản b0cad3e, sử dụng cấu hình của dự án và che các giá trị phát hiện.
+
+| Phạm vi kiểm tra | Khối lượng quét | Số cảnh báo | Exit code |
+| :- | :- | -: | -: |
+| Cây mã nguồn được xuất từ Git | 21,17 MB | 3 | 1 |
+| Lịch sử Git đến b0cad3e | 356 commit, 26,54 MB | 3 | 1 |
+
+Git ghi nhận 459 commit có thể truy cập từ mốc này; Gitleaks xử lý 356 commit. Hai số liệu có phạm vi đếm khác nhau. Phép quét không bảo đảm đọc được mọi tệp nhị phân hoặc tệp nén.
+
+**Minh chứng:** [Cấu hình Gitleaks tại phiên bản b0cad3e](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/.gitleaks.toml).
+
+### 3.2. Danh sách cảnh báo
+
+| Mã | Vị trí phát hiện | Nội dung | Trạng thái |
+| :-: | :- | :- | :- |
+| S01 | [policies.page.spec.ts – dòng 78](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/policies/policies.page.spec.ts#L78) | Trường SePay API Key nằm trong đối tượng mô phỏng của mã kiểm thử chính sách. | Cần xác minh nguồn gốc giá trị. |
+| S02 | [saved-properties.service.spec.ts – dòng 7](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/public-booking/saved-properties.service.spec.ts#L7) | Tên khóa lưu danh sách cơ sở trong sessionStorage của mã kiểm thử. | Đã xác định không phải thông tin xác thực và bổ sung ngoại lệ có giới hạn. |
+| S03 | [saved-properties.service.ts – dòng 6](https://github.com/GinNgo/hotel-saas-v2/blob/b0cad3e9c1863c2f74122034436988ec396909f8/frontend/src/app/features/public-booking/saved-properties.service.ts#L6) | Tên khóa lưu danh sách cơ sở trong sessionStorage của trình duyệt. | Đã xác định không phải thông tin xác thực và bổ sung ngoại lệ có giới hạn. |
+
+Commit [2ce34df](https://github.com/GinNgo/hotel-saas-v2/commit/2ce34dfc9044ada30405468bc6e55a3569c1c45c) bổ sung ngoại lệ Gitleaks cho S02 và S03, giới hạn theo đúng hai tệp và tên khóa lưu trữ. S01 vẫn cần xác minh nguồn gốc giá trị.
+
+**Minh chứng:** [Cấu hình Gitleaks tại phiên bản đã cập nhật](https://github.com/GinNgo/hotel-saas-v2/blob/2ce34dfc9044ada30405468bc6e55a3569c1c45c/.gitleaks.toml).
+
+### 3.3. Đối chiếu phạm vi quét
+
+| Cách thực hiện | Số cảnh báo |
+| :- | -: |
+| Quét từ thư mục gốc bằng đường dẫn tương đối | 3 |
+| Quét bằng đường dẫn tuyệt đối | 29 |
+
+Chênh lệch 26 vị trí gồm 23 vị trí kiểm thử Backend, 2 vị trí cấu hình Firebase Web và 1 tên khóa lưu trữ Frontend. Một số quy tắc ngoại lệ không khớp với đường dẫn tuyệt đối; các vị trí này vẫn cần được đối chiếu.
+
+### 3.4. Kết quả quét Gitleaks trên CI
+
+| Lần chạy | Nhánh | Phiên bản | Số commit được quét | Kết quả bước Gitleaks |
+| :- | :- | :- | -: | :- |
+| [CI #595](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038040) | main | 6356be1 | 0 | PASS |
+| [CI #596](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273) | develop | 395ca4d | 1 | PASS |
+| [CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292) | develop | 1f0ba35 | 1 | PASS |
+
+CI #597 sử dụng Gitleaks 8.24.3 và không phát hiện secret trong một commit được quét. CI #595 không xử lý commit nào, còn #596 và #597 chỉ xử lý một commit mỗi lượt. Chưa có kết quả quét lại toàn bộ lịch sử Git tại phiên bản mới.
+
+**Minh chứng:**
+
+- [Security Scan – CI #595](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038040/job/158980260054).
+
+- [Security Scan – CI #596](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273/job/159123934240).
+
+- [Security Scan – CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292/job/159147573763).
+
+## 4. Kiểm tra lỗ hổng thư viện phụ thuộc
+
+Kết quả kiểm tra các thư viện trực tiếp và gián tiếp tại CI #597 ngày 24/12/2026:
+
+| Nội dung | Kết quả |
+| :- | -: |
+| Lỗ hổng NuGet (.NET) | 0 |
+| npm – Low | 0 |
+| npm – Moderate | 0 |
+| npm – High | 0 |
+| npm – Critical | 0 |
+| **Tổng lỗ hổng npm** | **0** |
+
+Pipeline chặn lỗ hổng .NET, kết quả kiểm tra .NET không hợp lệ và lỗ hổng npm mức Critical; cảnh báo npm mức High được ghi nhận riêng.
+
+**Minh chứng:** [Security Scan – CI #597 ngày 24/12/2026](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292/job/159147573763).
+
+## 5. Quy ước lập trình (Coding Convention)
+
+### 5.1. Backend
+
+| Nội dung | Quy ước |
+| :- | :- |
+| Đặt tên Class, Method, Property, Enum | PascalCase |
+| Đặt tên biến và tham số | camelCase |
+| Đặt tên trường private | \_camelCase |
+| Đặt tên hằng số | UPPER_SNAKE_CASE |
+| Tổ chức mã nguồn | Clean Architecture |
+| Xử lý nghiệp vụ | Application Layer, CQRS và MediatR |
+| Trao đổi dữ liệu qua API | Sử dụng DTO |
+| Xử lý bất đồng bộ | Sử dụng async/await cho các tác vụ I/O |
+| Kiểm tra giá trị null | Bật Nullable Reference Types |
+| Controller | Tiếp nhận và chuyển yêu cầu; xử lý nghiệp vụ tại Application Layer. |
+
+### 5.2. Frontend
+
+| Nội dung | Quy ước |
+| :- | :- |
+| Tên Component, Service, Interface và Type | PascalCase |
+| Tên biến, hàm và thuộc tính | camelCase |
+| Tên tệp | kebab-case |
+| Tổ chức thư mục | Theo từng nhóm chức năng |
+| Kiến trúc Component | Standalone Components |
+| Quản lý trạng thái | Angular Signals |
+| Kiểm tra thay đổi | ChangeDetectionStrategy.OnPush |
+| Quản lý API | Thực hiện thông qua Service |
+| Kiểu dữ liệu | TypeScript strict mode |
+| Thành phần giao diện dùng chung | Sử dụng thư mục shared |
+
+### 5.3. Thiết kế API
+
+- RESTful API, đường dẫn kebab-case, JSON camelCase và mã trạng thái HTTP phù hợp.
+
+- Kiểm tra dữ liệu đầu vào, phân quyền theo vai trò, doanh nghiệp và chi nhánh; không trả thông tin xác thực trong phản hồi API.
+
+### 5.4. Quản lý mã nguồn
+
+| Nội dung | Quy ước |
+| :- | :- |
+| Phát triển chức năng | feature/ |
+| Sửa lỗi | bugfix/ |
+| Sửa lỗi khẩn cấp | hotfix/ |
+| Cập nhật tài liệu | docs/ |
+| Quy ước commit | Conventional Commits |
+| Nhánh tích hợp | develop |
+| Nhánh chính | main |
+| Tích hợp mã nguồn | Pull Request và Code Review |
+| Kiểm tra trước khi tích hợp | CI Pipeline |
+
+Cấu trúc commit theo quy ước:
+
+```text
+<type>(<scope>): <subject>
+```
+
+Các loại commit thường dùng gồm `feat`, `fix`, `docs`, `refactor`, `test`, `chore` và `ci`.
+
+### 5.5. Bảo mật mã nguồn
+
+- Không lưu thông tin xác thực thật trong Git. Sử dụng biến môi trường hoặc cấu hình cục bộ không được Git quản lý.
+
+- Kiểm tra thay đổi trước commit/push; chỉ bổ sung ngoại lệ Gitleaks cho tệp và mẫu đã xác minh.
+
+- Không ghi secret vào tài liệu, nhật ký kiểm thử. Kiểm tra phạm vi dữ liệu và quét lại sau khi xử lý cảnh báo.
+
+### 5.6. Tài liệu quy ước lập trình
+
+| Tài liệu | Nội dung |
+| :- | :- |
+| [coding-convention.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/guidelines/coding-convention.md) | Quy ước C#, TypeScript, Git và thiết kế API. |
+| [AGENTS.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/AGENTS.md) | Quy định kỹ thuật, kiến trúc, bảo mật và kiểm tra mã nguồn. |
+| [.gitleaks.toml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.gitleaks.toml) | Cấu hình và quy tắc ngoại lệ khi quét secret. |
+| [ci.yml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/ci.yml) | Cấu hình kiểm tra tự động trong CI Pipeline. |
+
+## 6. Lệnh kiểm tra
+
+Thực hiện từ thư mục gốc của bản sao đúng phiên bản, sau khi khôi phục các gói phụ thuộc.
+
+### 6.1. Backend
+
+```bash
+dotnet build backend/HotelSaas.slnx -c Release --no-restore --no-incremental -p:EnableNETAnalyzers=true -p:RunAnalyzersDuringBuild=true -p:UseSharedCompilation=false -maxcpucount:2
+
+dotnet format analyzers backend/HotelSaas.slnx --no-restore --verify-no-changes --severity warn
+```
+
+### 6.2. Frontend
+
+```bash
+node frontend/node_modules/typescript/bin/tsc -p frontend/tsconfig.app.json --noEmit
+
+node frontend/node_modules/typescript/bin/tsc -p frontend/tsconfig.spec.json --noEmit
+
+node frontend/node_modules/@angular/compiler-cli/bundles/src/bin/ngc.js -p frontend/tsconfig.app.json --noEmit
+```
+
+### 6.3. Quét secret
+
+Để thực hiện lại phép quét ngày 23/12/2026, sử dụng Gitleaks 8.30.1 và tệp cấu hình tương ứng với phiên bản b0cad3e.
+
+Quét thư mục mã nguồn được xuất sạch từ Git:
+
+```bash
+gitleaks dir . --config .gitleaks.toml --redact=100
+```
+
+Quét lịch sử trên bản sao Git đầy đủ:
+
+```bash
+gitleaks git . --config .gitleaks.toml --redact=100 --log-opts=b0cad3e9c1863c2f74122034436988ec396909f8
+```
+
+### 6.4. Kiểm tra thư viện phụ thuộc
+
+**Backend:**
+
+```bash
+dotnet restore backend/HotelSaas.slnx -warnaserror:NU1900,NU1905
+
+dotnet list backend/HotelSaas.slnx package --vulnerable --include-transitive --no-restore
+```
+
+**Frontend:**
+
+```bash
+npm --prefix frontend ci --ignore-scripts
+
+npm --prefix frontend audit --audit-level=high
+
+npm --prefix frontend audit --audit-level=critical
+```
+
+Phép phân tích tĩnh ngày 23/12 dùng bộ nhớ đệm NuGet và tắt NuGetAudit khi khôi phục gói. Kết quả kiểm tra lỗ hổng thư viện lấy từ Security Scan trên CI ngày 24/12.
+
+## 7. Kết luận
+
+Tại mốc 24/12/2026, các bước biên dịch, kiểm tra kiểu dữ liệu và các bộ phân tích được bật đã hoàn thành. CI #597 không ghi nhận lỗ hổng thư viện .NET hoặc npm; chỉ số Critical npm đạt ngưỡng cam kết M15.
+
+S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
+
+---
+
+[Danh mục báo cáo ngày 25/12/2026](README.md)

@@ -8,6 +8,7 @@ using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Utils;
+using HotelSaas.Application.Guests;
 using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Quotes.Services;
@@ -84,7 +85,9 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         if (string.IsNullOrWhiteSpace(request.GuestName))
             throw new BadRequestException("ERR_INVALID_GUEST_NAME", "Họ tên khách hàng không được để trống.");
 
-        if (string.IsNullOrWhiteSpace(request.GuestEmail) || !request.GuestEmail.Contains('@'))
+        var guestEmail = request.GuestEmail?.Trim();
+        if (string.IsNullOrWhiteSpace(guestEmail) || !GuestProfileValidationRules.IsValidEmail(guestEmail) ||
+            !System.Net.Mail.MailAddress.TryCreate(guestEmail, out var address) || address.Address != guestEmail)
             throw new BadRequestException("ERR_INVALID_GUEST_EMAIL", "Email khách hàng không hợp lệ.");
 
         if (string.IsNullOrWhiteSpace(request.GuestPhone))
@@ -301,7 +304,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                         ex.CheckInDate == checkInDate &&
                         ex.CheckOutDate == checkOutDate &&
                         string.Equals(ex.GuestName.Trim(), request.GuestName.Trim(), StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(ex.GuestEmail.Trim(), request.GuestEmail.Trim(), StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(ex.GuestEmail.Trim(), guestEmail, StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(ex.GuestPhone?.Trim() ?? string.Empty, request.GuestPhone?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
                         ex.NumberOfGuests == request.NumberOfGuests &&
                         string.Equals(snap.PromoCode ?? string.Empty, request.PromoCode?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
@@ -562,7 +565,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
             PromotionId = promoTerms?.Id,
             GuestUserId = request.GuestUserId,
             GuestName = request.GuestName.Trim(),
-            GuestEmail = request.GuestEmail.Trim(),
+            GuestEmail = guestEmail,
             GuestPhone = request.GuestPhone?.Trim(),
             CheckInDate = checkInDate,
             CheckOutDate = checkOutDate,

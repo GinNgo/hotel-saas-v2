@@ -180,6 +180,7 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
         // 4. Resolve context memberships consistently with LoginCommandHandler (including multi-branch TenantWide)
         sessionContext ??= await AuthSessionHelper.ResolveActiveMembershipsAsync(_context, user.Id, cancellationToken);
 
+        var sessionDeadline = AuthSessionHelper.GetSessionDeadline(request.RememberMe);
         var (accessToken, refreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,
             user.Email,
@@ -189,7 +190,8 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             sessionContext.PermissionClaims,
             sessionContext.PropertyId,
             sessionContext.Scope,
-            sessionContext.StaffRole);
+            sessionContext.StaffRole,
+            sessionDeadline);
 
         // Persist refresh token as SHA-256 hex digest; raw token is returned to client
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -197,7 +199,7 @@ public sealed class GoogleLoginCommandHandler : IRequestHandler<GoogleLoginComma
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(refreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(AuthSessionHelper.GetRefreshTokenExpirationDays(request.RememberMe))
+            ExpiresAtUtc = sessionDeadline
         };
 
         _context.RefreshTokens.Add(refreshTokenEntity);

@@ -147,6 +147,23 @@ export function toWebpLocalImageUrl(url?: string | null): string {
   return trimmed;
 }
 
+// Only these bundled originals have more pixels than their WebP previews.
+const largerOriginals = new Map<string, [number, number]>([
+  ['dalat-pine-resort', [960, 1024]],
+  ['danang-ocean-suites', [660, 1024]],
+  ['hanoi-old-quarter-hotel', [720, 1024]],
+  ['nhatrang-grand-hotel', [720, 1024]],
+  ['riverside-garden-retreat', [860, 1376]],
+  ['saigon-riverside-tower', [780, 1024]],
+]);
+
+export function hotelImageSrcset(url?: string | null): string | null {
+  const name = /^\/images\/([a-z0-9-]+)\.webp$/.exec(url ?? '')?.[1];
+  if (!name) return null;
+  const widths = largerOriginals.get(name);
+  return widths ? `${url} ${widths[0]}w, /images/${name}.png ${widths[1]}w` : null;
+}
+
 function matchesContext(pattern: RegExp, name?: string | null, address?: string | null): boolean {
   const context = `${name ?? ''} ${address ?? ''}`.trim();
   return context.length > 0 && pattern.test(context);

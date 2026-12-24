@@ -112,6 +112,7 @@ public sealed class AuditInterceptorOptions
 
         options.RegisterEntity<Room>(
             nameof(Room),
+            nameof(Room.IsActive),
             nameof(Room.RoomNumber),
             nameof(Room.Floor),
             nameof(Room.Status),

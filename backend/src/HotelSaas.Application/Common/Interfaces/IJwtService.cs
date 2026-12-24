@@ -7,6 +7,9 @@ namespace HotelSaas.Application.Common.Interfaces;
 /// </summary>
 public interface IJwtService
 {
+    /// <summary>Signed absolute session deadline (Unix seconds), carried across property changes.</summary>
+    const string SessionExpiryClaim = "session_exp";
+
     /// <summary>
     /// Generates a signed JWT access token and a cryptographic refresh token.
     /// </summary>
@@ -19,7 +22,8 @@ public interface IJwtService
         IReadOnlyList<string>? permissions,
         Guid? propertyId = null,
         string? scope = null,
-        string? staffRole = null);
+        string? staffRole = null,
+        DateTime? sessionExpiresAtUtc = null);
 
     /// <summary>
     /// Generates a new cryptographic refresh token.

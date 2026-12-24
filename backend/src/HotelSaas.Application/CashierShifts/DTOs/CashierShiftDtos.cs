@@ -18,6 +18,7 @@ public sealed record CashierShiftDto
     public decimal CashRevenueVnd { get; init; }
     public decimal TransferRevenueVnd { get; init; }
     public decimal RefundPayoutVnd { get; init; }
+    public int UnattributedCashExcludedCount { get; init; }
     public decimal CashRefundPayoutVnd { get; init; }
     public decimal ExpectedCashVnd { get; init; }
     public decimal? ActualCountedCashVnd { get; init; }
@@ -48,7 +49,9 @@ public sealed record CashierShiftDto
                 ? liveReconciliation.TransferRevenueVnd + liveReconciliation.CardRevenueVnd
                 : shift.TransferRevenueVnd,
             RefundPayoutVnd = liveReconciliation?.RefundPayoutVnd ?? shift.RefundPayoutVnd,
-            CashRefundPayoutVnd = liveReconciliation?.CashRefundPayoutVnd ?? cashRefundPayoutVnd ?? 0m,
+            UnattributedCashExcludedCount = liveReconciliation?.UnattributedCashExcludedCount ?? 0,
+            CashRefundPayoutVnd = liveReconciliation?.CashRefundPayoutVnd ?? cashRefundPayoutVnd
+                ?? Math.Clamp(shift.OpeningFloatVnd + shift.CashRevenueVnd - shift.ExpectedCashVnd, 0m, shift.RefundPayoutVnd),
             ExpectedCashVnd = liveReconciliation?.ExpectedCashVnd ?? shift.ExpectedCashVnd,
             ActualCountedCashVnd = shift.ActualCountedCashVnd,
             VarianceVnd = shift.VarianceVnd,

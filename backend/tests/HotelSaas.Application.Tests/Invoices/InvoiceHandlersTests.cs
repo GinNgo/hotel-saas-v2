@@ -636,10 +636,10 @@ public sealed class InvoiceHandlersTests
     {
         public byte[] PdfBytes { get; init; } = "%PDF-1.4\nFAKE"u8.ToArray();
 
-        public Task<byte[]> ExportReservationsExcelAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, CancellationToken cancellationToken) =>
+        public Task<byte[]> ExportReservationsExcelAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, Guid? roomTypeId, CancellationToken cancellationToken) =>
             Task.FromResult(Array.Empty<byte>());
 
-        public Task<byte[]> ExportRevenuePdfAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, CancellationToken cancellationToken) =>
+        public Task<byte[]> ExportRevenuePdfAsync(DateOnly fromDate, DateOnly toDate, Guid? propertyId, Guid? roomTypeId, CancellationToken cancellationToken) =>
             Task.FromResult(Array.Empty<byte>());
 
         public Task<byte[]?> ExportInvoicePdfAsync(Guid reservationId, CancellationToken cancellationToken) =>

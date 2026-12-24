@@ -8,7 +8,10 @@ using HotelSaas.Application.Ai.DTOs;
 using HotelSaas.Application.Ai.Queries.ProcessAiConcierge;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Guest.Conversations;
 using MediatR;
+using Microsoft.Extensions.Options;
 
 namespace HotelSaas.Application.Ai.Queries.ProcessAiChat;
 
@@ -19,14 +22,17 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
 {
     private readonly ISender _mediator;
     private readonly ILocationLookupService _locationService;
+    private readonly ExperienceOptions _features;
 
     /// <summary>Creates the chat query handler.</summary>
     /// <param name="mediator">Dispatches requests through the concierge pipeline.</param>
     /// <param name="locationService">Resolves location labels and known landmarks.</param>
-    public ProcessAiChatQueryHandler(ISender mediator, ILocationLookupService locationService)
+    /// <param name="features">Independent rollout controls for conversational replies and imagery.</param>
+    public ProcessAiChatQueryHandler(ISender mediator, ILocationLookupService locationService, IOptions<ExperienceOptions>? features = null)
     {
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
         _locationService = locationService ?? throw new ArgumentNullException(nameof(locationService));
+        _features = features?.Value ?? new();
     }
 
     /// <summary>Processes the latest user turn with the relevant recent conversation.</summary>
@@ -42,6 +48,25 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
             throw new BadRequestException("ERR_EMPTY_MESSAGE", "Nội dung câu hỏi không được để trống.");
         }
 
+        // Public requests have no verified account context. Do not forward personal
+        // questions or their answers to the model on subsequent turns either.
+        var intent = GuestHistoryClassifier.Detect(message);
+        if (intent != GuestHistoryIntent.General)
+        {
+            var sensitive = intent == GuestHistoryIntent.Sensitive;
+            var enabled = _features.Chat && _features.History;
+            return new AiChatResponse
+            {
+                ModelUsed = sensitive || !enabled ? "account-help" : "sign-in-required",
+                IsFallback = false,
+                Text = sensitive
+                    ? "Bạn hãy giữ kín mã và thông tin cá nhân. Vui lòng kiểm tra trong tài khoản của bạn."
+                    : enabled
+                        ? "Bạn đăng nhập để mình tra lịch sử của bạn nhé. Bạn vẫn có thể hỏi về phòng và điểm đến."
+                        : "Hiện chưa thể tra lịch sử qua trợ lý. Bạn có thể xem đơn trong tài khoản."
+            };
+        }
+
         var location = request.Location is { Latitude: >= -90 and <= 90, Longitude: >= -180 and <= 180 }
             ? request.Location
             : null;
@@ -50,7 +75,8 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
             new ProcessAiConciergeQuery(message, History: history, Location: location),
             cancellationToken);
 
-        var label = location is null ? null : _locationService.ReverseGeocode(location.Latitude, location.Longitude)?.DisplayLabel;
+        var label = location is null || result.Intent is "Greeting" or "DestinationAdvice" or "Clarification"
+            ? null : _locationService.ReverseGeocode(location.Latitude, location.Longitude)?.DisplayLabel;
         var text = string.IsNullOrWhiteSpace(label)
             ? result.Reply
             : $"Hệ thống ghi nhận vị trí của Quý khách tại {label}. {result.Reply}";
@@ -58,6 +84,8 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
         return new AiChatResponse
         {
             Text = text,
+            DestinationImages = _features.Images && result.Intent == "DestinationAdvice"
+                ? DestinationAdvice.Images(result.ExtractedFilters.LandmarkSlug) : [],
             GroundingChunks = BuildMapLinks(result),
             RecommendedRooms = result.RecommendedRooms,
             ExtractedFilters = result.ExtractedFilters,
@@ -99,7 +127,16 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
             historyCount--;
         }
 
-        return (message, AiHelper.SanitizeHistory(messages.Take(historyCount)));
+        var context = AiHelper.SanitizeHistory(messages.Take(historyCount));
+        var safe = new List<AiChatHistoryMessage>();
+        var privateTurn = false;
+        foreach (var turn in context)
+        {
+            if (turn.Role == "user")
+                privateTurn = GuestHistoryClassifier.Detect(turn.Content ?? string.Empty) != GuestHistoryIntent.General;
+            if (!privateTurn) safe.Add(turn);
+        }
+        return (message, safe);
     }
 
     /// <summary>Builds up to three map links from grounded properties, or a link to the known landmark.</summary>

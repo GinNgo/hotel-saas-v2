@@ -57,6 +57,7 @@ public sealed class ApplicationDbContext : DbContext, IApplicationDbContext
 
     /// <summary>Room type definitions (e.g., Standard, Deluxe, Suite).</summary>
     public DbSet<RoomType> RoomTypes => Set<RoomType>();
+    public DbSet<RoomTypePhoto> RoomTypePhotos => Set<RoomTypePhoto>();
 
     /// <summary>Branch-specific early check-in and late check-out surcharge policies.</summary>
     public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => Set<PropertySurchargePolicy>();

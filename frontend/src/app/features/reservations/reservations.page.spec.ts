@@ -2226,6 +2226,60 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       return fixture;
     }
 
+    it('hides check-in on expired lists and details, including a stale dialog', async () => {
+      const hold = {
+        ...sampleReservationDetailDto, status: ReservationStatus.PendingPayment, isHoldExpired: true,
+        holdExpiresAtUtc: new Date(Date.now() + 60_000).toISOString()
+      };
+      mockReservationService.getReservations.mockReturnValue(of({ items: [hold], totalCount: 1, page: 1, pageSize: 20 }));
+      mockReservationService.getReservationById.mockReturnValue(of(hold));
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      comp.viewDetails(hold);
+      fx.detectChanges();
+      const el = fx.nativeElement as HTMLElement;
+      expect(el.textContent).toContain('Đã hết hạn giữ phòng');
+      expect(Array.from(el.querySelectorAll('button')).some(btn => btn.textContent?.trim() === 'Nhận phòng')).toBe(false);
+      comp.openCheckInModal(hold);
+      expect(comp.isCheckInModalOpen()).toBe(false);
+      comp.checkInModalReservation.set(hold);
+      comp.isIdentityVerified.set(true);
+      comp.confirmCheckInModal();
+      comp.onCheckIn(hold);
+      expect(mockReservationService.checkIn).not.toHaveBeenCalled();
+      expect(comp.isCheckInEligible({ ...hold, status: ReservationStatus.Confirmed })).toBe(true);
+      expect(comp.isCheckInEligible({ ...sampleReservationDto, status: ReservationStatus.PendingPayment })).toBe(true);
+    });
+
+    it('expires a pending online hold at its deadline while the detail and cancel dialogs stay open', async () => {
+      const fx = await createRenderedFixture();
+      const comp = fx.componentInstance;
+      vi.useFakeTimers();
+      const hold = {
+        ...sampleReservationDetailDto, status: ReservationStatus.PendingPayment,
+        holdExpiresAtUtc: new Date(Date.now() + 1000).toISOString(), isHoldExpired: false
+      };
+      comp.reservations.set([hold]);
+      comp.timelineReservations.set([hold]);
+      comp.selectedReservationDetail.set(hold);
+      fx.detectChanges();
+      expect(comp.isCheckInEligible(hold)).toBe(false);
+      expect(comp.getStatusLabel(hold)).toBe('Chờ xác nhận cọc');
+      comp.openCancelModal(hold);
+      fx.detectChanges();
+      vi.advanceTimersByTime(999);
+      expect(comp.canCancelReservation(hold)).toBe(true);
+      vi.advanceTimersByTime(1);
+      fx.detectChanges();
+      expect((fx.nativeElement as HTMLElement).textContent).toContain('Đã hết hạn giữ phòng');
+      expect(comp.canCancelReservation(hold)).toBe(false);
+      expect(comp.getRoomBookingsForDate(hold.roomId, hold.checkInDate)).toEqual([]);
+      comp.confirmCancelReservation();
+      expect(mockReservationService.cancel).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(comp.isExpiredHold(hold)).toBe(true);
+    });
+
     it('55. should show standard physical key/keycard note and ZERO PIN controls when !hasSmartLock', async () => {
       const standardCheckedIn: ReservationDetailDto = {
         ...sampleReservationDetailDto,

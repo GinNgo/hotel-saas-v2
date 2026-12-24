@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reports.DTOs;
@@ -34,47 +33,15 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
     /// <inheritdoc />
     public async Task<RevenueSummaryDto> Handle(GetRevenueSummaryQuery request, CancellationToken cancellationToken)
     {
-        var tenantId = ReportScopeHelper.EnsureTenantId(_currentUser, "Yêu cầu ngữ cảnh khách sạn / doanh nghiệp hợp lệ.");
-        var effectivePropertyId = ReportScopeHelper.ResolveScopedPropertyId(_currentUser, request.PropertyId);
-
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var effectiveFrom = request.FromDate ?? today.AddDays(-29);
         var effectiveTo = request.ToDate ?? today;
 
-        if (effectiveFrom > effectiveTo)
-        {
-            throw new BadRequestException("ERR_INVALID_DATE_RANGE", "Ngày bắt đầu không được lớn hơn ngày kết thúc.");
-        }
-
-        var reservationsQuery = _context.Reservations
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(r => r.TenantId == tenantId &&
-                        r.Status != ReservationStatus.Cancelled &&
-                        r.Status != ReservationStatus.PendingPayment &&
-                        r.Status != ReservationStatus.NoShow &&
-                        r.CheckInDate <= effectiveTo &&
-                        r.CheckOutDate >= effectiveFrom);
-
-        if (effectivePropertyId.HasValue)
-        {
-            reservationsQuery = reservationsQuery.Where(r => r.PropertyId == effectivePropertyId.Value);
-        }
-
-        if (request.RoomTypeId.HasValue && request.RoomTypeId != Guid.Empty)
-        {
-            var roomsQuery = _context.Rooms
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(room => room.TenantId == tenantId && room.RoomTypeId == request.RoomTypeId.Value);
-            if (effectivePropertyId.HasValue)
-            {
-                roomsQuery = roomsQuery.Where(room => room.PropertyId == effectivePropertyId.Value);
-            }
-            var roomIds = roomsQuery.Select(room => room.Id);
-            reservationsQuery = reservationsQuery.Where(reservation => roomIds.Contains(reservation.RoomId));
-        }
-
+        var scope = new RevenueReportScope(_context, _currentUser, effectiveFrom, effectiveTo,
+            request.PropertyId, request.RoomTypeId);
+        var tenantId = scope.TenantId;
+        var effectivePropertyId = scope.PropertyId;
+        var reservationsQuery = scope.Reservations;
         var stays = await GroupStayTotals(reservationsQuery).ToListAsync(cancellationToken);
 
         var totalRevenue = stays.Sum(stay => stay.Revenue);
@@ -91,6 +58,12 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
         if (effectivePropertyId.HasValue)
         {
             paymentsQuery = paymentsQuery.Where(p => p.PropertyId == effectivePropertyId.Value);
+        }
+
+        if (_currentUser.ExcludedPropertyIds.Count > 0)
+        {
+            var excluded = _currentUser.ExcludedPropertyIds.ToArray();
+            paymentsQuery = paymentsQuery.Where(payment => !excluded.Contains(payment.PropertyId));
         }
 
         if (request.RoomTypeId.HasValue && request.RoomTypeId != Guid.Empty)

@@ -16,6 +16,7 @@ namespace HotelSaas.Application.RoomTypes.Commands.UpdateRoomType;
 /// <param name="SquareMeters">Optional updated room area in square meters.</param>
 /// <param name="ImageUrl">Optional updated representative image URL.</param>
 /// <param name="PropertyId">Optional branch identifier for cross-context verification.</param>
+/// <param name="Images">Ordered gallery, cover first. Omit for legacy clients.</param>
 public sealed record UpdateRoomTypeCommand(
     Guid Id,
     string Name,
@@ -26,4 +27,9 @@ public sealed record UpdateRoomTypeCommand(
     string? BedType,
     decimal? SquareMeters,
     string? ImageUrl,
-    Guid? PropertyId = null) : IRequest<RoomTypeDto>;
+    Guid? PropertyId = null,
+    string[]? Images = null) : IRequest<RoomTypeDto>
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Common.Interfaces.ReviewPhotoUpload> Uploads { get; init; } = [];
+}

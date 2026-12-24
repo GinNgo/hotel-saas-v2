@@ -9,6 +9,7 @@ export interface RoomTypeDto {
   bedType: string | null;
   squareMeters: number | null;
   imageUrl: string | null;
+  images?: string[];
   roomCount: number;
   createdAtUtc: string;
 }
@@ -22,6 +23,8 @@ export interface CreateRoomTypeRequest {
   bedType?: string;
   squareMeters?: number;
   imageUrl?: string;
+  images?: string[];
+  uploads?: File[];
 }
 
 export interface UpdateRoomTypeRequest extends CreateRoomTypeRequest {}

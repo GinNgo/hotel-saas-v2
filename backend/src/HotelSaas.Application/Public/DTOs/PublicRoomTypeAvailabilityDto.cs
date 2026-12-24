@@ -14,6 +14,7 @@ public sealed class PublicRoomTypeAvailabilityDto
     public string? BedType { get; set; }
     public decimal? SquareMeters { get; set; }
     public string? ImageUrl { get; set; }
+    public string[] Images { get; set; } = [];
     public int TotalRooms { get; set; }
     public int AvailableRooms { get; set; }
     public bool IsAvailable => AvailableRooms > 0;

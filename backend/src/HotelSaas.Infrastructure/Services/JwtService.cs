@@ -36,7 +36,8 @@ public sealed class JwtService : IJwtService
         IReadOnlyList<string>? permissions,
         Guid? propertyId = null,
         string? scope = null,
-        string? staffRole = null)
+        string? staffRole = null,
+        DateTime? sessionExpiresAtUtc = null)
     {
         var jwtSettings = _configuration.GetSection("JwtSettings");
         var secretKey = JwtKeyValidator.ValidateSecretKey(jwtSettings["SecretKey"]);
@@ -59,6 +60,19 @@ public sealed class JwtService : IJwtService
             new("globalRole", globalRole),
             new(ClaimTypes.Role, globalRole)
         };
+
+        if (sessionExpiresAtUtc is { } deadline)
+        {
+            // An access token minted near the end of a session must not outlive that session.
+            if (deadline < expiresAtUtc)
+            {
+                expiresAtUtc = deadline;
+            }
+
+            claims.Add(new Claim(IJwtService.SessionExpiryClaim,
+                new DateTimeOffset(deadline).ToUnixTimeSeconds().ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ClaimValueTypes.Integer64));
+        }
 
         if (tenantId.HasValue)
         {

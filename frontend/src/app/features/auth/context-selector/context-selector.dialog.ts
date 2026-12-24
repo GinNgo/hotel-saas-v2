@@ -102,7 +102,7 @@ interface HttpErrorPayload {
 
         <!-- Danh sách chi nhánh -->
         <div class="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
-          @for (m of branchMemberships(); track m.id) {
+          @for (m of branchMemberships(); track m.propertyId) {
             <button
               type="button"
               (click)="selectBranch(m)"

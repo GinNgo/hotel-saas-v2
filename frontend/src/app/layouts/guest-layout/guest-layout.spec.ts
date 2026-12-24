@@ -7,6 +7,7 @@ import { BehaviorSubject } from 'rxjs';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GuestLayoutComponent } from './guest-layout';
+import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
 import { SystemBannerDto, SystemBannerService } from '../../core/services/system-banner.service';
 import { UserDto } from '../../core/models/auth.model';
@@ -31,7 +32,7 @@ describe('Marketplace guest header', () => {
     users = new BehaviorSubject<UserDto | null>(null);
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [provideRouter([]), { provide: AuthService, useValue: {
+      providers: [provideRouter([{path: 'booking/explore', component: RouteStub}]), { provide: AuthService, useValue: {
         currentUser$: users.asObservable(), currentUser: null, isLoggedIn: true,
       } }],
     });
@@ -94,7 +95,7 @@ describe('Marketplace guest header', () => {
     element.remove();
   });
 
-  it('preserves B2C discovery and lookup links in mobile navigation without B2B partner jargon', () => {
+  it('preserves B2C discovery and lookup links in mobile navigation without B2B partner jargon', async () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     fixture.componentInstance.menuOpen.set(true);
@@ -116,6 +117,7 @@ describe('Marketplace guest header', () => {
     expect(fixture.componentInstance.menuOpen()).toBe(true);
 
     element.querySelector<HTMLAnchorElement>('#guest-navigation a')!.click();
+    await fixture.whenStable();
     expect(fixture.componentInstance.menuOpen()).toBe(false);
   });
 
@@ -341,6 +343,25 @@ describe('Marketplace guest header', () => {
     expect(bannerSection?.textContent).not.toContain('Nâng cấp gói Enterprise');
     expect(bannerSection?.textContent).not.toContain('Gói ');
     expect(bannerSection?.innerHTML).not.toContain('indigo-');
+  });
+
+  it('has a single floating assistant with history restricted to a signed-in guest when enabled', () => {
+    TestBed.overrideProvider(ExperienceFlagsService, { useValue: {
+      chat: signal(true), images: signal(true), history: signal(true),
+    } });
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('[data-testid="header-ai-concierge-btn"]')).toBeNull();
+    element.querySelector<HTMLButtonElement>('[data-testid="ai-fab"]')!.click();
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="ai-history"]')).toBeNull();
+    users.next({ id: 'a', globalRole: 'Customer' } as UserDto);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="ai-history"]')).not.toBeNull();
+    users.next({ id: 'b', globalRole: 'SuperAdmin' } as UserDto);
+    fixture.detectChanges();
+    expect(element.querySelector('[data-testid="ai-history"]')).toBeNull();
   });
 
   it('docks AI Concierge trigger into the header across routes with zero floating FAB and hides utility bar on /booking/explore (F2, F6)', async () => {

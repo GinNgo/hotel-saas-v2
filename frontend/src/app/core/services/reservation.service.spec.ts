@@ -63,6 +63,26 @@ describe('ReservationService', () => {
     );
   });
 
+  it('uses the server hold duration even when the browser clock differs', () => {
+    const hold = {
+      status: 'PendingPayment',
+      holdEvaluatedAtUtc: '2025-01-01T00:00:00Z',
+      holdExpiresAtUtc: '2025-01-01T00:00:03Z'
+    };
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(10_000);
+    try {
+      mockHttp.get.mockReturnValueOnce(of({ items: [hold] })).mockReturnValueOnce(of({ data: hold }));
+      service.getReservations({ propertyId: 'prop-123' }).subscribe(result => {
+        expect(result.items[0].holdDeadlineMs).toBe(13_000);
+      });
+      service.getReservationById('res-1', 'prop-123').subscribe(detail => {
+        expect(detail.holdDeadlineMs).toBe(13_000);
+      });
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   it('2. should call GET /reservations/{id} with propertyId parameter', () => {
     const mockDetail = {
       id: 'res-1',

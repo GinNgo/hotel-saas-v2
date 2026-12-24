@@ -252,7 +252,7 @@ public static class RealData34ProvincesSeeder
                     {
                         roomType = existingRt;
                         var rtModified = false;
-                        if (string.IsNullOrWhiteSpace(existingRt.ImageUrl))
+                        if (existingRt.AdditionalImageUrls == null && string.IsNullOrWhiteSpace(existingRt.ImageUrl))
                         {
                             existingRt.ImageUrl = seedImg;
                             rtModified = true;

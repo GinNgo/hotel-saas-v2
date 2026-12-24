@@ -3,6 +3,7 @@ import { CommonModule, DOCUMENT } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
@@ -110,31 +111,31 @@ import { toSignal } from '@angular/core/rxjs-interop';
           <!-- Right Action Buttons -->
           <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
             <app-saved-properties />
-            <!-- Docked AI Concierge Trigger (replaces floating FAB so it never overlaps cards/reviews/bars) -->
-            <button
-              #headerAiBtn
-              type="button"
-              (click)="aiChat.toggle(headerAiBtn)"
-              [attr.aria-expanded]="aiChat.isOpen()"
-              aria-haspopup="dialog"
-              [attr.aria-label]="i18n.pick('Mở Trợ lý AI LuxeStay', 'Open LuxeStay AI assistant')"
-              [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
-              data-testid="header-ai-concierge-btn"
-              class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 xl:px-3.5 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap"
-            >
-              <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                <path d="M20 3v4"/>
-                <path d="M22 5h-4"/>
-                <path d="M4 17v2"/>
-                <path d="M5 18H3"/>
-              </svg>
-              <span>
-                <span class="hidden xl:inline">{{ i18n.pick('Trợ lý AI', 'AI assistant') }}</span>
-                <span class="xl:hidden">AI</span>
-              </span>
-            </button>
-
+            @if (!floatingChat()) {
+              <button
+                #headerAiBtn
+                type="button"
+                (click)="aiChat.toggle(headerAiBtn)"
+                [attr.aria-expanded]="aiChat.isOpen()"
+                aria-haspopup="dialog"
+                [attr.aria-label]="i18n.pick('Mở Trợ lý AI LuxeStay', 'Open LuxeStay AI assistant')"
+                [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
+                data-testid="header-ai-concierge-btn"
+                class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 xl:px-3.5 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap"
+              >
+                <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
+                  <path d="M20 3v4"/>
+                  <path d="M22 5h-4"/>
+                  <path d="M4 17v2"/>
+                  <path d="M5 18H3"/>
+                </svg>
+                <span>
+                  <span class="hidden xl:inline">{{ i18n.pick('Trợ lý AI', 'AI assistant') }}</span>
+                  <span class="xl:hidden">AI</span>
+                </span>
+              </button>
+            }
             <!-- Language Switcher (VI / EN); below sm it moves into the menu so 390px header stays unclipped -->
             <div class="hidden sm:inline-flex">
               <app-language-switcher variant="compact" />
@@ -409,8 +410,9 @@ import { toSignal } from '@angular/core/rxjs-interop';
         </div>
       </footer>
 
-      <!-- AI Concierge Chat Dialog (triggered from docked header button) -->
-      <app-ai-concierge-chat #aiChat [showFloatingTrigger]="false" />
+      <app-ai-concierge-chat #aiChat [showFloatingTrigger]="floatingChat()"
+        [accountKey]="currentUser()?.id ?? null" [saveHistory]="saveChatHistory()"
+        [showImages]="features?.images() ?? true" />
     </div>
   `,
 })
@@ -483,6 +485,13 @@ export class GuestLayoutComponent {
   ];
   readonly exploreLinks = [...this.exploreDiscoveryLinks, ...this.exploreSupportLinks];
   readonly currentUser = toSignal(this.authService.currentUser$, { initialValue: this.authService.currentUser });
+  readonly features = inject(ExperienceFlagsService, { optional: true });
+  readonly floatingChat = computed(() => this.features?.chat() ?? true);
+  readonly saveChatHistory = computed(() => {
+    const user = this.currentUser();
+    return !!user?.id && this.isAuthenticated() && user.globalRole === 'Customer'
+      && !!this.features?.history();
+  });
   readonly isAuthenticated = computed(() => !!this.currentUser() && this.authService.isLoggedIn);
 
   closeMenu(toggle: HTMLButtonElement): void {

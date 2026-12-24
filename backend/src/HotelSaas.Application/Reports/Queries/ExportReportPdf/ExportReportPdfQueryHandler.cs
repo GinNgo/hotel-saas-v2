@@ -26,7 +26,7 @@ public sealed class ExportReportPdfQueryHandler : IRequestHandler<ExportReportPd
         var effectivePropertyId = ReportScopeHelper.ResolveScopedPropertyId(_currentUser, request.PropertyId);
 
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var effectiveFrom = request.FromDate ?? today.AddDays(-30);
+        var effectiveFrom = request.FromDate ?? today.AddDays(-29);
         var effectiveTo = request.ToDate ?? today;
 
         if (effectiveFrom > effectiveTo)
@@ -35,7 +35,7 @@ public sealed class ExportReportPdfQueryHandler : IRequestHandler<ExportReportPd
         }
 
         var bytes = await _reportExportService.ExportRevenuePdfAsync(
-            effectiveFrom, effectiveTo, effectivePropertyId, cancellationToken);
+            effectiveFrom, effectiveTo, effectivePropertyId, request.RoomTypeId, cancellationToken);
 
         return new ExportedReportFileDto(
             bytes,

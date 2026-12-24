@@ -4,6 +4,7 @@ using System.Text;
 using System.Threading.RateLimiting;
 using HotelSaas.Application;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.Infrastructure;
 using HotelSaas.Infrastructure.Persistence;
 using HotelSaas.Infrastructure.Services;
@@ -35,8 +36,15 @@ builder.Host.UseSerilog((ctx, cfg) =>
         .MinimumLevel.ControlledBy(observabilityLevelSwitch));
 
 // ── Application & Infrastructure DI ──────────────────────────────────
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddOptions<ExperienceOptions>()
+    .BindConfiguration(ExperienceOptions.SectionName)
+    .PostConfigure(options => options.ApplyDependencies());
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.AddGuestConversations();
+builder.Services.AddSupportTickets();
+builder.Services.AddSupportRealtime();
 builder.Services.AddHttpClient(HotelSaas.WebApi.Services.ObservabilityControlService.HttpClientName, client =>
 {
     client.Timeout = TimeSpan.FromSeconds(4);
@@ -287,7 +295,7 @@ if (!shouldSkipStartupInit)
             configuration: app.Configuration);
 
         // Additive, idempotent storefront image backfill for seed-owned demo properties.
-        // Runs on every startup DB init (incl. Staging) and only fills NULL/blank RoomType.ImageUrl.
+        // Demo galleries are opt-in outside staging and development.
         if (builder.Configuration.GetValue("SeedCatalogImageBackfill:Enabled", true))
         {
             try
@@ -295,7 +303,9 @@ if (!shouldSkipStartupInit)
                 var backfill = await SeedCatalogImageBackfill.BackfillMissingImagesAsync(
                     context,
                     scope.ServiceProvider.GetRequiredService<ICurrentTenantService>(),
-                    scope.ServiceProvider.GetRequiredService<ICurrentPropertyService>());
+                    scope.ServiceProvider.GetRequiredService<ICurrentPropertyService>(),
+                    includeDemoGalleries: builder.Configuration.GetValue("SeedCatalogImageBackfill:DemoGalleries",
+                        app.Environment.IsStaging() || app.Environment.IsDevelopment()));
                 Log.Information(
                     "SeedCatalogImageBackfill: inspected {Properties} seed properties / {RoomTypes} room types, filled {Filled} missing images.",
                     backfill.SeedPropertiesInspected,
@@ -400,6 +410,8 @@ app.MapGet("/metrics", (HttpContext httpContext, IConfiguration configuration, I
 
     return Results.Text(SystemMetricsRegistry.ExportPrometheusText(), "text/plain; version=0.0.4; charset=utf-8");
 });
+app.MapHub<HotelSaas.Infrastructure.Hubs.SupportHub>("/hubs/support", options =>
+    options.CloseOnAuthenticationExpiration = true).RequireAuthorization();
 app.MapHub<HotelSaas.Infrastructure.Hubs.NotificationHub>("/hubs/notifications").RequireAuthorization();
 
 app.Run();

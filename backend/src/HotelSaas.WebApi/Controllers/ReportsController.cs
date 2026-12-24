@@ -169,77 +169,87 @@ public sealed class ReportsController : ControllerBase
     /// Exports reservation and financial ledger data to Excel-friendly CSV with UTF-8 BOM encoding.
     /// </summary>
     [HttpGet("export-csv")]
-    [Produces("text/csv")]
-    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "text/csv")]
+    [ProducesResponseType(typeof(ReportError), StatusCodes.Status400BadRequest, "application/json")]
     public async Task<IActionResult> ExportCsv(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
         [FromQuery] Guid? propertyId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? roomTypeId = null)
     {
         try
         {
-            var file = await _mediator.Send(new ExportReportCsvQuery(fromDate, toDate, propertyId), cancellationToken);
+            var file = await _mediator.Send(new ExportReportCsvQuery(fromDate, toDate, propertyId, roomTypeId), cancellationToken);
             return File(file.Content, file.ContentType, file.FileName);
         }
         catch (BadRequestException ex)
         {
-            return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
+            return new JsonResult(new ReportError(ex.ErrorCode, ex.Message)) { StatusCode = StatusCodes.Status400BadRequest };
         }
     }
 
     [HttpGet("export-excel")]
-    [Produces("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")]
+    [ProducesResponseType(typeof(ReportError), StatusCodes.Status400BadRequest, "application/json")]
     public async Task<IActionResult> ExportExcel(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
         [FromQuery] Guid? propertyId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? roomTypeId = null)
     {
         try
         {
-            var file = await _mediator.Send(new ExportReportExcelQuery(fromDate, toDate, propertyId), cancellationToken);
+            var file = await _mediator.Send(new ExportReportExcelQuery(fromDate, toDate, propertyId, roomTypeId), cancellationToken);
             return File(file.Content, file.ContentType, file.FileName);
         }
         catch (BadRequestException ex)
         {
-            return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
+            return new JsonResult(new ReportError(ex.ErrorCode, ex.Message)) { StatusCode = StatusCodes.Status400BadRequest };
         }
     }
 
     [HttpGet("export-pdf")]
-    [Produces("application/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType(typeof(ReportError), StatusCodes.Status400BadRequest, "application/json")]
     public async Task<IActionResult> ExportPdf(
         [FromQuery] DateOnly? fromDate,
         [FromQuery] DateOnly? toDate,
         [FromQuery] Guid? propertyId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? roomTypeId = null)
     {
         try
         {
-            var file = await _mediator.Send(new ExportReportPdfQuery(fromDate, toDate, propertyId), cancellationToken);
+            var file = await _mediator.Send(new ExportReportPdfQuery(fromDate, toDate, propertyId, roomTypeId), cancellationToken);
             return File(file.Content, file.ContentType, file.FileName);
         }
         catch (BadRequestException ex)
         {
-            return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
+            return new JsonResult(new ReportError(ex.ErrorCode, ex.Message)) { StatusCode = StatusCodes.Status400BadRequest };
         }
     }
 
     [HttpGet("reservations/{reservationId:guid}/invoice.pdf")]
-    [Produces("application/pdf")]
+    [ProducesResponseType(typeof(FileContentResult), StatusCodes.Status200OK, "application/pdf")]
+    [ProducesResponseType(typeof(ReportError), StatusCodes.Status400BadRequest, "application/json")]
+    [ProducesResponseType(typeof(ReportError), StatusCodes.Status404NotFound, "application/json")]
     public async Task<IActionResult> ExportInvoicePdf(Guid reservationId, CancellationToken cancellationToken)
     {
         try
         {
             var file = await _mediator.Send(new ExportReservationInvoicePdfQuery(reservationId), cancellationToken);
             return file is null
-                ? NotFound(new { code = "ERR_INVOICE_NOT_FOUND", message = "Không tìm thấy hóa đơn của đơn đặt phòng." })
+                ? new JsonResult(new ReportError("ERR_INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn của đơn đặt phòng."))
+                    { StatusCode = StatusCodes.Status404NotFound }
                 : File(file.Content, file.ContentType, file.FileName);
         }
         catch (BadRequestException ex)
         {
-            return BadRequest(new { code = ex.ErrorCode, message = ex.Message });
+            return new JsonResult(new ReportError(ex.ErrorCode, ex.Message)) { StatusCode = StatusCodes.Status400BadRequest };
         }
     }
+
+    public sealed record ReportError(string Code, string Message);
 }

@@ -37,7 +37,14 @@ public static class ReservationSnapshotHelper
 
         try
         {
-            return JsonSerializer.Deserialize<ReservationSnapshot>(trimmed, JsonOptions);
+            var snapshot = JsonSerializer.Deserialize<ReservationSnapshot>(trimmed, JsonOptions);
+            // System.Text.Json converts explicit offsets (+00:00 included) to the host's
+            // local time. All subsequent deadline comparisons are against UTC.
+            if (snapshot?.HoldExpiresAtUtc is DateTime expiry)
+                snapshot.HoldExpiresAtUtc = expiry.Kind == DateTimeKind.Local
+                    ? expiry.ToUniversalTime()
+                    : DateTime.SpecifyKind(expiry, DateTimeKind.Utc);
+            return snapshot;
         }
         catch (JsonException)
         {
@@ -120,7 +127,7 @@ public static class ReservationSnapshotHelper
             SmartLockStatus = smartLock.SmartLockStatus,
             HoldExpiresAtUtc = snapshot?.IsOnlineHold == true ? snapshot.HoldExpiresAtUtc : null,
             HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
-            IsHoldExpired = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true && snapshot.HoldExpiresAtUtc.HasValue && snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow,
+            HoldEvaluatedAtUtc = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true ? DateTime.UtcNow : null,
             CreatedAtUtc = r.CreatedAtUtc,
             Breakdown = breakdown,
             AppliedPolicies = policies,

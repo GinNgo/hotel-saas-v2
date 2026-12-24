@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
-import { Title } from '@angular/platform-browser';
+import { By, Title } from '@angular/platform-browser';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
@@ -459,6 +459,31 @@ describe('Authoritative property availability and quote', () => {
     expect(fixture.componentInstance.reviewPage()).toBe(1);
     expect(el.textContent).toContain('Rộng rãi');
     expect(service.getAvailability).toHaveBeenCalledTimes(bookingCalls);
+  });
+
+  it('opens a swiped photo beyond the desktop mosaic and reindexes after a failed image', () => {
+    const urls = Array.from({ length: 6 }, (_, i) => '/uploads/gallery/' + i + '.webp');
+    service.getPropertyBySlug.mockReturnValue(of({ ...property, thumbnailUrl: urls[0], galleryUrls: urls }));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const photos = () => el.querySelectorAll<HTMLButtonElement>('[data-testid="property-gallery-grid"] button');
+    expect(photos()).toHaveLength(6);
+    expect(photos()[0].classList.contains('md:col-span-2')).toBe(true);
+    expect(photos()[0].getAttribute('aria-label')).toContain('Xem tất cả 6 ảnh');
+    expect(photos()[5].textContent).toContain('6 / 6 ảnh');
+    photos()[5].click();
+    const page = fixture.componentInstance;
+    expect(page.galleryOpen()).toBe(true);
+    expect(page.galleryPhotos()[page.galleryActiveIndex()].url).toBe(urls[5]);
+    page.galleryOpen.set(false);
+    photos()[0].querySelector('img')!.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(photos()).toHaveLength(5);
+    expect(photos()[0].querySelector('img')?.getAttribute('src')).toBe(urls[1]);
+    photos()[4].click();
+    expect(page.galleryActiveIndex()).toBe(4);
+    expect(page.galleryPhotos()[4].url).toBe(urls[5]);
   });
 
   it('renders star-only review empty state when reviewCount > 0 and reviews list is empty', () => {
@@ -1090,19 +1115,17 @@ describe('Authoritative property availability and quote', () => {
     // F17: Dynamic document title
     expect(titleService.getTitle()).toBe('An Lâm Retreats Saigon River — LuxeStay');
 
-    // F3 & F8: Single-photo 12-col split (8:4) + slimmer h-40/h-52/md:h-[260px] + sync decode
+    // F3 & F8: Single-photo split with full-size zoom and high priority decoding
     const grid = el.querySelector('[data-testid="property-gallery-grid"]');
     expect(grid?.className).toContain('md:grid-cols-12');
     const heroBox = grid?.querySelector('[data-testid="hero-photo-container"]');
     expect(heroBox?.className).toContain('md:col-span-8');
-    expect(heroBox?.className).toContain('h-40');
-    expect(heroBox?.className).toContain('md:h-[260px]');
+    expect(heroBox?.getAttribute('aria-haspopup')).toBe('dialog');
     const heroImg = heroBox?.querySelector('img');
     expect(heroImg?.getAttribute('decoding')).toBe('sync');
     expect(heroImg?.getAttribute('fetchpriority')).toBe('high');
     const highlights = el.querySelector('[data-testid="single-photo-highlights"]');
     expect(highlights?.className).toContain('md:col-span-4');
-    expect(highlights?.className).toContain('h-[260px]');
     expect(highlights?.textContent).toContain('Điểm nổi bật tại cơ sở');
 
     // F20: Bold Lora headings + concise star rating
@@ -1156,11 +1179,15 @@ describe('Authoritative property availability and quote', () => {
     expect(roomName?.classList.contains('whitespace-normal')).toBe(true);
     expect(stickyBar?.textContent).not.toContain('Giữ Phòng Ngay');
 
-    // F5 & F6: exact GPS present + primary & fallback OSM tile hosts both fail -> shows offline pill (never "Bản đồ khu vực")
+    // F5 & F6: exact GPS present + raster and vector maps both fail -> shows offline pill (never "Bản đồ khu vực")
     expect(el.querySelector('[data-testid="property-approximate-location-pill"]')).toBeNull();
     const probeTile = el.querySelector('app-osm-tile-map img[src^="https://tile.openstreetmap.org/"]');
     expect(probeTile?.getAttribute('referrerpolicy')).toBe('origin');
     probeTile?.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    const fallback = fixture.debugElement.query(By.css('app-open-free-map-layer'));
+    expect(fallback).toBeTruthy();
+    fallback.triggerEventHandler('failed');
     fixture.detectChanges();
     const offlinePill = el.querySelector('[data-testid="osm-offline-pill"]');
     expect(offlinePill?.textContent).toContain('Không tải được nền bản đồ — dùng nút Chỉ đường');
@@ -1665,7 +1692,7 @@ describe('Authoritative property availability and quote', () => {
   });
 
   it('uses the room thumbnail for zoom without changing the hotel gallery or requesting another quote', () => {
-    service.getAvailability.mockReturnValue(of([{ ...room, name: 'Hạng đôi', images: ['/uploads/rooms/twin.webp'], amenities: ['Máy lạnh'] }]));
+    service.getAvailability.mockReturnValue(of([{ ...room, name: 'Hạng đôi', imageUrl: '/uploads/rooms/twin.webp', images: ['/uploads/rooms/twin.webp', '/uploads/rooms/bath.webp'], amenities: ['Máy lạnh'] }]));
     const fixture = TestBed.createComponent(PropertyDetailPageComponent);
     fixture.detectChanges();
     const el = fixture.nativeElement as HTMLElement;
@@ -1673,7 +1700,9 @@ describe('Authoritative property availability and quote', () => {
     const original = component.galleryPhotos();
     const requests = service.calculateQuote.mock.calls.length;
     el.querySelector<HTMLButtonElement>('[data-testid="room-photo-zoom"]')?.click();
-    expect(component.galleryPhotos()[0]?.url).toBe('/uploads/rooms/twin.webp');
+    expect(component.galleryPhotos().map(item => item.url)).toEqual(['/uploads/rooms/twin.webp', '/uploads/rooms/bath.webp']);
+    component.onImageError('/uploads/rooms/twin.webp');
+    expect(component.getRoomPhoto(component.rooms()[0])).toBe('/uploads/rooms/bath.webp');
     expect(el.querySelector('article details')?.textContent).toContain('Máy lạnh');
     component.openGallery();
     expect(component.galleryPhotos()).toEqual(original);

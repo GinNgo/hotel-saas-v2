@@ -14,6 +14,7 @@ using HotelSaas.Application.Auth.Commands.Login;
 using HotelSaas.Application.Auth.Commands.RefreshToken;
 using HotelSaas.Application.Auth.Commands.ResendConfirmation;
 using HotelSaas.Application.Auth.Commands.ResetPassword;
+using HotelSaas.Application.Auth.Commands.SwitchContext;
 using HotelSaas.Application.Auth.Commands.UnlinkSocialAccount;
 using HotelSaas.Application.Auth.Queries.GetSocialIdentities;
 using HotelSaas.Application.Common.Exceptions;
@@ -887,6 +888,62 @@ public sealed class AuthStaffAndChainHqWave3Tests
                 PropertyId = propId,
                 StaffRole = StaffRole.Receptionist
             }, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SwitchingAndRefreshing_KeepEachLoginsOriginalDeadline(bool rememberMe)
+    {
+        var tenantId = Guid.NewGuid();
+        var db = new FakeWave3DbContext(new StubTenantService { TenantId = tenantId });
+        var hasher = new StubPasswordHasher();
+        var jwt = CreateJwtService();
+        var password = Guid.NewGuid().ToString();
+        var user = new User
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, Email = "owner@session.test",
+            Username = "owner", FullName = "Owner", PasswordHash = hasher.Hash(password),
+            GlobalRole = GlobalUserRole.TenantStaff, EmailVerifiedAtUtc = DateTime.UtcNow
+        };
+        db.UserList.Add(user);
+        var property = new Property { Id = Guid.NewGuid(), TenantId = tenantId, Status = PropertyStatus.Active };
+        db.PropertyList.Add(property);
+        var login = new LoginCommandHandler(db, hasher, jwt);
+        var original = await login.Handle(new LoginCommand(user.Email, password, RememberMe: rememberMe), CancellationToken.None);
+        var deadline = Assert.Single(db.RefreshTokenList).ExpiresAtUtc;
+        Assert.InRange((deadline - DateTime.UtcNow).TotalDays, rememberMe ? 29.99 : 0.99, rememberMe ? 30 : 1);
+        // An independent session for this same user must not influence the first one.
+        await login.Handle(new LoginCommand(user.Email, password, RememberMe: !rememberMe), CancellationToken.None);
+
+        DateTime ReadDeadline(string accessToken)
+        {
+            var claim = jwt.GetPrincipalFromExpiredToken(accessToken).FindFirst(IJwtService.SessionExpiryClaim);
+            Assert.NotNull(claim);
+            return DateTimeOffset.FromUnixTimeSeconds(long.Parse(claim.Value)).UtcDateTime;
+        }
+
+        var actor = new StubUserContext { UserId = user.Id, TenantId = tenantId, IsAuthenticated = true };
+        var membership = new StubMembershipLookupService();
+        var switcher = new SwitchContextCommandHandler(db, actor, membership, jwt);
+        var branch = await switcher.Handle(new SwitchContextCommand(property.Id)
+        {
+            SessionExpiresAtUtc = ReadDeadline(original.AccessToken)
+        }, CancellationToken.None);
+        Assert.Equal(deadline, db.RefreshTokenList.Last().ExpiresAtUtc);
+        Assert.Equal(deadline, ReadDeadline(branch.AccessToken));
+
+        var refresh = new RefreshTokenCommandHandler(db, jwt, membership);
+        var refreshed = await refresh.Handle(
+            new RefreshTokenCommand(branch.AccessToken, branch.RefreshToken), CancellationToken.None);
+        Assert.Equal(deadline, db.RefreshTokenList.Last().ExpiresAtUtc);
+        Assert.Equal(deadline, ReadDeadline(refreshed.AccessToken));
+
+        var nearEnd = DateTime.UtcNow.AddMinutes(2);
+        var hq = await switcher.Handle(new SwitchContextCommand(null) { SessionExpiresAtUtc = nearEnd }, CancellationToken.None);
+        Assert.Equal(nearEnd, hq.ExpiresAtUtc);
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => switcher.Handle(
+            new SwitchContextCommand(null) { SessionExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1) }, CancellationToken.None));
     }
 
     [Fact]

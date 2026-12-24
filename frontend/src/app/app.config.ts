@@ -1,4 +1,5 @@
 import { ApplicationConfig, ErrorHandler, LOCALE_ID, effect, inject, provideAppInitializer, provideZoneChangeDetection } from '@angular/core';
+import { ExperienceFlagsService } from './core/services/experience-flags.service';
 import { I18nService } from './core/i18n/i18n.service';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -56,6 +57,7 @@ export const appConfig: ApplicationConfig = {
     { provide: LOCALE_ID, useValue: 'vi-VN' },
     { provide: ErrorHandler, useClass: ClientErrorTelemetryHandler },
     provideZoneChangeDetection({ eventCoalescing: true }),
+    provideAppInitializer(() => inject(ExperienceFlagsService).load()),
     provideRouter(routes),
     provideHttpClient(
       withInterceptors([

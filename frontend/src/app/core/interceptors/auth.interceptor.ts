@@ -1,6 +1,9 @@
-import { HttpInterceptorFn, HttpRequest, HttpHandlerFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn, HttpRequest, HttpHandlerFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { TokenStorageService } from '../services/token-storage.service';
+
+// Chỉ bỏ qua việc tự gắn chi nhánh đang chọn. Quyền truy cập vẫn do API kiểm tra.
+export const SKIP_ACTIVE_PROPERTY_HEADER = new HttpContextToken<boolean>(() => false);
 
 /**
  * Tự động gắn:
@@ -36,7 +39,7 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
   ];
   const isAuthPublic = publicAuthPaths.some(path => req.url.includes(path));
 
-  if (activePropertyId && !isAuthPublic) {
+  if (activePropertyId && !isAuthPublic && !req.context.get(SKIP_ACTIVE_PROPERTY_HEADER)) {
     headers['X-Property-Id'] = activePropertyId;
   }
 

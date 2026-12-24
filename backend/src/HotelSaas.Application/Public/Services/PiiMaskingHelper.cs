@@ -12,7 +12,8 @@ public static class PiiMaskingHelper
         if (string.IsNullOrWhiteSpace(email)) return string.Empty;
 
         var parts = email.Trim().Split('@');
-        if (parts.Length != 2) return "***";
+        if (parts.Length != 2 || string.IsNullOrWhiteSpace(parts[0]) || string.IsNullOrWhiteSpace(parts[1]))
+            return "***";
 
         var user = parts[0];
         var domain = parts[1];

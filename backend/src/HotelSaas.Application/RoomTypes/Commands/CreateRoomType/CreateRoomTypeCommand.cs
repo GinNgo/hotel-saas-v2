@@ -15,6 +15,7 @@ namespace HotelSaas.Application.RoomTypes.Commands.CreateRoomType;
 /// <param name="SquareMeters">Optional room area in square meters.</param>
 /// <param name="ImageUrl">Optional representative image URL.</param>
 /// <param name="PropertyId">Optional property identifier. If omitted, resolved to tenant's sole active property.</param>
+/// <param name="Images">Ordered gallery, cover first. Omit for legacy clients.</param>
 public sealed record CreateRoomTypeCommand(
     string Name,
     string Code,
@@ -24,5 +25,10 @@ public sealed record CreateRoomTypeCommand(
     string? BedType,
     decimal? SquareMeters,
     string? ImageUrl,
-    Guid? PropertyId = null) : IRequest<RoomTypeDto>;
+    Guid? PropertyId = null,
+    string[]? Images = null) : IRequest<RoomTypeDto>
+{
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<Common.Interfaces.ReviewPhotoUpload> Uploads { get; init; } = [];
+}
 

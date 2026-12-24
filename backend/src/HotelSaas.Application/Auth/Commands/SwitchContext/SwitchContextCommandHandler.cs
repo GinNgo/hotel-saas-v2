@@ -131,6 +131,13 @@ public sealed class SwitchContextCommandHandler : IRequestHandler<SwitchContextC
         var scope = !targetPropertyId.HasValue || lookupResult.IsTenantWide ? "TenantWide" : "PropertyScoped";
         var roleName = lookupResult.StaffRole?.ToString() ?? (!targetPropertyId.HasValue ? "Owner" : "Staff");
 
+        // Legacy access tokens have no signed deadline. Use the short policy once, then preserve it.
+        var sessionDeadline = request.SessionExpiresAtUtc ?? AuthSessionHelper.GetSessionDeadline(rememberMe: false);
+        if (sessionDeadline <= DateTime.UtcNow)
+        {
+            throw new UnauthorizedAccessException("Phiên đăng nhập đã hết hạn.");
+        }
+
         // 5. Generate new scoped tokens with alias claims
         var (accessToken, newRefreshToken, expiresAtUtc) = _jwtService.GenerateTokens(
             user.Id,
@@ -141,7 +148,8 @@ public sealed class SwitchContextCommandHandler : IRequestHandler<SwitchContextC
             permissions,
             targetPropertyId,
             scope,
-            roleName);
+            roleName,
+            sessionDeadline);
 
         // 6. Persist new refresh token (stored as SHA-256 hex digest; raw token returned to client)
         var refreshTokenEntity = new Domain.Entities.RefreshToken
@@ -149,7 +157,7 @@ public sealed class SwitchContextCommandHandler : IRequestHandler<SwitchContextC
             Id = Guid.NewGuid(),
             UserId = user.Id,
             Token = RefreshToken.RefreshTokenCommandHandler.ComputeRefreshTokenHash(newRefreshToken),
-            ExpiresAtUtc = DateTime.UtcNow.AddDays(_jwtService.GetRefreshTokenExpirationDays())
+            ExpiresAtUtc = sessionDeadline
         };
 
         _context.RefreshTokens.Add(refreshTokenEntity);

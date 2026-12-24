@@ -37,52 +37,44 @@ public sealed class GetPmsKpiQueryHandler : IRequestHandler<GetPmsKpiQuery, PmsK
             throw new BadRequestException("ERR_INVALID_DATE_RANGE", "Khoảng thời gian thống kê không hợp lệ.");
         }
 
-        var roomsQuery = _context.Rooms
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(r => r.TenantId == tenantId);
-
+        var excluded = _currentUser.ExcludedPropertyIds;
+        List<Guid> propertyIds;
         if (effectivePropertyId.HasValue)
         {
-            roomsQuery = roomsQuery.Where(r => r.PropertyId == effectivePropertyId.Value);
+            propertyIds = excluded.Contains(effectivePropertyId.Value) ? [] : [effectivePropertyId.Value];
         }
-
-        if (request.RoomTypeId.HasValue && request.RoomTypeId != Guid.Empty)
+        else
         {
-            roomsQuery = roomsQuery.Where(room => room.RoomTypeId == request.RoomTypeId.Value);
+            var scope = _context.Properties.IgnoreQueryFilters().AsNoTracking()
+                .Where(p => p.TenantId == tenantId);
+            if (excluded.Count > 0)
+            {
+                scope = scope.Where(p => !excluded.Contains(p.Id));
+            }
+
+            propertyIds = await scope.Select(p => p.Id).ToListAsync(cancellationToken);
         }
 
-        var totalRooms = await roomsQuery.CountAsync(cancellationToken);
-        if (totalRooms == 0)
-        {
-            totalRooms = 1;
-        }
-
-        var totalDays = Math.Max(1, effectiveTo.DayNumber - effectiveFrom.DayNumber + 1);
-        var availableRoomNights = totalRooms * totalDays;
+        var capacities = await RoomCapacity.LoadAsync(
+            _context, tenantId, propertyIds, request.RoomTypeId == Guid.Empty ? null : request.RoomTypeId,
+            effectiveFrom, effectiveTo, cancellationToken);
+        var totalRooms = capacities.Values.Sum(c => c.ActiveRooms);
+        var availableRoomNights = capacities.Values.Sum(c => c.AvailableNights);
 
         var allResQuery = _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(r => r.TenantId == tenantId &&
+            .Where(r => r.TenantId == tenantId && propertyIds.Contains(r.PropertyId) &&
                         r.CheckInDate <= effectiveTo &&
                         r.CheckOutDate >= effectiveFrom);
-
-        if (effectivePropertyId.HasValue)
-        {
-            allResQuery = allResQuery.Where(r => r.PropertyId == effectivePropertyId.Value);
-        }
 
         if (request.RoomTypeId.HasValue && request.RoomTypeId != Guid.Empty)
         {
             var scopedRoomsQuery = _context.Rooms
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(room => room.TenantId == tenantId && room.RoomTypeId == request.RoomTypeId.Value);
-            if (effectivePropertyId.HasValue)
-            {
-                scopedRoomsQuery = scopedRoomsQuery.Where(room => room.PropertyId == effectivePropertyId.Value);
-            }
+                .Where(room => room.TenantId == tenantId && propertyIds.Contains(room.PropertyId) &&
+                               room.RoomTypeId == request.RoomTypeId.Value);
             var roomIds = scopedRoomsQuery.Select(room => room.Id);
             allResQuery = allResQuery.Where(reservation => roomIds.Contains(reservation.RoomId));
         }

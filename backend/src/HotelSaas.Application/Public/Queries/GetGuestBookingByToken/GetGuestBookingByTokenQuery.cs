@@ -106,7 +106,8 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
         var paidAmount = await _context.Payments
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.ReservationId == reservation.Id &&
+            .Where(p => p.TenantId == reservation.TenantId && p.PropertyId == reservation.PropertyId &&
+                        p.ReservationId == reservation.Id &&
                         p.Status == PaymentStatus.Completed &&
                         (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")))
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
@@ -171,44 +172,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
         DateTime? effectiveHoldExpiresAtUtc = isSettled ? null : snapshot?.HoldExpiresAtUtc;
         int? effectiveSecondsRemaining = isSettled ? null : secondsRemaining;
 
-        decimal? cancellationFee = null;
-        decimal? refundableAmount = null;
-        string? refundStatus = null;
-
-        if (reservation.Status == ReservationStatus.Cancelled)
-        {
-            var refundPayment = await _context.Payments
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(p => p.ReservationId == reservation.Id &&
-                            p.TransactionRef != null &&
-                            p.TransactionRef.Contains("REFUND"))
-                .OrderByDescending(p => p.CreatedAtUtc)
-                .FirstOrDefaultAsync(cancellationToken);
-
-            if (refundPayment != null)
-            {
-                refundableAmount = refundPayment.Amount;
-                refundStatus = refundPayment.Status == PaymentStatus.Completed
-                    ? "Refunded"
-                    : (refundPayment.Status == PaymentStatus.Pending ? "PendingApproval" : refundPayment.Status.ToString());
-            }
-            else
-            {
-                refundStatus = "None";
-            }
-
-            if (paidAmount == 0)
-            {
-                cancellationFee = 0m;
-                refundableAmount = 0m;
-                refundStatus = "None";
-            }
-            else if (refundableAmount.HasValue)
-            {
-                cancellationFee = Math.Max(0m, paidAmount - refundableAmount.Value);
-            }
-        }
+        var cancellation = reservation.Status == ReservationStatus.Cancelled
+            ? await GuestCancellationSummary.ReadAsync(_context, reservation, paidAmount, cancellationToken)
+            : null;
 
         GuestBookingReviewSummaryDto? existingReview = null;
         try
@@ -285,9 +251,9 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             CreatedAtUtc = reservation.CreatedAtUtc,
             CancelledAtUtc = reservation.CancelledAtUtc,
             CancellationReason = reservation.CancellationReason,
-            CancellationFee = cancellationFee,
-            RefundableAmount = refundableAmount,
-            RefundStatus = refundStatus,
+            CancellationFee = cancellation?.Fee,
+            RefundableAmount = cancellation?.RefundableAmount,
+            RefundStatus = cancellation?.RefundStatus,
             IsPhoneVerified = snapshot?.IsPhoneVerified ?? false,
             HasReviewed = existingReview != null,
             ExistingReview = existingReview,

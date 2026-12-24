@@ -27,11 +27,25 @@ export class RoomTypeService {
   }
 
   createRoomType(data: CreateRoomTypeRequest): Observable<RoomTypeDto> {
-    return this.http.post<RoomTypeDto>(this.apiUrl, data);
+    const body = this.requestBody(data);
+    return this.http.post<RoomTypeDto>(this.apiUrl + body.suffix, body.payload);
   }
 
   updateRoomType(id: string, data: UpdateRoomTypeRequest): Observable<RoomTypeDto> {
-    return this.http.put<RoomTypeDto>(`${this.apiUrl}/${id}`, { ...data, id });
+    const body = this.requestBody({ ...data, id });
+    return this.http.put<RoomTypeDto>(this.apiUrl + '/' + id + body.suffix, body.payload);
+  }
+
+  getPhoto(id: string): Observable<Blob> {
+    return this.http.get(this.apiUrl + '/photos/' + encodeURIComponent(id), { responseType: 'blob' });
+  }
+
+  private requestBody({ uploads, ...room }: CreateRoomTypeRequest & { id?: string }) {
+    if (!uploads?.length) return { suffix: '', payload: room };
+    const payload = new FormData();
+    payload.set('room', JSON.stringify(room));
+    for (const file of uploads) payload.append('photos', file, file.name);
+    return { suffix: '/with-photos', payload };
   }
 
   deleteRoomType(id: string): Observable<void> {

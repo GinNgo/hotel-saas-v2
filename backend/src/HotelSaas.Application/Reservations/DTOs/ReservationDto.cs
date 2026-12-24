@@ -35,6 +35,10 @@ public record ReservationDto
     public string? SmartLockStatus { get; init; }
     public DateTime? HoldExpiresAtUtc { get; init; }
     public int HoldExtensionCount { get; init; }
-    public bool IsHoldExpired { get; init; }
+    /// <summary>Server time at which the pending online hold was evaluated.</summary>
+    public DateTime? HoldEvaluatedAtUtc { get; init; }
+    public bool IsHoldExpired => Status == ReservationStatus.PendingPayment &&
+                                 HoldEvaluatedAtUtc.HasValue &&
+                                 (!HoldExpiresAtUtc.HasValue || HoldExpiresAtUtc <= HoldEvaluatedAtUtc);
     public DateTime CreatedAtUtc { get; init; }
 }

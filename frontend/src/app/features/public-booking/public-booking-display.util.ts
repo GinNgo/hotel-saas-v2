@@ -1,3 +1,4 @@
+import { toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
 import { VIETNAM_34_PROVINCES } from '../../core/data/vietnam-provinces.data';
 import {
   DestinationSuggestionDto,
@@ -1087,6 +1088,7 @@ export function formatPropertyLocationBadge(input: PropertyLocationBadgeInput): 
 }
 
 export interface PropertyCardMediaInput extends DeterministicPropertyImageInput {
+  hasRoomGallery?: boolean;
   availableRoomTypes?: ReadonlyArray<{
     imageUrl?: string | null;
     images?: ReadonlyArray<string | null | undefined> | null;
@@ -1228,6 +1230,11 @@ export function resolveInvariantPropertyCardMedia(
         return { imageUrl: sanitized, isIllustration: false };
       }
     }
+  }
+
+  if (property.hasRoomGallery) {
+    const bundled = rawCandidates.find(u => isSystemFallbackImageUrl(u) && !u.includes('banner'));
+    if (bundled) return { imageUrl: toWebpLocalImageUrl(bundled.trim()), isIllustration: true };
   }
 
   if (slug && CANONICAL_FLAGSHIP_PROPERTY_WEBP[slug]) {

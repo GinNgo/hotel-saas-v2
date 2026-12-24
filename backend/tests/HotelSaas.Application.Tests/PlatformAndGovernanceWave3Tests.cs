@@ -454,8 +454,13 @@ public sealed class PlatformAndGovernanceWave3Tests
             CancellationToken cancellationToken = default)
             => Task.FromResult(1);
 
+        public Action<Guid?>? OnSaving { get; set; }
+
         public Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
-            => Task.FromResult(1);
+        {
+            OnSaving?.Invoke(_tenantService.TenantId);
+            return Task.FromResult(1);
+        }
     }
 
     private sealed class TestHarness
@@ -491,6 +496,7 @@ public sealed class PlatformAndGovernanceWave3Tests
             services.AddScoped<ICurrentPropertyService>(_ => PropertyService);
             services.AddScoped<ICurrentUserContext>(_ => CurrentUser);
             services.AddScoped<IVnpayPaymentService>(_ => Vnpay);
+            services.AddScoped<IAuditLogService, AuditLogService>();
 
             var provider = services.BuildServiceProvider();
             Mediator = provider.GetRequiredService<ISender>();
@@ -509,6 +515,98 @@ public sealed class PlatformAndGovernanceWave3Tests
 
         using var hmac = new HMACSHA512(Encoding.UTF8.GetBytes(hashSecret));
         return Convert.ToHexStringLower(hmac.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString())));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PublishApproval_SavesOnceWithTargetTenantAndAudit_ThenRestoresScope(bool publish)
+    {
+        var h = new TestHarness();
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = !publish };
+        var other = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = !publish };
+        h.Db.PropertyList.AddRange([target, other]);
+        var saves = 0;
+        h.Db.OnSaving = tenantId =>
+        {
+            saves++;
+            Assert.Equal(target.TenantId, tenantId);
+            Assert.Equal(publish, target.IsPublished);
+            Assert.Equal(!publish, other.IsPublished);
+            var audit = Assert.Single(h.Db.AuditLogList);
+            Assert.Equal(target.TenantId, audit.TenantId);
+            Assert.Equal(target.Id, audit.PropertyId);
+            Assert.Equal(target.Id, audit.EntityId);
+            Assert.Equal(h.CurrentUser.UserId, audit.UserId);
+            Assert.Equal(AuditActions.PublishApproval, audit.Action);
+        };
+
+        var result = await h.Mediator.Send(new ApprovePropertyPublishCommand(target.Id, publish));
+
+        Assert.Equal(publish, result.IsPublished);
+        Assert.Equal(1, saves);
+        Assert.Null(h.TenantService.TenantId);
+    }
+
+    [Theory]
+    [InlineData(false, GlobalUserRole.SuperAdmin)]
+    [InlineData(true, GlobalUserRole.TenantStaff)]
+    [InlineData(true, GlobalUserRole.Customer)]
+    public async Task PublishApproval_RejectsUnauthenticatedOrNonAdminBeforeLookup(bool authenticated, GlobalUserRole role)
+    {
+        var h = new TestHarness();
+        h.CurrentUser.IsAuthenticated = authenticated;
+        h.CurrentUser.GlobalRole = role;
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = false };
+        h.Db.PropertyList.Add(target);
+
+        foreach (var id in new[] { target.Id, Guid.NewGuid() })
+        {
+            await Assert.ThrowsAsync<ForbiddenException>(() => h.Mediator.Send(new ApprovePropertyPublishCommand(id, true)));
+        }
+
+        Assert.False(target.IsPublished);
+        Assert.Empty(h.Db.AuditLogList);
+        Assert.Null(h.TenantService.TenantId);
+    }
+
+    [Fact]
+    public async Task PublishApproval_RejectsConflictingTenantBeforeMutation()
+    {
+        var h = new TestHarness();
+        var existingTenant = Guid.NewGuid();
+        h.TenantService.TenantId = existingTenant;
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = false };
+        h.Db.PropertyList.Add(target);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => h.Mediator.Send(new ApprovePropertyPublishCommand(target.Id, true)));
+
+        Assert.False(target.IsPublished);
+        Assert.Empty(h.Db.AuditLogList);
+        Assert.Equal(existingTenant, h.TenantService.TenantId);
+    }
+
+    [Fact]
+    public async Task PublishApproval_RestoresScopeOnMissingTargetAndSaveFailure()
+    {
+        var h = new TestHarness();
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
+        h.Db.PropertyList.Add(target);
+
+        await Assert.ThrowsAsync<NotFoundException>(
+            () => h.Mediator.Send(new ApprovePropertyPublishCommand(Guid.NewGuid(), true)));
+        Assert.Empty(h.Db.AuditLogList);
+        Assert.Null(h.TenantService.TenantId);
+
+        h.Db.OnSaving = tenantId =>
+        {
+            Assert.Equal(target.TenantId, tenantId);
+            throw new DbUpdateException("Simulated publication failure");
+        };
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => h.Mediator.Send(new ApprovePropertyPublishCommand(target.Id, true)));
+        Assert.Null(h.TenantService.TenantId);
     }
 
     [Fact]

@@ -1,5 +1,4 @@
 using System;
-using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using FluentValidation;
@@ -36,30 +35,36 @@ public sealed class ApprovePropertyPublishCommandHandler
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserContext _currentUser;
-    private readonly IAuditLogService? _auditLogService;
+    private readonly ICurrentTenantService _tenantService;
+    private readonly IAuditLogService _auditLogService;
 
     public ApprovePropertyPublishCommandHandler(
         IApplicationDbContext context,
         ICurrentUserContext currentUser,
-        IAuditLogService? auditLogService = null)
+        ICurrentTenantService tenantService,
+        IAuditLogService auditLogService)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentUser = currentUser ?? throw new ArgumentNullException(nameof(currentUser));
-        _auditLogService = auditLogService;
+        _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
+        _auditLogService = auditLogService ?? throw new ArgumentNullException(nameof(auditLogService));
     }
 
     public async Task<ApprovePropertyPublishResultDto> Handle(
         ApprovePropertyPublishCommand request,
         CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsAuthenticated || _currentUser.UserId == Guid.Empty || _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền phê duyệt xuất bản chi nhánh.");
         }
 
+        // Platform routes normally have no ambient tenant. Keep any existing scope restrictive.
+        var previousTenantId = _tenantService.TenantId;
         var property = await _context.Properties
             .IgnoreQueryFilters()
-            .FirstOrDefaultAsync(p => p.Id == request.PropertyId, cancellationToken);
+            .FirstOrDefaultAsync(p => p.Id == request.PropertyId &&
+                (!previousTenantId.HasValue || p.TenantId == previousTenantId), cancellationToken);
 
         if (property == null)
         {
@@ -68,53 +73,28 @@ public sealed class ApprovePropertyPublishCommandHandler
 
         var previousPublished = property.IsPublished;
         var now = DateTime.UtcNow;
-        property.IsPublished = request.IsPublished;
-        property.UpdatedAtUtc = now;
-
-        await _context.SaveChangesAsync(cancellationToken);
-
         try
         {
-            var actorId = _currentUser.UserId != Guid.Empty ? (Guid?)_currentUser.UserId : null;
-            var oldValues = new { IsPublished = previousPublished };
-            var newValues = new { IsPublished = request.IsPublished, Note = request.Note?.Trim() };
+            _tenantService.TenantId = property.TenantId;
+            property.IsPublished = request.IsPublished;
+            property.UpdatedAtUtc = now;
 
-            if (_auditLogService != null)
-            {
-                await _auditLogService.RecordActionExplicitAsync(
-                    property.TenantId,
-                    property.Id,
-                    actorId,
-                    AuditActions.PublishApproval,
-                    "PropertyPublishApproval",
-                    property.Id,
-                    oldValues,
-                    newValues,
-                    _currentUser.IpAddress,
-                    cancellationToken);
-            }
-            else
-            {
-                _context.AuditLogs.Add(new AuditLog
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = property.TenantId,
-                    PropertyId = property.Id,
-                    UserId = actorId,
-                    Action = AuditActions.PublishApproval,
-                    EntityName = "PropertyPublishApproval",
-                    EntityId = property.Id,
-                    OldValues = JsonSerializer.Serialize(oldValues),
-                    NewValues = JsonSerializer.Serialize(newValues),
-                    IpAddress = _currentUser.IpAddress,
-                    CreatedAtUtc = now
-                });
-                await _context.SaveChangesAsync(cancellationToken);
-            }
+            // AuditLogService saves the tracked change and its audit entry together.
+            await _auditLogService.RecordActionExplicitAsync(
+                property.TenantId,
+                property.Id,
+                _currentUser.UserId,
+                AuditActions.PublishApproval,
+                "PropertyPublishApproval",
+                property.Id,
+                new { IsPublished = previousPublished },
+                new { IsPublished = request.IsPublished, Note = request.Note?.Trim() },
+                _currentUser.IpAddress,
+                cancellationToken);
         }
-        catch (NotImplementedException)
+        finally
         {
-            // Optional AuditLogs DbSet in minimal test stubs
+            _tenantService.TenantId = previousTenantId;
         }
 
         return new ApprovePropertyPublishResultDto(

@@ -1,95 +1,393 @@
-# 33. Đặc tả yêu cầu và thiết kế hệ thống
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-Đề tài 578 · Xây dựng Hệ thống Quản lý Khách sạn sử dụng công nghệ Web
+# BÁO CÁO ĐẶC TẢ YÊU CẦU VÀ THIẾT KẾ HỆ THỐNG (SRS/SDD)
 
-Hạn nộp 22:33 ngày 25/12/2026 (giờ Việt Nam) · Số liệu đến 23/12/2026
+**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
+**Tên sản phẩm:** LuxeStay Cloud\
+**GVHD:** TS. Huỳnh Xuân Phụng\
+**Ngày cập nhật:** 24/12/2026\
+**Hạn nộp:** 22:33 ngày 25/12/2026\
+**Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
+**Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)\
+**Mốc đối chiếu tài liệu thiết kế:** [`ccedbb9`](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97254b9259399adf28b11ae99)
 
-Nhóm đặc tả **73 ca sử dụng** cho 15 nhóm nghiệp vụ, với 175 tiêu chí cần kiểm tra. Mỗi ca có một sơ đồ hoạt động, một sơ đồ tuần tự và một ca kiểm thử nghiệp vụ tương ứng. Mốc lập sơ đồ là [ccedbb9](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97254b9259399adf28b11ae99). Bảng liên kết dưới đây cho phép đi từ yêu cầu đến mã xử lý, điều kiện kiểm tra và ngoại lệ.
+| STT | Họ và tên | MSSV | GitHub |
+| :-: | :- | :-: | :- |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | 24TX810001 | [GinNgo](https://github.com/GinNgo) |
+| 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
+| 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
-- [Ma trận 73 ca sử dụng và đường dẫn đến mã](33A-Truy-vet.md)
-- [Danh mục 198 sơ đồ và mã PlantUML](33B-So-do.md)
-- [Điều kiện, thao tác và tiêu chí kiểm tra của 73 ca](35A-Ca-nghiep-vu.md)
+---
 
-## 1. Nhu cầu và ràng buộc
+## 1. Tổng quan
 
-Khách cần tìm phòng đúng ngày, biết tổng giá trước khi giữ chỗ và tra cứu trạng thái sau khi thanh toán. Trong cùng thời gian đó, lễ tân có thể nhận một yêu cầu tại quầy cho chính phòng khách đang xem. Hệ thống phải kiểm tra lại lịch trước khi ghi đơn. Kết quả tìm kiếm trước đó chỉ cho biết tình trạng phòng tại thời điểm tra cứu.
+LuxeStay Cloud là hệ thống quản lý khách sạn đa chi nhánh theo mô hình SaaS, hướng đến các cơ sở lưu trú vừa và nhỏ như khách sạn mini, nhà nghỉ và homestay.
 
-| Tác nhân | Yêu cầu | Tình huống phải kiểm tra |
-|---|---|---|
-| Khách đặt trực tuyến | Tìm kiếm, xem giá, xác thực số điện thoại, giữ phòng và theo dõi đơn | Giá thay đổi, mã xác thực sai, yêu cầu gửi lặp hoặc lượt giữ đã quá hạn. |
-| Lễ tân và buồng phòng | Nhận phòng, trả phòng, tạo việc dọn và cập nhật trạng thái phòng | Phòng còn khách, phòng chưa dọn hoặc còn trong khoảng đệm. |
-| Thu ngân và người duyệt | Ghi nhận thu tiền, đối soát, xử lý hoàn và xuất hóa đơn | Thông báo giao dịch lặp, thao tác hoàn đồng thời, đổi lịch làm thay đổi giảm giá. |
-| Chủ cơ sở và quản trị viên | Quản lý phòng, giá, nhân sự và quyền theo phạm vi | Người dùng có vai trò hợp lệ ở cơ sở A nhưng truy cập dữ liệu cơ sở B. |
+Hệ thống hỗ trợ quản lý doanh nghiệp, chi nhánh, phòng, bảng giá, đặt phòng trực tuyến, nghiệp vụ lễ tân, buồng phòng, thu ngân, thanh toán, hoàn tiền và báo cáo doanh thu trên cùng một nền tảng.
 
-Nhóm dùng [đặc tả quy trình](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/04-business-processes.md), [quy tắc nghiệp vụ](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/05-business-rules.md) và [cam kết 19 chỉ số](https://github.com/GinNgo/hotel-saas-v2/blob/a34081760d94127e8b67a767656341c4404c7356/docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md) để xác định kết quả cần đạt. Trong đó, nhóm đo thời gian thao tác của khách riêng với độ trễ của API.
+Trong quá trình thực hiện đề tài, nhóm đã xây dựng bộ tài liệu đặc tả yêu cầu phần mềm (SRS) và tài liệu thiết kế hệ thống (SDD) làm cơ sở triển khai mã nguồn, kiểm thử và đối chiếu kết quả thực hiện với các yêu cầu ban đầu.
 
-## 2. Kiến trúc xử lý
+| Nội dung | Số lượng |
+| :- | -: |
+| Tài liệu đặc tả yêu cầu SRS | 8 |
+| Tài liệu thiết kế hệ thống SDD | 10 |
+| Nhóm nghiệp vụ | 15 |
+| Use Case | 73 |
+| Sơ đồ thiết kế | 198 |
+| Test Case nghiệp vụ | 73 |
+| Tiêu chí cần kiểm tra | 175 |
+
+Các tài liệu được liên kết với mã nguồn và Test Case tương ứng để thuận tiện cho việc kiểm tra, bảo trì và cập nhật hệ thống.
+
+## 2. Đặc tả yêu cầu phần mềm (SRS)
+
+### 2.1. Yêu cầu chức năng
+
+Các chức năng chính của hệ thống được xác định dựa trên nhu cầu quản lý và vận hành của cơ sở lưu trú.
+
+| Nhóm chức năng | Nội dung |
+| :- | :- |
+| Quản lý doanh nghiệp và chi nhánh | Đăng ký doanh nghiệp, quản lý thông tin chi nhánh, cấu hình và quản lý gói dịch vụ SaaS. |
+| Xác thực và phân quyền | Đăng nhập, đăng ký, xác thực số điện thoại qua Firebase OTP, Google OAuth và phân quyền theo doanh nghiệp, chi nhánh. |
+| Quản lý phòng và bảng giá | Quản lý hạng phòng, phòng, giá thuê, chính sách lưu trú, ưu đãi và tình trạng phòng. |
+| Đặt phòng trực tuyến (B2C) | Tìm kiếm cơ sở lưu trú, xem thông tin phòng, tính giá, giữ phòng, thanh toán và tra cứu đơn đặt phòng. |
+| Nghiệp vụ lễ tân | Tạo đặt phòng tại quầy, nhận phòng (Check-in), trả phòng (Check-out) và quản lý hồ sơ khách hàng. |
+| Điều phối buồng phòng | Tạo nhiệm vụ dọn phòng, tiếp nhận công việc, cập nhật trạng thái và đồng bộ thông tin qua SignalR. |
+| Thu ngân và thanh toán | Ghi nhận giao dịch, quản lý ca thu ngân, đối soát thanh toán và xử lý hoàn tiền theo quy tắc D23. |
+| Hóa đơn | Xuất hóa đơn PDF, tạo mã QR tra cứu và hỗ trợ gửi hóa đơn qua email. |
+| Báo cáo và thống kê | Tổng hợp doanh thu, công suất phòng, tình hình đặt phòng và hỗ trợ quản lý hoạt động kinh doanh. |
+| Tích hợp AI | Hỗ trợ tìm kiếm, tư vấn lưu trú, gợi ý giá và hỗ trợ phân tích dữ liệu kinh doanh. |
+| Giám sát hệ thống | Theo dõi tình trạng dịch vụ, nhật ký hoạt động, lỗi phát sinh và hỗ trợ truy vết sự cố. |
+
+### 2.2. Tác nhân sử dụng hệ thống
+
+| Tác nhân | Chức năng chính |
+| :- | :- |
+| Khách hàng | Tìm kiếm, đặt phòng, thanh toán và tra cứu thông tin đặt phòng. |
+| Lễ tân | Quản lý đặt phòng, nhận phòng, trả phòng và hồ sơ khách hàng. |
+| Thu ngân | Ghi nhận thanh toán, quản lý ca thu ngân và xử lý giao dịch theo quyền được cấp. |
+| Nhân viên buồng phòng | Tiếp nhận nhiệm vụ, thực hiện dọn phòng và cập nhật trạng thái phòng. |
+| Quản lý chi nhánh | Quản lý phòng, bảng giá, nhân viên và hoạt động kinh doanh tại chi nhánh. |
+| Chủ doanh nghiệp | Quản lý nhiều chi nhánh, phân quyền nhân sự và theo dõi báo cáo tổng hợp. |
+| Quản trị viên nền tảng | Quản lý doanh nghiệp, gói dịch vụ SaaS và giám sát hoạt động của hệ thống. |
+
+Ngoài các tác nhân trực tiếp sử dụng hệ thống, nhóm còn tích hợp các dịch vụ bên ngoài như Firebase Authentication, Google, SePay, Gemini API và các dịch vụ hỗ trợ gửi email.
+
+### 2.3. Yêu cầu phi chức năng
+
+| Yêu cầu | Nội dung thiết kế |
+| :- | :- |
+| Bảo mật | Xác thực người dùng, kiểm soát quyền truy cập, cách ly dữ liệu theo doanh nghiệp và chi nhánh. |
+| Hiệu năng | Đánh giá thời gian phản hồi API và khả năng chịu tải bằng k6 trên môi trường thử nghiệm. |
+| Tính nhất quán dữ liệu | Sử dụng giao dịch và cơ chế khóa của PostgreSQL để hạn chế đặt trùng phòng và xử lý giao dịch trùng lặp. |
+| Khả năng mở rộng | Hỗ trợ nhiều doanh nghiệp và nhiều chi nhánh trên cùng một hệ thống SaaS. |
+| Khả năng bảo trì | Tổ chức mã nguồn theo Clean Architecture, tách biệt nghiệp vụ và các thành phần hạ tầng. |
+| Khả năng sử dụng | Hỗ trợ giao diện tiếng Việt, tiếng Anh và hiển thị trên nhiều kích thước màn hình. |
+| Độ sẵn sàng | Triển khai bằng Docker, tự động hóa CI/CD và giám sát tình trạng hoạt động của hệ thống. |
+
+Các yêu cầu phi chức năng được đối chiếu với [Bản cam kết sản phẩm và bộ 19 Metric đánh giá](https://github.com/GinNgo/hotel-saas-v2/blob/a34081760d94127e8b67a767656341c4404c7356/docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md).
+
+Các chỉ số về thời gian thao tác của người dùng và thời gian phản hồi API được xác định riêng để phân biệt hiệu năng kỹ thuật với trải nghiệm sử dụng hệ thống.
+
+### 2.4. Danh mục tài liệu SRS
+
+| STT | Tài liệu | Nội dung |
+| :-: | :- | :- |
+| 1 | [01-market-research.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/01-market-research.md) | Khảo sát thị trường và phân tích các hệ thống liên quan. |
+| 2 | [02-actors-personas.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/02-actors-personas.md) | Phân tích tác nhân và đối tượng sử dụng. |
+| 3 | [03-user-stories.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/03-user-stories.md) | User Story và tiêu chí nghiệm thu. |
+| 4 | [04-business-processes.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/04-business-processes.md) | Đặc tả quy trình nghiệp vụ. |
+| 5 | [05-business-rules.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/05-business-rules.md) | Các quy tắc và ràng buộc nghiệp vụ. |
+| 6 | [06-data-dictionary.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/06-data-dictionary.md) | Từ điển dữ liệu. |
+| 7 | [07-non-functional-requirements.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/07-non-functional-requirements.md) | Đặc tả yêu cầu phi chức năng. |
+| 8 | [08-kpi-commitment.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/08-kpi-commitment.md) | Các chỉ số đánh giá sản phẩm. |
+
+## 3. Thiết kế hệ thống (SDD)
+
+### 3.1. Kiến trúc tổng thể
+
+Hệ thống được phát triển theo mô hình Modular Monolith kết hợp Clean Architecture. Backend được tổ chức thành bốn tầng gồm Domain, Application, Infrastructure và WebApi.
+
+Việc phân chia các tầng giúp tách biệt nghiệp vụ với cơ sở dữ liệu, giao diện và các dịch vụ bên ngoài, đồng thời hỗ trợ kiểm thử và bảo trì mã nguồn.
+
+| Tầng | Vai trò |
+| :- | :- |
+| Domain | Chứa các thực thể, trạng thái và quy tắc nghiệp vụ của hệ thống. |
+| Application | Xử lý các nghiệp vụ thông qua Command, Query và Handler theo mô hình CQRS kết hợp MediatR. |
+| Infrastructure | Triển khai truy cập cơ sở dữ liệu bằng EF Core và tích hợp các dịch vụ bên ngoài. |
+| WebApi | Cung cấp REST API, xử lý xác thực, phân quyền và tiếp nhận yêu cầu từ Frontend. |
+
+Sơ đồ tổng quan hệ thống:
 
 ```mermaid
-flowchart LR
-  G["Khách đặt phòng"] --> W["Giao diện Angular"]
-  E["Nhân viên cơ sở"] --> W
-  W --> A["Web API .NET"]
-  A --> C["Xác thực và kiểm tra quyền"]
-  C --> H["Bộ xử lý nghiệp vụ"]
-  H --> D["Mô hình miền"]
-  H --> I["Hạ tầng và EF Core"]
-  I --> P[("PostgreSQL")]
-  I --> F["Xác thực số điện thoại"]
-  S["SePay"] --> A
+flowchart TB
+    U["Khách hàng và nhân viên khách sạn"]
+    FE["Frontend - Angular 22"]
+    API["ASP.NET Core Web API"]
+    APP["Application - CQRS / MediatR"]
+    DOM["Domain - Entities / Business Rules"]
+    INF["Infrastructure - EF Core / Services"]
+    DB[("PostgreSQL 17")]
+    AUTH["Firebase Authentication"]
+    PAY["VietQR / SePay"]
+    AI["Gemini API"]
+    RT["SignalR NotificationHub"]
+
+    U --> FE
+    FE --> API
+    API --> APP
+    APP --> DOM
+    APP --> INF
+    INF --> DB
+    INF --> AUTH
+    INF --> AI
+    PAY --> API
+    INF --> RT
+    RT --> FE
 ```
 
-Giao diện gửi yêu cầu qua dịch vụ HTTP. Máy chủ xác định danh tính và phạm vi được phép trước khi truy cập dữ liệu nội bộ. Truy vấn đọc trả về dữ liệu phù hợp với quyền. Các lệnh thay đổi lịch phòng hoặc số tiền phải kiểm tra điều kiện nghiệp vụ ngay trước khi lưu. Phần [thiết kế phân quyền](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/05-rbac-design.md) mô tả vai trò và quyền. Phần [mô hình dữ liệu](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/01-erd.md) mô tả quan hệ lưu trữ.
+Sơ đồ trên mô tả luồng giao tiếp và xử lý yêu cầu khi hệ thống hoạt động. Trong mã nguồn, tầng Application khai báo các giao diện cần thiết và tầng Infrastructure triển khai các giao diện này theo nguyên tắc Dependency Inversion.
 
-## 3. Trường hợp giữ chỗ UC-44
+Chi tiết kiến trúc được trình bày tại [02-architecture-overview.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/02-architecture-overview.md) và [03-c4-diagrams.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/03-c4-diagrams.md).
+
+### 3.2. Công nghệ sử dụng
+
+| Thành phần | Công nghệ |
+| :- | :- |
+| Frontend | Angular 22, TypeScript, PrimeNG, Chart.js |
+| Backend | ASP.NET Core Web API (.NET 10) |
+| Kiến trúc | Clean Architecture, CQRS, MediatR |
+| Cơ sở dữ liệu | PostgreSQL 17, Entity Framework Core |
+| Xác thực | JWT, Firebase Phone OTP, Google OAuth |
+| Phân quyền | RBAC, Multi-Tenant, Multi-Branch |
+| Giao tiếp thời gian thực | SignalR |
+| Thanh toán | VietQR, SePay Webhook và VNPay Sandbox |
+| Hóa đơn | QuestPDF, QRCoder |
+| Trí tuệ nhân tạo | Gemini API |
+| Kiểm thử | xUnit, Vitest, Playwright, k6 |
+| Triển khai | Docker, Docker Compose, GitHub Actions, VPS |
+| Giám sát | Prometheus, Loki, Promtail, Grafana |
+
+VNPay Sandbox được sử dụng trong phạm vi kiểm thử tích hợp kỹ thuật, không thay thế phương thức thanh toán VietQR/SePay của cổng đặt phòng trực tuyến.
+
+### 3.3. Thiết kế cơ sở dữ liệu
+
+Hệ thống sử dụng PostgreSQL và Entity Framework Core để quản lý dữ liệu nghiệp vụ.
+
+Các nhóm dữ liệu chính bao gồm:
+
+- Doanh nghiệp, chi nhánh và gói dịch vụ.
+
+- Tài khoản, vai trò và quyền truy cập.
+
+- Hạng phòng, phòng và bảng giá.
+
+- Đơn đặt phòng và hồ sơ khách hàng.
+
+- Thanh toán, hoàn tiền và hóa đơn.
+
+- Ca thu ngân và nhiệm vụ buồng phòng.
+
+- Thiết bị khóa phòng mô phỏng và nhật ký hoạt động.
+
+Dữ liệu nội bộ được xác định phạm vi thông qua `TenantId` và `PropertyId`. Hệ thống kiểm tra phạm vi truy cập và quyền của người dùng trước khi thực hiện các thao tác trên dữ liệu thuộc doanh nghiệp hoặc chi nhánh.
+
+Chi tiết được trình bày tại:
+
+- [Sơ đồ quan hệ thực thể ERD](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/01-erd.md).
+
+- [Từ điển dữ liệu](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs/06-data-dictionary.md).
+
+- [Thiết kế phân quyền RBAC](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/05-rbac-design.md).
+
+### 3.4. Danh mục tài liệu SDD
+
+| STT | Tài liệu | Nội dung |
+| :-: | :- | :- |
+| 1 | [01-erd.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/01-erd.md) | Thiết kế cơ sở dữ liệu và sơ đồ ERD. |
+| 2 | [02-architecture-overview.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/02-architecture-overview.md) | Thiết kế kiến trúc tổng thể. |
+| 3 | [03-c4-diagrams.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/03-c4-diagrams.md) | Sơ đồ kiến trúc C4. |
+| 4 | [04-sequence-diagrams.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/04-sequence-diagrams.md) | Sơ đồ tuần tự các nghiệp vụ. |
+| 5 | [05-rbac-design.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/05-rbac-design.md) | Thiết kế phân quyền và cách ly dữ liệu. |
+| 6 | [06-api-design.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/06-api-design.md) | Thiết kế API. |
+| 7 | [07-ui-ux-design.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/07-ui-ux-design.md) | Thiết kế giao diện và trải nghiệm sử dụng. |
+| 8 | [08-deployment-diagram.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/08-deployment-diagram.md) | Thiết kế triển khai hệ thống. |
+| 9 | [09-security-design.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/09-security-design.md) | Thiết kế bảo mật. |
+| 10 | [10-payment-subscription.md](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd/10-payment-subscription.md) | Thiết kế thanh toán và gói dịch vụ SaaS. |
+
+## 4. Thiết kế Use Case và sơ đồ hệ thống
+
+### 4.1. Phân nhóm Use Case
+
+Nhóm xây dựng 73 Use Case thuộc 15 nhóm nghiệp vụ của hệ thống.
+
+| STT | Nhóm nghiệp vụ | Số Use Case |
+| :-: | :- | -: |
+| 1 | Đối tác và thuê bao | 7 |
+| 2 | Tài khoản và xác thực | 6 |
+| 3 | Chi nhánh và phân quyền | 6 |
+| 4 | Phòng và giá thuê | 7 |
+| 5 | Đặt phòng và tiếp khách tại quầy | 5 |
+| 6 | Điều phối buồng phòng | 5 |
+| 7 | Hồ sơ khách và quyền vào phòng | 5 |
+| 8 | Tìm kiếm và tư vấn lưu trú | 4 |
+| 9 | Báo giá và giữ phòng | 4 |
+| 10 | Tra cứu và thay đổi đơn trực tuyến | 6 |
+| 11 | Thanh toán trực tuyến | 3 |
+| 12 | Thu tiền và đối chiếu ca | 5 |
+| 13 | Xử lý hoàn tiền | 3 |
+| 14 | Phát hành và tra cứu hóa đơn | 4 |
+| 15 | Báo cáo hiệu quả kinh doanh | 3 |
+| | **Tổng cộng** | **73** |
+
+Danh mục Use Case và các liên kết đến mã nguồn được trình bày tại [33A-Truy-vet.md](33A-Truy-vet.md).
+
+### 4.2. Thống kê sơ đồ thiết kế
+
+| Loại sơ đồ | Số lượng |
+| :- | -: |
+| Sơ đồ kiến trúc và triển khai | 6 |
+| Sơ đồ Use Case | 16 |
+| Sơ đồ lớp (Class Diagram) | 6 |
+| Sơ đồ dữ liệu (ERD) | 19 |
+| Sơ đồ trạng thái (State Diagram) | 5 |
+| Sơ đồ hoạt động (Activity Diagram) | 73 |
+| Sơ đồ tuần tự (Sequence Diagram) | 73 |
+| **Tổng cộng** | **198** |
+
+Bộ sơ đồ được lưu dưới dạng mã PlantUML tại [33B-So-do.md](33B-So-do.md), bao gồm danh mục, mã sơ đồ và nội dung tương ứng với từng nghiệp vụ.
+
+### 4.3. Minh họa Use Case UC-44 – Giữ phòng trực tuyến
+
+UC-44 mô tả quy trình giữ phòng đối với khách hàng chưa đăng nhập hoặc chưa xác thực số điện thoại.
+
+Khách hàng cần xác thực số điện thoại trước khi gửi yêu cầu giữ phòng. Backend kiểm tra kết quả xác thực, sức chứa, lịch phòng và giá thuê trước khi tạo đơn đặt phòng.
 
 ```mermaid
 sequenceDiagram
-    actor K as Khách
-    participant U as Giao diện
+    actor K as Khách hàng
+    participant U as Angular
     participant F as Firebase
-    participant H as Máy chủ
+    participant A as Web API
+    participant H as Application Handler
     participant P as PostgreSQL
-    K->>U: Nhập thông tin và mã OTP
+
+    K->>U: Nhập thông tin đặt phòng và OTP
     U->>F: Xác thực số điện thoại
-    F-->>U: Trả kết quả xác thực
-    U->>H: Gửi yêu cầu giữ phòng
-    H->>F: Kiểm tra thông tin xác thực
-    alt Xác thực không hợp lệ
-        H-->>U: Từ chối yêu cầu
-    else Đúng số điện thoại
-        H->>P: Chọn phòng, khóa dòng và đọc lại lịch
-        P-->>H: Trả lịch mới nhất
+    F-->>U: Firebase ID Token
+    U->>A: Gửi yêu cầu giữ phòng
+    A->>H: CreateGuestHoldCommand
+    H->>F: Kiểm tra ID Token
+
+    alt Xác thực không hợp lệ hoặc sai số điện thoại
+        H-->>A: Từ chối yêu cầu giữ phòng
+        A-->>U: Thông báo lỗi
+    else Xác thực hợp lệ
+        H->>P: Kiểm tra phòng và khóa giao dịch
+        P-->>H: Dữ liệu lịch phòng
         H->>H: Kiểm tra trùng lịch và tính lại giá
-        alt Phòng đã bận hoặc giá không khớp
+
+        alt Phòng không còn trống hoặc giá không khớp
             H->>P: Hoàn tác giao dịch
-            H-->>U: Yêu cầu chọn lại
-        else Đủ điều kiện
-            H->>P: Lưu đơn chờ thanh toán
-            H-->>U: Mã đơn và hạn giữ 15 phút
+            H-->>A: Yêu cầu không hợp lệ
+            A-->>U: Yêu cầu chọn lại phòng
+        else Đủ điều kiện giữ phòng
+            H->>P: Lưu đơn PendingPayment
+            P-->>H: Lưu thành công
+            H-->>A: Mã đơn, LookupToken và thời hạn giữ
+            A-->>U: Thông tin giữ phòng 15 phút
+            U-->>K: Hiển thị kết quả giữ phòng
         end
     end
 ```
 
-Sơ đồ mô tả một lần giữ mới. Nếu trình duyệt gửi lại cùng khóa và dữ liệu phù hợp, máy chủ có thể trả về đơn đã tạo. Muốn kiểm tra chống đặt trùng, cần dùng **hai yêu cầu độc lập** cùng nhắm tới phòng cuối, sau đó đối chiếu số đơn có hiệu lực. Thực hiện một lần gửi lặp cùng khóa chỉ kiểm tra khả năng xử lý yêu cầu lặp.
+Đối với khách hàng đã đăng nhập và có số điện thoại được xác thực hợp lệ, hệ thống có thể sử dụng thông tin xác thực của tài khoản mà không yêu cầu nhập lại OTP.
 
-Xem [hoạt động AD-44](33B-So-do.md#ad-44), [tuần tự SD-44](33B-So-do.md#sd-44) và [ca thử tương ứng](35A-Ca-nghiep-vu.md#tc-44).
+Backend sử dụng giao dịch và cơ chế khóa trên PostgreSQL để kiểm tra lại tình trạng phòng trước khi lưu đơn. Cơ chế `Idempotency-Key` được sử dụng để hạn chế việc tạo nhiều đơn khi yêu cầu được gửi lặp lại.
 
-## 4. Thay đổi sau khi lập sơ đồ
+Khi giữ phòng thành công, đơn đặt phòng ở trạng thái `PendingPayment` với thời hạn giữ phòng 15 phút. Đơn chỉ chuyển sang trạng thái `Confirmed` khi đáp ứng các điều kiện xác nhận đặt phòng theo quy tắc nghiệp vụ.
 
-| Phiên bản | Thay đổi | Cách đối chiếu |
-|---|---|---|
-| [2da218d](https://github.com/GinNgo/hotel-saas-v2/commit/2da218d67a10d17537abf6cf5b62b19b8d3043a5) | Lưu cơ sở trong phiên và so sánh tối đa ba cơ sở. | Lưu bốn cơ sở khác nhau. Bỏ chọn một cơ sở, chọn cơ sở thứ tư và kiểm tra bảng vẫn có ba cột. |
-| [9dc57ab](https://github.com/GinNgo/hotel-saas-v2/commit/9dc57ab927f411676327dc1dba55ceaad1aa8657) | Tính lại số đêm đủ điều kiện hưởng ưu đãi khi đổi lịch. | Đổi kỳ lưu trú qua ngày hết hạn ưu đãi, so tiền từng đêm và tổng cuối. |
-| [b0cad3e](https://github.com/GinNgo/hotel-saas-v2/commit/b0cad3e9c1863c2f74122034436988ec396909f8) | Hiển thị riêng ưu đãi, điểm quy đổi và giảm khác trên hóa đơn. | Đối chiếu dòng giảm và tổng tiền để phát hiện trường hợp trừ hai lần. |
+Việc kiểm tra chống đặt trùng phòng được thực hiện bằng hai yêu cầu đặt phòng độc lập và đồng thời đối với phòng cuối cùng còn trống. Trường hợp gửi lại cùng `Idempotency-Key` được kiểm tra riêng để đánh giá khả năng xử lý yêu cầu lặp.
 
-Hai nhánh về giao diện và nghiệm thu có thay đổi riêng. Trước khi kiểm tra mã QR, cần xác minh bản triển khai, môi trường và chế độ thanh toán mô phỏng. Các kết quả thử trên phiên bản trước chỉ có hiệu lực trong phạm vi đã đo.
+Tài liệu và mã nguồn đối chiếu:
 
-## 5. Tài liệu gốc
+- [AD-44 – Sơ đồ hoạt động giữ phòng](33B-So-do.md#ad-44).
 
-- [Tám tài liệu SRS](https://github.com/GinNgo/hotel-saas-v2/tree/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs) bao gồm khảo sát thị trường, tác nhân, câu chuyện người dùng, quy trình, quy tắc, từ điển dữ liệu, yêu cầu phi chức năng và chỉ số.
-- [Mười tài liệu SDD](https://github.com/GinNgo/hotel-saas-v2/tree/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd) mô tả mô hình dữ liệu, kiến trúc, sơ đồ C4, luồng tuần tự, phân quyền, API, giao diện, triển khai, bảo mật và thanh toán.
+- [SD-44 – Sơ đồ tuần tự giữ phòng](33B-So-do.md#sd-44).
+
+- [TC-44 – Test Case giữ phòng](35A-Ca-nghiep-vu.md#tc-44).
+
+- [PublicController.cs](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/backend/src/HotelSaas.WebApi/Controllers/PublicController.cs#L299).
+
+- [CreateGuestHoldCommand.cs](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/backend/src/HotelSaas.Application/Public/Commands/CreateGuestHold/CreateGuestHoldCommand.cs).
+
+## 5. Ma trận truy vết yêu cầu và kiểm thử
+
+Các yêu cầu nghiệp vụ được liên kết với User Story, Use Case, sơ đồ hoạt động, sơ đồ tuần tự, mã nguồn và Test Case tương ứng.
+
+Ma trận truy vết hỗ trợ nhóm kiểm tra việc triển khai các yêu cầu đã đặc tả, xác định phạm vi ảnh hưởng khi có thay đổi và đối chiếu kết quả kiểm thử.
+
+| Thành phần | Nội dung đối chiếu | Số lượng |
+| :- | :- | -: |
+| Use Case (UC) | Yêu cầu chức năng và luồng nghiệp vụ | 73 |
+| Activity Diagram (AD) | Các bước xử lý nghiệp vụ | 73 |
+| Sequence Diagram (SD) | Tương tác giữa các thành phần hệ thống | 73 |
+| Test Case (TC) | Điều kiện, thao tác và kết quả mong đợi | 73 |
+| Tiêu chí kiểm tra | Kiểm tra kết quả và các ràng buộc nghiệp vụ | 175 |
+
+Tài liệu Test Case được xây dựng ở trạng thái thiết kế. Kết quả thực thi các ca kiểm thử tự động và kết quả kiểm thử trên môi trường Staging được trình bày riêng trong báo cáo kiểm thử.
+
+Tài liệu liên quan:
+
+- [Ma trận truy vết yêu cầu – 33A-Truy-vet.md](33A-Truy-vet.md).
+
+- [Bộ sơ đồ thiết kế – 33B-So-do.md](33B-So-do.md).
+
+- [Bộ 73 Test Case nghiệp vụ – 35A-Ca-nghiep-vu.md](35A-Ca-nghiep-vu.md).
+
+- [Báo cáo kiểm thử – 35-Kiem-thu.md](35-Kiem-thu.md).
+
+## 6. Các nội dung cập nhật sau mốc thiết kế
+
+Sau mốc đối chiếu tài liệu thiết kế `ccedbb9`, nhóm tiếp tục hoàn thiện các chức năng và xử lý những vấn đề phát sinh trong quá trình kiểm thử.
+
+| Commit | Nội dung cập nhật |
+| :- | :- |
+| [`2da218d`](https://github.com/GinNgo/hotel-saas-v2/commit/2da218d67a10d17537abf6cf5b62b19b8d3043a5) | Cập nhật giao diện đặt phòng, xác thực, lưu cơ sở lưu trú, so sánh tối đa ba cơ sở và cải thiện giao diện vận hành khách sạn. |
+| [`9dc57ab`](https://github.com/GinNgo/hotel-saas-v2/commit/9dc57ab927f411676327dc1dba55ceaad1aa8657) | Kiểm tra thời hạn áp dụng ưu đãi và tính lại giá khi khách thay đổi thời gian lưu trú. |
+| [`b0cad3e`](https://github.com/GinNgo/hotel-saas-v2/commit/b0cad3e9c1863c2f74122034436988ec396909f8) | Đồng bộ giao diện và hiển thị riêng các khoản ưu đãi, điểm quy đổi và giảm giá trên hóa đơn. |
+| [`945bf58`](https://github.com/GinNgo/hotel-saas-v2/commit/945bf58) | Hoàn thiện các chức năng tư vấn đặt phòng bằng AI, hỗ trợ phân tích báo cáo kinh doanh và lựa chọn công việc ưu tiên cho người quản lý. |
+
+Đối với chức năng AI, nhóm bổ sung khả năng tư vấn giá thuê theo giờ và theo đêm, kiểm tra điều kiện trước khi đề xuất giữ phòng, đồng thời hỗ trợ quản lý phân tích các chỉ số doanh thu, công suất phòng, ADR và RevPAR.
+
+Kết quả kiểm tra ngày 24/12/2026 ghi nhận 6/6 tiêu chí chức năng trong phạm vi kiểm thử cục bộ đạt yêu cầu. Kết quả này chưa được sử dụng để kết luận chất lượng phản hồi của mô hình AI trên toàn bộ hệ thống.
+
+Minh chứng: [AI-ASSIST-READINESS-2026-12-24.md](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/AI-ASSIST-READINESS-2026-12-24.md).
+
+Các thay đổi trên được ghi nhận riêng với mốc thiết kế ban đầu để thuận tiện đối chiếu phiên bản mã nguồn và phạm vi kiểm thử.
+
+## 7. Tổng hợp kết quả
+
+Nhóm đã xây dựng bộ tài liệu đặc tả yêu cầu và thiết kế hệ thống gồm 8 tài liệu SRS, 10 tài liệu SDD, 73 Use Case, 198 sơ đồ thiết kế và 73 Test Case nghiệp vụ với 175 tiêu chí cần kiểm tra.
+
+Các tài liệu mô tả những chức năng chính của hệ thống quản lý khách sạn đa chi nhánh, kiến trúc phần mềm, cơ sở dữ liệu, quy trình nghiệp vụ, cơ chế xác thực, phân quyền, thanh toán và tích hợp các dịch vụ bên ngoài.
+
+Ma trận truy vết được sử dụng để liên kết yêu cầu nghiệp vụ với mã nguồn, sơ đồ thiết kế và Test Case, hỗ trợ việc kiểm tra, bảo trì và cập nhật hệ thống.
+
+### Danh mục tài liệu bàn giao
+
+| STT | Tài liệu | Đường dẫn |
+| :-: | :- | :- |
+| 1 | Bộ tài liệu đặc tả yêu cầu SRS | [docs/srs](https://github.com/GinNgo/hotel-saas-v2/tree/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/srs) |
+| 2 | Bộ tài liệu thiết kế SDD | [docs/sdd](https://github.com/GinNgo/hotel-saas-v2/tree/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/sdd) |
+| 3 | Ma trận truy vết yêu cầu | [33A-Truy-vet.md](33A-Truy-vet.md) |
+| 4 | Bộ 198 sơ đồ thiết kế | [33B-So-do.md](33B-So-do.md) |
+| 5 | Bộ 73 Test Case nghiệp vụ | [35A-Ca-nghiep-vu.md](35A-Ca-nghiep-vu.md) |
+| 6 | Báo cáo kiểm thử | [35-Kiem-thu.md](35-Kiem-thu.md) |
+| 7 | Bản cam kết sản phẩm và bộ Metric | [CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md) |
+| 8 | Mục tiêu đề tài | [MUC-TIEU-DE-TAI-578-HCMUTE.md](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/MUC-TIEU-DE-TAI-578-HCMUTE.md) |
 
 ---
 
-[Danh mục báo cáo ngày 25/12](README.md)
+[Quay lại danh mục báo cáo ngày 25/12](README.md)

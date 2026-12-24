@@ -137,6 +137,15 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
       <!-- ACTIVE SHIFT SUMMARY -->
       @if (activeShift(); as shift) {
         <div class="space-y-4">
+          <p class="text-xs text-slate-600 dark:text-slate-300">
+            Két tính theo người thực thu và thực chi. Chứng từ thiếu người thực hiện chỉ được tính khi có một ca mở tại thời điểm giao dịch.
+          </p>
+          @if (shift.unattributedCashExcludedCount) {
+            <p role="status" data-testid="ambiguous-cash" class="text-sm font-medium text-amber-800 dark:text-amber-300">
+              Có {{ shift.unattributedCashExcludedCount }} chứng từ tiền mặt trùng giờ nhiều ca, chưa xác định được người thực hiện.
+              Các khoản này chưa tính vào két. Vui lòng đối chiếu trước khi đóng ca.
+            </p>
+          }
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
               <div class="text-[11px] font-semibold uppercase text-slate-500">Tiền đầu ca</div>

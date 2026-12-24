@@ -291,6 +291,45 @@ namespace HotelSaas.Infrastructure.Migrations
                         });
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("GuestUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<long>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ExpiresAt", "Id");
+
+                    b.HasIndex("GuestUserId", "ClientRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("GuestUserId", "UpdatedAt");
+
+                    b.ToTable("GuestConversations", (string)null);
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>
                 {
                     b.Property<Guid>("Id")
@@ -350,6 +389,48 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasDatabaseName("UX_GuestLoyaltyMemberships_Tenant_User");
 
                     b.ToTable("GuestLoyaltyMemberships", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsAssistant")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("IsPersonal")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ResponseJson")
+                        .HasColumnType("jsonb");
+
+                    b.Property<long>("Turn")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConversationId", "ClientMessageId", "IsAssistant")
+                        .IsUnique();
+
+                    b.HasIndex("ConversationId", "Turn", "IsAssistant")
+                        .IsUnique();
+
+                    b.ToTable("GuestMessages", (string)null);
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestProfile", b =>
@@ -1565,6 +1646,10 @@ namespace HotelSaas.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("AdditionalImageUrls")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text[]");
+
                     b.Property<decimal>("BasePrice")
                         .HasColumnType("numeric");
 
@@ -1582,6 +1667,7 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("ImageUrl")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
 
                     b.Property<int>("MaxOccupancy")
@@ -1618,6 +1704,40 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasDatabaseName("UX_RoomType_PropertyId_Code");
 
                     b.ToTable("RoomTypes", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("PropertyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PropertyId", "RoomTypeId");
+
+                    b.ToTable("RoomTypePhotos", (string)null);
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypeRate", b =>
@@ -2233,6 +2353,289 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.ToTable("SupportAuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportCall", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("AnsweredAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CallbackId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CalleeDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CalleeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CallerDeviceId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CallerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EndedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Ringing', 'Active')");
+
+                    b.HasIndex("CallbackId", "TicketId");
+
+                    b.HasIndex("TicketId", "TenantId", "PropertyId");
+
+                    b.ToTable("SupportCalls", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportCallback", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("EndsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("StartsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Confirmed')");
+
+                    b.HasIndex("TicketId", "TenantId", "PropertyId");
+
+                    b.ToTable("SupportCallbacks", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportHandover", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("FromStaffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ToStaffId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId", "Version")
+                        .IsUnique();
+
+                    b.HasIndex("TicketId", "TenantId", "PropertyId");
+
+                    b.ToTable("SupportHandovers", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClientMessageId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("SenderName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TicketId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TicketId", "Sequence")
+                        .IsUnique();
+
+                    b.HasIndex("TicketId", "SenderId", "ClientMessageId")
+                        .IsUnique();
+
+                    b.HasIndex("TicketId", "TenantId", "PropertyId");
+
+                    b.ToTable("SupportMessages", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportTicket", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ActivityAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("AdminId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AdminName")
+                        .HasColumnType("text");
+
+                    b.Property<int>("AdminReadThrough")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("ClientRequestId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LastSequence")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("LatestCallId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("LatestCallbackId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("OwnerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("OwnerName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("OwnerReadThrough")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PropertyName")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("AdminId", "ActivityAtUtc");
+
+                    b.HasIndex("TenantId", "PropertyId", "CreatedById", "ClientRequestId")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "PropertyId", "OwnerId", "ActivityAtUtc");
+
+                    b.ToTable("SupportTickets", (string)null);
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.SystemBanner", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2644,6 +3047,15 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestConversation", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("GuestUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestLoyaltyMembership", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.Property", "EnrolledProperty")
@@ -2672,6 +3084,17 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.GuestMessage", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.GuestConversation", "Conversation")
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.GuestProfile", b =>
@@ -3079,6 +3502,16 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypePhoto", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.RoomType", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("TenantId", "PropertyId", "RoomTypeId")
+                        .HasPrincipalKey("TenantId", "PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypeRate", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.Property", "Property")
@@ -3349,6 +3782,61 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("SupportAccessGrant");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportCall", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.SupportCallback", null)
+                        .WithMany()
+                        .HasForeignKey("CallbackId", "TicketId")
+                        .HasPrincipalKey("Id", "TicketId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("HotelSaas.Domain.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId", "TenantId", "PropertyId")
+                        .HasPrincipalKey("Id", "TenantId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportCallback", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId", "TenantId", "PropertyId")
+                        .HasPrincipalKey("Id", "TenantId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportHandover", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId", "TenantId", "PropertyId")
+                        .HasPrincipalKey("Id", "TenantId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportMessage", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.SupportTicket", null)
+                        .WithMany()
+                        .HasForeignKey("TicketId", "TenantId", "PropertyId")
+                        .HasPrincipalKey("Id", "TenantId", "PropertyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.SupportTicket", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.TenantContract", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.Tenant", "Tenant")
@@ -3471,6 +3959,8 @@ namespace HotelSaas.Infrastructure.Migrations
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomType", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("RateAudits");
 
                     b.Navigation("Rates");

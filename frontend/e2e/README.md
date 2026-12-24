@@ -4,6 +4,8 @@ Run from `frontend`: `npm run e2e` (all 12 flows: 10 core flows + 2 Housekeeping
 Install Chromium once with `npx playwright install chromium`.
 
 Set `BASE_URL` (or `PLAYWRIGHT_BASE_URL`) to an approved test deployment (default `http://localhost:4200`, or Staging `https://luxustay.duckdns.org`).
+For an isolated local API, set `E2E_START_LOCAL_SERVER=true`, `BASE_URL=http://127.0.0.1:4200` and `BACKEND_API_URL=http://127.0.0.1:5283` before running `npm run e2e`. Playwright launches Angular with the repository proxy, including WebSocket upgrades on `/hubs`. Start the API separately and leave the frontend port free. For an existing deployment, leave the flag off and ensure its proxy forwards WebSocket upgrades.
+Flow 05 runs with Remember Me both off and on. The login helper verifies that both credentials are stored exclusively in the chosen browser storage.
 No HTTP responses are mocked. Missing mutation fixtures are reported as **skipped/BLOCKED**, never passed.
 
 Supply credentials through process environment or an untracked local configuration; never commit secrets.

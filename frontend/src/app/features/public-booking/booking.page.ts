@@ -25,6 +25,7 @@ import {
 import {
   getPropertyMonogram,
   getRegionalPropertyImagePool,
+  hotelImageSrcset,
   isSystemFallbackImageUrl,
   resolvePropertyGallery,
   resolvePropertyThumbnail,
@@ -137,6 +138,8 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
           @if (activeHero(); as slide) {
             @if (slide.image && !brokenHeroImages().has(slide.image)) {
               <img
+                sizes="100vw"
+                [attr.srcset]="hotelImageSrcset(slide.image)"
                 [src]="slide.image"
                 alt=""
                 width="1600"
@@ -476,6 +479,9 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                         (error)="onPropertyImageError($event, property)"
                       />
                       <div class="absolute inset-0 bg-gradient-to-t from-black/35 via-transparent to-transparent pointer-events-none"></div>
+                      @if (isCardIllustration(property, cardIndex)) {
+                        <span class="absolute bottom-2 left-2 px-2 py-1 text-xs rounded-lg bg-black/70 text-white">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+                      }
                     } @else {
                       <div
                         data-testid="property-monogram-placeholder"
@@ -504,8 +510,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                       </span>
                     </div>
 
-                    <!-- Nút mở album ảnh (chỉ hiển thị khi cơ sở có ảnh thực tế đã tải lên, ẩn với ảnh minh họa hệ thống) -->
-                    @if (getCardThumbnailUrl(property, cardIndex) && !isCardIllustration(property, cardIndex) && (property.galleryUrls?.length || property.thumbnailUrl)) {
+                    @if (getCardThumbnailUrl(property, cardIndex) && (property.hasRoomGallery || !isCardIllustration(property, cardIndex)) && (property.galleryUrls?.length || property.thumbnailUrl)) {
                       <button
                         type="button"
                         (click)="openPhotoGallery(property)"
@@ -670,6 +675,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 })
 export class BookingPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
+  protected readonly hotelImageSrcset = hotelImageSrcset;
   readonly stayTypes: readonly PropertyType[] = ALL_PROPERTY_TYPES;
   private readonly publicBookingService = inject(PublicBookingService);
   private readonly router = inject(Router);
@@ -804,7 +810,7 @@ export class BookingPageComponent implements OnInit {
       if (!media.imageUrl) {
         return { imageUrl: '', isIllustration: false };
       }
-      if (usedImages.has(media.imageUrl)) {
+      if (!prop.hasRoomGallery && usedImages.has(media.imageUrl)) {
         return { imageUrl: '', isIllustration: false };
       }
       usedImages.add(media.imageUrl);
@@ -1665,7 +1671,7 @@ export class BookingPageComponent implements OnInit {
     const categoryLabel = this.getPropertyTypeLabel(property.propertyTypeName || property.propertyType);
     const photos: GalleryPhotoItem[] = (property.galleryUrls ?? []).map((url, i) => ({
       url,
-      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${i + 1}`,
+      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${i + 1}` + (isSystemFallbackImageUrl(url) ? this.i18n.pick(' · Ảnh minh họa', ' · Illustration') : ''),
       category: categoryLabel,
     }));
     this.selectedGalleryTitle.set(property.name);
@@ -1854,9 +1860,10 @@ export class BookingPageComponent implements OnInit {
               touristZoneSlug: p.touristZoneSlug || '',
               latitude: p.latitude,
               longitude: p.longitude,
-              thumbnailUrl: resolvedThumb,
+              thumbnailUrl: p.hasRoomGallery ? (p.thumbnailUrl ?? '') : resolvedThumb,
               imageUrl: p.imageUrl || p.thumbnailUrl,
-              galleryUrls: verifiedGallery.length > 0 ? verifiedGallery : (resolvedThumb ? [resolvedThumb] : []),
+              hasRoomGallery: p.hasRoomGallery,
+              galleryUrls: p.hasRoomGallery ? (p.galleryUrls ?? []) : (verifiedGallery.length > 0 ? verifiedGallery : (resolvedThumb ? [resolvedThumb] : [])),
               allowedRentalTypes: allowedModes,
               allowHourlyBooking: p.allowHourlyBooking,
               allowOvernightBooking: p.allowOvernightBooking,

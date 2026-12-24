@@ -170,6 +170,15 @@ public sealed class ConfirmRefundPayoutCommandHandler : IRequestHandler<ConfirmR
             var oldTxRef = payment.TransactionRef;
             var approverBy = ExtractSegment(oldTxRef, "By:");
             var approverAt = ExtractSegment(oldTxRef, "At:");
+            Guid? approverId = Guid.TryParse(approverBy, out var by) && by != Guid.Empty ? by : null;
+            DateTime? approvedAtUtc = DateTime.TryParse(approverAt, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.AssumeUniversal | System.Globalization.DateTimeStyles.AdjustToUniversal,
+                out var approved) ? approved : null;
+            var approverName = approverId.HasValue
+                ? await _context.Users.AsNoTracking().Where(u => u.Id == approverId.Value)
+                    .Select(u => !string.IsNullOrWhiteSpace(u.FullName) ? u.FullName : u.Email)
+                    .FirstOrDefaultAsync(cancellationToken)
+                : null;
             var reservation = payment.Reservation;
             var nowUtc = DateTime.UtcNow;
             var confCode = reservation?.ConfirmationCode ?? "UNKNOWN";
@@ -264,13 +273,14 @@ public sealed class ConfirmRefundPayoutCommandHandler : IRequestHandler<ConfirmR
                 StatusName: "Đã hoàn tiền",
                 TransactionRef: payment.TransactionRef,
                 BankTransactionRef: cleanRef,
-                ApprovedByUserId: userId,
-                ApprovedByUserName: _userContext?.Email ?? "Staff",
-                ApprovedAtUtc: nowUtc,
+                ApprovedByUserId: approverId,
+                ApprovedByUserName: approverName,
+                ApprovedAtUtc: approvedAtUtc,
                 PaidAtUtc: nowUtc,
                 RejectionReason: null,
                 Notes: request.Notes,
-                CreatedAtUtc: payment.CreatedAtUtc
+                CreatedAtUtc: payment.CreatedAtUtc,
+                PaidByUserId: userId
             );
         }
         finally

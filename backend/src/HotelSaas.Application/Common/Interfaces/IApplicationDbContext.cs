@@ -34,6 +34,7 @@ public interface IApplicationDbContext
 
     /// <summary>Room type definitions.</summary>
     DbSet<RoomType> RoomTypes { get; }
+    DbSet<RoomTypePhoto> RoomTypePhotos => throw new NotSupportedException();
 
     /// <summary>Physical rooms.</summary>
     DbSet<Room> Rooms { get; }

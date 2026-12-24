@@ -29,11 +29,18 @@ import {
   VndCurrencyPipe
 } from '../../shared';
 import { ContextSelectorDialogComponent } from '../auth/context-selector/context-selector.dialog';
+import { RoomPhotoDirective } from './room-photo.directive';
 import { TranslatePipe } from '../../core/i18n';
 
 interface RoomTypeWithProperty extends RoomTypeDto {
   propertyId?: string;
   propertyName?: string | null;
+}
+
+interface RoomPhotoDraft {
+  url: string;
+  file?: File;
+  failed?: boolean;
 }
 
 interface PresetRoomImage {
@@ -53,6 +60,7 @@ interface PresetRoomImage {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    RoomPhotoDirective,
     CommonModule,
     A11yModule,
     ReactiveFormsModule,
@@ -259,17 +267,24 @@ interface PresetRoomImage {
             <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group">
               <div>
                 <!-- Room Type Preview Banner -->
-                <div class="relative h-44 bg-slate-100 overflow-hidden border-b border-slate-100">
-                  <img
-                    [src]="rt.imageUrl || getFallbackImage(rt.code)"
-                    [alt]="rt.name"
-                    width="400"
-                    height="176"
-                    loading="lazy"
-                    class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                    (error)="onImgError($event)"
-                  />
-                  <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-900/20 to-transparent"></div>
+                <div class="relative h-44 bg-slate-800 overflow-hidden border-b border-slate-100">
+                  @if (rt.imageUrl?.trim(); as imageUrl) {
+                    <img
+                      #roomImage
+                      [roomPhotoSrc]="imageUrl"
+                      [alt]="rt.name"
+                      width="400"
+                      height="176"
+                      loading="lazy"
+                      class="peer w-full h-full object-cover"
+                      (error)="roomImage.hidden = true"
+                      (load)="roomImage.hidden = false"
+                    />
+                    <div class="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-slate-900/20 to-transparent"></div>
+                    <span class="absolute inset-0 hidden peer-[[hidden]]:grid place-items-center text-sm text-white">Không tải được ảnh</span>
+                  } @else {
+                    <span class="absolute inset-0 grid place-items-center text-sm text-white">Chưa có ảnh</span>
+                  }
 
                   <!-- Code Badge Top Left -->
                   <div class="absolute top-3 left-3 flex items-center gap-1.5 flex-wrap pr-3">
@@ -669,44 +684,72 @@ interface PresetRoomImage {
               />
             </div>
 
-            <!-- Ảnh đại diện -->
-            <div class="space-y-1.5">
-              <label for="room-type-image-url" class="block text-xs font-bold text-slate-700">Đường dẫn ảnh phòng (Image URL)</label>
-              <input
-                id="room-type-image-url"
-                type="text"
-                formControlName="imageUrl"
-                placeholder="/images/deluxe-double-pine.png hoặc https://cdn.example.com/rooms/deluxe.jpg"
-                class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 bg-white"
-              />
-              <div class="flex flex-wrap gap-1.5 pt-1">
-                @for (preset of presetRoomImages; track preset.url) {
-                  <button
-                    type="button"
-                    (click)="roomTypeForm.patchValue({ imageUrl: preset.url })"
-                    [attr.aria-pressed]="roomTypeForm.get('imageUrl')?.value === preset.url"
-                    [ngClass]="roomTypeForm.get('imageUrl')?.value === preset.url ? 'bg-emerald-700 text-white border-emerald-700' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'"
-                    class="min-h-11 px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors cursor-pointer"
-                  >
-                    {{ preset.label }}
-                  </button>
-                }
-              </div>
-              @if (roomTypeForm.get('imageUrl')?.value?.trim(); as previewImageUrl) {
-                <div class="pt-1.5 flex items-center gap-3">
-                  <img
-                    [src]="previewImageUrl"
-                    alt="Xem trước ảnh hạng phòng"
-                    width="96"
-                    height="64"
-                    loading="lazy"
-                    (error)="onImgError($event)"
-                    class="w-24 h-16 rounded-lg object-cover border border-slate-200 bg-slate-100 shrink-0"
-                  />
-                  <span class="text-[11px] text-slate-500 font-mono truncate">{{ previewImageUrl }}</span>
-                </div>
+            <fieldset [disabled]="isSubmitting()" class="space-y-3 min-w-0" data-testid="room-gallery-editor">
+              <legend class="w-full flex justify-between items-center text-sm font-bold text-slate-800">
+                Ảnh hạng phòng
+                <span class="text-xs font-semibold text-slate-600" aria-live="polite">{{ photos().length }} / 5 ảnh</span>
+              </legend>
+              <p class="text-xs leading-5 text-slate-600">Ảnh đầu tiên là ảnh bìa. Chọn tối đa 5 ảnh JPG, PNG hoặc WebP, mỗi ảnh tối đa 4 MB.</p>
+              @if (photos().length) {
+                <ol class="space-y-2">
+                  @for (photo of photos(); track photo.url; let i = $index) {
+                    <li class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-200 p-2" [class.border-emerald-500]="i === 0">
+                      <div class="flex items-center gap-3 grow min-w-0 basis-36">
+                        <img [roomPhotoSrc]="photo.url" [alt]="'Ảnh hạng phòng ' + (i + 1)" width="84" height="56"
+                          [hidden]="!!photo.failed" (error)="markBroken(photo)"
+                          class="w-20 h-14 rounded-lg object-cover bg-slate-100 shrink-0" />
+                        <div class="min-w-0 space-y-1">
+                          @if (i === 0) {
+                            <span class="inline-block rounded-md bg-emerald-50 px-2 py-1 text-xs font-bold text-emerald-800">Ảnh bìa</span>
+                          } @else {
+                            <button type="button" (click)="movePhoto(i, 0)" class="text-xs text-emerald-800 font-bold hover:underline py-1.5">Đặt làm bìa</button>
+                          }
+                          @if (photo.failed) {
+                            <p role="status" class="text-xs text-red-700">Không tải được ảnh xem trước.</p>
+                          } @else {
+                            <p class="truncate text-xs text-slate-600">{{ photo.file?.name || photo.url.split('/').pop() }}</p>
+                          }
+                        </div>
+                      </div>
+                      <div class="flex items-center ml-auto">
+                        <button type="button" [disabled]="i === 0" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' lên'" (click)="movePhoto(i, i - 1)"
+                          class="size-11 text-slate-700 rounded-lg hover:bg-slate-100 disabled:opacity-30"><i class="pi pi-arrow-up"></i></button>
+                        <button type="button" [disabled]="$last" [attr.aria-label]="'Đưa ảnh ' + (i + 1) + ' xuống'" (click)="movePhoto(i, i + 1)"
+                          class="size-11 text-slate-700 rounded-lg hover:bg-slate-100 disabled:opacity-30"><i class="pi pi-arrow-down"></i></button>
+                        <button type="button" [attr.aria-label]="'Xóa ảnh ' + (i + 1)" (click)="removePhoto(i)"
+                          class="size-11 text-red-700 rounded-lg hover:bg-red-50"><i class="pi pi-trash"></i></button>
+                      </div>
+                    </li>
+                  }
+                </ol>
               }
-            </div>
+              @if (photos().length < 5) {
+                <input hidden #files type="file" multiple accept="image/jpeg,image/png,image/webp"
+                  (change)="addFiles(files.files); files.value = ''" />
+                <button type="button" (click)="files.click()"
+                  class="w-full min-h-12 rounded-xl border border-dashed border-emerald-600 bg-emerald-50 text-sm font-bold text-emerald-800 hover:bg-emerald-100">
+                  <i class="pi pi-images mr-1.5"></i> Chọn ảnh từ thiết bị
+                </button>
+                <div class="flex gap-2">
+                  <input id="room-type-image-url" type="text" formControlName="imageUrl" aria-label="Đường dẫn ảnh" maxlength="2048"
+                    (keydown.enter)="$event.preventDefault(); addLink()" placeholder="https://… hoặc /images/…"
+                    class="w-full min-w-0 h-11 px-3 rounded-xl border border-slate-300 text-sm bg-white" />
+                  <button type="button" (click)="addLink()" class="px-3 shrink-0 text-sm font-semibold text-slate-700 rounded-xl border border-slate-300">Thêm ảnh</button>
+                </div>
+                <details>
+                  <summary class="cursor-pointer py-2 text-xs font-semibold text-slate-700">Chọn ảnh minh họa có sẵn</summary>
+                  <div class="flex flex-wrap gap-1.5">
+                    @for (preset of presetRoomImages; track preset.url) {
+                      <button type="button" (click)="addLink(preset.url)" [disabled]="hasPhoto(preset.url)"
+                        class="min-h-11 px-2.5 py-1 rounded-lg border text-xs font-semibold bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 disabled:opacity-40">
+                        {{ preset.label }}
+                      </button>
+                    }
+                  </div>
+                </details>
+              }
+              @if (photoError()) { <p role="alert" class="text-xs text-red-700">{{ photoError() }}</p> }
+            </fieldset>
 
             <!-- Mô tả tiện nghi -->
             <div class="space-y-1.5">
@@ -811,6 +854,82 @@ interface PresetRoomImage {
   `
 })
 export class RoomTypesPage implements OnInit, OnDestroy {
+  readonly photos = signal<RoomPhotoDraft[]>([]);
+  readonly photoError = signal('');
+
+  hasPhoto(url: string): boolean {
+    return this.photos().some(p => p.url === url);
+  }
+
+  addLink(preset?: string): boolean {
+    const value = String(preset ?? this.roomTypeForm.value.imageUrl ?? '').trim();
+    const local = /^\/(images|uploads)\/[^%?#]+$/.test(value) && !value.includes('..');
+    let secure = false;
+    try {
+      const parsed = new URL(value);
+      secure = parsed.protocol === 'https:' && !parsed.username && !parsed.password;
+    } catch { /* Local assets are validated separately. */ }
+    if ((!local && !secure) || value.includes('\\') || value.length > 2048) {
+      this.photoError.set('Hãy nhập đường dẫn HTTPS, /images/ hoặc /uploads/ hợp lệ.');
+      return false;
+    }
+    if (this.hasPhoto(value) || this.photos().length >= 5) {
+      this.photoError.set('Ảnh đã có trong bộ sưu tập hoặc đã đủ 5 ảnh.');
+      return false;
+    }
+    this.photos.update(list => [...list, { url: value }]);
+    this.photoError.set('');
+    if (!preset || this.photos().length === 5) this.roomTypeForm.patchValue({ imageUrl: '' });
+    return true;
+  }
+
+  addFiles(files: FileList | null): void {
+    if (!files?.length) return;
+    const batch = Array.from(files);
+    if (this.photos().length + batch.length > 5) {
+      this.photoError.set('Mỗi hạng phòng có tối đa 5 ảnh. Hãy chọn ít tệp hơn.');
+      return;
+    }
+    if (batch.some(file => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
+        !file.size || file.size > 4 * 1024 * 1024)) {
+      this.photoError.set('Chỉ nhận ảnh JPG, PNG hoặc WebP tối đa 4 MB mỗi tệp.');
+      return;
+    }
+    const picked = [...this.photos().flatMap(p => p.file ? [p.file] : []), ...batch];
+    if (new Set(picked.map(file => JSON.stringify([file.name, file.size, file.lastModified]))).size !== picked.length) {
+      this.photoError.set('Bạn đã chọn trùng tệp ảnh.');
+      return;
+    }
+    this.photoError.set('');
+    this.photos.update(list => [...list, ...batch.map(file => ({ file, url: URL.createObjectURL(file) }))]);
+    if (this.photos().length === 5) this.roomTypeForm.patchValue({ imageUrl: '' });
+  }
+
+  movePhoto(index: number, target: number): void {
+    const list = [...this.photos()];
+    if (!list[index] || !list[target]) return;
+    const [item] = list.splice(index, 1);
+    list.splice(target, 0, item);
+    this.photos.set(list);
+  }
+
+  removePhoto(index: number): void {
+    const photo = this.photos()[index];
+    if (photo?.file) URL.revokeObjectURL(photo.url);
+    this.photos.update(list => list.filter((_, i) => i !== index));
+    this.photoError.set('');
+  }
+
+  markBroken(photo: RoomPhotoDraft): void {
+    this.photos.update(list => list.map(p => p === photo ? { ...p, failed: true } : p));
+  }
+
+  private resetPhotos(room?: RoomTypeDto): void {
+    for (const photo of this.photos()) if (photo.file) URL.revokeObjectURL(photo.url);
+    const urls = [room?.imageUrl, ...(room?.images ?? [])].map(url => url?.trim()).filter((url): url is string => !!url);
+    this.photos.set(Array.from(new Set(urls), url => ({ url })));
+    this.photoError.set('');
+  }
   private readonly roomTypeService = inject(RoomTypeService);
   readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
@@ -927,6 +1046,7 @@ export class RoomTypesPage implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.resetPhotos();
     this.isFallbackDestroyed = true;
     const callbacks = this.fallbackDestroyCallbacks.splice(0);
     callbacks.forEach(cb => cb());
@@ -985,6 +1105,7 @@ export class RoomTypesPage implements OnInit, OnDestroy {
       this.openContextSelector();
       return;
     }
+    this.resetPhotos();
     this.editingRoomType.set(null);
     this.roomTypeForm.reset({
       code: '',
@@ -1000,6 +1121,7 @@ export class RoomTypesPage implements OnInit, OnDestroy {
   }
 
   openEditModal(rt: RoomTypeDto): void {
+    this.resetPhotos(rt);
     this.editingRoomType.set(rt);
     this.roomTypeForm.reset({
       code: rt.code,
@@ -1008,13 +1130,15 @@ export class RoomTypesPage implements OnInit, OnDestroy {
       maxOccupancy: rt.maxOccupancy,
       squareMeters: rt.squareMeters ?? 30,
       bedType: rt.bedType || '1 Giường Đôi King',
-      imageUrl: rt.imageUrl || '',
+      imageUrl: '',
       description: rt.description || ''
     });
     this.isModalOpen.set(true);
   }
 
   closeModal(): void {
+    if (this.isSubmitting()) return;
+    this.resetPhotos();
     this.isModalOpen.set(false);
     this.editingRoomType.set(null);
   }
@@ -1023,6 +1147,13 @@ export class RoomTypesPage implements OnInit, OnDestroy {
     if (this.roomTypeForm.invalid || this.isSubmitting()) return;
 
     const raw = this.roomTypeForm.getRawValue();
+    if (String(raw.imageUrl || '').trim() && !this.addLink()) return;
+    if (this.photos().some(photo => photo.failed && photo.file)) {
+      this.photoError.set('Hãy xóa tệp ảnh không thể hiển thị trước khi lưu.');
+      return;
+    }
+    const uploads: File[] = [];
+    const images = this.photos().map(photo => photo.file ? 'upload:' + (uploads.push(photo.file) - 1) : photo.url);
     const payload: CreateRoomTypeRequest = {
       code: String(raw.code || '').trim().toUpperCase(),
       name: String(raw.name || '').trim(),
@@ -1030,7 +1161,9 @@ export class RoomTypesPage implements OnInit, OnDestroy {
       maxOccupancy: Number(raw.maxOccupancy),
       squareMeters: raw.squareMeters ? Number(raw.squareMeters) : undefined,
       bedType: raw.bedType ? String(raw.bedType).trim() : undefined,
-      imageUrl: raw.imageUrl ? String(raw.imageUrl).trim() : undefined,
+      images,
+      imageUrl: this.photos()[0]?.file ? undefined : images[0],
+      ...(uploads.length ? { uploads } : {}),
       description: raw.description ? String(raw.description).trim() : undefined
     };
 
@@ -1105,21 +1238,4 @@ export class RoomTypesPage implements OnInit, OnDestroy {
       });
   }
 
-  getFallbackImage(code: string): string {
-    const upper = (code || '').toUpperCase();
-    if (upper.includes('SUI') || upper.includes('VIP') || upper.includes('VIL')) {
-      return '/images/danang-ocean-suites.png';
-    }
-    if (upper.includes('DLX') || upper.includes('FAM')) {
-      return '/images/saigon-riverside-tower.png';
-    }
-    return '/images/hanoi-old-quarter-hotel.png';
-  }
-
-  onImgError(event: Event): void {
-    const img = event.target as HTMLImageElement;
-    if (img && !img.src.includes('saigon-riverside-tower.png')) {
-      img.src = '/images/saigon-riverside-tower.png';
-    }
-  }
 }

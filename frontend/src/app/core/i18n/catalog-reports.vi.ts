@@ -72,7 +72,7 @@ export const CATALOG_REPORTS_VI: TranslationDictionary = {
   'reports.summary.calendar': 'Theo lịch',
   'reports.summary.custom': 'Chọn ngày',
   'reports.summary.allTypes': 'Tất cả loại phòng',
-  'reports.summary.exportNote': 'Tệp xuất bao gồm tất cả loại phòng. Bộ lọc loại phòng chỉ áp dụng trên màn hình.',
+  'reports.summary.exportNote': 'CSV, Excel và PDF chỉ bao gồm hạng phòng đã chọn.',
   'reports.summary.exporting': 'Đang tạo tệp…',
   'reports.summary.revenue': 'Doanh thu phòng',
   'reports.summary.collected': 'Tiền thu trong kỳ',

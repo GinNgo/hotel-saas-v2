@@ -41,23 +41,29 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
     private readonly ICurrentTenantService _currentTenantService;
     private readonly ILocationLookupService _locationService;
     private readonly ISubscriptionQuotaGuard? _quotaGuard;
+    private readonly ICurrentPropertyService? _propertyService;
 
     public CreatePropertyCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService currentTenantService,
         ILocationLookupService locationService,
-        ISubscriptionQuotaGuard? quotaGuard = null)
+        ISubscriptionQuotaGuard? quotaGuard = null,
+        ICurrentPropertyService? propertyService = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentTenantService = currentTenantService ?? throw new ArgumentNullException(nameof(currentTenantService));
         _locationService = locationService ?? throw new ArgumentNullException(nameof(locationService));
         _quotaGuard = quotaGuard;
+        _propertyService = propertyService;
     }
 
     public async Task<TenantPropertySummaryDto> Handle(CreatePropertyCommand request, CancellationToken cancellationToken)
     {
         var tenantId = _currentTenantService.TenantId
             ?? throw new UnauthorizedAccessException("Yêu cầu thông tin Tenant hợp lệ để tạo chi nhánh.");
+
+        if (_propertyService is { IsTenantWide: false })
+            throw new ForbiddenException("ERR_PROPERTY_FORBIDDEN", "Chỉ tài khoản có quyền toàn chuỗi mới được tạo chi nhánh.");
 
         if (_quotaGuard != null)
         {
@@ -132,7 +138,28 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
             Guid.Empty,
             changeReason: "Khởi tạo bảng giá chi nhánh mới");
 
-        await _context.SaveChangesAsync(cancellationToken);
+        // The selected branch is navigation context, never the owner of the starter rooms.
+        // Restrict the write to the server-generated branch, keeping both interceptors active.
+        var previousProperty = _propertyService?.PropertyId;
+        var previousHeader = _propertyService?.HeaderPropertyId;
+        try
+        {
+            if (_propertyService != null)
+            {
+                _propertyService.PropertyId = property.Id;
+                _propertyService.HeaderPropertyId = property.Id;
+            }
+
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        finally
+        {
+            if (_propertyService != null)
+            {
+                _propertyService.PropertyId = previousProperty;
+                _propertyService.HeaderPropertyId = previousHeader;
+            }
+        }
 
         return new TenantPropertySummaryDto
         {

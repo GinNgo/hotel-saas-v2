@@ -64,7 +64,8 @@ public sealed class GetRoomTypesQueryHandler : IRequestHandler<GetRoomTypesQuery
                 rt.SquareMeters,
                 rt.ImageUrl,
                 rt.Rooms.Count,
-                rt.CreatedAtUtc))
+                rt.CreatedAtUtc,
+                RoomTypeGallery.Read(rt.ImageUrl, rt.AdditionalImageUrls)))
             .ToListAsync(cancellationToken);
 
         return new PagedResult<RoomTypeDto>(items, totalCount, page, pageSize);

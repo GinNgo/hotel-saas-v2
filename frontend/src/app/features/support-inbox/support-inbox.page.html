@@ -1,0 +1,614 @@
+<app-page-header
+  [title]="i.pick('Hộp thư hỗ trợ', 'Support inbox')"
+  [subtitle]="
+    s.admin()
+      ? i.pick(
+          'Nhận yêu cầu và trao đổi trực tiếp với từng cơ sở.',
+          'Claim tickets and talk directly to each property.'
+        )
+      : i.pick(
+          'Trao đổi với quản trị viên LuxeStay. Không gửi mật khẩu hoặc thông tin thẻ.',
+          'Contact LuxeStay administrators. Never share passwords or card details.'
+        )
+  "
+>
+  @if (s.scope()) {
+    <button type="button" (click)="s.refresh()" [disabled]="s.loading()">
+      <i class="pi pi-refresh" [class.pi-spin]="s.loading()" aria-hidden="true"></i
+      >{{ i.pick('Làm mới', 'Refresh') }}
+    </button>
+    @if (!s.admin()) {
+      <button type="button" class="primary" [disabled]="disabled()" (click)="open('create')">
+        <i class="pi pi-plus" aria-hidden="true"></i>{{ i.pick('Tạo yêu cầu', 'New ticket') }}
+      </button>
+    }
+  }
+</app-page-header>
+@if (!s.flags.support()) {
+  <app-empty-state
+    [title]="i.pick('Hộp thư đang tạm đóng', 'Support is temporarily unavailable')"
+  />
+} @else if (!s.scope()) {
+  <app-empty-state
+    icon="pi-building"
+    [title]="i.pick('Chọn một cơ sở để mở hộp thư', 'Select a property to open its inbox')"
+  />
+} @else {
+  @if (s.loadError()) {
+    <p class="danger mb-3" role="alert">
+      {{
+        i.pick(
+          'Không tải được hộp thư. Kiểm tra kết nối rồi chọn Làm mới.',
+          'Unable to load inbox. Check your connection and refresh.'
+        )
+      }}
+    </p>
+  }
+  @if (s.error() && !panel()) {
+    <p class="danger mb-3" role="alert">{{ s.error() }}</p>
+  }
+  @if (s.notice()) {
+    <p class="success mb-3" role="status">{{ s.notice() }}</p>
+  }
+  @if (s.flags.voice()) {
+    @if (voice.error()) {
+      <p class="danger mb-3" role="alert">{{ voice.error() }}</p>
+    }
+    @if (calls.visible(); as line) {
+      <section role="status" class="row success call-controls mb-3">
+        <div class="flex-1 min-w-40">
+          <strong>{{ line.propertyName }} · {{ line.subject }}</strong>
+          <p>
+            {{ s.admin() ? line.ownerName : line.adminName }} ·
+            @if (line.call?.status === 'Ringing') {
+              {{
+                calls.line()
+                  ? i.pick('Đang đổ chuông…', 'Ringing…')
+                  : i.pick('Cuộc gọi đến', 'Incoming call')
+              }}
+            } @else {
+              {{
+                voice.phase() === 'connected'
+                  ? i.pick('Đang gọi', 'In call')
+                  : i.pick('Đang kết nối…', 'Connecting…')
+              }}
+            }
+          </p>
+        </div>
+        @if (!calls.line()) {
+          <button
+            class="primary"
+            (click)="calls.start(line, true)"
+            [disabled]="calls.busy() || !calls.available()"
+          >
+            <i class="pi pi-phone" aria-hidden="true"></i>{{ i.pick('Nghe máy', 'Answer') }}
+          </button>
+          <button (click)="calls.respond(line, 'busy')" [disabled]="calls.busy()">
+            {{ i.pick('Báo bận', 'Busy') }}
+          </button>
+        } @else {
+          @if (line.call?.status === 'Active') {
+            <button (click)="voice.toggleMute()" [attr.aria-pressed]="voice.muted()">
+              <i class="pi pi-microphone" aria-hidden="true"></i
+              >{{ voice.muted() ? i.pick('Bật micro', 'Unmute') : i.pick('Tắt micro', 'Mute') }}
+            </button>
+            @if (voice.playbackBlocked()) {
+              <button (click)="voice.resumePlayback()">
+                {{ i.pick('Bật loa', 'Play audio') }}
+              </button>
+            }
+          }
+          <button class="danger" (click)="calls.end()" [disabled]="calls.busy()">
+            {{
+              line.call?.status === 'Active'
+                ? i.pick('Kết thúc', 'Hang up')
+                : i.pick('Hủy cuộc gọi', 'Cancel call')
+            }}
+          </button>
+        }
+      </section>
+    }
+  }
+  <div class="box" [class.show-thread]="!!s.active()">
+    <aside class="min-w-0 flex flex-col" [attr.aria-label]="i.pick('Danh sách yêu cầu', 'Tickets')">
+      <div class="p-3 line space-y-2">
+        <div class="row muted">
+          <i
+            class="pi"
+            [class.pi-check-circle]="s.realtime.state() === 'connected'"
+            [class.pi-clock]="s.realtime.state() !== 'connected'"
+            aria-hidden="true"
+          ></i>
+          {{
+            s.realtime.state() === 'connected'
+              ? i.pick('Trực tuyến', 'Live')
+              : i.pick('Cập nhật mỗi 15 giây', 'Refreshing every 15 seconds')
+          }}
+        </div>
+        <input
+          type="search"
+          [ngModel]="query()"
+          (ngModelChange)="query.set($event)"
+          [placeholder]="i.pick('Tìm yêu cầu…', 'Find a ticket…')"
+          [attr.aria-label]="i.pick('Tìm yêu cầu', 'Find a ticket')"
+        />
+        <div class="row text-xs">
+          <button
+            [attr.aria-pressed]="filter() === 'all'"
+            [class.primary]="filter() === 'all'"
+            (click)="filter.set('all')"
+          >
+            {{ i.pick('Tất cả', 'All') }}
+          </button>
+          <button
+            [attr.aria-pressed]="filter() === 'unread'"
+            [class.primary]="filter() === 'unread'"
+            (click)="filter.set('unread')"
+          >
+            {{ i.pick('Chưa đọc', 'Unread') }}
+          </button>
+          @if (s.admin()) {
+            <button
+              [attr.aria-pressed]="filter() === 'waiting'"
+              [class.primary]="filter() === 'waiting'"
+              (click)="filter.set('waiting')"
+            >
+              {{ i.pick('Chờ nhận', 'Queue') }}
+            </button>
+          }
+        </div>
+      </div>
+      <div class="overflow-y-auto min-h-0">
+        @for (t of results(); track t.id) {
+          <button
+            class="ticket"
+            [attr.aria-current]="s.selectedId() === t.id"
+            [disabled]="disabled()"
+            (click)="select(t)"
+          >
+            <span class="row justify-between muted mb-1"
+              ><span class="font-mono">{{ ticketNumber(t) }}</span
+              ><time [attr.datetime]="t.updatedAt">{{ t.updatedAt | businessDateTime }}</time></span
+            >
+            <span class="block">{{ t.subject }}</span>
+            <span class="row justify-between muted mt-2">
+              <span>{{
+                s.admin()
+                  ? t.propertyName
+                  : t.adminName || i.pick('Chờ tiếp nhận', 'Awaiting assignment')
+              }}</span>
+              @if (t.unreadCount > 0) {
+                <strong class="text-[var(--brand-primary)]"
+                  >{{ t.unreadCount }} {{ i.pick('chưa đọc', 'unread') }}</strong
+                >
+              }
+            </span>
+          </button>
+        } @empty {
+          <p class="p-4 muted" role="status">
+            {{
+              s.loading()
+                ? i.pick('Đang tải…', 'Loading…')
+                : s.tickets().length
+                  ? i.pick('Không có kết quả.', 'No matches.')
+                  : i.pick('Chưa có yêu cầu.', 'No tickets yet.')
+            }}
+          </p>
+        }
+      </div>
+    </aside>
+    @if (s.active(); as t) {
+      <section class="thread detail">
+        <header class="line space-y-3 p-4">
+          <button class="back" (click)="select(null)" [disabled]="disabled()">
+            <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ i.pick('Hộp thư', 'Inbox') }}
+          </button>
+          <div>
+            <div class="muted">
+              {{ ticketNumber(t) }} · {{ t.propertyName }} · {{ t.ownerName }}
+            </div>
+            <h2 #heading tabindex="-1" class="text-lg font-bold">{{ t.subject }}</h2>
+            <p class="muted">
+              {{
+                t.adminName
+                  ? i.pick('Quản trị viên · ', 'Administrator · ') + t.adminName
+                  : i.pick('Chờ quản trị viên tiếp nhận', 'Waiting for an administrator')
+              }}
+            </p>
+          </div>
+          @if (s.canRead(t)) {
+            @if (t.callback; as cb) {
+              <div class="info row text-xs">
+                <span class="flex-1 min-w-36">
+                  <strong class="block">
+                    @switch (cb.status) {
+                      @case ('Confirmed') {
+                        {{ i.pick('Đã xác nhận', 'Confirmed') }}
+                      }
+                      @case ('Pending') {
+                        {{ i.pick('Chờ xác nhận', 'Pending confirmation') }}
+                      }
+                      @case ('Cancelled') {
+                        {{ i.pick('Đã hủy hẹn', 'Callback cancelled') }}
+                      }
+                      @case ('Completed') {
+                        {{ i.pick('Đã gọi lại', 'Callback completed') }}
+                      }
+                      @case ('Missed') {
+                        {{ i.pick('Đã lỡ hẹn', 'Missed callback') }}
+                      }
+                    }
+                  </strong>
+                  <span class="tabular-nums">{{ callbackLabel(cb) }} (UTC+7)</span>
+                </span>
+                @if ((cb.status === 'Confirmed' || cb.status === 'Pending') && !inCall(t)) {
+                  @if (s.flags.voice() && s.admin() && cb.status === 'Pending') {
+                    <button
+                      class="primary"
+                      [disabled]="disabled()"
+                      (click)="s.mutate(api.callback(t, 'confirm'))"
+                    >
+                      {{ i.pick('Xác nhận giờ', 'Confirm time') }}
+                    </button>
+                  }
+                  @if (s.flags.voice() && s.admin() && canCallBack(cb, calls.now())) {
+                    <button
+                      class="primary"
+                      data-testid="support-call"
+                      [disabled]="disabled() || !calls.available() || !!calls.visible()"
+                      (click)="calls.start(t)"
+                    >
+                      <i class="pi pi-phone" aria-hidden="true"></i
+                      >{{ i.pick('Gọi lại cho ', 'Call back ') }}{{ t.ownerName }}
+                    </button>
+                  }
+                  <button [disabled]="disabled()" (click)="open('cancel')">
+                    {{ i.pick('Hủy hẹn', 'Cancel callback') }}
+                  </button>
+                }
+              </div>
+            }
+            @if (s.flags.voice() && t.call?.status === 'Busy') {
+              <p role="status" class="muted">
+                {{
+                  i.pick(
+                    'Máy bận. Bạn có thể tiếp tục nhắn tin hoặc hẹn giờ khác.',
+                    'Busy. Continue messaging or schedule a different time.'
+                  )
+                }}
+              </p>
+            }
+            @if (s.flags.voice() && inCall(t) && calls.visible()?.id !== t.id) {
+              <p class="muted">
+                {{
+                  i.pick(
+                    'Cuộc gọi đang diễn ra ở thiết bị khác.',
+                    'Call in progress on another device.'
+                  )
+                }}
+              </p>
+            }
+            @if (!s.admin() && !inCall(t)) {
+              <div class="row text-xs">
+                @if (s.flags.voice()) {
+                  <button
+                    data-testid="support-call"
+                    class="primary"
+                    [disabled]="disabled() || !t.adminId || !calls.available() || !!calls.visible()"
+                    (click)="calls.start(t)"
+                  >
+                    <i class="pi pi-phone" aria-hidden="true"></i
+                    >{{ i.pick('Gọi hỗ trợ', 'Call support') }}
+                  </button>
+                  <button
+                    data-testid="support-callback"
+                    [disabled]="disabled()"
+                    (click)="open('schedule')"
+                  >
+                    <i class="pi pi-calendar" aria-hidden="true"></i
+                    >{{
+                      t.callback?.status === 'Confirmed' || t.callback?.status === 'Pending'
+                        ? i.pick('Đổi giờ hẹn', 'Reschedule')
+                        : i.pick('Hẹn gọi lại', 'Schedule callback')
+                    }}
+                  </button>
+                }
+                @if (s.flags.handover()) {
+                  <button
+                    data-testid="support-handover"
+                    [disabled]="disabled()"
+                    (click)="open('handover')"
+                  >
+                    <i class="pi pi-arrow-right-arrow-left" aria-hidden="true"></i
+                    >{{ i.pick('Bàn giao ca', 'Hand over') }}
+                  </button>
+                }
+              </div>
+            }
+            @if (s.flags.voice() && !calls.available()) {
+              <p class="muted">
+                {{
+                  i.pick(
+                    'Gọi thoại tạm gián đoạn. Bạn vẫn có thể nhắn tin.',
+                    'Voice is unavailable. Messaging is still available.'
+                  )
+                }}
+              </p>
+            }
+          }
+        </header>
+        @if (!s.canRead(t)) {
+          <div class="m-auto p-5 text-center space-y-3">
+            <p>
+              {{
+                i.pick(
+                  'Nhận yêu cầu để đọc và trả lời tin nhắn của cơ sở.',
+                  'Claim the ticket to read and reply to the property.'
+                )
+              }}
+            </p>
+            <button
+              class="primary"
+              [disabled]="disabled()"
+              (click)="s.mutate(api.claim(t), undefined)"
+            >
+              {{ i.pick('Nhận yêu cầu', 'Claim ticket') }}
+            </button>
+          </div>
+        } @else {
+          <div
+            #feed
+            role="log"
+            tabindex="0"
+            [attr.aria-label]="i.pick('Tin nhắn', 'Messages')"
+            class="feed p-4 overflow-y-auto space-y-4"
+          >
+            @for (m of s.messages(); track m.id) {
+              @if (m.kind === 'System') {
+                <p class="muted text-center">
+                  {{ m.content }} · {{ m.createdAt | businessDateTime }}
+                </p>
+              } @else {
+                <article class="bubble" [class.mine]="m.senderId === s.user()?.id">
+                  <div class="row muted mb-1">
+                    <strong>{{
+                      m.senderId === s.user()?.id ? i.pick('Bạn', 'You') : m.senderName
+                    }}</strong>
+                    <time [attr.datetime]="m.createdAt">{{ m.createdAt | businessDateTime }}</time>
+                  </div>
+                  <p class="whitespace-pre-wrap">{{ m.content }}</p>
+                </article>
+              }
+            } @empty {
+              <p class="muted">
+                {{
+                  s.opening()
+                    ? i.pick('Đang tải tin…', 'Loading messages…')
+                    : i.pick('Chưa có tin nhắn.', 'No messages yet.')
+                }}
+              </p>
+            }
+          </div>
+          <form (ngSubmit)="s.send()" class="p-3">
+            @if (s.draft().failed) {
+              <p class="danger mb-2" role="alert">
+                {{
+                  i.pick(
+                    'Tin chưa gửi được. Bấm Gửi lại để thử lần nữa.',
+                    'Message failed. Select Retry to send again.'
+                  )
+                }}
+              </p>
+            }
+            <div class="flex items-end gap-2">
+              <textarea
+                name="message"
+                rows="2"
+                data-testid="support-message"
+                maxlength="2000"
+                [readOnly]="s.sending()"
+                [ngModel]="s.draft().text"
+                (ngModelChange)="s.setDraft($event)"
+                (keydown.enter)="submitMessage($event)"
+                [attr.aria-label]="i.pick('Tin nhắn', 'Message')"
+                [placeholder]="i.pick('Nhập tin nhắn…', 'Write a message…')"
+              ></textarea>
+              <button
+                class="primary shrink-0"
+                type="submit"
+                data-testid="support-send"
+                [disabled]="!s.draft().text.trim() || s.sending() || s.saving()"
+              >
+                <i class="pi pi-send" aria-hidden="true"></i
+                >{{
+                  s.sending()
+                    ? i.pick('Đang gửi', 'Sending')
+                    : s.draft().failed
+                      ? i.pick('Gửi lại', 'Retry')
+                      : i.pick('Gửi', 'Send')
+                }}
+              </button>
+            </div>
+          </form>
+        }
+      </section>
+    } @else {
+      <div class="detail m-auto">
+        <app-empty-state
+          icon="pi-comments"
+          [title]="i.pick('Chọn yêu cầu để xem trao đổi', 'Select a ticket to read messages')"
+          [description]="
+            i.pick(
+              'Trao đổi tại đây không cấp quyền truy cập dữ liệu vận hành.',
+              'Messaging does not grant access to operational data.'
+            )
+          "
+        />
+      </div>
+    }
+  </div>
+}
+@if (panel()) {
+  <dialog
+    #modal
+    aria-labelledby="support-dialog-title"
+    (cancel)="$event.preventDefault(); !s.saving() && close()"
+  >
+    <form (ngSubmit)="confirm()" class="space-y-4">
+      <h2 id="support-dialog-title" class="font-bold text-lg">{{ modalTitle() }}</h2>
+      @if (panel() === 'create') {
+        <label
+          >{{ i.pick('Chủ đề', 'Subject')
+          }}<input
+            name="subject"
+            autofocus
+            maxlength="150"
+            required
+            [ngModel]="subject()"
+            (ngModelChange)="subject.set($event)"
+        /></label>
+        <label
+          >{{ i.pick('Nội dung', 'Message')
+          }}<textarea
+            name="content"
+            rows="4"
+            maxlength="2000"
+            required
+            [ngModel]="content()"
+            (ngModelChange)="content.set($event)"
+          ></textarea>
+        </label>
+      } @else if (snapshot(); as original) {
+        <p class="font-semibold">{{ ticketNumber(original) }} · {{ original.subject }}</p>
+        @if (panel() === 'handover') {
+          @if (loadingPeers()) {
+            <p role="status">{{ i.pick('Đang tìm nhân viên…', 'Loading staff…') }}</p>
+          } @else if (!peers().length) {
+            <p role="status">
+              {{
+                i.pick(
+                  'Không có nhân viên nào đủ điều kiện nhận ca.',
+                  'No eligible staff at this property.'
+                )
+              }}
+            </p>
+          } @else {
+            <label
+              >{{ i.pick('Người nhận tại ', 'Recipient at ') }}{{ original.propertyName }}
+              <select
+                name="recipient"
+                required
+                [ngModel]="recipient()"
+                (ngModelChange)="recipient.set($event)"
+              >
+                <option value="">{{ i.pick('Chọn nhân viên', 'Choose a staff member') }}</option>
+                @for (p of peers(); track p.id) {
+                  <option [value]="p.id">{{ p.name }}</option>
+                }
+              </select>
+            </label>
+            <p>
+              {{
+                i.pick(
+                  'Chỉ chuyển tin đã gửi và lịch hẹn của yêu cầu này. Bản nháp sẽ bị xóa và bạn sẽ rời cuộc trò chuyện.',
+                  'Only sent messages and this ticket’s appointment will transfer. You will leave this conversation and lose its unsent draft.'
+                )
+              }}
+            </p>
+            @if (
+              original.callback?.status === 'Confirmed' || original.callback?.status === 'Pending'
+            ) {
+              <p class="info tabular-nums">{{ callbackLabel(original.callback!) }} (UTC+7)</p>
+            }
+          }
+        } @else if (panel() === 'schedule') {
+          <p>
+            {{
+              i.pick(
+                'Chọn khung giờ bạn có thể nghe máy theo giờ Việt Nam (UTC+7).',
+                'Choose your availability in Vietnam time (UTC+7).'
+              )
+            }}
+          </p>
+          <label
+            >{{ i.pick('Từ', 'From')
+            }}<input
+              type="datetime-local"
+              name="starts"
+              required
+              [ngModel]="starts()"
+              (ngModelChange)="starts.set($event)"
+          /></label>
+          <label
+            >{{ i.pick('Đến', 'Until')
+            }}<input
+              type="datetime-local"
+              name="ends"
+              required
+              [ngModel]="ends()"
+              (ngModelChange)="ends.set($event)"
+          /></label>
+          @if (!range()) {
+            <p class="danger" role="alert">
+              {{
+                i.pick(
+                  'Chọn thời gian trong tương lai, từ 1 phút đến 24 giờ.',
+                  'Choose a future window between one minute and 24 hours.'
+                )
+              }}
+            </p>
+          }
+        } @else if (original.callback; as cb) {
+          <p>
+            {{ i.pick('Hủy lịch gọi lại cho ', 'Cancel callback for ') }}{{ original.ownerName }} ·
+            {{ callbackLabel(cb) }} (UTC+7)?
+          </p>
+        }
+        @if (stale()) {
+          <p role="alert" class="danger">
+            {{
+              i.pick(
+                'Yêu cầu vừa thay đổi. Đóng và mở lại để xem thông tin mới.',
+                'The ticket has changed. Close and reopen this form to review it.'
+              )
+            }}
+          </p>
+        }
+      }
+      @if (s.error()) {
+        <p role="alert" class="danger">{{ s.error() }}</p>
+      }
+      <div class="row justify-end">
+        <button type="button" [disabled]="s.saving()" (click)="close()">
+          {{ i.pick('Đóng', 'Close') }}
+        </button>
+        <button
+          type="submit"
+          [disabled]="!eligible()"
+          [class.primary]="panel() !== 'cancel'"
+          [class.danger]="panel() === 'cancel'"
+          [attr.data-testid]="'support-confirm-' + panel()"
+        >
+          @switch (panel()) {
+            @case ('create') {
+              {{ i.pick('Gửi yêu cầu', 'Send ticket') }}
+            }
+            @case ('schedule') {
+              {{ i.pick('Gửi lịch hẹn', 'Request callback') }}
+            }
+            @case ('handover') {
+              {{
+                target()
+                  ? i.pick('Bàn giao cho ', 'Hand over to ') + target()?.name
+                  : i.pick('Bàn giao', 'Hand over')
+              }}
+            }
+            @case ('cancel') {
+              {{ i.pick('Xác nhận hủy', 'Confirm cancellation') }}
+            }
+          }
+        </button>
+      </div>
+    </form>
+  </dialog>
+}

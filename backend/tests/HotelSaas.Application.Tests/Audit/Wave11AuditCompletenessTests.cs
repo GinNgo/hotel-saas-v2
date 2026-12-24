@@ -360,7 +360,7 @@ public sealed class Wave11AuditCompletenessTests
     {
         public (string accessToken, string refreshToken, DateTime expiresAtUtc) GenerateTokens(
             Guid userId, string email, string fullName, string globalRole, Guid? tenantId,
-            IReadOnlyList<string>? permissions, Guid? propertyId = null, string? scope = null, string? staffRole = null)
+            IReadOnlyList<string>? permissions, Guid? propertyId = null, string? scope = null, string? staffRole = null, DateTime? sessionExpiresAtUtc = null)
             => ("access", "refresh", DateTime.UtcNow.AddMinutes(30));
         public string GenerateRefreshToken() => "refresh";
         public int GetRefreshTokenExpirationDays() => 7;

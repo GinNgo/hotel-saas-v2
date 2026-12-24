@@ -15,6 +15,7 @@ import { RouterOutlet, RouterLink, RouterLinkActive, Router } from '@angular/rou
 import { CommonModule } from '@angular/common';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
+import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { NotificationService } from '../../core/services/notification.service';
@@ -382,6 +383,15 @@ import { UserMembershipDto } from '../../core/models/auth.model';
             }
           }
 
+          @if (experience.support()) {
+            <a routerLink="/support-inbox"
+              routerLinkActive="bg-emerald-50 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold border-l-4 border-emerald-600 shadow-2xs"
+              ariaCurrentWhenActive="page" (click)="onNavItemClick()"
+              class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all">
+              <i class="pi pi-comments text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
+              <span>{{ 'nav.supportInbox' | t }}</span>
+            </a>
+          }
           @if (isSuperAdmin()) {
             @for (group of platformGroups; track group.label; let last = $last) {
               <div role="group" [attr.aria-label]="group.label | t"
@@ -622,6 +632,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
   `
 })
 export class AdminLayoutComponent {
+  readonly experience = inject(ExperienceFlagsService);
   readonly authService = inject(AuthService);
   readonly alertService = inject(AlertService);
   readonly notificationService = inject(NotificationService);

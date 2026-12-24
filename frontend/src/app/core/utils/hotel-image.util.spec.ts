@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   OCEAN_COASTAL_FALLBACKS,
   getPropertyMonogram,
+  hotelImageSrcset,
   isCoastalContext,
   isSystemFallbackImageUrl,
   normalizeImageForPropertyType,
@@ -13,6 +14,15 @@ import {
 } from './hotel-image.util';
 
 describe('hotel-image.util', () => {
+  it('offers a larger file only for known smaller previews and preserves uploaded URLs', () => {
+    expect(hotelImageSrcset('/images/riverside-garden-retreat.webp')).toBe(
+      '/images/riverside-garden-retreat.webp 860w, /images/riverside-garden-retreat.png 1376w'
+    );
+    expect(hotelImageSrcset('/images/family-ocean-suite.webp')).toBeNull();
+    expect(hotelImageSrcset('/uploads/room.webp')).toBeNull();
+    expect(hotelImageSrcset('https://example.org/images/danang-ocean-suites.webp?size=400')).toBeNull();
+  });
+
   it('maps the 12 bundled local /images/*.png assets to .webp while leaving other URLs intact', () => {
     expect(toWebpLocalImageUrl('/images/saigon-riverside-tower.png')).toBe('/images/saigon-riverside-tower.webp');
     expect(toWebpLocalImageUrl('/images/riverside-garden-retreat.png')).toBe('/images/riverside-garden-retreat.webp');

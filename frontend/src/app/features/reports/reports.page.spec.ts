@@ -457,7 +457,8 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(mockReportService.exportExcel).toHaveBeenCalledWith(
       scopedComponent.fromDate,
       scopedComponent.toDate,
-      'prop-branch-02'
+      'prop-branch-02',
+      undefined
     );
 
     appendSpy.mockRestore();
@@ -468,6 +469,37 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     scopedComponent.switchTab('group');
     expect(scopedComponent.activeTab()).toBe('group');
     expect(mockReportService.getGroupAnalytics).toHaveBeenCalled();
+  });
+
+  it('passes the selected room type to each branch export and drops it in group mode', () => {
+    mockAuthService.isTenantWide = true;
+    mockAuthService.activePropertyId.set('first-property');
+    fixture.detectChanges();
+    component.switchTab('branch');
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const create = vi.spyOn(window.URL, 'createObjectURL').mockReturnValue('blob:local');
+    const revoke = vi.spyOn(window.URL, 'revokeObjectURL').mockImplementation(() => {});
+    try {
+      for (const roomType of ['type-a', 'type-b', '']) {
+        component.onRoomTypeChange(roomType);
+        for (const action of ['exportCsv', 'exportExcel', 'exportPdf'] as const) {
+          component[action]();
+          expect(mockReportService[action]).toHaveBeenLastCalledWith(
+            component.fromDate, component.toDate, 'first-property', roomType || undefined
+          );
+        }
+      }
+      component.onRoomTypeChange('type-a');
+      component.switchTab('group');
+      component.exportExcel();
+      expect(mockReportService.exportExcel).toHaveBeenLastCalledWith(
+        component.fromDate, component.toDate, undefined, undefined
+      );
+    } finally {
+      click.mockRestore();
+      create.mockRestore();
+      revoke.mockRestore();
+    }
   });
 
   it('11. should render AI period comparison summary and handle independent AI retry on error', () => {
