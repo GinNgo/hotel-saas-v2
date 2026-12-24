@@ -166,6 +166,26 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     visibility.mockRestore();
   });
 
+  it.each([
+    ['PendingApproval', 'Chờ đối soát & duyệt hoàn tiền'],
+    ['Approved', 'Đã duyệt, chờ chi trả'],
+    ['Rejected', 'Đã từ chối hoàn tiền'],
+    ['Refunded', 'Đã hoàn tiền (Đã chi trả)'],
+  ])('shows the current refund stage for a cancelled booking (%s)', (refundStatus, label) => {
+    mockBookingService.getBookingByToken.mockReturnValue(of({
+      ...sampleBookingA,
+      status: 'Cancelled',
+      paidAmount: 450000,
+      cancellationFee: 50000,
+      refundableAmount: 400000,
+      refundStatus,
+    }));
+    fixture.detectChanges();
+    const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(text).toContain(label);
+    if (refundStatus !== 'PendingApproval') expect(text).not.toContain('Chờ đối soát & duyệt hoàn tiền');
+  });
+
   // 1. Khởi tạo và tự động tải booking theo route param token
   it('1. should automatically fetch and load booking by route token param on init', () => {
     component.ngOnInit();

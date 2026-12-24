@@ -294,7 +294,7 @@ public sealed class GeoProximityAndSmartFilterTests
         var handler = new GetPublicPropertiesQueryHandler(context, _locationService);
 
         // Search for Bãi Sau with strict maxDistanceMeters = 500m
-        // Normally only prop1 is <= 500m (count = 1 < 2), so smart radius fallback expands to 5km
+        // Normally only prop1 is <= 500m (count = 1 < 2), so nearby suggestions are allowed up to 50 km
         var query = new GetPublicPropertiesQuery(
             DestinationKeyword: "Bãi Sau Vũng Tàu",
             MaxDistanceMeters: 500);
@@ -311,8 +311,10 @@ public sealed class GeoProximityAndSmartFilterTests
         Assert.True(r2.IsExpandedNearbySuggestion);
     }
 
-    [Fact]
-    public async Task GetPublicProperties_PureGpsFarFromAllProperties_ReturnsNearestAsExpandedSuggestions()
+    [Theory]
+    [InlineData(null)]
+    [InlineData(1000.0)]
+    public async Task GetPublicProperties_PureGpsFarFromAllProperties_ReturnsEmpty(double? radiusMeters)
     {
         var hcmProp = new Property
         {
@@ -349,18 +351,91 @@ public sealed class GeoProximityAndSmartFilterTests
         var query = new GetPublicPropertiesQuery(
             UserLatitude: 11.55,
             UserLongitude: 107.80,
+            MaxDistanceMeters: radiusMeters,
             SortBy: "distance_asc");
 
         var results = await handler.Handle(query, CancellationToken.None);
 
-        Assert.Equal(2, results.Count);
-        Assert.All(results, item =>
+        Assert.Empty(results);
+    }
+
+    [Theory]
+    [InlineData(false, 0, 4)]
+    [InlineData(false, 1, 4)]
+    [InlineData(false, 2, 0)]
+    [InlineData(true, 1, 4)]
+    [InlineData(true, 2, 0)]
+    public async Task GetPublicProperties_ExpansionKeepsOnlyFourClosestLocalSuggestions(
+        bool useLandmark, int directCount, int expectedSuggestions)
+    {
+        var landmark = _locationService.GetLandmarkBySlug("bai-sau-vung-tau")!;
+        Property Hotel(int metres) => new()
         {
-            Assert.True(item.IsExpandedNearbySuggestion);
-            Assert.NotNull(item.DistanceMeters);
-        });
-        Assert.Equal(daLatProp.Id, results[0].Id);
-        Assert.True(results[0].DistanceMeters < results[1].DistanceMeters);
+            Id = Guid.NewGuid(),
+            Name = $"Hotel {metres}",
+            Code = $"H{metres}",
+            Slug = $"hotel-{metres}",
+            Address = "Thùy Vân",
+            City = "Vũng Tàu",
+            Status = PropertyStatus.Active,
+            Latitude = landmark.Latitude + metres * 180 / (Math.PI * 6_371_000),
+            Longitude = landmark.Longitude
+        };
+
+        var properties = new[] { 70_000, 12_000, 10_000, 8_000, 6_000, 4_000 }
+            .Concat(new[] { 200, 400 }.Take(directCount))
+            .Select(Hotel)
+            .ToArray();
+        var context = new GetPublicPropertiesSyntheticTests.TestApplicationDbContext(properties);
+        var handler = new GetPublicPropertiesQueryHandler(context, _locationService);
+        var query = new GetPublicPropertiesQuery(
+            LandmarkSlug: useLandmark ? landmark.Slug : null,
+            UserLatitude: useLandmark ? null : landmark.Latitude,
+            UserLongitude: useLandmark ? null : landmark.Longitude,
+            MaxDistanceKm: 1,
+            Page: 1,
+            PageSize: 10,
+            SortBy: "distance_asc");
+
+        var results = Assert.IsType<PagedPropertyList>(await handler.Handle(query, CancellationToken.None));
+        Assert.Equal(directCount + expectedSuggestions, results.TotalCount);
+        Assert.Equal(results.TotalCount, results.Count);
+        Assert.All(results.Take(directCount), p => Assert.False(p.IsExpandedNearbySuggestion));
+        Assert.All(results.Skip(directCount), p => Assert.True(p.IsExpandedNearbySuggestion));
+        Assert.Equal(new double?[] { 4000, 6000, 8000, 10_000 }.Take(expectedSuggestions),
+            results.Skip(directCount).Select(p => p.DistanceMeters));
+    }
+
+    [Fact]
+    public async Task GetPublicProperties_ExpansionAppliesLocalLimitBeforeDisplayRounding()
+    {
+        const double latitude = 8.65;
+        const double longitude = 106.60;
+        Property Hotel(string code, double metres) => new()
+        {
+            Id = Guid.NewGuid(),
+            Name = code,
+            Code = code,
+            Slug = code,
+            Address = "Cà Mau",
+            City = "Cà Mau",
+            Status = PropertyStatus.Active,
+            Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
+            Longitude = longitude
+        };
+
+        var inside = Hotel("inside", 49_999.6);
+        var outside = Hotel("outside", 50_000.4);
+        var context = new GetPublicPropertiesSyntheticTests.TestApplicationDbContext(new[] { outside, inside });
+        var handler = new GetPublicPropertiesQueryHandler(context, _locationService);
+
+        var results = await handler.Handle(new GetPublicPropertiesQuery(
+            UserLatitude: latitude, UserLongitude: longitude, MaxDistanceMeters: 1000), CancellationToken.None);
+
+        var suggestion = Assert.Single(results);
+        Assert.True(suggestion.IsExpandedNearbySuggestion);
+        Assert.Equal(inside.Id, suggestion.Id);
+        Assert.Equal(50_000.0, suggestion.DistanceMeters);
     }
 
     [Fact]

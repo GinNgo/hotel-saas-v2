@@ -22,7 +22,12 @@ function normalizeReservation<T extends ReservationDto>(reservation: T): T {
   const rentalType = typeof reservation.rentalType === 'string'
     ? RentalType[reservation.rentalType as keyof typeof RentalType]
     : reservation.rentalType;
-  return { ...reservation, status, rentalType };
+  const normalized = { ...reservation, status, rentalType };
+  if (status === ReservationStatus.PendingPayment && reservation.holdExpiresAtUtc && reservation.holdEvaluatedAtUtc) {
+    const remaining = Date.parse(reservation.holdExpiresAtUtc) - Date.parse(reservation.holdEvaluatedAtUtc);
+    normalized.holdDeadlineMs = Date.now() + remaining;
+  }
+  return normalized;
 }
 
 export interface GetReservationsFilter {

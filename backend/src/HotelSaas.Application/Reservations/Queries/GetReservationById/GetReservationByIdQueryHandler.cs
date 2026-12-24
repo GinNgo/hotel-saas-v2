@@ -218,7 +218,7 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             SmartLockStatus = smartLock.SmartLockStatus,
             HoldExpiresAtUtc = snapshot?.IsOnlineHold == true ? snapshot.HoldExpiresAtUtc : null,
             HoldExtensionCount = snapshot?.HoldExtensionCount ?? 0,
-            IsHoldExpired = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true && snapshot.HoldExpiresAtUtc.HasValue && snapshot.HoldExpiresAtUtc.Value <= DateTime.UtcNow,
+            HoldEvaluatedAtUtc = r.Status == ReservationStatus.PendingPayment && snapshot?.IsOnlineHold == true ? DateTime.UtcNow : null,
             CreatedAtUtc = r.CreatedAtUtc,
             Breakdown = breakdown,
             AppliedPolicies = policies,

@@ -481,7 +481,9 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         bool markExpandedSuggestions,
         bool enableSmartFallback = true)
     {
-        // 4. Proximity distance constraint and Smart Radius Fallback
+        // UC-41: GPS and landmark suggestions share the same local limit.
+        const double nearbyLimitMeters = 50_000;
+        const int maxSuggestions = 4;
         double? maxAllowedMeters = request.MaxDistanceMeters;
         if (!maxAllowedMeters.HasValue && request.MaxDistanceKm.HasValue)
         {
@@ -501,20 +503,15 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
 
             resultList.AddRange(directMatches);
 
-            // Smart Radius Fallback: If narrow radius returns fewer than 2 properties,
-            // only include expanded suggestions within a realistic local radius (max 50km)
-            // or same province/city, NEVER far away cities like Da Lat (300km) when user is in HCM!
             if (enableSmartFallback && directMatches.Count < 2)
             {
-                const double maxFallbackRadiusMeters = 50000.0; // 50km metropolitan limit
                 var fallbackCandidates = allDtos
                     .Where(d => !directMatches.Any(m => m.Id == d.Id) &&
                                 d.DistanceMeters.HasValue &&
-                                d.DistanceMeters.Value <= maxFallbackRadiusMeters)
+                                d.DistanceMeters.Value <= nearbyLimitMeters)
                     .OrderBy(d => PublicPropertyMappingHelper.GetProximitySortDistance(d))
                     .ThenBy(d => d.Latitude.HasValue && d.Longitude.HasValue ? 0 : 1)
-                    .Take(4)
-                    .ToList();
+                    .Take(maxSuggestions);
 
                 foreach (var fb in fallbackCandidates)
                 {
@@ -529,11 +526,9 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         }
         else if (refLat.HasValue && refLon.HasValue)
         {
-            // If GPS or landmark reference point is provided without strict radius limit, order directly by proximity
-            // Restrict to realistic metropolitan radius (max 50km) so distant cities are not returned
-            const double maxRefRadiusMeters = 50000.0;
+            // Without an explicit radius, return direct matches in the local area only.
             resultList = allDtos
-                .Where(d => d.DistanceMeters.HasValue && d.DistanceMeters.Value <= maxRefRadiusMeters)
+                .Where(d => d.DistanceMeters.HasValue && d.DistanceMeters.Value <= nearbyLimitMeters)
                 .OrderBy(d => PublicPropertyMappingHelper.GetProximitySortDistance(d))
                 .ThenBy(d => d.Latitude.HasValue && d.Longitude.HasValue ? 0 : 1)
                 .ToList();
@@ -541,32 +536,6 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
         else
         {
             resultList = allDtos;
-        }
-
-        // Pure-GPS nationwide safety net: if a GPS user is >50km from all properties,
-        // return the 6 closest active properties as expanded suggestions instead of an empty list.
-        if (enableSmartFallback &&
-            resultList.Count == 0 &&
-            request.UserLatitude.HasValue &&
-            request.UserLongitude.HasValue &&
-            targetLandmark == null)
-        {
-            var nationwideNearest = allDtos
-                .Where(d => d.DistanceMeters.HasValue)
-                .OrderBy(d => PublicPropertyMappingHelper.GetProximitySortDistance(d))
-                .ThenBy(d => d.Latitude.HasValue && d.Longitude.HasValue ? 0 : 1)
-                .Take(6)
-                .ToList();
-
-            foreach (var fb in nationwideNearest)
-            {
-                expandedIds.Add(fb.Id);
-                if (markExpandedSuggestions)
-                {
-                    fb.IsExpandedNearbySuggestion = true;
-                }
-                resultList.Add(fb);
-            }
         }
 
         // 5. Search and filter by Search keyword or DestinationKeyword
@@ -596,7 +565,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             if (refLat.HasValue && refLon.HasValue)
             {
                 return resultList
-                    .Where(d => (d.DistanceMeters.HasValue && d.DistanceMeters.Value <= 50000.0) ||
+                    .Where(d => (d.DistanceMeters.HasValue && d.DistanceMeters.Value <= nearbyLimitMeters) ||
                                 (!d.DistanceMeters.HasValue &&
                                  !string.IsNullOrWhiteSpace(targetLandmark.TouristZoneSlug) &&
                                  string.Equals(d.TouristZoneSlug, targetLandmark.TouristZoneSlug, StringComparison.OrdinalIgnoreCase)))

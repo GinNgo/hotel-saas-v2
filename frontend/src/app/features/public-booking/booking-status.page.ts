@@ -990,15 +990,19 @@ export interface StatusErrorState {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <span class="font-bold text-[var(--status-success-fg)] flex items-center gap-1.5">
                           <i class="pi pi-wallet"></i>
-                          <span>{{ i18n.pick('Khoản tiền hoàn dự kiến:', 'Estimated refund:') }}</span>
+                          <span>{{ i18n.pick('Số tiền yêu cầu hoàn:', 'Refund requested:') }}</span>
                         </span>
-                        <div class="flex items-center gap-2">
-                          <span class="font-sans font-black text-sm text-[var(--status-success-fg)] tabular-nums">{{ detail.refundableAmount | vndCurrency }}</span>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="font-sans font-black text-sm text-[var(--text-primary)] tabular-nums">{{ detail.refundableAmount | vndCurrency }}</span>
                           @if (detail.refundStatus === 'Refunded') {
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                               <i class="pi pi-check text-xs"></i>
                               {{ i18n.pick('Đã hoàn tiền (Đã chi trả)', 'Refund paid') }}
                             </span>
+                          } @else if (detail.refundStatus === 'Approved') {
+                            <span class="font-bold text-[var(--status-info-fg)]">{{ i18n.pick('Đã duyệt, chờ chi trả', 'Approved, awaiting payout') }}</span>
+                          } @else if (detail.refundStatus === 'Rejected') {
+                            <span class="font-bold text-[var(--status-danger-fg)]">{{ i18n.pick('Đã từ chối hoàn tiền', 'Refund rejected') }}</span>
                           } @else {
                             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
                               <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
@@ -1010,6 +1014,10 @@ export interface StatusErrorState {
                       <p class="text-xs text-[var(--text-muted)] italic">
                         @if (detail.refundStatus === 'Refunded') {
                           {{ i18n.pick('* Khách sạn đã xác nhận chi trả khoản hoàn tiền cho quý khách theo phương thức hoàn tiền được xác nhận.', '* The hotel has confirmed payment using the agreed refund method.') }}
+                        } @else if (detail.refundStatus === 'Approved') {
+                          {{ i18n.pick('Khách sạn đã duyệt yêu cầu và chưa chuyển tiền.', 'The hotel has approved the refund. Payment is still pending.') }}
+                        } @else if (detail.refundStatus === 'Rejected') {
+                          {{ i18n.pick('Vui lòng liên hệ khách sạn để biết lý do từ chối.', 'Contact the hotel for the reason your request was rejected.') }}
                         } @else {
                           {{ i18n.pick('* Lưu ý: Khoản hoàn tiền đang chờ khách sạn kiểm tra, xác nhận và chưa được chuyển trả thực tế. Quản lý khách sạn sẽ đối soát và thực hiện chi trả theo quy định.', '* The hotel still needs to review and approve the refund. The money has not yet been paid out.') }}
                         }

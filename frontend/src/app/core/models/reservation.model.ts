@@ -91,6 +91,11 @@ export interface ReservationDto {
   currency: string;
   status: ReservationStatus;
   confirmationCode: string;
+  holdExpiresAtUtc?: string | null;
+  holdEvaluatedAtUtc?: string | null;
+  isHoldExpired?: boolean;
+  /** Local deadline translated from the server's remaining hold duration at receipt. */
+  holdDeadlineMs?: number;
   hasSmartLock?: boolean;
   smartLockDeviceCode?: string | null;
   smartLockPin?: string | null;

@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,9 +20,49 @@ public sealed class DynamicPricingService : IDynamicPricingService
 {
     private readonly IApplicationDbContext _context;
 
-    public DynamicPricingService(IApplicationDbContext context)
+    private readonly TimeProvider _clock;
+
+    public DynamicPricingService(IApplicationDbContext context, TimeProvider? clock = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
+        _clock = clock ?? TimeProvider.System;
+    }
+
+    // Both prices and recommendations use the same active inventory and expiry boundary.
+    // A single room may have multiple bookings in a range, but counts at most once.
+    private async Task<Dictionary<Guid, (int Total, int Booked)>> GetOccupancyAsync(
+        Guid propertyId, Guid? roomTypeId, DateOnly startDate, DateOnly endDate, CancellationToken cancellationToken)
+    {
+        var inventory = _context.Rooms.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.PropertyId == propertyId && r.IsActive);
+        if (roomTypeId.HasValue)
+        {
+            inventory = inventory.Where(r => r.RoomTypeId == roomTypeId.Value);
+        }
+
+        var rooms = await inventory.Select(r => new { r.Id, r.RoomTypeId }).ToListAsync(cancellationToken);
+        if (rooms.Count == 0) return [];
+
+        var roomIds = rooms.Select(r => r.Id).ToArray();
+        var candidates = await _context.Reservations.IgnoreQueryFilters().AsNoTracking()
+            .Where(r => r.PropertyId == propertyId && roomIds.Contains(r.RoomId) &&
+                        (r.Status == ReservationStatus.Confirmed ||
+                         r.Status == ReservationStatus.CheckedIn ||
+                         r.Status == ReservationStatus.PendingPayment) &&
+                        r.CheckInDate < endDate && startDate < r.CheckOutDate)
+            .Select(r => new Reservation
+            {
+                RoomId = r.RoomId,
+                Status = r.Status,
+                Notes = r.Status == ReservationStatus.PendingPayment ? r.Notes : null
+            })
+            .ToListAsync(cancellationToken);
+
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var blocked = candidates.Where(r => ReservationTimeHelper.IsBlockingReservation(r, nowUtc))
+            .Select(r => r.RoomId).ToHashSet();
+        return rooms.GroupBy(r => r.RoomTypeId)
+            .ToDictionary(group => group.Key, group => (group.Count(), group.Count(r => blocked.Contains(r.Id))));
     }
 
     public async Task<DynamicPricingAdjustmentDto?> CalculateDynamicAdjustmentAsync(
@@ -34,23 +76,9 @@ public sealed class DynamicPricingService : IDynamicPricingService
     {
         if (basePrice <= 0) return null;
 
-        // 1. Count active physical rooms for this room type
-        var totalRooms = await _context.Rooms
-            .IgnoreQueryFilters()
-            .CountAsync(r => r.PropertyId == propertyId && r.RoomTypeId == roomTypeId && r.IsActive, cancellationToken);
-
-        if (totalRooms == 0) return null;
-
-        // 2. Count overlapping confirmed / in-house reservations
-        var bookedRooms = await _context.Reservations
-            .IgnoreQueryFilters()
-            .CountAsync(r => r.PropertyId == propertyId &&
-                             r.Room!.RoomTypeId == roomTypeId &&
-                             (r.Status == ReservationStatus.Confirmed ||
-                              r.Status == ReservationStatus.CheckedIn ||
-                              r.Status == ReservationStatus.PendingPayment) &&
-                             r.CheckInDate < endDate &&
-                             startDate < r.CheckOutDate, cancellationToken);
+        var occupancy = await GetOccupancyAsync(propertyId, roomTypeId, startDate, endDate, cancellationToken);
+        if (!occupancy.TryGetValue(roomTypeId, out var counts)) return null;
+        var (totalRooms, bookedRooms) = counts;
 
         double occupancyPercent = Math.Min(100.0, Math.Round((double)bookedRooms / totalRooms * 100.0, 1));
 
@@ -108,23 +136,11 @@ public sealed class DynamicPricingService : IDynamicPricingService
         int totalPropertyRooms = 0;
         int totalPropertyBooked = 0;
 
-        var nextDay = targetDate.AddDays(1);
+        var occupancy = await GetOccupancyAsync(propertyId, null, targetDate, targetDate.AddDays(1), cancellationToken);
 
         foreach (var rt in roomTypes)
         {
-            var total = await _context.Rooms
-                .IgnoreQueryFilters()
-                .CountAsync(r => r.PropertyId == propertyId && r.RoomTypeId == rt.Id && r.IsActive, cancellationToken);
-
-            var booked = await _context.Reservations
-                .IgnoreQueryFilters()
-                .CountAsync(r => r.PropertyId == propertyId &&
-                                 r.Room!.RoomTypeId == rt.Id &&
-                                 (r.Status == ReservationStatus.Confirmed ||
-                                  r.Status == ReservationStatus.CheckedIn ||
-                                  r.Status == ReservationStatus.PendingPayment) &&
-                                 r.CheckInDate < nextDay &&
-                                 targetDate < r.CheckOutDate, cancellationToken);
+            var (total, booked) = occupancy.GetValueOrDefault(rt.Id);
 
             totalPropertyRooms += total;
             totalPropertyBooked += booked;
