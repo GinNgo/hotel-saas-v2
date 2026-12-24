@@ -345,6 +345,8 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             nowUtc,
             cancellationToken);
 
+        // Load the payment totals and prepare the response while a failed read can still roll back the change.
+        var detail = await BuildDetailDtoAsync(reservation, property, updatedSnapshot, roomType.Name, cancellationToken);
         await tx.CommitAsync(cancellationToken);
 
         if (_notificationDispatcher != null)
@@ -365,7 +367,7 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
             }
         }
 
-        return await BuildDetailDtoAsync(reservation, property, updatedSnapshot, roomType.Name, cancellationToken);
+        return detail;
     }
 
     private static (DateTime StartUtc, DateTime EndUtc, DateOnly CheckInDate, DateOnly CheckOutDate) ResolveAndValidateSchedule(
