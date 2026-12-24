@@ -1,49 +1,52 @@
-# Đề tài 578 · Báo cáo hạn 25/12/2026
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-**Xây dựng Hệ thống Quản lý Khách sạn sử dụng công nghệ Web**
+# DANH MỤC HỒ SƠ BÁO CÁO NGÀY 25/12/2026
 
-Khoa Công nghệ Thông tin, HCMUTE
+**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
+**Tên sản phẩm:** LuxeStay Cloud\
+**GVHD:** Huỳnh Xuân Phụng\
+**Ngày cập nhật:** 24/12/2026\
+**Hạn nộp:** 25/12/2026\
+**Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
+**Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
 
-Ngô Võ Tuấn An · Nguyễn Khôi Nguyên · Trần Trọng Tân
+| STT | Họ và tên | MSSV | GitHub |
+| :-: | :- | :-: | :- |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | 24TX810001 | [GinNgo](https://github.com/GinNgo) |
+| 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
+| 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
-Giảng viên hướng dẫn (GVHD) · Huỳnh Xuân Phụng
+---
 
-Nhóm đã soạn cả 10 báo cáo theo lịch ngày 25/12. **Bảy mục đã có nội dung và minh chứng để rà soát. Ba mục 32, 37 và 39 cần bổ sung hoặc xác nhận trước khi nộp.** Hạn sớm nhất là **16:48** cho mục phân công, tiếp theo là **16:50** cho mục kho mã nguồn. Các mốc dưới đây theo giờ Việt Nam. Số liệu được chốt ngày 23/12/2026.
+## 1. Danh mục hồ sơ và thời hạn nộp
 
-## Lịch nộp và tình trạng hồ sơ
+Nhóm đã lưu trữ 10 báo cáo cùng các phụ lục và tài liệu minh chứng trên GitHub. Số liệu được tổng hợp theo thời điểm ghi nhận trong từng báo cáo.
 
-| Mục | Hạn | Báo cáo | Nội dung đối chiếu | Tình trạng |
-| --- | --- | --- | --- | --- |
-| 29 | 16:48 | [Phân công theo thành viên](29-Phan-cong.md) | 3 thành viên, 19 chỉ số | Đã soạn |
-| 31 | 16:50 | [Kho mã nguồn và lịch sử Git](31-Kho-ma-nguon.md) | 471 commit trên nhánh chính | Đã soạn |
-| 32 | 22:32 | [Nhật ký sử dụng AI](32-Nhat-ky-AI.md) | Đối chiếu bản khai theo tuần | Thiếu câu lệnh gốc |
-| 33 | 22:33 | [Đặc tả yêu cầu và thiết kế (SRS/SDD)](33-SRS-SDD.md) | 73 ca sử dụng, 198 sơ đồ | Đã soạn |
-| 34 | 22:34 | [Phân tích mã, quét bí mật và quy ước](34-Chat-luong-ma.md) | 3 cảnh báo Gitleaks cần xác minh | Đã soạn |
-| 35 | 22:34 | [Kế hoạch, ca kiểm thử và danh sách lỗi](35-Kiem-thu.md) | 19/19 ca Playwright đạt ngày 17/12 | Đã soạn |
-| 36 | 22:35 | [CI/CD và lịch sử triển khai](36-CI-CD.md) | 806 lượt GitHub Actions | Đã soạn |
-| 37 | 22:35 | [Thực nghiệm người dùng và cải tiến](37-Thuc-nghiem.md) | 30 kịch bản và phiếu SUS trống | Chưa có dữ liệu người dùng |
-| 38 | 22:36 | [Tài liệu tham khảo](38-Tai-lieu-tham-khao.md) | 17 nguồn tiếng Anh, 1 nguồn tiếng Việt | Đã soạn |
-| 39 | 22:36 | [Minh chứng kết quả nổi bật](39-Minh-chung.md) | 3 kết quả kỹ thuật có thể đối chiếu | Chờ ý kiến GVHD |
+| Mục | Hạn nộp | Báo cáo | Nội dung và tình trạng |
+| :-: | :-: | :- | :- |
+| 29 | 16:48 | [Bảng phân công công việc theo từng thành viên](29-Phan-cong.md) | Phân công 3 thành viên và 19 mã chỉ số đánh giá. |
+| 31 | 16:50 | [Kho mã nguồn và lịch sử phát triển](31-Kho-ma-nguon.md) | Repository công khai; ghi nhận 528 commit trên `main` và 512 commit trên `develop` tại các mốc đối chiếu ngày 24/12/2026. |
+| 32 | 22:32 | [Nhật ký sử dụng AI](32-Nhat-ky-AI.md) | Khai báo AI tuần 01–10 và 12 trường hợp trong nhật ký kỹ thuật; còn thiếu một số câu lệnh gốc và khai báo tuần 11 của An, Nguyên. |
+| 33 | 22:33 | [Đặc tả yêu cầu và thiết kế hệ thống (SRS/SDD)](33-SRS-SDD.md) | 73 ca sử dụng, 198 sơ đồ thiết kế và bảng truy vết yêu cầu. |
+| 34 | 22:34 | [Phân tích tĩnh mã nguồn, quét secret và quy ước lập trình](34-Chat-luong-ma.md) | Gitleaks tại CI #597 đạt yêu cầu trong phạm vi commit được quét; còn cảnh báo cần xác minh và chưa quét lại toàn bộ lịch sử Git. |
+| 35 | 22:34 | [Kế hoạch và kết quả kiểm thử hệ thống](35-Kiem-thu.md) | Backend 1.236/1.236, Frontend 1.375/1.375, Playwright Staging 19/19 PASS; còn một số lỗi và chỉ số chưa đạt mục tiêu. |
+| 36 | 22:35 | [Tích hợp và triển khai liên tục (CI/CD)](36-CI-CD.md) | Ghi nhận 836 lượt chạy GitHub Actions và 45 lượt triển khai VPS thành công tính đến mốc 10:42 ngày 24/12/2026. |
+| 37 | 22:35 | [Thực nghiệm người dùng](37-Thuc-nghiem.md) | Đã xây dựng 30 kịch bản thực nghiệm và biểu mẫu khảo sát SUS; chưa có dữ liệu thực nghiệm người dùng. |
+| 38 | 22:36 | [Danh mục tài liệu tham khảo](38-Tai-lieu-tham-khao.md) | 18 tài liệu tham khảo, gồm 17 tài liệu tiếng Anh và 1 tài liệu tiếng Việt. |
+| 39 | 22:36 | [Minh chứng kết quả nổi bật của đề tài](39-Minh-chung.md) | 3 kết quả kỹ thuật có minh chứng đối chiếu; chưa có minh chứng chính thức về thành tích hoặc ứng dụng thực tế. |
 
-## Ba việc cần hoàn tất
+## 2. Danh mục phụ lục
 
-- **32 · Nhật ký AI.** An và Nguyên xác nhận phần khai báo tuần 11. Từng thành viên đối chiếu lại các câu lệnh gốc còn thiếu. Giữ nội dung riêng tư và thông tin xác thực ngoài kho công khai.
-- **37 · Thực nghiệm người dùng.** Nguyên và Tân phối hợp thu ít nhất 10 phiên tìm phòng, 5 lượt nhận, 5 lượt trả và 10 phiếu SUS của 10 người. Chỉ dùng kết quả quan sát trực tiếp để tính các chỉ số người dùng.
-- **39 · Minh chứng.** Nhóm xin ý kiến GVHD về các kết quả kỹ thuật. Chỉ khai thành tích bên ngoài khi đã có tài liệu xác nhận phù hợp.
+| Mã phụ lục | Tài liệu | Nội dung |
+| :-: | :- | :- |
+| 33A | [Bảng truy vết yêu cầu](33A-Truy-vet.md) | Đối chiếu yêu cầu nghiệp vụ, mã nguồn, sơ đồ thiết kế và ca kiểm thử. |
+| 33B | [Bộ sơ đồ thiết kế hệ thống](33B-So-do.md) | 198 sơ đồ thiết kế kèm mã PlantUML. |
+| 35A | [Bộ ca kiểm thử nghiệp vụ](35A-Ca-nghiep-vu.md) | 73 ca kiểm thử và 175 tiêu chí đánh giá. |
+| 35B | [Kết quả kiểm thử Playwright](35B-Playwright.md) | Kết quả 19 kịch bản kiểm thử tự động trên Staging ngày 17/12/2026. |
+| 36A | [Lịch sử GitHub Actions](36A-Lich-su.md) | 806 lượt chạy đến ngày 23/12/2026. Các lượt chạy bổ sung ngày 24/12/2026 được trình bày trong báo cáo CI/CD. |
+| 37A | [Kịch bản thực nghiệm và phiếu khảo sát](37A-Phieu-thu.md) | 30 kịch bản, mẫu danh sách người tham gia ẩn danh, phiếu quan sát và khảo sát SUS. |
 
-## Phụ lục tra cứu
+## 3. Báo cáo tổng hợp
 
-| Phụ lục | Dùng để đối chiếu |
-| --- | --- |
-| [33A · Bảng truy vết](33A-Truy-vet.md) | Từ yêu cầu tới mã xử lý, sơ đồ và ca thử. |
-| [33B · Sơ đồ hệ thống](33B-So-do.md) | 198 sơ đồ kèm mã PlantUML, phân theo loại và mã nghiệp vụ. |
-| [35A · Kiểm thử nghiệp vụ](35A-Ca-nghiep-vu.md) | Điều kiện, thao tác, ngoại lệ và 175 tiêu chí của 73 ca. |
-| [35B · Playwright](35B-Playwright.md) | 19 kịch bản và thời gian chạy trên môi trường thử. |
-| [36A · Nhật ký CI/CD](36A-Lich-su.md) | 806 lượt chạy, kèm kết quả riêng của bước cập nhật VPS. |
-| [37A · Phiếu thực nghiệm](37A-Phieu-thu.md) | 30 kịch bản, mẫu quan sát ẩn danh và 10 câu SUS. |
-
-## Cách đọc và chia sẻ
-
-Mở tên báo cáo để xem từng mục. Các liên kết đến mã nguồn dùng phiên bản cố định của từng phép đo. Hồ sơ này phục vụ nhóm rà soát trước khi nộp. Không đưa thông tin người tham gia, nhật ký đăng nhập hay dữ liệu giao dịch lên nhánh công khai.
-
-[Đọc cả 10 báo cáo trong một tệp Markdown](578-Bao-cao-25-12.md)
+[Báo cáo tổng hợp hồ sơ ngày 25/12/2026](578-Bao-cao-25-12.md)
