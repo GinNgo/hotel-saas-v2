@@ -1,36 +1,112 @@
-# 39. Minh chứng kết quả nổi bật
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-Đề tài 578 · Xây dựng Hệ thống Quản lý Khách sạn sử dụng công nghệ Web
+# BÁO CÁO MINH CHỨNG KẾT QUẢ NỔI BẬT CỦA ĐỀ TÀI
 
-Hạn nộp 22:36 ngày 25/12/2026 (giờ Việt Nam) · Số liệu đến 23/12/2026
+**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
+**Tên sản phẩm:** LuxeStay Cloud\
+**GVHD:** Huỳnh Xuân Phụng\
+**Ngày cập nhật:** 24/12/2026\
+**Hạn nộp:** 22:36 ngày 25/12/2026\
+**Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
+**Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
 
-**Tình trạng hồ sơ ngày 23/12/2026.** Nhóm chưa có tài liệu xác nhận bài báo, giải thưởng, việc ứng dụng tại đơn vị bên ngoài hoặc quyền sở hữu trí tuệ. Nhóm chưa đề nghị ghi nhận thành tích ở các loại hình này. Kính đề nghị giảng viên hướng dẫn xem xét phạm vi minh chứng kỹ thuật dưới đây và cho ý kiến về cách ghi nhận mục 39.
-
-## Kết quả kỹ thuật có thể đối chiếu
-
-### Hiệu năng tra cứu danh mục tỉnh
-
-Ở mức 100 người dùng ảo ngày 12/12, thời gian đáp ứng tại phân vị thứ 95 của API danh mục tỉnh giảm từ **265,52 ms xuống 54,09 ms**, tương ứng mức giảm khoảng 79,6%. [Báo cáo k6 ngày 12/12](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md) ghi lại phép so sánh trước và sau khi tối ưu. Phép đo này chỉ phản ánh một API. Ngày 17/12, p99 của cùng nhóm yêu cầu là 446,82 ms, còn cao hơn ngưỡng 400 ms theo [báo cáo k6 ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
-
-### Quyền truy cập và nghiệp vụ trên trình duyệt
-
-Đợt chạy ngày 17/12 ghi nhận **19/19 kịch bản đạt** trên môi trường thử nghiệm. Trong đó, hai ca kiểm tra người quản trị được xem màn hình giám sát và tài khoản không đủ quyền bị từ chối. [Danh mục kịch bản và mã nguồn](35B-Playwright.md) dẫn tới từng bước thử. Kết quả phản ánh hành vi phần mềm trong điều kiện đã lập trình, chưa cho biết người dùng mới có thể hoàn thành tác vụ độc lập hay không.
-
-### Đối chiếu gợi ý lưu trú với dữ liệu máy chủ
-
-Nhóm đối chiếu tám truy vấn tìm kiếm và tư vấn với kết quả truy xuất từ hệ thống. Trong [biên bản M16](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md), bảy truy vấn đi qua mô hình và một truy vấn dùng bộ quy tắc dự phòng. Cả tám kết quả phù hợp với dữ liệu đối chiếu trong mẫu. Tám tình huống chưa đủ để suy rộng cho mọi cách hỏi và mọi kỳ lưu trú.
-
-## Điều kiện bổ sung minh chứng chính thức
-
-| Loại kết quả | Tài liệu để kiểm tra khi có phát sinh |
-|---|---|
-| Công bố khoa học | Bản công bố hoặc thư chấp nhận, thông tin tác giả và nơi công bố. |
-| Giải thưởng | Quyết định hoặc giấy chứng nhận thể hiện tên đề tài, đơn vị tổ chức và người nhận. |
-| Ứng dụng thực tế | Văn bản của đơn vị sử dụng, ghi phạm vi và thời gian sử dụng. |
-| Sở hữu trí tuệ | Văn bản tiếp nhận hoặc văn bằng, ghi rõ trạng thái tương ứng và chủ thể. |
-
-Nhóm chỉ bổ sung chứng từ đã đối chiếu với bản gốc và được phép chia sẻ. Việc triển khai trên máy chủ thử nghiệm do nhóm quản lý chưa chứng minh một khách sạn bên ngoài đã tiếp nhận sản phẩm.
+| STT | Họ và tên | MSSV | GitHub |
+| :-: | :- | :-: | :- |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | 24TX810001 | [GinNgo](https://github.com/GinNgo) |
+| 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
+| 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
 ---
 
-[Danh mục báo cáo ngày 25/12](README.md)
+## 1. Kết quả kỹ thuật nổi bật
+
+### 1.1. Tối ưu hiệu năng API danh mục tỉnh
+
+Ngày 12/12/2026, nhóm thực hiện kiểm thử tải bằng k6 trên môi trường Staging với mức tải tối đa 100 người dùng ảo. Kết quả trước và sau khi tối ưu API danh mục tỉnh như sau:
+
+| Chỉ số | Trước tối ưu | Sau tối ưu | Mức giảm |
+| - | -: | -: | -: |
+| Thời gian phản hồi p95 | 265,52 ms | 54,09 ms | 79,6% |
+| Thời gian phản hồi p99 | 510,54 ms | 213,66 ms | 58,2% |
+
+Kết quả cho thấy thời gian phản hồi của API danh mục tỉnh được cải thiện sau khi tối ưu trong đợt kiểm thử ngày 12/12/2026.
+
+Số liệu được ghi nhận từ kết quả chạy k6 trên terminal. Mã commit trước tối ưu và tệp kết quả thô của lượt chạy sau tối ưu chưa được lưu lại.
+
+Trong đợt kiểm thử ngày 17/12/2026, thời gian phản hồi p99 ghi nhận 446,82 ms, chưa đạt ngưỡng yêu cầu dưới 400 ms.
+
+**Minh chứng:**
+
+- [Báo cáo kiểm thử hiệu năng trước và sau tối ưu ngày 12/12/2026](../load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md).
+
+- [Báo cáo kiểm thử tải ngày 17/12/2026](../load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
+
+- [Commit triển khai tối ưu d2bec82](https://github.com/GinNgo/hotel-saas-v2/commit/d2bec821d5eaedef2a4f9833951ddde2e0ccc93c).
+
+### 1.2. Kiểm thử nghiệp vụ và phân quyền bằng Playwright
+
+Ngày 17/12/2026, nhóm thực hiện kiểm thử End-to-End trên môi trường Staging tại phiên bản `2db3912`.
+
+| Nội dung kiểm thử | Kết quả |
+| - | -: |
+| Kiểm thử hồi quy các luồng nghiệp vụ | 17/17 PASS |
+| Kiểm thử chức năng giám sát và phân quyền | 2/2 PASS |
+| **Tổng số kịch bản thành công** | **19/19 PASS** |
+| Số kịch bản thất bại | 0 |
+| Số kịch bản bị bỏ qua | 0 |
+
+Kết quả kiểm thử quyền truy cập chức năng giám sát hệ thống:
+
+| Đối tượng truy cập | Kết quả |
+| - | - |
+| Người dùng chưa đăng nhập | HTTP 401 |
+| Tài khoản không có quyền quản trị nền tảng | HTTP 403 |
+| Tài khoản SuperAdmin | HTTP 200 |
+
+Các kịch bản nghiệp vụ và kiểm soát quyền truy cập đều đạt yêu cầu trong phạm vi kiểm thử tự động.
+
+**Minh chứng:**
+
+- [Báo cáo kết quả Playwright Staging ngày 17/12/2026](../uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md).
+
+- [Phụ lục 35B – Danh sách kịch bản Playwright](35B-Playwright.md).
+
+- [Mã nguồn kiểm thử E2E](../../../frontend/e2e).
+
+### 1.3. Kiểm chứng độ chính xác dữ liệu trong chức năng AI
+
+Ngày 17/12/2026, nhóm kiểm chứng chức năng tìm kiếm và tư vấn lưu trú bằng AI trên môi trường Staging. Kết quả phản hồi được đối chiếu với dữ liệu trong cơ sở dữ liệu PostgreSQL.
+
+| Nội dung kiểm chứng | Kết quả |
+| - | -: |
+| Tổng số API AI được kiểm tra | 3/3 |
+| Tổng số truy vấn kiểm chứng | 8 |
+| Truy vấn xử lý bằng mô hình AI | 7/8 |
+| Truy vấn xử lý bằng cơ chế dự phòng (Fallback) | 1/8 |
+| Phản hồi HTTP thành công | 8/8 |
+| Kết quả phù hợp với dữ liệu đối chiếu | 8/8 |
+| Số lỗi HTTP 5xx | 0 |
+
+Các truy vấn kiểm chứng bao gồm tìm kiếm cơ sở lưu trú, tư vấn hạng phòng, mức giá và những trường hợp không có dữ liệu phù hợp.
+
+Cả tám truy vấn đều trả về kết quả phù hợp với dữ liệu đối chiếu, bao gồm trường hợp sử dụng cơ chế dự phòng.
+
+**Minh chứng:**
+
+- [Biên bản kiểm chứng độ tin cậy dữ liệu AI – M16](../M16-AI-GROUNDING-VERIFICATION-WEEK11.md).
+
+## 2. Điều kiện bổ sung minh chứng chính thức
+
+Tính đến ngày 24/12/2026, nhóm chưa có minh chứng chính thức về công bố khoa học, giải thưởng, ứng dụng tại đơn vị sử dụng hoặc sở hữu trí tuệ.
+
+| Loại kết quả | Minh chứng cần bổ sung |
+| - | - |
+| Công bố khoa học | Bản công bố hoặc thư chấp nhận, thông tin tác giả và nơi công bố. |
+| Giải thưởng | Quyết định hoặc giấy chứng nhận thể hiện tên đề tài, đơn vị tổ chức và người nhận. |
+| Ứng dụng thực tế | Văn bản xác nhận của đơn vị sử dụng, ghi rõ phạm vi và thời gian sử dụng. |
+| Sở hữu trí tuệ | Văn bản tiếp nhận hồ sơ hoặc văn bằng bảo hộ, ghi rõ trạng thái và chủ thể. |
+
+---
+
+[Danh mục báo cáo ngày 25/12/2026](README.md)
