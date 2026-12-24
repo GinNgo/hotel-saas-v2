@@ -127,7 +127,7 @@ Các Test Case tập trung vào những quy trình chính:
 
 Tại lần kiểm thử ngày 22/12/2026, ba ca kiểm tra cơ sở dữ liệu từ xa không đạt do điều kiện cấu hình và lược đồ cơ sở dữ liệu của môi trường cục bộ. Khi thực hiện riêng bộ kiểm thử WebApi cục bộ, kết quả đạt 187/187 ca.
 
-Vấn đề này được ghi nhận tại mục E01 và cần được đối chiếu lại trên môi trường phù hợp.
+Vấn đề này được ghi nhận tại mục E01. Một số ca kiểm tra cơ sở dữ liệu từ xa có thể kết thúc sớm khi thiếu cấu hình, vì vậy kết quả PASS của các đợt CI sau chưa đủ căn cứ xác nhận ba ca này đã được kiểm tra thành công trên môi trường phù hợp.
 
 ### 4.2. Kết quả Backend ngày 24/12/2026
 
@@ -226,9 +226,20 @@ Tại mốc ngày 23/12/2026, kết quả đo gồm:
 
 - Độ phủ nhánh: 14.210/23.536 nhánh, tương ứng 60,37%.
 
-Độ phủ dòng của toàn bộ Frontend còn thấp hơn mức 70% khoảng 1,01 điểm phần trăm. Phạm vi đo toàn bộ Frontend cần được phân biệt với phạm vi các phân hệ nghiệp vụ chính trong chỉ số M18.
+Kết quả độ phủ toàn bộ Frontend ngày 23/12/2026 còn thấp hơn mức 70% khoảng 1,01 điểm phần trăm. Phạm vi đo này được đánh giá riêng với các nhóm phân hệ cốt lõi của chỉ số M18.
 
-**Minh chứng:** [Báo cáo độ phủ Frontend](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md).
+Kết quả đo theo bốn nhóm phân hệ cốt lõi Frontend ngày 17/12/2026:
+
+| Phân hệ | Số tệp | Line Coverage | Branch Coverage |
+| :- | -: | -: | -: |
+| Xác thực, Guards và Interceptors | 18 | 75,15% | 60,01% |
+| Đặt phòng trực tuyến và VietQR | 18 | 82,73% | 67,15% |
+| Đặt phòng, quản lý phòng, thanh toán và buồng phòng | 15 | 55,63% | 48,94% |
+| Giám sát hệ thống và đa ngôn ngữ | 15 | 89,27% | 74,24% |
+
+Tại mốc ngày 17/12/2026, 3/4 nhóm phân hệ đạt ngưỡng 70% độ phủ dòng. Nhóm đặt phòng, quản lý phòng, thanh toán và buồng phòng chưa đạt ngưỡng này. Về độ phủ nhánh, chỉ nhóm giám sát hệ thống và đa ngôn ngữ đạt trên 70%. Kết quả theo từng nhóm chưa được đo lại tại mốc 23/12/2026 trong phạm vi số liệu của báo cáo này.
+
+**Minh chứng:** [Báo cáo độ phủ Frontend – M18 (17/12/2026)](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md).
 
 ### 6.3. Thực hiện lại phép đo
 
@@ -304,7 +315,7 @@ Kết quả trên được ghi nhận từ kiểm thử kỹ thuật cục bộ,
 Trong quá trình kiểm thử, nhóm ghi nhận các lỗi nghiệp vụ, vấn đề về hiệu năng và môi trường kiểm thử như sau:
 
 | Mã | Phạm vi và trạng thái | Tình huống | Ghi nhận | Tiêu chí thử lại |
-| --- | --- | --- | --- | --- |
+| - | - | - | - | - |
 | D01 | UC-54. Cao · mở. 22/12 · ccedbb9 | Dùng năm phòng giá 1.000.000 đồng, ba đơn xác nhận. Thêm lượt giữ thứ tư quá hạn một phút. | Chỉ ba phòng chặn tồn, nhưng gợi ý tính bốn phòng, công suất 80% và giá 1.150.000 đồng. | Bỏ đơn hết hạn khỏi công suất gợi ý. Đối chiếu bốn trạng thái trong bảng bên dưới. Lượt hết hạn phải giống ba đơn xác nhận, công suất 60%, giá 1.000.000 đồng. |
 | D02 | UC-28, UC-48. Cao · mở. 22/12 · ccedbb9 | Quan sát một lượt giữ trước và sau hạn ở trang khách và danh sách chủ cơ sở. Tải lại cả hai. | API chuyển PendingPayment sang Expired, số trống tăng từ 1/2 lên 2/2. Danh sách chủ vẫn mời nhận phòng. Chưa bấm nút nên chưa chứng minh nhận phòng sai. | Thống nhất trạng thái, tắt nhận phòng sau hạn. Kiểm tra phiên lễ tân và chủ. Đối chứng đơn đã xác nhận vẫn nhận phòng được. |
 | D03 | Danh mục tỉnh. Cao · chờ đo lại. 17/12 · k6 | Tìm phòng công khai với 100 người dùng ảo, tách yêu cầu danh mục tỉnh. | p99 đạt 446,82 ms, vượt 400 ms dù lượt 12/12 đạt 213,66 ms. | Kiểm tra bộ nhớ đệm, chạy lại cùng tải. Lưu p99 riêng cho danh mục tỉnh và số lỗi 5xx. |
@@ -313,46 +324,22 @@ Trong quá trình kiểm thử, nhóm ghi nhận các lỗi nghiệp vụ, vấn
 | R01 | UC-77. Rủi ro · chưa tái hiện. 22/12 · đọc mã | Chọn một hạng có doanh thu trong hai hạng rồi xuất theo kỳ. | Lệnh xuất chưa truyền hạng đã chọn. Chưa đối chiếu tệp. | So tổng tiền và phạm vi lọc giữa tệp và màn hình. Nếu chỉ xuất toàn cơ sở, công bố rõ phạm vi trước khi tải. |
 | R02 | UC-73. Rủi ro · chưa tái hiện. 22/12 · đọc mã | Mở hai ca trùng thời gian trong cùng chi nhánh. Phát sinh một khoản tiền mặt ở ca A. | Mã đối chiếu dựa trên khung giờ chi nhánh, có nguy cơ ghi nhận nhầm ca. | Chốt quy tắc két chung hay riêng. Đối chiếu tiền và chứng từ khi đóng hai ca, bảo đảm không cộng trùng. |
 
+R01 và R02 là các rủi ro được ghi nhận khi rà soát mã nguồn, chưa phải lỗi nghiệp vụ đã được tái hiện. Các lỗi và vấn đề môi trường cần có minh chứng kiểm thử lại trước khi đóng.
+
 ### 8.1. Chi tiết lỗi D01
 
 Tại phiên bản ccedbb9 ngày 22/12/2026, nhóm kiểm tra tình huống có năm phòng cùng hạng, giá gốc 1.000.000 đồng và ba đơn đặt phòng đã xác nhận.
 
-| Tình huống | Số phòng chặn tồn | Công suất tính giá | Giá đề xuất |
-| :- | -: | -: | -: |
-| Ba đơn đã xác nhận | 3 | 60% | 1.000.000 đồng |
-| Thêm một lượt giữ đã hết hạn | 3 | 80% | 1.150.000 đồng |
-| Thêm một lượt giữ còn hiệu lực | 4 | 80% | 1.150.000 đồng |
-| Thêm một đơn đã hủy | 3 | 60% | 1.000.000 đồng |
+| Tình huống | Số phòng chặn tồn | Số phòng dùng để gợi ý giá | Công suất tính giá | Giá đề xuất |
+| :- | -: | -: | -: | -: |
+| Ba đơn đã xác nhận | 3 | 3 | 60% | 1.000.000 đồng |
+| Thêm một lượt giữ đã hết hạn | 3 | 4 | 80% | 1.150.000 đồng |
+| Thêm một lượt giữ còn hiệu lực | 4 | 4 | 80% | 1.150.000 đồng |
+| Thêm một đơn đã hủy | 3 | 3 | 60% | 1.000.000 đồng |
 
 Kết quả mong đợi đối với lượt giữ đã hết hạn là công suất tính giá 60% và giá đề xuất 1.000.000 đồng.
 
 Sau khi xử lý, cần kiểm tra lại cả bốn trường hợp để bảo đảm không ảnh hưởng đến việc tính công suất đối với lượt giữ phòng còn hiệu lực.
-
-### 8.2. Chi tiết lỗi D02
-
-Khi đơn đặt phòng hết thời hạn giữ, API cập nhật trạng thái từ PendingPayment sang Expired và số lượng phòng trống tăng từ 1/2 lên 2/2.
-
-Tuy nhiên, giao diện quản lý vẫn hiển thị thao tác nhận phòng đối với đơn đã hết hạn.
-
-Tại thời điểm kiểm tra, nhóm chưa thực hiện thao tác nhận phòng trên đơn này nên chưa có căn cứ kết luận Backend cho phép nhận phòng sai trạng thái.
-
-Cần kiểm tra lại giao diện của lễ tân và chủ cơ sở, đồng thời xác nhận các đơn đã thanh toán hoặc xác nhận hợp lệ vẫn thực hiện nhận phòng bình thường theo quy tắc nghiệp vụ.
-
-### 8.3. Vấn đề môi trường E01
-
-Ba ca kiểm tra thuộc RemoteCloudDatabaseProbeTests không đạt trong lần kiểm thử ngày 22/12/2026 do môi trường PostgreSQL cục bộ không có đầy đủ cấu hình và lược đồ tương ứng với môi trường từ xa.
-
-Sau khi lọc riêng bộ kiểm thử WebApi cục bộ, kết quả đạt 187/187 ca.
-
-Ba ca trên cần được thực hiện lại tại môi trường có cấu hình phù hợp trước khi xác nhận hoàn thành.
-
-**Mã nguồn liên quan:** [RemoteCloudDatabaseProbeTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.WebApi.Tests/RemoteCloudDatabaseProbeTests.cs).
-
-### 8.4. Các rủi ro cần kiểm tra thêm
-
-R01 và R02 được ghi nhận trong quá trình rà soát mã nguồn. Tại thời điểm lập báo cáo, nhóm chưa có kết quả thực thi xác nhận sai lệch dữ liệu.
-
-Các trường hợp này được tiếp tục theo dõi và chỉ xác nhận là lỗi khi có kết quả tái hiện theo quy tắc nghiệp vụ tương ứng.
 
 ## 9. Mã nguồn và tài liệu kiểm thử
 
@@ -368,6 +355,7 @@ Các trường hợp này được tiếp tục theo dõi và chỉ xác nhận 
 | Kiểm thử SePay | [SepayWebhookTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.Application.Tests/Payments/SepayWebhookTests.cs) |
 | Kiểm thử cách ly dữ liệu | [MultiTenantBranchIsolationTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.Application.Tests/Isolation/MultiTenantBranchIsolationTests.cs) |
 | Kiểm thử API đặt phòng | [BookingHttpPipelineTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.WebApi.Tests/BookingHttpPipelineTests.cs) |
+| Kiểm tra cơ sở dữ liệu từ xa | [RemoteCloudDatabaseProbeTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.WebApi.Tests/RemoteCloudDatabaseProbeTests.cs) |
 
 ### 9.2. Tài liệu và minh chứng
 
@@ -384,9 +372,9 @@ Các trường hợp này được tiếp tục theo dõi và chỉ xác nhận 
 
 Đến ngày 24/12/2026, nhóm đã xây dựng bộ Test Case nghiệp vụ, mã nguồn kiểm thử tự động, báo cáo độ phủ mã nguồn và danh sách theo dõi lỗi của hệ thống.
 
-Kết quả kiểm thử tự động mới nhất trên GitHub Actions đạt 1.236/1.236 ca Backend và 1.375/1.375 ca Frontend. Đợt kiểm thử Playwright trên Staging ngày 17/12/2026 đạt 19/19 kịch bản.
+Kết quả kiểm thử tự động tại CI #596 ngày 24/12/2026 đạt 1.236/1.236 ca Backend và 1.375/1.375 ca Frontend. Đợt kiểm thử Playwright trên Staging ngày 17/12/2026 đạt 19/19 kịch bản.
 
-Độ phủ dòng của bốn phân hệ Backend đạt 81,18%, trong khi độ phủ dòng toàn bộ Frontend tại mốc ngày 23/12/2026 đạt 68,99%.
+Độ phủ dòng của bốn phân hệ Backend đạt 81,18%, trong khi độ phủ dòng toàn bộ Frontend tại mốc ngày 23/12/2026 đạt 68,99%. Tại mốc 17/12/2026, 3/4 nhóm phân hệ cốt lõi Frontend đạt ngưỡng 70% độ phủ dòng.
 
 Các lỗi liên quan đến thời hạn giữ phòng, tính công suất gợi ý giá, trạng thái nhận phòng và hiệu năng SignalR vẫn được tiếp tục theo dõi và kiểm thử lại theo từng phiên bản.
 
