@@ -9,6 +9,7 @@ using HotelSaas.Application.Properties.Queries.GetTenantProperties;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using HotelSaas.Infrastructure.Persistence;
+using HotelSaas.Infrastructure.Persistence.Interceptors;
 using HotelSaas.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
@@ -60,9 +61,11 @@ public class TenantPropertyManagementTests
             Pooling = false
         };
 
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseNpgsql(builder.ConnectionString)
-            .Options;
+        var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(builder.ConnectionString);
+        if (tenantService != null && propertyService != null)
+            optionsBuilder.AddInterceptors(new TenantPropertySaveChangesInterceptor(tenantService, propertyService));
+        var options = optionsBuilder.Options;
 
         return new ApplicationDbContext(
             options,
@@ -127,9 +130,11 @@ public class TenantPropertyManagementTests
                 await migrateCtx.SaveChangesAsync();
             }
 
-            await using (var ctx = CreateDbContext(conn.ConnectionString, testSchema, tenantSvc))
+            var selected = Guid.NewGuid();
+            var scope = new MockPropertyService { PropertyId = selected, HeaderPropertyId = selected };
+            await using (var ctx = CreateDbContext(conn.ConnectionString, testSchema, tenantSvc, scope))
             {
-                var createHandler = new CreatePropertyCommandHandler(ctx, tenantSvc, locationSvc);
+                var createHandler = new CreatePropertyCommandHandler(ctx, tenantSvc, locationSvc, propertyService: scope);
 
                 var createCmd = new CreatePropertyCommand(
                     Name: "Mây Homestay Đà Lạt",
@@ -151,8 +156,19 @@ public class TenantPropertyManagementTests
                     Longitude: 108.4500
                 );
 
+                scope.IsTenantWide = false;
+                await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.ForbiddenException>(
+                    () => createHandler.Handle(createCmd, CancellationToken.None));
+                Assert.Empty(ctx.ChangeTracker.Entries());
+
+                scope.IsTenantWide = true;
                 var created = await createHandler.Handle(createCmd, CancellationToken.None);
                 Assert.NotNull(created);
+                Assert.Equal(selected, scope.PropertyId);
+                Assert.Equal(selected, scope.HeaderPropertyId);
+                Assert.Equal(3, await ctx.Rooms.IgnoreQueryFilters().CountAsync(room =>
+                    room.PropertyId == created.Id && room.TenantId == tenantId));
+                Assert.False(await ctx.Rooms.IgnoreQueryFilters().AnyAsync(room => room.PropertyId == selected));
                 Assert.Equal("Mây Homestay Đà Lạt", created.Name);
                 Assert.Equal("MAY-DL", created.Code);
                 Assert.Equal(PropertyType.Homestay, created.PropertyType);
