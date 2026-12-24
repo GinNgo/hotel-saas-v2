@@ -1168,6 +1168,11 @@ const LIVE_CATALOG_NON_FLAGSHIP_SLUGS = new Set<string>([
   'zannier-hotels-bai-san-ho-phu-yen',
 ]);
 
+export function getPropertyIllustration(slug?: string | null): string {
+  const key = (slug ?? '').trim().toLowerCase();
+  return Object.hasOwn(CANONICAL_FLAGSHIP_PROPERTY_WEBP, key) ? CANONICAL_FLAGSHIP_PROPERTY_WEBP[key] : '';
+}
+
 export function isLiveSeededCatalogPropertySlug(slug?: string | null): boolean {
   const clean = (slug ?? '').trim().toLowerCase();
   if (!clean) return false;
@@ -1237,8 +1242,9 @@ export function resolveInvariantPropertyCardMedia(
     if (bundled) return { imageUrl: toWebpLocalImageUrl(bundled.trim()), isIllustration: true };
   }
 
-  if (slug && CANONICAL_FLAGSHIP_PROPERTY_WEBP[slug]) {
-    return { imageUrl: CANONICAL_FLAGSHIP_PROPERTY_WEBP[slug], isIllustration: true };
+  const illustration = getPropertyIllustration(slug);
+  if (illustration) {
+    return { imageUrl: illustration, isIllustration: true };
   }
 
   if (slug && LIVE_CATALOG_NON_FLAGSHIP_SLUGS.has(slug)) {
