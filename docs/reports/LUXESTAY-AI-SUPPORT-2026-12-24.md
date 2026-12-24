@@ -41,7 +41,7 @@ Trình duyệt dùng micro mô phỏng và hai phiên riêng trên cùng máy. L
 
 ### Tốc độ trả lời
 
-Mỗi ô ghi trung vị / phân vị 95 bằng mili giây, 20 yêu cầu mỗi câu cho mỗi phiên bản qua HTTP cục bộ. Các lượt chạy ở thời điểm khác nhau, kho phòng trống, không gọi Gemini thật. Đây là số đo tham khảo trên máy thử.
+Mỗi ô ghi phân vị 50 / phân vị 95 bằng mili giây theo thứ hạng gần nhất (mẫu thứ 10 và 19 sau khi sắp tăng dần), 20 yêu cầu mỗi câu cho mỗi phiên bản qua HTTP cục bộ. Các lượt chạy ở thời điểm khác nhau, kho phòng trống, không gọi Gemini thật. Đây là số đo tham khảo trên máy thử.
 
 | Câu hỏi | Trước | Sau | Cách trả lời sau thay đổi |
 | --- | ---: | ---: | --- |
