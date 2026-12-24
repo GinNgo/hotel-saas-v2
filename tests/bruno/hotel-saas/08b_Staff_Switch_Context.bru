@@ -1,0 +1,42 @@
+meta {
+  name: 08b Staff Switch Property Context (D23 Scoped JWT)
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/auth/switch-context
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{staffJwt}}
+}
+
+body:json {
+  {
+    "propertyId": "{{propertyId}}"
+  }
+}
+
+script:pre-request {
+  bru.setVar("scopedStaffJwt", "");
+  if (!bru.getVar("staffJwt")) throw new Error("Run request 08 first.");
+}
+
+script:post-response {
+  const data = res.body?.data;
+  if (res.status === 200 && data?.accessToken && data.currentContext?.propertyId === bru.getEnvVar("propertyId")) {
+    bru.setVar("scopedStaffJwt", data.accessToken);
+  }
+}
+
+tests {
+  test("Switch property context returns scoped JWT (200)", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.success).to.equal(true);
+    expect(res.body.data.accessToken).to.be.a("string").and.not.be.empty;
+    expect(res.body.data.currentContext.propertyId).to.equal(bru.getEnvVar("propertyId"));
+  });
+}

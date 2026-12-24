@@ -1,0 +1,41 @@
+meta {
+  name: 09 D23 Approve Refund Request
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/api/payments/refunds/{{testRefundId}}/approve?propertyId={{propertyId}}
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{scopedStaffJwt}}
+}
+
+headers {
+  X-Property-Id: {{propertyId}}
+}
+
+script:pre-request {
+  if (String(bru.getEnvVar("allowTestRefunds")) !== "true" || !bru.getVar("scopedStaffJwt")) {
+    throw new Error("Use a test property, run 08 and 08b, and enable allowTestRefunds before changing test refunds.");
+  }
+  const refundId = String(bru.getEnvVar("refundRequestId") || "");
+  if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(refundId)) throw new Error("Set a test refundRequestId.");
+  bru.setVar("testRefundId", refundId);
+}
+
+body:json {
+  {
+    "notes": "Bruno QA simulated approval"
+  }
+}
+
+tests {
+  test("Refund request approved cleanly (200)", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.status).to.equal("Approved");
+  });
+}

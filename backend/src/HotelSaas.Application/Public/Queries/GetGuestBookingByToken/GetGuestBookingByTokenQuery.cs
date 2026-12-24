@@ -19,14 +19,12 @@ public sealed record GetGuestBookingByTokenQuery(string LookupToken) : IRequest<
 public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGuestBookingByTokenQuery, GuestBookingDetailDto>
 {
     private readonly IApplicationDbContext _context;
-    private readonly INotificationDispatcher? _notificationDispatcher;
 
     public GetGuestBookingByTokenQueryHandler(
         IApplicationDbContext context,
         INotificationDispatcher? notificationDispatcher = null)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
-        _notificationDispatcher = notificationDispatcher;
     }
 
     public async Task<GuestBookingDetailDto> Handle(GetGuestBookingByTokenQuery request, CancellationToken cancellationToken)
@@ -123,36 +121,7 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
                              snapshot?.HoldExpiresAtUtc.HasValue == true &&
                              snapshot.HoldExpiresAtUtc.Value <= nowUtc;
 
-        if (isHoldExpired && snapshot != null && !snapshot.HoldExpiredNotifiedAtUtc.HasValue && _notificationDispatcher != null)
-        {
-            try
-            {
-                bool dispatched = await _notificationDispatcher.NotifyHoldExpiredAsync(
-                    reservation.PropertyId.ToString(),
-                    reservation.Id.ToString(),
-                    reservation.ConfirmationCode,
-                    roomTypeName,
-                    cancellationToken);
-
-                if (dispatched)
-                {
-                    snapshot.HoldExpiredNotifiedAtUtc = nowUtc;
-                    var trackedRes = await _context.Reservations
-                        .IgnoreQueryFilters()
-                        .FirstOrDefaultAsync(r => r.Id == reservation.Id, cancellationToken);
-                    if (trackedRes != null)
-                    {
-                        trackedRes.Notes = ReservationSnapshotHelper.Serialize(snapshot);
-                        await _context.SaveChangesAsync(cancellationToken);
-                    }
-                }
-            }
-            catch
-            {
-                // Soft failure: do not mark HoldExpiredNotifiedAtUtc on error so background sweep or retry can redeliver
-            }
-        }
-
+        // The background sweep owns expiry notifications and retries.
         var statusDisplay = isHoldExpired ? "Expired" : reservation.Status.ToString();
         var depositRequired = snapshot?.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
         var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);

@@ -7,7 +7,11 @@
     "build": "cd frontend && npm run build",
     "start": "node frontend/server/prod-server.js",
     "lint": "cd frontend && npm run build",
-    "test": "cd frontend && npm test"
+    "test": "cd frontend && npm test",
+    "bridge:ui": "node scripts/agent-bridge/server.mjs",
+    "bridge:cli": "node scripts/agent-bridge/bridge-cli.mjs",
+    "bridge:mcp": "node scripts/agent-bridge/mcp-server.mjs",
+    "bridge:test": "node --test scripts/agent-bridge/bridge.test.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.32.0"

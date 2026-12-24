@@ -10,6 +10,24 @@ post {
   auth: none
 }
 
+script:pre-request {
+  const baseUrl = String(bru.getEnvVar("baseUrl") || "").trim().toLowerCase();
+  const isLocal = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/?$/.test(baseUrl);
+  const token = String(bru.getVar("validToken") || bru.getEnvVar("validToken") || "").trim();
+
+  if (!token || token.startsWith("<") || token.includes("{{")) {
+    throw new Error("ERR_MISSING_STAGING_TOKEN: Thieu bien 'validToken' (yeu cau Firebase Phone ID token khop so '{{validPhone}}'; trang thai Staging: BLOCKED/SKIPPED do khong co token OTP thuc).");
+  }
+
+  if (!isLocal && token.toLowerCase().startsWith("dev-mock-")) {
+    throw new Error("ERR_MOCK_TOKEN_FORBIDDEN_ON_STAGING: Khong duoc dung dev-mock-token tren Staging.");
+  }
+
+  if (!bru.getVar("expectedTotalAmount") || !bru.getVar("startAtUtc") || !bru.getVar("endAtUtc")) {
+    throw new Error("Run request 02 first to calculate the quote.");
+  }
+}
+
 body:json {
   {
     "propertySlug": "{{propertySlug}}",
@@ -17,25 +35,15 @@ body:json {
     "rentalType": 3,
     "startAtUtc": "{{startAtUtc}}",
     "endAtUtc": "{{endAtUtc}}",
+    "checkInDate": "{{checkInDate}}",
+    "checkOutDate": "{{checkOutDate}}",
     "guestName": "Nguyễn Văn A",
-    "guestEmail": "nguyenvana@gmail.com",
+    "guestEmail": "bruno@example.com",
     "guestPhone": "{{validPhone}}",
     "numberOfGuests": 2,
-    "expectedTotalAmount": 3200000,
+    "expectedTotalAmount": {{expectedTotalAmount}},
     "firebaseIdToken": "{{validToken}}"
   }
-}
-
-script:pre-request {
-  const now = new Date();
-  const checkIn = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-  const checkOut = new Date(now.getTime() + 8 * 24 * 60 * 60 * 1000);
-  const checkInDate = checkIn.toISOString().slice(0, 10);
-  const checkOutDate = checkOut.toISOString().slice(0, 10);
-  bru.setVar("checkInDate", checkInDate);
-  bru.setVar("checkOutDate", checkOutDate);
-  bru.setVar("startAtUtc", `${checkInDate}T07:00:00Z`);
-  bru.setVar("endAtUtc", `${checkOutDate}T05:00:00Z`);
 }
 
 vars:post-response {
