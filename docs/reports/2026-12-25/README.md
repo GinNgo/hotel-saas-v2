@@ -26,7 +26,7 @@ Nhóm đã lưu trữ 10 báo cáo cùng các phụ lục và tài liệu minh c
 | Mục | Hạn nộp | Báo cáo | Nội dung và tình trạng |
 | :-: | :-: | :- | :- |
 | 29 | 16:48 | [Bảng phân công công việc theo từng thành viên](29-Phan-cong.md) | Phân công 3 thành viên và 19 mã chỉ số đánh giá. |
-| 31 | 16:50 | [Kho mã nguồn và lịch sử phát triển](31-Kho-ma-nguon.md) | Repository công khai; ghi nhận 528 commit trên `main` và 512 commit trên `develop` tại các mốc đối chiếu ngày 24/12/2026. |
+| 31 | 16:50 | [Kho mã nguồn và lịch sử phát triển](31-Kho-ma-nguon.md) | Kho công khai. Tại hai mốc ngày 24/12/2026, `main` có 530 commit và `develop` có 524 commit, trong đó 509 commit chung. |
 | 32 | 22:32 | [Nhật ký sử dụng AI](32-Nhat-ky-AI.md) | Khai báo AI tuần 01–10 và 12 trường hợp trong nhật ký kỹ thuật; còn thiếu một số câu lệnh gốc và khai báo tuần 11 của An, Nguyên. |
 | 33 | 22:33 | [Đặc tả yêu cầu và thiết kế hệ thống (SRS/SDD)](33-SRS-SDD.md) | 73 ca sử dụng, 198 sơ đồ thiết kế và bảng truy vết yêu cầu. |
 | 34 | 22:34 | [Phân tích tĩnh mã nguồn, quét secret và quy ước lập trình](34-Chat-luong-ma.md) | Gitleaks tại CI #597 đạt yêu cầu trong phạm vi commit được quét; còn cảnh báo cần xác minh và chưa quét lại toàn bộ lịch sử Git. |
