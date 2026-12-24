@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:33 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)\
@@ -19,6 +19,10 @@
 | 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
 ---
+
+**Bản đối chiếu ngày 25/12/2026**
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
 
 ## 1. Tổng quan
 
@@ -350,6 +354,16 @@ Tài liệu liên quan:
 
 ## 6. Các nội dung cập nhật sau mốc thiết kế
 
+[CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) đã triển khai [`644f454e`](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18) lên [Staging](https://luxustay.duckdns.org/) lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam). Danh mục 73 Use Case và 198 sơ đồ vẫn mô tả bản thiết kế ngày 22/12. Các liên kết ở phần này giúp đối chiếu những thay đổi sau đó.
+
+### 6.1. Trang tìm cơ sở lưu trú
+
+Khi hai cơ sở dùng chung ảnh minh họa, khách vẫn cần nhận ra cơ sở đầu tiên và mở đúng trang chi tiết. [Trang đặt phòng](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/booking.page.ts) giữ cơ sở đó ở đầu bộ ảnh, đặt liên kết tên cơ sở cạnh loại hình và hạng sao. Nếu không tải được ảnh, trang thử ảnh dự phòng của cùng cơ sở. Khi hết ảnh, khách vẫn có thể chọn tên để xem chi tiết.
+
+[Kiểm thử giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) mô tả cả trường hợp chỉ có một cơ sở với một ảnh tải lên. Khi đó trang hiển thị ảnh này và ẩn nút chuyển ảnh. [Ma trận truy vết](33A-Truy-vet.md) liên kết các điều kiện này với UC-40. [Phiếu quan sát](37A-Phieu-thu.md) hướng dẫn đánh giá xem khách có nhận ra đúng cơ sở hay không.
+
+### 6.2. Thay đổi nghiệp vụ và trợ lý AI
+
 Sau mốc đối chiếu tài liệu thiết kế `ccedbb9`, nhóm tiếp tục hoàn thiện các chức năng và xử lý những vấn đề phát sinh trong quá trình kiểm thử.
 
 | Commit | Nội dung cập nhật |
@@ -363,9 +377,26 @@ Sau mốc đối chiếu tài liệu thiết kế `ccedbb9`, nhóm tiếp tục 
 
 Kết quả kiểm tra ngày 24/12/2026 ghi nhận 6/6 tiêu chí chức năng trong phạm vi kiểm thử cục bộ đạt yêu cầu. Kết quả này chưa được sử dụng để kết luận chất lượng phản hồi của mô hình AI trên toàn bộ hệ thống.
 
-Minh chứng: [AI-ASSIST-READINESS-2026-12-24.md](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/AI-ASSIST-READINESS-2026-12-24.md).
+Xem [biên bản đánh giá trợ lý AI ngày 24/12](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/AI-ASSIST-READINESS-2026-12-24.md).
 
 Các thay đổi trên được ghi nhận riêng với mốc thiết kế ban đầu để thuận tiện đối chiếu phiên bản mã nguồn và phạm vi kiểm thử.
+
+### 6.3. Thuê bao, thanh toán và giải phóng phòng trong K7
+
+[PR #97](https://github.com/GinNgo/hotel-saas-v2/pull/97) đã hợp nhất vào `develop` lúc 02:14 ngày 25/12 tại [`d81fb015`](https://github.com/GinNgo/hotel-saas-v2/tree/d81fb015613af1904825480c0e302bcf71d41989). [CD #256](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908663) bỏ qua tác vụ VPS. Sau khi [PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98) vào nhánh chính, nhóm đối chiếu mã Frontend và Backend trong bản triển khai với d81fb015. Hai cây mã trùng nhau. Bảng dưới đây mô tả quy tắc trong mã nguồn K7.
+
+| Kỳ hạn | Căn cứ tính tiền |
+| --- | --- |
+| 1 tháng | Đơn giá tháng của gói. |
+| 3 và 6 tháng | Đơn giá tháng nhân số tháng, trừ tỷ lệ cấu hình. Giá trị mặc định lần lượt là 5% và 10%. |
+| 12 tháng | Ưu tiên giá năm đã cấu hình. Nếu giá năm không dương, hệ thống dùng giá 10 tháng. |
+| 24 và 36 tháng | Áp dụng tỷ lệ riêng của từng kỳ. Mặc định lần lượt là 25% và 30%. |
+
+[Hàm tính giá](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Application/Subscriptions/Common/SubscriptionPricing.cs#L11) làm tròn số tiền đến đơn vị đồng rồi mới tính khoản tiết kiệm. [Giá trị mặc định](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Infrastructure/Migrations/20261224174941_ConfigureSubscriptionTermDiscounts.cs#L14) có thể khác cấu hình thực tế của từng gói. Ví dụ với đơn giá giả định 100.000 đồng/tháng và mức giảm 5%, kỳ ba tháng có giá 285.000 đồng, tiết kiệm 15.000 đồng.
+
+Khi [xác nhận thanh toán](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Application/Subscriptions/Commands/ConfirmSubscriptionPayment/ConfirmSubscriptionPaymentCommand.cs#L222) cho giao dịch đã hoàn tất, hệ thống trả lại trạng thái đã xác nhận. Quy tắc này ngăn cộng hai lần thời hạn dịch vụ khi nhận lại cùng giao dịch. Nếu đủ điều kiện gia hạn, mốc tính kỳ tiếp theo là cuối kỳ đang dùng.
+
+[Dịch vụ quét đơn hết hạn](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Infrastructure/Services/ExpiredHoldSweepBackgroundService.cs#L36) có chu kỳ mặc định 15 giây. Dịch vụ tách từng đơn vị và cơ sở khi xử lý. Chu kỳ quét không bảo đảm mọi màn hình đồng bộ trong 15 giây. Cần quan sát cả trang khách, chủ cơ sở và lễ tân tại thời điểm hết hạn.
 
 ## 7. Tổng hợp kết quả
 

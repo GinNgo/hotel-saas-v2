@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:35 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -73,83 +73,89 @@ Kế hoạch, kịch bản và kết quả kiểm thử được trình bày t�
 
 ## 4. Tổng hợp lịch sử chạy pipeline
 
-Số liệu được tổng hợp từ các lượt GitHub Actions có thời điểm khởi tạo từ ngày 04/10/2026 đến 10:42 ngày 24/12/2026. Mỗi mã lượt chạy được tính một lần theo kết quả đã ghi nhận.
+GitHub Actions ghi nhận **885 lượt chạy**, trong đó có **257 lượt CD**. Nhóm đối chiếu riêng từng tác vụ triển khai và xác nhận **49 lần cập nhật VPS thành công**. Bản [f5653e52](https://github.com/GinNgo/hotel-saas-v2/commit/f5653e525b3bf7eff302cb291cecebdb814178b3) đã thay thế 644f454e trên Staging sau [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246).
 
-| Quy trình | Tổng số lượt | Thành công | Thất bại |
-| - | -: | -: | -: |
-| CI – Tích hợp và kiểm thử | 599 | 329 | 270 |
-| CD – Đóng gói và triển khai | 235 | 227 | 8 |
-| Playwright E2E | 2 | 2 | 0 |
-| **Tổng cộng** | **836** | **558** | **278** |
+Thời gian tính theo giờ Việt Nam. Bảng thống kê các lượt đã hoàn thành, khởi tạo đến 02:27:01 ngày 25/12/2026. Mỗi mã lượt chạy được tính một lần theo kết quả sau lần thử cuối trong dữ liệu. Dữ liệu gồm các lượt còn truy xuất được trong [GitHub Actions](https://github.com/GinNgo/hotel-saas-v2/actions). Số thứ tự lớn nhất có thể khác tổng số bản ghi.
 
-Trong 235 lượt CD, kết quả tại bước triển khai VPS như sau:
+| Quy trình | Số lượt | Thành công | Thất bại |
+| --- | --- | --- | --- |
+| CI | 626 | 351 | 275 |
+| CD | 257 | 249 | 8 |
+| Playwright | 2 | 2 | 0 |
+| **Tổng cộng** | 885 | 602 | 283 |
 
-| Trạng thái triển khai VPS | Số lượt |
-| - | -: |
-| Thành công | 45 |
-| Thất bại | 7 |
-| Bỏ qua theo điều kiện pipeline | 182 |
-| Chưa có dữ liệu tác vụ | 1 |
-| **Tổng cộng** | **235** |
+### Tác vụ triển khai VPS
 
-Tỷ lệ triển khai VPS thành công tính trên 52 lượt thực sự triển khai và có kết quả là **45/52 (86,5%)**.
+| Kết quả | Số lượt |
+| --- | ---: |
+| Đã cập nhật | 49 |
+| Triển khai thất bại | 7 |
+| Bỏ qua theo điều kiện | 200 |
+| Chưa có dữ liệu về tác vụ triển khai | 1 |
 
-Các lượt thất bại được thống kê trong toàn bộ quá trình phát triển, bao gồm những lần chạy trước khi nhóm sửa lỗi và hoàn thiện hệ thống.
+Trong 56 tác vụ đã thực hiện và có kết quả, 49 tác vụ thành công (87,5%). Nhóm loại các lượt bỏ qua và những lượt thiếu dữ liệu khỏi mẫu số.
 
 ## 5. Lịch sử các lần chạy pipeline
 
-Lịch sử 806 lượt chạy đến ngày 23/12/2026 được lưu tại [Phụ lục 36A – Nhật ký GitHub Actions](36A-Lich-su.md).
+[Phụ lục 36A](36A-Lich-su.md) liệt kê toàn bộ 885 lượt theo tháng. Bảng dưới đây tập trung vào CI từ #617 và CD từ #250.
 
-Bảng dưới đây bổ sung 30 lượt chạy phát sinh sau mốc thống kê của phụ lục. Tất cả các lượt trong bảng đều có kết quả thành công.
+| Giờ VN | Lượt chạy | Mã Git | Kết quả | Bước VPS |
+| --- | --- | --- | --- | --- |
+| 25/12 02:27 | [cd-vps #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778) | `f5653e52` | Đạt | [Đã cập nhật](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) |
+| 25/12 02:27 | [CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750) | `f5653e52` | Đạt | — |
+| 25/12 02:14 | [ci #626](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650940453) | `d81fb015` | Đạt | — |
+| 25/12 02:14 | [CI #625](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724) | `d81fb015` | Đạt | — |
+| 25/12 02:14 | [cd-vps #256](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908663) | `d81fb015` | Đạt | [Bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908663/job/159658712013) |
+| 25/12 01:58 | [ci #624](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51648413707) | `e304f3a6` | Đạt | — |
+| 25/12 01:42 | [cd-vps #255](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427) | `04ad3b7d` | Đạt | [Bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427/job/159642266779) |
+| 25/12 01:42 | [ci #623](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350) | `04ad3b7d` | Đạt | — |
+| 25/12 01:29 | [ci #622](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51644107801) | `c32134dc` | Đạt | — |
+| 24/12 23:15 | [ci #621](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51622705106) | `76882dc3` | Đạt | — |
+| 24/12 23:15 | [cd-vps #254](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51622704946) | `76882dc3` | Đạt | [Bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51622704946/job/159564607819) |
+| 24/12 22:48 | [cd-vps #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246) | `644f454e` | Đạt | [Đã cập nhật](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) |
+| 24/12 22:47 | [ci #620](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618133200) | `1cc71076` | Đạt | — |
+| 24/12 22:47 | [cd-vps #252](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618133136) | `1cc71076` | Đạt | [Bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618133136/job/159549569800) |
+| 24/12 22:47 | [ci #619](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618044178) | `f3fce172` | Đạt | — |
+| 24/12 22:47 | [cd-vps #251](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618041902) | `68ec1e50` | Đạt | [Bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618041902/job/159549074947) |
+| 24/12 22:47 | [ci #618](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618041808) | `68ec1e50` | Đạt | — |
+| 24/12 22:20 | [ci #617](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51613472648) | `7724b380` | Lỗi | — |
+| 24/12 22:20 | [cd-vps #250](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51613472561) | `7724b380` | Đạt | [Đã cập nhật](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51613472561/job/159533662913) |
 
-| Thời gian | Commit | CI | CD | Triển khai VPS |
-| - | - | - | - | - |
-| 24/12 10:42 | `7310284` | [#600](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51502744013) | [#235](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51502744023) | Bỏ qua |
-| 24/12 10:26 | `b89bfbd` | [#599](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51500337018) | [#234](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51500336971) | Bỏ qua |
-| 24/12 10:07 | `791fbf7` | — | [#233](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51497536696) | Thành công |
-| 24/12 10:06 | `b4273f7` | [#598](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51497403507) | [#232](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51497403438) | Bỏ qua |
-| 24/12 09:59 | `1f0ba35` | [#597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292) | [#231](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365260) | Bỏ qua |
-| 24/12 09:12 | `395ca4d` | [#596](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273) | [#230](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358315) | Bỏ qua |
-| 24/12 04:48 | `6356be1` | [#595](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038040) | [#229](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038124) | Thành công |
-| 24/12 04:40 | `afe13c2` | [#594](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51444579916), [#593](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51444450710) | [#228](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51444450706) | Bỏ qua |
-| 24/12 04:30 | `5ae0806` | [#592](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51442735223) | — | — |
-| 24/12 04:27 | `0954874` | [#591](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51442054274) | [#227](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51442054195) | Thành công |
-| 24/12 04:13–04:15 | `945bf58` | [#590](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51439781516), [#589](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51439504383) | [#226](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51439504365) | Bỏ qua |
-| 24/12 04:04 | `c0e57cf` | [#588](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51437699265) | — | — |
-| 24/12 03:52 | `61f4801` | [#587](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51435451652) | [#225](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51435451683) | Bỏ qua |
-| 24/12 02:17 | `ab6c05c` | [#586](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51416902970) | — | — |
-| 23/12 21:48 | `9e57749` | [#585](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51360390814) | [#224](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51360390863) | Bỏ qua |
-| 23/12 21:40 | `8f375e0` | [#584](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51358742995) | — | — |
-| 23/12 20:14 | `38e537b` | — | [#223](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51341081762) | Thành công |
+Với `7724b380` trên `main`, CD #250 đã cập nhật máy chủ trong khi [CI #617](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51613472648) ghi nhận hai ca WebAPI thất bại. Hai quy trình chạy độc lập. Trên `develop`, [CI #623](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350) đạt, còn [bước VPS của CD #255](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427/job/159642266779) bị bỏ qua theo [điều kiện triển khai](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/.github/workflows/cd-vps.yml#L124-L130).
 
-Thời gian trong bảng được ghi theo múi giờ Việt Nam.
+## 6. Đối chiếu Staging và kết quả sau triển khai
 
-Toàn bộ lịch sử chạy pipeline được lưu tại [GitHub Actions](https://github.com/GinNgo/hotel-saas-v2/actions).
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium.
 
-## 6. Kết quả triển khai trên VPS
+### 6.1. Lần kiểm tra lúc 02:04
 
-Lần triển khai thành công gần nhất tại thời điểm tổng hợp là CD #233, được kích hoạt thủ công từ nhánh `feature/room-photo-gallery` ngày 24/12/2026.
+Ngày 24/12, nhóm khởi chạy [CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246) bằng tay từ nhánh `fix/booking-gallery-cover`. Máy chủ dùng ảnh `sha-644f454ecff2`. Thời điểm kết thúc dưới đây lấy từ nhật ký từng tác vụ.
 
-| Nội dung | Kết quả |
-| - | - |
-| Lượt chạy | [CD #233](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51497536696) |
-| Commit triển khai | [`791fbf7`](https://github.com/GinNgo/hotel-saas-v2/commit/791fbf7b84bf662e41ef7a68c78c761c71bdd09a) |
-| Docker image tag | `sha-791fbf7b84bf` |
-| Kiểm tra cách ly dữ liệu | Thành công |
-| Build và push Docker image | Thành công |
-| Cập nhật VPS | Thành công |
-| Thời điểm xác nhận triển khai | 10:15:37 ngày 24/12/2026 |
+| Bước | Kết thúc ngày 24/12 | Kết quả |
+| --- | --- | --- |
+| [Kiểm tra cách ly dữ liệu](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159547247715) | 22:50:13 | Thành công |
+| [Đóng gói và đẩy ảnh lên GHCR](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159548280947) | 22:52:23 | Thành công |
+| [Cập nhật VPS](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) | 22:55:18 | Thành công |
 
-Kết quả kiểm tra hệ thống sau triển khai:
+Nhật ký triển khai ghi nhận HTTP 200 ở `/health` và `/health/ready`, HTTP 403 ở `/metrics` và `/swagger`. Lúc 01:54 ngày 25/12, trang chủ trả HTTP 200. Lần kiểm tra độc lập lúc 02:04 cho kết quả sau.
 
-| Đường dẫn kiểm tra | Kết quả mong đợi | Kết quả ghi nhận |
-| - | :-: | :-: |
-| [/health](https://luxustay.duckdns.org/health) | HTTP 200 | HTTP 200 |
-| [/health/ready](https://luxustay.duckdns.org/health/ready) | HTTP 200 | HTTP 200 |
-| [/metrics](https://luxustay.duckdns.org/metrics) | HTTP 403 | HTTP 403 |
-| [/swagger](https://luxustay.duckdns.org/swagger) | HTTP 403 | HTTP 403 |
+| Thành phần | Kết quả ngày 25/12 |
+| --- | --- |
+| [Trạng thái dịch vụ](https://luxustay.duckdns.org/health) | HTTP 200 · `healthy` |
+| [Trạng thái sẵn sàng](https://luxustay.duckdns.org/health/ready) | HTTP 200 · `ready` |
+| [Đặt phòng](https://luxustay.duckdns.org/booking) | HTTP 200 · `main-AJFKXHDQ.js` · 1.152.732 byte |
 
-Minh chứng: [Nhật ký triển khai VPS – CD #233](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51497536696/job/159149934526).
+Tệp JavaScript chính trên Staging và tệp dựng cục bộ từ `644f454e` có cùng SHA-256, `429451e49951f17200f62a596cec371d3d3af1d45e712d89e497e54ea0606290`. Phép so sánh xác nhận tệp giao diện. Nhật ký CD cung cấp căn cứ cho phiên bản máy chủ. [Mục 35](35-Kiem-thu.md) ghi lại các ca đã chạy trực tiếp.
+
+### 6.2. Bản hợp nhất K7
+
+[CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750) kiểm tra đúng phiên bản `f5653e52` trên `main`. [Frontend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662525113) đạt 1.455/1.455 ca trong 111 tệp. [Backend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662524856) đạt 1.212 ca Application, 4 ca Domain và 245 ca Web API. Tổng cộng 1.461 ca đạt, 1 ca Web API bỏ qua và 0 ca lỗi. [Security Scan](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159666991691) đã đạt trong phạm vi cấu hình của lượt này.
+
+[PR #97](https://github.com/GinNgo/hotel-saas-v2/pull/97) đã hợp nhất vào `develop` lúc 02:14 ngày 25/12 tại [`d81fb015`](https://github.com/GinNgo/hotel-saas-v2/tree/d81fb015613af1904825480c0e302bcf71d41989). [CD #256](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908663) bỏ qua tác vụ VPS. Sau khi [PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98) vào nhánh chính, nhóm đối chiếu mã Frontend và Backend trong bản triển khai với d81fb015. Hai cây mã trùng nhau. Các ca công khai trên Staging được chạy riêng bằng Playwright.
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33, trang chủ, trang đặt phòng, `/health` và `/health/ready` trả HTTP 200. Hai phản hồi trạng thái lần lượt là `healthy` và `ready`.
+
+Nhóm so sánh `main-DHYURTMA.js` (1.160.637 byte) với tệp dựng cục bộ từ cây mã Frontend trùng với bản triển khai. Giá trị SHA-256 của hai tệp cùng là `f2a87c37fdd844f2b1d4c7a7f5a8c4834a91f56c14ab0f014acca4ebaa0e3e81`. [Bốn ca công khai](35B-Playwright.md) đều đạt khi chạy lại sau triển khai.
 
 ## 7. Sao lưu, phục hồi và rollback
 
@@ -184,10 +190,8 @@ Minh chứng: [Báo cáo diễn tập sao lưu, phục hồi và rollback](../dr
 
 ## 9. Kết luận
 
-Nhóm đã xây dựng và sử dụng quy trình CI/CD trong suốt quá trình phát triển hệ thống LuxeStay Cloud. Các bước build, kiểm thử, kiểm tra bảo mật, đóng gói và triển khai được thực hiện thông qua GitHub Actions.
-
-Tính đến ngày 24/12/2026, hệ thống ghi nhận 836 lượt chạy pipeline và 45 lượt triển khai VPS thành công. Nhóm cũng đã thực hiện diễn tập sao lưu, phục hồi cơ sở dữ liệu và rollback phiên bản trên môi trường thử nghiệm.
+Ở bản `f5653e52`, nhóm đã kiểm tra được cả tác vụ triển khai VPS, tệp JavaScript và bốn ca công khai. Kết quả này chưa xác minh thời gian khôi phục hoặc các luồng có đăng nhập trên cùng bản. Nhóm giữ số đo khôi phục ngày 17/12 làm mốc tham khảo.
 
 ---
 
-[Danh mục báo cáo ngày 25/12/2026](README.md)
+[Danh mục báo cáo](README.md)

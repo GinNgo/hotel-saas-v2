@@ -1,5 +1,7 @@
 # 37A. Kịch bản, phiếu quan sát và khảo sát SUS
 
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Người quan sát ghi giờ, phiên bản thực tế, cơ sở và vai trò trên từng phiếu. Với tình huống hết hạn giữ phòng, ghi riêng mốc hết hạn và lúc mỗi giao diện cập nhật. Không ghi thông tin thanh toán hoặc mã mở cửa.
+
 Đây là **mẫu trống dành cho người điều phối**. Dùng bản sao riêng cho từng phiên bản phần mềm và giữ dữ liệu gốc ở nơi giới hạn quyền truy cập. Trên kho công khai chỉ chia sẻ biểu mẫu trống và kết quả tổng hợp đã rà soát. Đọc [quy trình và chỉ số](37-Thuc-nghiem.md) trước buổi thử.
 
 ## Lời giới thiệu cho người tham gia
@@ -10,9 +12,15 @@ Chỉ bắt đầu sau khi người tham gia đồng ý và được thông báo
 
 ## Khách đặt phòng
 
+**Bản đối chiếu ngày 25/12/2026.** [CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) đã triển khai [`644f454e`](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18) lên [Staging](https://luxustay.duckdns.org/) lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam). Ghi lại bản đang chạy trước khi giao nhiệm vụ.
+
+Chọn trước mục tiêu cho mỗi phiên B2C-01. Với [phiên khảo sát khách](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/SUS-Nguyen-Week11/SUS-B2C-MANAGEMENT-WEEK11.md), bắt đầu bấm giờ khi khách nhập điều kiện tìm kiếm đầu tiên và dừng khi thấy mã giữ chỗ kèm `PendingPayment`. Nếu khách chưa giữ được phòng, ghi nguyên nhân và để trống thời gian hoàn thành. Với phiên đo thêm M07, tiếp tục sau khi dừng đồng hồ M01 và ghi kết quả xác nhận đơn. Phiên dừng theo thiết kế tại bước giữ chỗ không dùng để đo M07.
+
+Khi có hai ảnh tương tự, ghi nhận khách mở cơ sở nào trước tiên, số lần mở nhầm và số lần cần hỗ trợ. Đối chiếu tên tại trang chi tiết với tên khách đã chọn. Nếu cần kiểm tra lỗi tải ảnh, dùng [ca thử kỹ thuật](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) riêng, tránh chủ động làm gián đoạn phiên bấm giờ.
+
 | Mã và nhiệm vụ | Điều kiện | Cách quan sát | Kết quả mong đợi |
 | --- | --- | --- | --- |
-| **UAT-B2C-01** Tìm, giữ rồi xác nhận đặt phòng | Phiên mới có phòng phù hợp, địa điểm, ngày hợp lệ, số người và ngân sách định trước. Chỉ dùng tài khoản, số điện thoại và phương thức thanh toán mô phỏng được cấp. | Tìm phòng theo yêu cầu, chọn cơ sở, kiểm tra giá, tạo giữ chỗ. Sau mốc giữ chỗ, tiếp tục quy trình thử đến khi trạng thái xác nhận được đối chiếu hoặc người dùng dừng. | Người dùng chọn đúng phòng và thấy trạng thái giữ chỗ hợp lệ. Ghi nhận riêng việc đơn có được xác nhận hay không để tính M07. |
+| **UAT-B2C-01** Tìm, giữ rồi xác nhận đặt phòng | Phiên mới có phòng phù hợp, địa điểm, ngày hợp lệ, số người và ngân sách định trước. Chỉ dùng tài khoản, số điện thoại và phương thức thanh toán mô phỏng được cấp. | Tìm phòng theo yêu cầu, chọn cơ sở, kiểm tra giá, tạo giữ chỗ. Chỉ với phiên đo M07, tiếp tục quy trình thử đến khi trạng thái xác nhận được đối chiếu hoặc người dùng dừng. | Người dùng chọn đúng phòng và thấy trạng thái giữ chỗ hợp lệ. Ghi nhận riêng việc đơn có được xác nhận hay không để tính M07. |
 
 ## Lễ tân
 
@@ -73,6 +81,8 @@ Gán một mã ngẫu nhiên cho mỗi người và một mã khác cho từng l
 Ghi kết quả theo bốn trạng thái **đã giao**, **đạt**, **không đạt** hoặc **bị chặn**. Giữ nguyên lần thử đầu nếu người dùng thử lại. Với B2C-01, ghi số giây đến khi giữ chỗ và ghi riêng trạng thái xác nhận đơn ở cuối phiên. Với HK-05, tính cả thời gian từ lúc công việc phát sinh đến khi hoàn tất. Ô thiếu phép đo để trống.
 
 ## Phiếu đánh giá SUS
+
+Với người quản lý, thực hiện [tình huống quản lý tuần 11](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/SUS-Nguyen-Week11/SUS-B2C-MANAGEMENT-WEEK11.md) trước khi thu phiếu. Yêu cầu người tham gia tra doanh thu trên bảng điều khiển, đối chiếu công suất và doanh thu cùng kỳ trong báo cáo, rồi xem gợi ý giá và hủy thao tác để giữ nguyên giá. Dùng mã P-MGR riêng và kiểm tra trùng người trước khi tổng hợp M05. Tình huống này nằm ngoài 29 ca vận hành.
 
 Mỗi người trả lời một lần sau khi thao tác, trước khi thảo luận chung. Chọn một số nguyên từ 1 đến 5 cho mỗi phát biểu. **1** là hoàn toàn không đồng ý, **3** là trung lập và **5** là hoàn toàn đồng ý.
 

@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 24/12/2026\
+**Ngày cập nhật:** 25/12/2026\
 **Hạn nộp:** 22:34 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -19,9 +19,13 @@
 
 ---
 
+**Bản đối chiếu ngày 25/12/2026**
+
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
+
 ## 1. Tổng quan
 
-Trong quá trình phát triển hệ thống LuxeStay Cloud, nhóm thực hiện kiểm thử song song với việc xây dựng và hoàn thiện các chức năng nhằm phát hiện lỗi, kiểm tra tính đúng đắn của nghiệp vụ và đánh giá mức độ đáp ứng các yêu cầu đã đề ra.
+[CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) triển khai [644f454e](https://github.com/GinNgo/hotel-saas-v2/commit/644f454ecff20f0572b20b04726fcfc0464a0b18) lên Staging lúc 22:55:18 ngày 24/12/2026 (giờ Việt Nam). [CI #623](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350) trên nhánh develop đạt cả bốn bước chính ở phiên bản 04ad3b7d. [CD #255](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013427/job/159642266779) bỏ qua bước triển khai VPS. Nhóm giữ riêng kết quả của bản 644f454e trước khi triển khai K7.
 
 Bộ kiểm thử được xây dựng dựa trên tài liệu đặc tả yêu cầu phần mềm (SRS), tài liệu thiết kế hệ thống (SDD) và các quy tắc nghiệp vụ của hệ thống.
 
@@ -33,8 +37,14 @@ Kết quả kiểm thử được ghi nhận từ môi trường phát triển c
 | :- | -: |
 | Test Case nghiệp vụ đã thiết kế | 73 |
 | Tiêu chí cần kiểm tra | 175 |
-| Backend – GitHub Actions ngày 24/12/2026 | 1.236/1.236 PASS |
-| Frontend – GitHub Actions ngày 24/12/2026 | 1.375/1.375 PASS |
+| Playwright công khai sau CD #257 · `f5653e52` | 4/4 đạt |
+| Playwright công khai trên Staging ngày 25/12 · `644f454e` | 4/4 đạt |
+| Vitest cục bộ ngày 25/12 · `644f454e` | Lần đầu 1.422/1.423, chạy lại 1.423/1.423 |
+| Backend cục bộ · cùng mã nguồn Backend với `644f454e` | 1.367 đạt, 7 bỏ qua, 0 lỗi |
+| Backend – CI #625 ngày 25/12 · K7 | 1.461 đạt, 1 bỏ qua, 0 lỗi |
+| Frontend – CI #625 ngày 25/12 · K7 | 1.455/1.455 đạt |
+| Backend – CI #596 ngày 24/12/2026 | 1.236/1.236 PASS |
+| Frontend – CI #596 ngày 24/12/2026 | 1.375/1.375 PASS |
 | Playwright E2E trên Staging ngày 17/12/2026 | 19/19 PASS |
 | Độ phủ dòng của 4 phân hệ Backend ngày 16/12/2026 | 81,18% |
 | Độ phủ dòng Frontend ngày 23/12/2026 | 68,99% |
@@ -150,7 +160,7 @@ Quá trình biên dịch Backend hoàn thành với 0 lỗi và 0 cảnh báo.
 | Tổng số ca kiểm thử | 1.375 |
 | Số ca đạt | 1.375 |
 | Số ca không đạt | 0 |
-| Lint | PASS |
+| Lint | Bước tùy chọn trả về PASS. Dự án chưa khai báo script lint nên chưa chạy ESLint. |
 | Build | PASS |
 
 **Minh chứng:** [Frontend CI – Run ngày 24/12/2026](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273/job/159121063893).
@@ -162,11 +172,41 @@ Quá trình biên dịch Backend hoàn thành với 0 lỗi và 0 cảnh báo.
 | main | [CI #595](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038040) | PASS |
 | develop | [CI #596](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273) | PASS |
 
-Kết quả CI ngày 24/12/2026 ghi nhận tổng cộng 2.611 ca kiểm thử Backend và Frontend đạt.
+Kết quả CI #596 ngày 24/12/2026 ghi nhận tổng cộng 2.611 ca kiểm thử Backend và Frontend đạt.
 
 Các lỗi nghiệp vụ đã ghi nhận trước đó vẫn được theo dõi riêng cho đến khi có kết quả kiểm thử lại tương ứng.
 
+### 4.5. Đối chiếu cổng đặt phòng tại 644f454e ngày 25/12/2026
+
+Nhóm biên dịch thành công Frontend cục bộ trên cùng mã nguồn với Staging. Các ca sau sử dụng dữ liệu mô phỏng để kiểm tra cách hiển thị cơ sở nổi bật trên trang tìm kiếm.
+
+| Tình huống và mã kiểm thử | Kết quả mong đợi |
+| :- | :- |
+| [Thông tin cơ sở](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts#L735-L742) | Liên kết chứa tên cơ sở trong phần hiển thị và nhãn trợ năng. Loại hình lưu trú đi cùng hạng sao. |
+| [Ảnh trùng và lỗi tải ảnh](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts#L1086-L1131) | Nếu ảnh minh họa trùng với thẻ khác, giữ cơ sở đầu tiên và chọn ảnh thay thế. Khi mọi ảnh đều lỗi, khách vẫn thấy tên và liên kết. |
+| [Chỉ một cơ sở](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts#L1132-L1160) | Ưu tiên ảnh tải lên. Nếu chỉ có một ảnh, hiển thị ảnh đó và ẩn nút chuyển ảnh. |
+
+Các ca này kiểm tra cấu trúc giao diện và phản ứng với sự kiện lỗi giả lập. Cần kiểm tra riêng việc tải ảnh qua mạng và chuyển trang bằng liên kết thực tế.
+
+### 4.6. Kết quả cục bộ và CI trên hai phiên bản
+
+Ngày 25/12, nhóm chạy Vitest trên 109 tệp kiểm thử của `644f454e`. Lượt đầu lúc 02:03 đạt **1.422/1.423 ca**. [Ca thử tìm lại sau khi tải dữ liệu thất bại](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/explore-search.page.spec.ts#L185) vượt ngưỡng 5 giây. Lượt thứ hai lúc 02:11 đạt **1.423/1.423 ca** trên cùng mã, không tăng thời gian chờ. Cần theo dõi độ ổn định của ca này.
+
+Mã Backend tại `644f454e` trùng với cây thư mục `backend` của [`48a2dae0`](https://github.com/GinNgo/hotel-saas-v2/tree/48a2dae09a9cb2ba1e968a6b8d853d13b8f89fca/backend). Khi chạy cục bộ trên bản đối chiếu, 1.367 ca đạt, 7 ca bỏ qua và 0 ca lỗi trong 1.374 ca. Các ca bỏ qua không tính là đạt.
+
+Ở phiên bản `04ad3b7d` trên `develop`, [CI #623](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350) ghi nhận [1.454/1.454 ca Frontend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350/job/159640019248) và [1.446 ca Backend đạt, 1 ca bỏ qua](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51646013350/job/159640019764). CD #255 bỏ qua tác vụ VPS nên nhóm thống kê riêng lần chạy này.
+
 ## 5. Kết quả kiểm thử End-to-End
+
+### Kết quả sau CD #257
+
+Bốn ca công khai trên `f5653e52` đều đạt lúc 02:33 ngày 25/12. [Phụ lục 35B](35B-Playwright.md) tách hai lần chạy cùng bộ kịch bản, không cộng thành tám ca khác nhau.
+
+### 5.1. Kiểm tra công khai ngày 25/12 trên `644f454e`
+
+Bốn ca Playwright trên Chromium đều đạt. Nhóm kiểm tra danh mục 34 tỉnh, thành và bộ lọc, mở chi tiết cơ sở để chọn phòng, sau đó đổi ngôn ngữ khi tìm kiếm ở hai chiều rộng 1.440 px và 375 px. [Phụ lục 35B](35B-Playwright.md) ghi thao tác, kết quả và mã kiểm thử từng ca.
+
+### 5.2. Bộ 19 kịch bản ngày 17/12
 
 Nhóm sử dụng Playwright để kiểm tra các quy trình nghiệp vụ trên trình duyệt, bao gồm thao tác giao diện, xử lý dữ liệu và sự phối hợp giữa Frontend và Backend.
 
@@ -191,7 +231,7 @@ Kết quả cho thấy 19 kịch bản tự động đã thực hiện thành c�
 
 - [Phụ lục 35B – Kết quả kiểm thử Playwright](35B-Playwright.md).
 
-- [Mã nguồn Playwright](https://github.com/GinNgo/hotel-saas-v2/tree/develop/frontend/e2e).
+- [Mã nguồn Playwright](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e).
 
 ## 6. Báo cáo độ phủ mã nguồn
 
@@ -291,7 +331,7 @@ Khả năng cách ly thông báo giữa các chi nhánh được ghi nhận đ�
 
 **Minh chứng:**
 
-- [SignalR Smoke Test](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/load-tests/signalr-summary-smoke.json).
+- [SignalR Smoke Test](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/load-tests/signalr-summary-smoke.json).
 
 - [Báo cáo kiểm thử tải ngày 17/12/2026](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/docs/reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
 
@@ -308,7 +348,7 @@ Nhóm thực hiện kiểm thử kỹ thuật VNPay trên môi trường thử n
 
 Kết quả trên được ghi nhận từ kiểm thử kỹ thuật cục bộ, không phải kết quả xác nhận giao dịch thanh toán thật trên cổng khách hàng.
 
-**Minh chứng:** [VNPay Sandbox Smoke Test](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/load-tests/vnpay-summary-smoke.json).
+**Minh chứng:** [VNPay Sandbox Smoke Test](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/load-tests/vnpay-summary-smoke.json).
 
 ## 8. Danh sách lỗi và trạng thái xử lý
 
@@ -316,8 +356,8 @@ Trong quá trình kiểm thử, nhóm ghi nhận các lỗi nghiệp vụ, vấn
 
 | Mã | Phạm vi và trạng thái | Tình huống | Ghi nhận | Tiêu chí thử lại |
 | - | - | - | - | - |
-| D01 | UC-54. Cao · mở. 22/12 · ccedbb9 | Dùng năm phòng giá 1.000.000 đồng, ba đơn xác nhận. Thêm lượt giữ thứ tư quá hạn một phút. | Chỉ ba phòng chặn tồn, nhưng gợi ý tính bốn phòng, công suất 80% và giá 1.150.000 đồng. | Bỏ đơn hết hạn khỏi công suất gợi ý. Đối chiếu bốn trạng thái trong bảng bên dưới. Lượt hết hạn phải giống ba đơn xác nhận, công suất 60%, giá 1.000.000 đồng. |
-| D02 | UC-28, UC-48. Cao · mở. 22/12 · ccedbb9 | Quan sát một lượt giữ trước và sau hạn ở trang khách và danh sách chủ cơ sở. Tải lại cả hai. | API chuyển PendingPayment sang Expired, số trống tăng từ 1/2 lên 2/2. Danh sách chủ vẫn mời nhận phòng. Chưa bấm nút nên chưa chứng minh nhận phòng sai. | Thống nhất trạng thái, tắt nhận phòng sau hạn. Kiểm tra phiên lễ tân và chủ. Đối chứng đơn đã xác nhận vẫn nhận phòng được. |
+| D01 | UC-54. Cao · đã sửa mã, chờ thử lại trên Staging. 22/12 · ccedbb9 | Dùng năm phòng giá 1.000.000 đồng, ba đơn xác nhận. Thêm lượt giữ thứ tư quá hạn một phút. | Chỉ ba phòng chặn tồn, nhưng gợi ý tính bốn phòng, công suất 80% và giá 1.150.000 đồng. | Bỏ đơn hết hạn khỏi công suất gợi ý. Đối chiếu bốn trạng thái trong bảng bên dưới. Lượt hết hạn phải giống ba đơn xác nhận, công suất 60%, giá 1.000.000 đồng. |
+| D02 | UC-28, UC-48. Cao · đã sửa mã, chờ thử lại trên Staging. 22/12 · ccedbb9 | Quan sát một lượt giữ trước và sau hạn ở trang khách và danh sách chủ cơ sở. Tải lại cả hai. | API chuyển PendingPayment sang Expired, số trống tăng từ 1/2 lên 2/2. Danh sách chủ vẫn mời nhận phòng. Chưa bấm nút nên chưa chứng minh nhận phòng sai. | Thống nhất trạng thái, tắt nhận phòng sau hạn. Kiểm tra phiên lễ tân và chủ. Đối chứng đơn đã xác nhận vẫn nhận phòng được. |
 | D03 | Danh mục tỉnh. Cao · chờ đo lại. 17/12 · k6 | Tìm phòng công khai với 100 người dùng ảo, tách yêu cầu danh mục tỉnh. | p99 đạt 446,82 ms, vượt 400 ms dù lượt 12/12 đạt 213,66 ms. | Kiểm tra bộ nhớ đệm, chạy lại cùng tải. Lưu p99 riêng cho danh mục tỉnh và số lỗi 5xx. |
 | D04 | Thông báo. Cao · chờ đo lại. 17/12 · k6 | Đo riêng khởi tạo kết nối và tham gia nhóm SignalR ở 50 rồi 100 người dùng ảo. | Thời gian vượt ngưỡng. Kiểm soát đúng chi nhánh chưa chứng minh tải đạt. | So lại từng mức tải trên cùng phiên bản theo ngưỡng trong kịch bản k6. Xác minh cả thời gian và phạm vi phát sự kiện. |
 | E01 | WebApi. Môi trường · chờ đối chứng. 22/12 · ccedbb9 | Chạy ba ca RemoteCloudDatabaseProbeTests khi đích là PostgreSQL cục bộ thiếu lược đồ Staging. | Một ca sai tên cơ sở dữ liệu, hai ca 42P01 do thiếu bảng Tenants và AccessRoles. Lặp 187 ca khác thành công. | Tách khỏi bộ cục bộ. Chỉ kiểm tra lại ở môi trường thử có đủ lược đồ và phê duyệt. Lần lọc không xác nhận ba ca đã đạt. |
@@ -339,7 +379,27 @@ Tại phiên bản ccedbb9 ngày 22/12/2026, nhóm kiểm tra tình huống có 
 
 Kết quả mong đợi đối với lượt giữ đã hết hạn là công suất tính giá 60% và giá đề xuất 1.000.000 đồng.
 
-Sau khi xử lý, cần kiểm tra lại cả bốn trường hợp để bảo đảm không ảnh hưởng đến việc tính công suất đối với lượt giữ phòng còn hiệu lực.
+### 8.2. Đối chiếu D01 và D02 với bản Staging ngày 25/12/2026
+
+**D01.** [DynamicPricingService](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/backend/src/HotelSaas.Application/Pricing/Services/DynamicPricingService.cs#L33-L65) lọc các đơn còn chặn tồn tại thời điểm tính và chỉ đếm mỗi phòng một lần. Cả tính giá và gợi ý giá đều dùng hàm này. Bảng ở mục 8.1 giữ kết quả ngày 22/12. Cần lặp lại bốn tình huống trên bản triển khai và ghi cả công suất lẫn giá đề xuất.
+
+**D02.** [API danh sách đơn](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/backend/src/HotelSaas.Application/Reservations/Queries/GetReservations/GetReservationsQueryHandler.cs#L193-L195) trả thời hạn giữ và thời điểm đánh giá. [Giao diện quản lý đơn](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/reservations/reservations.page.ts#L3968-L3986) kiểm tra trạng thái hết hạn. [Ca kiểm thử thời hạn](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/backend/tests/HotelSaas.Application.Tests/Reservations/ReservationHoldTests.cs#L22-L32) bao gồm cả trường hợp đúng thời điểm hết hạn. Để đóng lỗi, cần đối chiếu trang khách với phiên chủ cơ sở và lễ tân trước, đúng và sau thời hạn, cả khi giữ nguyên màn hình lẫn khi tải lại.
+
+### 8.3. Kiểm tra bổ sung cho K7
+
+[CI #625](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724) trên `d81fb015` ghi nhận [1.455/1.455 ca Frontend trong 111 tệp](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159656413310) và [1.461 ca Backend đạt, một ca bỏ qua, không có lỗi](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159656413625).
+
+[CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750) kiểm tra đúng phiên bản `f5653e52` trên `main`. [Frontend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662525113) đạt 1.455/1.455 ca trong 111 tệp. [Backend](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159662524856) đạt 1.212 ca Application, 4 ca Domain và 245 ca Web API. Tổng cộng 1.461 ca đạt, 1 ca Web API bỏ qua và 0 ca lỗi. [Security Scan](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159666991691) đã đạt trong phạm vi cấu hình của lượt này.
+
+Các ca công khai trên Staging được chạy riêng bằng Playwright.
+
+| Tình huống | Kết quả cần đối chiếu | Phạm vi đã xác minh |
+| --- | --- | --- |
+| [Chọn kỳ hạn](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Application/Subscriptions/Common/SubscriptionPricing.cs#L11) | Đối chiếu tiền gốc, ưu đãi và số phải trả cho 1, 3, 6, 12, 24, 36 tháng. Kiểm tra riêng giá năm đã cấu hình. | Đọc quy tắc tính giá. Chưa phát sinh giao dịch thử trên VPS. |
+| [Nhận lại xác nhận thanh toán](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Application/Subscriptions/Commands/ConfirmSubscriptionPayment/ConfirmSubscriptionPaymentCommand.cs#L222) | Giao dịch đã hoàn tất giữ nguyên ngày hết hạn khi nhận lại xác nhận. | Đối chiếu nhánh xử lý. Chưa thử thu tiền thật. |
+| [Đơn đến hạn](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Infrastructure/Services/ExpiredHoldSweepBackgroundService.cs#L36) | Ghi giờ máy chủ, thời điểm chuyển trạng thái và lúc phòng khả dụng ở từng giao diện. Kiểm tra cả hai cơ sở khi xử lý đồng thời. | Đã đối chiếu chu kỳ quét và phạm vi dữ liệu. D02 chờ thử lại với nhiều vai trò. |
+
+Các tình huống bổ sung được theo dõi riêng với 73 ca nghiệp vụ đã thiết kế.
 
 ## 9. Mã nguồn và tài liệu kiểm thử
 
@@ -347,9 +407,9 @@ Sau khi xử lý, cần kiểm tra lại cả bốn trường hợp để bảo 
 
 | Nội dung | Đường dẫn |
 | :- | :- |
-| Backend Tests | [backend/tests](https://github.com/GinNgo/hotel-saas-v2/tree/develop/backend/tests) |
-| Frontend | [frontend/src](https://github.com/GinNgo/hotel-saas-v2/tree/develop/frontend/src) |
-| Playwright E2E | [frontend/e2e](https://github.com/GinNgo/hotel-saas-v2/tree/develop/frontend/e2e) |
+| Backend Tests | [backend/tests](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18/backend/tests) |
+| Frontend | [frontend/src](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src) |
+| Playwright E2E | [frontend/e2e](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/e2e) |
 | Kiểm thử ưu đãi | [VoucherLifecycleTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.Application.Tests/VoucherLifecycleTests.cs) |
 | Kiểm thử hoàn tiền | [RefundApprovalManagementTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.Application.Tests/Payments/RefundApprovalManagementTests.cs) |
 | Kiểm thử SePay | [SepayWebhookTests.cs](https://github.com/GinNgo/hotel-saas-v2/blob/5f643a45bb1ffd46dade6d656b00e4db12775978/backend/tests/HotelSaas.Application.Tests/Payments/SepayWebhookTests.cs) |
@@ -363,14 +423,16 @@ Sau khi xử lý, cần kiểm tra lại cả bốn trường hợp để bảo 
 | :- | :- |
 | Bộ Test Case nghiệp vụ | [35A-Ca-nghiep-vu.md](35A-Ca-nghiep-vu.md) |
 | Kết quả Playwright | [35B-Playwright.md](35B-Playwright.md) |
-| Báo cáo độ phủ Backend | [COVERAGE-M18-BACKEND-WEEK10.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/COVERAGE-M18-BACKEND-WEEK10.md) |
-| Báo cáo độ phủ Frontend | [COVERAGE-M18-FRONTEND-WEEK11.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md) |
-| Báo cáo kiểm thử tải | [Load Tests](https://github.com/GinNgo/hotel-saas-v2/tree/develop/docs/reports/load-tests) |
+| Báo cáo độ phủ Backend | [COVERAGE-M18-BACKEND-WEEK10.md](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/COVERAGE-M18-BACKEND-WEEK10.md) |
+| Báo cáo độ phủ Frontend | [COVERAGE-M18-FRONTEND-WEEK11.md](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/COVERAGE-M18-FRONTEND-WEEK11.md) |
+| Báo cáo kiểm thử tải | [Load Tests](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/load-tests) |
 | Lịch sử kiểm thử CI/CD | [GitHub Actions](https://github.com/GinNgo/hotel-saas-v2/actions) |
 
 ## 10. Kết luận
 
-Đến ngày 24/12/2026, nhóm đã xây dựng bộ Test Case nghiệp vụ, mã nguồn kiểm thử tự động, báo cáo độ phủ mã nguồn và danh sách theo dõi lỗi của hệ thống.
+Đến ngày 25/12/2026, mã nguồn Staging đã có thay đổi xử lý D01 và D02. Nhóm vẫn giữ hai mục này trong danh sách chờ kiểm thử lại trên môi trường triển khai.
+
+Cả bốn ca công khai đều đạt ở từng lần kiểm tra trước và sau khi cập nhật K7. Trên bản `644f454e`, trong lần kiểm thử cục bộ thứ hai, Vitest đạt 1.423/1.423 ca.
 
 Kết quả kiểm thử tự động tại CI #596 ngày 24/12/2026 đạt 1.236/1.236 ca Backend và 1.375/1.375 ca Frontend. Đợt kiểm thử Playwright trên Staging ngày 17/12/2026 đạt 19/19 kịch bản.
 
