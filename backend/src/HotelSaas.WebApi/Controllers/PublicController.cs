@@ -1,3 +1,4 @@
+using HotelSaas.Application.RoomTypes.Queries.GetRoomTypePhoto;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -611,6 +612,17 @@ public sealed class PublicController : ControllerBase
             lookupToken, form.Rating, form.CleanlinessRating, form.LocationRating,
             form.ServiceRating, form.ValueRating, form.Comment, files), cancellationToken);
         return StatusCode(StatusCodes.Status201Created, result);
+    }
+
+    [HttpGet("room-photos/{id:guid}")]
+    [AllowAnonymous]
+    [Produces("image/jpeg")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> GetRoomPhoto(Guid id, CancellationToken cancellationToken)
+    {
+        var photo = await _mediator.Send(new GetRoomTypePhotoQuery(id, Staff: false), cancellationToken);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        return File(photo, "image/jpeg");
     }
 
     [HttpGet("reviews/photos/{id:guid}")]

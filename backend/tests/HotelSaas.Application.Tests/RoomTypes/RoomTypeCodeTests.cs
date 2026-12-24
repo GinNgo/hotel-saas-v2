@@ -23,7 +23,9 @@ public sealed class RoomTypeCodeTests
     [InlineData("   ", false)]
     [InlineData(null, false)]
     [InlineData("DL X", false)]
-    [InlineData("D-LX", false)]
+    [InlineData("D-LX", true)]
+    [InlineData(" dlx-q1 ", true)]
+    [InlineData("D/LX", false)]
     public void CreateAndUpdate_ValidateCanonicalCode(string? code, bool valid)
     {
         var create = new CreateRoomTypeCommand("Deluxe", code!, null, 100m, 2, null, null, null);

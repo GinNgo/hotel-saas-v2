@@ -15,6 +15,7 @@ namespace HotelSaas.Application.RoomTypes.DTOs;
 /// <param name="ImageUrl">Optional representative image URL.</param>
 /// <param name="RoomCount">The number of physical rooms belonging to this room type.</param>
 /// <param name="CreatedAtUtc">Timestamp when the room type was created (UTC).</param>
+/// <param name="Images">Ordered gallery including the cover.</param>
 public sealed record RoomTypeDto(
     Guid Id,
     Guid PropertyId,
@@ -27,4 +28,5 @@ public sealed record RoomTypeDto(
     decimal? SquareMeters,
     string? ImageUrl,
     int RoomCount,
-    DateTime CreatedAtUtc);
+    DateTime CreatedAtUtc,
+    string[]? Images = null);

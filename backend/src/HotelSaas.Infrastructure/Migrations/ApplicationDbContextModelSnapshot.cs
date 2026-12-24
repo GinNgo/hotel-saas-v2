@@ -1565,6 +1565,10 @@ namespace HotelSaas.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.PrimitiveCollection<string[]>("AdditionalImageUrls")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text[]");
+
                     b.Property<decimal>("BasePrice")
                         .HasColumnType("numeric");
 
@@ -1582,6 +1586,7 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasColumnType("text");
 
                     b.Property<string>("ImageUrl")
+                        .IsConcurrencyToken()
                         .HasColumnType("text");
 
                     b.Property<int>("MaxOccupancy")
@@ -1618,6 +1623,40 @@ namespace HotelSaas.Infrastructure.Migrations
                         .HasDatabaseName("UX_RoomType_PropertyId_Code");
 
                     b.ToTable("RoomTypes", (string)null);
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypePhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Image")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<Guid>("PropertyId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("RoomTypeId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PropertyId", "RoomTypeId");
+
+                    b.ToTable("RoomTypePhotos", (string)null);
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypeRate", b =>
@@ -3079,6 +3118,16 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypePhoto", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.RoomType", null)
+                        .WithMany("Photos")
+                        .HasForeignKey("TenantId", "PropertyId", "RoomTypeId")
+                        .HasPrincipalKey("TenantId", "PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomTypeRate", b =>
                 {
                     b.HasOne("HotelSaas.Domain.Entities.Property", "Property")
@@ -3471,6 +3520,8 @@ namespace HotelSaas.Infrastructure.Migrations
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.RoomType", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("RateAudits");
 
                     b.Navigation("Rates");

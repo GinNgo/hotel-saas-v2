@@ -15,8 +15,8 @@ import { PublicStayContext, publicStayInterval, readPublicStay } from '../../cor
 import { hasQuoteTotal } from './public-quote.util';
 import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent, PaginationComponent, EmptyStateComponent } from '../../shared';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
-import { isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
-import { getPropertyMonogram } from '../../core/utils/hotel-image.util';
+import { hotelImageSrcset, isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
+import { getPropertyMonogram, toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
 import { environment } from '../../../environments/environment';
 import {
   MapMarker,
@@ -282,113 +282,106 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
           }
         </header>
 
-        <!-- 3. HONEST EDITORIAL GALLERY MOSAIC (NO STOCK PLACEHOLDERS) -->
-        <section [attr.aria-label]="i18n.pick('Bộ sưu tập ảnh chỗ nghỉ', 'Property photos')" class="rounded-2xl sm:rounded-3xl overflow-hidden shadow-sm border border-[var(--border-subtle)] bg-[var(--surface-subtle)]">
+        <section [attr.aria-label]="i18n.pick('Bộ sưu tập ảnh chỗ nghỉ', 'Property photos')" class="overflow-hidden rounded-2xl bg-[var(--surface-card)]">
           @if (propertyGalleryUrls(hotel); as galleryUrls) {
             @if (galleryUrls.length > 0) {
+              @let count = galleryUrls.length;
               <div
                 data-testid="property-gallery-grid"
-                class="grid grid-cols-1 gap-2 p-1.5 sm:p-2"
+                class="flex overflow-x-auto snap-x snap-mandatory [scrollbar-width:none] md:grid md:overflow-visible md:gap-1"
                 [ngClass]="{
-                  'md:grid-cols-12 md:gap-2.5': galleryUrls.length === 1,
-                  'md:grid-cols-2': galleryUrls.length === 2,
-                  'md:grid-cols-3': galleryUrls.length === 3,
-                  'md:grid-cols-4': galleryUrls.length >= 4
+                  'md:grid-cols-12 md:min-h-[clamp(17rem,25vw,20rem)]': count === 1,
+                  'md:h-[clamp(17rem,27vw,21rem)]': count > 1,
+                  'md:grid-cols-2': count === 2,
+                  'md:grid-cols-3': count === 3,
+                  'md:grid-cols-4': count >= 4,
+                  'md:grid-rows-2': count >= 3
                 }"
               >
-                @if (galleryUrls.length <= 1) {
+                @for (url of galleryUrls; track url; let i = $index) {
                   <button
                     type="button"
-                    data-testid="hero-photo-container"
-                    (click)="openGallery(0)"
-                    [attr.aria-label]="i18n.pick('Phóng to ảnh cơ sở', 'Enlarge property photo')"
-                    class="relative md:col-span-8 h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-zoom-in text-left focus-visible:outline-2 focus-visible:outline-[var(--focus-ring)]"
+                    [attr.data-testid]="i === 0 ? 'hero-photo-container' : null"
+                    [attr.aria-label]="count === 1 ? i18n.pick('Phóng to ảnh cơ sở', 'Enlarge property photo') : i === 0
+                      ? i18n.pick('Xem tất cả ' + count + ' ảnh của ', 'View all ' + count + ' photos of ') + hotel.name
+                      : i18n.pick('Xem ảnh ' + (i + 1) + ' trên ' + count + ' của ', 'View photo ' + (i + 1) + ' of ' + count + ' at ') + hotel.name"
+                    aria-haspopup="dialog"
+                    (click)="openGallery(i)"
+                    class="relative group shrink-0 w-full min-w-0 min-h-0 aspect-[8/5] max-h-80 snap-start overflow-hidden cursor-zoom-in md:aspect-auto md:max-h-none focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-white"
+                    [ngClass]="{
+                      'md:col-span-8': count === 1,
+                      'md:row-span-2': count >= 3 && i === 0,
+                      'md:col-span-2': (count >= 3 && i === 0) || (count === 4 && i === 1),
+                      'md:hidden': i >= 5
+                    }"
                   >
                     <img
-                      [src]="galleryUrls[0]"
-                      [alt]="hotel.name"
-                      (error)="onImageError(galleryUrls[0])"
-                      width="800"
-                      height="260"
-                      loading="eager"
-                      decoding="sync"
-                      fetchpriority="high"
-                      class="w-full h-full object-cover group-hover:scale-104 transition-transform duration-500"
+                      [attr.sizes]="i === 0 && (count === 1 || count === 3)
+                        ? '(min-width: 1280px) 820px, (min-width: 768px) 66vw, 100vw'
+                        : '(min-width: 1280px) 614px, (min-width: 768px) 50vw, 100vw'"
+                      [attr.srcset]="hotelImageSrcset(url)"
+                      [src]="url"
+                      [alt]="hotel.name + i18n.pick(' - Ảnh ', ' - Photo ') + (i + 1)"
+                      (error)="onImageError(url)"
+                      [attr.loading]="i === 0 ? 'eager' : 'lazy'"
+                      [attr.decoding]="i === 0 ? 'sync' : 'async'"
+                      [attr.fetchpriority]="i === 0 ? 'high' : 'auto'"
+                      class="absolute inset-0 w-full h-full object-cover"
                     />
-                    <span
-                      data-testid="single-photo-zoom-hint"
-                      aria-hidden="true"
-                      class="pointer-events-none absolute bottom-3 right-3 w-9 h-9 rounded-full bg-black/55 backdrop-blur-xs text-white flex items-center justify-center opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity"
-                    >
-                      <i class="pi pi-search-plus text-xs" aria-hidden="true"></i>
-                    </span>
-                  </button>
-                } @else {
-                  <button
-                    type="button"
-                    (click)="openGallery(0)"
-                    [class]="galleryUrls.length === 2
-                      ? 'relative h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'
-                      : 'relative md:col-span-2 md:row-span-2 h-40 sm:h-52 md:h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'"
-                    [attr.aria-label]="i18n.pick('Xem ảnh chính cơ sở', 'View main property photo')"
-                  >
-                    <img
-                      [src]="galleryUrls[0]"
-                      [alt]="hotel.name"
-                      (error)="onImageError(galleryUrls[0])"
-                      width="800"
-                      height="260"
-                      loading="eager"
-                      decoding="sync"
-                      fetchpriority="high"
-                      class="w-full h-full object-cover group-hover:scale-104 transition-transform duration-500"
-                    />
-                    <div class="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent"></div>
-                    <!-- Mobile photo counter positioned top-right to keep bottom-right clear of AI FAB at 390x844 -->
-                    <span
-                      data-testid="mobile-gallery-count-pill"
-                      class="sm:hidden absolute top-3 right-3 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white text-xs font-semibold border border-white/20 tabular-nums"
-                    >
-                      1 / {{ galleryUrls.length }} {{ i18n.pick('ảnh', galleryUrls.length === 1 ? 'photo' : 'photos') }}
-                    </span>
-                    <div class="absolute bottom-3 left-3 right-3 flex items-center justify-end gap-2 text-white">
-                      <span
-                        data-testid="desktop-gallery-view-all-pill"
-                        class="hidden sm:inline-flex items-center gap-1.5 text-xs font-semibold text-white bg-black/60 px-3 py-1.5 rounded-lg tabular-nums"
-                      >
-                        <i class="pi pi-images text-xs" aria-hidden="true"></i>
-                        <span>{{ i18n.pick('Xem tất cả', 'View all') }} {{ galleryUrls.length }} {{ i18n.pick('ảnh', galleryUrls.length === 1 ? 'photo' : 'photos') }}</span>
+                    @if (isFallbackHeroImage(url)) {
+                      <span class="absolute top-2 left-2 rounded-lg bg-black/70 text-white px-2 py-1 text-xs">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+                    }
+                    @if (count === 1) {
+                      <span data-testid="single-photo-zoom-hint" aria-hidden="true"
+                        class="absolute top-3 right-3 grid place-items-center size-11 rounded-full bg-black/65 text-white">
+                        <i class="pi pi-expand"></i>
                       </span>
-                    </div>
+                    } @else {
+                      <span data-testid="mobile-gallery-count-pill" aria-hidden="true"
+                        class="md:hidden absolute top-3 right-3 inline-flex items-center gap-2 rounded-full bg-black/65 text-white px-3 py-1.5 text-xs font-semibold tabular-nums">
+                        <i class="pi pi-images"></i>{{ i + 1 }} / {{ count }} {{ i18n.pick('ảnh', 'photos') }}
+                      </span>
+                      @if (i === 0) {
+                        <span data-testid="desktop-gallery-view-all-pill" aria-hidden="true"
+                          class="hidden md:inline-flex absolute bottom-4 left-4 items-center gap-2 min-h-11 px-4 rounded-xl text-sm font-semibold bg-[var(--surface-card)] text-[var(--text-primary)] tabular-nums">
+                          <i class="pi pi-images"></i>{{ i18n.pick('Xem tất cả', 'View all') }} {{ count }} {{ i18n.pick('ảnh', 'photos') }}
+                        </span>
+                      }
+                      @if (i === 4 && count > 5) {
+                        <span aria-hidden="true" class="hidden md:grid absolute inset-0 place-items-center bg-black/55 text-white text-lg font-bold tabular-nums">
+                          +{{ count - 5 }} {{ i18n.pick('ảnh', 'photos') }}
+                        </span>
+                      }
+                    }
                   </button>
                 }
 
-                @if (galleryUrls.length === 1) {
+                @if (count === 1) {
                   <div
                     data-testid="single-photo-highlights"
-                    class="hidden md:flex md:col-span-4 h-[260px] rounded-xl sm:rounded-2xl bg-[var(--surface-card)] p-4 flex-col justify-between gap-2.5"
+                    class="hidden md:flex md:col-span-4 min-w-0 p-4 lg:p-6 flex-col justify-center gap-5 [overflow-wrap:anywhere]"
                   >
-                    <div class="space-y-2 min-w-0">
-                      <div class="text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
+                    <div class="space-y-4 min-w-0">
+                      <div class="font-display text-lg lg:text-xl font-bold text-[var(--text-primary)]">
                         {{ i18n.pick('Điểm nổi bật tại cơ sở', 'Property highlights') }}
                       </div>
-                      <ul class="space-y-1.5 text-xs text-[var(--text-secondary)]">
+                      <ul class="space-y-3 text-sm text-[var(--text-secondary)]">
                         <li class="flex items-start gap-2">
                           <i class="pi pi-clock text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
                           <span class="tabular-nums text-pretty">{{ i18n.pick('Nhận phòng từ', 'Check-in from') }} {{ formatTimeHm(hotel.checkInTime, '14:00') }} &middot; {{ i18n.pick('Trả phòng trước', 'Check-out by') }} {{ formatTimeHm(hotel.checkOutTime, '12:00') }}</span>
                         </li>
                         <li class="flex items-start gap-2">
-                          <i class="pi pi-calendar text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
+                          <i class="pi pi-calendar text-[var(--brand-primary)] text-sm mt-1 shrink-0" aria-hidden="true"></i>
                           <span class="text-pretty">{{ supportedModesSummary() }}</span>
                         </li>
                         @if (nearestLandmarkSummary(hotel); as landmarkFact) {
                           <li class="flex items-start gap-2">
-                            <i class="pi pi-compass text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
+                            <i class="pi pi-compass text-[var(--brand-primary)] text-sm mt-1 shrink-0" aria-hidden="true"></i>
                             <span class="tabular-nums text-pretty">{{ landmarkFact }}</span>
                           </li>
                         }
                         <li class="flex items-start gap-2">
-                          <i class="pi pi-star text-[var(--brand-primary)] text-xs mt-0.5 shrink-0" aria-hidden="true"></i>
+                          <i class="pi pi-star text-[var(--brand-primary)] text-sm mt-1 shrink-0" aria-hidden="true"></i>
                           <span class="tabular-nums text-pretty">{{ verifiedRatingHighlight(hotel) }}</span>
                         </li>
                       </ul>
@@ -397,40 +390,12 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                     <button
                       type="button"
                       (click)="scrollToRoomsSection()"
-                      class="min-h-11 w-full px-4 py-2 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
+                      class="min-h-11 w-full px-4 py-2 rounded-xl bg-[var(--brand-primary-50)] hover:underline text-[var(--brand-primary)] text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors cursor-pointer shrink-0"
                     >
                       <span>{{ i18n.pick('Xem hạng phòng & biểu giá', 'View room types and rates') }}</span>
                       <i class="pi pi-arrow-down text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
                     </button>
                   </div>
-                }
-
-                @for (auxUrl of galleryUrls.slice(1, 5); track auxUrl; let auxIdx = $index) {
-                  <button
-                    type="button"
-                    (click)="openGallery(auxIdx + 1)"
-                    [class]="galleryUrls.length === 2
-                      ? 'relative hidden md:block h-[260px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'
-                      : (galleryUrls.length === 4 && auxIdx === 0
-                        ? 'relative hidden md:block md:col-span-2 h-[126px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]'
-                        : 'relative hidden md:block h-[126px] rounded-xl sm:rounded-2xl overflow-hidden group cursor-pointer text-left focus-visible:outline-[var(--focus-ring)]')"
-                    [attr.aria-label]="i18n.pick('Xem ảnh ', 'View photo ') + (auxIdx + 2)"
-                  >
-                    <img
-                      [src]="auxUrl"
-                      [alt]="hotel.name + i18n.pick(' - Ảnh ', ' - Photo ') + (auxIdx + 2)"
-                      (error)="onImageError(auxUrl)"
-                      width="400"
-                      height="126"
-                      class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                      loading="lazy"
-                    />
-                    @if (auxIdx === 3 && galleryUrls.length > 5) {
-                      <span class="absolute bottom-2 right-2 bg-black/70 rounded-lg text-white px-3 py-2 text-xs font-bold">
-                        +{{ galleryUrls.length - 5 }} {{ i18n.pick('ảnh', 'photos') }}
-                      </span>
-                    }
-                  </button>
                 }
               </div>
             } @else {
@@ -763,6 +728,12 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                           <img [src]="roomPhotoUrl" [alt]="room.name || room.roomTypeName"
                             (error)="onImageError(roomPhotoUrl)" width="176" height="128" loading="lazy"
                             class="w-full h-full object-cover motion-safe:group-hover:scale-105 transition-transform duration-500" />
+                          @if (isFallbackHeroImage(roomPhotoUrl)) {
+                            <span class="absolute top-2 left-2 rounded-md bg-black/70 text-white px-2 py-1 text-xs">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+                          }
+                          @if (roomImages(room).length > 1) {
+                            <span class="absolute bottom-2 left-2 rounded-md bg-black/70 text-white px-2 py-1 text-xs">{{ roomImages(room).length }} {{ i18n.pick('ảnh', 'photos') }}</span>
+                          }
                           <i class="pi pi-search-plus absolute right-2 bottom-2 p-2 rounded-lg bg-black/60 text-white" aria-hidden="true"></i>
                         </button>
                       } @else {
@@ -1652,7 +1623,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
             [isOpen]="true"
             [photos]="galleryPhotos()"
             [activeIndex]="galleryActiveIndex()"
-            [title]="roomPhoto()?.title || hotel.name"
+            [title]="roomGallery()[0]?.title || hotel.name"
             (close)="galleryOpen.set(false)"
           />
         }
@@ -1671,6 +1642,7 @@ export class PropertyDetailPageComponent implements OnInit {
       : value;
   }
 
+  protected readonly hotelImageSrcset = hotelImageSrcset;
   protected readonly Math = Math;
   protected readonly translateLandmarkCategory = translateLandmarkCategory;
   readonly showVnpay = environment.enableVnpay;
@@ -1743,6 +1715,7 @@ export class PropertyDetailPageComponent implements OnInit {
   getRoomPhoto(room: PublicRoomTypeAvailabilityDto, index: number = 0): string {
     const p = this.property();
     const failed = this.failedImageUrls();
+    if (room.images?.length) return this.roomImages(room)[0] ?? '';
     const resolved = this.resolveRawRoomPhoto(room, index, p, failed);
     if (!resolved) {
       return '';
@@ -2243,6 +2216,11 @@ export class PropertyDetailPageComponent implements OnInit {
 
   propertyGalleryUrls(hotel: PublicPropertyDto): string[] {
     const failed = this.failedImageUrls();
+    if (hotel.hasRoomGallery) {
+      const urls = this.validPhotos([hotel.thumbnailUrl, ...(hotel.galleryUrls ?? [])]);
+      const real = urls.filter(url => !isSystemFallbackImageUrl(url));
+      return real.length ? real : urls;
+    }
     const normalized = resolvePropertyGallery(
       hotel.name,
       hotel.thumbnailUrl,
@@ -2263,17 +2241,33 @@ export class PropertyDetailPageComponent implements OnInit {
     return normalized;
   }
 
-  readonly roomPhoto = signal<GalleryPhotoItem | null>(null);
+  private validPhotos(candidates: (string | null | undefined)[]): string[] {
+    const failed = this.failedImageUrls();
+    const urls = candidates.map(u => toWebpLocalImageUrl(u?.trim())).filter(url =>
+      !!url && !failed.has(url) && !/placeholder|images\.unsplash\.com/i.test(url));
+    return [...new Set(urls)];
+  }
+
+  roomImages(room: PublicRoomTypeAvailabilityDto): string[] {
+    return this.validPhotos([room.imageUrl, ...(room.images ?? [])]);
+  }
+
+  private photoTitle(title: string, url: string): string {
+    return isSystemFallbackImageUrl(url) ? title + this.i18n.pick(' · Ảnh minh họa', ' · Illustration') : title;
+  }
+
+  readonly roomGallery = signal<GalleryPhotoItem[]>([]);
   readonly galleryPhotos = computed<GalleryPhotoItem[]>(() => {
-    const photo = this.roomPhoto();
-    if (photo) return [photo];
+    if (this.roomGallery().length) return this.roomGallery();
     const hotel = this.property();
-    return hotel ? this.propertyGalleryUrls(hotel).map(url => ({ url, title: hotel.name })) : [];
+    return hotel ? this.propertyGalleryUrls(hotel).map(url => ({ url, title: this.photoTitle(hotel.name, url) })) : [];
   });
 
   openRoomGallery(room: PublicRoomTypeAvailabilityDto, url: string): void {
-    this.roomPhoto.set({ url, title: room.name || room.roomTypeName || 'Ảnh phòng', category: 'room' });
-    this.galleryActiveIndex.set(0);
+    const title = room.name || room.roomTypeName || this.i18n.pick('Ảnh phòng', 'Room photos');
+    const urls = room.images?.length ? this.roomImages(room) : [url];
+    this.roomGallery.set(urls.map(src => ({ url: src, title: this.photoTitle(title, src), category: 'room' })));
+    this.galleryActiveIndex.set(Math.max(0, urls.indexOf(url)));
     this.galleryOpen.set(true);
   }
 
@@ -2325,7 +2319,7 @@ export class PropertyDetailPageComponent implements OnInit {
   }
 
   openGallery(index: number = 0): void {
-    this.roomPhoto.set(null);
+    this.roomGallery.set([]);
     this.galleryActiveIndex.set(index);
     this.galleryOpen.set(true);
   }
@@ -2399,7 +2393,7 @@ export class PropertyDetailPageComponent implements OnInit {
   refresh(): void {
     this.clearComparison();
     this.galleryOpen.set(false);
-    this.roomPhoto.set(null);
+    this.roomGallery.set([]);
     this.clearStayRecheckTimer();
     this.clearQuoteCountdownTimer();
     this.quoteRemainingSeconds.set(0);

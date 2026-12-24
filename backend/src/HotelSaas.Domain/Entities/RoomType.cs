@@ -67,6 +67,11 @@ public class RoomType : BaseEntity, IPropertyScopedEntity
     /// </summary>
     public string? ImageUrl { get; set; }
 
+    /// <summary>Ordered photos after the cover. Null denotes an unmanaged legacy gallery.</summary>
+    public string[]? AdditionalImageUrls { get; set; }
+
+    public ICollection<RoomTypePhoto> Photos { get; set; } = new List<RoomTypePhoto>();
+
     // ── Navigation Properties ──────────────────────────────────────────
 
     /// <summary>

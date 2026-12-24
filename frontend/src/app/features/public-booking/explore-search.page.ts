@@ -1232,7 +1232,10 @@ export type ExploreSmartChip =
                         </div>
 
                         @if (getCardThumbnailUrl(property)) {
-                          @if (!isCardIllustration(property)) {
+                          @if (isCardIllustration(property)) {
+                            <span class="absolute bottom-2 left-2 px-2 py-1 text-xs rounded-lg bg-black/70 text-white">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+                          }
+                          @if (property.hasRoomGallery || !isCardIllustration(property)) {
                             <button
                               type="button"
                               data-testid="property-view-gallery-btn"
@@ -2613,7 +2616,7 @@ export class ExploreSearchPageComponent implements OnInit {
 
     // First reserve canonical 1-to-1 flagship assets so synthetic test items never steal a flagship's invariant photo
     for (const prop of props) {
-      if (!isLiveSeededCatalogPropertySlug(prop.slug)) continue;
+      if (!prop.hasRoomGallery && !isLiveSeededCatalogPropertySlug(prop.slug)) continue;
       const media = this.resolvePropertyInvariantMedia(prop);
       if (media.imageUrl && media.isIllustration) {
         usedSystemFallbacks.add(media.imageUrl);
@@ -2700,6 +2703,7 @@ export class ExploreSearchPageComponent implements OnInit {
       propertyType: property.propertyType,
       thumbnailUrl: property.thumbnailUrl,
       imageUrl: property.imageUrl,
+      hasRoomGallery: property.hasRoomGallery,
       galleryUrls: property.galleryUrls,
       availableRoomTypes: property.availableRoomTypes,
     });
@@ -2953,8 +2957,8 @@ export class ExploreSearchPageComponent implements OnInit {
               startingPriceForSelectedMode: price,
               ratingAverage: p.ratingAverage ?? 0,
               reviewCount: p.reviewCount ?? 0,
-              thumbnailUrl: resolvedThumb,
-              galleryUrls: verifiedGallery.length > 0 ? verifiedGallery : (resolvedThumb ? [resolvedThumb] : []),
+              thumbnailUrl: p.hasRoomGallery ? p.thumbnailUrl : resolvedThumb,
+              galleryUrls: p.hasRoomGallery ? p.galleryUrls : verifiedGallery.length > 0 ? verifiedGallery : (resolvedThumb ? [resolvedThumb] : []),
             };
           });
           if (facets?.tenantBrands) {
@@ -3501,7 +3505,7 @@ export class ExploreSearchPageComponent implements OnInit {
 
     const photos: GalleryPhotoItem[] = urls.map((url, idx) => ({
       url,
-      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${idx + 1}`,
+      title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${idx + 1}` + (isSystemFallbackImageUrl(url) ? this.i18n.pick(' · Ảnh minh họa', ' · Illustration') : ''),
       category: this.i18n.pick('Ảnh cơ sở', 'Property photos'),
     }));
     this.selectedGalleryModal.set({

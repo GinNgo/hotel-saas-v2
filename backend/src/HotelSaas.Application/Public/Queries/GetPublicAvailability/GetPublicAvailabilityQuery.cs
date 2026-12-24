@@ -1,3 +1,4 @@
+using HotelSaas.Application.RoomTypes;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -95,7 +96,7 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
         var roomTypes = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(rt => rt.PropertyId == property.Id)
+            .Where(rt => rt.PropertyId == property.Id && rt.TenantId == property.TenantId)
             .OrderBy(rt => rt.BasePrice)
             .ToListAsync(cancellationToken);
 
@@ -172,6 +173,7 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
                 MaxOccupancy = rt.MaxOccupancy,
                 BedType = rt.BedType,
                 SquareMeters = rt.SquareMeters,
+                Images = RoomTypeGallery.Read(rt.ImageUrl, rt.AdditionalImageUrls),
                 ImageUrl = rt.ImageUrl,
                 TotalRooms = totalCount,
                 AvailableRooms = availableCount,

@@ -772,6 +772,7 @@ export class PublicBookingService {
       thumbnailUrl,
       imageUrl: raw.imageUrl ?? thumbnailUrl,
       galleryUrls: Array.isArray(raw.galleryUrls) ? raw.galleryUrls : [],
+      hasRoomGallery: raw.hasRoomGallery === true,
       allowedRentalTypes: derivedRentalTypes,
       overnightCheckInTime: raw.overnightCheckInTime ?? '',
       overnightCheckOutTime: raw.overnightCheckOutTime ?? '',

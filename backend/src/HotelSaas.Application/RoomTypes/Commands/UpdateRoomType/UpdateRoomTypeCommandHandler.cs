@@ -13,6 +13,7 @@ namespace HotelSaas.Application.RoomTypes.Commands.UpdateRoomType;
 public sealed class UpdateRoomTypeCommandHandler : IRequestHandler<UpdateRoomTypeCommand, RoomTypeDto>
 {
     private readonly IApplicationDbContext _context;
+    private readonly IReviewPhotoProcessor? _processor;
     private readonly ICurrentTenantService _tenantService;
     private readonly ICurrentPropertyService _propertyService;
     private readonly ICurrentUserContext _userContext;
@@ -26,8 +27,10 @@ public sealed class UpdateRoomTypeCommandHandler : IRequestHandler<UpdateRoomTyp
         ICurrentTenantService tenantService,
         ICurrentPropertyService propertyService,
         ICurrentUserContext userContext,
-        IMembershipLookupService membershipLookupService)
+        IMembershipLookupService membershipLookupService,
+        IReviewPhotoProcessor? processor = null)
     {
+        _processor = processor;
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _tenantService = tenantService ?? throw new ArgumentNullException(nameof(tenantService));
         _propertyService = propertyService ?? throw new ArgumentNullException(nameof(propertyService));
@@ -158,9 +161,17 @@ public sealed class UpdateRoomTypeCommandHandler : IRequestHandler<UpdateRoomTyp
         roomType.MaxOccupancy = request.MaxOccupancy;
         roomType.BedType = request.BedType?.Trim();
         roomType.SquareMeters = request.SquareMeters;
-        roomType.ImageUrl = request.ImageUrl?.Trim();
+        await RoomTypeGallery.ApplyAsync(roomType, request.ImageUrl, request.Images, request.Uploads,
+            _processor, _context, cancellationToken);
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("ERR_ROOM_CHANGED", "Bộ ảnh đã thay đổi. Vui lòng tải lại hạng phòng.");
+        }
 
         var roomCount = await _context.Rooms
             .IgnoreQueryFilters()
@@ -180,6 +191,7 @@ public sealed class UpdateRoomTypeCommandHandler : IRequestHandler<UpdateRoomTyp
             roomType.SquareMeters,
             roomType.ImageUrl,
             roomCount,
-            roomType.CreatedAtUtc);
+            roomType.CreatedAtUtc,
+            RoomTypeGallery.Read(roomType.ImageUrl, roomType.AdditionalImageUrls));
     }
 }

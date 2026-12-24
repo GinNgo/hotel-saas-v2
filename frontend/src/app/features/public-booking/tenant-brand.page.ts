@@ -567,6 +567,9 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                             (error)="onPropertyImageError(prop)"
                             class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                           />
+                          @if (isIllustration(propImgUrl)) {
+                            <span class="absolute bottom-2 left-2 px-2 py-1 text-xs rounded-lg bg-black/70 text-white">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+                          }
                         } @else {
                           <div
                             data-testid="property-monogram-fallback"
@@ -899,6 +902,7 @@ export class TenantBrandPageComponent implements OnInit {
     });
   });
 
+  readonly isIllustration = isSystemFallbackImageUrl;
   private readonly propertyDisplayImageMap = computed<ReadonlyMap<string, string>>(() => {
     const map = new Map<string, string>();
     const usedSystemFallbacks = new Set<string>();
@@ -915,7 +919,7 @@ export class TenantBrandPageComponent implements OnInit {
         map.set(key, '');
         continue;
       }
-      if (!isSystemFallbackImageUrl(resolved)) {
+      if (prop.hasRoomGallery || !isSystemFallbackImageUrl(resolved)) {
         map.set(key, resolved);
         continue;
       }

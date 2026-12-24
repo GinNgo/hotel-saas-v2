@@ -270,6 +270,7 @@ export interface PublicPropertyDto {
   thumbnailUrl: string;
   imageUrl?: string; // for compatibility
   galleryUrls: string[];
+  hasRoomGallery?: boolean;
   allowedRentalTypes: RentalType[];
   allowHourlyBooking?: boolean;
   allowOvernightBooking?: boolean;
@@ -388,6 +389,7 @@ export interface PublicRoomTypeDto {
   bedType?: string;
   squareMeters?: number;
   imageUrl?: string;
+  images?: string[];
 }
 
 export interface GuestHoldDto {
