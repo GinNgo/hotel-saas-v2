@@ -7,6 +7,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Application.SmartLocks.Services;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -118,6 +119,7 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
         }
 
         await _context.LockRoomRowAsync(resHeader.RoomId, tenantId.Value, request.PropertyId, cancellationToken);
+        await _context.LockReservationRowAsync(resHeader.Id, tenantId.Value, request.PropertyId, cancellationToken);
 
         var reservation = await _context.Reservations
             .Include(r => r.Room)
@@ -153,6 +155,8 @@ public sealed class MarkNoShowCommandHandler : IRequestHandler<MarkNoShowCommand
             : request.Reason.Trim();
         var actorName = !string.IsNullOrWhiteSpace(_userContext.Email) ? _userContext.Email.Trim() : "Staff";
 
+        await ReservationStock.ReturnBeforeArrivalAsync(_context, reservation, _userContext.UserId,
+            "Khách không đến", cancellationToken);
         reservation.Status = ReservationStatus.NoShow;
         var hardware = await _smartLockLifecycle.RevokeOrExpirePinAsync(
             reservation,

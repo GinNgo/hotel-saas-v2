@@ -39,7 +39,7 @@ public sealed class GetPublicPropertyBySlugQueryHandler : IRequestHandler<GetPub
         var matchingProperties = await _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(p => p.Status == PropertyStatus.Active && (p.Slug.ToLower() == normalizedSlug || p.Id.ToString() == normalizedSlug))
+            .Where(p => p.Status == PropertyStatus.Active && p.IsPublished && (p.Slug.ToLower() == normalizedSlug || p.Id.ToString() == normalizedSlug))
             .Take(1)
             .ToListAsync(cancellationToken);
 

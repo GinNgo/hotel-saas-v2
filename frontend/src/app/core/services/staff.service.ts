@@ -12,6 +12,8 @@ import {
   UpdateRoleRequest,
   CreateStaffMemberRequest,
   UpdateStaffMemberRequest,
+  StaffRoleCounts,
+  parseStaffRole,
   StaffRole
 } from '../models/staff.model';
 import { ApiResponse, PagedResult } from '../models/api-response.model';
@@ -21,6 +23,8 @@ import {
   localizeRoleDetail,
   VIETNAMESE_ROLE_META
 } from '../../features/staff/roles-management.utils';
+
+type StaffPage = PagedResult<StaffMemberDto> & { roleCounts?: StaffRoleCounts };
 
 export interface GetStaffFilter {
   search?: string;
@@ -51,7 +55,7 @@ export class StaffService {
     }));
   }
 
-  getStaffMembers(filter?: GetStaffFilter): Observable<PagedResult<StaffMemberDto>> {
+  getStaffMembers(filter?: GetStaffFilter): Observable<StaffPage> {
     let params = new HttpParams();
     if (filter?.search) params = params.set('search', filter.search.trim());
     if (filter?.propertyId) params = params.set('propertyId', filter.propertyId);
@@ -60,7 +64,7 @@ export class StaffService {
     if (filter?.page) params = params.set('page', filter.page.toString());
     if (filter?.pageSize) params = params.set('pageSize', filter.pageSize.toString());
 
-    const emptyPage: PagedResult<StaffMemberDto> = {
+    const emptyPage: StaffPage = {
       items: [],
       totalCount: 0,
       page: filter?.page || 1,
@@ -71,8 +75,17 @@ export class StaffService {
     };
 
     return this.http
-      .get<ApiResponse<PagedResult<StaffMemberDto>>>(this.baseUrl, { params })
-      .pipe(map(res => res.data || emptyPage));
+      .get<ApiResponse<StaffPage>>(this.baseUrl, { params })
+      .pipe(map(res => {
+        const page = res.data ?? emptyPage;
+        return {
+          ...page,
+          items: page.items.map(member => ({
+            ...member,
+            staffRole: parseStaffRole(member.staffRole) ?? parseStaffRole(member.staffRoleName) ?? member.staffRole
+          }))
+        };
+      }));
   }
 
   getRoles(): Observable<AccessRoleDto[]> {

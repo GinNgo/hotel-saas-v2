@@ -11,6 +11,7 @@ using HotelSaas.Application.Public.Commands.CreateGuestHold;
 using HotelSaas.Application.Public.Commands.ExtendGuestHold;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Public.Queries.GetGuestBookingByToken;
+using HotelSaas.Application.Public.Queries.CalculatePublicQuote;
 using HotelSaas.Application.Public.Queries.GetPublicAvailability;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Public.Queries.GetPublicPropertyBySlug;
@@ -240,6 +241,7 @@ public sealed class P5_GuestBookingTests
                     Slug = propertySlug,
                     Address = "200 Vo Nguyen Giap",
                     City = "Da Nang",
+                    IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
                     CheckOutTime = new TimeOnly(12, 0),
@@ -571,7 +573,7 @@ public sealed class P5_GuestBookingTests
         var startUtc = new DateTime(2026, 10, 15, 7, 0, 0, DateTimeKind.Utc);
         var endUtc = new DateTime(2026, 10, 16, 5, 0, 0, DateTimeKind.Utc);
 
-        var hold = await holdHandler.Handle(new CreateGuestHoldCommand(
+        var request = new CreateGuestHoldCommand(
             PropertySlug: fixture.PropertySlug,
             RoomTypeId: fixture.RoomTypeId,
             RentalType: RentalType.Overnight,
@@ -583,7 +585,25 @@ public sealed class P5_GuestBookingTests
             NumberOfGuests: 2,
             CheckInDate: new DateOnly(2026, 10, 15),
             CheckOutDate: new DateOnly(2026, 10, 16)
-        ), CancellationToken.None);
+        );
+
+        var hold = await holdHandler.Handle(request, CancellationToken.None);
+        var property = await ctx.Properties.IgnoreQueryFilters().SingleAsync(p => p.Id == fixture.PropertyId);
+        property.IsPublished = false;
+        await ctx.SaveChangesAsync();
+
+        foreach (var key in new[] { fixture.PropertySlug, fixture.PropertyId.ToString() })
+        {
+            await Assert.ThrowsAsync<NotFoundException>(() => new GetPublicPropertyBySlugQueryHandler(ctx)
+                .Handle(new GetPublicPropertyBySlugQuery(key), CancellationToken.None));
+            await Assert.ThrowsAsync<NotFoundException>(() => new GetPublicRoomTypesQueryHandler(ctx)
+                .Handle(new GetPublicRoomTypesQuery(key), CancellationToken.None));
+            await Assert.ThrowsAsync<NotFoundException>(() => new GetPublicAvailabilityQueryHandler(ctx, pc)
+                .Handle(new GetPublicAvailabilityQuery(key, RentalType.Overnight, startUtc, endUtc), CancellationToken.None));
+            await Assert.ThrowsAsync<NotFoundException>(() => new CalculatePublicQuoteQueryHandler(ctx, pc)
+                .Handle(new CalculatePublicQuoteQuery(key, fixture.RoomTypeId, RentalType.Overnight, startUtc, endUtc), CancellationToken.None));
+            await Assert.ThrowsAsync<NotFoundException>(() => holdHandler.Handle(request with { PropertySlug = key }, CancellationToken.None));
+        }
 
         // Lookup by token
         var queryHandler = new GetGuestBookingByTokenQueryHandler(ctx);
@@ -1578,6 +1598,7 @@ public sealed class P5_GuestBookingTests
             Slug = "khach-san-son-tra-luxury",
             Address = "88 Vo Van Kiet, Da Nang",
             City = "Da Nang",
+            IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
             CheckOutTime = new TimeOnly(12, 0),
@@ -2082,6 +2103,7 @@ public sealed class P5_GuestBookingTests
             Slug = "ahb-cang",
             Address = "50 Tran Hung Dao, Da Nang",
             City = "Da Nang",
+            IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
             CheckOutTime = new TimeOnly(12, 0),

@@ -1892,6 +1892,136 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.ToTable("RoomTypeRateAudits", (string)null);
                 });
 
+            modelBuilder.Entity("HotelSaas.Domain.Entities.ServiceCatalogItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("character varying(2048)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("character varying(250)");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("StockQuantity")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("TrackStock")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<decimal?>("UnitCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PropertyId");
+
+                    b.HasIndex("TenantId", "PropertyId", "Code")
+                        .IsUnique()
+                        .HasDatabaseName("UX_ServiceCatalogItems_Property_Code");
+
+                    b.ToTable("ServiceCatalogItems", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceCatalogItems_Price", "\"UnitPrice\" >= 0 AND (\"UnitCost\" IS NULL OR \"UnitCost\" >= 0)");
+
+                            t.HasCheckConstraint("CK_ServiceCatalogItems_Stock", "\"StockQuantity\" >= 0 AND (\"TrackStock\" OR \"StockQuantity\" = 0)");
+                        });
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.ServiceStockMovement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("PropertyId")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("QuantityDelta")
+                        .HasPrecision(18, 3)
+                        .HasColumnType("numeric(18,3)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid?>("ReservationId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ServiceCatalogItemId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "PropertyId", "ServiceCatalogItemId", "CreatedAtUtc");
+
+                    b.ToTable("ServiceStockMovements", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_ServiceStockMovements_Quantity", "\"QuantityDelta\" <> 0 AND \"BalanceAfter\" >= 0");
+                        });
+                });
+
             modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockAccessLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -3592,6 +3722,25 @@ namespace HotelSaas.Infrastructure.Migrations
                     b.Navigation("RoomType");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.ServiceCatalogItem", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.Property", null)
+                        .WithMany()
+                        .HasForeignKey("PropertyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("HotelSaas.Domain.Entities.ServiceStockMovement", b =>
+                {
+                    b.HasOne("HotelSaas.Domain.Entities.ServiceCatalogItem", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "PropertyId", "ServiceCatalogItemId")
+                        .HasPrincipalKey("TenantId", "PropertyId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("HotelSaas.Domain.Entities.SmartLockAccessLog", b =>

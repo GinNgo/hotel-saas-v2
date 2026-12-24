@@ -75,7 +75,7 @@ public static class GeoProximityHelper
     /// Layer 1: GPS Proximity (if coordinates valid, find landmarks within 15km).
     /// Layer 2: Administrative / Ward / Province Proximity.
     /// Layer 3: Address & Name text matching via VietnameseTextNormalizer.
-    /// Automatically populates Property.NearbyLandmarksJson and assigns TouristZoneSlug if missing.
+    /// Only coordinate matches may populate distances. Other matches can suggest a tourist zone.
     /// </summary>
     public static void AutoMatchNearbyLandmarks(
         Property property,
@@ -166,22 +166,7 @@ public static class GeoProximityHelper
                 .Take(3)
                 .ToList();
 
-            var items = selected.Select((lm, idx) =>
-            {
-                var estMeters = 800.0 + (idx * 600.0);
-                return new NearbyLandmarkItem
-                {
-                    Name = lm.Name,
-                    Slug = lm.Slug,
-                    Category = lm.Category,
-                    DistanceMeters = estMeters,
-                    DistanceKm = Math.Round(estMeters / 1000.0, 2),
-                    DistanceFormatted = FormatDistance(estMeters)
-                };
-            }).ToList();
-
-            property.NearbyLandmarksJson = JsonSerializer.Serialize(items);
-
+            // A matched district or place name can suggest a zone, but cannot establish a distance.
             if (string.IsNullOrWhiteSpace(property.TouristZoneSlug))
             {
                 var lmWithZone = selected.FirstOrDefault(l => !string.IsNullOrEmpty(l.TouristZoneSlug));
@@ -211,22 +196,7 @@ public static class GeoProximityHelper
 
         if (textMatches.Count > 0)
         {
-            var items = textMatches.Select((lm, idx) =>
-            {
-                var estMeters = 500.0 + (idx * 500.0);
-                return new NearbyLandmarkItem
-                {
-                    Name = lm.Name,
-                    Slug = lm.Slug,
-                    Category = lm.Category,
-                    DistanceMeters = estMeters,
-                    DistanceKm = Math.Round(estMeters / 1000.0, 2),
-                    DistanceFormatted = FormatDistance(estMeters)
-                };
-            }).ToList();
-
-            property.NearbyLandmarksJson = JsonSerializer.Serialize(items);
-
+            // A matched district or place name can suggest a zone, but cannot establish a distance.
             if (string.IsNullOrWhiteSpace(property.TouristZoneSlug))
             {
                 var lmWithZone = textMatches.FirstOrDefault(l => !string.IsNullOrEmpty(l.TouristZoneSlug));

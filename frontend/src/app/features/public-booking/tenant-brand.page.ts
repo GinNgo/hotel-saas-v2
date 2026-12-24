@@ -625,7 +625,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                           </div>
                         </div>
 
-                        @if (prop.nearbyLandmarks && prop.nearbyLandmarks.length > 0) {
+                        @if (prop.latitude && prop.longitude && prop.nearbyLandmarks && prop.nearbyLandmarks.length > 0) {
                           <div
                             class="text-xs text-[var(--text-secondary)] bg-[var(--surface-subtle)] px-3 py-2 rounded-xl flex items-center gap-1.5"
                           >

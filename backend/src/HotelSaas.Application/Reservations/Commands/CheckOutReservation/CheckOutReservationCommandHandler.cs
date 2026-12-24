@@ -396,9 +396,9 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
                         {
                             Id = Guid.NewGuid(),
                             InvoiceId = invoice.Id,
-                            ItemCode = string.IsNullOrWhiteSpace(item.Category)
+                            ItemCode = item.ItemCode ?? (string.IsNullOrWhiteSpace(item.Category)
                                 ? "ROOM"
-                                : item.Category.ToUpperInvariant(),
+                                : item.Category.ToUpperInvariant()),
                             Description = item.Description,
                             Quantity = item.Quantity > 0 ? item.Quantity : 1,
                             UnitPrice = item.UnitPrice,

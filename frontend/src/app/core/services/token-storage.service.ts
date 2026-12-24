@@ -12,6 +12,7 @@ export interface JwtPayload {
   pid?: string;
   scope?: string;
   roleName?: string;
+  staffRole?: string;
   permissions?: string;
   exp: number;
 }

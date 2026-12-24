@@ -942,6 +942,7 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       fixture.detectChanges();
       const compiled = fixture.nativeElement as HTMLElement;
       const faqSection = compiled.querySelector('#guest-faq') as HTMLElement | null;
+      expect(faqSection?.style.scrollMarginTop).toBe('80px');
       expect(faqSection).not.toBeNull();
       expect(faqSection?.querySelector('h2')?.textContent).toContain(
         'Câu hỏi thường gặp về Đặt phòng, VietQR & Hoàn hủy'

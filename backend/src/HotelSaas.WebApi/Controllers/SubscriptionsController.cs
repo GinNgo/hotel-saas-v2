@@ -39,6 +39,10 @@ public sealed class SubscriptionsController : ControllerBase
         _mediator = mediator ?? throw new ArgumentNullException(nameof(mediator));
     }
 
+    [HttpGet("features")]
+    public async Task<IActionResult> GetFeatures(CancellationToken cancellationToken)
+        => Ok(await _mediator.Send(new GetSubscriptionFeaturesQuery(), cancellationToken));
+
     /// <summary>
     /// Retrieves the current tenant's active subscription status, live DB limits, resource utilization, and billing history.
     /// </summary>

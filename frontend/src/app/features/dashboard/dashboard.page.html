@@ -304,11 +304,11 @@
                     <span class="font-mono font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">{{ plan.monthlyPrice | vndCurrency:'/tháng' }}</span>
                   </div>
                   <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 pt-1 border-t border-slate-200/60 dark:border-slate-700 tabular-nums">
-                    <span>Tối đa {{ plan.maxProperties >= 999 ? 'Không giới hạn' : plan.maxProperties + ' cơ sở' }}</span>
+                    <span>Tối đa {{ plan.maxProperties + ' cơ sở' }}</span>
                     <span aria-hidden="true">&bull;</span>
-                    <span>{{ plan.maxRooms >= 999 ? 'Không giới hạn' : plan.maxRooms + ' phòng' }}</span>
+                    <span>{{ plan.maxRooms + ' phòng' }}</span>
                     <span aria-hidden="true">&bull;</span>
-                    <span>{{ plan.maxStaff >= 999 ? '∞ NV' : plan.maxStaff + ' NV' }}</span>
+                    <span>{{ plan.maxStaff + ' NV' }}</span>
                   </div>
                 </div>
               }
@@ -425,8 +425,8 @@
                   <div class="line">
                     <strong>{{ sub.tierName }} · {{ sub.status }}</strong>
                     <span>{{ sub.pricePerCycle | vndCurrency }} {{ 'dashboard.desk.perCycle' | t }}</span>
-                    <span>{{ sub.currentPropertyCount }} / {{ sub.maxPropertiesAllowed >= 999 ? '∞' : sub.maxPropertiesAllowed }} {{ 'dashboard.desk.properties' | t }}</span>
-                    <span>{{ sub.currentRoomCount }} / {{ sub.maxRoomsAllowed >= 999 ? '∞' : sub.maxRoomsAllowed }} {{ 'dashboard.desk.rooms' | t }}</span>
+                    <span>{{ sub.currentPropertyCount }} / {{ sub.maxPropertiesAllowed }} {{ 'dashboard.desk.properties' | t }}</span>
+                    <span>{{ sub.currentRoomCount }} / {{ sub.maxRoomsAllowed }} {{ 'dashboard.desk.rooms' | t }}</span>
                   </div>
                 } @else { <p class="hint">{{ 'common.noData' | t }}</p> }
               </section>

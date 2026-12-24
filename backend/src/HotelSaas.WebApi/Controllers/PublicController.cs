@@ -60,6 +60,7 @@ public sealed class PublicController : ControllerBase
     /// Gets all active properties available for public booking with flexible filtering.
     /// </summary>
     [HttpGet("properties")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicPropertyDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetProperties(
@@ -82,7 +83,7 @@ public sealed class PublicController : ControllerBase
         [FromQuery] DateOnly? checkOutDate = null,
         [FromQuery] int? page = null,
         [FromQuery] int? pageSize = null,
-        [FromQuery] bool onlyPublished = false,
+        [FromQuery] bool onlyPublished = true,
         [FromQuery] string? sortBy = null,
         CancellationToken cancellationToken = default)
     {
@@ -143,7 +144,7 @@ public sealed class PublicController : ControllerBase
             CheckOutDate: checkOutDate,
             Page: page,
             PageSize: pageSize,
-            OnlyPublished: onlyPublished,
+            OnlyPublished: true,
             SortBy: sortBy);
 
         var result = await _mediator.Send(query, cancellationToken);
@@ -166,13 +167,14 @@ public sealed class PublicController : ControllerBase
     /// Gets active partner brand profiles with real property counts and aggregated review metrics.
     /// </summary>
     [HttpGet("brands")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicBrandDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetBrands(
-        [FromQuery] bool onlyPublished = false,
+        [FromQuery] bool onlyPublished = true,
         CancellationToken cancellationToken = default)
     {
-        var result = await _mediator.Send(new GetPublicBrandsQuery(onlyPublished), cancellationToken);
+        var result = await _mediator.Send(new GetPublicBrandsQuery(OnlyPublished: true), cancellationToken);
         return Ok(result);
     }
 
@@ -204,6 +206,7 @@ public sealed class PublicController : ControllerBase
     /// Gets public detail of a property by its URL slug.
     /// </summary>
     [HttpGet("properties/{slug}")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(PublicPropertyDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -217,6 +220,7 @@ public sealed class PublicController : ControllerBase
     /// Gets active room types for a property available for online booking.
     /// </summary>
     [HttpGet("properties/{slug}/room-types")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicRoomTypeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]
@@ -230,6 +234,7 @@ public sealed class PublicController : ControllerBase
     /// Checks real-time room availability across room types for requested dates/hours.
     /// </summary>
     [HttpGet("properties/{slug}/availability")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(IReadOnlyList<PublicRoomTypeAvailabilityDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
@@ -550,6 +555,7 @@ public sealed class PublicController : ControllerBase
     /// Gets verified reviews and aggregate ratings for an accommodation property.
     /// </summary>
     [HttpGet("properties/{slug}/reviews")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     [AllowAnonymous]
     [ProducesResponseType(typeof(PropertyReviewsSummaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

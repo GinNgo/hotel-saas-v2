@@ -227,8 +227,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                 <div>
                   <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Phòng lưu trú</span>
                   <span class="text-xs text-slate-500 dark:text-slate-400">
-                    @if (computeQuotaUtilizationPercent(sub.currentRoomCount, sub.maxRoomsAllowed); as pct) {
-                      <span class="tabular-nums">Đã dùng {{ pct }}%</span>
+                    @let roomPct = computeQuotaUtilizationPercent(sub.currentRoomCount, sub.maxRoomsAllowed);
+                    @if (roomPct !== null) {
+                      <span class="tabular-nums">Đã dùng {{ roomPct }}%</span>
                     } @else {
                       <span>Không giới hạn</span>
                     }
@@ -243,8 +244,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                 <div>
                   <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Chi nhánh</span>
                   <span class="text-xs text-slate-500 dark:text-slate-400">
-                    @if (computeQuotaUtilizationPercent(sub.currentPropertyCount, sub.maxPropertiesAllowed); as pct) {
-                      <span class="tabular-nums">Đã dùng {{ pct }}%</span>
+                    @let propertyPct = computeQuotaUtilizationPercent(sub.currentPropertyCount, sub.maxPropertiesAllowed);
+                    @if (propertyPct !== null) {
+                      <span class="tabular-nums">Đã dùng {{ propertyPct }}%</span>
                     } @else {
                       <span>Không giới hạn</span>
                     }
@@ -259,8 +261,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                 <div>
                   <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Tài khoản nhân sự</span>
                   <span class="text-xs text-slate-500 dark:text-slate-400">
-                    @if (computeQuotaUtilizationPercent(sub.currentStaffCount ?? 0, sub.maxStaffAllowed); as pct) {
-                      <span class="tabular-nums">Đã dùng {{ pct }}%</span>
+                    @let staffPct = computeQuotaUtilizationPercent(sub.currentStaffCount ?? 0, sub.maxStaffAllowed);
+                    @if (staffPct !== null) {
+                      <span class="tabular-nums">Đã dùng {{ staffPct }}%</span>
                     } @else {
                       <span>Không giới hạn</span>
                     }
@@ -328,7 +331,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
               class="min-h-11 px-4 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               [ngClass]="billingCycle() === 1 ? 'bg-emerald-600 text-white shadow-2xs' : 'text-slate-600 dark:text-slate-300'"
             >
-              Thanh toán Năm (Tiết kiệm)
+              Thanh toán năm
             </button>
           </div>
         </div>
@@ -632,7 +635,7 @@ export class SubscriptionsPage implements OnInit {
   readonly pendingPaymentUrl = computed(() => this.lastInitiation()?.paymentUrl ?? null);
 
   isUnlimitedQuota(max: number | undefined | null): boolean {
-    return max === undefined || max === null || max >= 999;
+    return max === undefined || max === null;
   }
 
   formatQuotaLimit(max: number | undefined | null): string {

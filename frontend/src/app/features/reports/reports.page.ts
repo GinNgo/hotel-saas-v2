@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
 import { forkJoin, Subject, takeUntil } from 'rxjs';
+import { SubscriptionService } from '../../core/services/subscription.service';
 import { ReportService } from '../../core/services/report.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -66,7 +67,9 @@ export class ReportsPage implements OnInit {
   readonly periods = ['week', 'month', 'quarter', 'year'] as const;
   readonly calendarPeriod = signal('');
   readonly customPeriod = signal(false);
-  readonly columns: readonly PropertySortField[] = ['propertyName', 'totalRooms', 'revenue', 'occupancyRate', 'adr', 'revPar'];
+  readonly columns = computed<readonly PropertySortField[]>(() => this.advancedReports()
+    ? ['propertyName', 'totalRooms', 'revenue', 'occupancyRate', 'adr', 'revPar']
+    : ['propertyName', 'totalRooms', 'revenue', 'occupancyRate']);
   readonly activeTab = signal<ReportsTab>(this.resolveInitialTab());
   isLoading = signal(false);
   isExporting = signal(false);
@@ -75,7 +78,9 @@ export class ReportsPage implements OnInit {
   isLoadingAiSummary = signal(false);
   aiSummaryError = signal<string | null>(null);
   readonly prioritizing = signal(false);
-  readonly canPrioritize = computed(() => this.authService.hasPermission('AI_FEATURES', 1));
+  private readonly subscriptions = inject(SubscriptionService);
+  readonly advancedReports = signal(false);
+  readonly canPrioritize = computed(() => this.advancedReports() && this.authService.hasPermission('AI_FEATURES', 1));
   readonly priorityStatus = signal<'reports.summary.priorityFailed' | 'reports.summary.priorityUnavailable' | null>(null);
   selectedDays = signal(30);
   roomTypes = signal<Array<{ id: string; name: string }>>([]);
@@ -292,11 +297,16 @@ export class ReportsPage implements OnInit {
     if (period) this.selectCalendarPeriod(period);
   }
 
+  readonly revenueDelta = computed(() => {
+    const value = this.aiSummary()?.comparison?.percentageChange?.revenue;
+    return value != null && Number.isFinite(value) ? value : null;
+  });
+
   readonly comparisonRows = computed(() => {
     const data = this.overview();
     if (!data) return [];
     const comparison = this.aiSummary()?.comparison;
-    const metrics = this.aiSummary()?.metrics ?? {
+    const metrics = {
       revenue: data.totalRevenue,
       occupancy: data.occupancyRate,
       adr: data.averageDailyRate,
@@ -304,13 +314,15 @@ export class ReportsPage implements OnInit {
       bookings: data.totalBookings,
       cancellationRate: data.cancellationRate
     };
-    return (Object.keys(metrics) as (keyof typeof metrics)[]).map(key => ({
-      key, current: metrics[key],
-      previous: comparison?.previousPeriod[key],
-      delta: comparison?.percentageChange[key] ?? null,
-      money: key === 'revenue' || key === 'adr' || key === 'revPar',
-      unit: key === 'occupancy' || key === 'cancellationRate' ? '%' : ''
-    }));
+    return (Object.keys(metrics) as (keyof typeof metrics)[])
+      .filter(key => this.advancedReports() || (key !== 'adr' && key !== 'revPar'))
+      .map(key => ({
+        key, current: metrics[key],
+        previous: comparison?.previousPeriod?.[key],
+        delta: comparison?.percentageChange?.[key] ?? null,
+        money: key === 'revenue' || key === 'adr' || key === 'revPar',
+        unit: key === 'occupancy' || key === 'cancellationRate' ? '%' : ''
+      }));
   });
 
   previousRange(): string {
@@ -344,7 +356,18 @@ export class ReportsPage implements OnInit {
     }
     if (!this.authService.isTenantWide) this.activeTab.set('branch');
     this.isLoading.set(true);
-    this.loadAiSummary();
+    this.advancedReports.set(false);
+    this.subscriptions.getFeatures()
+      .pipe(takeUntil(this.cancelData), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: features => {
+          if (features?.hasAdvancedReports === true) {
+            this.advancedReports.set(true);
+            this.loadAiSummary();
+          }
+        },
+        error: () => this.advancedReports.set(false)
+      });
     const failed = () => {
       this.isLoading.set(false);
       this.loadError.set(this.i18n.t('reports.summary.failed'));
@@ -389,7 +412,8 @@ export class ReportsPage implements OnInit {
 
   /** Loads the AI period-comparison narrative and KPI deltas independently of raw chart queries. */
   loadAiSummary(prioritize = false): void {
-    if (prioritize && (this.prioritizing() || !this.canPrioritize() || this.activeTab() === 'invoices')) return;
+    if (!this.advancedReports() || this.activeTab() === 'invoices') return;
+    if (prioritize && (this.prioritizing() || !this.canPrioritize())) return;
     this.cancelComparison.next();
     const isGroupTab = this.activeTab() === 'group' && this.authService.isTenantWide;
     const propertyId = isGroupTab ? undefined : (this.authService.activePropertyId() || undefined);
@@ -424,8 +448,8 @@ export class ReportsPage implements OnInit {
   }
 
   /** Formats relative percentage change against the prior period. */
-  formatDeltaPercent(value: number | null): string {
-    if (value === null || Number.isNaN(value)) {
+  formatDeltaPercent(value: number | null | undefined): string {
+    if (value == null || !Number.isFinite(value)) {
       return this.i18n.t('reports.summary.noBase');
     }
     const sign = value > 0 ? '+' : '';
@@ -433,8 +457,8 @@ export class ReportsPage implements OnInit {
   }
 
   /** Maps positive or negative period delta to semantic trend colors. */
-  getDeltaClass(value: number | null, invert = false): string {
-    if (value === null || value === 0) {
+  getDeltaClass(value: number | null | undefined, invert = false): string {
+    if (value == null || !Number.isFinite(value) || value === 0) {
       return 'text-slate-500 dark:text-slate-400';
     }
     return (invert ? value < 0 : value > 0)

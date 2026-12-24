@@ -107,6 +107,7 @@ export const CORE_EN = {
   'nav.groupPropertySetup': 'Property Setup',
   'nav.properties': 'Properties & Branches',
   'nav.roomTypes': 'Room Types',
+  'nav.serviceCatalog': 'Services & Minibar',
   'nav.rates': 'Rate Plans',
   'nav.policies': 'Policies & Print Templates',
   'nav.groupSalesGuests': 'Sales & Guests',

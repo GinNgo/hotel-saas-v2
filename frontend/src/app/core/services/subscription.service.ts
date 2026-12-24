@@ -28,6 +28,10 @@ export class SubscriptionService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/subscriptions`;
 
+  getFeatures(): Observable<{ hasAdvancedReports: boolean; hasInventory: boolean }> {
+    return this.http.get<{ hasAdvancedReports: boolean; hasInventory: boolean }>(`${this.apiUrl}/features`);
+  }
+
   /**
    * Retrieves active subscription details, quotas, pending payment, and payment history for the current tenant.
    */

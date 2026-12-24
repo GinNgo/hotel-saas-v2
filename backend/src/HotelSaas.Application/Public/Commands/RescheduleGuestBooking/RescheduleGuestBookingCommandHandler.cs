@@ -166,6 +166,14 @@ public sealed class RescheduleGuestBookingCommandHandler : IRequestHandler<Resch
                 $"Chỉ hỗ trợ đổi lịch cho đơn đang giữ chỗ (PendingPayment) hoặc đã xác nhận (Confirmed). Trạng thái hiện tại: {reservation.Status}.");
         }
 
+        // A replacement room quote cannot account for services already posted to the folio.
+        if (snapshot.Breakdown?.Any(line => !string.IsNullOrWhiteSpace(line?.ItemCode)) == true)
+        {
+            await tx.RollbackAsync(cancellationToken);
+            throw new ConflictException("ERR_RESCHEDULE_FOLIO",
+                "Đơn đã ghi phí dịch vụ. Vui lòng liên hệ cơ sở để đối soát trước khi đổi lịch.");
+        }
+
         var nowUtc = DateTime.UtcNow;
         if (reservation.Status == ReservationStatus.PendingPayment &&
             snapshot.IsOnlineHold &&

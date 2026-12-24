@@ -1232,7 +1232,7 @@ export function resolveInvariantPropertyCardMedia(
     }
   }
 
-  if (property.hasRoomGallery) {
+  if (property.hasRoomGallery && !isLiveSeededCatalogPropertySlug(slug)) {
     const bundled = rawCandidates.find(u => isSystemFallbackImageUrl(u) && !u.includes('banner'));
     if (bundled) return { imageUrl: toWebpLocalImageUrl(bundled.trim()), isIllustration: true };
   }

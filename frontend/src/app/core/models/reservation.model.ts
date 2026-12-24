@@ -43,6 +43,9 @@ export const RESERVATION_STATUS_BADGE_CLASSES: Record<ReservationStatus, string>
 };
 
 export interface QuoteBreakdownItemDto {
+  folioLineId?: string | null;
+  isVoided?: boolean;
+  discountAmount?: number;
   promoEligible?: boolean | null;
   description: string;
   unitPrice: number;

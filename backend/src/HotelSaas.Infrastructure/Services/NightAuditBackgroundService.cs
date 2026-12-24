@@ -59,7 +59,7 @@ public sealed class NightAuditBackgroundService : BackgroundService
 
         try
         {
-            var confirmedCandidates = await context.Reservations
+            var confirmedCandidates = await context.Reservations.AsNoTracking()
                 .IgnoreQueryFilters()
                 .Where(r => r.Status == ReservationStatus.Confirmed && r.CheckInDate <= todayLocal)
                 .ToListAsync(cancellationToken);
@@ -76,8 +76,7 @@ public sealed class NightAuditBackgroundService : BackgroundService
                 .Where(p => propertyIds.Contains(p.Id))
                 .ToDictionaryAsync(p => p.Id, cancellationToken);
 
-            var expiredConfirmed = new List<Reservation>();
-            foreach (var r in confirmedCandidates)
+            bool IsPastCutoff(Reservation r)
             {
                 properties.TryGetValue(r.PropertyId, out var property);
                 var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
@@ -107,12 +106,10 @@ public sealed class NightAuditBackgroundService : BackgroundService
                                  (r.CheckOutDate == todayLocal && nowLocalTime > checkOutTime);
                 }
 
-                if (pastCutoff)
-                {
-                    expiredConfirmed.Add(r);
-                }
+                return pastCutoff;
             }
 
+            var expiredConfirmed = confirmedCandidates.Where(IsPastCutoff).ToList();
             if (expiredConfirmed.Count == 0)
             {
                 return 0;
@@ -136,8 +133,17 @@ public sealed class NightAuditBackgroundService : BackgroundService
 
                 await using var tx = await context.BeginTransactionAsync(cancellationToken);
 
-                foreach (var r in group)
+                foreach (var candidate in group.OrderBy(x => x.RoomId).ThenBy(x => x.Id))
                 {
+                    // A check-in, reschedule or folio adjustment can win after the initial scan.
+                    await context.LockRoomRowAsync(candidate.RoomId, candidate.TenantId, candidate.PropertyId, cancellationToken);
+                    await context.LockReservationRowAsync(candidate.Id, candidate.TenantId, candidate.PropertyId, cancellationToken);
+                    var r = await context.Reservations.IgnoreQueryFilters().FirstOrDefaultAsync(stay =>
+                        stay.Id == candidate.Id && stay.TenantId == candidate.TenantId &&
+                        stay.PropertyId == candidate.PropertyId && stay.RoomId == candidate.RoomId &&
+                        stay.Status == ReservationStatus.Confirmed, cancellationToken);
+                    if (r == null || !IsPastCutoff(r)) continue;
+                    await ReservationStock.ReturnBeforeArrivalAsync(context, r, null, "Khách không đến (kiểm toán đêm)", cancellationToken);
                     r.Status = ReservationStatus.NoShow;
                     await smartLockLifecycle.RevokeOrExpirePinAsync(
                         r,

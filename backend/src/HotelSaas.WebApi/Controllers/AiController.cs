@@ -113,6 +113,7 @@ public sealed class AiController : ControllerBase
     /// Analyzes real-time inventory occupancy and returns AI Dynamic Pricing recommendations for a property.
     /// </summary>
     [HttpGet("dynamic-pricing/recommendations")]
+    [RequireAdvancedReports]
     [Authorize]
     [RequirePermission("AI_FEATURES", PermissionAction.Read)]
     [ProducesResponseType(typeof(DynamicPricingSummaryDto), StatusCodes.Status200OK)]
@@ -157,6 +158,7 @@ public sealed class AiController : ControllerBase
     /// Applies a selected AI dynamic pricing recommendation by creating or interval-splitting an active room type rate.
     /// </summary>
     [HttpPost("dynamic-pricing/apply")]
+    [RequireAdvancedReports]
     [Authorize]
     [RequirePermission("AI_FEATURES", PermissionAction.Update)]
     [ProducesResponseType(typeof(RoomTypeRateDto), StatusCodes.Status200OK)]

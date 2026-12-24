@@ -73,7 +73,8 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         {
             var requestedRole = await _context.AccessRoles
                 .AsNoTracking()
-                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value, cancellationToken);
+                .FirstOrDefaultAsync(r => r.Id == request.RoleId.Value &&
+                    (r.TenantId == tenantId.Value || (r.TenantId == null && r.IsSystemRole)), cancellationToken);
             if (requestedRole == null)
             {
                 throw new NotFoundException(nameof(AccessRole), request.RoleId.Value);
@@ -82,12 +83,12 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             {
                 throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
             }
-            staff.RoleId = request.RoleId.Value;
+            staff.RoleId = requestedRole.Id;
+            staff.StaffRole = StaffRoleMapping.Resolve(requestedRole, request.StaffRole ?? staff.StaffRole);
         }
-
-        if (request.StaffRole.HasValue)
+        else if (request.StaffRole.HasValue && staff.Role != null)
         {
-            staff.StaffRole = request.StaffRole.Value;
+            staff.StaffRole = StaffRoleMapping.Resolve(staff.Role, request.StaffRole.Value);
         }
 
         if (request.IsActive.HasValue)

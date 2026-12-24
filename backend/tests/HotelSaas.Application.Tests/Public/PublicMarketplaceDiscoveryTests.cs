@@ -460,7 +460,14 @@ public sealed class PublicMarketplaceDiscoveryTests
             new MarketplaceFakeDbContext(properties, new[] { tenant }, rates, null, roomTypes, rooms, reservations),
             LocationService);
 
-        // 1. OnlyPublished excludes draft
+        // A public client cannot opt out of the publication filter.
+        foreach (var query in new[] { new GetPublicPropertiesQuery(), new GetPublicPropertiesQuery(OnlyPublished: false) })
+        {
+            var visible = await handler.Handle(query, CancellationToken.None);
+            Assert.Equal(3, visible.Count);
+            Assert.DoesNotContain(visible, p => p.Id == pDraftId);
+        }
+
         var publishedOnly = await handler.Handle(new GetPublicPropertiesQuery(OnlyPublished: true), CancellationToken.None);
         Assert.Equal(3, publishedOnly.Count);
         Assert.DoesNotContain(publishedOnly, p => p.Id == pDraftId);
@@ -507,6 +514,7 @@ public sealed class PublicMarketplaceDiscoveryTests
         {
             new Property { Id = p1Id, TenantId = activeBrand.Id, Name = "Grand Hà Nội", Code = "GH1", Slug = "grand-hn", Address = "15 Ngô Quyền", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true },
             new Property { Id = p2Id, TenantId = activeBrand.Id, Name = "Grand Đà Nẵng", Code = "GH2", Slug = "grand-dn", Address = "200 Võ Nguyên Giáp", City = "Đà Nẵng", PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, IsPublished = true },
+            new Property { Id = Guid.NewGuid(), TenantId = activeBrand.Id, Name = "Draft", Code = "D1", Slug = "draft", Address = "1 ABC", City = "Hanoi", Status = PropertyStatus.Active, IsPublished = false },
             new Property { Id = Guid.NewGuid(), TenantId = suspendedBrand.Id, Name = "Suspended Hotel", Code = "SH1", Slug = "susp-1", Address = "1 ABC", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true }
         };
         var rates = new[]

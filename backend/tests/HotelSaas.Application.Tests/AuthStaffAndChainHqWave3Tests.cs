@@ -1,3 +1,6 @@
+using HotelSaas.Application.Auth;
+using HotelSaas.Application.Staff.Queries.GetStaffMembers;
+using HotelSaas.Application.Staff.Commands.UpdateStaffMember;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -437,6 +440,45 @@ public sealed class AuthStaffAndChainHqWave3Tests
 
         IEnumerator IEnumerable.GetEnumerator()
             => _provider.Execute<IEnumerable<T>>(_rootQueryable.Expression).GetEnumerator();
+    }
+
+    [Fact]
+    public async Task LegacyAssignment_AgreesWithLoginClaimsAndFilteredTotalsBeforePaging()
+    {
+        var tenant = new Tenant { Id = Guid.NewGuid(), Status = TenantStatus.Active };
+        var service = new StubTenantService { TenantId = tenant.Id };
+        var db = new FakeWave3DbContext(service);
+        var manager = new AccessRole { Id = Guid.NewGuid(), Code = "MANAGER", Name = "Hotel Manager", IsSystemRole = true };
+        manager.Permissions.Add(new RolePermission { Function = new PermissionFunction { Code = "AUDIT_LOGS" }, ActionMask = 1 });
+        db.AccessRoleList.Add(manager);
+        var member = new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, Tenant = tenant, UserId = Guid.NewGuid(),
+            RoleId = manager.Id, Role = manager, StaffRole = StaffRole.Housekeeper, IsActive = true
+        };
+        db.TenantStaffList.Add(member);
+        db.TenantStaffList.Add(new TenantStaff
+        {
+            Id = Guid.NewGuid(), TenantId = tenant.Id, Tenant = tenant, UserId = Guid.NewGuid(),
+            RoleId = manager.Id, Role = manager, StaffRole = StaffRole.Manager, IsActive = true
+        });
+        var login = await AuthSessionHelper.ResolveActiveMembershipsAsync(db, member.UserId, CancellationToken.None);
+        Assert.Equal("Manager", login.StaffRole);
+        Assert.Contains("AUDIT_LOGS:1", login.PermissionClaims!);
+        Assert.Equal(StaffRole.Housekeeper, member.StaffRole);
+
+        var query = new GetStaffMembersQueryHandler(db, service, new StubUserContext());
+        var result = await query.Handle(new GetStaffMembersQuery { StaffRole = StaffRole.Manager, PageSize = 1 }, CancellationToken.None);
+        Assert.Single(result.Items);
+        Assert.Equal(2, result.TotalCount);
+        Assert.Equal(new StaffRoleCounts(2, 0, 0), result.RoleCounts);
+
+        var update = new UpdateStaffMemberCommandHandler(db, service);
+        var saved = await update.Handle(new UpdateStaffMemberCommand
+        {
+            Id = member.Id, RoleId = manager.Id, StaffRole = StaffRole.Housekeeper
+        }, CancellationToken.None);
+        Assert.Equal(StaffRole.Manager, saved.StaffRole);
     }
 
     private sealed class FakeWave3DbContext : IApplicationDbContext

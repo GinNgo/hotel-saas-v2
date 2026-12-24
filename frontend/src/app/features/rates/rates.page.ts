@@ -1,3 +1,6 @@
+import { SubscriptionService } from '../../core/services/subscription.service';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { catchError, of } from 'rxjs';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, OnDestroy, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -1231,8 +1234,11 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
   readonly propertyId = computed(() => this.authService.activePropertyId());
   readonly canRead = computed(() => this.authService.hasPermission('ROOM_TYPES', 1));
   readonly canUpdate = computed(() => this.authService.hasPermission('ROOM_TYPES', 4));
-  readonly canReadAi = computed(() => this.authService.hasPermission('AI_FEATURES', 1));
-  readonly canApplyAi = computed(() => this.authService.hasPermission('AI_FEATURES', 4) && this.canUpdate());
+  private readonly planFeatures = toSignal(
+    inject(SubscriptionService).getFeatures().pipe(catchError(() => of(null)))
+  );
+  readonly canReadAi = computed(() => this.planFeatures()?.hasAdvancedReports === true && this.authService.hasPermission('AI_FEATURES', 1));
+  readonly canApplyAi = computed(() => this.canReadAi() && this.authService.hasPermission('AI_FEATURES', 4) && this.canUpdate());
 
   private aiSub?: Subscription;
   private applyAiSub?: Subscription;
@@ -1748,6 +1754,7 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
   }
 
   toggleAiPricingPanel(): void {
+    if (!this.canReadAi()) return;
     const next = !this.showAiPanel();
     this.showAiPanel.set(next);
     if (next && !this.aiPricingSummary() && !this.isLoadingAiPricing()) {

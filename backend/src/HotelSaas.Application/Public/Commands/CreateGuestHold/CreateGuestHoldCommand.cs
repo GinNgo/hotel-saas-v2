@@ -186,7 +186,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         var property = await _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(p => p.Status == PropertyStatus.Active &&
+            .FirstOrDefaultAsync(p => p.Status == PropertyStatus.Active && p.IsPublished &&
                                      (p.Slug.ToLower() == normalizedSlug || p.Id.ToString() == normalizedSlug),
                                  cancellationToken);
 

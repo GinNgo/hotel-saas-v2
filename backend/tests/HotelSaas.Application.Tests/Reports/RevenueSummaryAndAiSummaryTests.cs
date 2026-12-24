@@ -10,6 +10,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Queries.GetAiRevenueSummary;
 using HotelSaas.Application.Reports.Queries.GetRevenueSummary;
+using HotelSaas.Application.Reports.Queries.GetPmsKpi;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
@@ -196,6 +197,7 @@ public sealed class RevenueSummaryAndAiSummaryTests
         public FakeDbSet<Invoice> InvoicesSet { get; } = new();
         public FakeDbSet<InvoiceItem> InvoiceItemsSet { get; } = new();
 
+        public DbSet<AuditLog> AuditLogs { get; } = new FakeDbSet<AuditLog>();
         public DbSet<Property> Properties => PropertiesSet;
         public DbSet<RoomType> RoomTypes => RoomTypesSet;
         public DbSet<Room> Rooms => RoomsSet;
@@ -499,6 +501,56 @@ public sealed class RevenueSummaryAndAiSummaryTests
         Assert.Equal(valid ? "gemini-test" : "deterministic", result.ModelUsed);
         Assert.Equal(valid ? baseline.Recommendations.Reverse().ToArray() : baseline.Recommendations.ToArray(),
             result.Recommendations.ToArray());
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(30)]
+    public async Task NewRoomsAndHourlySalesHaveIdenticalPmsAndComparisonMetrics(int days)
+    {
+        var tenant = Guid.NewGuid();
+        var branch = Guid.NewGuid();
+        var day = new DateOnly(2026, 12, 24);
+        var db = new FakeReportsDbContext();
+        var user = new FakeCurrentUserContext { TenantId = tenant, PropertyId = branch, IsTenantWide = false };
+        for (var i = 0; i < 3; i++)
+        {
+            var room = new Room { Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, IsActive = true };
+            db.RoomsSet.Add(room);
+            db.AuditLogs.Add(new AuditLog
+            {
+                TenantId = tenant, PropertyId = branch, EntityName = nameof(Room), EntityId = room.Id,
+                Action = AuditActions.Create, CreatedAtUtc = day.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
+            });
+            if (i == 2) continue;
+            db.ReservationsSet.Add(new Reservation
+            {
+                Id = Guid.NewGuid(), TenantId = tenant, PropertyId = branch, RoomId = room.Id,
+                Status = ReservationStatus.CheckedOut, CheckInDate = day, CheckOutDate = day.AddDays(1 - i),
+                TotalAmount = i == 0 ? 640_000m : 150_000m,
+                Notes = i == 0
+                    ? """{"Breakdown":[{"Category":"Room","Amount":500000},{"Category":"Service","Amount":35000},{"Category":"Minibar","Amount":80000},{"Category":"Surcharge","Amount":25000}]}"""
+                    : """{"RentalType":1}"""
+            });
+        }
+
+        var from = day.AddDays(1 - days);
+        var pms = await new GetPmsKpiQueryHandler(db, user).Handle(new(from, day), default);
+        var ai = await new GetAiRevenueSummaryQueryHandler(db, user).Handle(new(from, day), default);
+        Assert.Equal(3, pms.TotalAvailableNights);
+        Assert.Equal(2, pms.TotalSoldNights);
+        Assert.Equal(1, pms.HourlyBookings);
+        Assert.Equal(150_000m, pms.HourlyRoomRevenue);
+        Assert.Equal(650_000m, pms.RoomRevenue);
+        Assert.Equal(140_000m, pms.NonRoomRevenue);
+        Assert.Equal(790_000m, pms.TotalRevenue);
+        Assert.Equal(325_000m, pms.AverageDailyRate);
+        Assert.Equal(216_667m, pms.RevPAR);
+        Assert.Equal(66.7m, ai.Metrics.Occupancy);
+        Assert.Equal(pms.TotalRevenue, ai.Metrics.Revenue);
+        Assert.Equal(pms.AverageDailyRate, ai.Metrics.Adr);
+        Assert.Equal(pms.RevPAR, ai.Metrics.RevPar);
+        Assert.Equal(0m, ai.Comparison.PreviousPeriod.Occupancy);
     }
 
     private sealed class PriorityClient(string? priority) : IGeminiAiClient

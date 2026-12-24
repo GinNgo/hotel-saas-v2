@@ -159,7 +159,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
             <div class="space-y-1.5 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
                 <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                  <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Hội viên Chuỗi Di Sản', 'Heritage Collection member') }}
+                  <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Tài khoản LuxeStay', 'LuxeStay account') }}
                 </span>
                 @if (isEmailVerified()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
@@ -546,7 +546,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
                 <div>
                   <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt phòng và hóa đơn', 'Bookings and invoices') }}</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Danh sách các đặt phòng gắn liền với tài khoản của bạn', 'Bookings linked to your account') }}</p>
+                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Chỉ hiển thị đơn đã liên kết với tài khoản. Với đơn tại quầy, hãy tra cứu bằng mã và liên hệ lễ tân để xác minh danh tính và kiểm tra liên kết.', 'Only bookings linked to your account appear here. For front desk bookings, look up the code and contact reception to verify your identity and check the account link.') }}</p>
                 </div>
                 <button
                   type="button"
@@ -565,7 +565,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               } @else if (bookings().length === 0) {
                 <app-empty-state
                   icon="pi-calendar-times"
-                  [title]="i18n.pick('Bạn chưa có đơn đặt phòng nào', 'No bookings yet')"
+                  [title]="i18n.pick('Chưa có đơn liên kết với tài khoản', 'No linked bookings')"
                   [description]="i18n.pick('Các chuyến lưu trú bạn đặt sau khi đăng nhập sẽ tự động hiển thị tại đây.', 'Bookings you make while signed in will appear here automatically.')"
                   [actionLabel]="i18n.pick('Khám phá chỗ nghỉ ngay', 'Explore places to stay')"
                   (actionClick)="goToBooking()"

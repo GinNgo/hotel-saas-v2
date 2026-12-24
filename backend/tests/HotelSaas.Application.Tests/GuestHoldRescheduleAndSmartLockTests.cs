@@ -348,6 +348,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         public List<Property> PropertyList { get; } = new();
         public List<RoomType> RoomTypeList { get; } = new();
         public List<Room> RoomList { get; } = new();
+        public List<ServiceCatalogItem> CatalogList { get; } = new();
+        public List<ServiceStockMovement> MovementList { get; } = new();
         public List<Reservation> ReservationList { get; } = new();
         public List<Payment> PaymentList { get; } = new();
         public List<PropertySurchargePolicy> SurchargePolicyList { get; } = new();
@@ -366,6 +368,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
             Properties = new StubAsyncDbSet<Property>(PropertyList, tenantService);
             RoomTypes = new StubAsyncDbSet<RoomType>(RoomTypeList, tenantService);
             Rooms = new StubAsyncDbSet<Room>(RoomList, tenantService);
+            ServiceCatalogItems = new StubAsyncDbSet<ServiceCatalogItem>(CatalogList, tenantService);
+            ServiceStockMovements = new StubAsyncDbSet<ServiceStockMovement>(MovementList, tenantService);
             Reservations = new StubAsyncDbSet<Reservation>(ReservationList, tenantService);
             Payments = new StubAsyncDbSet<Payment>(PaymentList, tenantService);
             PropertySurchargePolicies = new StubAsyncDbSet<PropertySurchargePolicy>(SurchargePolicyList, tenantService);
@@ -388,6 +392,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         public DbSet<TenantStaff> TenantStaffMembers => throw new NotImplementedException();
         public DbSet<RoomType> RoomTypes { get; }
         public DbSet<Room> Rooms { get; }
+        public DbSet<ServiceCatalogItem> ServiceCatalogItems { get; }
+        public DbSet<ServiceStockMovement> ServiceStockMovements { get; }
         public DbSet<Reservation> Reservations { get; }
         public DbSet<Payment> Payments { get; }
         public DbSet<Subscription> Subscriptions => throw new NotImplementedException();

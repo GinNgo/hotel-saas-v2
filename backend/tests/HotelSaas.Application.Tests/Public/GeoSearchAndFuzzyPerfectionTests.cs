@@ -242,6 +242,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 10.7785,
             Longitude = 106.6902,
             TouristZoneSlug = null,
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -258,6 +259,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 11.9404,
             Longitude = 108.4452,
             TouristZoneSlug = "da-lat",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -294,6 +296,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "coastal-oceanfront",
             Address = "200 Võ Nguyên Giáp, Đà Nẵng",
             City = "Đà Nẵng",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -306,6 +309,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "capital-heritage",
             Address = "20 Hàng Gai, Hoàn Kiếm, Hà Nội",
             City = "Hà Nội",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -319,6 +323,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "imperial-riverside",
             Address = "5 Lê Lợi, TP. Huế, Thừa Thiên Huế",
             City = "Huế",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -361,6 +366,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 10.8150,
             Longitude = 106.6600,
             TouristZoneSlug = null, // Not in 'quan-1-tphcm' zone
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -517,6 +523,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
         Property Hotel(string code, string city, string address) => new()
         {
             Id = Guid.NewGuid(), TenantId = tenant.Id, Name = code, Code = code,
+            IsPublished = true,
             Slug = code, City = city, Address = address, Status = PropertyStatus.Active
         };
         var saigon = Hotel("saigon", "TP. Hồ Chí Minh", "22 Nguyễn Huệ, Quận 1, TP. Hồ Chí Minh");
@@ -550,6 +557,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "marina-vung-tau",
             Address = "115 Trần Phú, Phường 5, Vũng Tàu, Bà Rịa - Vũng Tàu",
             City = "Bà Rịa - Vũng Tàu",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -562,6 +570,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "an-lam-thuan-an",
             Address = "21/4 Trung Street, Phường Vĩnh Phú, Bình Dương",
             City = "Bình Dương",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 
@@ -574,6 +583,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "anantara-hoi-an",
             Address = "1 Phạm Hồng Thái, Phường Cẩm Châu, Hội An, Quảng Nam",
             City = "Quảng Nam",
+            IsPublished = true,
             Status = PropertyStatus.Active
         };
 

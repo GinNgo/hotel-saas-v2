@@ -202,6 +202,16 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
     {
         try
         {
+            try
+            {
+                foreach (var item in ServiceCatalogItem.Defaults(tenantId, propertyId))
+                    context.ServiceCatalogItems?.Add(item);
+            }
+            catch (Exception ex) when (ex is NotImplementedException or NotSupportedException)
+            {
+                // Older test contexts omit optional catalog sets.
+            }
+
             if (context.RoomTypes == null || context.Rooms == null || context.RoomTypeRates == null)
             {
                 return 0;

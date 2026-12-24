@@ -2193,9 +2193,9 @@ export class ExploreSearchPageComponent implements OnInit {
 
   readonly budgetPresets = [
     { key: 'all', label: 'Tất cả mức giá', min: null, max: null },
-    { key: 'under_800k', label: 'Dưới 800k', min: null, max: 800000 },
+    { key: 'under_800k', label: 'Dưới 800k', min: null, max: 799999 },
     { key: '800k_2000k', label: '800k – 2 triệu', min: 800000, max: 2000000 },
-    { key: 'above_2000k', label: 'Trên 2 triệu', min: 2000000, max: null },
+    { key: 'above_2000k', label: 'Trên 2 triệu', min: 2000001, max: null },
   ];
   readonly priceRangeOptions = this.budgetPresets;
 
@@ -3294,7 +3294,7 @@ export class ExploreSearchPageComponent implements OnInit {
         this.applyPriceRange('800k_2000k', 800000, 2000000);
         return;
       }
-      const maxP = Number(chip.filterValue);
+      const maxP = chip.id === 'chip-price-800k' ? 799999 : Number(chip.filterValue);
       const matched = this.priceRangeOptions.find((r) => r.min === null && r.max === maxP);
       const isAlreadyActive = this.minPrice() === null && this.maxPrice() === maxP;
       this.applyPriceRange(
@@ -3331,7 +3331,7 @@ export class ExploreSearchPageComponent implements OnInit {
       if (chip.id === 'chip-price-800k-2000k') {
         return this.minPrice() === 800000 && this.maxPrice() === 2000000;
       }
-      return this.minPrice() === null && this.maxPrice() === chip.filterValue;
+      return this.minPrice() === null && this.maxPrice() === (chip.id === 'chip-price-800k' ? 799999 : chip.filterValue);
     }
     if (chip.filterKey === 'minStarRating') {
       return this.minStarRating() === chip.filterValue;
