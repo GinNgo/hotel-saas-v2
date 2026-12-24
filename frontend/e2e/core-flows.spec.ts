@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { allowMutation, buildWalkInSchedule, expectMutation, fixture, login, token } from './support';
+import { activeSessionItem, allowMutation, buildWalkInSchedule, expectMutation, fixture, login, token } from './support';
 
 test('01 B2C public discovery exposes 34 provinces, filter bar, and search results @public', async ({ page, request }) => {
   const provinces = await request.get('/api/locations/provinces');
@@ -168,27 +168,34 @@ test('04 VietQR-only B2C checkout, vnpay-return compatibility, and SePay webhook
   }
 });
 
-test('05 PMS owner login preserves HQ context after reload and rejects invalid session', async ({ page, request }) => {
-  const invalidResp = await request.get('/api/rooms', {
-    headers: { Authorization: 'Bearer invalid.jwt.token' }
-  });
-  expect(invalidResp.status()).toBe(401);
+for (const rememberMe of [false, true]) {
+  test(`05 PMS owner login preserves HQ context after reload and rejects invalid session (rememberMe=${rememberMe})`, async ({ page, request }) => {
+    const invalidResp = await request.get('/api/rooms', {
+      headers: { Authorization: 'Bearer invalid.jwt.token' }
+    });
+    expect(invalidResp.status()).toBe(401);
 
-  await login(page, 'OWNER');
-  await page.goto('/dashboard');
-  const currentMode = await page.evaluate(() => localStorage.getItem('hotelsaas_context_mode'));
-  if (currentMode !== 'hq') {
-    await page.getByRole('button', { name: /Đổi chi nhánh làm việc hoặc chuyển sang HQ/i }).click();
-    const hqBtn = page.locator('app-context-selector-dialog').getByRole('button', { name: /Tổng quan Cơ sở tổng|HQ/i }).first();
-    await expect(hqBtn).toBeVisible();
-    await hqBtn.click();
-  }
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('hotelsaas_context_mode'))).toBe('hq');
-  await page.reload();
-  await expect(page).toHaveURL(/\/dashboard/);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('hotelsaas_context_mode'))).toBe('hq');
-  expect(await page.evaluate(() => localStorage.getItem('hotel_saas_active_property_id'))).toBeNull();
-});
+    const duplicateKeys: string[] = [];
+    page.on('console', message => {
+      if (message.text().includes('NG0955')) duplicateKeys.push(message.text());
+    });
+    await login(page, 'OWNER', undefined, rememberMe);
+    await page.goto('/dashboard');
+    const currentMode = await activeSessionItem(page, 'hotelsaas_context_mode');
+    if (currentMode !== 'hq') {
+      await page.getByRole('button', { name: /Đổi chi nhánh làm việc hoặc chuyển sang HQ/i }).click();
+      const hqBtn = page.locator('app-context-selector-dialog').getByRole('button', { name: /Tổng quan Cơ sở tổng|HQ/i }).first();
+      await expect(hqBtn).toBeVisible();
+      await hqBtn.click();
+    }
+    await expect.poll(() => activeSessionItem(page, 'hotelsaas_context_mode')).toBe('hq');
+    await page.reload();
+    await expect(page).toHaveURL(/\/dashboard/);
+    await expect.poll(() => activeSessionItem(page, 'hotelsaas_context_mode')).toBe('hq');
+    expect(await activeSessionItem(page, 'hotel_saas_active_property_id')).toBeNull();
+    expect(duplicateKeys, 'The HQ selector must render one row per branch').toEqual([]);
+  });
+}
 
 test('06 walk-in reservation UI form creation, check-in and check-out', async ({ page }) => {
   allowMutation();

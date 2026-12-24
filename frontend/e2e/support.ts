@@ -10,7 +10,16 @@ export function allowMutation(): void {
   test.skip(process.env['E2E_ALLOW_MUTATIONS'] !== 'true', 'BLOCKED: E2E_ALLOW_MUTATIONS=true requires an approved disposable test dataset.');
 }
 
-export async function login(page: Page, role: string, returnUrl?: string): Promise<void> {
+// Mirror TokenStorageService.resolveActiveStorage. Never mix a tab session with an older
+// persisted context or return a credential to the test runner unless explicitly requested.
+export async function activeSessionItem(page: Page, key: string): Promise<string | null> {
+  return page.evaluate(item => {
+    const storage = sessionStorage.getItem('hotel_saas_access_token') ? sessionStorage : localStorage;
+    return storage.getItem(item);
+  }, key);
+}
+
+export async function login(page: Page, role: string, returnUrl?: string, rememberMe = false): Promise<void> {
   const email = fixture(`E2E_${role}_EMAIL`);
   const password = fixture(`E2E_${role}_PASSWORD`);
   const portal = role === 'GUEST' ? 'guest' : 'admin';
@@ -18,6 +27,7 @@ export async function login(page: Page, role: string, returnUrl?: string): Promi
   await page.goto(`/auth/login?${query}`);
   await page.locator('[formControlName="email"]').fill(email);
   await page.locator('#password, [formControlName="password"] input').first().fill(password);
+  await page.getByTestId('login-remember-me').setChecked(rememberMe);
   let result!: Awaited<ReturnType<Page['waitForResponse']>>;
   for (let attempt = 0; attempt < 3; attempt++) {
     const response = page.waitForResponse(r => r.url().includes('/api/auth/login') && r.request().method() === 'POST');
@@ -50,10 +60,18 @@ export async function login(page: Page, role: string, returnUrl?: string): Promi
     }
   }
   await expect(page).not.toHaveURL(/\/auth\/login/);
+  await expect.poll(() => page.evaluate(persistent => {
+    const expected = persistent ? localStorage : sessionStorage;
+    const other = persistent ? sessionStorage : localStorage;
+    return ['hotel_saas_access_token', 'hotel_saas_refresh_token'].every(
+      key => Boolean(expected.getItem(key)) && other.getItem(key) === null
+    );
+  }, rememberMe), { message: 'Store the token pair only in the selected login storage' }).toBe(true);
   if (auth.user?.globalRole === 'TenantStaff') {
     await expect.poll(() => page.evaluate(() => {
-      const mode = localStorage.getItem('hotelsaas_context_mode');
-      const tok = localStorage.getItem('hotel_saas_access_token');
+      const storage = sessionStorage.getItem('hotel_saas_access_token') ? sessionStorage : localStorage;
+      const mode = storage.getItem('hotelsaas_context_mode');
+      const tok = storage.getItem('hotel_saas_access_token');
       if (!tok) return false;
       try {
         const payload = JSON.parse(atob(tok.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) as { permissions?: string | string[] };
@@ -67,7 +85,7 @@ export async function login(page: Page, role: string, returnUrl?: string): Promi
 }
 
 export async function token(page: Page): Promise<string> {
-  const value = await page.evaluate(() => localStorage.getItem('hotel_saas_access_token'));
+  const value = await activeSessionItem(page, 'hotel_saas_access_token');
   expect(value, 'Login must provide a real access token').toBeTruthy();
   return value!;
 }
