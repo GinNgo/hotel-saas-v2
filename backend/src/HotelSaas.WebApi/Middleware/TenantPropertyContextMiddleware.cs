@@ -130,7 +130,12 @@ public sealed class TenantPropertyContextMiddleware
         }
 
         // ── 2. Pipeline Classification: Group 2 - Platform Endpoints ──────────
-        if (path.StartsWith("/api/platform/", StringComparison.OrdinalIgnoreCase) ||
+        // Support conversations carry no diagnostic grant. Staff must still resolve
+        // a current membership. Only the support controller may serve both roles.
+        var supportEndpoint = context.Request.Path.StartsWithSegments("/api/support/tickets") ||
+                              context.Request.Path.StartsWithSegments("/api/support/ice");
+        if ((supportEndpoint && globalRole == GlobalUserRole.SuperAdmin) ||
+            path.StartsWith("/api/platform/", StringComparison.OrdinalIgnoreCase) ||
             path.StartsWith("/api/admin/", StringComparison.OrdinalIgnoreCase))
         {
             if (globalRole != GlobalUserRole.SuperAdmin)

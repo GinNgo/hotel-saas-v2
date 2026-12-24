@@ -38,6 +38,7 @@ export const ROUTE_SEGMENT_MAP: Record<string, { label: string; icon?: string }>
   users: { label: 'Quản lý người dùng', icon: 'pi pi-users' },
   'admin-banners': { label: 'Quản lý banner', icon: 'pi pi-megaphone' },
   banners: { label: 'Quản lý banner', icon: 'pi pi-megaphone' },
+  'support-inbox': { label: 'Hỗ trợ hệ thống', icon: 'pi pi-comments' },
   'support-grants': { label: 'Ủy quyền hỗ trợ', icon: 'pi pi-key' },
   'support-access': { label: 'Ủy quyền hỗ trợ', icon: 'pi pi-key' },
   promotions: { label: 'Khuyến mãi & Voucher', icon: 'pi pi-ticket' },

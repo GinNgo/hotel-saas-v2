@@ -4,6 +4,7 @@ import { I18nService } from './core/i18n';
 import { authGuard, platformAdminGuard } from './core/guards/auth.guard';
 import { permissionGuard } from './core/guards/permission.guard';
 import { unsavedChangesGuard } from './core/guards/unsaved-changes.guard';
+import { ExperienceFlagsService } from './core/services/experience-flags.service';
 import { TokenStorageService } from './core/services/token-storage.service';
 
 const guestProfileAuthGuard: CanActivateFn = () => {
@@ -419,6 +420,12 @@ export const routes: Routes = [
         path: 'banners',
         redirectTo: 'admin-banners',
         pathMatch: 'full'
+      },
+      {
+        path: 'support-inbox',
+        title: 'Hỗ trợ hệ thống — LuxeStay',
+        canActivate: [() => inject(ExperienceFlagsService).support() || inject(Router).createUrlTree(['/dashboard'])],
+        loadComponent: () => import('./features/support-inbox/support-inbox.page').then(m => m.SupportInboxPage)
       },
       {
         path: 'support-grants',

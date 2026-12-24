@@ -120,6 +120,14 @@ public sealed class AiChatLocation
 /// <summary>Returns a grounded conversation reply and its navigation data.</summary>
 public sealed class AiChatResponse
 {
+    /// <summary>Optional private booking reference. Reading the booking requires a fresh ownership check.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Guid? GuestBookingId { get; set; }
+    /// <summary>UTC retention deadline for a saved guest conversation.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? ConversationExpiresAt { get; set; }
+    /// <summary>Locally curated illustrations for a destination question, never URLs supplied by the model.</summary>
+    public List<AiDestinationImage> DestinationImages { get; set; } = [];
     /// <summary>Gets or sets the Vietnamese reply text.</summary>
     public string Text { get; set; } = string.Empty;
     /// <summary>Gets or sets the map links built from matched properties.</summary>
@@ -133,6 +141,8 @@ public sealed class AiChatResponse
     /// <summary>Gets or sets whether rules generated the reply.</summary>
     public bool IsFallback { get; set; } = true;
 }
+
+public sealed record AiDestinationImage(string Slug, string Url, string Alt, string Source, bool Illustrative);
 
 public sealed class AiChatGroundingChunk
 {

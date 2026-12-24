@@ -120,6 +120,7 @@ export const CORE_VI = {
   'nav.staff': 'Nhân sự và phân quyền',
   'nav.roles': 'Phân quyền',
   'nav.subscriptions': 'Gói cước SaaS',
+  'nav.supportInbox': 'Hỗ trợ hệ thống',
   'nav.supportGrants': 'Ủy quyền hỗ trợ',
   'nav.auditLogs': 'Nhật ký hoạt động',
   'nav.groupPlatformAdmin': 'Quản lý chung',

@@ -82,8 +82,32 @@ export interface AiChatGroundingChunk {
   } | null;
 }
 
+export interface DestinationImage {
+  slug: string;
+  url: string;
+  alt: string;
+  source: string;
+  illustrative: boolean;
+}
+
+export interface GuestConversation {
+  id: string;
+  title: string;
+  expiresAt: string;
+  updatedAt: string;
+}
+
+export interface ConversationMessage extends AiChatMessage {
+  id: string;
+  createdAt: string;
+  response?: AiChatResponse | null;
+}
+
 /** Chat reply and navigation data returned for both Gemini and rule fallback. */
 export interface AiChatResponse {
+  guestBookingId?: string | null;
+  conversationExpiresAt?: string | null;
+  destinationImages?: DestinationImage[] | null;
   text: string;
   groundingChunks: AiChatGroundingChunk[];
   recommendedRooms: SuggestedRoomCardDto[];

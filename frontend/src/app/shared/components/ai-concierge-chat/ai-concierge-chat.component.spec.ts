@@ -7,6 +7,7 @@ import { JSDOM } from 'jsdom';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AiChatResponse, SuggestedRoomCardDto } from '../../../core/models/ai.model';
+import { GuestConversationsService } from '../../../core/services/guest-conversations.service';
 import { AiService } from '../../../core/services/ai.service';
 import { AiConciergeChatComponent } from './ai-concierge-chat.component';
 
@@ -25,6 +26,22 @@ class BookingRouteStub {}
 
 describe('AiConciergeChatComponent', () => {
   const sendChatMessage = vi.fn<AiService['sendChatMessage']>();
+  const item = { id: 'thread', title: 'Đà Nẵng', expiresAt: '2099-12-31T00:00:00Z', updatedAt: '2026-12-01T00:00:00Z' };
+  const api = {
+    booking: vi.fn<GuestConversationsService['booking']>(),
+    create: vi.fn<GuestConversationsService['create']>(),
+    list: vi.fn<GuestConversationsService['list']>(),
+    send: vi.fn<GuestConversationsService['send']>(),
+    messages: vi.fn<GuestConversationsService['messages']>(),
+    delete: vi.fn<GuestConversationsService['delete']>(),
+  };
+
+  function login(id = 'guest-a'): void {
+    fixture.componentRef.setInput('saveHistory', true);
+    fixture.componentRef.setInput('accountKey', id);
+    fixture.detectChanges();
+  }
+
   let fixture: ComponentFixture<AiConciergeChatComponent>;
   let root: HTMLElement;
 
@@ -86,7 +103,10 @@ describe('AiConciergeChatComponent', () => {
   }
 
   beforeEach(async () => {
-    sendChatMessage.mockReset();
+    vi.resetAllMocks();
+    api.create.mockReturnValue(of(item));
+    api.list.mockReturnValue(of([item]));
+    api.delete.mockReturnValue(of(undefined));
     TestBed.configureTestingModule({
       imports: [AiConciergeChatComponent],
       providers: [
@@ -98,6 +118,7 @@ describe('AiConciergeChatComponent', () => {
           { path: 'booking/status/:token', component: BookingRouteStub },
           { path: 'booking/hold', component: BookingRouteStub },
         ]),
+        { provide: GuestConversationsService, useValue: api },
         { provide: AiService, useValue: { sendChatMessage } },
       ],
     });
@@ -349,7 +370,7 @@ describe('AiConciergeChatComponent', () => {
     expect(anchor.className).toContain('z-50');
   });
 
-  it('hides the closed AI FAB only below lg on /booking/explore while preserving open chat access across routes', async () => {
+  it('raises the closed AI FAB above map controls on /booking/explore while preserving open chat access across routes', async () => {
     getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -368,8 +389,8 @@ describe('AiConciergeChatComponent', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     const exploreFab = getElement('[data-testid="ai-fab"]');
-    expect(exploreFab.className).toContain('hidden');
-    expect(exploreFab.className).toContain('lg:flex');
+    expect(exploreFab.className).toContain('explore');
+    expect(exploreFab.className).toContain('flex');
 
     exploreFab.click();
     fixture.detectChanges();
@@ -424,12 +445,12 @@ describe('AiConciergeChatComponent', () => {
     expect(header.className).toContain('text-[var(--brand-primary-fg)]');
     expect(header.className).not.toContain('from-teal-800');
     expect(header.className).not.toContain('to-slate-900');
-    expect(header.textContent).toContain('Tư vấn phòng & điểm lân cận');
+    expect(header.textContent).toContain('Phòng & điểm đến');
     expect(header.querySelectorAll('svg').length).toBe(3);
     expect(header.querySelector('i.pi')).toBeNull();
 
     const input = getElement<HTMLTextAreaElement>('textarea');
-    expect(input.getAttribute('placeholder')).toBe('Nhập yêu cầu tìm phòng...');
+    expect(input.getAttribute('placeholder')).toBe('Hỏi về điểm đến, phòng…');
     expect(input.className).toContain('overflow-y-hidden');
 
     const sendBtn = getElement<HTMLButtonElement>('button[aria-label="Gửi tin nhắn"]');
@@ -465,5 +486,127 @@ describe('AiConciergeChatComponent', () => {
     sendChatMessage.mockReturnValue(of(reply));
     submitMessage('Tìm phòng Đà Lạt');
     expect(root.querySelector('[data-testid="ai-quick-prompts"]')).toBeNull();
+  });
+
+  it('keeps draft and position while enlarging a curated destination and a room photo', async () => {
+    sendChatMessage.mockReturnValue(of({ ...reply, recommendedRooms: [room], destinationImages: [
+      { slug: 'da-nang', url: '/images/danang-ocean-suites.webp', alt: 'Bờ biển', source: 'LuxeStay', illustrative: true },
+      { slug: 'unsafe', url: '//other.test/foo.jpg', alt: 'offsite', source: 'Offsite', illustrative: false },
+    ] }));
+    submitMessage('Đà Nẵng');
+    enterMessage('Hỏi thêm');
+    await fixture.whenStable();
+    const log = getElement('[role="log"]');
+    log.scrollTop = 62;
+    expect(log.querySelectorAll('figure')).toHaveLength(1);
+    expect(log.textContent).toContain('Ảnh minh họa');
+    for (const selector of ['[data-testid="ai-destination-image"]', 'article button']) {
+      const opener = getElement<HTMLButtonElement>(selector);
+      opener.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const preview = getElement('[data-testid="ai-image-preview"]');
+      expect(preview.querySelector('img')?.src).toBe(opener.querySelector('img')?.src);
+      preview.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(opener);
+      expect(log.scrollTop).toBe(62);
+      expect(getElement<HTMLTextAreaElement>('textarea').value).toBe('Hỏi thêm');
+    }
+  });
+
+  it('cancels a pending reply and erases the visible conversation and draft on account change', () => {
+    login();
+    const pending = new Subject<AiChatResponse>();
+    api.send.mockReturnValue(pending);
+    submitMessage('Tin riêng tư');
+    enterMessage('Bản nháp');
+    login('guest-b');
+    pending.next(reply);
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain(reply.text);
+    expect(root.textContent).not.toContain('Tin riêng tư');
+    expect(getElement<HTMLTextAreaElement>('textarea').value).toBe('');
+    expect(sendChatMessage).not.toHaveBeenCalled();
+  });
+
+  it('offers sign-in without exposing a booking in public mode', () => {
+    sendChatMessage.mockReturnValue(of({ ...reply, modelUsed: 'sign-in-required' }));
+    submitMessage('Lần trước mình ở đâu?');
+    expect(getElement<HTMLAnchorElement>('[data-testid="ai-login"]').getAttribute('href')).toContain('/auth/login?portal=guest');
+    expect(api.booking).not.toHaveBeenCalled();
+  });
+
+  it('loads booking details on demand and discards a late result after account switch', () => {
+    login();
+    const guestBookingId = '00000000-0000-4000-8000-000000001010';
+    api.send.mockReturnValue(of({ ...reply, modelUsed: 'account-history', guestBookingId }));
+    const detail = {
+      property: { id: 'hotel', name: 'Hội An Riverside', slug: 'hoi-an', address: '', city: '' },
+      roomTypeName: 'Hoa Mai', status: 'Confirmed', checkInDate: '2027-05-02', checkOutDate: '2027-05-04',
+    };
+    const pending = new Subject<typeof detail>();
+    api.booking.mockReturnValueOnce(of(detail)).mockReturnValueOnce(pending);
+    submitMessage('Mình đã đặt chỗ nào sắp tới?');
+    expect(api.booking).not.toHaveBeenCalled();
+    const button = getElement<HTMLButtonElement>('[data-testid="ai-booking"]');
+    button.click();
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Hội An Riverside');
+    expect(root.textContent).toContain('Đã xác nhận');
+    expect(api.booking).toHaveBeenCalledWith(guestBookingId);
+    button.click();
+    button.click();
+    login('guest-b');
+    pending.next(detail);
+    fixture.detectChanges();
+    expect(root.textContent).not.toContain('Hội An Riverside');
+    expect(root.querySelector('[data-testid="ai-booking"]')).toBeNull();
+  });
+
+  it('keeps room text but suppresses disabled or external photos', () => {
+    sendChatMessage.mockReturnValue(of({ ...reply, recommendedRooms: [{ ...room, imageUrl: 'https://example.invalid/unverified.jpg' }] }));
+    submitMessage('Tìm phòng Đà Nẵng');
+    expect(getElement('article').querySelector('img')).toBeNull();
+    fixture.componentRef.setInput('showImages', false);
+    sendChatMessage.mockReturnValue(of({ ...reply, recommendedRooms: [room] }));
+    submitMessage('Phòng khác');
+    expect(root.querySelector('article img')).toBeNull();
+    expect(root.textContent).toContain(room.roomTypeName);
+  });
+
+  it('uses one stable private message key on retry', () => {
+    login();
+    api.send.mockReturnValueOnce(throwError(() => ({status: 503}))).mockReturnValueOnce(of(reply));
+    submitMessage('Lịch sử đặt phòng');
+    getElement<HTMLButtonElement>('[role="log"] button').click();
+    fixture.detectChanges();
+    expect(api.create).toHaveBeenCalledTimes(1);
+    expect(api.send.mock.calls[0]).toEqual(api.send.mock.calls[1]);
+    expect(api.send.mock.calls[0][0]).toBe(item.id);
+    expect(root.textContent).toContain(reply.text);
+  });
+
+  it('filters expired chats, reopens messages and deletes with confirmation', () => {
+    login();
+    api.list.mockReturnValue(of([item, { ...item, id: 'expired', title: 'Old', expiresAt: new Date().toISOString() }]));
+    api.messages.mockReturnValue(of([{ id: 'm1', createdAt: item.updatedAt, role: 'assistant', content: 'Tin đã gửi' }]));
+    const click = (id: string) => {
+      getElement<HTMLButtonElement>('[data-testid="' + id + '"]').click();
+      fixture.detectChanges();
+    };
+    click('ai-history');
+    expect(root.textContent).not.toContain('Old');
+    click('ai-chat-resume');
+    expect(root.textContent).toContain('Tin đã gửi');
+    click('ai-history');
+    click('ai-chat-delete');
+    expect(api.delete).not.toHaveBeenCalled();
+    Array.from(root.querySelectorAll('button')).find(btn => btn.textContent?.trim() === 'Xác nhận xóa')!.click();
+    fixture.detectChanges();
+    expect(api.delete).toHaveBeenCalledWith(item.id);
+    click('ai-history');
+    expect(root.textContent).not.toContain('Tin đã gửi');
   });
 });

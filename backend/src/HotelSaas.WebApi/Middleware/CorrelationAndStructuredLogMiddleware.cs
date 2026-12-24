@@ -500,7 +500,10 @@ public sealed class CorrelationAndStructuredLogMiddleware
         }
 
         return path.StartsWith("/api/", StringComparison.OrdinalIgnoreCase) &&
-               !path.StartsWith("/api/platform/observability/logs", StringComparison.OrdinalIgnoreCase);
+               !path.StartsWith("/api/platform/observability/logs", StringComparison.OrdinalIgnoreCase) &&
+               !path.StartsWith("/api/guest/", StringComparison.OrdinalIgnoreCase) &&
+               !path.StartsWith("/api/support/", StringComparison.OrdinalIgnoreCase) &&
+               !path.StartsWith("/api/ai/", StringComparison.OrdinalIgnoreCase);
     }
 
     public async Task InvokeAsync(
