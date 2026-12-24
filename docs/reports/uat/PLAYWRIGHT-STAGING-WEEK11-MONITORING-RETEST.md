@@ -77,3 +77,21 @@ Song song với 2 kịch bản E2E mới trong `frontend/e2e/platform-monitoring
 > **Phân định bắt buộc:**
 > - **Đã hoàn tất ở mức kiểm thử tự động & kỹ thuật:** `19 / 19` kịch bản Playwright E2E PASS trên Staging (`sha-2db3912d01c5`), xác nhận hồi quy `17/17` luồng nghiệp vụ cốt lõi cùng `2/2` kịch bản `/platform-monitoring`, ma trận RBAC `401/403/200`, `5/5` sức khỏe hạ tầng và khử PII Tầng 1 (`LEAKED_PII = []`).
 > - **Chưa hoàn tất (tách biệt hoàn toàn):** Phiên nghiệm thu người dùng thật **`UAT 29 ca 3 vai trò`**, bấm giờ thao tác người thật **`KPI-01` (`>= 10` lượt)**, **`KPI-02` (`Check-in / Check-out`)** và khảo sát mức độ dễ sử dụng **`SUS` (`>= 10` phiếu hợp lệ)** hiện vẫn giữ nguyên trạng thái **`WAITING FOR HUMAN PARTICIPANTS` (`0` lượt người tham gia thật)**. Nhóm tuyệt đối không quy đổi thời lượng chạy Playwright làm số liệu KPI hay tạo phiếu SUS giả lập.
+
+---
+
+## 5. Mốc Tái Kiểm Chứng Độc Lập Bởi Trần Trọng Tân (`22/12/2026` — Read-Only Staging)
+
+Nhằm xác minh độc lập trạng thái vận hành thực tế của Staging mà không ghi đè mốc `17/12/2026` (`sha-2db3912d01c5`), sinh viên **Trần Trọng Tân (`24TX810025`, `trantrongtan096`)** thực hiện kiểm chứng read-only ngày `22/12/2026`:
+
+| Hạng mục | Kết quả xác minh thực tế (`22/12/2026 16:50–16:53 +07:00`) |
+| :--- | :--- |
+| **Baseline mã nguồn kiểm thử (Local)** | `origin/develop @ 4ac78fa6e8483fcfe7cd9df5a337e1ea501336bb` (`feature/tan-week11-human-uat-kpi-sus-thesis`) |
+| **Phiên bản triển khai tham chiếu (CD Run)** | GitHub Actions [`cd-vps.yml` Run `50887442883`](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50887442883) (`2026-12-21T20:04:44Z`, `success`) chạy từ commit [`ccedbb99`](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97254b9259399adf28b11ae99) *(lưu ý: không có quyền SSH vào VPS nên chưa kiểm tra trực tiếp container image digest đang chạy trên máy chủ)* |
+| **Kiểm tra `/health/ready`** | **HTTP `200 OK`** (`{"status":"ready","database":"connected","timestamp":"2026-12-22T09:49:30.8955872Z"}`) |
+| **Kiểm tra Fail-Closed `/api/platform/monitoring/*`** | **PASS** — `4 / 4` ẩn danh trả **HTTP `401`** (`GET /health`, `/overview`, `/traces`, `POST /client-errors`); tài khoản `OWNER` hợp lệ bị chặn **HTTP `403`** cả 3 API và điều hướng `/forbidden` |
+| **Playwright Staging Read-Only (`E2E_ALLOW_MUTATIONS=false`)** | **`5 / 5` PASS (`19,67s`)**, `0` Failed, `0` Skipped, `0` Flaky (`Playwright 1.66.0`, Chromium `160.0.8195.19`): `01 B2C discovery` (`9,28s`), `02 Property detail` (`1,69s`), `04 VietQR/SePay @public` (`1,32s`), `05 PMS owner login & HQ reload` (`3,19s`), `platform-monitoring 02 Fail-closed RBAC 401/403` (`2,47s`) |
+| **14 / 19 kịch bản Staging còn lại** | **Chưa chạy xác minh độc lập (`BLOCKED` — không phải `FAIL`):** `2` ca cần `SuperAdmin` (tài khoản hiện tại trả `HTTP 401`), `11` ca cần `MANAGER`/`RECEPTIONIST`/`HOUSEKEEPER` thực thụ (không dùng `OWNER*` thay thế để nghiệm thu phân quyền), `1` ca (`Flow 03`) cần `E2E_ALLOW_MUTATIONS=true` & mã khuyến mãi cô lập dù `STG-GUEST-VIP` đã `PhoneVerified=true` |
+| **Đối chiếu Playwright Local (`22/12/2026`, `4ac78fa`)** | **`19 / 19` PASS (`79,53s`)**, `0` Failed, `0` Skipped, `0` Flaky trên Local Stack (`Backend :5283` + `Frontend :3000` + PostgreSQL tạm `hotel_saas_week11_e2e`) |
+| **Kiểm tra TypeScript Strict E2E (`5` file spec + config)** | **`0` lỗi** (`tsc --ignoreConfig --noEmit --strict --skipLibCheck --types node`) |
+| **Log chi tiết ngoài Git** | `D:\hotel-saas-v2-week11-artifacts\playwright-staging-verified-20261222.log` · `D:\hotel-saas-v2-week11-artifacts\playwright-local-20261222.log` |
