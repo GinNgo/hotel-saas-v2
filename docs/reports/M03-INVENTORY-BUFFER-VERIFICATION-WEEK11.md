@@ -1,121 +1,217 @@
-**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**  
-**KHOA CÔNG NGHỆ THÔNG TIN - BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-# BIÊN BẢN ĐỐI CHIẾU SQL TỒN PHÒNG, ĐỆM DỌN PHÒNG 30 PHÚT & CHỐNG TRÙNG PHÒNG (CHỈ TIÊU M03 - TUẦN 11)
+# BIÊN BẢN ĐỐI CHIẾU TỒN PHÒNG VÀ THỜI GIAN ĐỆM DỌN PHÒNG 30 PHÚT – TUẦN 11 (M03)
 
-**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2 - LuxeStay Cloud)  
-**GVHD:** ThS. Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`)  
-**Tài liệu đối chiếu:** [Cam kết sản phẩm & 19 Metric](CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md) · [Biên bản AI Grounding M16](M16-AI-GROUNDING-VERIFICATION-WEEK11.md) · [Biên bản DR & Rollback M12](dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md)
+**Mã đề tài:** 578\
+**Tên đề tài:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2 – LuxeStay Cloud)\
+**Giảng viên hướng dẫn:** Huỳnh Xuân Phụng\
+**Sinh viên thực hiện:** Ngô Võ Tuấn An (24TX810001), Trần Trọng Tân (24TX810025)\
+**Ngày cập nhật:** 25/12/2026
 
----
+## 1. Mục đích và phương pháp kiểm tra
 
-## 1. Phạm vi & Phương pháp kiểm toán cơ sở dữ liệu
+Căn cứ [Bản cam kết sản phẩm cuối cùng và bộ chỉ số đánh giá](CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md), chỉ tiêu M03 đánh giá độ chính xác của dữ liệu tồn phòng và quy tắc thời gian đệm dọn phòng 30 phút, với ngưỡng cam kết tối thiểu 99%.
 
-| Hạng mục | Thông tin xác minh thực tế |
-| :--- | :--- |
-| **Thời điểm truy vấn (UTC+7)** | Đợt đọc SQL chính: `2026-12-17 19:32 +07:00` (trước lượt chạy Playwright `19/19`) · Đối chiếu hậu E2E trong diễn tập DR: `2026-12-17 19:51 +07:00` |
-| **Môi trường & Phiên bản** | Cơ sở dữ liệu PostgreSQL `17.11` (`hotel_saas_staging`) trên VPS Staging `https://luxustay.duckdns.org` · `origin/main` tại [`2db3912d01c5`](https://github.com/GinNgo/hotel-saas-v2/commit/2db3912d01c5) (`sha-2db3912d01c5`) |
-| **Chế độ thực thi an toàn** | Giao dịch chỉ đọc bắt buộc (`SET default_transaction_read_only = on`), chỉ thực thi `SELECT`, `0` thao tác ghi/xóa, không trích xuất dữ liệu định danh cá nhân (PII) |
-| **Kết quả kiểm định `M03`** | **`100%` sạch trùng phòng (`0` cặp double-booking đang hoạt động hoặc giữ chỗ còn hạn)** · **`47 / 47` (`100%`) cơ sở cấu hình `BufferMinutes = 30`** *(vượt ngưỡng cam kết `M03 >= 99%` ở mức kiểm toán cơ sở dữ liệu)* |
+Nhóm thực hiện đối chiếu dữ liệu đặt phòng, trạng thái phòng, thời hạn giữ phòng và cấu hình thời gian đệm trên cơ sở dữ liệu Staging.
 
----
+| Hạng mục | Thông tin |
+| - | - |
+| Môi trường | [Staging – LuxeStay Cloud](https://luxustay.duckdns.org/) |
+| Cơ sở dữ liệu | PostgreSQL 17.11 – `hotel_saas_staging` |
+| Đợt kiểm tra thứ nhất | 17/12/2026, lúc 19:32 và 19:51 (UTC+7) |
+| Người thực hiện | Ngô Võ Tuấn An |
+| Đợt kiểm tra thứ hai | 22/12/2026, lúc 18:16 (UTC+7) |
+| Người thực hiện | Trần Trọng Tân |
+| Phương pháp | Truy vấn SQL chỉ đọc, đối chiếu với logic nghiệp vụ và kết quả kiểm thử tích hợp |
 
-## 2. Thống kê tồn kho cơ sở lưu trú & Cấu hình đệm dọn phòng 30 phút
+Các truy vấn được thực hiện trong chế độ chỉ đọc, không thay đổi dữ liệu và không trích xuất thông tin định danh cá nhân.
 
-| Thực thể (`hotel_saas_staging`) | Tổng số bản ghi | Chi tiết trạng thái & Toàn vẹn cấu hình |
-| :--- | ---: | :--- |
-| **`Tenants` (Doanh nghiệp)** | **`12`** | `12 / 12` đang hoạt động (`Status = 2` Active) |
-| **`Properties` (Cơ sở / Chi nhánh)** | **`47`** | `47 / 47` đang hoạt động (`Status = 1`); **`43` Published** / `4` Unpublished; **`47 / 47` (`100%`) cấu hình `BufferMinutes = 30`** |
-| **`RoomTypes` (Hạng phòng)** | **`79`** | `79 / 79` đều gắn phòng hoạt động (`77` hạng phòng thuộc `43` cơ sở đang công bố) |
-| **`Rooms` (Phòng vật lý)** | **`171`** | `171 / 171` đang hoạt động (`IsActive = true`): `166` `Available` + `5` `Dirty/Cleaning` |
-| **`Reservations` (Đơn đặt phòng)** | **`34`** *(trước E2E)* / **`39`** *(sau E2E)* | `0` bản ghi `NULL RoomId`, `0` đơn có khoảng ngày không hợp lệ hoặc trùng ngày nhận/trả (`CheckOutDate <= CheckInDate`) |
+## 2. Kết quả đối chiếu ngày 17/12/2026
 
-### Phân bổ trạng thái `34` đơn đặt phòng tại mốc đọc SQL trước E2E:
+Đợt kiểm tra thứ nhất được thực hiện trên phiên bản Staging tại commit [`2db3912d01c5`](https://github.com/GinNgo/hotel-saas-v2/commit/2db3912d01c5), kết hợp với đợt kiểm thử Playwright và diễn tập sao lưu, khôi phục dữ liệu.
 
-| Trạng thái (`Status`) | Số lượng | Tỷ trọng | Ghi chú kiểm chứng |
-| :--- | ---: | ---: | :--- |
-| `PendingPayment (1)` | `14` | `41,18%` | `14 / 14` đều có `HoldExpiresAtUtc` (`0` NULL); xem Mục 4.1 |
-| `Confirmed (2)` | `3` | `8,82%` | Tham gia tập kiểm tra chặn trùng phòng đang hoạt động |
-| `CheckedIn (3)` | `0` | `0,00%` | Không có lượt lưu trú trùng lịch |
-| `CheckedOut (4)` | `8` | `23,53%` | Đơn lịch sử đã hoàn tất trả phòng |
-| `Cancelled (5)` | `5` | `14,71%` | Đơn đã hủy, giải phóng phòng |
-| `NoShow (6)` | `4` | `11,76%` | Đơn không đến nhận phòng |
-| **Tổng cộng** | **`34`** | **`100,00%`** | *(Sau lượt Playwright `19/19`, bảng `Reservations` tăng lên `39` dòng — xác nhận trong [DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md](dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md))* |
+### 2.1. Thống kê dữ liệu hệ thống
 
----
+| Nội dung | Số lượng | Kết quả kiểm tra |
+| - | -: | - |
+| Doanh nghiệp | 12 | 12/12 đang hoạt động |
+| Cơ sở lưu trú | 47 | 43 công bố, 4 chưa công bố |
+| Cấu hình thời gian đệm 30 phút | 47/47 | 100% đúng cấu hình |
+| Hạng phòng | 79 | 79/79 có phòng hoạt động |
+| Phòng | 171 | 166 phòng Available, 5 phòng Dirty/Cleaning |
+| Đơn đặt phòng trước kiểm thử E2E | 34 | Không ghi nhận RoomId bị thiếu hoặc khoảng ngày không hợp lệ theo truy vấn kiểm tra |
+| Đơn đặt phòng sau kiểm thử E2E | 39 | Đối chiếu với kết quả kiểm thử và diễn tập khôi phục dữ liệu |
 
-## 3. Kiểm tra trùng phòng (`Double-Booking`) & Tuân thủ khoảng đệm 30 phút
+### 2.2. Phân bổ trạng thái đơn đặt phòng trước kiểm thử E2E
 
-Truy vấn tự nối trên bảng `Reservations` kiểm tra mọi cặp đơn khác nhau gán cùng `RoomId` có khoảng thời gian `[CheckInDate, CheckOutDate)` giao nhau:
+| Trạng thái | Số lượng | Tỷ lệ |
+| - | -: | -: |
+| PendingPayment – Chờ thanh toán | 14 | 41,18% |
+| Confirmed – Đã xác nhận | 3 | 8,82% |
+| CheckedIn – Đã nhận phòng | 0 | 0,00% |
+| CheckedOut – Đã trả phòng | 8 | 23,53% |
+| Cancelled – Đã hủy | 5 | 14,71% |
+| NoShow – Không đến nhận phòng | 4 | 11,76% |
+| **Tổng cộng** | **34** | **100%** |
 
-| Tập phạm vi kiểm tra | Số cặp trùng lịch | Tỷ lệ sạch | Kết luận |
-| :--- | ---: | ---: | :--- |
-| **Đơn chặn phòng đang hoạt động** (`Status IN (2, 3)` — `Confirmed`, `CheckedIn`) | **`0` cặp** | **`100,00%`** | **ĐẠT (`>= 99%`)** |
-| **Đơn đang hoạt động + Giữ chỗ còn hạn** (`Status IN (2, 3)` + `Status = 1` với `HoldExpiresAtUtc > NOW()`) | **`0` cặp** | **`100,00%`** | **ĐẠT (`>= 99%`)** |
-| **Đối chiếu toàn lịch sử gồm đã trả phòng** (`Status IN (2, 3, 4)`) | `1` cặp tái sử dụng tuần tự | `100,00%` không trùng đồng thời | Xem phân tích chi tiết bên dưới |
+### 2.3. Kiểm tra đặt phòng trùng
 
-### Giải trình 1 cặp tái sử dụng tuần tự lịch sử (không phải double-booking):
-- **Phạm vi:** Phòng `101` thuộc cơ sở `Khach San Sai Gon Central Luxury`, cùng khoảng lịch ngày `2026-12-17..18`.
-- **Trình tự thời gian xác minh từ DB:** Đơn `RES-X3YB5P` đã hoàn tất trả phòng (`CheckedOut`) vào lúc **`2026-12-16 17:37Z`**, **trước** khi đơn `RES-BDU79U` được khởi tạo vào lúc **`2026-12-16 19:05Z`** (khoảng cách thực tế **`88` phút**, lớn hơn ngưỡng đệm dọn phòng `30` phút và hoàn toàn không tồn tại song song).
+Thực hiện truy vấn đối chiếu các đơn đặt cùng `RoomId` có khoảng thời gian lưu trú giao nhau.
 
----
+| Phạm vi kiểm tra | Kết quả |
+| - | - |
+| Đơn Confirmed và CheckedIn | Không phát hiện cặp đơn trùng lịch |
+| Đơn đang chặn phòng và lượt giữ phòng còn hạn | Không phát hiện cặp đơn trùng lịch |
+| Đối chiếu lịch sử, bao gồm đơn đã trả phòng | Ghi nhận 1 cặp đơn sử dụng cùng phòng liên tiếp |
 
-## 4. Hai ghi nhận vận hành minh bạch trên dữ liệu Staging
+Cặp đơn sử dụng cùng phòng liên tiếp được ghi nhận tại phòng 101, thuộc cơ sở Khach San Sai Gon Central Luxury:
 
-Trong quá trình kiểm toán chỉ đọc, nhóm ghi nhận trung thực **2 vấn đề vệ sinh vận hành** trên cơ sở dữ liệu Staging (nhóm không can thiệp sửa mã nguồn hay xóa dữ liệu trong phiên kiểm toán này để giữ nguyên hiện trạng kiểm chứng):
+- Đơn `RES-X3YB5P` hoàn tất trả phòng lúc 17:37 UTC ngày 16/12/2026.
 
-### 4.1. Trạng thái các bản ghi giữ chỗ `PendingPayment` đã quá hạn (`14 / 14`)
-- Toàn bộ **`14 / 14`** bản ghi `PendingPayment (Status = 1)` trong cơ sở dữ liệu đều có cột `HoldExpiresAtUtc` hợp lệ (`0` NULL), trong đó `0` giữ chỗ còn hạn và **`14 / 14` đã quá hạn (`HoldExpiresAtUtc <= NOW()`) nhưng vẫn giữ nguyên `Status = 1`**.
-- **Đánh giá tác động:** Các bản ghi này **không gây khóa tồn phòng hoặc lỗi trùng phòng** vì truy vấn kiểm tra phòng trống lọc theo điều kiện `HoldExpiresAtUtc > NOW()`. Tuy nhiên, việc các giữ chỗ quá hạn chưa được background worker tự động chuyển sang trạng thái hết hạn/hủy cần được rà soát để giữ số liệu thống kê trạng thái đơn sạch hơn trong vận hành dài hạn.
+- Đơn `RES-BDU79U` được tạo lúc 19:05 UTC cùng ngày.
 
-### 4.2. Tồn dư 5 doanh nghiệp tải lịch sử `K6 * Chain` đang ở trạng thái công bố (`IsPublished = true`)
+- Khoảng cách giữa hai thời điểm là 88 phút, lớn hơn thời gian đệm quy định 30 phút. Không ghi nhận hai đơn đồng thời chặn phòng.
 
-Phân loại toàn bộ `12` doanh nghiệp (`47` cơ sở) trên Staging cho thấy dữ liệu tải từ đợt kiểm thử hiệu năng `k6` trước đây vẫn đang công khai trên cổng B2C:
+Kết quả kiểm tra ngày 17/12 được công bố tại [PR #83](https://github.com/GinNgo/hotel-saas-v2/pull/83).
 
-| Nhóm doanh nghiệp trên Staging | Số Tenant | Số Property (Published) | Số phòng hoạt động | Số đơn đặt phòng | Ghi chú |
-| :--- | ---: | :--- | ---: | ---: | :--- |
-| **Chuỗi Demo chính thức `34` tỉnh/thành** (`Sun Coast Hotels & Resorts` `18` CS, `Vietnam Eco & Heritage Resorts` `10` CS, `Grand Hotel Group` `6` CS) | `3` | `34` (`34 / 34` Published) | `136` (`68` hạng phòng) | — | Dữ liệu chuẩn `34` tỉnh/thành (`BufferMinutes = 30`, `FirstHours = 2`) |
-| **Chuỗi E2E / Nội bộ Staging** (`Khach San Sai Gon Central Luxury` `1/2` Published + `3` khách sạn nội bộ chưa công bố tại TP.HCM) | `4` | `5` (`1 / 5` Published) | `10` *(CS công bố)* | `17` *(Sài Gòn Central)* | Phục vụ kiểm thử E2E & UAT cô lập |
-| **Chuỗi tải lịch sử `K6 * Chain`** *(cần tách/ẩn trước demo)* | **`5`** | **`8` (`8 / 8` Published)** | **`24`** | **`2`** | Xuất hiện trên kết quả tìm kiếm B2C & AI (xem `M16-06`) |
+## 3. Kết quả kiểm tra độc lập ngày 22/12/2026
 
-Danh sách đọc-chỉ `5` doanh nghiệp `K6 * Chain` ghi nhận tại mốc `17/12/2026`:
-- `dc56a429` — `K6 SignalR Chain 1794691589338-330608`: `2 / 2` Published (`Branch 1` Hà Nội, `Branch 2` Ho Chi Minh), `6` phòng, `0` đơn.
-- `a0787e1d` — `K6 SignalR Chain 1794691900822-191520`: `2 / 2` Published (`Branch 1` Hà Nội, `Branch 2` Ho Chi Minh), `6` phòng, `0` đơn.
-- `0376e35b` — `K6 SignalR Chain 1794691983499-895265`: `2 / 2` Published (`Branch 1` Hà Nội, `Branch 2` Ho Chi Minh), `6` phòng, `0` đơn.
-- `addd9044` — `K6 SignalR Chain 1797057501640-286154`: `1 / 1` Published (`Branch 1` Hà Nội), `3` phòng, `0` đơn.
-- `7f57a271` — `K6 VNPay Chain 1794692010293-982306`: `1 / 1` Published (`K6 VNPay Hotel` Hà Nội), `3` phòng, `2` đơn.
+Trần Trọng Tân thực hiện truy vấn chỉ đọc trên Staging và đối chiếu với logic xử lý trong `ReservationTimeHelper.cs`, gồm:
 
-**Khuyến nghị:** Trước phiên demo Hội đồng và phiên trải nghiệm người dùng thật, thực hiện thao tác `IsPublished = false` (hoặc lưu trữ/vô hiệu hóa) có xác nhận của nhóm đối với `5` doanh nghiệp `K6 * Chain` trên để tách sạch danh mục tìm kiếm công khai `34` tỉnh/thành.
+- `GetEffectiveStayUtcInterval`: xác định khoảng thời gian lưu trú thực tế.
 
----
+- `HasOverlap`: kiểm tra khoảng thời gian giao nhau.
 
-## 5. Kết luận & Ranh giới nghiệm thu
+- `IsBlockingReservation`: xác định đơn đặt phòng đang chặn tồn phòng.
 
-- **Mức kiểm toán SQL & dữ liệu hệ thống:** Đạt **`100%` độ chính xác tồn phòng không trùng lịch (`0` double-booking)** và **`47 / 47` (`100%`) cơ sở áp dụng `BufferMinutes = 30`**, đáp ứng ngưỡng định lượng **`M03 >= 99%`**.
-- **Ranh giới nghiệm thu người thật:** Kết quả này xác minh tính toàn vẹn của dữ liệu và quy tắc đệm trong PostgreSQL Staging; việc đánh giá cảm nhận và đối chiếu trong kịch bản thao tác người tham gia thật vẫn thuộc phạm vi `GAP-W11-03` (`WAITING FOR HUMAN PARTICIPANTS`).
+- Dữ liệu `StartAtUtc`, `EndAtUtc` và `HoldExpiresAtUtc` trong JSON snapshot của `Reservation.Notes`.
 
----
+### 3.1. So sánh kết quả giữa hai đợt kiểm tra
 
-## 6. Mốc Tái Kiểm Toán Độc Lập Theo `ReservationTimeHelper` (`22/12/2026 18:16 +07:00`)
+| Nội dung | 17/12/2026 | 22/12/2026 |
+| - | -: | -: |
+| Doanh nghiệp đang hoạt động | 12/12 | 13/13 |
+| Tổng số cơ sở | 47 | 48 |
+| Cơ sở đã công bố | 43 | 44 |
+| Cơ sở cấu hình `BufferMinutes = 30` | 47/47 | 48/48 |
+| Hạng phòng | 79 | 80 |
+| Phòng đang hoạt động | 171 | 174 |
+| Đơn có JSON snapshot hợp lệ | Chưa đối chiếu | 39/39 |
+| Đơn PendingPayment đã quá hạn | 14/14 | 15/15 |
+| Lượt giữ phòng còn hạn | 0 | 0 |
+| Xung đột giữa các đơn đang chặn phòng | 0 | 0 |
+| Cặp đơn sử dụng cùng phòng liên tiếp | 1 | 1 |
+| Khoảng cách giữa hai thời điểm của cặp đơn liên tiếp | 88 phút | 88,1 phút |
+| Doanh nghiệp kiểm thử k6 đang công bố | 5 | 5 |
 
-Nhằm tái xác minh độc lập toàn vẹn tồn phòng, thời hạn giữ chỗ (`HoldExpiresAtUtc`) và khoảng đệm 30 phút khớp đúng logic `ReservationTimeHelper.cs` (`GetEffectiveStayUtcInterval`, `HasOverlap`, `IsBlockingReservation` — đọc JSON snapshot từ `Reservation.Notes`), sinh viên **Trần Trọng Tân (`24TX810025`, `trantrongtan096`)** thực thi bộ truy vấn chỉ đọc (`BEGIN TRANSACTION READ ONLY ... ROLLBACK;`, `0` thao tác ghi/xóa, `0` cột PII) trên `hotel_saas_staging` qua TLS (`sslmode=require`):
+### 3.2. Kiểm tra thời gian đệm và xung đột đặt phòng
 
-| Hạng mục đối chiếu (`hotel_saas_staging`) | Mốc `17/12/2026` (PR `#83`, `GinNgo`) | Mốc `22/12/2026` (Tân tái kiểm toán, `READ ONLY`) | Ghi chú kỹ thuật |
-|---|---:|---:|---|
-| **Doanh nghiệp (`Tenants`, Active)** | `12 / 12` | **`13 / 13`** | Toàn vẹn |
-| **Cơ sở (`Properties` / Published)** | `47` / `43` | **`48` / `44`** | Toàn vẹn |
-| **Cơ sở cấu hình `BufferMinutes = 30`** | `47 / 47` (`100%`) | **`48 / 48` (`100%`, `0` sai lệch)** | Cấu hình tĩnh khớp chính sách |
-| **Hạng phòng / Phòng hoạt động** | `79` / `171` | **`80` / `174` (`174/174` active)** | Toàn vẹn |
-| **JSON Snapshot trong `Reservation.Notes`** | — | **`39 / 39` hợp lệ**, `0` khoảng `[StartAtUtc, EndAtUtc)` sai | Khớp `ReservationSnapshot` |
-| **Giữ chỗ `PendingPayment` (`HoldExpiresAtUtc` trong JSON)** | `14 / 14` quá hạn | **`15 / 15` có `HoldExpiresAtUtc`**, `0` NULL, `0` còn hạn, **`15 / 15` quá hạn (`<= NOW()`)** | Không khóa tồn phòng theo D03, nhưng cần cleanup worker |
-| **Xung đột đệm 30 phút trên đơn đang khóa (`Status IN (2,3)` + hold còn hạn)** | `0` cặp | **`0` cặp trên `3` đơn đang khóa** *(và `0` cặp trên `8` đơn nếu tính cả `5` `NoShow` theo nghĩa đen `IsBlockingReservation`)* | Không có double-booking hiện hữu |
-| **Cặp tái sử dụng cùng phòng trong `24h` (`Status IN (2,3,4)`)** | `1` cặp (`88` phút) | **`1` cặp** (`RES-X3YB5P` -> `RES-BDU79U`, cách nhau **`88,1` phút** `>= 30` phút) | Không trùng đồng thời |
-| **Doanh nghiệp tải `K6 * Chain` công bố (`IsPublished = true`)** | `5` tenant (`8` cơ sở) | **`5` tenant (`8` cơ sở)** | Giữ kiến nghị ẩn trước UAT/bảo vệ |
+Kết quả truy vấn ngày 22/12 ghi nhận:
 
-### Lưu ý khoa học về cỡ mẫu `M03` (Không suy diễn quá phạm vi dữ liệu):
-- Trên `hotel_saas_staging` tại thời điểm `22/12/2026`, số lượng đơn đang chặn phòng thực tế chỉ là **`3` đơn** (và chỉ có **`1` cặp** tái sử dụng cùng phòng nối tiếp trong lịch sử `13` đơn `Confirmed`/`CheckedOut`). Vì cỡ mẫu giao dịch sát giờ trên Staging còn nhỏ, **không kết luận chỉ riêng truy vấn DB Staging đã đủ chứng minh thống kê `100%` hiệu lực thực thi đệm 30 phút ở mọi biên thời gian**.
-- Do đó, bằng chứng cho `M03` được kết hợp minh bạch từ hai nguồn:
-  1. **Kiểm toán DB Staging (`22/12/2026`):** `0` xung đột trên toàn bộ `39` đơn (`3` đơn đang khóa), `48 / 48` cơ sở cấu hình `BufferMinutes = 30`, `1 / 1` cặp nối tiếp cách nhau `88,1` phút.
-  2. **Kiểm thử tích hợp tự động trên PostgreSQL 17 cục bộ (`22/12/2026`):** Bài test `P3_RealDatabaseBookingAndConcurrencyTests.TurnoverBufferAndConflict_RejectsOverlappingStay_AllowsNonOverlappingStay` đạt **PASS** trong đợt `1,148 / 1,148` Backend xUnit, xác minh trực tiếp cơ chế chặn xung đột trong khoảng đệm 30 phút.
-- **Tình trạng Tenant kiểm thử (đọc chỉ số lượng, `0` PII):** `Khach San Sai Gon Central Luxury` (`SubscriptionTier = 2` Pro, `2` chi nhánh, `10` phòng hoạt động, `4` nhân sự hoạt động) đang sẵn sàng phục vụ phiên UAT người thật và chạy lại `16` kịch bản Playwright Staging khi có thông tin đăng nhập hiện hành từ An.
-- **Log truy vấn chỉ đọc ngoài Git (không chứa mật khẩu/PII):** `D:\hotel-saas-v2-week11-artifacts\m03-staging-sql-20261222.log`.
+- 48/48 cơ sở được cấu hình thời gian đệm 30 phút, không phát hiện sai lệch cấu hình.
+
+- 39/39 đơn đặt phòng có JSON snapshot hợp lệ, không ghi nhận khoảng thời gian lưu trú UTC không hợp lệ.
+
+- 15/15 đơn PendingPayment có thông tin thời hạn giữ phòng và đều đã quá hạn.
+
+- Không phát hiện xung đột trên 3 đơn Confirmed hoặc CheckedIn đang chặn phòng.
+
+- Khi mở rộng phạm vi đối chiếu thêm 5 đơn NoShow theo logic `IsBlockingReservation`, không phát hiện xung đột trên tập 8 đơn.
+
+- Cặp đơn sử dụng cùng phòng liên tiếp đã ghi nhận ngày 17/12 có khoảng cách 88,1 phút, lớn hơn thời gian đệm quy định.
+
+Kết quả xác nhận dữ liệu và cấu hình trong phạm vi kiểm tra phù hợp với quy tắc nghiệp vụ chống đặt phòng trùng.
+
+## 4. Kiểm thử tích hợp quy tắc thời gian đệm
+
+Bên cạnh việc đối chiếu dữ liệu Staging, thực hiện kiểm thử tích hợp trên PostgreSQL 17 cục bộ để xác minh cơ chế chặn xung đột trong khoảng thời gian đệm 30 phút.
+
+| Nội dung | Kết quả |
+| - | - |
+| File kiểm thử | [P3_RealDatabaseBookingAndConcurrencyTests.cs](../../backend/tests/HotelSaas.Application.Tests/Reservations/P3_RealDatabaseBookingAndConcurrencyTests.cs) |
+| Bài kiểm thử | `TurnoverBufferAndConflict_RejectsOverlappingStay_AllowsNonOverlappingStay` |
+| Môi trường | Local, PostgreSQL 17 |
+| Ngày thực hiện | 22/12/2026 |
+| Kết quả | PASS |
+| Kiểm thử Backend tổng hợp | 1.148/1.148 PASS |
+
+Bài kiểm thử xác nhận hệ thống từ chối các lượt lưu trú gây xung đột và cho phép các lượt lưu trú không trùng trong phạm vi quy tắc được kiểm tra.
+
+Kết quả kiểm thử tích hợp được sử dụng bổ sung cho kết quả truy vấn SQL trên Staging.
+
+## 5. Các vấn đề ghi nhận trong quá trình kiểm tra
+
+### 5.1. Đơn giữ phòng quá hạn chưa cập nhật trạng thái
+
+Ngày 17/12 ghi nhận 14/14 đơn PendingPayment đã quá hạn. Đến ngày 22/12, số lượng là 15/15 đơn.
+
+Các đơn này không tiếp tục chặn tồn phòng theo điều kiện kiểm tra thời hạn giữ phòng. Tuy nhiên, trạng thái PendingPayment vẫn còn lưu trong cơ sở dữ liệu.
+
+Nhóm cần rà soát tác vụ nền xử lý đơn giữ phòng hết hạn để bảo đảm trạng thái đơn và dữ liệu thống kê được cập nhật phù hợp.
+
+### 5.2. Dữ liệu kiểm thử hiệu năng còn xuất hiện trên cổng khách hàng
+
+Tại mốc 17/12, nhóm ghi nhận các doanh nghiệp và cơ sở lưu trú trên Staging như sau:
+
+| Nhóm dữ liệu | Doanh nghiệp | Tổng số cơ sở | Cơ sở đã công bố |
+| - | -: | -: | -: |
+| Chuỗi khách sạn demo tại 34 tỉnh/thành | 3 | 34 | 34 |
+| Doanh nghiệp phục vụ E2E và kiểm thử nội bộ | 4 | 5 | 1 |
+| Doanh nghiệp phục vụ kiểm thử tải k6 | 5 | 8 | 8 |
+| **Tổng cộng** | **12** | **47** | **43** |
+
+Danh sách doanh nghiệp phục vụ kiểm thử tải:
+
+| Mã doanh nghiệp | Nhóm kiểm thử | Cơ sở đã công bố | Số phòng |
+| - | - | -: | -: |
+| `dc56a429` | K6 SignalR | 2 | 6 |
+| `a0787e1d` | K6 SignalR | 2 | 6 |
+| `0376e35b` | K6 SignalR | 2 | 6 |
+| `addd9044` | K6 SignalR | 1 | 3 |
+| `7f57a271` | K6 VNPay | 1 | 3 |
+| **Tổng cộng** | | **8** | **24** |
+
+Tại mốc kiểm tra ngày 22/12, cả 5 doanh nghiệp với 8 cơ sở vẫn đang ở trạng thái công bố.
+
+Đề xuất nhóm trưởng rà soát và tách dữ liệu kiểm thử tải khỏi danh mục tìm kiếm công khai trước khi tổ chức thực nghiệm người dùng và trình diễn sản phẩm.
+
+### 5.3. Điều kiện kiểm thử trên Staging
+
+Cơ sở thử nghiệm Khach San Sai Gon Central Luxury được ghi nhận đang sử dụng gói Pro, gồm 2 chi nhánh, 10 phòng hoạt động và 4 nhân sự hoạt động.
+
+Trong đợt kiểm thử độc lập ngày 22/12, còn 14 kịch bản Playwright Staging chưa thực hiện do chưa đủ tài khoản đúng vai trò và điều kiện kiểm thử có thay đổi dữ liệu.
+
+Chi tiết tại [Biên bản kiểm thử Playwright Staging Tuần 11](uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md).
+
+## 6. Kết luận
+
+Qua hai đợt đối chiếu cơ sở dữ liệu Staging và kiểm thử tích hợp, nhóm ghi nhận:
+
+| Nội dung đánh giá | Kết quả |
+| - | - |
+| Cấu hình thời gian đệm ngày 17/12 | 47/47 cơ sở, đạt 100% |
+| Cấu hình thời gian đệm ngày 22/12 | 48/48 cơ sở, đạt 100% |
+| Dữ liệu thời gian lưu trú ngày 22/12 | 39/39 JSON snapshot hợp lệ |
+| Xung đột đặt phòng đang hoạt động | Không phát hiện trong phạm vi kiểm tra |
+| Kiểm thử tích hợp quy tắc thời gian đệm | PASS |
+
+Kết quả kiểm tra cho thấy cấu hình thời gian đệm và cơ chế chống đặt phòng trùng hoạt động đúng trong phạm vi dữ liệu và kịch bản đã kiểm chứng.
+
+Do số lượng đơn đang chặn phòng trên Staging còn ít, kết quả truy vấn SQL chưa đủ để kết luận toàn bộ chỉ tiêu M03 đạt ngưỡng 99%. Việc đánh giá đầy đủ chỉ tiêu cần tiếp tục đối chiếu dữ liệu phòng trống, đơn đặt phòng và trạng thái phòng trên hệ thống với dữ liệu đối chứng trong các kịch bản bổ sung.
+
+## 7. Tài liệu và minh chứng liên quan
+
+- [Bản cam kết sản phẩm cuối cùng và bộ chỉ số đánh giá](CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md).
+
+- [PR #83 – Kết quả kiểm chứng kỹ thuật ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/pull/83).
+
+- [Commit 6d5a80b – Kết quả kiểm chứng ngày 22/12](https://github.com/GinNgo/hotel-saas-v2/commit/6d5a80b).
+
+- [Báo cáo cá nhân Trần Trọng Tân Tuần 11](BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md).
+
+- [Biên bản sao lưu, khôi phục dữ liệu và Rollback](dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md).
+
+- [Biên bản kiểm thử Playwright Staging Tuần 11](uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md).
+
+- [Biên bản UAT, KPI và SUS Tuần 11](uat/HUMAN-UAT-KPI-SUS-WEEK11.md).
