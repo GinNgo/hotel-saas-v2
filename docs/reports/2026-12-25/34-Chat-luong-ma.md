@@ -329,7 +329,7 @@ Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệ
 
 CI #597 tại 1f0ba35 không ghi nhận lỗ hổng thư viện .NET hoặc npm. Các lượt CI #625 và #627 cũng hoàn tất kiểm tra thư viện .NET và npm với kết quả không ghi nhận lỗ hổng trong phạm vi kiểm tra. Chỉ số Critical npm đạt ngưỡng cam kết M15.
 
-Chưa có kết quả quét lại toàn bộ lịch sử đến phiên bản f5653e52 trong hồ sơ này. S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
+S01 cần xác minh thêm; S02 và S03 đã được bổ sung ngoại lệ có giới hạn. Cần quét lại toàn bộ lịch sử Git trước khi kết luận đạt M15.
 
 ---
 
