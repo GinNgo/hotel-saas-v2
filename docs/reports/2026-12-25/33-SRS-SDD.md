@@ -18,8 +18,6 @@
 | 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
 | 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
-Báo cáo đầy đủ: [33-SRS-SDD.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/33-SRS-SDD.md).
-
 ## 1. Tổng quan
 
 LuxeStay Cloud là nền tảng quản lý khách sạn đa chi nhánh theo mô hình SaaS, phục vụ các cơ sở lưu trú vừa và nhỏ. Hệ thống tích hợp quản lý doanh nghiệp, chi nhánh, phòng, bảng giá, đặt phòng, lễ tân, buồng phòng, thu ngân, thanh toán, hoàn tiền và báo cáo doanh thu.
