@@ -35,8 +35,6 @@ Các công cụ hỗ trợ phát triển phần mềm được ghi nhận riêng
 | 10 | [Khai báo tuần 10](../reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) | Tối ưu danh mục tỉnh, xác thực Firebase JWKS, hóa đơn walk-in, WCAG 2.1 AA, VietQR, SmartLock và kiểm thử hồi quy. | An: Google Antigravity; Nguyên: ChatGPT, OpenAI Codex; Tân: Google Antigravity |
 | 11 | [Khai báo Tuần 11](../reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md) | Quản lý phụ thu, giám sát và khôi phục hệ thống, kiểm tra khả năng tiếp cận, kiểm thử hồi quy, chuẩn bị UAT, KPI, SUS và hoàn thiện tài liệu. | An: Google Antigravity; Nguyên: ChatGPT, OpenAI Codex; Tân: ChatGPT, Google Antigravity |
 
-Trong giai đoạn hoàn thiện hồ sơ từ ngày 23 đến 25/12/2026, nhóm có sử dụng OpenAI Codex để tổng hợp tài liệu và đối chiếu minh chứng; Trần Trọng Tân sử dụng ChatGPT để rà soát nội dung, số liệu và đường dẫn.
-
 ## 2. Nhật ký kiểm tra và chỉnh sửa kết quả AI
 
 Các mục dưới đây ghi nhận 12 trường hợp nhóm phát hiện vấn đề trong nội dung do AI đề xuất và thực hiện chỉnh sửa. Nội dung yêu cầu AI được trình bày dưới dạng tóm tắt.
