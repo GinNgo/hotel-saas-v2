@@ -1,0 +1,117 @@
+{
+  "baseCommit": "f2cfb1cb",
+  "branch": "feature/578-uat-2612",
+  "description": "Số liệu tổng kết các lần chạy trên máy. Không cộng các lượt. test1 chạy toàn bộ trước thay đổi cuối. test7 chạy theo phạm vi bên dưới. hand5 và angular3 là hai lượt quá hạn, hand6 và angular4 là các lượt chạy lại.",
+  "test7Filter": "FullyQualifiedName~GuestDirectoryAndNotesTests|FullyQualifiedName~FolioItemTests|FullyQualifiedName~CashierAdjustmentTests|FullyQualifiedName~HousekeepingAndCheckoutInvoiceTests|FullyQualifiedName~IdentityNoteRedactionTests|FullyQualifiedName~VietQr|FullyQualifiedName~P3_StayLifecycleFsmTests|FullyQualifiedName~GetReservationsQuery|FullyQualifiedName~GetReservationById|FullyQualifiedName~HousekeepingAudit_UsesRoomBranch|FullyQualifiedName~LocationsAndAiChatTests|FullyQualifiedName~ReservationDeskTests|FullyQualifiedName~SmartLockLifecycleRegressionTests|FullyQualifiedName~PaymentSummary|FullyQualifiedName~ShiftReport|FullyQualifiedName~CashierShift|FullyQualifiedName~RefundRequest",
+  "runs": {
+    "angular4.txt": [
+      "Application bundle generation complete. [111.353 seconds] - 2026-12-25T17:52:16.684Z",
+      "Test Files  113 passed (113)",
+      "Tests  1549 passed (1549)"
+    ],
+    "angular3.txt": [
+      "Application bundle generation complete. [108.359 seconds] - 2026-12-25T17:49:30.936Z",
+      "FAIL  |frontend| src/app/features/reservations/reservations.page.spec.ts > ReservationsPage Logic, Quote Integration, Snapshot Display & Availability > Rendered front desk and SmartLock controls > Reception desk interactions > keeps the same hourly window and quoted total through room selection and submission",
+      "Test Files  1 failed | 112 passed (113)",
+      "Tests  1 failed | 1548 passed (1549)",
+      "TestTimeoutError: Test timed out in 5000ms."
+    ],
+    "hand6.txt": [
+      "1 passed (21.5s)"
+    ],
+    "test7.log": [
+      "Passed!  - Failed:     0, Passed:    28, Skipped:     0, Total:    28, Duration: 5 s - HotelSaas.WebApi.Tests.dll (net10.0)",
+      "Passed!  - Failed:     0, Passed:   202, Skipped:     0, Total:   202, Duration: 1 m 58 s - HotelSaas.Application.Tests.dll (net10.0)"
+    ],
+    "test1.log": [
+      "Passed!  - Failed:     0, Passed:     4, Skipped:     0, Total:     4, Duration: 342 ms - HotelSaas.Domain.Tests.dll (net10.0)",
+      "Skipped HotelSaas.WebApi.Tests.SupportInboxHttpPipelineTests.GuestAndSupport_UseAuthenticatedApiAndExchangeAudioInChromium [1 ms]",
+      "Passed!  - Failed:     0, Passed:   291, Skipped:     1, Total:   292, Duration: 8 m 41 s - HotelSaas.WebApi.Tests.dll (net10.0)",
+      "Passed!  - Failed:     0, Passed:  1599, Skipped:     0, Total:  1599, Duration: 18 m 33 s - HotelSaas.Application.Tests.dll (net10.0)"
+    ],
+    "hand5.txt": [
+      "TimeoutError: page.screenshot: Timeout 5000ms exceeded.",
+      "UAT-REC-07 failed. 5 steps passed, 17 blocked.",
+      "1 failed"
+    ],
+    "boardfinal.txt": [
+      "PASS 1440 px · 306 rows, filters, import/export, navigation, persistence",
+      "PASS 375 px · 306 rows, filters, import/export, navigation, persistence"
+    ],
+    "prod2.txt": [
+      "Application bundle generation complete. [93.037 seconds] - 2026-12-25T17:49:24.638Z"
+    ],
+    "build1.log": [
+      "Build succeeded.",
+      "0 Warning(s)",
+      "0 Error(s)"
+    ],
+    "chainverify.txt": [
+      "POINTS 18"
+    ],
+    "audio-verify.log": [
+      "Passed!  - Failed:     0, Passed:     1, Skipped:     0, Total:     1, Duration: 24 s - HotelSaas.WebApi.Tests.dll (net10.0)"
+    ],
+    "ang26.txt": [
+      "Application bundle generation complete. [44.227 seconds] - 2026-12-25T18:12:19.207Z",
+      "Test Files  8 passed (8)",
+      "Tests  77 passed (77)"
+    ],
+    "prod26.txt": [
+      "Application bundle generation complete. [93.715 seconds] - 2026-12-25T18:13:08.428Z"
+    ],
+    "angular26.txt": [
+      "Application bundle generation complete. [189.261 seconds] - 2026-12-25T18:22:08.908Z",
+      "FAIL  |frontend| src/app/core/services/property-management.service.spec.ts > PropertyManagementService branch context > creates for the tenant with selected property null",
+      "FAIL  |frontend| src/app/core/services/property-management.service.spec.ts > PropertyManagementService branch context > creates for the tenant with selected property old-property",
+      "FAIL  |frontend| src/app/features/reviews/pms-review-photos.component.spec.ts > Authenticated review photos > requests thumbnails in the staff context and only opens full images on demand",
+      "FAIL  |frontend| src/app/features/reviews/pms-review-photos.component.spec.ts > Authenticated review photos > allows retry without a public fallback and frees blobs when the review changes",
+      "Test Files  2 failed | 111 passed (113)",
+      "Tests  4 failed | 1551 passed (1555)"
+    ],
+    "switch26.txt": [
+      "POINTS 18"
+    ],
+    "handoff26.txt": [
+      "TimeoutError: locator.click: Timeout 15000ms exceeded.",
+      "1 failed"
+    ],
+    "handoff26isolated.txt": [
+      "1 passed (50.1s)"
+    ],
+    "escape26.txt": [
+      "AFTER 768 dialogVisible false focus null",
+      "AFTER 390 dialogVisible false focus null",
+      "AFTER 1366 dialogVisible false focus null"
+    ],
+    "tabretry.txt": [
+      "RELOAD PASS CN-Q3"
+    ],
+    "angular26updated.txt": [
+      "Application bundle generation complete. [84.769 seconds] - 2026-12-25T18:29:18.367Z",
+      "Test Files  113 passed (113)",
+      "Tests  1555 passed (1555)"
+    ],
+    "finalbuild26.txt": [
+      "Application bundle generation complete. [56.908 seconds] - 2026-12-25T18:32:23.936Z"
+    ],
+    "finaltests26.txt": [
+      "Application bundle generation complete. [62.365 seconds] - 2026-12-25T18:32:40.126Z",
+      "Test Files  113 passed (113)",
+      "Tests  1555 passed (1555)"
+    ],
+    "form26fixed.txt": [
+      "FORM AFTER ESCAPE 1 FOCUS BUTTON",
+      "BLOCKED FORM PASS []",
+      "EMPTY DRAFT CN-Q3 PASS, POST COUNT 0"
+    ],
+    "mobile26.txt": [
+      "FORM AFTER ESCAPE 1 FOCUS BUTTON",
+      "BLOCKED FORM PASS []",
+      "EMPTY DRAFT CN-Q3 PASS, POST COUNT 0"
+    ],
+    "verifiedhandoff26.txt": [
+      "1 passed (30.2s)"
+    ]
+  }
+}
