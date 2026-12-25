@@ -8,6 +8,7 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Payments.DTOs;
 using HotelSaas.Application.Quotes.DTOs;
+using HotelSaas.Application.Reservations.Commands.CheckOutReservation;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Application.Reservations.Services;
 using HotelSaas.Domain.Entities;
@@ -306,6 +307,22 @@ public sealed class GetFolioQueryHandler : IRequestHandler<GetFolioQuery, FolioD
             depositPaid = 0m;
         }
 
+        // Preview only. The final amount is recomputed under lock when settling.
+        decimal? lateCheckoutSurcharge = null;
+        if (reservation.Status == ReservationStatus.CheckedIn && room != null)
+        {
+            var branch = await _context.Properties.AsNoTracking()
+                .FirstOrDefaultAsync(p => p.Id == request.PropertyId && p.TenantId == tenantId.Value, cancellationToken);
+            if (branch != null)
+            {
+                room.RoomType = roomType;
+                var quote = await StaySurchargeCalculator.CalculateSurchargeAsync(
+                    _context, tenantId.Value, branch, reservation, room, SurchargeType.LateCheckOut,
+                    DateTime.UtcNow, cancellationToken);
+                lateCheckoutSurcharge = quote.Amount;
+            }
+        }
+
         return new FolioDto(
             reservation.Id,
             reservation.ConfirmationCode,
@@ -340,7 +357,8 @@ public sealed class GetFolioQueryHandler : IRequestHandler<GetFolioQuery, FolioD
             netCollectibleAmount,
             financialSettlementStatus,
             totalRefunded,
-            netCollected
+            netCollected,
+            lateCheckoutSurcharge
         );
     }
 }

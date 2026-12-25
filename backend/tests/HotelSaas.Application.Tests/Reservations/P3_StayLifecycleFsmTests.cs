@@ -355,7 +355,8 @@ public sealed class P3_StayLifecycleFsmTests
             await using (var actCtx = CreateDbContext(connStr, testSchema, tenantSvc, propSvc))
             {
                 var handler = new CheckInReservationCommandHandler(actCtx, tenantSvc, userCtx, memberSvc, propSvc);
-                var result = await handler.Handle(new CheckInReservationCommand(resId, propId), CancellationToken.None);
+                var result = await handler.Handle(new CheckInReservationCommand(resId, propId, CheckInNotes: "  Thẻ phụ  "), CancellationToken.None);
+                Assert.Equal("Thẻ phụ", result.CheckInNotes);
 
                 Assert.NotNull(result);
                 Assert.Equal(ReservationStatus.CheckedIn, result.Status);
@@ -370,6 +371,7 @@ public sealed class P3_StayLifecycleFsmTests
 
                 Assert.NotNull(resDb);
                 Assert.Equal(ReservationStatus.CheckedIn, resDb.Status);
+                Assert.Equal("Thẻ phụ", HotelSaas.Application.Reservations.DTOs.ReservationSnapshotHelper.TryDeserialize(resDb.Notes)?.CheckInNotes);
 
                 Assert.NotNull(roomDb);
                 Assert.Equal(RoomStatus.Occupied, roomDb.Status);

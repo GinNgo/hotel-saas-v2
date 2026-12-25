@@ -61,7 +61,10 @@ public sealed class AdjustFolioItemCommandHandler(IApplicationDbContext db, ICur
             throw new ConflictException("ERR_FOLIO_SNAPSHOT", "Cần đối soát chi tiết giá trước khi điều chỉnh.");
         var lines = snapshot.Breakdown.ToArray();
         var index = Array.FindIndex(lines, x => x.FolioLineId == request.LineId);
-        if (index < 0 || lines[index].CatalogItemId is not Guid catalogId || request.LineId == Guid.Empty)
+        if (index < 0 || request.LineId == Guid.Empty ||
+            (lines[index].CatalogItemId is null && (lines[index].ItemCode, lines[index].Category) is not
+                (("CUSTOM-INCIDENTAL", "Incidental" or "Surcharge") or ("CASHIER-SURCHARGE", "Surcharge") or
+                 ("CASHIER-INCIDENTAL", "Incidental"))))
             throw new NotFoundException("Không tìm thấy dòng dịch vụ.");
         var line = lines[index];
         if (line.IsVoided || line.DiscountAmount != 0 || snapshot.ServiceAdjustments.ContainsKey(request.LineId))
@@ -96,6 +99,8 @@ public sealed class AdjustFolioItemCommandHandler(IApplicationDbContext db, ICur
 
         if (request.Void && snapshot.StockDebitedLines.Contains(request.LineId))
         {
+            if (line.CatalogItemId is not Guid catalogId)
+                throw new ConflictException("ERR_FOLIO_STOCK", "Không xác định được dịch vụ cần hoàn kho.");
             var item = await db.ServiceCatalogItems.SingleOrDefaultAsync(i => i.Id == catalogId &&
                 i.TenantId == tenantId && i.PropertyId == request.PropertyId, ct);
             if (item?.TrackStock != true)

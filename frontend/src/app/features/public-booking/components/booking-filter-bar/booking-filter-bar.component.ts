@@ -12,6 +12,7 @@ import {
   input,
   output,
   signal,
+  untracked,
   ViewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -924,57 +925,62 @@ export class BookingFilterBarComponent {
     effect(() => {
       const init = this.initialFilter();
       if (!init) return;
-      if (init.rentalType) this.rentalType.set(init.rentalType);
-      const hasCoords = init.userLatitude != null && init.userLongitude != null;
-      this.userCoords.set(
-        hasCoords ? { lat: init.userLatitude!, lng: init.userLongitude! } : null
-      );
-      if (!hasCoords) {
-        this.gpsAccuracyMeters.set(null);
-      } else if (init.gpsAccuracyMeters !== undefined) {
-        this.gpsAccuracyMeters.set(init.gpsAccuracyMeters ?? null);
-      }
-      if (init.destinationKeyword !== undefined) {
-        if (hasCoords && !init.destinationKeyword) {
-          this.destinationKeyword.set(this.gpsDisplayLabel() || 'Gần vị trí của tôi');
-        } else {
-          this.destinationKeyword.set(init.destinationKeyword);
-          if (!hasCoords) {
-            this.gpsDisplayLabel.set('');
-          }
-        }
-      } else if (hasCoords && !this.destinationKeyword()) {
-        this.destinationKeyword.set(this.gpsDisplayLabel() || 'Gần vị trí của tôi');
-      }
-      if (init.provinceCode !== undefined)
-        this.selectedProvinceCode.set(init.provinceCode);
-      if (init.touristZoneSlug !== undefined)
-        this.selectedTouristZoneSlug.set(init.touristZoneSlug);
-      if (init.landmarkSlug !== undefined)
-        this.selectedLandmarkSlug.set(init.landmarkSlug);
-      if (init.propertyTypes)
-        this.selectedPropertyTypes.set(
-          Array.from(
-            new Set(
-              init.propertyTypes.map((pt) => (pt === 'Guesthouse' ? 'Motel' : pt))
-            )
-          )
-        );
-      if (init.checkInDate) this.checkInDate.set(init.checkInDate);
-      if (init.checkOutDate) this.checkOutDate.set(init.checkOutDate);
-      if (init.checkInTime) this.checkInTime.set(init.checkInTime);
-      if (init.durationHours) this.durationHours.set(init.durationHours);
-      if (init.guests) this.guests.set(init.guests);
-      if (
-        this.rentalType() === 'Hourly' &&
-        isElapsedHourlySlot(this.checkInDate(), this.checkInTime())
-      ) {
-        const nextSlot = resolveNextValidHourlySlot();
-        this.checkInDate.set(nextSlot.checkInDate);
-        this.checkOutDate.set(nextSlot.checkInDate);
-        this.checkInTime.set(nextSlot.checkInTime);
-      }
+      // Rehydrate only when the parent changes the search, never on local edits.
+      untracked(() => this.applyInitialFilter(init));
     });
+  }
+
+  private applyInitialFilter(init: Partial<PublicBookingSearchFilter>): void {
+    if (init.rentalType) this.rentalType.set(init.rentalType);
+    const hasCoords = init.userLatitude != null && init.userLongitude != null;
+    this.userCoords.set(
+      hasCoords ? { lat: init.userLatitude!, lng: init.userLongitude! } : null
+    );
+    if (!hasCoords) {
+      this.gpsAccuracyMeters.set(null);
+    } else if (init.gpsAccuracyMeters !== undefined) {
+      this.gpsAccuracyMeters.set(init.gpsAccuracyMeters ?? null);
+    }
+    if (init.destinationKeyword !== undefined) {
+      if (hasCoords && !init.destinationKeyword) {
+        this.destinationKeyword.set(this.gpsDisplayLabel() || 'Gần vị trí của tôi');
+      } else {
+        this.destinationKeyword.set(init.destinationKeyword);
+        if (!hasCoords) {
+          this.gpsDisplayLabel.set('');
+        }
+      }
+    } else if (hasCoords && !this.destinationKeyword()) {
+      this.destinationKeyword.set(this.gpsDisplayLabel() || 'Gần vị trí của tôi');
+    }
+    if (init.provinceCode !== undefined)
+      this.selectedProvinceCode.set(init.provinceCode);
+    if (init.touristZoneSlug !== undefined)
+      this.selectedTouristZoneSlug.set(init.touristZoneSlug);
+    if (init.landmarkSlug !== undefined)
+      this.selectedLandmarkSlug.set(init.landmarkSlug);
+    if (init.propertyTypes)
+      this.selectedPropertyTypes.set(
+        Array.from(
+          new Set(
+            init.propertyTypes.map((pt) => (pt === 'Guesthouse' ? 'Motel' : pt))
+          )
+        )
+      );
+    if (init.checkInDate) this.checkInDate.set(init.checkInDate);
+    if (init.checkOutDate) this.checkOutDate.set(init.checkOutDate);
+    if (init.checkInTime) this.checkInTime.set(init.checkInTime);
+    if (init.durationHours) this.durationHours.set(init.durationHours);
+    if (init.guests) this.guests.set(init.guests);
+    if (
+      this.rentalType() === 'Hourly' &&
+      isElapsedHourlySlot(this.checkInDate(), this.checkInTime())
+    ) {
+      const nextSlot = resolveNextValidHourlySlot();
+      this.checkInDate.set(nextSlot.checkInDate);
+      this.checkOutDate.set(nextSlot.checkInDate);
+      this.checkInTime.set(nextSlot.checkInTime);
+    }
   }
 
   // --- HANDLERS ---

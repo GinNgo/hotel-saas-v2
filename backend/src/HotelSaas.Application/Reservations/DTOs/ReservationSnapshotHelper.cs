@@ -66,7 +66,7 @@ public static class ReservationSnapshotHelper
             return null;
         }
 
-        return trimmed;
+        return HotelSaas.Application.Common.IdentityNoteRedactor.Redact(trimmed);
     }
 
     public static ReservationDetailDto MapToDetailDto(
@@ -113,6 +113,8 @@ public static class ReservationSnapshotHelper
             CheckInDate = r.CheckInDate,
             CheckOutDate = r.CheckOutDate,
             GuestName = r.GuestName,
+            IsBlacklisted = snapshot?.IsBlacklisted ?? false,
+            CheckInNotes = snapshot?.CheckInNotes,
             GuestEmail = r.GuestEmail,
             GuestPhone = r.GuestPhone,
             NumberOfGuests = r.NumberOfGuests,

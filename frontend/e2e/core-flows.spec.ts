@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { activeSessionItem, allowMutation, buildWalkInSchedule, expectMutation, fixture, login, token } from './support';
+import { activeSessionItem, allowMutation, buildWalkInSchedule, expectMutation, finishTestCheckout, fixture, login, token } from './support';
 
 test('01 B2C public discovery exposes 34 provinces, filter bar, and search results @public', async ({ page, request }) => {
   const provinces = await request.get('/api/locations/provinces');
@@ -184,7 +184,7 @@ for (const rememberMe of [false, true]) {
     const currentMode = await activeSessionItem(page, 'hotelsaas_context_mode');
     if (currentMode !== 'hq') {
       await page.getByRole('button', { name: /Đổi chi nhánh làm việc hoặc chuyển sang HQ/i }).click();
-      const hqBtn = page.locator('app-context-selector-dialog').getByRole('button', { name: /Tổng quan Cơ sở tổng|HQ/i }).first();
+      const hqBtn = page.locator('app-context-selector-dialog').getByRole('button', { name: /Tổng quan toàn chuỗi|HQ/i }).first();
       await expect(hqBtn).toBeVisible();
       await hqBtn.click();
     }
@@ -261,9 +261,7 @@ test('06 walk-in reservation UI form creation, check-in and check-out', async ({
   await page.getByRole('checkbox', { name: /đối chiếu trực tiếp giấy tờ tùy thân/i }).check();
   await expectMutation(page, '/check-in', () => page.getByRole('button', { name: /Xác nhận nhận phòng/i }).click());
   await row.getByRole('button', { name: /Trả phòng/i }).first().click();
-  await expectMutation(page, '/check-out', () =>
-    page.locator('button:not([disabled])').filter({ hasText: /Thu đủ.*Trả phòng|Hoàn tất trả phòng/i }).first().click()
-  );
+  await finishTestCheckout(page);
   await expect(row.getByText(/Đã trả phòng/).first()).toBeVisible();
 });
 

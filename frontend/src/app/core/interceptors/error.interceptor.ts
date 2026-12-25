@@ -51,8 +51,14 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
     'reset-password-phone'
   ].some(endpoint => requestPath === `${apiPath}/auth/${endpoint}`);
 
+  const originalToken = tokenStorage.getAccessToken?.();
+  const sessionChanged = () => tokenStorage.sessionChangedInAnotherTab?.() ||
+    originalToken !== tokenStorage.getAccessToken?.();
+
   return next(req).pipe(
     catchError((error: HttpErrorResponse) => {
+      // Responses can arrive after a switch, including while another tab signs in.
+      if (sessionChanged()) return throwError(() => error);
       // Không xử lý lỗi từ refresh-token endpoint hoặc health probe (tránh loop / toast ngoài ý muốn)
       // Conversations handle expiry, stale versions and reconnects locally.
       // Keep the shared authentication refresh path for expired sessions.
@@ -73,7 +79,7 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
         if (refreshToken) {
           return authService.refreshToken().pipe(
             switchMap(() => {
-              // Retry request gốc với token mới
+              if (tokenStorage.sessionChangedInAnotherTab?.()) return throwError(() => error);
               const newToken = tokenStorage.getAccessToken();
               const retryReq = req.clone({
                 setHeaders: { Authorization: `Bearer ${newToken}` }
@@ -81,7 +87,7 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
               return next(retryReq);
             }),
             catchError(() => {
-              // Refresh cũng fail → logout
+              if (sessionChanged()) return throwError(() => error);
               authService.logout();
               notification.error('Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.');
               return throwError(() => error);

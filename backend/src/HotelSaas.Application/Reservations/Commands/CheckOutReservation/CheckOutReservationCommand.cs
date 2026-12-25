@@ -1,9 +1,12 @@
 using System;
 using FluentValidation;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Domain.Enums;
 using MediatR;
 
 namespace HotelSaas.Application.Reservations.Commands.CheckOutReservation;
+
+public sealed record CheckoutSettlement(decimal Total, decimal Amount, PaymentMethod Method);
 
 /// <summary>
 /// Command to check out a guest from an active reservation, transitioning the reservation to CheckedOut
@@ -14,12 +17,14 @@ namespace HotelSaas.Application.Reservations.Commands.CheckOutReservation;
 /// <param name="ApplyLateSurcharge">Whether to evaluate and apply applicable late check-out surcharge.</param>
 /// <param name="OverrideLateSurchargeAmount">Manager/Owner override surcharge amount (VND, >= 0).</param>
 /// <param name="LateSurchargeOverrideReason">Optional reason recorded in audit logs when overriding late surcharge.</param>
+/// <param name="Settlement">Exact amount acknowledged by a cashier authorized for both operations.</param>
 public sealed record CheckOutReservationCommand(
     Guid ReservationId,
     Guid PropertyId,
     bool ApplyLateSurcharge = false,
     decimal? OverrideLateSurchargeAmount = null,
-    string? LateSurchargeOverrideReason = null
+    string? LateSurchargeOverrideReason = null,
+    CheckoutSettlement? Settlement = null
 ) : IRequest<ReservationDetailDto>;
 
 public sealed class CheckOutReservationCommandValidator : AbstractValidator<CheckOutReservationCommand>

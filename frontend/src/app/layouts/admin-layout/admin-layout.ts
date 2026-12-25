@@ -223,7 +223,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                   >
                     <i class="pi pi-building text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
                     <span>{{ 'nav.properties' | t }}</span>
-                    <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">{{ chainLabel() }}</span>
+                    @if (authService.isTenantWide && !authService.activePropertyId()) {
+                      <span class="ml-auto inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-100 text-emerald-800">{{ chainLabel() }}</span>
+                    }
                   </a>
                 }
 
@@ -520,8 +522,9 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                 type="button"
                 data-testid="admin-branch-switcher-btn"
                 (click)="openBranchSwitcher()"
-                class="group flex items-center gap-1.5 sm:gap-2.5 min-h-11 max-[360px]:min-w-11 max-[360px]:justify-center max-[360px]:px-1 px-2 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 cursor-pointer shadow-2xs text-left max-w-full sm:max-w-[320px] lg:max-w-none min-w-0 overflow-hidden"
-                [title]="'header.switchBranchAria' | t"
+                class="group flex items-center gap-1.5 sm:gap-2.5 min-h-11 max-[360px]:min-w-11 max-[360px]:justify-center max-[360px]:px-1 px-2 sm:px-3 py-1.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)]/80 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 hover:border-emerald-300 transition-all duration-200 enabled:cursor-pointer disabled:cursor-default shadow-2xs text-left max-w-full sm:max-w-[320px] lg:max-w-none min-w-0 overflow-hidden"
+                [disabled]="!canSwitchContext()"
+                [title]="canSwitchContext() ? ('header.switchBranchAria' | t) : scopeLabel()"
               >
                 <div aria-hidden="true" class="flex items-center justify-center min-w-[26px] max-w-full max-[360px]:max-w-8 px-1.5 gap-1 h-6 sm:h-7 rounded-lg bg-emerald-700 text-white text-xs font-bold sm:shrink-0 whitespace-nowrap shadow-xs">
                   @if (authService.activePropertyCode(); as code) {
@@ -542,14 +545,15 @@ import { UserMembershipDto } from '../../core/models/auth.model';
                       {{ scopeLabel() }}
                     </span>
                   </div>
-                  <div class="text-xs text-[var(--text-muted)] group-hover:text-emerald-700 dark:group-hover:text-emerald-300 truncate">
-                    {{ 'header.switchBranchHint' | t }}
-                  </div>
                 </div>
-                <i class="pi pi-chevron-down max-[360px]:hidden text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
+                @if (canSwitchContext()) {
+                  <i class="pi pi-chevron-down max-[360px]:hidden text-xs text-[var(--text-muted)] group-hover:text-emerald-600 ml-0.5 sm:ml-1 shrink-0" aria-hidden="true"></i>
+                }
                 <span class="sr-only">
                   <span class="sm:hidden">{{ scopeLabel() }}</span>
-                  — {{ 'header.switchBranchAria' | t }}
+                  @if (canSwitchContext()) {
+                    — {{ 'header.switchBranchAria' | t }}
+                  }
                 </span>
               </button>
             }
@@ -814,13 +818,20 @@ export class AdminLayoutComponent {
   }
 
   private readonly i18n = inject(I18nService);
+  readonly canSwitchContext = computed(() => {
+    const tenantId = this.currentUser()?.tenantId;
+    const current = this.authService.activePropertyId();
+    const hasAlternative = this.memberships().some(m =>
+      m.tenantId === tenantId && m.propertyId && m.propertyId !== current);
+    return hasAlternative || (!!current && this.authService.isTenantWide);
+  });
   readonly chainLabel = computed(() => this.i18n.isVietnamese() ? 'Toàn chuỗi' : 'All branches');
   readonly switchLabel = computed(() => this.i18n.isVietnamese() ? 'Cơ sở' : 'Branch');
   readonly scopeLabel = computed(() => {
     if (!this.authService.activePropertyId()) return this.chainLabel();
     const name = this.authService.activePropertyName();
     const branch = this.i18n.isVietnamese() ? 'Chi nhánh' : 'Branch';
-    return name ? branch + ' · ' + name : branch;
+    return name || branch;
   });
   readonly roleLabel = computed(() => {
     const role = this.authService.activeRoleName() || this.currentUser()?.globalRole;
@@ -886,7 +897,7 @@ export class AdminLayoutComponent {
   }
 
   openBranchSwitcher(): void {
-    this.showBranchDialog.set(true);
+    if (this.canSwitchContext()) this.showBranchDialog.set(true);
   }
 
   onBranchChanged(membership: UserMembershipDto): void {

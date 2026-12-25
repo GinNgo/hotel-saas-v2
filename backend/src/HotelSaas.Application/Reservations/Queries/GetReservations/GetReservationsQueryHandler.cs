@@ -155,6 +155,7 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
             items.Select(r => r.RoomId).Distinct().ToList(),
             cancellationToken);
 
+        var flags = await Guests.ReservationGuestFlags.LoadAsync(_context, tenantId.Value, items, cancellationToken);
         var dtos = items.Select(r =>
         {
             var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
@@ -178,6 +179,7 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
                 CheckInDate = r.CheckInDate,
                 CheckOutDate = r.CheckOutDate,
                 GuestName = r.GuestName,
+                IsBlacklisted = flags.GetValueOrDefault(r.Id, snapshot?.IsBlacklisted ?? false),
                 GuestEmail = r.GuestEmail,
                 GuestPhone = r.GuestPhone,
                 NumberOfGuests = r.NumberOfGuests,

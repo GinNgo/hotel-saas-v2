@@ -12,6 +12,20 @@ export type StatCardVariant = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 
   standalone: true,
   imports: [CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    :host(.adaptive) {
+      display: block;
+      min-width: 0;
+      container-type: inline-size;
+    }
+    :host(.adaptive) > div { height: 100%; }
+    :host(.adaptive) .stat-value { overflow-wrap: anywhere; }
+    @container (max-width: 13rem) {
+      :host(.adaptive) > div { padding: 0.875rem; }
+      :host(.adaptive) .stat-value { font-size: 1.125rem; line-height: 1.5rem; }
+      :host(.adaptive) .stat-icon { display: none; }
+    }
+  `],
   template: `
     <div
       class="bg-[var(--surface-card,#ffffff)] dark:bg-slate-900 rounded-xl p-5 border shadow-xs hover:shadow-md transition-all duration-200"
@@ -20,7 +34,7 @@ export type StatCardVariant = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 
       <div class="flex items-center justify-between gap-3">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">{{ title() }}</span>
         <div
-          class="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+          class="stat-icon w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
           [ngClass]="iconContainerClass()"
         >
           <ng-content select="[icon]"></ng-content>
@@ -28,7 +42,7 @@ export type StatCardVariant = 'indigo' | 'emerald' | 'amber' | 'rose' | 'sky' | 
       </div>
 
       <div class="mt-3 flex items-baseline gap-2">
-        <span class="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 tabular-nums">{{ value() }}</span>
+        <span class="stat-value text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 tabular-nums">{{ value() }}</span>
         @if (unit()) {
           <span class="text-sm font-medium text-slate-600 dark:text-slate-400">{{ unit() }}</span>
         }

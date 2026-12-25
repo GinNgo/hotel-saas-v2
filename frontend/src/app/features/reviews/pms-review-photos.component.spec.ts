@@ -28,6 +28,7 @@ describe('Authenticated review photos', () => {
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: TokenStorageService, useValue: {
+          sessionChangedInAnotherTab: () => false,
           getAccessToken: () => 'test-session',
           getActivePropertyId: () => 'branch-a'
         } }

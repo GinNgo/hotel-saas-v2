@@ -116,7 +116,7 @@ public sealed class GetGuestHistoryQueryHandler : IRequestHandler<GetGuestHistor
         }
 
         var latestSnapshot = ReservationSnapshotHelper.TryDeserialize(latest.Notes);
-        var cleanNotes = persistedProfile?.Notes ?? ReservationSnapshotHelper.CleanCustomerNotes(latest.Notes, latestSnapshot);
+        var cleanNotes = Common.IdentityNoteRedactor.Redact(persistedProfile?.Notes) ?? ReservationSnapshotHelper.CleanCustomerNotes(latest.Notes, latestSnapshot);
         var autoVip = totalSpent >= 5_000_000 || completedStays >= 3 || loyaltyTier != "Standard";
         var effectiveVip = persistedProfile is not null
             ? persistedProfile.IsVip

@@ -5,8 +5,10 @@ import { activeSessionItem, fixture, login } from '../support';
 // Keep URLs with query strings, guest data, auth headers and session recordings out of the evidence.
 const ownerOperations = process.env['E2E_OWNER_OPERATIONS'] === 'true';
 export const extended = process.env['E2E_EXTENDED_ROLES'] === 'true';
+export const simulatedGuestWarning = process.env['E2E_UI_REHEARSAL'] === 'true' &&
+  process.env['E2E_SIMULATE_REC07'] === 'true';
 const roles = {
-  REC: [1, 2, 3, 4, 5, ...(extended ? [6, 7] : []), 8, 9],
+  REC: [1, 2, 3, 4, 5, ...(extended ? [6, 7] : simulatedGuestWarning ? [7] : []), 8, 9],
   CS: [
     1,
     2,
@@ -122,7 +124,7 @@ export function roleEvidence(baseURL: string) {
     origin,
     cases,
     housekeepingActor: ownerOperations ? 'Owner' : 'Housekeeper',
-    type: simulated ? 'staging-assets-mocked-api' : 'automated-rehearsal',
+    type: simulated ? 'local-build-mocked-api' : 'automated-rehearsal',
   });
 
   function logHttp(

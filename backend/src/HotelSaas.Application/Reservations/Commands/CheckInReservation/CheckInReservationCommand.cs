@@ -14,5 +14,6 @@ namespace HotelSaas.Application.Reservations.Commands.CheckInReservation;
 public sealed record CheckInReservationCommand(
     Guid ReservationId,
     Guid PropertyId,
-    bool ApplyEarlySurcharge = false
+    bool ApplyEarlySurcharge = false,
+    string? CheckInNotes = null
 ) : IRequest<ReservationDetailDto>;

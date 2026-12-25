@@ -354,6 +354,22 @@ public sealed class FolioItemTests
             await Assert.ThrowsAsync<ForbiddenException>(() => adjust.Handle(discount, default));
             membershipService.Role = StaffRole.Manager;
             await Assert.ThrowsAsync<BadRequestException>(() => adjust.Handle(discount with { DiscountAmount = amount }, default));
+            var fee = await handler.Handle(command with
+            {
+                ItemCode = "CASHIER-INCIDENTAL", Description = "Phí phát sinh", Category = "Incidental",
+                Quantity = 1, UnitPrice = 20_000m
+            }, default);
+            var manual = fee.Breakdown!.Last();
+            Assert.Null(manual.CatalogItemId);
+            Assert.NotNull(manual.FolioLineId);
+            Assert.Equal(surcharge.TotalAmount + 20_000m, fee.TotalAmount);
+            var reverse = discount with { LineId = manual.FolioLineId.Value, Void = true, DiscountAmount = 0 };
+            var restored = await adjust.Handle(reverse, default);
+            Assert.Equal(surcharge.TotalAmount, restored.TotalAmount);
+            Assert.True(restored.Breakdown!.Last().IsVoided);
+            await Assert.ThrowsAsync<ConflictException>(() => adjust.Handle(reverse, default));
+            Assert.Single(await context.ServiceStockMovements.Where(m => m.ReservationId == reservation.Id).ToListAsync());
+
             var reduced = await adjust.Handle(discount, default);
             Assert.Equal(surcharge.TotalAmount - 1000m, reduced.TotalAmount);
             Assert.Equal(amount - 1000m, reduced.ServicesAmount);

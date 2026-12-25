@@ -5,7 +5,6 @@ import { Router } from '@angular/router';
 import { Dialog } from 'primeng/dialog';
 import { AuthService } from '../../../core/services/auth.service';
 import { SwitchContextResponse, UserMembershipDto } from '../../../core/models/auth.model';
-import { NotificationService } from '../../../core/services/notification.service';
 
 interface HttpErrorPayload {
   error?: {
@@ -40,10 +39,6 @@ interface HttpErrorPayload {
       (onHide)="onClose()"
     >
       <div class="space-y-4 pt-1 text-[var(--text-primary)]">
-        <p class="text-sm text-[var(--text-secondary)] leading-relaxed text-pretty">
-          Tài khoản của bạn có quyền thao tác trên nhiều chi nhánh. Vui lòng chọn chi nhánh làm việc để hệ thống thiết lập dữ liệu và phân quyền phù&nbsp;hợp:
-        </p>
-
         @if (errorMessage()) {
           <div role="alert" class="p-3 rounded-xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] text-sm flex items-start gap-2.5">
             <i class="pi pi-exclamation-triangle text-base text-[var(--status-danger-fg)] mt-0.5 shrink-0" aria-hidden="true"></i>
@@ -51,7 +46,7 @@ interface HttpErrorPayload {
           </div>
         }
 
-        <!-- Tùy chọn xem Tổng quan Cơ sở tổng (Toàn chuỗi HQ) cho Owner / Quản lý chuỗi -->
+        <!-- Tùy chọn xem Tổng quan toàn chuỗi cho Owner / Quản lý chuỗi -->
         @if (canViewChainHq()) {
           <button
             type="button"
@@ -72,19 +67,13 @@ interface HttpErrorPayload {
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-bold text-[var(--text-primary)] truncate">
-                    Tổng quan Cơ sở tổng (Toàn chuỗi HQ)
-                  </span>
-                  <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                    Đa chi nhánh
+                    Tổng quan toàn chuỗi
                   </span>
                   @if (isHqActive()) {
                     <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
                       Đang chọn
                     </span>
                   }
-                </div>
-                <div class="text-xs text-[var(--text-secondary)] mt-0.5 truncate">
-                  Xem KPI hợp nhất, doanh thu chuỗi, gói cước SaaS &amp; điều phối các cơ sở
                 </div>
               </div>
             </div>
@@ -159,7 +148,7 @@ interface HttpErrorPayload {
           } @empty {
             <div class="py-8 text-center text-[var(--text-muted)]">
               <i class="pi pi-building text-3xl text-[var(--text-muted)] mb-2 block" aria-hidden="true"></i>
-              <p class="text-sm">Không tìm thấy chi nhánh nào được gán cho tài khoản này.</p>
+              <p class="text-sm">Tài khoản chưa được gán chi nhánh.</p>
             </div>
           }
         </div>
@@ -173,7 +162,7 @@ interface HttpErrorPayload {
             class="min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] text-xs font-semibold inline-flex items-center gap-2 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <i class="pi pi-sign-out text-xs" aria-hidden="true"></i>
-            <span>Đăng nhập bằng tài khoản khác</span>
+            <span>Dùng tài khoản khác</span>
           </button>
 
           @if (!requireSelection) {
@@ -193,7 +182,6 @@ interface HttpErrorPayload {
 })
 export class ContextSelectorDialogComponent implements OnInit, OnChanges {
   private readonly authService = inject(AuthService);
-  private readonly notification = inject(NotificationService, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
@@ -214,14 +202,11 @@ export class ContextSelectorDialogComponent implements OnInit, OnChanges {
   }
 
   canViewChainHq(): boolean {
-    return (
-      this.authService.isTenantWide ||
-      this.authService.currentUser?.globalRole === 'Owner'
-    );
+    return this.authService.isTenantWide;
   }
 
   selectChainHqOverview(): void {
-    if (this.switchingPropertyId() !== null) return;
+    if (!this.canViewChainHq() || this.switchingPropertyId() !== null) return;
 
     this.switchingPropertyId.set('HQ');
     this.errorMessage.set(null);
@@ -229,7 +214,6 @@ export class ContextSelectorDialogComponent implements OnInit, OnChanges {
     this.authService.switchToChainHq().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (payload: SwitchContextResponse) => {
         this.switchingPropertyId.set(null);
-        this.notification?.success('Đã chuyển về chế độ Tổng quan Toàn chuỗi (HQ)');
 
         const hqMembership = this.buildHqMembership(payload);
         this.contextSwitched.emit(hqMembership);
@@ -246,7 +230,7 @@ export class ContextSelectorDialogComponent implements OnInit, OnChanges {
         this.errorMessage.set(
           this.extractErrorMessage(
             err,
-            'Tài khoản của bạn không có quyền truy cập chế độ Tổng quan Toàn chuỗi (HQ).'
+            'Bạn chưa có quyền xem toàn chuỗi.'
           )
         );
       },
@@ -287,7 +271,7 @@ export class ContextSelectorDialogComponent implements OnInit, OnChanges {
   }
 
   selectBranch(membership: UserMembershipDto): void {
-    if (!membership.propertyId) return;
+    if (this.switchingPropertyId() !== null || !membership.propertyId) return;
 
     // Nếu đã là chi nhánh hiện tại và không bị ép buộc chọn, chỉ cần đóng modal
     if (this.isActive(membership.propertyId) && !this.requireSelection) {
@@ -301,7 +285,6 @@ export class ContextSelectorDialogComponent implements OnInit, OnChanges {
     this.authService.switchContext(membership.propertyId).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.switchingPropertyId.set(null);
-        this.notification?.success(`Đã chuyển sang chi nhánh: ${membership.propertyName || membership.propertyCode}`);
         this.contextSwitched.emit(membership);
         this.closeDialog();
       },

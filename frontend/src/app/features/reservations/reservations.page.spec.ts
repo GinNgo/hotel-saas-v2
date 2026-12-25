@@ -198,6 +198,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       createReservation: vi.fn().mockReturnValue(of(sampleReservationDto)),
       checkIn: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn })),
       checkOut: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.CheckedOut })),
+      settleAndCheckOut: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.CheckedOut })),
       markNoShow: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.NoShow })),
       cancel: vi.fn().mockReturnValue(of({ ...sampleReservationDetailDto, status: ReservationStatus.Cancelled, cancellationReason: 'Test reason', cancelledAtUtc: '2026-10-10T12:00:00Z' })),
       regenerateSmartLockPin: vi.fn().mockReturnValue(of({
@@ -499,6 +500,25 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       propertyId: detail.propertyId, itemCode: 'SVC-WASH', description: 'Giặt',
       unitPrice: 35000, quantity: 1, category: 'Service'
     });
+  });
+
+  it('refreshes the full suggested amount after service and preserves a partial payment', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    const detail = { ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn };
+    mockReservationService.getReservationById.mockReturnValue(of(detail));
+    mockPaymentService.getFolio.mockReturnValue(of({ ...sampleFolio, reservationId: detail.id, remainingBalance: 500000 }));
+    mockReservationService.addFolioItem = vi.fn()
+      .mockReturnValueOnce(of({ ...sampleFolio, reservationId: detail.id, remainingBalance: 535000 }))
+      .mockReturnValueOnce(of({ ...sampleFolio, reservationId: detail.id, remainingBalance: 570000 }));
+    mockAuthService.hasPermission = vi.fn().mockReturnValue(true);
+    comp.viewDetails(sampleReservationDto);
+    comp.addQuickMinibarToReservation(detail, comp.catalog.items()[0]);
+    expect(comp.paymentForm.get('amount')?.value).toBe(535000);
+    comp.paymentForm.patchValue({ amount: 200000 });
+    comp.addQuickMinibarToReservation(detail, comp.catalog.items()[0]);
+    expect(comp.folio()?.remainingBalance).toBe(570000);
+    expect(comp.paymentForm.get('amount')?.value).toBe(200000);
   });
 
   it('4. should open detail modal and fetch full reservation detail with immutable breakdown', () => {
@@ -979,7 +999,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
 
     expect(mockReservationService.checkIn).toHaveBeenCalledWith('res-001', 'prop-123');
     expect(mockAlertService.toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining('Nhận phòng thành công')
+      expect.stringContaining('Đã nhận phòng')
     );
     expect(comp.actionReservationId()).toBeNull();
     expect(comp.isActionLoading()).toBe(false);
@@ -1016,7 +1036,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
 
     expect(mockReservationService.checkOut).toHaveBeenCalledWith('res-001', 'prop-123');
     expect(mockAlertService.toastSuccess).toHaveBeenCalledWith(
-      expect.stringContaining('Phòng đã chuyển sang trạng thái Cần dọn dẹp (Dirty)')
+      expect.stringContaining('Đã trả phòng')
     );
     expect(comp.actionReservationId()).toBeNull();
     expect(comp.isActionLoading()).toBe(false);
@@ -1240,7 +1260,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     checkInSubject.complete();
 
     // Stale response must be discarded without showing toast on branch prop-456
-    expect(mockAlertService.toastSuccess).not.toHaveBeenCalledWith(expect.stringContaining('Nhận phòng thành công'));
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalledWith(expect.stringContaining('Đã nhận phòng'));
   });
 
   it('26. should load folio when viewing reservation details and populate paymentForm with remaining balance', () => {
@@ -1821,19 +1841,22 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(comp.createForm.get('wardName')?.value).toBe('Phường Bến Nghé');
   });
 
-  it('41. should apply day-use preset with 08:00 - 18:00 timeframe and indicate active state', () => {
+  it('41. limits day use to the branch maximum before requesting a quote', () => {
     const comp = createComponent();
     comp.ngOnInit();
     comp.openCreateModal();
 
     expect(comp.isDayUsePresetActive()).toBe(false);
 
+    comp.branchPolicies.set({ ...comp.branchPolicies()!, maxHourlyHours: 5 });
     comp.applyDayUsePreset();
 
     expect(comp.createForm.get('rentalType')?.value).toBe(RentalType.Hourly);
     expect(comp.createForm.get('hourlyStartTime')?.value).toBe('08:00');
-    expect(comp.createForm.get('hourlyEndTime')?.value).toBe('18:00');
+    expect(comp.createForm.get('hourlyEndTime')?.value).toBe('13:00');
     expect(comp.isDayUsePresetActive()).toBe(true);
+    comp.createForm.patchValue({roomTypeId: 'rt-101', hourlyEndTime: '13:01'});
+    expect(comp.canCheckAvailability()).toBe(false);
   });
 
   it('42. should group available rooms by floor with available and total counts', () => {
@@ -1896,18 +1919,18 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(comp.estimatedDeposit()).toBe(360000);
   });
 
-  it('44. should package CCCD, nationality, and administrative location into customerNotes on submission and reload timeline if active', () => {
+  it('44. should omit identity numbers and preserve nationality and address in customerNotes on submission and reload timeline if active', () => {
     const comp = createComponent();
     comp.ngOnInit();
     comp.setViewMode('timeline');
     comp.openCreateModal();
+    expect(comp.createForm.contains('identityNumber')).toBe(false);
 
     comp.createForm.patchValue({
       roomTypeId: 'rt-101',
       guestName: 'Nguyễn Khôi Nguyên',
       guestPhone: '0912345678',
       guestEmail: 'nguyen@example.com',
-      identityNumber: '079123456789',
       nationality: 'Việt Nam',
       provinceCode: '79',
       provinceName: 'Thành phố Hồ Chí Minh',
@@ -1932,7 +1955,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       propertyId: 'prop-123',
       roomId: 'room-101',
       guestName: 'Nguyễn Khôi Nguyên',
-      customerNotes: expect.stringContaining('[CCCD/Passport: 079123456789 | Quốc tịch: Việt Nam | Địa chỉ: 123 Đồng Khởi, Phường Bến Nghé, Thành phố Hồ Chí Minh] Yêu cầu phòng tầng cao')
+      customerNotes: expect.stringContaining('[Quốc tịch: Việt Nam | Địa chỉ: 123 Đồng Khởi, Phường Bến Nghé, Thành phố Hồ Chí Minh] Yêu cầu phòng tầng cao')
     }));
 
     // Verify timeline reload was called since viewMode === 'timeline'
@@ -1987,6 +2010,26 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     comp.confirmCheckOutModal();
     expect(comp.isCheckOutModalOpen()).toBe(false);
     expect(mockReservationService.checkOut).toHaveBeenCalledWith('res-001', 'prop-123');
+  });
+
+  it('keeps the early fee choice and handoff note on failure and clears them on success', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    mockReservationService.checkIn.mockReturnValueOnce(throwError(() => new Error('offline')))
+      .mockReturnValueOnce(of({ ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn }));
+    comp.openCheckInModal(sampleReservationDto);
+    comp.toggleIdentityVerified();
+    comp.toggleCheckInEarlySurcharge();
+    comp.checkInNotesInput.set('  Thẻ phụ  ');
+    comp.confirmCheckInModal();
+    expect(comp.isCheckInModalOpen()).toBe(true);
+    expect(comp.checkInApplyEarlySurcharge()).toBe(true);
+    expect(comp.checkInNotesInput()).toBe('  Thẻ phụ  ');
+    comp.confirmCheckInModal();
+    expect(mockReservationService.checkIn).toHaveBeenLastCalledWith('res-001', 'prop-123',
+      { applyEarlySurcharge: true, checkInNotes: 'Thẻ phụ' });
+    expect(comp.isCheckInModalOpen()).toBe(false);
+    expect(comp.checkInNotesInput()).toBe('');
   });
 
   it('46. should require in-person desk verification confirmation without storing or transmitting any document numbers', () => {
@@ -2167,7 +2210,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
 
     expect(comp.noShowModalReservation()).toBeNull();
     expect(mockReservationService.markNoShow).toHaveBeenCalledWith('res-001', 'prop-123', 'Khách không đến nhận phòng');
-    expect(mockAlertService.toastSuccess).toHaveBeenCalledWith(expect.stringContaining('No-Show'));
+    expect(mockAlertService.toastSuccess).toHaveBeenCalledWith(expect.stringContaining('vắng mặt'));
   });
 
   it('54. should support RentalType.Daily (3) as first-class multi-day option for quote, availability, submission, and tooltip', () => {
@@ -2349,6 +2392,22 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(page.canSubmitCreate()).toBe(true);
       });
 
+      it('shows guest and deposit warnings together and clears the flag for the next guest', async () => {
+        mockPaymentService.getFolio.mockReturnValue(of({ ...sampleFolio, paidAmount: 0, remainingBalance: 500000 }));
+        const flagged = { ...sampleReservationDto, isBlacklisted: true };
+        const { root, page, update } = await render([flagged]);
+        expect(root.querySelector('tbody')?.textContent).toContain('Cảnh báo lễ tân');
+        page.openCheckInModal(flagged);
+        update();
+        const dialog = () => root.querySelector('[role="dialog"]')?.textContent;
+        expect(dialog()).toContain('Khách thuộc danh sách đen');
+        expect(dialog()).toContain('Cọc chưa đủ');
+        page.closeCheckInModal();
+        page.openCheckInModal({ ...sampleReservationDto, id: 'another' });
+        update();
+        expect(dialog()).not.toContain('Khách thuộc danh sách đen');
+      });
+
       it('warns on low deposits, clears cancelled verification and notifies housekeeping after check-in', async () => {
         mockPaymentService.getFolio.mockReturnValue(of({ ...sampleFolio, paidAmount: 0, remainingBalance: 500000 }));
         const { root, page, click, button, fill, update } = await render();
@@ -2356,7 +2415,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         update();
         click('Nhận phòng');
         expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
-        expect(root.textContent).toContain('mức cọc khuyến nghị 30%');
+        expect(root.textContent).toContain('Cọc chưa đủ 30%');
         expect(root.textContent).toContain('150.000');
         const confirm = 'Xác nhận nhận phòng';
         expect(button(confirm).disabled).toBe(true);
@@ -2377,48 +2436,46 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(mockRoomService.notifyRoomStatusChanged).toHaveBeenCalledWith(stay.roomId, RoomStatus.Occupied, stay.roomNumber);
       });
 
-      it('reuses the cash settlement key after a network failure and checks out only once after success', async () => {
-        const payment = new Subject<PaymentDto>();
-        mockPaymentService.createPayment
-          .mockReturnValueOnce(throwError(() => ({ status: 0 })))
-          .mockReturnValueOnce(payment);
+      it('requires the actual payment method and settles the late fee once in the same checkout', async () => {
+        const pending = new Subject<ReservationDetailDto>();
+        mockReservationService.settleAndCheckOut.mockReturnValueOnce(pending);
+        mockPaymentService.getFolio.mockReturnValue(of({ ...paid, lateCheckoutSurcharge: 100000 }));
         const { page, button, click, update, root } = await render([stay]);
         click('Trả phòng', 'tbody');
-        expect(button('Hoàn tất trả phòng').disabled).toBe(true);
-        page.confirmCheckOutModal();
-        expect(mockAlertService.toastError).toHaveBeenCalledWith(expect.stringContaining('300.000'));
-        click('Thu đủ');
-        expect(mockAlertService.toastError).toHaveBeenLastCalledWith('Không thể thu tiền quyết toán trước khi trả phòng.');
-        expect(button('Thu đủ').disabled).toBe(false);
-        click('Thu đủ');
-        expect(button('Thu đủ').disabled).toBe(true);
-        page.payAndCheckOut(stay, sampleFolio);
-        expect(mockPaymentService.createPayment).toHaveBeenCalledTimes(2);
-        const [payload, branch] = mockPaymentService.createPayment.mock.calls[0];
-        expect(payload).toEqual({
-          reservationId: stay.id, amount: 300000, method: PaymentMethod.Cash,
-          transactionRef: 'CHECKOUT-SETTLEMENT', idempotencyKey: expect.stringMatching(/.+/)
-        });
-        expect(branch).toBe(stay.propertyId);
-        expect(mockPaymentService.createPayment).toHaveBeenNthCalledWith(2, payload, branch);
-        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
-        payment.next({
-          id: 'pay-003', reservationId: stay.id, amount: 300000, currency: 'VND',
-          method: PaymentMethod.Cash, methodName: 'Tiền mặt', status: PaymentStatus.Completed,
-          statusName: 'Thành công', createdAtUtc: '2026-10-16T05:00:00Z'
-        });
+        root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
         update();
-        expect(mockReservationService.checkOut).toHaveBeenCalledTimes(1);
-        expect(mockReservationService.checkOut).toHaveBeenCalledWith(stay.id, stay.propertyId);
-        expect(mockRoomService.notifyRoomStatusChanged).toHaveBeenCalledWith(stay.roomId, RoomStatus.Dirty, stay.roomNumber);
-        expect(root.querySelector('[role="dialog"]')).toBeNull();
+        expect(page.checkoutDue()).toBe(100000);
+        const dialog = root.querySelector('[role="dialog"]')!;
+        expect(button('Thu tiền và trả phòng').disabled).toBe(true);
+        expect(dialog.textContent).not.toContain('Hoàn tất trả phòng');
+        expect(dialog.textContent).toContain('Cần thu');
+        const methods = Array.from(dialog.querySelectorAll<HTMLInputElement>('input[name="settle-method"]'));
+        expect(methods.map(o => o.value)).toEqual(['2', '3']);
+        expect(methods.every(o => !o.checked)).toBe(true);
+        page.chooseSettlementMethod({ target: { value: '4' } } as unknown as Event);
+        expect(page.checkoutMethod()).toBeNull();
+        methods[1].click();
+        update();
+        click('Thu tiền và trả phòng');
+        page.payAndCheckOut(stay, page.checkOutFolio()!);
+        expect(mockReservationService.settleAndCheckOut).toHaveBeenCalledTimes(1);
+        expect(mockReservationService.settleAndCheckOut).toHaveBeenCalledWith(stay.id, stay.propertyId,
+          expect.objectContaining({method: PaymentMethod.BankTransfer, total: paid.totalAmount + 100000, amount: 100000, applyLateSurcharge: true}));
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+        pending.error({ status: 0 });
+        update();
+        expect(page.checkOutFolio()).toBeNull();
+        expect(page.checkOutApplyLateSurcharge()).toBe(true);
+        expect(button('Hoàn tất trả phòng').disabled).toBe(true);
+        click('Thử lại');
+        expect(page.checkoutMethod()).toBeNull();
       });
 
       it('allows a manager to waive the late fee explicitly without charging a paid folio again', async () => {
         mockPaymentService.getFolio.mockReturnValue(of(paid));
         const { click, root, fill, page, update } = await render([stay]);
         click('Trả phòng', 'tbody');
-        expect(root.textContent).toContain('Đã thanh toán đủ (100%)');
+        expect(root.textContent).toContain('Đã thanh toán đủ');
         root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
         update();
         const amount = '[role="dialog"] input[type="number"]';
@@ -2432,7 +2489,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         });
         expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
         click('Trả phòng', 'tbody');
-        expect(root.querySelector<HTMLInputElement>(amount)?.value).toBe('');
+        expect(root.querySelector<HTMLInputElement>(amount)).toBeNull();
+        expect(page.checkOutOverrideLateSurcharge()).toBeNull();
         expect(root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')?.checked).toBe(false);
       });
 
@@ -2442,8 +2500,8 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         const { click, root, page, button } = await render([stay]);
         click('Trả phòng', 'tbody');
         const dialog = root.querySelector('[role="dialog"]')!;
-        expect(dialog.textContent).toContain('Còn dư nợ');
-        expect(dialog.textContent).not.toContain('Thu đủ (');
+        expect(dialog.textContent).toContain('Cần thu ngân');
+        expect(dialog.textContent).not.toContain('Thu tiền và trả phòng');
         expect(dialog.querySelector('input[type="number"]')).toBeNull();
         expect(button('Hoàn tất trả phòng').disabled).toBe(true);
         page.payAndCheckOut(stay, sampleFolio);
@@ -2466,8 +2524,11 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(page.checkOutFolio()?.remainingBalance).toBe(300000);
         activePropertyIdSignal.set('prop-456');
         update();
+        expect(page.isCheckOutModalOpen()).toBe(false);
+        expect(page.checkOutFolio()).toBeNull();
         page.payAndCheckOut(stay, sampleFolio);
         page.onCheckOut(stay);
+        expect(mockReservationService.settleAndCheckOut).not.toHaveBeenCalled();
         expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
         expect(mockReservationService.checkOut).not.toHaveBeenCalled();
       });
@@ -2646,7 +2707,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(dialog.textContent).toContain('Không truy cập được bảng kê');
         expect(button(finish).disabled).toBe(true);
         click('Thử lại');
-        expect(dialog.textContent).toContain('Không thể tải bảng kê công nợ');
+        expect(dialog.textContent).toContain('Không thể tải bảng kê');
         expect(button(finish).disabled).toBe(true);
         click('Thử lại');
         expect(page.isLoadingCheckOutFolio()).toBe(true);
@@ -2654,7 +2715,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         expect(mockReservationService.checkOut).not.toHaveBeenCalled();
         retry.next(paid);
         update();
-        expect(dialog.textContent).not.toContain('Không thể tải bảng kê công nợ');
+        expect(dialog.textContent).not.toContain('Không thể tải bảng kê');
         expect(button(finish).disabled).toBe(false);
         click(finish);
         expect(mockReservationService.checkOut).toHaveBeenCalledWith(stay.id, stay.propertyId);
@@ -2759,11 +2820,11 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
         update();
         click('Vắng mặt');
         fill('[role="dialog"] textarea', '  Khách không đến  ');
-        click('Xác nhận Vắng mặt');
+        click('Xác nhận vắng mặt');
         expect(mockReservationService.markNoShow).toHaveBeenCalledWith(stay.id, stay.propertyId, 'Khách không đến');
         expect(mockAlertService.toastError).toHaveBeenCalledWith('Đơn đã thay đổi');
         click('Vắng mặt', 'tbody');
-        click('Xác nhận Vắng mặt');
+        click('Xác nhận vắng mặt');
         expect(mockReservationService.markNoShow).toHaveBeenLastCalledWith(stay.id, stay.propertyId, undefined);
         expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1);
       });
@@ -2842,7 +2903,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       const standardNote = el.querySelector('[data-testid="pms-smartlock-standard-note"]');
       expect(standardNote).not.toBeNull();
       expect(standardNote?.textContent).toContain(
-        'Phòng sử dụng chìa khóa cơ / thẻ từ tiêu chuẩn (chưa gắn thiết bị SmartLock)'
+        'Chìa khóa cơ hoặc thẻ từ'
       );
       expect(el.textContent).not.toContain('849271');
       expect(el.querySelector('[data-testid="pms-toggle-smartlock-pin-btn"]')).toBeNull();
@@ -2875,7 +2936,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       const pendingNote = el.querySelector('[data-testid="pms-smartlock-pending-note"]');
       expect(pendingNote).not.toBeNull();
       expect(pendingNote?.textContent?.replace(/\s+/g, ' ')).toContain(
-        'Phòng gắn khóa thông minh (MOCK-STG-104) — Mã PIN sẽ được cấp tự động khi Lễ tân bấm Nhận phòng (Check-in) để bàn giao cho khách tại quầy.'
+        'Khóa MOCK-STG-104 · Cấp PIN khi nhận phòng'
       );
       expect(el.querySelector('[data-testid="pms-toggle-smartlock-pin-btn"]')).toBeNull();
       expect(el.querySelector('[data-testid="pms-regenerate-smartlock-pin-btn"]')).toBeNull();

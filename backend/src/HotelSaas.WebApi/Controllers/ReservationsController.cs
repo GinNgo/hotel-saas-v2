@@ -157,16 +157,18 @@ public sealed class ReservationsController : ControllerBase
         CancellationToken cancellationToken = default)
     {
         bool earlySurcharge = applyEarlySurcharge;
+        string? checkInNotes = null;
         if (Request.ContentLength > 0 && Request.HasJsonContentType())
         {
             var body = await Request.ReadFromJsonAsync<CheckInReservationRequest>(cancellationToken);
             if (body != null)
             {
+                checkInNotes = body.CheckInNotes;
                 earlySurcharge = body.ApplyEarlySurcharge || earlySurcharge;
             }
         }
 
-        var command = new CheckInReservationCommand(id, propertyId, earlySurcharge);
+        var command = new CheckInReservationCommand(id, propertyId, earlySurcharge, checkInNotes);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
     }
@@ -206,6 +208,19 @@ public sealed class ReservationsController : ControllerBase
         var command = new CheckOutReservationCommand(id, propertyId, applyLate, overrideAmt, overrideReason);
         var result = await _mediator.Send(command, cancellationToken);
         return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/settle-and-check-out")]
+    [RequirePermission("CHECK_IN_OUT", PermissionAction.Update)]
+    [RequirePermission("PAYMENTS", PermissionAction.Create)]
+    public async Task<IActionResult> SettleAndCheckOut(
+        [FromRoute] Guid id, [FromQuery] Guid propertyId,
+        [FromBody] SettleAndCheckOutRequest body, CancellationToken cancellationToken)
+    {
+        var command = new CheckOutReservationCommand(
+            id, propertyId, body.ApplyLateSurcharge, body.OverrideLateSurchargeAmount,
+            body.LateSurchargeOverrideReason, new CheckoutSettlement(body.Total, body.Amount, body.Method));
+        return Ok(await _mediator.Send(command, cancellationToken));
     }
 
     /// <summary>
@@ -530,7 +545,13 @@ public sealed record AddFolioItemRequest(
 );
 
 public sealed record CheckInReservationRequest(
-    bool ApplyEarlySurcharge = false
+    bool ApplyEarlySurcharge = false,
+    string? CheckInNotes = null
+);
+
+public sealed record SettleAndCheckOutRequest(
+    decimal Total, decimal Amount, PaymentMethod Method, bool ApplyLateSurcharge = false,
+    decimal? OverrideLateSurchargeAmount = null, string? LateSurchargeOverrideReason = null
 );
 
 public sealed record CheckOutReservationRequest(

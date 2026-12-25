@@ -149,26 +149,19 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        [title]="activeTab() === 'cashier' ? 'Thu ngân & Nhật ký Giao dịch' : 'Quản lý & Phê duyệt Hoàn tiền D23'"
-        [subtitle]="activeTab() === 'cashier'
-          ? 'Theo dõi tổng kết thực thu trong ngày và tra cứu lịch sử các giao dịch ghi nhận tại quầy chi nhánh.'
-          : 'Quy trình kiểm soát hoàn tiền booking hủy theo Quyết định D23 — Phê duyệt và Xác nhận chi trả.'"
+        [title]="activeTab() === 'cashier' ? 'Thu ngân' : 'Hoàn tiền'"
       >
         <div class="flex items-center gap-2 flex-wrap">
-          @if (activeTab() === 'cashier') {
-            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
-              Tra cứu & Đối soát
-            </span>
-          } @else {
+          @if (activeTab() === 'refunds') {
             @if (canApproveRefund()) {
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <i class="pi pi-check-circle text-xs text-emerald-600"></i>
-                <span>Có quyền Phê duyệt</span>
+                <span>Được phê duyệt</span>
               </span>
             } @else {
               <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">
                 <i class="pi pi-eye text-xs text-slate-500"></i>
-                <span>Chế độ Theo dõi (Chỉ đọc)</span>
+                <span>Chỉ xem</span>
               </span>
             }
           }
@@ -221,7 +214,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
         <app-empty-state
           [iconClass]="'pi pi-building'"
           [title]="'Vui lòng chọn cơ sở hoạt động'"
-          [description]="'Hệ thống yêu cầu xác định chi nhánh hoạt động để tra cứu dữ liệu thu ngân. Vui lòng chọn một chi nhánh để tiếp tục.'"
+          [description]="'Chọn chi nhánh để xem giao dịch.'"
           [actionLabel]="'Chọn chi nhánh làm việc'"
           [actionIcon]="'pi pi-building'"
           (actionClick)="openContextSelector()"
@@ -243,412 +236,6 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           (closeShiftRequested)="onCloseCashierShift($event)"
         />
 
-        <!-- Mandatory Disclaimer Banner -->
-        <div class="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900 leading-relaxed shadow-2xs">
-          <div class="flex items-start gap-2.5">
-            <i class="pi pi-info-circle text-amber-700 text-base mt-0.5 shrink-0"></i>
-            <div>
-              <span class="font-semibold">Lưu ý phân định dữ liệu thu ngân:</span>
-              Bảng <span class="font-medium">"Tổng kết Thực thu trong ngày"</span> thống kê các khoản thanh toán đã hoàn tất (Completed) theo ngày thanh toán thực tế (múi giờ Việt Nam UTC+7).
-              Bảng <span class="font-medium">"Nhật ký Giao dịch"</span> bên dưới truy xuất bản ghi theo thời điểm tạo (múi giờ chuẩn UTC).
-              Hai luồng dữ liệu độc lập phục vụ kiểm tra riêng biệt và không cấu thành bảng kê đối soát quỹ tiền mặt khớp dòng.
-            </div>
-          </div>
-        </div>
-
-        <!-- ========================================================================= -->
-        <!-- STREAM 1: TỔNG KẾT THỰC THU TRONG NGÀY (GIỜ VIỆT NAM - UTC+7)              -->
-        <!-- ========================================================================= -->
-        <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-                <h2 class="text-base sm:text-lg font-bold text-slate-800">
-                  Tổng kết Thực thu trong ngày (Giờ Việt Nam - UTC+7)
-                </h2>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Thống kê các giao dịch hoàn tất (Completed) căn cứ theo mốc thanh toán trong ngày giờ Việt Nam.
-              </p>
-            </div>
-
-            <!-- Date Selector & Refresh -->
-            <div class="flex items-center gap-2">
-              <label for="summaryDateInput" class="text-xs text-slate-500 font-medium">Ngày (VN):</label>
-              <p-datepicker
-                class="summary-date-picker"
-                inputId="summaryDateInput"
-                [(ngModel)]="summaryDateObj"
-                (ngModelChange)="onSummaryDateObjChange($event)"
-                dateFormat="dd/mm/yy"
-                [showIcon]="true"
-                [maxDate]="todayDate"
-                [touchUI]="isMobile()"
-                appendTo="body"
-                [inputStyleClass]="'w-full text-xs'"
-              />
-              <button
-                type="button"
-                (click)="loadSummary()"
-                [disabled]="isLoadingSummary()"
-                aria-label="Làm mới tổng kết thực thu"
-                title="Làm mới tổng kết"
-                class="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <i class="pi pi-refresh text-sm" [class.animate-spin]="isLoadingSummary()"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Loading State for Summary -->
-          @if (isLoadingSummary()) {
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-4 animate-pulse motion-reduce:animate-none">
-              @for (i of [1, 2, 3, 4]; track i) {
-                <div class="h-28 rounded-xl bg-slate-100/80 border border-slate-200/60"></div>
-              }
-            </div>
-          }
-
-          <!-- Error State for Summary -->
-          @if (!isLoadingSummary() && summaryError()) {
-            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <i class="pi pi-exclamation-circle text-rose-600 text-base shrink-0"></i>
-                <span>{{ summaryError() }}</span>
-              </div>
-              <button
-                type="button"
-                (click)="retrySummary()"
-                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
-              >
-                Thử lại
-              </button>
-            </div>
-          }
-
-          <!-- Data Content for Summary -->
-          @if (!isLoadingSummary() && !summaryError()) {
-            @if (summary(); as s) {
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                <!-- Total Collected KPI (Hero Card) -->
-                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Tổng Thực Thu</span>
-                    <i class="pi pi-wallet text-emerald-600 text-base"></i>
-                  </div>
-                  <div class="text-xl sm:text-2xl font-extrabold text-emerald-900 tracking-tight tabular-nums">
-                    {{ s.totalCollected | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-emerald-700 flex items-center gap-1 pt-1 tabular-nums">
-                    <i class="pi pi-check-circle text-[10px]"></i>
-                    <span>{{ s.completedCount }} giao dịch hoàn tất</span>
-                  </div>
-                </div>
-
-                <!-- Total Refunded KPI Card -->
-                <div data-testid="summary-total-refunded" class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Tổng hoàn tiền</span>
-                    <i class="pi pi-undo text-rose-600 text-base"></i>
-                  </div>
-                  <div class="text-xl sm:text-2xl font-extrabold text-rose-900 tracking-tight tabular-nums">
-                    {{ getSummaryTotalRefunded(s) | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-rose-700 pt-1">
-                    Các khoản hoàn tiền đã chi trong ngày
-                  </div>
-                </div>
-
-                <!-- Net Collected KPI Card -->
-                <div data-testid="summary-net-collected" class="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-semibold text-indigo-800 uppercase tracking-wider">Thực thu ròng</span>
-                    <i class="pi pi-chart-line text-indigo-600 text-base"></i>
-                  </div>
-                  <div class="text-xl sm:text-2xl font-extrabold text-indigo-900 tracking-tight tabular-nums">
-                    {{ getSummaryNetCollected(s) | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-indigo-700 pt-1">
-                    Tổng thu trừ hoàn tiền trong ngày
-                  </div>
-                </div>
-
-                <!-- Cash KPI Card -->
-                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tiền Mặt</span>
-                    <i class="pi pi-money-bill text-emerald-600 text-base"></i>
-                  </div>
-                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                    {{ s.cashCollected | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-slate-400 pt-1">
-                    Thực thu tiền mặt tại quầy
-                  </div>
-                </div>
-
-                <!-- Bank Transfer KPI Card -->
-                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Chuyển Khoản</span>
-                    <i class="pi pi-arrow-right-arrow-left text-blue-600 text-base"></i>
-                  </div>
-                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                    {{ s.bankTransferCollected | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-slate-400 pt-1">
-                    Giao dịch qua ngân hàng
-                  </div>
-                </div>
-
-                <!-- Credit Card KPI Card -->
-                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                  <div class="flex items-center justify-between">
-                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Thẻ Tín Dụng</span>
-                    <i class="pi pi-credit-card text-purple-600 text-base"></i>
-                  </div>
-                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                    {{ s.creditCardCollected | vndCurrency }}
-                  </div>
-                  <div class="text-[11px] text-slate-400 pt-1">
-                    Thanh toán qua POS/Thẻ
-                  </div>
-                </div>
-              </div>
-            } @else {
-              <div class="py-8 text-center text-xs text-slate-400">
-                Chưa có dữ liệu tổng kết cho ngày đã chọn.
-              </div>
-            }
-          }
-        </section>
-
-        <!-- ========================================================================= -->
-        <!-- STREAM 1B: BÁO CÁO CA TRỰC THU NGÂN (SHIFT CASHIER AUDIT REPORT)            -->
-        <!-- ========================================================================= -->
-        <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
-                <h2 class="text-base sm:text-lg font-bold text-slate-800">
-                  Báo cáo thu theo ca
-                </h2>
-              </div>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Thống kê các khoản thanh toán phát sinh theo các khung ca làm việc mặc định (06–14, 14–22, 22–06 giờ VN UTC+7 — quy ước cho bản demo, chưa bao gồm kiểm tiền vật lý tại két).
-              </p>
-            </div>
-
-            <!-- Shift Date & Shift Selector -->
-            <div class="flex flex-wrap items-center gap-2">
-              <label for="shiftDateInput" class="text-xs text-slate-500 font-medium">Ngày ca:</label>
-              <p-datepicker
-                inputId="shiftDateInput"
-                [(ngModel)]="shiftDateObj"
-                (ngModelChange)="onShiftDateObjChange($event)"
-                dateFormat="dd/mm/yy"
-                [showIcon]="true"
-                [maxDate]="todayDate"
-                [touchUI]="isMobile()"
-                appendTo="body"
-                [inputStyleClass]="'w-full text-xs'"
-              />
-              <button
-                type="button"
-                (click)="loadShiftReport()"
-                [disabled]="isLoadingShiftReport()"
-                aria-label="Làm mới báo cáo thu theo ca"
-                title="Làm mới báo cáo ca"
-                class="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-500 hover:text-amber-700 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
-              >
-                <i class="pi pi-refresh text-sm" [class.animate-spin]="isLoadingShiftReport()"></i>
-              </button>
-            </div>
-          </div>
-
-          <!-- Shift Type Buttons -->
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-semibold text-slate-600 mr-1">Chọn ca trực:</span>
-            <button
-              type="button"
-              (click)="selectShiftType(ShiftType.Morning)"
-              [class]="selectedShiftType() === ShiftType.Morning ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
-            >
-              Ca 1 - Sáng (06:00 - 14:00)
-            </button>
-            <button
-              type="button"
-              (click)="selectShiftType(ShiftType.Afternoon)"
-              [class]="selectedShiftType() === ShiftType.Afternoon ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
-            >
-              Ca 2 - Chiều (14:00 - 22:00)
-            </button>
-            <button
-              type="button"
-              (click)="selectShiftType(ShiftType.Night)"
-              [class]="selectedShiftType() === ShiftType.Night ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
-            >
-              Ca 3 - Đêm (22:00 - 06:00)
-            </button>
-          </div>
-
-          <!-- Loading State for Shift Report -->
-          @if (isLoadingShiftReport()) {
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-4 animate-pulse motion-reduce:animate-none">
-              @for (i of [1, 2, 3, 4]; track i) {
-                <div class="h-24 rounded-xl bg-slate-100/80 border border-slate-200/60"></div>
-              }
-            </div>
-          }
-
-          <!-- Error State for Shift Report -->
-          @if (!isLoadingShiftReport() && shiftReportError()) {
-            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
-              <div class="flex items-center gap-2">
-                <i class="pi pi-exclamation-circle text-rose-600 text-base shrink-0"></i>
-                <span>{{ shiftReportError() }}</span>
-              </div>
-              <button
-                type="button"
-                (click)="loadShiftReport()"
-                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
-              >
-                Thử lại
-              </button>
-            </div>
-          }
-
-          <!-- Data Content for Shift Report -->
-          @if (!isLoadingShiftReport() && !shiftReportError()) {
-            @if (shiftReport(); as sr) {
-              <div class="space-y-4">
-                <!-- Shift KPIs -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <div class="rounded-xl bg-amber-50/70 border border-amber-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-semibold text-amber-800 uppercase tracking-wider">Tổng Thu Theo Ca</span>
-                      <i class="pi pi-calculator text-amber-600 text-base"></i>
-                    </div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-amber-900 tracking-tight tabular-nums">
-                      {{ sr.totalCollected | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-amber-700 flex items-center gap-1 pt-1 tabular-nums">
-                      <i class="pi pi-check-circle text-[10px]"></i>
-                      <span>{{ sr.completedCount }} giao dịch trong ca</span>
-                    </div>
-                  </div>
-
-                  <div data-testid="shift-total-refunded" class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Tổng hoàn tiền</span>
-                      <i class="pi pi-undo text-rose-600 text-base"></i>
-                    </div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-rose-900 tracking-tight tabular-nums">
-                      {{ getShiftTotalRefunded(sr) | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-rose-700 pt-1">Các khoản hoàn tiền đã chi trong ca</div>
-                  </div>
-
-                  <div data-testid="shift-net-collected" class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Thực thu ròng</span>
-                      <i class="pi pi-wallet text-emerald-600 text-base"></i>
-                    </div>
-                    <div class="text-xl sm:text-2xl font-extrabold text-emerald-900 tracking-tight tabular-nums">
-                      {{ getShiftNetCollected(sr) | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-emerald-700 pt-1">Tổng thu trừ hoàn tiền trong ca</div>
-                  </div>
-
-                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tiền Mặt Thu Trong Ca</span>
-                      <i class="pi pi-money-bill text-emerald-600 text-base"></i>
-                    </div>
-                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                      {{ sr.cashCollected | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-slate-400 pt-1">Giao dịch tiền mặt ghi nhận hệ thống</div>
-                  </div>
-
-                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Chuyển Khoản Thu Trong Ca</span>
-                      <i class="pi pi-arrow-right-arrow-left text-blue-600 text-base"></i>
-                    </div>
-                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                      {{ sr.bankTransferCollected | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-slate-400 pt-1">Giao dịch ngân hàng nhận trong ca</div>
-                  </div>
-
-                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
-                    <div class="flex items-center justify-between">
-                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Thẻ / POS Thu Trong Ca</span>
-                      <i class="pi pi-credit-card text-purple-600 text-base"></i>
-                    </div>
-                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
-                      {{ sr.creditCardCollected | vndCurrency }}
-                    </div>
-                    <div class="text-[11px] text-slate-400 pt-1">Giao dịch thẻ POS ghi nhận hệ thống</div>
-                  </div>
-                </div>
-
-                <!-- Shift Transactions Itemized List for Audit -->
-                @if (sr.payments && sr.payments.length > 0) {
-                  <div class="rounded-xl border border-slate-200/80 overflow-hidden">
-                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
-                      <span class="font-bold text-slate-700 flex items-center gap-1.5">
-                        <i class="pi pi-list text-amber-600"></i>
-                        <span>Bảng kê các giao dịch trong {{ sr.shiftName }}:</span>
-                      </span>
-                      <span class="text-slate-500 font-mono tabular-nums">{{ sr.payments.length }} bút toán</span>
-                    </div>
-                    <div class="divide-y divide-slate-100 max-h-56 overflow-y-auto">
-                      @for (p of sr.payments; track p.id) {
-                        <div class="p-3 text-xs flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/60 transition-colors">
-                          <div class="flex items-center gap-2 flex-wrap">
-                            <span [class]="getMethodBadgeClass(p.method)">{{ p.methodName || getMethodLabel(p.method) }}</span>
-                            @if (isRefundTransaction(p)) {
-                              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
-                                Hoàn tiền
-                              </span>
-                            }
-                            <span class="font-mono tabular-nums text-[11px] text-slate-700 font-medium">{{ p.createdAtUtc | businessDateTime }} (Giờ VN)</span>
-                            <span class="font-mono tabular-nums text-[10px] text-slate-400">({{ formatUtc(p.createdAtUtc) }})</span>
-                            @if (p.reservationId) {
-                              <span class="text-[11px] font-mono text-indigo-600">Mã đơn: {{ p.reservationId.substring(0, 8) }}...</span>
-                            }
-                          </div>
-                          <div class="flex items-center gap-3">
-                            @if (p.transactionRef) {
-                              <span class="text-[11px] text-slate-500 font-mono">Ref: {{ p.transactionRef }}</span>
-                            }
-                            @if (isRefundTransaction(p)) {
-                              <span data-testid="shift-payment-amount" class="font-bold text-rose-600 tabular-nums">-{{ absAmount(p.amount) | vndCurrency }}</span>
-                            } @else {
-                              <span data-testid="shift-payment-amount" class="font-bold text-slate-800 tabular-nums">+{{ p.amount | vndCurrency }}</span>
-                            }
-                          </div>
-                        </div>
-                      }
-                    </div>
-                  </div>
-                } @else {
-                  <div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400 border border-dashed border-slate-200">
-                    Chưa có giao dịch thanh toán nào phát sinh trong {{ sr.shiftName }}.
-                  </div>
-                }
-              </div>
-            }
-          }
-        </section>
-
         <!-- ========================================================================= -->
         <!-- FOLIO & THU TIỀN TẠI QUẦY (CASHIER & FOLIO BILLING)                       -->
         <!-- ========================================================================= -->
@@ -658,12 +245,9 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
                 <h2 class="text-base sm:text-lg font-bold text-slate-800">
-                  Hóa đơn Folio & Thu tiền tại quầy
+                  Thu tiền tại quầy
                 </h2>
               </div>
-              <p class="text-xs text-slate-500 mt-0.5">
-                Tra cứu bảng kê công nợ đơn đặt phòng, thu tiền mặt hoặc chuyển khoản VietQR và xuất phiếu thu.
-              </p>
             </div>
 
             <!-- Folio Search Bar -->
@@ -673,9 +257,10 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 <input
                   type="text"
                   [(ngModel)]="searchReservationId"
+                  [disabled]="isSubmittingPayment() || isAddingFolioItem() || savingAdjustment()"
                   (keyup.enter)="loadFolio()"
                   aria-label="Tìm Folio theo mã đặt phòng (RES-...), số phòng hoặc UUID"
-                  placeholder="Nhập mã đơn (RES-...), số phòng hoặc UUID..."
+                placeholder="Mã đặt phòng hoặc số phòng"
                   class="w-full min-h-11 pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                 />
               </div>
@@ -913,7 +498,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                           <span>Đang lưu...</span>
                         } @else {
                           <i class="pi pi-check text-xs"></i>
-                          <span>Thêm vào Folio</span>
+                        Thêm khoản phí
                         }
                       </button>
                     </div>
@@ -944,7 +529,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   <div class="font-bold text-slate-800 pb-1.5 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
                     <span class="flex items-center gap-1.5">
                       <i class="pi pi-list text-indigo-600 text-xs"></i>
-                      <span>Chi tiết các khoản phí (Itemized Charges):</span>
+                      <span>Chi tiết các khoản phí:</span>
                     </span>
                     @if (f.depositRequired && f.depositRequired > 0) {
                       <div class="flex items-center gap-2 flex-wrap">
@@ -1020,7 +605,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                     } @else {
                       <div class="flex justify-between items-center text-slate-400 italic text-[11px]">
                         <span>Phân bổ chi tiết:</span>
-                        <span>Chưa xác định (Không có dữ liệu breakdown cấu trúc)</span>
+                        <span>Chưa có chi tiết tiền phòng</span>
                       </div>
                     }
                     @if (f.surchargesAmount !== null && f.surchargesAmount !== undefined && f.surchargesAmount > 0) {
@@ -1036,27 +621,21 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       </div>
                     }
                     <div class="flex justify-between items-center font-semibold text-slate-800 pt-1 border-t border-slate-100 tabular-nums">
-                      <span>Tổng cộng tiền phòng & phụ phí:</span>
+                      <span>Tổng chi phí</span>
                       <span>{{ f.totalAmount | vndCurrency }}</span>
                     </div>
                     <div class="flex justify-between items-center text-emerald-700 font-medium tabular-nums">
-                      <span>Đã thanh toán (Chỉ trừ các giao dịch hoàn tất):</span>
+                      <span>Đã thanh toán</span>
                       <span>- {{ f.paidAmount | vndCurrency }}</span>
                     </div>
                   </div>
 
-                  <div class="border-t border-slate-200 pt-2 flex justify-between items-center text-sm font-bold tabular-nums">
-                    <span class="text-slate-800">Số dư còn phải thu:</span>
-                    <span [class]="f.remainingBalance > 0 ? 'text-rose-600 text-base font-extrabold' : 'text-emerald-600'">
-                      {{ f.remainingBalance | vndCurrency }}
-                    </span>
-                  </div>
                 </div>
 
                 <!-- Prior payments in this Folio -->
                 @if (f.payments && f.payments.length > 0) {
                   <div>
-                    <h4 class="text-xs font-semibold text-slate-700 mb-2">Lịch sử thanh toán đơn này:</h4>
+                    <h4 class="text-xs font-semibold text-slate-700 mb-2">Lịch sử thanh toán</h4>
                     <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                       @for (p of f.payments; track p.id) {
                         <div class="flex items-center justify-between text-xs p-2 rounded-lg bg-white border border-slate-100 gap-2">
@@ -1084,10 +663,10 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
 
               <!-- Right Column: Cashier Collection Form (5 cols) -->
               <div class="lg:col-span-5 rounded-xl border border-indigo-200/80 bg-indigo-50/30 p-4 sm:p-5 space-y-4">
-                <div class="flex items-center justify-between pb-2 border-b border-indigo-100">
-                  <h3 class="text-xs font-bold text-indigo-900 uppercase tracking-wider flex items-center gap-1.5">
-                    <i class="pi pi-credit-card text-indigo-600"></i>
-                    Thu tiền tại quầy
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-indigo-100">
+                  <h3 class="min-w-0 text-sm font-semibold text-slate-700" role="status">
+                    {{ f.remainingBalance < 0 ? 'Thu thừa' : 'Còn phải thu' }}
+                    <span class="block text-xl sm:text-2xl font-bold tabular-nums text-slate-900 break-words">{{ absAmount(f.remainingBalance) | vndCurrency }}</span>
                   </h3>
                   @if (f.remainingBalance > 0) {
                     <button
@@ -1100,15 +679,20 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   }
                 </div>
 
+                @if (f.remainingBalance > 0) {
                 <!-- Payment Form Fields -->
                 <div class="space-y-3 text-xs">
                   <!-- Amount -->
                   <div>
-                    <label class="block text-[11px] font-medium text-slate-600 mb-1">Số tiền thu (VND):</label>
+                    <label for="cashier-payment-amount" class="block text-xs font-medium text-slate-700 mb-1">Số tiền thu</label>
                     <div class="relative">
                       <input
-                        type="number"
-                        [(ngModel)]="paymentAmount"
+                        id="cashier-payment-amount" type="number"
+                        [ngModel]="paymentAmount"
+                        (ngModelChange)="onAmountEdited($event)"
+                        (change)="refreshTransferQr()"
+                        [max]="f.remainingBalance"
+                        aria-label="Số tiền thu (VND)"
                         min="1000"
                         placeholder="Nhập số tiền..."
                         class="w-full min-h-11 pl-3 pr-12 py-2 rounded-xl border border-slate-200 text-sm font-bold text-slate-900 bg-white tabular-nums focus:outline-none focus:ring-1 focus:ring-indigo-500"
@@ -1222,8 +806,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                           <span class="text-[11px] font-semibold">Chưa cấu hình tài khoản ngân hàng VietQR</span>
                         </div>
                         <p class="text-[10px] text-amber-800 leading-relaxed">
-                          Cơ sở chưa thiết lập tài khoản ngân hàng thụ hưởng để sinh mã VietQR động.
-                          Quản lý vui lòng cấu hình thông tin ngân hàng tại mục Chính sách &amp; Mẫu in hoặc đối chiếu chuyển khoản thủ công.
+                          Cấu hình tài khoản trong Chính sách &amp; Mẫu in hoặc đối chiếu thủ công.
                         </p>
                         <a
                           href="/policies"
@@ -1231,7 +814,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                           class="min-h-11 inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 underline underline-offset-2"
                         >
                           <i class="pi pi-cog text-[10px]"></i>
-                          <span>Đi tới cấu hình tài khoản ngân hàng (/policies)</span>
+                          Cấu hình tài khoản
                         </a>
                       </div>
                     } @else if (cashierVietQrError()) {
@@ -1253,15 +836,15 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   <!-- Transaction Ref -->
                   <div>
                     <label class="block text-[11px] font-medium text-slate-600 mb-1">
-                      Mã tham chiếu / Ghi chú:
+                      Mã giao dịch hoặc ghi chú
                       @if (paymentMethod() === PaymentMethod.BankTransfer) {
-                        <span class="text-slate-400 font-normal">(Tùy chọn nếu xác nhận thủ công)</span>
+                        <span class="text-slate-400 font-normal">(tùy chọn khi đã xác nhận)</span>
                       }
                     </label>
                     <input
                       type="text"
                       [(ngModel)]="paymentTransactionRef"
-                      [placeholder]="paymentMethod() === PaymentMethod.BankTransfer ? 'Mã GD ngân hàng (FT...) hoặc để trống nếu đã kiểm tra tiền vào...' : 'Mã GD / số biên lai (tùy chọn)...'"
+                      [placeholder]="paymentMethod() === PaymentMethod.BankTransfer ? 'Mã giao dịch ngân hàng' : 'Số biên lai (tùy chọn)'"
                       class="w-full px-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500"
                     />
                   </div>
@@ -1275,7 +858,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                         (change)="toggleBankTransferConfirmed()"
                         class="mt-0.5 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
                       />
-                      <span>Tôi xác nhận đã kiểm tra tiền <b>đã vào tài khoản ngân hàng</b> chi nhánh (hoặc hệ thống tự động thu khi khách quét mã VietQR SePay).</span>
+                        Tôi đã kiểm tra tiền vào tài khoản chi nhánh.
                     </label>
                   }
 
@@ -1287,14 +870,14 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       (change)="toggleDepositPayment()"
                       class="mt-0.5 rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
                     />
-                    <span>Gắn thẻ khoản này là <b>Tiền cọc đặt phòng</b> (Hệ thống sẽ ghi nhận vào Cọc đã thực thu của Folio).</span>
+                      Ghi nhận là tiền cọc
                   </label>
 
                   <!-- Submit Payment Button -->
                   <button
                     type="button"
                     (click)="submitPayment(f.reservationId)"
-                    [disabled]="savingAdjustment() || paymentAmount <= 0 || isSubmittingPayment() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
+                    [disabled]="savingAdjustment() || isAddingFolioItem() || paymentAmount <= 0 || paymentAmount > f.remainingBalance || isSubmittingPayment() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
                     class="w-full min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:cursor-not-allowed tabular-nums"
                   >
                     @if (isSubmittingPayment()) {
@@ -1306,16 +889,389 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                     }
                   </button>
                 </div>
+                }
               </div>
-            </div>
-          } @else if (!isLoadingFolio() && !folioError()) {
-            <div class="py-8 text-center text-xs text-slate-400 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
-              <i class="pi pi-file-o text-xl block mb-1 text-slate-300"></i>
-              Nhập mã đơn đặt phòng phía trên hoặc bấm nút <span class="font-medium text-slate-600">"Xem Folio"</span> tại bảng nhật ký để tra cứu công nợ.
             </div>
           }
         </section>
 
+        <details class="rounded-xl border border-slate-200 bg-white group">
+          <summary class="cursor-pointer px-5 py-4 text-sm font-semibold text-slate-800 rounded-xl focus-visible:outline-2 focus-visible:outline-emerald-700">Báo cáo theo ngày và ca</summary>
+          <p class="px-5 pb-3 text-sm text-slate-600">Báo cáo theo giờ thanh toán (UTC+7), nhật ký theo giờ tạo (UTC). Số liệu có thể khác nhau. Đối chiếu tiền mặt tại ca trực.</p>
+        <!-- ========================================================================= -->
+        <!-- STREAM 1: TỔNG KẾT THỰC THU TRONG NGÀY (GIỜ VIỆT NAM - UTC+7)              -->
+        <!-- ========================================================================= -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-800">
+                  Thu trong ngày (UTC+7)
+                </h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Chỉ tính giao dịch đã hoàn tất.
+              </p>
+            </div>
+
+            <!-- Date Selector & Refresh -->
+            <div class="flex items-center gap-2">
+              <label for="summaryDateInput" class="text-xs text-slate-500 font-medium">Ngày (VN):</label>
+              <p-datepicker
+                class="summary-date-picker"
+                inputId="summaryDateInput"
+                [(ngModel)]="summaryDateObj"
+                (ngModelChange)="onSummaryDateObjChange($event)"
+                dateFormat="dd/mm/yy"
+                [showIcon]="true"
+                [maxDate]="todayDate"
+                [touchUI]="isMobile()"
+                appendTo="body"
+                [inputStyleClass]="'w-full text-xs'"
+              />
+              <button
+                type="button"
+                (click)="loadSummary()"
+                [disabled]="isLoadingSummary()"
+                aria-label="Làm mới tổng kết thực thu"
+                title="Làm mới tổng kết"
+                class="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <i class="pi pi-refresh text-sm" [class.animate-spin]="isLoadingSummary()"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Loading State for Summary -->
+          @if (isLoadingSummary()) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-4 animate-pulse motion-reduce:animate-none">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="h-28 rounded-xl bg-slate-100/80 border border-slate-200/60"></div>
+              }
+            </div>
+          }
+
+          <!-- Error State for Summary -->
+          @if (!isLoadingSummary() && summaryError()) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <i class="pi pi-exclamation-circle text-rose-600 text-base shrink-0"></i>
+                <span>{{ summaryError() }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="retrySummary()"
+                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
+              >
+                Thử lại
+              </button>
+            </div>
+          }
+
+          <!-- Data Content for Summary -->
+          @if (!isLoadingSummary() && !summaryError()) {
+            @if (summary(); as s) {
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Total Collected KPI (Hero Card) -->
+                <div class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Tổng thu</span>
+                    <i class="pi pi-wallet text-emerald-600 text-base"></i>
+                  </div>
+                  <div class="text-xl sm:text-2xl font-extrabold text-emerald-900 tracking-tight tabular-nums">
+                    {{ s.totalCollected | vndCurrency }}
+                  </div>
+                  <div class="text-[11px] text-emerald-700 flex items-center gap-1 pt-1 tabular-nums">
+                    <i class="pi pi-check-circle text-[10px]"></i>
+                    <span>{{ s.completedCount }} giao dịch hoàn tất</span>
+                  </div>
+                </div>
+
+                <!-- Total Refunded KPI Card -->
+                <div data-testid="summary-total-refunded" class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Tổng hoàn tiền</span>
+                    <i class="pi pi-undo text-rose-600 text-base"></i>
+                  </div>
+                  <div class="text-xl sm:text-2xl font-extrabold text-rose-900 tracking-tight tabular-nums">
+                    {{ getSummaryTotalRefunded(s) | vndCurrency }}
+                  </div>
+                </div>
+
+                <!-- Net Collected KPI Card -->
+                <div data-testid="summary-net-collected" class="rounded-xl bg-indigo-50/70 border border-indigo-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-indigo-800 uppercase tracking-wider">Thực thu ròng</span>
+                    <i class="pi pi-chart-line text-indigo-600 text-base"></i>
+                  </div>
+                  <div class="text-xl sm:text-2xl font-extrabold text-indigo-900 tracking-tight tabular-nums">
+                    {{ getSummaryNetCollected(s) | vndCurrency }}
+                  </div>
+                </div>
+
+                <!-- Cash KPI Card -->
+                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tiền mặt</span>
+                    <i class="pi pi-money-bill text-emerald-600 text-base"></i>
+                  </div>
+                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                    {{ s.cashCollected | vndCurrency }}
+                  </div>
+                </div>
+
+                <!-- Bank Transfer KPI Card -->
+                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Chuyển khoản</span>
+                    <i class="pi pi-arrow-right-arrow-left text-blue-600 text-base"></i>
+                  </div>
+                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                    {{ s.bankTransferCollected | vndCurrency }}
+                  </div>
+                </div>
+
+                <!-- Credit Card KPI Card -->
+                <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Thẻ / POS</span>
+                    <i class="pi pi-credit-card text-purple-600 text-base"></i>
+                  </div>
+                  <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                    {{ s.creditCardCollected | vndCurrency }}
+                  </div>
+                </div>
+              </div>
+            } @else {
+              <div class="py-8 text-center text-xs text-slate-400">
+                Chưa có dữ liệu tổng kết cho ngày đã chọn.
+              </div>
+            }
+          }
+        </section>
+
+        <!-- ========================================================================= -->
+        <!-- STREAM 1B: BÁO CÁO CA TRỰC THU NGÂN (SHIFT CASHIER AUDIT REPORT)            -->
+        <!-- ========================================================================= -->
+        <section class="bg-white rounded-2xl border border-slate-200/80 p-5 sm:p-6 shadow-xs space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-slate-100">
+            <div>
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                <h2 class="text-base sm:text-lg font-bold text-slate-800">
+                  Báo cáo thu theo ca
+                </h2>
+              </div>
+              <p class="text-xs text-slate-500 mt-0.5">
+                Theo khung giờ cố định (UTC+7), chưa đối chiếu tiền mặt.
+              </p>
+            </div>
+
+            <!-- Shift Date & Shift Selector -->
+            <div class="flex flex-wrap items-center gap-2">
+              <label for="shiftDateInput" class="text-xs text-slate-500 font-medium">Ngày ca:</label>
+              <p-datepicker
+                inputId="shiftDateInput"
+                [(ngModel)]="shiftDateObj"
+                (ngModelChange)="onShiftDateObjChange($event)"
+                dateFormat="dd/mm/yy"
+                [showIcon]="true"
+                [maxDate]="todayDate"
+                [touchUI]="isMobile()"
+                appendTo="body"
+                [inputStyleClass]="'w-full text-xs'"
+              />
+              <button
+                type="button"
+                (click)="loadShiftReport()"
+                [disabled]="isLoadingShiftReport()"
+                aria-label="Làm mới báo cáo thu theo ca"
+                title="Làm mới báo cáo ca"
+                class="min-h-11 min-w-11 flex items-center justify-center rounded-xl text-slate-500 hover:text-amber-700 hover:bg-slate-100 transition-all disabled:opacity-50 cursor-pointer"
+              >
+                <i class="pi pi-refresh text-sm" [class.animate-spin]="isLoadingShiftReport()"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Shift Type Buttons -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-xs font-semibold text-slate-600 mr-1">Chọn ca trực:</span>
+            <button
+              type="button"
+              (click)="selectShiftType(ShiftType.Morning)"
+              [class]="selectedShiftType() === ShiftType.Morning ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              Ca 1 - Sáng (06:00 - 14:00)
+            </button>
+            <button
+              type="button"
+              (click)="selectShiftType(ShiftType.Afternoon)"
+              [class]="selectedShiftType() === ShiftType.Afternoon ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              Ca 2 - Chiều (14:00 - 22:00)
+            </button>
+            <button
+              type="button"
+              (click)="selectShiftType(ShiftType.Night)"
+              [class]="selectedShiftType() === ShiftType.Night ? 'bg-amber-600 text-white font-bold shadow-xs' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+              class="min-h-11 px-3 py-1.5 rounded-xl text-xs transition-colors cursor-pointer"
+            >
+              Ca 3 - Đêm (22:00 - 06:00)
+            </button>
+          </div>
+
+          <!-- Loading State for Shift Report -->
+          @if (isLoadingShiftReport()) {
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 py-4 animate-pulse motion-reduce:animate-none">
+              @for (i of [1, 2, 3, 4]; track i) {
+                <div class="h-24 rounded-xl bg-slate-100/80 border border-slate-200/60"></div>
+              }
+            </div>
+          }
+
+          <!-- Error State for Shift Report -->
+          @if (!isLoadingShiftReport() && shiftReportError()) {
+            <div role="alert" class="rounded-xl border border-rose-200 bg-rose-50/70 p-4 text-xs text-rose-800 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2">
+                <i class="pi pi-exclamation-circle text-rose-600 text-base shrink-0"></i>
+                <span>{{ shiftReportError() }}</span>
+              </div>
+              <button
+                type="button"
+                (click)="loadShiftReport()"
+                class="min-h-11 px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-medium text-xs transition-colors shrink-0 shadow-2xs cursor-pointer"
+              >
+                Thử lại
+              </button>
+            </div>
+          }
+
+          <!-- Data Content for Shift Report -->
+          @if (!isLoadingShiftReport() && !shiftReportError()) {
+            @if (shiftReport(); as sr) {
+              <div class="space-y-4">
+                <!-- Shift KPIs -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  <div class="rounded-xl bg-amber-50/70 border border-amber-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-semibold text-amber-800 uppercase tracking-wider">Tổng thu</span>
+                      <i class="pi pi-calculator text-amber-600 text-base"></i>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-amber-900 tracking-tight tabular-nums">
+                      {{ sr.totalCollected | vndCurrency }}
+                    </div>
+                    <div class="text-[11px] text-amber-700 flex items-center gap-1 pt-1 tabular-nums">
+                      <i class="pi pi-check-circle text-[10px]"></i>
+                      <span>{{ sr.completedCount }} giao dịch trong ca</span>
+                    </div>
+                  </div>
+
+                  <div data-testid="shift-total-refunded" class="rounded-xl bg-rose-50/70 border border-rose-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-semibold text-rose-800 uppercase tracking-wider">Tổng hoàn tiền</span>
+                      <i class="pi pi-undo text-rose-600 text-base"></i>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-rose-900 tracking-tight tabular-nums">
+                      {{ getShiftTotalRefunded(sr) | vndCurrency }}
+                    </div>
+                  </div>
+
+                  <div data-testid="shift-net-collected" class="rounded-xl bg-emerald-50/70 border border-emerald-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-semibold text-emerald-800 uppercase tracking-wider">Thực thu ròng</span>
+                      <i class="pi pi-wallet text-emerald-600 text-base"></i>
+                    </div>
+                    <div class="text-xl sm:text-2xl font-extrabold text-emerald-900 tracking-tight tabular-nums">
+                      {{ getShiftNetCollected(sr) | vndCurrency }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Tiền mặt</span>
+                      <i class="pi pi-money-bill text-emerald-600 text-base"></i>
+                    </div>
+                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                      {{ sr.cashCollected | vndCurrency }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Chuyển khoản</span>
+                      <i class="pi pi-arrow-right-arrow-left text-blue-600 text-base"></i>
+                    </div>
+                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                      {{ sr.bankTransferCollected | vndCurrency }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-xl bg-white border border-slate-200/80 p-4 shadow-2xs space-y-1">
+                    <div class="flex items-center justify-between">
+                      <span class="text-xs font-medium text-slate-500 uppercase tracking-wider">Thẻ / POS</span>
+                      <i class="pi pi-credit-card text-purple-600 text-base"></i>
+                    </div>
+                    <div class="text-lg sm:text-xl font-bold text-slate-800 tracking-tight tabular-nums">
+                      {{ sr.creditCardCollected | vndCurrency }}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Shift Transactions Itemized List for Audit -->
+                @if (sr.payments && sr.payments.length > 0) {
+                  <div class="rounded-xl border border-slate-200/80 overflow-hidden">
+                    <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between text-xs">
+                      <span class="font-bold text-slate-700 flex items-center gap-1.5">
+                        <i class="pi pi-list text-amber-600"></i>
+                        <span>Bảng kê các giao dịch trong {{ sr.shiftName }}:</span>
+                      </span>
+                      <span class="text-slate-500 font-mono tabular-nums">{{ sr.payments.length }} bút toán</span>
+                    </div>
+                    <div class="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                      @for (p of sr.payments; track p.id) {
+                        <div class="p-3 text-xs flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/60 transition-colors">
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span [class]="getMethodBadgeClass(p.method)">{{ p.methodName || getMethodLabel(p.method) }}</span>
+                            @if (isRefundTransaction(p)) {
+                              <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
+                                Hoàn tiền
+                              </span>
+                            }
+                            <span class="font-mono tabular-nums text-[11px] text-slate-700 font-medium">{{ p.createdAtUtc | businessDateTime }} (Giờ VN)</span>
+                            <span class="font-mono tabular-nums text-[10px] text-slate-400">({{ formatUtc(p.createdAtUtc) }})</span>
+                            @if (p.reservationId) {
+                              <span class="text-[11px] font-mono text-indigo-600">Mã đơn: {{ p.reservationId.substring(0, 8) }}...</span>
+                            }
+                          </div>
+                          <div class="flex items-center gap-3">
+                            @if (p.transactionRef) {
+                              <span class="text-[11px] text-slate-500 font-mono">Ref: {{ p.transactionRef }}</span>
+                            }
+                            @if (isRefundTransaction(p)) {
+                              <span data-testid="shift-payment-amount" class="font-bold text-rose-600 tabular-nums">-{{ absAmount(p.amount) | vndCurrency }}</span>
+                            } @else {
+                              <span data-testid="shift-payment-amount" class="font-bold text-slate-800 tabular-nums">+{{ p.amount | vndCurrency }}</span>
+                            }
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  </div>
+                } @else {
+                  <div class="p-4 rounded-xl bg-slate-50 text-center text-xs text-slate-400 border border-dashed border-slate-200">
+                    Chưa có giao dịch thanh toán nào phát sinh trong {{ sr.shiftName }}.
+                  </div>
+                }
+              </div>
+            }
+          }
+        </section>
+
+        </details>
         <!-- ========================================================================= -->
         <!-- STREAM 2: NHẬT KÝ GIAO DỊCH (THỜI GIAN GHI NHẬN - GIỜ UTC)                  -->
         <!-- ========================================================================= -->
@@ -1325,11 +1281,11 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
                 <h2 class="text-base sm:text-lg font-bold text-slate-800">
-                  Nhật ký Giao dịch (Thời gian ghi nhận - Giờ UTC)
+                  Nhật ký giao dịch (UTC)
                 </h2>
               </div>
               <p class="text-xs text-slate-500 mt-0.5">
-                Danh sách các bản ghi thanh toán được tạo trên hệ thống theo mốc giờ chuẩn quốc tế UTC.
+                Lọc theo thời điểm tạo giao dịch.
               </p>
             </div>
 
@@ -1454,7 +1410,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
             <app-empty-state
               [iconClass]="'pi pi-inbox'"
               [title]="'Không có giao dịch nào'"
-              [description]="'Không tìm thấy bản ghi thanh toán nào khớp với tiêu chí tìm kiếm hoặc dải ngày đã chọn.'"
+              [description]="'Thử đổi bộ lọc hoặc khoảng ngày.'"
             ></app-empty-state>
           }
 
@@ -1864,7 +1820,34 @@ export class PaymentsPage implements OnInit, OnDestroy {
   });
 
   // Folio & Cashier Collection State
-  searchReservationId = '';
+  private searchQuery = '';
+  get searchReservationId(): string { return this.searchQuery; }
+  set searchReservationId(value: string) {
+    if (this.searchQuery.trim() !== value.trim()) {
+      this.clearFolioSelection();
+    }
+    this.searchQuery = value;
+  }
+
+  private clearFolioSelection(): void {
+    this.reservationLookupSub?.unsubscribe();
+    this.folioSub?.unsubscribe();
+    this.addFolioItemSub?.unsubscribe();
+    this.isAddingFolioItem.set(false);
+    this.showAddFolioItemForm.set(false);
+    this.resetAddFolioItemForm();
+    this.isLoadingFolio.set(false);
+    this.folio.set(null);
+    this.folioError.set(null);
+    this.adjustingLine.set(null);
+    this.receiptVoucher.set(null);
+    this.paymentAmount = 0;
+    this.paymentTransactionRef = '';
+    this.isBankTransferConfirmed.set(false);
+    this.isDepositPayment.set(false);
+    this.resetCashierVietQrState();
+  }
+
   readonly folio = signal<FolioDto | null>(null);
   readonly isLoadingFolio = signal<boolean>(false);
   readonly folioError = signal<string | null>(null);
@@ -2746,7 +2729,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       (p) =>
         p.reservationId &&
         (p.reservationId.toLowerCase() === lower ||
-          (p.transactionRef && p.transactionRef.toLowerCase().includes(lower)))
+          (p.transactionRef && p.transactionRef.toLowerCase() === lower))
     );
     if (fromPayments?.reservationId) {
       return fromPayments.reservationId;
@@ -2756,14 +2739,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
       (p) =>
         p.reservationId &&
         (p.reservationId.toLowerCase() === lower ||
-          (p.transactionRef && p.transactionRef.toLowerCase().includes(lower)))
+          (p.transactionRef && p.transactionRef.toLowerCase() === lower))
     );
     return fromShift?.reservationId || null;
   }
 
   private isDirectReservationIdentifier(value: string): boolean {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    return uuidPattern.test(value) || /^res-[0-9a-z-]+$/i.test(value);
+    return uuidPattern.test(value);
   }
 
   private fetchFolioById(resId: string, propId: string): void {
@@ -2786,8 +2769,13 @@ export class PaymentsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (f) => {
-          this.folio.set(f);
+          if (this.activePropertyId() !== propId || this.isAccessDenied()) return;
           this.isLoadingFolio.set(false);
+          if (f.reservationId.toLowerCase() !== resId.toLowerCase()) {
+            this.folioError.set('Bảng kê không khớp với đơn đã chọn. Vui lòng tra cứu lại.');
+            return;
+          }
+          this.folio.set(f);
           if (f.remainingBalance > 0) {
             this.paymentAmount = f.remainingBalance;
           } else {
@@ -2804,12 +2792,22 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   loadFolio(reservationId?: string): void {
-    if (this.isAccessDenied()) return;
+    if (this.isAccessDenied() || this.isSubmittingPayment() || this.savingAdjustment() || this.isAddingFolioItem()) return;
     const propId = this.activePropertyId();
     const rawQuery = (reservationId || this.searchReservationId || '').trim();
     if (!propId || !rawQuery) return;
 
-    this.searchReservationId = rawQuery;
+    // Refreshing the same order by ID must not dismiss its newly issued receipt.
+    if (reservationId && this.folio()?.reservationId === rawQuery) {
+      this.searchQuery = rawQuery;
+    } else {
+      this.searchReservationId = rawQuery;
+    }
+    this.reservationLookupSub?.unsubscribe();
+    this.folioSub?.unsubscribe();
+    this.resetCashierVietQrState();
+    this.folio.set(null);
+    this.isBankTransferConfirmed.set(false);
     this.isLoadingFolio.set(true);
     this.folioError.set(null);
 
@@ -2840,7 +2838,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
             const matched =
               list.find((r) => r.confirmationCode?.toLowerCase() === lower) ||
               list.find((r) => r.roomNumber && (r.roomNumber.toLowerCase() === lower || r.roomNumber.toLowerCase() === roomClean)) ||
-              list[0];
+              list.find(r => r.id.toLowerCase() === lower);
 
             if (matched) {
               if (this.activePaymentIntent && this.activePaymentIntent.reservationId !== matched.id) {
@@ -2866,8 +2864,27 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.fetchFolioById(rawQuery, propId);
   }
 
+  private updateServiceBalance(updated: FolioDto): void {
+    const previous = this.folio();
+    if (previous?.reservationId !== updated.reservationId) return;
+    const partial = this.paymentAmount > 0 && this.paymentAmount < previous.remainingBalance &&
+      this.paymentAmount <= updated.remainingBalance;
+    this.onAmountEdited(partial ? this.paymentAmount : updated.remainingBalance);
+    this.folio.set(updated);
+  }
+
+  onAmountEdited(amount: number | null): void {
+    this.paymentAmount = Math.max(0, amount ?? 0);
+    this.isBankTransferConfirmed.set(false);
+    this.resetCashierVietQrState();
+  }
+
   fillRemainingBalance(amount: number): void {
-    this.paymentAmount = Math.max(0, amount);
+    this.onAmountEdited(amount);
+    this.refreshTransferQr();
+  }
+
+  refreshTransferQr(): void {
     if (this.paymentMethod() === PaymentMethod.BankTransfer && this.folio()) {
       this.loadCashierVietQr();
     }
@@ -2908,19 +2925,10 @@ export class PaymentsPage implements OnInit, OnDestroy {
       return;
     }
 
-    const qrAmount =
-      Number(this.paymentAmount) > 0
-        ? Number(this.paymentAmount)
-        : activeFolio.remainingBalance > 0
-          ? activeFolio.remainingBalance
-          : activeFolio.totalAmount;
-
-    if (!qrAmount || qrAmount <= 0) {
-      this.cashierVietQr.set(null);
-      this.isLoadingCashierVietQr.set(false);
-      this.cashierVietQrUnconfigured.set(false);
-      this.cashierVietQrError.set('Vui lòng nhập số tiền lớn hơn 0 để tạo mã VietQR.');
-      this.cdr?.markForCheck();
+    const qrAmount = Number(this.paymentAmount);
+    if (!Number.isFinite(qrAmount) || qrAmount <= 0 || !(qrAmount <= activeFolio.remainingBalance)) {
+      this.resetCashierVietQrState();
+      this.cashierVietQrError.set('Số tiền tạo QR phải lớn hơn 0 và không vượt dư nợ còn lại.');
       return;
     }
 
@@ -2942,6 +2950,12 @@ export class PaymentsPage implements OnInit, OnDestroy {
       .subscribe({
         next: qr => {
           if (reqId !== this.cashierVietQrRequestId || this.activePropertyId() !== propId) return;
+          if (this.folio() !== activeFolio || Number(this.paymentAmount) !== qrAmount ||
+              (qr.confirmationCode && qr.confirmationCode.toLowerCase() !== activeFolio.confirmationCode.toLowerCase())) {
+            this.resetCashierVietQrState();
+            this.cashierVietQrError.set('Mã QR không khớp với đơn hiện tại. Vui lòng thử lại.');
+            return;
+          }
           this.cashierVietQr.set(qr);
           this.isLoadingCashierVietQr.set(false);
           this.cashierVietQrUnconfigured.set(false);
@@ -3024,7 +3038,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
     }
 
     const currentFolio = this.folio();
-    if (currentFolio && currentFolio.reservationId === reservationId && amount > currentFolio.remainingBalance) {
+    if (!currentFolio || currentFolio.reservationId !== reservationId || this.isAddingFolioItem() || this.isLoadingFolio()) return;
+    if (!(amount <= currentFolio.remainingBalance)) {
       this.folioError.set(`Số tiền thanh toán (${this.vndPipe.transform(amount)}) vượt quá dư nợ còn lại (${this.vndPipe.transform(currentFolio.remainingBalance)}).`);
       return;
     }
@@ -3080,6 +3095,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
         next: (payment) => {
           this.isSubmittingPayment.set(false);
           this.activePaymentIntent = null;
+          if (this.folio()?.reservationId !== reservationId || this.activePropertyId() !== propId) return;
 
           const activeFolio = this.folio();
           const guestName = activeFolio?.guestName || 'Khách hàng';
@@ -3127,7 +3143,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   inspectReservationFolio(resId: string): void {
-    this.searchReservationId = resId;
+    if (this.isSubmittingPayment() || this.isAddingFolioItem() || this.savingAdjustment()) return;
     this.loadFolio(resId);
     if (typeof document !== 'undefined') {
       const el = document.getElementById('folio-section');
@@ -3144,7 +3160,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   openPrintInvoice(reservationId: string): void {
-    if (!reservationId) return;
+    if (!reservationId || this.folio()?.reservationId !== reservationId) return;
     if (this.invoicePrintModal) {
       this.invoicePrintModal.open(reservationId);
     } else if (this.router) {
@@ -3209,10 +3225,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
             return;
           }
           this.adjustingLine.set(null);
-          this.folio.set(updated);
-          this.paymentAmount = Math.max(0, updated.remainingBalance);
-          this.isBankTransferConfirmed.set(false);
-          if (this.paymentMethod() === PaymentMethod.BankTransfer && this.paymentAmount) this.loadCashierVietQr();
+          this.updateServiceBalance(updated);
           this.resolveAlertService()?.toastSuccess('Đã điều chỉnh dịch vụ.');
         },
         error: err => {
@@ -3281,7 +3294,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
     if (!propId) return;
 
     const activeFolio = this.folio();
-    if (activeFolio && !this.canAddFolioItem(activeFolio)) {
+    if (!activeFolio || activeFolio.reservationId !== reservationId || this.isSubmittingPayment()) return;
+    if (!this.canAddFolioItem(activeFolio)) {
       this.folioItemError.set('Không thể thêm phụ thu hoặc dịch vụ cho đơn đã hủy hoặc đã trả phòng.');
       return;
     }
@@ -3357,11 +3371,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
           }
           this.isAddingFolioItem.set(false);
           if (this.folio()?.reservationId === reservationId) {
-            this.folio.set(updatedFolio);
-            this.paymentAmount = updatedFolio.remainingBalance > 0 ? updatedFolio.remainingBalance : 0;
-            if (this.paymentMethod() === PaymentMethod.BankTransfer) {
-              this.loadCashierVietQr();
-            }
+            this.updateServiceBalance(updatedFolio);
           }
           this.showAddFolioItemForm.set(false);
           this.resetAddFolioItemForm();

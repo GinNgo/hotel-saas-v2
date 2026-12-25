@@ -706,6 +706,34 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
             return (currentTenantId.Value, staff.PropertyId);
         }
 
+        // Housekeeping tasks inherit their branch from the room, including in chain-wide sessions.
+        if (entry.Entity is HousekeepingTask task)
+        {
+            var roomId = entry.State == EntityState.Deleted
+                ? entry.OriginalValues.GetValue<Guid>(nameof(HousekeepingTask.RoomId))
+                : task.RoomId;
+            var roomEntry = context.Set<Room>().Local.FindEntry(roomId);
+            // Only newly added rooms lack a persisted scope. Ignore detached navigation values.
+            Guid? branchId = roomEntry is { State: EntityState.Added } &&
+                roomEntry.Entity.TenantId == currentTenantId.Value
+                ? roomEntry.Entity.PropertyId
+                : await context.Set<Room>().AsNoTracking()
+                    .Where(r => r.Id == roomId && r.TenantId == currentTenantId.Value)
+                    .Select(r => (Guid?)r.PropertyId)
+                    .SingleOrDefaultAsync(cancellationToken);
+
+            if (!branchId.HasValue || branchId.Value == Guid.Empty ||
+                excludedProperties.Contains(branchId.Value) ||
+                (!isTenantWide && currentPropertyId != branchId) ||
+                (_currentPropertyService.HeaderPropertyId is Guid header && header != branchId))
+            {
+                throw new ForbiddenException("ERR_CROSS_PROPERTY_MUTATION",
+                    "Không thể xác nhận quyền tại chi nhánh của phòng cần dọn.");
+            }
+
+            return (currentTenantId.Value, branchId);
+        }
+
         // For Invoice, deterministically resolve PropertyId from its associated Reservation (in memory or DB).
         if (entry.Entity is Invoice invoice)
         {
@@ -1079,6 +1107,7 @@ public sealed class AuditSaveChangesInterceptor : SaveChangesInterceptor
             return value;
         }
 
+        value = HotelSaas.Application.Common.IdentityNoteRedactor.Redact(value);
         if (SensitiveValuePatternRegex.IsMatch(value))
         {
             return SensitiveValuePatternRegex.Replace(value, "[REDACTED]");

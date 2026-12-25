@@ -295,18 +295,11 @@ export async function checkBlacklist(page: Page, code: string, id: string): Prom
         page.getByRole('checkbox', { name: /đối chiếu trực tiếp giấy tờ tùy thân/i }),
       ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Xác nhận nhận phòng' })).toBeDisabled();
-      const visible =
-        inRow ||
-        (await page
-          .getByText(warning)
-          .first()
-          .waitFor({ state: 'visible', timeout: 3000 })
-          .then(
-            () => true,
-            () => false,
-          ));
+      const inDialog = await page.getByRole('dialog').getByText(warning).first()
+        .waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+      const visible = inRow && inDialog;
       await test.info().attach('REC-07.json', {
-        body: JSON.stringify({ code, crmWarning: true, checkInWarning: visible }),
+        body: JSON.stringify({ code, crmWarning: true, rowWarning: inRow, checkInWarning: inDialog }),
         contentType: 'application/json',
       });
       await detailShot(page, 'UAT-REC-07-checkin');

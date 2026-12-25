@@ -26,6 +26,15 @@ describe('TokenStorageService RememberMe persistence', () => {
     sessionStorage.clear();
   });
 
+  it('blocks stale tabs after a persistent branch change while keeping the active tab usable', () => {
+    service.setTokens('branch-A', 'refresh-A', true);
+    const otherTab = new TokenStorageService();
+    service.setTokens('branch-B', 'refresh-B');
+    expect(service.sessionChangedInAnotherTab()).toBe(false);
+    expect(otherTab.sessionChangedInAnotherTab()).toBe(true);
+    expect(new TokenStorageService().sessionChangedInAnotherTab()).toBe(false);
+  });
+
   it('stores tokens in localStorage when rememberMe=true and clears stale sessionStorage', () => {
     sessionStorage.setItem('hotel_saas_access_token', 'stale-session-access');
     sessionStorage.setItem('hotel_saas_refresh_token', 'stale-session-refresh');

@@ -30,6 +30,53 @@ namespace HotelSaas.Application.Tests.Audit;
 [Collection("RealDatabaseTests")]
 public sealed class T03A_AuditLoggingTests
 {
+    [Fact]
+    public async Task HousekeepingAudit_UsesRoomBranchForCreationStartAndCompletion()
+    {
+        var schema = $"p1b01b_test_{Guid.NewGuid():N}";
+        await using var conn = await CreateIsolatedSchemaAsync(schema);
+        try
+        {
+            var (tenantId, branchA, branchB, typeA, _) = await SeedBaselineHierarchyAsync(conn.ConnectionString, schema);
+            var tenant = new StubTenantService { TenantId = tenantId };
+            var scope = new StubPropertyService { IsTenantWide = true };
+            var actor = new StubUserContext { TenantId = tenantId };
+            await using var ctx = CreateAuditedDbContext(conn.ConnectionString, schema, tenant, scope, actor);
+            var roomId = Guid.NewGuid();
+            var taskId = Guid.NewGuid();
+            ctx.Rooms.Add(new Room
+            {
+                Id = roomId, TenantId = tenantId, PropertyId = branchA, RoomTypeId = typeA,
+                RoomNumber = "708", Floor = 7, Status = RoomStatus.Dirty
+            });
+            ctx.HousekeepingTasks.Add(new HousekeepingTask
+            {
+                Id = taskId, TenantId = tenantId, RoomId = roomId,
+                Priority = HousekeepingPriority.Normal, Status = HousekeepingTaskStatus.Pending
+            });
+            await ctx.SaveChangesAsync();
+            ctx.ChangeTracker.Clear();
+            var task = await ctx.HousekeepingTasks.SingleAsync(t => t.Id == taskId);
+            Assert.Null(task.Room);
+            task.Status = HousekeepingTaskStatus.InProgress;
+            await ctx.SaveChangesAsync();
+            task.Status = HousekeepingTaskStatus.Completed;
+            await ctx.SaveChangesAsync();
+
+            var logs = await ctx.AuditLogs.Where(a => a.EntityId == taskId).ToListAsync();
+            Assert.Equal(3, logs.Count);
+            Assert.All(logs, log => Assert.Equal(branchA, log.PropertyId));
+            scope.IsTenantWide = false;
+            scope.PropertyId = branchB;
+            task.Priority = HousekeepingPriority.High;
+            await Assert.ThrowsAsync<ForbiddenException>(() => ctx.SaveChangesAsync());
+        }
+        finally
+        {
+            await DropIsolatedSchemaAsync(conn, schema);
+        }
+    }
+
     private static string GetConnectionString()
     {
         var envConn = Environment.GetEnvironmentVariable("TEST_DB_CONNECTION")

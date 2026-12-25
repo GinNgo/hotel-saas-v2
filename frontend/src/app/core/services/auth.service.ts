@@ -73,7 +73,7 @@ export class AuthService {
   get isTenantWide(): boolean {
     const decoded = this.tokenStorage.getDecodedToken();
     if (decoded?.scope === 'TenantWide') return true;
-    return this.memberships.some(m => m.isTenantWide);
+    return this.memberships.some(m => m.isTenantWide && !m.propertyId && m.tenantId === decoded?.tenantId);
   }
 
   register(request: RegisterRequest): Observable<ApiResponse<RegisterResponse>> {
@@ -149,6 +149,8 @@ export class AuthService {
       return;
     }
 
+    this.clearPropertyContext();
+    this.tokenStorage.clearContextMode?.();
     this.tokenStorage.setTokens(data.accessToken, data.refreshToken, rememberMe);
     this.currentUserSubject.next(data.user);
 
@@ -170,29 +172,6 @@ export class AuthService {
     if (propId) {
       const matched = memberships.find(m => m.propertyId?.toLowerCase() === propId.toLowerCase());
       this.setActivePropertyContext(propId, matched?.propertyName, matched?.propertyCode, matched?.roleName);
-      return;
-    }
-
-    this.tokenStorage.clearContextMode?.();
-    if (!memberships.some(m => !!m.propertyId)) {
-      this.pipeDestroy(this.fetchMyMemberships()).subscribe({
-        next: (fullList) => {
-          if (this.tokenStorage.getContextMode?.() === 'hq') {
-            return;
-          }
-          const branchMembers = fullList.filter(m => !!m.propertyId);
-          if (branchMembers.length > 0 && !this.activePropertyId()) {
-            const defaultBranch = branchMembers[0];
-            this.setActivePropertyContext(
-              defaultBranch.propertyId!,
-              defaultBranch.propertyName,
-              defaultBranch.propertyCode,
-              defaultBranch.roleName
-            );
-          }
-        },
-        error: () => {}
-      });
     }
   }
 
@@ -202,13 +181,18 @@ export class AuthService {
    * Cập nhật access token + refresh token mới, lưu active property và reload signal.
    */
   switchContext(propertyId: string): Observable<SwitchContextResponse> {
+    const originalToken = this.tokenStorage.getAccessToken();
     const request: SwitchContextRequest = { propertyId };
     return this.http
       .post<SwitchContextResponse | ApiResponse<SwitchContextResponse>>(`${this.apiUrl}/switch-context`, request)
       .pipe(
         map(res => ('accessToken' in res ? res : res.data) as SwitchContextResponse),
         tap(payload => {
-          if (payload?.accessToken) {
+          if (this.tokenStorage.getAccessToken() !== originalToken || !payload?.accessToken ||
+              payload.currentContext?.propertyId?.toLowerCase() !== propertyId.toLowerCase()) {
+            throw new Error('Phiên hoặc chi nhánh đã thay đổi. Hãy đăng nhập lại.');
+          }
+          if (payload.accessToken) {
             this.tokenStorage.setTokens(payload.accessToken, payload.refreshToken);
 
             // Tìm tên và mã chi nhánh từ memberships
@@ -229,13 +213,18 @@ export class AuthService {
    * Lưu cặp token mới, xóa active property context và cập nhật vai trò nếu có.
    */
   switchToChainHq(): Observable<SwitchContextResponse> {
+    const originalToken = this.tokenStorage.getAccessToken();
     const request: SwitchContextRequest = { propertyId: null };
     return this.http
       .post<SwitchContextResponse | ApiResponse<SwitchContextResponse>>(`${this.apiUrl}/switch-context`, request)
       .pipe(
         map(res => ('accessToken' in res ? res : res.data) as SwitchContextResponse),
         tap(payload => {
-          if (payload?.accessToken) {
+          if (this.tokenStorage.getAccessToken() !== originalToken || !payload?.accessToken ||
+              payload.currentContext?.propertyId || payload.currentContext?.scope !== 'TenantWide') {
+            throw new Error('Không thể xác nhận quyền toàn chuỗi.');
+          }
+          if (payload.accessToken) {
             const previousRoleName = this.activeRoleName();
             this.tokenStorage.setTokens(payload.accessToken, payload.refreshToken);
             this.clearPropertyContext();
@@ -254,11 +243,15 @@ export class AuthService {
    * Lấy danh sách memberships của user hiện tại từ GET /api/auth/me/memberships
    */
   fetchMyMemberships(): Observable<UserMembershipDto[]> {
+    const originalToken = this.tokenStorage.getAccessToken();
     return this.http
       .get<ApiEnvelope<UserMembershipDto[]> | UserMembershipDto[]>(`${this.apiUrl}/me/memberships`)
       .pipe(
         map(res => (Array.isArray(res) ? res : (res?.data ?? []))),
         tap(list => {
+          if (this.tokenStorage.getAccessToken() !== originalToken) {
+            throw new Error('Phiên đăng nhập đã thay đổi.');
+          }
           this.tokenStorage.setMemberships(list);
           this.membershipsSubject.next(list);
         })
@@ -266,6 +259,7 @@ export class AuthService {
   }
 
   refreshToken(): Observable<LoginResponse> {
+    const originalToken = this.tokenStorage.getAccessToken();
     const request: RefreshTokenRequest = {
       accessToken: this.tokenStorage.getAccessToken() || '',
       refreshToken: this.tokenStorage.getRefreshToken() || ''
@@ -275,6 +269,9 @@ export class AuthService {
       .pipe(
         map(res => this.unwrapLoginPayload(res)),
         tap(data => {
+          if (this.tokenStorage.getAccessToken() !== originalToken) {
+            throw new Error('Phiên đã thay đổi trong lúc làm mới.');
+          }
           if (data?.accessToken) {
             this.tokenStorage.setTokens(data.accessToken, data.refreshToken);
             this.currentUserSubject.next(data.user);
@@ -291,6 +288,8 @@ export class AuthService {
   }
 
   logout(): void {
+    // A late logout from a stale view must never revoke the new tab's refresh token.
+    if (this.tokenStorage.sessionChangedInAnotherTab?.()) return;
     const role = this.currentUser?.globalRole;
     const refreshToken = this.tokenStorage.getRefreshToken();
     if (refreshToken) {
@@ -341,7 +340,8 @@ export class AuthService {
       this.membershipsSubject.next(cachedMemberships);
 
       const savedContextMode = this.tokenStorage.getContextMode?.();
-      if (savedContextMode === 'hq') {
+      const claimed = decoded.propertyId || decoded.pid;
+      if (savedContextMode === 'hq' && !claimed && decoded.scope === 'TenantWide') {
         this.clearPropertyContext();
         this.tokenStorage.setContextMode?.('hq');
         const tenantWideRole = cachedMemberships.find(m => m.isTenantWide || !m.propertyId)?.roleName || null;
@@ -351,32 +351,16 @@ export class AuthService {
         return;
       }
 
-      const savedPropId = this.tokenStorage.getActivePropertyId();
-      if (savedPropId) {
-        const matched = cachedMemberships.find(m => m.propertyId?.toLowerCase() === savedPropId.toLowerCase());
-        const propName = this.tokenStorage.getActivePropertyName() || matched?.propertyName || 'Chi nhánh ' + (matched?.propertyCode || '');
-        const propCode = this.tokenStorage.getActivePropertyCode() || matched?.propertyCode || '';
-        this.activePropertyId.set(savedPropId);
-        this.activePropertyName.set(propName);
-        this.activePropertyCode.set(propCode);
-        this.activeRoleName.set(matched?.roleName || null);
-      }
-
-      // Nếu cached memberships chưa có chi nhánh cụ thể, làm mới từ API
-      if (!cachedMemberships.some(m => !!m.propertyId)) {
-        this.pipeDestroy(this.fetchMyMemberships()).subscribe({
-          next: (fullList) => {
-            if (this.tokenStorage.getContextMode?.() === 'hq') {
-              return;
-            }
-            const branchMembers = fullList.filter(m => !!m.propertyId);
-            if (branchMembers.length > 0 && !this.activePropertyId()) {
-              const defaultBranch = branchMembers[0];
-              this.setActivePropertyContext(defaultBranch.propertyId!, defaultBranch.propertyName, defaultBranch.propertyCode, defaultBranch.roleName);
-            }
-          },
-          error: () => {}
-        });
+      // A scoped JWT wins over any unrelated branch left in browser storage.
+      const savedPropId = claimed || this.tokenStorage.getActivePropertyId();
+      const matched = cachedMemberships.find(m =>
+        m.propertyId?.toLowerCase() === savedPropId?.toLowerCase() &&
+        (!decoded.tenantId || m.tenantId === decoded.tenantId));
+      if (savedPropId && (claimed || (decoded.scope === 'TenantWide' && matched))) {
+        this.setActivePropertyContext(savedPropId, matched?.propertyName, matched?.propertyCode, matched?.roleName);
+      } else {
+        this.clearPropertyContext();
+        this.tokenStorage.clearContextMode?.();
       }
     }
   }
