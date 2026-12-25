@@ -21,7 +21,7 @@
 
 **Bản đối chiếu ngày 25/12/2026**
 
-Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36-CI-CD.md) và [kết quả trình duyệt](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35B-Playwright.md).
 
 ### Kiểm tra mã K7
 
@@ -156,8 +156,10 @@ Chênh lệch 26 vị trí gồm 23 vị trí kiểm thử Backend, 2 vị trí 
 | [CI #595](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51446038040) | main | 6356be1 | 0 | PASS |
 | [CI #596](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51489358273) | develop | 395ca4d | 1 | PASS |
 | [CI #597](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292) | develop | 1f0ba35 | 1 | PASS |
+| [CI #625](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51650908724/job/159660734438) | develop | d81fb015 | 40 | PASS |
+| [CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750/job/159666991691) | main | f5653e52 | 0 | PASS |
 
-CI #597 sử dụng Gitleaks 8.24.3 và không phát hiện secret trong một commit được quét. CI #595 không xử lý commit nào, còn #596 và #597 chỉ xử lý một commit mỗi lượt. Chưa có kết quả quét lại toàn bộ lịch sử Git tại phiên bản mới.
+CI #595 và #627 không xử lý commit nào, #596 và #597 chỉ quét một commit mỗi lượt. CI #625 sử dụng Gitleaks 8.24.3 và không phát hiện secret trong 40 commit được quét. Các kết quả này không thay thế việc quét lại toàn bộ lịch sử Git tại phiên bản mới.
 
 **Minh chứng:**
 
@@ -180,7 +182,7 @@ Kết quả kiểm tra các thư viện trực tiếp và gián tiếp tại CI 
 | npm – Critical | 0 |
 | **Tổng lỗ hổng npm** | **0** |
 
-Pipeline chặn lỗ hổng .NET, kết quả kiểm tra .NET không hợp lệ và lỗ hổng npm mức Critical; cảnh báo npm mức High được ghi nhận riêng.
+Pipeline chặn lỗ hổng .NET, kết quả kiểm tra .NET không hợp lệ và lỗ hổng npm mức Critical; cảnh báo npm mức High được ghi nhận riêng. CI #625 và #627 cũng hoàn tất kiểm tra phụ thuộc, không ghi nhận lỗ hổng .NET hoặc npm trong phạm vi kiểm tra.
 
 **Minh chứng:** [Security Scan – CI #597 ngày 24/12/2026](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51496365292/job/159147573763).
 
@@ -323,12 +325,12 @@ Phép phân tích tĩnh ngày 23/12 dùng bộ nhớ đệm NuGet và tắt NuGe
 
 ## 7. Kết luận
 
-Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệp JavaScript chính trên Staging](36-CI-CD.md) có cùng mã SHA-256 với bản dựng cục bộ. [Mục 35](35-Kiem-thu.md) ghi nhận 1.423/1.423 ca Vitest đạt ở lần chạy lại.
+Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệp JavaScript chính trên Staging](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36-CI-CD.md) có cùng mã SHA-256 với bản dựng cục bộ. [Mục 35](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md) ghi nhận 1.423/1.423 ca Vitest đạt ở lần chạy lại.
 
-Kết quả quét thư viện thuộc phiên bản 1f0ba35. CI #597 không ghi nhận lỗ hổng thư viện .NET hoặc npm; chỉ số Critical npm đạt ngưỡng cam kết M15.
+CI #597 tại 1f0ba35 không ghi nhận lỗ hổng thư viện .NET hoặc npm. Các lượt CI #625 và #627 cũng hoàn tất kiểm tra thư viện .NET và npm với kết quả không ghi nhận lỗ hổng trong phạm vi kiểm tra. Chỉ số Critical npm đạt ngưỡng cam kết M15.
 
-Chưa có kết quả quét toàn bộ lịch sử đến 644f454e trong hồ sơ này. S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
+Chưa có kết quả quét lại toàn bộ lịch sử đến phiên bản f5653e52 trong hồ sơ này. S01 vẫn cần xác minh nguồn gốc. S02 và S03 đã bổ sung ngoại lệ có giới hạn, cần đối chứng bằng phép quét lại cây mã nguồn và toàn bộ lịch sử Git. Chưa kết luận đạt toàn bộ M15.
 
 ---
 
-[Danh mục báo cáo ngày 25/12/2026](README.md)
+[Danh mục báo cáo ngày 25/12/2026](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/README.md)
