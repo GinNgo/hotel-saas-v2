@@ -5,13 +5,17 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
+import { GuestAccountService } from '../../core/services/guest-account.service';
+import { guestDisplayName, guestTierLabel } from '../../core/utils/guest-identity';
+import { GuestAvatarComponent } from '../../shared/components/guest-avatar/guest-avatar.component';
+import { EMPTY, catchError, distinctUntilChanged, map, merge, switchMap } from 'rxjs';
 import { ThemeService } from '../../core/services/theme.service';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
 import { AiConciergeChatComponent } from '../../shared/components/ai-concierge-chat/ai-concierge-chat.component';
 import { SystemBannerBarComponent } from '../../shared/components/system-banner-bar/system-banner-bar.component';
 import { LanguageSwitcherComponent } from '../../shared/components/language-switcher/language-switcher.component';
 import { SavedPropertiesComponent } from '../../features/public-booking/saved-properties.component';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 
 @Component({
   selector: 'app-guest-layout',
@@ -27,9 +31,26 @@ import { toSignal } from '@angular/core/rxjs-interop';
     SystemBannerBarComponent,
     LanguageSwitcherComponent,
     SavedPropertiesComponent,
+    GuestAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    .member-link { display: inline-flex; gap: .375rem; padding: 0; min-width: 44px; }
+    .member-name { max-width: 6.25rem; }
+    @media (max-width: 767px), (min-width: 1024px) and (max-width: 1199px) {
+      .member-name { display: none; }
+    }
+    @media (max-width: 479px) {
+      [data-testid="guest-main-bar"]:has(.member-link) > div:last-child { gap: 2px; }
+      [data-testid="guest-main-bar"]:has(.member-link) :is([data-testid="header-ai-concierge-btn"], [data-testid="guest-menu-toggle"]) { padding: 0; }
+      [data-testid="guest-main-bar"]:has(.member-link) :is([data-testid="header-ai-concierge-btn"], [data-testid="guest-menu-toggle"]) span { display: none; }
+    }
+    @media (max-width: 390px) {
+      [data-testid="guest-main-bar"]:has(.member-link) { padding-inline: .5rem; gap: 0; }
+    }
+    @media (max-width: 366px) {
+      [data-testid="guest-main-bar"]:has(.member-link) > div:last-child { gap: 0; }
+    }
     :host a:focus-visible, :host button:focus-visible, :host summary:focus-visible {
       outline: 2px solid var(--focus-ring, #0D2E28);
       outline-offset: 3px;
@@ -188,30 +209,40 @@ import { toSignal } from '@angular/core/rxjs-interop';
               <span class="sr-only">{{ i18n.pick('Tra cứu', 'Find booking') }}</span>
             </a>
 
-            <!-- User Auth / Profile Button (moved to mobile drawer below sm) -->
-            <a
-              data-testid="guest-account-link"
-              [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
-              [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
-              [attr.aria-label]="accountLabel()"
-              [title]="accountLabel()"
-              class="hidden sm:inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
-              [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
-            >
-              @if (isAuthenticated()) {
-                <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                  <circle cx="9" cy="7" r="4"/>
-                  <polyline points="16 11 18 13 22 9"/>
-                </svg>
-              } @else {
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-                  <circle cx="12" cy="7" r="4"/>
-                </svg>
-              }
-              <span class="hidden sm:inline max-w-32 truncate">{{ isAuthenticated() && isCustomer() ? userFirstName() : accountLabel() }}</span>
-            </a>
+            <!-- Keep the guest portrait reachable even when the account name is collapsed. -->
+            @if (isAuthenticated() && isCustomer()) {
+              <a data-testid="guest-account-link" routerLink="/booking/profile"
+                routerLinkActive="text-[var(--brand-primary)]" ariaCurrentWhenActive="page"
+                [attr.aria-label]="accountLabel()" [title]="accountLabel()"
+                class="member-link items-center justify-center rounded-xl text-xs font-bold whitespace-nowrap hover:text-[var(--brand-primary)]">
+                <app-guest-avatar class="compact size-11 text-xs" [name]="guestName()" [url]="currentUser()?.avatarUrl" [tier]="tier()" />
+                <span class="member-name truncate">{{ userFirstName() }}</span>
+              </a>
+            } @else {
+              <a
+                data-testid="guest-account-link"
+                [routerLink]="isAuthenticated() ? '/dashboard' : '/auth/login'"
+                [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
+                [attr.aria-label]="accountLabel()"
+                [title]="accountLabel()"
+                class="hidden sm:inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
+                [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
+              >
+                @if (isAuthenticated()) {
+                  <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                    <circle cx="9" cy="7" r="4"/>
+                    <polyline points="16 11 18 13 22 9"/>
+                  </svg>
+                } @else {
+                  <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                    <circle cx="12" cy="7" r="4"/>
+                  </svg>
+                }
+                <span class="hidden sm:inline max-w-32 truncate">{{ accountLabel() }}</span>
+              </a>
+            }
 
             <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
             <div #discoveryGroup class="relative lg:hidden shrink-0" (keydown.escape)="closeMenu(menuToggle)">
@@ -304,8 +335,12 @@ import { toSignal } from '@angular/core/rxjs-interop';
                       (click)="menuOpen.set(false)"
                       class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
                     >
-                      <i class="pi pi-user text-xs" aria-hidden="true"></i>
-                      <span>{{ isAuthenticated() ? accountLabel() : i18n.pick('Đăng nhập / đăng ký', 'Sign in / Register') }}</span>
+                      @if (isAuthenticated() && isCustomer()) {
+                        <app-guest-avatar class="compact size-11 text-xs" [name]="guestName()" [url]="currentUser()?.avatarUrl" [tier]="tier()" />
+                      } @else {
+                        <i class="pi pi-user text-xs" aria-hidden="true"></i>
+                      }
+                      <span class="min-w-0 [overflow-wrap:anywhere]">{{ isAuthenticated() ? accountLabel() : i18n.pick('Đăng nhập / đăng ký', 'Sign in / Register') }}</span>
                     </a>
                   </div>
                 </nav>
@@ -425,7 +460,21 @@ export class GuestLayoutComponent {
   readonly isDesktopViewport = signal(true);
   @ViewChild('discoveryGroup') private discoveryGroup?: ElementRef<HTMLElement>;
 
+  private readonly guestAccount = inject(GuestAccountService);
+  readonly tier = this.guestAccount.currentTier;
   constructor() {
+    this.authService.currentUser$.pipe(
+      map(user => user && this.authService.isLoggedIn && ['Customer', 'Guest'].includes(user.globalRole) ? user.id : null),
+      distinctUntilChanged(),
+      switchMap(id => {
+        this.guestAccount.resetBadge();
+        return id ? merge(
+          this.guestAccount.getMe().pipe(catchError(() => EMPTY)),
+          this.guestAccount.getLoyaltyProfile().pipe(catchError(() => EMPTY)),
+        ) : EMPTY;
+      }),
+      takeUntilDestroyed(),
+    ).subscribe();
     const win = this.document?.defaultView;
     if (win && typeof win.matchMedia === 'function') {
       const mql = win.matchMedia('(min-width: 768px)');
@@ -502,16 +551,19 @@ export class GuestLayoutComponent {
     const role = this.currentUser()?.globalRole;
     return role === 'Customer' || role === 'Guest';
   });
-  readonly userFirstName = computed<string>(() => {
-    const name = this.currentUser()?.fullName;
-    if (!name) return this.i18n.pick('Khách', 'Guest');
-    const cleaned = name.replace(/\([^)]*\)/g, '').trim();
-    const parts = (cleaned || name.trim()).split(/\s+/);
-    return parts[parts.length - 1];
+  readonly guestName = computed(() => guestDisplayName(this.currentUser()?.fullName));
+  readonly userFirstName = computed(() => {
+    const parts = this.guestName().replace(/\([^)]*\)/g, '').trim().split(/\s+/);
+    return parts.reverse().find(part => /\p{L}/u.test(part)) || this.i18n.pick('Khách', 'Guest');
   });
   /** Accessible name for the account button, which is icon-only on narrow screens. */
   readonly accountLabel = computed<string>(() => {
     if (!this.isAuthenticated()) return this.i18n.pick('Đăng nhập', 'Sign in');
-    return this.isCustomer() ? this.i18n.pick(`Tài khoản của ${this.userFirstName()}`, `${this.userFirstName()}’s account`) : this.i18n.pick('Cổng quản lý', 'Management portal');
+    if (!this.isCustomer()) return this.i18n.pick('Cổng quản lý', 'Management portal');
+    const label = this.guestName()
+      ? this.i18n.pick(`Tài khoản của ${this.userFirstName()}`, `${this.userFirstName()}’s account`)
+      : this.i18n.pick('Tài khoản của tôi', 'My account');
+    const tier = this.tier();
+    return tier ? `${label} · VIP ${guestTierLabel(tier, this.i18n)}` : label;
   });
 }

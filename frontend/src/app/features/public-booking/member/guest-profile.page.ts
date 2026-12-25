@@ -8,6 +8,7 @@ import {
   inject,
   Injector,
   OnInit,
+  linkedSignal,
   signal,
   viewChild,
 } from '@angular/core';
@@ -39,6 +40,8 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeColor, StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
+import { GuestAvatarComponent } from '../../../shared/components/guest-avatar/guest-avatar.component';
+import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, LoyaltyTier } from '../../../core/utils/guest-identity';
 
 @Component({
   selector: 'app-guest-profile-page',
@@ -52,9 +55,38 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
     PhoneOtpModalComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
+    GuestAvatarComponent,
     VndCurrencyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
+  styles: [`
+    .frame-preview {
+      container-type: inline-size;
+      background:
+        radial-gradient(ellipse 49% 60% at 50% 35%, var(--light, #364969), transparent),
+        linear-gradient(120deg, #101a2c, #0c1222 56%, #151b34);
+    }
+    [data-testid="vip-preview"] { width: min(51cqw, 17rem); }
+    .frame-preview[data-preview="Gold"] { --light: #72432d; }
+    .frame-preview[data-preview="Diamond"] { --light: #6c295f; }
+    .frame-option { --wing-scale: .61; border: 1px solid transparent; }
+    @container (min-width: 25rem) {
+      .frame-option { flex-direction: row; gap: .5rem; }
+    }
+    .frame-option:hover { background-color: #ffffff0f; }
+    .frame-option[aria-pressed="true"] { background-color: #ffe4b315; border-color: #f8d999; color: #fce5b1; }
+    .frame-option:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+    .member-portrait[data-tier="Silver"] { margin-inline: 1rem; }
+    .member-portrait:is([data-tier="Gold"],[data-tier="Diamond"]) { margin-inline: 2.8rem; }
+    @media (max-width: 639px) {
+      .member-portrait:is([data-tier="Gold"],[data-tier="Diamond"]) { margin-inline: 2rem; }
+    }
+    @media (max-width: 359px) {
+      .member-portrait:is([data-tier="Gold"],[data-tier="Diamond"]) {
+        margin-inline: 1.6rem; width: 4rem; height: 4rem;
+      }
+    }
+  `],
   template: `
     <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8 text-[var(--text-primary)]">
       <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="false" />
@@ -133,45 +165,41 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
         </section>
       } @else {
         <!-- 1. BANNER TỔNG QUAN TÀI KHOẢN KHÁCH HÀNG -->
-        <section
-          class="bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl p-6 sm:p-7 border border-[var(--border-subtle)] flex flex-col sm:flex-row justify-between gap-5 sm:items-center shadow-xs"
+        <section aria-labelledby="member-name"
+          class="bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl p-3 sm:p-6 border border-[var(--border-subtle)] flex flex-col lg:flex-row justify-between gap-5 lg:items-center shadow-xs"
         >
-          <div class="flex items-center gap-4 sm:gap-5">
-            <!-- Avatar Display -->
-            <div class="relative shrink-0">
-              @if (currentAvatarUrl()) {
-                <img
-                  [src]="currentAvatarUrl()"
-                  [alt]="i18n.pick('Ảnh đại diện', 'Profile photo')"
-                  width="80"
-                  height="80"
-                  loading="lazy"
-                  class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl object-cover border-2 border-[var(--brand-primary)] shadow-sm bg-[var(--brand-primary-50)]"
-                  (error)="onAvatarImgError($event)"
-                />
-              } @else {
-                <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-[var(--brand-primary-50)] border-2 border-[var(--brand-primary)] flex items-center justify-center text-[var(--brand-primary)] font-extrabold text-xl sm:text-2xl shadow-xs">
-                  {{ userInitials() }}
-                </div>
-              }
-            </div>
+          <div class="flex min-w-0 items-center gap-3 sm:gap-5">
+            <app-guest-avatar data-testid="guest-profile-avatar" class="member-portrait size-20 sm:size-28 text-lg sm:text-2xl"
+              [name]="displayName()" [tier]="tier()" [url]="currentAvatarUrl()" />
 
             <div class="space-y-1.5 min-w-0">
               <div class="flex items-center gap-2 flex-wrap">
-                <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                  <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Tài khoản LuxeStay', 'LuxeStay account') }}
-                </span>
+                @if (tier(); as activeTier) {
+                  <button type="button" (click)="openFramePreview()" class="min-h-11 inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-[var(--status-warning-fg)] hover:underline underline-offset-4">
+                    <i class="pi pi-crown" aria-hidden="true"></i>
+                    VIP {{ tierName(activeTier) }}
+                    <i class="pi pi-chevron-right text-xs" aria-hidden="true"></i>
+                  </button>
+                } @else {
+                  <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
+                    <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Tài khoản LuxeStay', 'LuxeStay account') }}
+                  </span>
+                }
                 @if (isEmailVerified()) {
                   <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
                     <i class="pi pi-verified text-xs"></i> {{ i18n.pick('Đã xác thực', 'Verified') }}
                   </span>
                 }
               </div>
-              <h2 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] truncate">
-                {{ i18n.pick('Xin chào,', 'Hello,') }} {{ currentFullName() || user()?.fullName }}!
+              <h2 id="member-name" class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] [overflow-wrap:anywhere] text-balance">
+                @if (displayName()) {
+                  <span class="hidden sm:inline">{{ i18n.pick('Xin chào,', 'Hello,') }} </span>{{ displayName() }}<span class="hidden sm:inline">!</span>
+                } @else {
+                  {{ i18n.pick('Tài khoản của bạn', 'Your account') }}
+                }
               </h2>
               <p class="text-xs sm:text-sm text-[var(--text-secondary)] flex items-center gap-2 flex-wrap">
-                <span>{{ user()?.email }}</span>
+                <span class="min-w-0 [overflow-wrap:anywhere]">{{ user()?.email }}</span>
                 @if (phoneNumber()) {
                   <span class="tabular-nums">• {{ phoneNumber() }}</span>
                 }
@@ -747,6 +775,36 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                 </button>
               </div>
 
+              <section #frameGallery tabindex="-1" data-testid="vip-frames" class="min-w-0 mx-auto max-w-md space-y-3 scroll-mt-24" aria-labelledby="vip-frames-title">
+                <h3 id="vip-frames-title" class="font-bold text-[var(--text-primary)]">
+                  {{ i18n.pick('Khung ảnh đại diện VIP', 'VIP avatar frames') }}
+                </h3>
+                <div class="frame-preview rounded-2xl overflow-hidden text-center text-white" [attr.data-preview]="previewTier()">
+                  <div class="relative grid place-items-center pt-5">
+                    <app-guest-avatar data-testid="vip-preview" class="text-2xl sm:text-3xl"
+                      [url]="currentAvatarUrl()" [name]="displayName()" [tier]="previewTier()" />
+                  </div>
+                  <p aria-live="polite" class="mt-4 mb-3 text-sm font-semibold">
+                    <span class="text-[#f8d999]">{{ tier() === previewTier() ? i18n.pick('Đang dùng', 'In use') : i18n.pick('Xem thử', 'Preview') }}</span>
+                    <span aria-hidden="true"> · </span>VIP {{ tierName(previewTier()) }}
+                  </p>
+                  <div class="flex justify-center px-1 pb-3 sm:pb-5" role="group" aria-labelledby="vip-frames-title">
+                    @for (rank of ranks; track rank) {
+                      <button type="button" [attr.aria-pressed]="rank === previewTier()" (click)="previewTier.set(rank)"
+                        [attr.data-rank]="rank"
+                        class="frame-option basis-36 flex flex-col items-center justify-center gap-1 cursor-pointer min-h-11 rounded-xl py-1 text-xs sm:text-sm font-semibold">
+                        <app-guest-avatar class="compact size-10 sm:size-12 text-[10px]"
+                          [url]="currentAvatarUrl()" [name]="displayName()" [tier]="rank" />
+                        <span>{{ tierName(rank) }}</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+                <p class="text-xs text-[var(--text-secondary)]">
+                  {{ i18n.pick('Ảnh đại diện dùng khung của thẻ có hạng cao nhất. Ưu đãi áp dụng theo từng thẻ.', 'Your highest membership tier sets your frame. Benefits apply separately to each card.') }}
+                </p>
+              </section>
+
               @if (loyaltyData(); as loyalty) {
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div class="bg-[var(--brand-primary-50)] p-4 rounded-xl border border-[var(--border-subtle)]">
@@ -772,7 +830,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       <div class="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] space-y-1.5">
                         <div class="flex items-center justify-between gap-2">
                           <span class="font-bold text-[var(--text-primary)] text-sm">{{ m.tenantBrandName || m.enrolledPropertyName }}</span>
-                          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">{{ m.tier }}</span>
+                          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">{{ tierName(m.tier) }}</span>
                         </div>
                         <div class="text-xs text-[var(--text-muted)]">
                           {{ i18n.pick('Mã thẻ', 'Card number') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ m.memberCode }}</span> • {{ m.enrolledPropertyName }}
@@ -1126,6 +1184,27 @@ export class GuestProfilePageComponent implements OnInit {
 
   readonly currentFullName = signal<string>('');
   readonly currentAvatarUrl = signal<string>('');
+  readonly displayName = computed(() => guestDisplayName(this.currentFullName() || this.user()?.fullName));
+  readonly ranks = loyaltyTiers;
+  readonly tier = computed(() => highestGuestTier(this.loyaltyData()?.memberships));
+  readonly previewTier = linkedSignal<LoyaltyTier>(() => this.tier() ?? 'Silver');
+  private readonly frameGallery = viewChild<ElementRef<HTMLElement>>('frameGallery');
+
+  tierName(value: string): string {
+    const rank = this.ranks.find(tier => tier === value);
+    return rank ? guestTierLabel(rank, this.i18n) : value;
+  }
+
+  openFramePreview(): void {
+    this.previewTier.set(this.tier() ?? 'Silver');
+    this.selectTab('loyalty');
+    afterNextRender(() => {
+      const gallery = this.frameGallery()?.nativeElement;
+      gallery?.focus({ preventScroll: true });
+      gallery?.scrollIntoView?.({ block: 'start' });
+    }, { injector: this.injector });
+  }
+
   readonly phoneNumber = signal<string>('');
   readonly isEmailVerified = signal<boolean>(false);
   readonly profileLoaded = signal<boolean>(false);
@@ -1282,7 +1361,7 @@ export class GuestProfilePageComponent implements OnInit {
           this.currentFullName.set(me.fullName);
           this.phoneNumber.set(me.phoneNumber || '');
           this.isEmailVerified.set(me.emailVerified);
-          this.currentAvatarUrl.set(me.avatarUrl || this.user()?.avatarUrl || '');
+          this.currentAvatarUrl.set(me.avatarUrl === undefined ? this.user()?.avatarUrl || '' : me.avatarUrl || '');
         },
         error: () => {
           this.profileLoaded.set(true);
