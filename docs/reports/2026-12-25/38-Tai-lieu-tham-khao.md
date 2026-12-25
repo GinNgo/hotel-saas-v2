@@ -31,13 +31,13 @@ Trong quá trình thực hiện đề tài, nhóm tham khảo các công trình 
 
 ## 2. Danh mục tài liệu tham khảo
 
-Số thứ tự và số trang trong bảng theo bản khóa luận dùng khi lập danh mục. Khi dàn trang lại, số trang trích dẫn có thể thay đổi.
+Ký hiệu EN chỉ tài liệu ngoại ngữ (tiếng Anh), VI chỉ tài liệu tiếng Việt. Danh mục và số trang trích dẫn được đối chiếu với [báo cáo khóa luận (PDF)](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/578_24TX810001_24TX810011_24TX810025_BaoCao.pdf) ngày 25/12/2026. Danh mục tài liệu tham khảo trong khóa luận nằm ở trang 76–77.
 
 | STT | Tài liệu tham khảo | Ngôn ngữ | Trang trích dẫn trong khóa luận |
 | :-: | - | :-: | :-: |
 | 1 | Angular. [Angular Signals](https://angular.dev/guide/signals). Angular Documentation. | EN | 11 |
 | 2 | Berenson, H., Bernstein, P., Gray, J., Melton, J., O’Neil, E. và O’Neil, P. (1995). [A Critique of ANSI SQL Isolation Levels](https://www.microsoft.com/en-us/research/publication/a-critique-of-ansi-sql-isolation-levels/). Microsoft Research, MSR-TR-95-51. | EN | 10 |
-| 3 | Brooke, J. (1996). [SUS: A 'Quick and Dirty' Usability Scale](https://doi.org/10.1201/9781498710411-35). Trong *Usability Evaluation in Industry*, Taylor & Francis, London, tr. 189–194. [Bản tài liệu do tác giả đăng tải](https://www.researchgate.net/publication/319394819_SUS_--_a_quick_and_dirty_usability_scale). | EN | 12 |
+| 3 | Brooke, J. (1996). [SUS: A 'Quick and Dirty' Usability Scale](https://www.taylorfrancis.com/chapters/edit/10.1201/9781498710411-35/sus-quick-dirty-usability-scale-john-brooke). Trong *Usability Evaluation in Industry*, Taylor & Francis, London, tr. 189–194. | EN | 12 |
 | 4 | Cloudbeds. [Hotel Property Management System](https://www.cloudbeds.com/property-management-system/). | EN | 3 |
 | 5 | Ferraiolo, D. và Kuhn, R. (1992). [Role-Based Access Controls](https://csrc.nist.gov/pubs/conference/1992/10/13/rolebased-access-controls/final). Proceedings of the 15th National Computer Security Conference, tr. 554–563. | EN | 7 |
 | 6 | Fowler, M. (2011). [CQRS](https://martinfowler.com/bliki/CQRS.html). MartinFowler.com. | EN | 8 |
@@ -71,14 +71,6 @@ Số thứ tự và số trang trong bảng theo bản khóa luận dùng khi l�
 
 Các tài liệu giới thiệu sản phẩm được sử dụng để khảo sát và so sánh chức năng do nhà cung cấp công bố. Các tài liệu nghiên cứu và tài liệu kỹ thuật được sử dụng làm cơ sở cho việc phân tích, thiết kế và triển khai hệ thống.
 
-## 4. Nguồn đối chiếu phiên bản triển khai
-
-**Bản đối chiếu ngày 25/12/2026**
-
-Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
-
-[Nhật ký CD #253](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51618223246/job/159549478030) ghi nhận bản trước đó [644f454e](https://github.com/GinNgo/hotel-saas-v2/tree/644f454ecff20f0572b20b04726fcfc0464a0b18) trên Staging. [Báo cáo minh chứng](39-Minh-chung.md) ghi lại tình trạng dịch vụ ngày 25/12 và các lần kiểm thử trước đó. Nhóm dùng các nguồn này để xác định phạm vi kết quả thực nghiệm và thống kê riêng 18 tài liệu tham khảo ở mục 2.
-
 ---
 
-[Danh mục báo cáo ngày 25/12/2026](README.md)
+[Danh mục báo cáo ngày 25/12/2026](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/README.md)
