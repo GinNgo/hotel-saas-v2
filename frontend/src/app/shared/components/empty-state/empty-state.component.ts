@@ -12,9 +12,14 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="py-12 px-4 text-center">
-      <div class="w-14 h-14 rounded-2xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center mx-auto mb-3 border border-[var(--border-subtle)] shadow-2xs">
-        <i [class]="resolvedIconClass() + ' text-2xl'" aria-hidden="true"></i>
-      </div>
+      @if (illustration(); as art) {
+        <img [src]="'/travel/' + art + '.webp'" width="256" height="204" alt="" decoding="async"
+             class="mx-auto mb-4 w-28 sm:w-32 h-auto" />
+      } @else {
+        <div class="w-14 h-14 rounded-2xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center mx-auto mb-3 border border-[var(--border-subtle)] shadow-2xs">
+          <i [class]="resolvedIconClass() + ' text-2xl'" aria-hidden="true"></i>
+        </div>
+      }
       <h3 class="text-base font-semibold text-[var(--text-primary)]">{{ title() }}</h3>
       <p class="text-xs text-[var(--text-secondary)] mt-1.5 max-w-sm mx-auto leading-relaxed">
         {{ description() }}
@@ -38,6 +43,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
   `
 })
 export class EmptyStateComponent {
+  readonly illustration = input<'map' | 'stays' | 'offers' | 'rewards'>();
   readonly iconClass = input<string | undefined>(undefined);
   readonly icon = input<string | undefined>(undefined);
   readonly title = input<string>('Không có dữ liệu');

@@ -1,3 +1,4 @@
+import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { ChangeDetectionStrategy, Component, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -6,7 +7,7 @@ import { SavedPropertiesService } from './saved-properties.service';
 @Component({
   selector: 'app-saved-properties',
   standalone: true,
-  imports: [RouterLink, VndCurrencyPipe],
+  imports: [GuestIconComponent, RouterLink, VndCurrencyPipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host { display: inline-flex; }
@@ -32,7 +33,7 @@ import { SavedPropertiesService } from './saved-properties.service';
         class="relative inline-flex items-center justify-center gap-1.5 h-11 min-w-11 xl:px-2 rounded-xl text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] text-xs font-semibold whitespace-nowrap"
         [attr.aria-label]="'Đã lưu ' + saved.saved().length + ' chỗ nghỉ. Mở để so sánh'"
         (click)="open()">
-        <i class="pi pi-heart-fill" aria-hidden="true"></i>
+        <app-guest-icon name="heart" [size]="19" [filled]="true" />
         <span class="hidden xl:inline">Đã lưu</span>
         <span class="absolute right-0 top-0 xl:static min-w-4 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] text-xs px-1">{{ saved.saved().length }}</span>
       </button>

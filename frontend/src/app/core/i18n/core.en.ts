@@ -164,6 +164,7 @@ export const CORE_EN = {
   'header.logout': 'Sign out',
   'header.logoutAria': 'Sign out of the system',
   'header.profile': 'My account',
+  'header.becomePartner': 'Become a partner',
   'header.myBookings': 'My bookings',
   'header.home': 'Home',
   'header.explore': 'Explore',

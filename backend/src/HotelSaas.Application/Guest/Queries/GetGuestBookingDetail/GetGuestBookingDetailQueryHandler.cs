@@ -42,7 +42,7 @@ public sealed class GetGuestBookingDetailQueryHandler : IRequestHandler<GetGuest
             throw new NotFoundException("Đơn đặt phòng không tồn tại hoặc không thuộc quyền sở hữu của bạn.");
         }
 
-        var (rentalType, lookupToken) = GetGuestBookingsQueryHandler.ResolveSnapshotMetadata(
+        var metadata = GetGuestBookingsQueryHandler.ResolveSnapshotMetadata(
             r.Notes,
             r.GuestUserId,
             userId,
@@ -61,7 +61,7 @@ public sealed class GetGuestBookingDetailQueryHandler : IRequestHandler<GetGuest
             ),
             r.Room != null && r.Room.RoomType != null ? r.Room.RoomType.Name : "Phòng tiêu chuẩn",
             r.Room != null ? r.Room.RoomNumber : null,
-            rentalType,
+            metadata.RentalType,
             r.CheckInDate,
             r.CheckOutDate,
             r.Status.ToString(),
@@ -74,7 +74,7 @@ public sealed class GetGuestBookingDetailQueryHandler : IRequestHandler<GetGuest
             r.BuyerAddress,
             "VND",
             r.CreatedAtUtc,
-            lookupToken
+            metadata.LookupToken
         );
     }
 }

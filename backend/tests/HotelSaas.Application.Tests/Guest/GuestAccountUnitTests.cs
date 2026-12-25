@@ -1,8 +1,10 @@
 using System;
-using System.Threading.Tasks;
 using FluentValidation.TestHelper;
 using HotelSaas.Application.Guest.Commands.UpdateGuestProfile;
 using HotelSaas.Application.Guest.Queries.GetGuestBookings;
+using HotelSaas.Infrastructure.Persistence;
+using HotelSaas.Infrastructure.Services;
+using Microsoft.EntityFrameworkCore;
 using Xunit;
 
 namespace HotelSaas.Application.Tests.Guest;
@@ -11,6 +13,48 @@ public sealed class GuestAccountUnitTests
 {
     private readonly UpdateGuestProfileCommandValidator _profileValidator = new();
     private readonly GetGuestBookingsQueryValidator _bookingsValidator = new();
+
+    [Fact]
+    public void AccountTotals_TranslateForPostgres_WithoutLoadingAllBookingDetails()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql().Options;
+        using var db = new ApplicationDbContext(options, new CurrentTenantService());
+        var owner = Guid.NewGuid();
+        var query = db.Reservations.IgnoreQueryFilters().AsNoTracking().Where(r => r.GuestUserId == owner);
+        var sql = GetGuestBookingsQueryHandler.AccountTotals(query).ToQueryString();
+
+        Assert.Contains("GuestUserId", sql);
+        Assert.Contains("sum(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("REFUND-COMPLETED-", sql);
+        Assert.DoesNotContain("GuestEmail", sql);
+        Assert.DoesNotContain("Notes", sql);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("http://example.org/avatar.jpg")]
+    [InlineData("https://example.org/avatar?sz=128&crop=true")]
+    public void ProfileValidator_Avatar_PermitsNoChangeRemovalAndImageLinks(string? avatar)
+    {
+        _profileValidator.TestValidate(new UpdateGuestProfileCommand("An", avatar))
+            .ShouldNotHaveAnyValidationErrors();
+    }
+
+    [Theory]
+    [InlineData("khong-phai-url")]
+    [InlineData("https://")]
+    [InlineData("//example.org/avatar")]
+    [InlineData("data:image/png;base64,foo")]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("https://example.org/has a space")]
+    [InlineData("https://name@example.org/avatar")]
+    public void ProfileValidator_Avatar_RejectsMalformedOrUnsupportedLinks(string avatar)
+    {
+        _profileValidator.TestValidate(new UpdateGuestProfileCommand("An", avatar))
+            .ShouldHaveValidationErrorFor(x => x.AvatarUrl);
+    }
 
     [Fact]
     public void ProfileValidator_EmptyFullName_HasValidationError()

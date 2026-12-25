@@ -1,217 +1,307 @@
-# BÁO CÁO CÁ NHÂN TUẦN 11 — TRẦN TRỌNG TÂN
-## LuxeStay Cloud — Hotel SaaS Platform v2 (Đề tài 578 — HCMUTE)
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-> **Trạng thái (`22/12/2026`):** `IN PROGRESS — LOCAL QUALITY GATE & PLAYWRIGHT 19/19 PASS; WAITING FOR HUMAN UAT / KPI / SUS PARTICIPANTS & THESIS PLAGIARISM CHECK`
-> **Nguyên tắc minh bạch:** Báo cáo tách bạch rõ các phần đã được nhóm trưởng Ngô Võ Tuấn An (`GinNgo`) triển khai và công bố trước (`PR #78`, `PR #83`) với phần kiểm toán mã nguồn, kiểm thử hồi quy độc lập trên Local (`1,148/1,148` Backend xUnit, `1,224/1,224` Frontend Vitest, `19/19` Playwright Local), kiểm chứng Staging read-only và chuẩn bị bộ công cụ UAT/KPI/SUS do **Trần Trọng Tân (`trantrongtan096`)** trực tiếp thực hiện. Không tuyên bố hoàn thành `100%` khi chưa có dữ liệu người dùng thật và chưa có kết quả kiểm tra đạo văn chính thức.
-
----
-
-## 1. Thông Tin Sinh Viên Và Đề Tài
+# BÁO CÁO CÁ NHÂN TUẦN 11
 
 | Hạng mục | Thông tin |
-|---|---|
-| **Đề tài** | Đề tài 578 — Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (**LuxeStay Cloud — Hotel SaaS Platform v2**) |
-| **Đơn vị & GVHD** | Khoa CNTT — HCMUTE · Huỳnh Xuân Phụng (`phunghx@hcmute.edu.vn`) |
-| **Sinh viên** | **Trần Trọng Tân** — MSSV `24TX810025` · GitHub [`trantrongtan096`](https://github.com/trantrongtan096) |
-| **Kho mã nguồn** | [`GinNgo/hotel-saas-v2`](https://github.com/GinNgo/hotel-saas-v2) · Staging: `https://luxustay.duckdns.org` |
-| **Nhánh làm việc Tuần 11** | `feature/tan-week11-human-uat-kpi-sus-thesis` (worktree độc lập `D:\hotel-saas-v2-week11`) |
-| **Khung thời gian** | `17/12/2026 – 25/12/2026` (mốc cập nhật số liệu: `22/12/2026`) |
-| **Tài liệu phân công** | [KE-HOACH-CHI-TIET-TUAN-11.md](../team/KE-HOACH-CHI-TIET-TUAN-11.md) (Mục 6) · [GIAO-VIEC-VA-PROMPT-TUAN-11.txt](../team/GIAO-VIEC-VA-PROMPT-TUAN-11.txt) (Phần D) · [CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md](CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md) |
+| - | - |
+| Mã đề tài | 578 |
+| Tên đề tài | Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2 – LuxeStay Cloud) |
+| Giảng viên hướng dẫn | Huỳnh Xuân Phụng |
+| Sinh viên thực hiện | Trần Trọng Tân |
+| MSSV | 24TX810025 |
+| GitHub | [trantrongtan096](https://github.com/trantrongtan096) |
+| Thời gian thực hiện | 17/12/2026 – 25/12/2026 |
+| Ngày cập nhật báo cáo | 25/12/2026 |
+| Kho mã nguồn | [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2) |
+| Môi trường triển khai | [LuxeStay Cloud](https://luxustay.duckdns.org/) |
+| Nhánh công việc | [feature/tan-week11-human-uat-kpi-sus-thesis](https://github.com/GinNgo/hotel-saas-v2/tree/feature/tan-week11-human-uat-kpi-sus-thesis) |
 
----
+## 1. Công việc được phân công
 
-## 2. Nhiệm Vụ Được Giao & Bảng Audit Thực Trạng (`M01–M19`)
+Căn cứ [Kế hoạch công việc Tuần 11](../team/KE-HOACH-CHI-TIET-TUAN-11.md) và [Bản cam kết sản phẩm cuối cùng và bộ chỉ số đánh giá](CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md), các công việc được phân công gồm:
 
-Đối chiếu nhiệm vụ phân công cho Trần Trọng Tân trên mốc `origin/develop @ 4ac78fa`:
+| STT | Công việc | Chỉ tiêu liên quan |
+| - | - | - |
+| 1 | Kiểm tra chức năng ghi nhận lỗi phía Client, Correlation ID và phân quyền truy cập hệ thống giám sát. | OPS-01, M13 |
+| 2 | Kiểm thử hồi quy Backend, Frontend và Playwright trên Local và Staging. | M19 |
+| 3 | Đối chiếu dữ liệu tồn phòng, kiểm tra quy tắc chống đặt phòng trùng và thời gian đệm dọn phòng 30 phút. | M03 |
+| 4 | Chuẩn bị và kiểm chứng các kịch bản UAT dành cho lễ tân, thu ngân và nhân viên buồng phòng. | M04, M06, M08 |
+| 5 | Chuẩn bị công cụ đo KPI và khảo sát SUS; phối hợp với Nguyễn Khôi Nguyên tổng hợp dữ liệu. | M01, M02, M05, M07 |
+| 6 | Hoàn thiện tài liệu kiểm thử, báo cáo cá nhân, hình ảnh minh chứng và nội dung được phân công trong báo cáo cuối kỳ. | Hồ sơ đề tài |
 
-| Nhiệm vụ | Chỉ tiêu liên kết | Hiện trạng & Tác giả gốc | Trạng thái phân loại | Đóng góp xác minh của Tân (`22/12/2026`) |
-|---|---|---|---|---|
-| `GAP-W11-01`: Tầng 1 `ClientErrorTelemetryHandler`, `CorrelationInterceptor` (`X-Correlation-Id`), `app.config.ts` | `OPS-01`, `M19` | Đã hợp nhất qua [PR #78](https://github.com/GinNgo/hotel-saas-v2/pull/78) ([`9261af2`](https://github.com/GinNgo/hotel-saas-v2/commit/9261af277eb1e6ec9252bc002edf3d06f424cb96), tác giả `GinNgo`) | **`ALREADY IMPLEMENTED` + `VERIFIED INDEPENDENTLY`** | Audit đạt `10/10` tiêu chí; chạy lại `16/16` unit test PASS (trong `1,224/1,224` Vitest) & xác minh `POST /client-errors` HTTP `202` cục bộ |
-| `GAP-W11-04`: Playwright E2E `19` kịch bản (`17` hồi quy + `2` `/platform-monitoring`) | `M19`, `M08` (`375×812`) | Biên bản `17/12` `19/19` Staging PASS qua [PR #83](https://github.com/GinNgo/hotel-saas-v2/pull/83) ([`5ab9796`](https://github.com/GinNgo/hotel-saas-v2/commit/5ab9796df0e10fdec96cc5172b4040982b756da5), `GinNgo`) | **`VERIFIED INDEPENDENTLY` (Local `19/19` & Staging Read-Only `5/5`)** · **`BLOCKED` (`14` ca Staging còn lại)** | Chạy độc lập **Local `19/19` PASS (`79,53s`)** và **Staging Read-Only `5/5` PASS (`19,67s`)** (`01`, `02`, `04`, `05`, `Monitoring 02` `401/403 -> /forbidden`) |
-| `GAP-W11-03` (SQL `M03`): Đối chiếu tồn phòng & đệm 30 phút | `M03 (>= 99%)` | Biên bản `17/12` tại [M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md](M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md) ([PR #83](https://github.com/GinNgo/hotel-saas-v2/pull/83), `GinNgo`) | **`VERIFIED INDEPENDENTLY` (`22/12/2026`)** | Tái truy vấn trực tiếp `READ ONLY` trên `hotel_saas_staging` (`0` double-booking `100%`, `48/48` `BufferMinutes=30`) + PASS integration test đệm 30 phút (`1,148/1,148` xUnit) |
-| `GAP-W11-03` (Người thật): UAT `29` ca 3 vai trò, `KPI-01`, `KPI-02`, `M06`, `M07`, `SUS >= 10` phiếu | `M01`, `M02`, `M04`, `M05`, `M06`, `M07` | Bộ công cụ thu thập & chấm điểm đã chuẩn bị bởi `trantrongtan096` | **`WAITING FOR HUMAN PARTICIPANTS`** | `0` lượt người dùng thật; sẵn sàng tổ chức phiên khi có tài khoản Staging cập nhật từ An |
-| `GAP-W11-05`: Nội dung Báo cáo Hội đồng & Đạo văn `<= 20%` | Quy định Khoa CNTT | Bản thảo ngoài Git tại `thesis-contribution-tan.md` (`trantrongtan096`) | **`IN PROGRESS`** | Chờ điền số liệu người thật, bàn giao An ghép 9 chương và chạy kiểm tra đạo văn chính thức |
+## 2. Kết quả thực hiện
 
----
+### 2.1. Kiểm tra chức năng giám sát và phân quyền
 
-## 3. Baseline Mã Nguồn & Đối Chiếu Các Nhánh (`22/12/2026`)
+Sau khi chức năng giám sát được Ngô Võ Tuấn An tích hợp qua [PR #78](https://github.com/GinNgo/hotel-saas-v2/pull/78), thực hiện rà soát độc lập các thành phần `ClientErrorTelemetryHandler`, `CorrelationInterceptor` và cấu hình `app.config.ts`.
 
-| Tham chiếu | SHA | Ghi chú xác minh |
-|---|---|---|
-| **Baseline nhánh cá nhân (`HEAD`)** | [`4ac78fa6`](https://github.com/GinNgo/hotel-saas-v2/commit/4ac78fa6e8483fcfe7cd9df5a337e1ea501336bb) | Khớp `origin/develop` ([PR #83](https://github.com/GinNgo/hotel-saas-v2/pull/83)) — baseline chính thức của nhánh Tuần 11 |
-| **`origin/main`** | [`a3408176`](https://github.com/GinNgo/hotel-saas-v2/commit/a34081760d94127e8b67a767656341c4404c7356) | [PR #84](https://github.com/GinNgo/hotel-saas-v2/pull/84) (`Merge develop`) |
-| **`origin/feature/week11-578-acceptance`** *(chưa merge)* | [`ccedbb99`](https://github.com/GinNgo/hotel-saas-v2/commit/ccedbb99a96e36a97254b9259399adf28b11ae99) | `26` tệp (`+580/-197`) về SePay demo, AI radius, `platform-monitoring.page.ts`, `register.page.ts`, `booking-hold/status`. **Không** dùng làm baseline vì chưa được hợp nhất vào `develop` |
-| **Tham chiếu triển khai Staging (`cd-vps.yml`)** | [CD Run `50887442883`](https://github.com/GinNgo/hotel-saas-v2/actions/runs/50887442883) (`2026-12-21T20:04:44Z`, `success`) | Chạy từ commit `ccedbb99`; tuy nhiên do không có quyền SSH vào VPS nên không khẳng định đây là bằng chứng duy nhất của container image digest đang chạy hiện tại |
+Các nội dung kiểm tra gồm:
 
----
+- Cơ chế ghi nhận và gửi thông tin lỗi từ Frontend.
 
-## 4. Kết Quả Audit Client Error Telemetry (`PHASE 2`)
+- Khởi tạo, truyền và duy trì `X-Correlation-Id` giữa các thành phần hệ thống.
 
-Rà soát trực tiếp `client-error-telemetry.handler.ts` (`405` dòng), `correlation.interceptor.ts` (`84` dòng), `app.config.ts` (`63` dòng) và 2 file spec (`264 + 179` dòng):
+- Ngăn vòng lặp gửi lỗi khi API giám sát gặp sự cố.
 
-| Tiêu chí | Kết quả | Bằng chứng kiểm chứng |
-|---|:---:|---|
-| Đăng ký Global `ErrorHandler` & thứ tự interceptor | **PASS** | `app.config.ts:22,27` — `ClientErrorTelemetryHandler` + `correlationInterceptor` đứng đầu chuỗi `withInterceptors` |
-| Sinh, truyền và giữ nguyên `X-Correlation-Id` | **PASS** | Sinh `cli-<ts36>-<rand>` cho API nội bộ, giữ nguyên header có sẵn, ưu tiên đọc lại từ response header/body khi lỗi |
-| Chống vòng lặp vô hạn khi API telemetry lỗi | **PASS** | Gửi qua `HttpBackend` (bỏ qua interceptor), loại trừ `/platform/monitoring/client-errors` & `/health`, nuốt lỗi transport, dedup cửa sổ `5s` (tối đa `128` khóa) |
-| Bảo vệ PII / bí mật & chặn domain ngoài | **PASS** | `scrubTelemetryText()` che Bearer/Apikey, JWT (`eyJ...`), `lookupToken`/PIN/password, email (`***@***`), SĐT VN, STK/thẻ; `isApiRequest()` chặn URL cross-origin |
-| Xử lý `5xx`, status `0`, `401`, `403`, `429` & không làm mất lỗi gốc | **PASS** | Chỉ gửi telemetry với `status >= 500 || status === 0` (không gây nhiễu bởi `401`/`403`/`429`), gọi `console.error` trước và rethrow nguyên trạng |
-| Kiểm thử thực tế (`22/12/2026`) | **PASS** | `16/16` unit test PASS trong Vitest `1,224/1,224`; gửi probe `POST /api/platform/monitoring/client-errors` với `corrId=w11-local-audit-mxyjx9to` nhận **HTTP `202 Accepted`** |
+- Xử lý thông tin nhạy cảm trước khi gửi nhật ký lỗi.
 
-Không phát hiện lỗi tái hiện được -> giữ nguyên mã nguồn gốc.
+- Kiểm soát quyền truy cập giao diện và API giám sát.
 
----
+Kết quả kiểm tra đạt 10/10 tiêu chí. Hai nhóm kiểm thử liên quan đến `ClientErrorTelemetryHandler` và `CorrelationInterceptor` đạt 16/16 bài. API ghi nhận lỗi phía Client trả về HTTP 202 trên môi trường Local.
 
-## 5. Kết Quả Kiểm Thử RBAC Và Correlation ID
+| Nội dung kiểm tra phân quyền | Kết quả |
+| - | - |
+| SuperAdmin truy cập chức năng giám sát trên Local | HTTP 200 |
+| Người dùng chưa đăng nhập truy cập API giám sát | HTTP 401 |
+| Lễ tân truy cập chức năng giám sát trên Local | HTTP 403 |
+| Owner truy cập API quản trị trên Staging | HTTP 403 |
+| Điều hướng người dùng không có quyền | `/forbidden` |
 
-- **Local (`22/12/2026`, `4ac78fa`):**
-  - `platform-monitoring.spec.ts` đạt **`2 / 2` PASS** (`1,9s` & `1,7s`): `SUPERADMIN` mở `/platform-monitoring` (`HTTP 200` cả 3 API `/health`, `/traces`, `/overview`, `5` thẻ hạ tầng, `0` lỗi `5xx`/`pageerror`); ẩn danh nhận **`401`** cả 4 endpoint; `RECEPTIONIST` nhận **`403`** và điều hướng fail-closed về `/forbidden`.
-  - Toàn bộ `190 / 190` bài test `HotelSaas.WebApi.Tests` (bao gồm ma trận phân quyền RBAC và cách ly chéo chi nhánh `M13`) đạt **PASS**.
-- **Staging Read-Only (`22/12/2026`):** Xác nhận trực tiếp qua `platform-monitoring.spec.ts` `02` (**PASS `2,47s`**): `4 / 4` endpoint `/api/platform/monitoring/{health,overview,traces,client-errors}` trả **HTTP `401`** cho ẩn danh; tài khoản `OWNER` hợp lệ bị chặn **HTTP `403`** trên cả `3` API quản trị và điều hướng fail-closed về `/forbidden`.
-- **Đối chiếu mốc `17/12/2026` (`sha-2db3912d01c5`, PR `#83` do `GinNgo` thực hiện):** `OWNER`/`RECEPTIONIST` nhận `403 -> /forbidden`, `SUPERADMIN` nhận `200` (`5/5` Healthy, `lokiAvailable=true`), trace `w11-pii-25bc64469b` ghi nhận `LEAKED_PII = []`.
+Không phát hiện lỗi cần sửa trong phạm vi kiểm tra. Mã nguồn chức năng giám sát được giữ nguyên.
 
----
+### 2.2. Kiểm thử hồi quy hệ thống
 
-## 6. Kết Quả Playwright E2E `M19` (Tách Bạch Từng Môi Trường & Lần Chạy)
+Thực hiện kiểm thử ngày 22/12/2026 trên phiên bản mã nguồn [`4ac78fa`](https://github.com/GinNgo/hotel-saas-v2/commit/4ac78fa6e8483fcfe7cd9df5a337e1ea501336bb).
 
-Chi tiết hai mốc Staging được ghi riêng tại [PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md](uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md):
+| Hạng mục | Kết quả |
+| - | - |
+| Backend Build | Thành công, 0 cảnh báo, 0 lỗi |
+| Backend xUnit | 1.148/1.148 PASS |
+| Frontend Build | Thành công |
+| Frontend Vitest | 1.224/1.224 PASS trên 95 file |
+| TypeScript Strict Check | 0 lỗi |
+| Playwright Local | 19/19 PASS |
+| Playwright Staging Read-Only | 5/5 PASS |
+| Kiểm tra lỗ hổng npm và NuGet | Không ghi nhận lỗ hổng tại thời điểm kiểm tra |
+| Kiểm tra Git diff, secret và đường dẫn tài liệu | PASS |
 
-| Lần chạy & Người thực hiện | Môi trường / Baseline | Kết quả | Thời lượng | Ghi chú tách bạch |
-|---|---|---|---:|---|
-| **Local Full (`22/12/2026` — Tân)** | `http://localhost:3000` + API `:5283` + DB tạm `hotel_saas_week11_e2e` (`4ac78fa`) | **`19 / 19` PASS (`100%`)** | `79,53s` | `0` Failed, `0` Skipped, `0` Flaky (`12` core + `5` week9 + `2` monitoring). Đã tắt `E2E_ALLOW_MUTATIONS` ngay sau khi chạy |
-| **Staging Read-Only (`22/12/2026` — Tân)** | `https://luxustay.duckdns.org` (tham chiếu CD Run `50887442883`, `E2E_ALLOW_MUTATIONS=false`) | **`5 / 5` PASS** (`01`, `02`, `04`, `05`, `Monitoring 02`) · `14 / 19` chưa chạy (`BLOCKED`) | `19,67s` | `0` Failed, `0` Flaky. Kiểm tra `6` tài khoản Staging mới: `4/6` đăng nhập thành công (`1` `OWNER`, `2` tài khoản tên Manager/Lễ tân nhưng quyền thực tế là `Hotel Owner` nên không dùng thay thế phân quyền, `1` `Customer` `PhoneVerified=true`), `2/6` (`SuperAdmin`, `Owner Saigon`) trả `HTTP 401` -> `14` ca còn lại `BLOCKED` do thiếu đúng vai trò/mật khẩu |
-| **Staging Full (`17/12/2026` — An, PR `#83`)** | `https://luxustay.duckdns.org` (`sha-2db3912d01c5`) | **`19 / 19` PASS (`100%`)** | `102,79s` | Kết quả lịch sử do `GinNgo` thực hiện và công bố tại PR `#83` |
+Kết quả Playwright theo từng đợt:
 
----
+| Ngày | Môi trường | Người thực hiện | Kết quả | Thời lượng |
+| - | - | - | - | - |
+| 17/12/2026 | Staging | Ngô Võ Tuấn An | 19/19 PASS | 102,79 giây |
+| 22/12/2026 | Local | Trần Trọng Tân | 19/19 PASS | 79,53 giây |
+| 22/12/2026 | Staging Read-Only | Trần Trọng Tân | 5/5 PASS | 19,67 giây |
 
-## 7. Kết Quả Đối Chiếu SQL `M03` & Kiểm Chứng Thực Thi Đệm 30 Phút
+Trong đợt kiểm thử độc lập ngày 22/12, còn 14 kịch bản Staging chưa thực hiện do chưa đủ tài khoản đúng vai trò và điều kiện cho phép thay đổi dữ liệu kiểm thử. Các kịch bản này được ghi nhận là chưa chạy, không phải kiểm thử thất bại.
 
-- **Nguồn dữ liệu SQL Staging (`17/12/2026`, PR `#83` do `GinNgo` công bố tại [M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md](M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md)):**
-  - `0` cặp double-booking trên tập đơn đang chặn phòng và giữ chỗ còn hạn (`100,00% >= 99%`).
-  - `47 / 47` (`100%`) cơ sở cấu hình `BufferMinutes = 30`.
-  - Ghi nhận minh bạch `14` bản ghi `PendingPayment` quá hạn còn giữ `Status = 1` và `5` doanh nghiệp tải `K6 * Chain` đang ở trạng thái công bố.
-- **Tái kiểm toán độc lập trực tiếp của Tân theo `ReservationTimeHelper.cs` (`22/12/2026 18:16 +07:00`, `BEGIN TRANSACTION READ ONLY ... ROLLBACK;` qua TLS trên `hotel_saas_staging` — chi tiết Mục 6 của [M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md](M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md)):**
-  - Phân tích trực tiếp JSON snapshot (`StartAtUtc`, `EndAtUtc`, `HoldExpiresAtUtc`) trong `Reservation.Notes`: **`39 / 39`** đơn có snapshot hợp lệ (`0` khoảng thời gian UTC lỗi).
-  - **`15 / 15`** bản ghi `PendingPayment (Status = 1)` có `HoldExpiresAtUtc` khác `NULL` và đều đã quá hạn (`<= NOW()`, `0` giữ chỗ còn hạn) — không chặn tồn phòng theo `IsBlockingReservation` (D03) nhưng vẫn cần cleanup worker dọn trạng thái.
-  - **`0` xung đột đệm 30 phút** trên `3` đơn đang chặn phòng (`Confirmed`/`CheckedIn`, và `0` xung đột trên `8` đơn nếu tính cả `5` `NoShow`), **`48 / 48`** cơ sở cấu hình `BufferMinutes = 30`, `1 / 1` cặp nối tiếp lịch sử (`RES-X3YB5P` -> `RES-BDU79U`) cách nhau **`88,1` phút**.
-  - **Giới hạn cỡ mẫu minh bạch:** Vì Staging hiện chỉ có `3` đơn đang chặn phòng và `1` cặp nối tiếp cùng phòng trong `24h`, báo cáo không kết luận chỉ riêng truy vấn DB Staging đã chứng minh thống kê `100%` cho mọi tình huống biên đệm 30 phút; phần thực thi quy tắc đệm được chứng minh bổ sung bằng bài integration test `P3_RealDatabaseBookingAndConcurrencyTests.TurnoverBufferAndConflict_RejectsOverlappingStay_AllowsNonOverlappingStay` (**PASS** trên PostgreSQL 17 cục bộ trong đợt `1,148 / 1,148` Backend xUnit).
-  - Ghi nhận `5` doanh nghiệp `K6 * Chain` (`8` cơ sở) vẫn đang `IsPublished = true`; đồng thời xác nhận chỉ đọc doanh nghiệp thử nghiệm `Khach San Sai Gon Central Luxury` đang ở gói `Pro` (`2` chi nhánh, `10` phòng hoạt động, `4` nhân sự hoạt động). Log lưu ngoài Git tại `D:\hotel-saas-v2-week11-artifacts\m03-staging-sql-20261222.log`.
+**Minh chứng:** [Biên bản kiểm thử Playwright Staging Tuần 11](uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md).
 
----
+### 2.3. Đối chiếu dữ liệu tồn phòng và thời gian đệm 30 phút
 
-## 8. Kết Quả UAT Thực Tế (`M04`), `KPI-01` (`M01`), `KPI-02` (`M02`) Và `SUS` (`M05`)
+Thực hiện truy vấn chỉ đọc trên cơ sở dữ liệu PostgreSQL Staging ngày 22/12/2026, đối chiếu với kết quả do An ghi nhận ngày 17/12 và logic xử lý trong `ReservationTimeHelper.cs`.
 
-Báo cáo tách bạch rõ hai nhóm kết quả:
+| Nội dung | Ngày 17/12 | Ngày 22/12 |
+| - | -: | -: |
+| Doanh nghiệp đang hoạt động | 12 | 13 |
+| Tổng số cơ sở | 47 | 48 |
+| Cơ sở cấu hình thời gian đệm 30 phút | 47/47 | 48/48 |
+| Hạng phòng | 79 | 80 |
+| Phòng đang hoạt động | 171 | 174 |
+| Đơn giữ phòng quá hạn còn trạng thái PendingPayment | 14 | 15 |
+| Xung đột đặt phòng trong phạm vi kiểm tra | 0 | 0 |
 
-### 8.1. Nhóm 1 — `AUTOMATED UAT DRY-RUN — TECHNICAL VERIFICATION` (`22/12/2026`, Local `4ac78fa`)
-- Thực thi tự động trực tiếp trên giao diện Chromium Local (`http://localhost:3000` + Backend `:5283` + DB tạm `hotel_saas_week11_e2e`) cho đủ **`29 / 29` ca nghiệp vụ** — **Lượt 2 Hardened V2 đạt `29 / 29` TECHNICAL PASS (`0` FAIL, `56,81s`)** với thao tác thật và assertion siết chặt (bảo toàn lịch sử Lượt 1 `29/29` trong `38,38s`):
-  - **Lễ tân (`UAT-REC-01..09`, Desktop `1440×900`):** `9 / 9` TECHNICAL PASS (`14,75s`) — Walk-in `RES-FHLWW2`, GuestProfile không SĐT, Check-in, SmartLock mô phỏng `MaskedPin`, Blacklist badge, Check-out, chặn chéo chi nhánh `403` & `/forbidden`.
-  - **Thu ngân (`UAT-CS-01..11`, Desktop `1440×900`):** `11 / 11` TECHNICAL PASS (`14,84s`) — Mở ca `1.500.000 ₫`, **thu tiền mặt `+500.000 ₫` xác minh két tăng lên `2.000.000 ₫`**, **thu chuyển khoản `+700.000 ₫` xác minh két giữ nguyên `2.000.000 ₫`**, **duyệt & chi hoàn tiền D23 `RES-BLEPEV` qua UI**, chặn nút duyệt/chi trùng & mở ca trùng (`409`), đối soát `VarianceVnd = 0 ₫`, đóng ca & xác minh lịch sử `2.000.000 ₫` sau reload, xác minh nội dung hóa đơn A4 cho `RES-FHLWW2`.
-  - **Buồng phòng (`UAT-HK-01..09`, Mobile `375×812`):** `9 / 9` TECHNICAL PASS (`27,22s`) — Đăng nhập `0` lỗi `403` nền, **2 phiên song song SignalR** (Lễ tân check-out `RES-Y39Q4A` phòng `104` -> Housekeeper nhận task live không reload), `Claim -> Start -> Complete` phòng `104`, đồng bộ `/rooms`, **`BR-HK01` chặn check-in phòng bẩn `HTTP 409`**, `0px` tràn ngang (`375/375`), chặn `/api/payments` & `/api/invoices` (`403`).
-- **Automated KPI Benchmark (`22/12/2026`, Local `4ac78fa` — bảo toàn Lượt 1 & cập nhật Lượt 2 V2, tách biệt với KPI người thật):**
-  - `KPI-01 V2` (`10` lượt Full UI `/booking` -> chọn cơ sở -> bấm `Tiếp tục giữ phòng & đặt ngay` -> xác nhận giữ phòng, tôn trọng rate limiter thật bằng giãn cách `62s` sau `Run 5`): **`10 / 10` (`100,0%` <= `180s`)**, `Min = 1,40s`, `Max = 1,58s`, `Mean = 1,47s`, `Median = 1,46s` *(lịch sử Lượt 1 burst không giãn cách đạt `8/10`, `Run 6` `HTTP 429`, `Run 7` timeout)*.
-  - `KPI-02A` (`5` lượt Nhận phòng `<= 120s`): **`5 / 5` (`100,0%`)**, `Min = 1,09s`, `Max = 1,23s`, `Mean = 1,17s`, `Median = 1,15s`.
-  - `KPI-02B V2` (`5` lượt Trả phòng + quyết toán folio + mở & xác minh hóa đơn A4 của chính đơn vừa trả phòng `<= 120s`): **`5 / 5` (`100,0%`)**, `Min = 1,24s`, `Max = 1,40s`, `Mean = 1,32s`, `Median = 1,31s`.
-- **Đánh giá khả dụng định tính theo `10` chiều SUS (`Heuristic UX Review`):** Đã lập bảng phân tích điểm mạnh, điểm bất tiện và đề xuất cải thiện UX cho cả `10` câu SUS tại Mục 8 của [HUMAN-UAT-KPI-SUS-WEEK11.md](uat/HUMAN-UAT-KPI-SUS-WEEK11.md) (**không** tạo phiếu hoặc điểm SUS giả).
-- Chi tiết lưu tại Mục `6–8` của [HUMAN-UAT-KPI-SUS-WEEK11.md](uat/HUMAN-UAT-KPI-SUS-WEEK11.md) và log JSON + `29` ảnh từng ca ngoài Git (`D:\hotel-saas-v2-week11-artifacts\`).
+Tại mốc kiểm tra ngày 22/12:
 
-### 8.2. Nhóm 2 — Nghiệm Thu Người Dùng Thật (`HUMAN UAT / KPI / SUS`)
-- **Trạng thái chung:** **`WAITING FOR HUMAN PARTICIPANTS`** — `0 / 29` ca UAT người thật, `0` lượt bấm giờ `KPI-01` / `KPI-02` / `M06` / `M07`, và `0 / 10` phiếu `SUS` hợp lệ (`0/5` Tân, `0/5` Nguyên).
-- **Biên bản đích:** [HUMAN-UAT-KPI-SUS-WEEK11.md](uat/HUMAN-UAT-KPI-SUS-WEEK11.md) (giữ bảng trống, tuyệt đối không dùng thời lượng Dry-run/Playwright làm số đo KPI hay tạo phiếu giả).
-- **Bộ công cụ Assisted Human UAT sẵn sàng ngoài Git (`D:\hotel-saas-v2-week11-artifacts\`):**
-  - `start-assisted-human-uat.mjs` & `CHAY-PHIEN-UAT-NGUOI-THAT.bat`: mở trình duyệt có giao diện tới đúng vai trò/viewport (người thật tự thao tác) kèm tab `uat-helper.html` (hướng dẫn, bấm giờ KPI, ghi nhận lỗi/trợ giúp, khảo sát `SUS` 10 câu Brooke 1996, xuất CSV).
-  - `collection-kit/calculate-week11-metrics.mjs` (`--self-test` **PASS 100%**), `02-uat-29-cases-template.csv`, `03-kpi-stopwatch-template.csv`, `04-sus-responses-template.csv`, `04b-MAU-PHIEU-GOOGLE-FORM-SUS.txt`.
+- 39/39 đơn đặt phòng có dữ liệu thời gian hợp lệ trong JSON snapshot.
 
----
+- Không phát hiện xung đột thời gian trên 3 đơn đang chặn phòng.
 
-## 9. Lỗi Phát Hiện, Rà Soát Tồn Đọng Tuần 10 & Đề Xuất Bàn Giao
+- Một cặp đơn sử dụng cùng phòng liên tiếp có khoảng cách 88,1 phút, lớn hơn thời gian đệm quy định.
 
-| Hạng mục | Thực trạng (`22/12/2026`) | Phạm vi | Đề xuất xử lý |
-|---|---|---|---|
-| `BUG-W10-02` (NuGet `NU1903`) | **Đã khắc phục** (`0` warning build, `0` vulnerable NuGet packages) | Ngoài phạm vi Tân | Đóng tồn đọng |
-| `BUG-W10-04` & `BUG-W10-05` | Đã mở khóa từ mốc `17/12`; `W9-03` PASS trên Local (`2,5s`) | Ngoài phạm vi Tân | Đã xác nhận |
-| `OBS-W11-01`: `14` giữ chỗ `PendingPayment` quá hạn còn `Status = 1` | Ghi nhận từ biên bản M03 `17/12` | Backend / Ops (An) | Đề nghị An rà soát cleanup worker |
-| `OBS-W11-02`: `5` doanh nghiệp `K6 * Chain` đang `IsPublished = true` | Ghi nhận từ biên bản M03 `17/12` | Ops / DB (An) | Đề nghị An ẩn trước phiên UAT/KPI-01 người thật |
-| `OBS-W11-03`: Lỗi WCAG `serious` ở `admin-layout.ts:472` | Ghi nhận trong `WCAG-21-AA-RETEST-WEEK11.md` | `FORBIDDEN FILES` (Nguyên/An) | Không tự sửa; giữ bàn giao |
-| `OBS-W11-04`: Thông tin xác thực Staging cũ trả `HTTP 401` | Chặn chạy lại `16` ca E2E Staging & phiên UAT người thật | Ops / Auth (An) | Chờ An xác nhận & cung cấp thông tin xác thực hiện hành |
+- Bài kiểm thử tích hợp `TurnoverBufferAndConflict_RejectsOverlappingStay_AllowsNonOverlappingStay` đạt PASS trên PostgreSQL cục bộ.
 
----
+Kết quả xác nhận cấu hình thời gian đệm và quy tắc chống trùng phòng hoạt động đúng trong phạm vi dữ liệu đã kiểm tra. Do số lượng đơn đang chặn phòng trên Staging còn ít, chưa kết luận toàn bộ chỉ tiêu M03 đạt ngưỡng 99% chỉ từ kết quả truy vấn SQL.
 
-## 10. Kết Quả Quality Gate Thực Thi Ngày `22/12/2026` (`4ac78fa`)
+**Minh chứng:** [Biên bản đối chiếu dữ liệu M03 Tuần 11](M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md).
 
-| Cổng kiểm tra | Lệnh chạy thực tế | Kết quả (`22/12/2026`) |
-|---|---|---|
-| **Backend Build (.NET 10)** | `dotnet build backend/HotelSaas.slnx --verbosity minimal` | **PASS** — `0 Warning(s)`, `0 Error(s)` (`3,99s`) |
-| **Backend Full Tests (xUnit + PG 17 `:5435`)** | `dotnet test backend/HotelSaas.slnx --no-build --verbosity minimal` | **PASS — `1,148 / 1,148`** (`1` Domain `14ms` + `190` WebApi `1m33s` + `957` Application `4m20s`; `0` Failed, `0` Skipped) |
-| **Frontend Build (Angular 22)** | `npm --prefix frontend run build` | **PASS** — `0` lỗi |
-| **Frontend Vitest Full** | `npm --prefix frontend test -- --watch=false` | **PASS — `1,224 / 1,224`** trên `95 / 95` files (`25,34s`) |
-| **TypeScript Strict Check** | `tsc --noEmit` (`tsconfig.app.json`, `tsconfig.spec.json`, `5` file E2E + config) | **PASS** — **`0` lỗi** |
-| **Playwright Local Full (`19` kịch bản)** | `npx playwright test --project=chromium --workers=1 --retries=0` | **PASS — `19 / 19`** (`79,53s`, `0` Failed, `0` Skipped, `0` Flaky) |
-| **Playwright Staging (Read-Only, `5` ca đủ vai trò)** | `npx playwright test --grep "(@public\|05 PMS owner login\|02 Fail-closed RBAC)" --project=chromium --workers=1 --retries=0` | **PASS — `5 / 5`** (`19,67s`, `0` Failed, `0` Skipped, `0` Flaky) |
-| **Dependency Audit (`npm` & NuGet, Read-Only)** | `npm --prefix frontend audit` · `dotnet list package --vulnerable --include-transitive` | **PASS** — **`0`** lỗ hổng npm, **`0`** gói NuGet dễ bị tổn thương (`7/7` project) |
-| **UAT Metrics & PII Guard Script** | `node calculate-week11-metrics.mjs --self-test` | **PASS** |
-| **Git Whitespace / Secret / PII / Link Check** | `git diff --check` + quét bí mật/PII + kiểm tra đường dẫn tương đối | **PASS** (`0` lỗi) |
+### 2.4. Kiểm chứng các kịch bản nghiệp vụ vận hành
 
----
+Thực hiện diễn tập tự động bằng Playwright trên môi trường Local đối với 29 kịch bản thuộc ba vai trò vận hành.
 
-## 11. Minh Chứng Hình Ảnh (`docs/reports/evidence/week11/e2e-*.png`)
+| Vai trò | Nội dung kiểm tra | Kết quả |
+| - | - | -: |
+| Lễ tân | Đặt phòng tại quầy, hồ sơ khách hàng, nhận phòng, trả phòng, SmartLock mô phỏng và phân quyền chéo chi nhánh. | 9/9 PASS |
+| Thu ngân | Mở ca, thu tiền mặt, thu chuyển khoản, hoàn tiền D23, đối soát, đóng ca và kiểm tra hóa đơn. | 11/11 PASS |
+| Buồng phòng | Tiếp nhận nhiệm vụ, bắt đầu và hoàn tất dọn phòng, đồng bộ trạng thái phòng, SignalR và giới hạn quyền truy cập. | 9/9 PASS |
+| **Tổng cộng** | | **29/29 PASS** |
 
-Toàn bộ `5` ảnh dưới đây chụp trực tiếp từ đợt kiểm chứng ngày `22/12/2026`, không chứa mật khẩu, JWT hay PII thật:
+Lượt kiểm thử đầu tiên hoàn thành trong 38,38 giây. Sau khi bổ sung các điều kiện xác minh nghiệp vụ, lượt kiểm thử thứ hai đạt 29/29 ca trong 56,81 giây.
 
-1. **Giao diện `/platform-monitoring` (SuperAdmin, Local `4ac78fa`):**
+Các kết quả đáng chú ý:
 
-![SuperAdmin Platform Monitoring UI](evidence/week11/e2e-01-platform-monitoring-superadmin.png)
+- Thu tiền mặt 500.000 đồng làm số dư két tăng từ 1.500.000 đồng lên 2.000.000 đồng.
 
-2. **Kiểm soát RBAC Fail-Closed (`RECEPTIONIST` bị chặn về `/forbidden`):**
+- Thu chuyển khoản 700.000 đồng không làm thay đổi số dư tiền mặt trong két.
 
-![RBAC Forbidden Redirect](evidence/week11/e2e-02-platform-monitoring-rbac-forbidden.png)
+- Quy trình phê duyệt và xác nhận chi hoàn tiền D23 hoạt động đúng, có kiểm soát thao tác trùng lặp.
 
-3. **Kiểm chứng Read-Only cổng B2C Live Staging (`https://luxustay.duckdns.org/booking`):**
+- Kết quả đối soát ca thu ngân có chênh lệch bằng 0 đồng.
 
-![Live Staging B2C Public Discovery](evidence/week11/e2e-03-staging-public-b2c-discovery.png)
+- Kiểm chứng SignalR bằng hai phiên trình duyệt song song: sau khi lễ tân trả phòng, nhân viên buồng phòng nhận nhiệm vụ mới mà không cần tải lại trang.
 
-4. **Công cụ hỗ trợ thu thập UAT/KPI/SUS (`uat-helper.html`, biểu mẫu trống `0` dữ liệu giả):**
+- Quy tắc BR-HK01 chặn nhận phòng khi phòng chưa được dọn sạch, trả về HTTP 409.
 
-![UAT Helper Empty Template](evidence/week11/e2e-04-uat-helper-tool-empty-template.png)
+- Giao diện buồng phòng không bị tràn ngang tại kích thước 375×812.
 
-5. **Tổng hợp log CLI thực tế (`Backend Build 0W/0E`, `1,148/1,148` xUnit, `1,224/1,224` Vitest, `19/19` Playwright Local, `3/3` Staging `@public`):**
+Đây là kết quả kiểm chứng kỹ thuật tự động, không phải kết quả UAT do người dùng tham gia trực tiếp.
 
-![Week 11 Quality Gate CLI Summary](evidence/week11/e2e-05-quality-gate-cli-summary.png)
+### 2.5. Chuẩn bị đo KPI và khảo sát SUS
 
-6. **Automated Technical Dry-run `29/29` ca trên giao diện Local (`UAT-REC-03`, `UAT-CS-02`, `UAT-CS-11`, `UAT-HK-05` `375×812`):**
+Thực hiện đo thử tự động các nghiệp vụ trên giao diện Local nhằm kiểm tra quy trình và chuẩn bị cho đợt thu thập dữ liệu thực tế.
 
-![Dry-run Receptionist Walk-in](evidence/week11/e2e-dryrun-01-receptionist-walkin.png)
+| Nghiệp vụ | Số lượt đạt | Thấp nhất | Cao nhất | Trung bình |
+| - | -: | -: | -: | -: |
+| Tìm kiếm và giữ phòng | 10/10 | 1,40 giây | 1,58 giây | 1,47 giây |
+| Nhận phòng | 5/5 | 1,09 giây | 1,23 giây | 1,17 giây |
+| Trả phòng, quyết toán và kiểm tra hóa đơn | 5/5 | 1,24 giây | 1,40 giây | 1,32 giây |
 
-![Dry-run Cashier Shift Open](evidence/week11/e2e-dryrun-02-cashier-shift-open.png)
+Ở lượt đo tìm kiếm và giữ phòng đầu tiên, 8/10 lượt thực hiện thành công; hai lượt còn lại gặp giới hạn tần suất yêu cầu và timeout. Lượt chạy lại sử dụng khoảng nghỉ phù hợp giữa các nhóm yêu cầu, không thay đổi cơ chế giới hạn của hệ thống, đạt 10/10 lượt.
 
-![Dry-run Global A4 Invoice Modal](evidence/week11/e2e-dryrun-03-invoice-a4-modal.png)
+Các thời lượng trên là thời gian thực thi tự động, không sử dụng thay thế số liệu KPI người dùng thật.
 
-![Dry-run Housekeeper Mobile 375x812](evidence/week11/e2e-dryrun-04-housekeeper-mobile-375x812.png)
+Công tác chuẩn bị thực nghiệm gồm:
 
-7. **Kết quả `AUTOMATED KPI BENCHMARK` (`KPI-01` 10 lượt, `KPI-02A` 5 lượt, `KPI-02B` 5 lượt — Local `4ac78fa`):**
+- Chuẩn bị biểu mẫu ghi nhận kết quả 29 ca nghiệp vụ vận hành.
 
-![Automated KPI Benchmark Summary](evidence/week11/e2e-06-automated-kpi-benchmark.png)
+- Chuẩn bị công cụ bấm giờ, ghi nhận lỗi và số lần cần hỗ trợ.
 
----
+- Chuẩn bị phiếu khảo sát SUS gồm 10 câu hỏi và biểu mẫu xuất dữ liệu CSV.
 
-## 12. Danh Sách Commit Cá Nhân & Phạm Vi Thay Đổi
+- Kiểm tra công cụ tính chỉ số và tổng hợp kết quả.
 
-- **Nhánh `feature/tan-week11-human-uat-kpi-sus-thesis`:** Hiện có **`0` commit mới** (đang dừng chờ sinh viên xác nhận trước khi commit/push bằng tài khoản `trantrongtan096`).
-- **Tách bạch lịch sử:** Commit [`9261af2`](https://github.com/GinNgo/hotel-saas-v2/commit/9261af277eb1e6ec9252bc002edf3d06f424cb96) ([PR #78](https://github.com/GinNgo/hotel-saas-v2/pull/78)) và [`5ab9796`](https://github.com/GinNgo/hotel-saas-v2/commit/5ab9796df0e10fdec96cc5172b4040982b756da5) ([PR #83](https://github.com/GinNgo/hotel-saas-v2/pull/83)) thuộc tác giả `GinNgo`.
+- Rà soát khả năng sử dụng của giao diện theo 10 nội dung đánh giá SUS.
 
----
+- Phối hợp với Nguyễn Khôi Nguyên chuẩn bị thực nghiệm trên cổng khách hàng.
 
-## 13. Công Việc Còn Tồn Đọng & Nội Dung Đóng Góp Báo Cáo Hội Đồng
+Tại thời điểm báo cáo, chưa có dữ liệu thực nghiệm người dùng thật được xác nhận.
 
-1. **Còn tồn đọng (`GAP-W11-03`):** Tổ chức phiên trải nghiệm với người tham gia thật (`29` ca UAT, `KPI-01 >= 10` lượt, `KPI-02`, `M06`, `M07`, `>= 5` phiếu `SUS` vận hành ghép `>= 5` phiếu từ Nguyên) và chụp ảnh ẩn danh `docs/reports/evidence/week11/uat-*.png`.
-2. **Blocker từ nhóm trưởng:** Cần Ngô Võ Tuấn An xác nhận thông tin đăng nhập Staging hiện hành cho `Khach San Sai Gon Central Luxury`, cân nhắc ẩn `5` tenant `K6 * Chain` và hỗ trợ chạy `m03-readonly-verification.sql` nếu cần cập nhật mốc M03 mới.
-3. **Báo cáo Hội đồng (`GAP-W11-05`):** Bản thảo học thuật cho các phần phụ trách (`CashierShift`, `GuestProfile`, hoàn tiền `D23`, `SmartLock` mô phỏng, `SignalR` & `BR-HK01`, `ClientErrorTelemetryHandler`, Playwright `19/19`, RBAC, `M03` và khung `UAT/KPI/SUS`) lưu tại `D:\hotel-saas-v2-week11-artifacts\thesis-contribution-tan.md` kèm trích dẫn IEEE (Brooke 1996, WCAG 2.1, RFC 9457). Chưa tự xác nhận tỷ lệ đạo văn vì chưa chạy hệ thống quét chính thức của Khoa.
+| Chỉ tiêu | Phạm vi đánh giá | Trạng thái |
+| - | - | - |
+| M01 | Thời gian tìm kiếm đến khi giữ phòng thành công | Chưa có số liệu thực nghiệm |
+| M02 | Thời gian nhận phòng và trả phòng | Chưa có số liệu thực nghiệm |
+| M04 | 29 ca UAT thuộc ba vai trò vận hành | 0/29 ca thực hiện bởi người dùng |
+| M05 | Khảo sát SUS | 0/5 phiếu cá nhân; 0/10 phiếu toàn nhóm |
+| M06 | Thời gian hoàn thành quy trình dọn phòng | Chưa có số liệu thực nghiệm |
+| M07 | Tỷ lệ đơn đặt phòng được xác nhận trên tổng số phiên tìm kiếm hợp lệ | Chưa có số liệu thực nghiệm |
 
----
+M04 trong báo cáo cá nhân chỉ bao gồm ba vai trò vận hành. Khi đánh giá M04 toàn nhóm, cần tổng hợp thêm kết quả của vai trò khách hàng.
 
-## 14. Khai Báo Sử Dụng Trí Tuệ Nhân Tạo (AI Disclosure)
+**Minh chứng:** [Biên bản UAT, KPI và SUS Tuần 11](uat/HUMAN-UAT-KPI-SUS-WEEK11.md).
 
-| STT | Công cụ AI | Model | Phạm vi hỗ trợ thực tế | Phần sinh viên đã trực tiếp thực hiện | Phần sinh viên dự kiến tiếp tục thực hiện |
-|---:|---|---|---|---|---|
-| 1 | **ChatGPT** | GPT-6.2 Sol | Hỗ trợ phân tích yêu cầu Tuần 11 và chuẩn hóa danh mục kiểm tra theo từng phase | Đọc đối chiếu kế hoạch Tuần 11, xác nhận phạm vi `ALLOWED FILES` và quyết định thứ tự triển khai | Rà soát câu chữ học thuật phần Báo cáo Hội đồng trước khi ghép 9 chương |
-| 2 | **Google Antigravity** | Gemini 4 Neon | Thực hiện Git preflight, audit `ClientErrorTelemetryHandler` & `CorrelationInterceptor`, chạy thực tế Backend Build (`0W/0E`), Backend Full xUnit (`1,148/1,148`), Frontend Vitest (`1,224/1,224`), TS strict (`0` lỗi), `npm audit` (`0`), `dotnet vulnerable` (`0`), Playwright Local (`19/19`), Playwright Staging `@public` (`3/3`), chụp `5` ảnh minh chứng, tạo công cụ `uat-helper.html`/CSV/`calculate-week11-metrics.mjs`/`m03-readonly-verification.sql`, và cập nhật báo cáo | Bật Docker Desktop để khởi động PostgreSQL `127.0.0.1:5435`, rà soát báo cáo và yêu cầu bổ sung toàn bộ kiểm thử cục bộ + minh chứng trước khi commit | Xin thông tin xác thực Staging cập nhật từ An, tổ chức phiên UAT/KPI/SUS với người dùng thật, ghép `>= 5` phiếu SUS từ Nguyên, chụp ảnh ẩn danh `uat-*.png`, tham gia kiểm tra đạo văn `<= 20%` và quyết định thời điểm commit/push |
+### 2.6. Hoàn thiện tài liệu báo cáo
+
+- Rà soát và cập nhật báo cáo tiến độ, khai báo sử dụng AI Tuần 10 qua 13 commit tài liệu ngày 17/12, gồm 7 commit báo cáo nhóm, 5 commit file điền form AI và 1 commit tài liệu khai báo AI.
+
+- Cập nhật biên bản kiểm thử Playwright, đối chiếu SQL M03 và biên bản UAT/KPI/SUS Tuần 11.
+
+- Hoàn thiện báo cáo cá nhân và bổ sung 10 ảnh minh chứng kiểm thử.
+
+- Rà soát nội dung các phần nghiệp vụ phụ trách trong báo cáo cuối kỳ, gồm buồng phòng, thu ngân, hoàn tiền D23, CRM, SmartLock mô phỏng, SignalR và kiểm thử hệ thống.
+
+- Đối chiếu số liệu báo cáo với lịch sử commit và các tài liệu liên quan.
+
+## 3. Các vấn đề ghi nhận trong quá trình kiểm thử
+
+| Mã | Nội dung | Trạng thái tại mốc kiểm tra |
+| - | - | - |
+| BUG-W10-02 | Cảnh báo NuGet NU1903 | Không còn ghi nhận khi kiểm tra ngày 22/12 |
+| BUG-W10-04, BUG-W10-05 | Các vấn đề ảnh hưởng đến kiểm thử nghiệp vụ trên Staging | Đã được nhóm xử lý; W9-03 đạt PASS trên Local |
+| OBS-W11-01 | Đơn giữ phòng hết hạn vẫn còn trạng thái PendingPayment | Ghi nhận 14 đơn ngày 17/12 và 15 đơn ngày 22/12; cần rà soát tác vụ cập nhật trạng thái |
+| OBS-W11-02 | Dữ liệu của 5 doanh nghiệp kiểm thử tải k6 còn xuất hiện trên cổng khách | Đề xuất nhóm trưởng tách khỏi dữ liệu phục vụ trình diễn |
+| OBS-W11-03 | Vấn đề nhãn hỗ trợ truy cập tại admin-layout.ts | Ghi nhận theo biên bản WCAG, chuyển thành viên phụ trách xử lý |
+| OBS-W11-04 | Thiếu tài khoản đúng vai trò và điều kiện kiểm thử trên Staging | Còn 14 kịch bản chưa chạy trong đợt kiểm thử độc lập ngày 22/12 |
+
+## 4. Minh chứng hình ảnh
+
+Các hình ảnh dưới đây ghi nhận kết quả kiểm thử và công tác chuẩn bị thực nghiệm ngày 22/12/2026.
+
+### 4.1. Giao diện giám sát hệ thống
+
+![Giao diện giám sát hệ thống dành cho SuperAdmin](evidence/week11/e2e-01-platform-monitoring-superadmin.png)
+
+### 4.2. Kiểm tra phân quyền truy cập
+
+![Kết quả kiểm tra phân quyền và điều hướng Forbidden](evidence/week11/e2e-02-platform-monitoring-rbac-forbidden.png)
+
+### 4.3. Kiểm tra cổng khách hàng trên Staging
+
+![Kiểm tra chức năng tìm kiếm khách sạn trên Staging](evidence/week11/e2e-03-staging-public-b2c-discovery.png)
+
+### 4.4. Công cụ hỗ trợ thu thập UAT, KPI và SUS
+
+![Biểu mẫu hỗ trợ thực nghiệm](evidence/week11/e2e-04-uat-helper-tool-empty-template.png)
+
+### 4.5. Kết quả kiểm thử Backend, Frontend và Playwright
+
+![Tổng hợp kết quả kiểm thử hệ thống](evidence/week11/e2e-05-quality-gate-cli-summary.png)
+
+### 4.6. Kiểm chứng nghiệp vụ lễ tân
+
+![Kiểm tra nghiệp vụ đặt phòng tại quầy](evidence/week11/e2e-dryrun-01-receptionist-walkin.png)
+
+### 4.7. Kiểm chứng nghiệp vụ thu ngân
+
+![Kiểm tra chức năng mở ca thu ngân](evidence/week11/e2e-dryrun-02-cashier-shift-open.png)
+
+### 4.8. Kiểm tra hóa đơn
+
+![Kiểm tra nội dung hóa đơn A4](evidence/week11/e2e-dryrun-03-invoice-a4-modal.png)
+
+### 4.9. Kiểm tra giao diện buồng phòng trên thiết bị di động
+
+![Giao diện buồng phòng tại kích thước 375x812](evidence/week11/e2e-dryrun-04-housekeeper-mobile-375x812.png)
+
+### 4.10. Kết quả đo thử KPI tự động
+
+![Kết quả Automated KPI Benchmark](evidence/week11/e2e-06-automated-kpi-benchmark.png)
+
+## 5. Lịch sử commit và phạm vi thay đổi
+
+Nhánh công việc: [feature/tan-week11-human-uat-kpi-sus-thesis](https://github.com/GinNgo/hotel-saas-v2/tree/feature/tan-week11-human-uat-kpi-sus-thesis).
+
+| Ngày | Commit | Nội dung |
+| - | - | - |
+| 22/12/2026 | [6d5a80b](https://github.com/GinNgo/hotel-saas-v2/commit/6d5a80b) | Cập nhật kết quả kiểm thử Local, Playwright, đối chiếu SQL M03, kiểm chứng 29 ca nghiệp vụ, đo thử KPI và hình ảnh minh chứng. |
+| 22/12/2026 | [47b6f5d](https://github.com/GinNgo/hotel-saas-v2/commit/47b6f5d) | Hoàn thiện nội dung báo cáo cá nhân Tuần 11. |
+| 23/12/2026 | [273a19c](https://github.com/GinNgo/hotel-saas-v2/commit/273a19c) | Cập nhật báo cáo cá nhân Tuần 11. |
+
+Cả ba commit thuộc tài khoản `trantrongtan096` và đã có trên nhánh `develop`.
+
+Phạm vi thay đổi tập trung vào báo cáo, biên bản kiểm thử và hình ảnh minh chứng. Các chức năng giám sát được tích hợp trước đó qua commit [9261af2](https://github.com/GinNgo/hotel-saas-v2/commit/9261af2), các biên bản kiểm chứng ngày 17/12 được công bố qua commit [5ab9796](https://github.com/GinNgo/hotel-saas-v2/commit/5ab9796), đều thuộc phần thực hiện của Ngô Võ Tuấn An.
+
+## 6. Khai báo sử dụng AI
+
+| Công cụ | Model | Nội dung hỗ trợ |
+| - | - | - |
+| ChatGPT | GPT-6.2 Sol | Phân tích yêu cầu công việc, chuẩn bị prompt, rà soát báo cáo, đối chiếu số liệu, commit và đường dẫn minh chứng. |
+| Google Antigravity | Gemini 4 Neon | Hỗ trợ rà soát mã nguồn, thực hiện kiểm thử hồi quy, xây dựng truy vấn SQL, chuẩn bị kịch bản kiểm chứng nghiệp vụ, công cụ UAT/KPI/SUS và tài liệu minh chứng. |
+
+**Phần sinh viên thực hiện:**
+
+- Xác định phạm vi công việc và môi trường kiểm thử.
+
+- Chuẩn bị môi trường Local, kiểm tra tài khoản và điều kiện thực hiện trên Staging.
+
+- Rà soát kết quả kiểm thử, dữ liệu truy vấn và các trường hợp chưa thực hiện được.
+
+- Điều chỉnh yêu cầu kiểm chứng nghiệp vụ, kiểm tra kết quả và lựa chọn minh chứng đưa vào báo cáo.
+
+- Chỉnh sửa nội dung báo cáo, xác nhận và đưa tài liệu lên GitHub.
+
+Chi tiết được ghi nhận trong [Khai báo sử dụng AI Tuần 11](KHAI-BAO-AI-TUAN-11-DIEN-FORM.md).
+
+## 7. Đánh giá kết quả và công việc còn lại
+
+Trong Tuần 11, đã thực hiện kiểm tra chức năng giám sát, kiểm thử hồi quy hệ thống, đối chiếu dữ liệu tồn phòng và kiểm chứng các nghiệp vụ vận hành. Kết quả Backend, Frontend và Playwright trên Local đều đạt yêu cầu trong phạm vi kiểm thử. Các biên bản kỹ thuật, biểu mẫu thực nghiệm và hình ảnh minh chứng đã được chuẩn bị.
+
+Các công việc còn lại:
+
+- Phối hợp nhóm trưởng bổ sung điều kiện cần thiết để chạy lại 14 kịch bản Playwright Staging chưa thực hiện.
+
+- Tổ chức thực nghiệm với người dùng, ghi nhận kết quả UAT, KPI và khảo sát SUS.
+
+- Phối hợp xử lý các vấn đề tồn đọng đã ghi nhận trong quá trình kiểm thử.
+
+- Hoàn thiện nội dung được phân công trong báo cáo cuối kỳ và thực hiện kiểm tra đạo văn theo yêu cầu của Khoa.

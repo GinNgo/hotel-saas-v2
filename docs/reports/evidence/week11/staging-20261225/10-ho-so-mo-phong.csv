@@ -1,0 +1,11 @@
+﻿Mã mô phỏng AI,Vai trò,Màn hình (px),Nhiệm vụ
+KH01,Khách công tác,1366×768,So sánh tiền cọc và tiền trả tại quầy khi ở một hoặc hai đêm.
+KH02,Gia đình ba người,375×812,Tìm phòng cho hai người lớn và một trẻ em. Kiểm tra giá cho cả nhà.
+KH03,Khách thuê theo giờ,360×740,Chọn giờ nhận và thời lượng thuê tại hai thành phố. Đọc lại lịch sau khi tìm.
+KH04,Khách dùng tiếng Anh,1280×720,"Chuyển sang tiếng Anh, so giờ nhận phòng với chính sách hủy và lưu trú."
+KH05,Khách so tổng chi,768×1024,Lưu hai cơ sở để so giá. Kiểm tra tổng tiền trước khi quyết định.
+NV01,Lễ tân mới,1366×768,"Đổi ngày trả, tính lại giá và kiểm tra khoản cọc."
+NV02,Lễ tân dùng bàn phím,1280×720,Dùng bàn phím tra hóa đơn cho hai đơn trùng tên khách.
+NV03,Thu ngân tránh thu trùng,1440×900,"Đối chiếu mã đơn, phòng, tiền đã thu và dư nợ trước khi thu thêm."
+NV04,Chủ cơ sở kiểm chi,390×844,Tra hóa đơn gói Pro và số tài khoản nhân viên còn có thể tạo.
+NV05,Buồng phòng dùng một tay,320×640,"Tìm phòng 101, xóa bộ lọc và thử tăng cỡ chữ trên màn hình nhỏ."

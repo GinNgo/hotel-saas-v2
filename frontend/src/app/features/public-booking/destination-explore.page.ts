@@ -468,7 +468,7 @@ const LANDMARK_LABELS_EN: Readonly<Record<string, string>> = {
             } @else if (landmarkSearchQuery().trim()) {
               <div class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
                 <app-empty-state
-                  icon="pi-search"
+                  illustration="map"
                   [title]="i18n.pick('Không tìm thấy địa danh phù\u00A0hợp', 'No matching landmarks')"
                   [description]="i18n.pick('Vui lòng thử từ khóa khác như Chợ Bến Thành, Mỹ Khê, Phố Cổ Hội An hoặc xóa bộ lọc tìm\u00A0kiếm.', 'Try Chợ Bến Thành, Mỹ Khê or Phố Cổ Hội An, or clear your search.')"
                   [actionLabel]="i18n.pick('Xem tất cả địa danh', 'View all landmarks')"
@@ -624,7 +624,7 @@ const LANDMARK_LABELS_EN: Readonly<Record<string, string>> = {
             } @else if (filteredProperties().length === 0) {
               <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                 <app-empty-state
-                  icon="pi-building"
+                  illustration="map"
                   [title]="i18n.pick('Chưa có cơ sở lưu trú trong bán kính\u00A0này', 'No stays within this radius')"
                   [description]="i18n.pick('Quý khách vui lòng mở rộng khoảng cách tìm kiếm hoặc xem toàn bộ khu vực lân\u00A0cận.', 'Try a wider search radius or view all nearby stays.')"
                   [actionLabel]="i18n.pick('Xem mọi khoảng cách', 'Show all distances')"

@@ -23,6 +23,9 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
   imports: [CommonModule, FormsModule, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
+  styles: [`
+    img[data-fallback-applied] { object-fit: contain; padding: 1.75rem 1rem 1rem; }
+  `],
   template: `
     <section class="scroll-mt-20" id="popularDestinationsSection">
       <!-- Header Section with Title, Slogan & Region Filter Tabs -->
@@ -145,6 +148,8 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
                     (error)="onDestinationImageError($event)"
                     class="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                   />
+                } @else {
+                  <img src="/travel/map.webp" alt="" class="w-full h-full object-contain pt-7 px-4 pb-4" />
                 }
 
                 <!-- Top Badge (Region) -->
@@ -221,7 +226,7 @@ const CURATED_HUB_PRIORITY: readonly string[] = [
         <!-- Empty Search State -->
         <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-2xs">
           <app-empty-state
-            icon="pi-search"
+            illustration="map"
             [title]="emptySearchTitle()"
             [description]="i18n.pick('Vui lòng thử tìm kiếm với từ khóa khác như &quot;Hà Nội&quot;, &quot;Đà Lạt&quot;, &quot;Vịnh Hạ Long&quot;, v.v.', 'Try another search, such as Hà Nội, Đà Lạt or Hạ Long Bay.')"
             [actionLabel]="i18n.pick('Xem toàn bộ 34 tỉnh thành', 'View all 34 provinces and cities')"
@@ -392,11 +397,13 @@ export class PopularDestinationsComponent {
   onDestinationImageError(event: Event): void {
     const img = event.target as HTMLImageElement | null;
     if (!img) return;
-    const fallback = '/images/hanoi-old-quarter-hotel.webp';
-    if (img.dataset['fallbackApplied'] === 'true' || img.getAttribute('src') === fallback) {
+    // A photo of a different city would misrepresent this destination.
+    if (img.dataset['fallbackApplied'] || img.getAttribute('src') === '/travel/map.webp') {
+      img.hidden = true;
       return;
     }
     img.dataset['fallbackApplied'] = 'true';
-    img.src = fallback;
+    img.alt = '';
+    img.src = '/travel/map.webp';
   }
 }

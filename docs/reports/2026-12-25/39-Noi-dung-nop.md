@@ -1,0 +1,9 @@
+**Đề tài 578 – Minh chứng cho các kết quả nổi bật của LuxeStay Cloud**
+
+Đến ngày 25/12/2026, [hồ sơ đề tài](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/2026-12-25/39-Minh-chung.md?plain=1#L119-L128) chưa có minh chứng về bài báo khoa học, giải thưởng, xác nhận của đơn vị sử dụng hoặc chứng nhận sở hữu trí tuệ. Nhóm kính gửi giảng viên hướng dẫn ba kết quả kỹ thuật của sản phẩm trên môi trường thử nghiệm (Staging).
+
+- **Nghiệp vụ và phân quyền.** [19/19 kịch bản](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md?plain=1#L12-L51) đạt ngày 17/12. Ngày 25/12, [4/4 ca công khai](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/2026-12-25/35B-Playwright.md?plain=1#L3-L14) đạt trên phiên bản khác. Đây là hai đợt kiểm thử riêng.
+- **Hiệu năng.** Ngày 12/12, [p95 của API danh mục tỉnh](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md?plain=1#L7-L33) giảm từ 265,52 xuống 54,09 ms. [Lần đo lại ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/load-tests/public-search-summary-stress-2026-12-17.json#L222-L233) ghi nhận p99 là 446,82 ms, vượt ngưỡng 400 ms.
+- **Gợi ý phòng.** [Biên bản M16](https://github.com/GinNgo/hotel-saas-v2/blob/d1bf2dc77be68864e05098d9d8b4039d0596dca9/docs/reports/M16-AI-GROUNDING-VERIFICATION-WEEK11.md?plain=1#L16-L39) ghi nhận 8/8 phản hồi khớp dữ liệu đối chiếu, gồm 7 lượt dùng mô hình AI và 1 lượt dùng quy tắc dự phòng.
+
+Báo cáo đính kèm dẫn đến mã nguồn và biên bản của từng đợt. Nhóm chưa có kết quả nghiệm thu trực tiếp từ người dùng.

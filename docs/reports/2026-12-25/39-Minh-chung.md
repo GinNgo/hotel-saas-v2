@@ -19,6 +19,8 @@
 
 ---
 
+[Báo cáo PDF (3 trang)](578_24TX810001_24TX810011_24TX810025_MinhChungKetQuaNoiBat.pdf) · [Bản Word](578_24TX810001_24TX810011_24TX810025_MinhChungKetQuaNoiBat.docx) · [Nội dung nộp (Markdown)](39-Noi-dung-nop.md)
+
 **Bản đối chiếu ngày 25/12/2026**
 
 Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).

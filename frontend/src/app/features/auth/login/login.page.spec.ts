@@ -62,6 +62,16 @@ describe('LoginPage security & accessibility', () => {
     }
   });
 
+  it.each(['Khách 5678', '+84912345678'])('keeps %s out of guest password sign-in greetings', (fullName) => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    login.mockReturnValue(of({ user: { globalRole: 'Customer', fullName } }));
+    fixture.componentInstance.loginForm.setValue({ email: '0912345678', password: 'Password@1', rememberMe: false });
+    fixture.componentInstance.onSubmit();
+    expect(TestBed.inject(NotificationService).success).toHaveBeenCalledExactlyOnceWith('Đăng nhập thành công!');
+  });
+
   it('signs an owner into management via Google with the selected session duration', () => {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.detectChanges();

@@ -27,6 +27,7 @@ import { I18nService } from '../../../core/i18n/i18n.service';
 import { AiService } from '../../../core/services/ai.service';
 import { getStartOfNextDayUtc, resolveRoomThumbnail } from '../../../core/utils';
 import { VndCurrencyPipe } from '../../pipes/vnd-currency.pipe';
+import { AiLanternComponent, LanternMood } from './ai-lantern.component';
 
 interface ChatSubmission {
   clientMessageId: string;
@@ -61,7 +62,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
   selector: 'app-ai-concierge-chat',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, A11yModule, RouterLink, VndCurrencyPipe],
+  imports: [CommonModule, A11yModule, RouterLink, VndCurrencyPipe, AiLanternComponent],
   template: `
     @if (isOpen()) {
       <div class="fixed inset-0 z-50 bg-[var(--surface-overlay)]" aria-hidden="true" (click)="close()"></div>
@@ -82,20 +83,12 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             data-testid="ai-fab"
             [class.explore]="isExploreRoute()"
             [attr.aria-expanded]="false"
-            class="flex pointer-events-auto group relative w-12 h-12 xl:w-auto xl:h-auto min-h-11 min-w-11 items-center justify-center xl:justify-start gap-2 p-0 xl:px-3.5 xl:py-2.5 max-w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] rounded-full shadow-lg border border-[var(--brand-primary-hover)] hover:shadow-xl motion-safe:hover:scale-105 motion-safe:transition-all duration-200 cursor-pointer"
+            class="flex pointer-events-auto group relative w-12 h-12 xl:w-auto xl:h-auto min-h-11 min-w-11 items-center justify-center xl:justify-start gap-2 p-0 xl:px-3.5 xl:py-2.5 max-w-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] rounded-full shadow-lg border border-[var(--brand-primary-hover)] hover:shadow-xl transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--focus-ring)] duration-200 cursor-pointer"
             [attr.aria-label]="i18n.pick('Mở Trợ lý AI LuxeStay', 'Open LuxeStay AI assistant')"
             [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
             aria-haspopup="dialog"
           >
-            <svg viewBox="0 0 50 54" class="ai-lantern w-10 h-10 shrink-0" aria-hidden="true" fill="none">
-              <path stroke="currentColor" stroke-width="2" d="M20 10a5 5 0 0 1 10 0M25 40v9"/>
-              <path fill="#F59E0B" d="M25 43l-4 9h8z"/>
-              <rect x="5" y="10" width="40" height="31" rx="15.5" fill="#F59E0B"/>
-              <ellipse cx="25" cy="25" rx="13" ry="16" fill="#FBBF24"/>
-              <path d="M17 11h16m-16 29h16" stroke="#0D2E28" stroke-width="4" stroke-linecap="round"/>
-              <path d="M18 23v2m14-2v2m-10 4q3 4 6 0" stroke="#0D2E28" stroke-width="2.8" stroke-linecap="round"/>
-              <path fill="currentColor" d="M42 3l1.7 5 5.3 2-5.3 2-1.7 5-1.8-5-5.2-2 5.2-2z"/>
-            </svg>
+            <app-ai-lantern class="size-14 xl:size-12" [mood]="loading() ? 'thinking' : 'welcome'" />
             <span class="hidden xl:inline text-xs font-bold tracking-wide whitespace-nowrap pr-0.5" data-testid="ai-fab-label">
               {{ i18n.pick('Trợ lý AI', 'AI assistant') }}
             </span>
@@ -121,15 +114,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
           <!-- Chat Header -->
           <div data-testid="ai-chat-header" class="shrink-0 px-2.5 py-1.5 sm:px-3 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-between gap-1.5 shadow-xs">
             <div class="flex items-center gap-2 min-w-0">
-              <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] border border-[var(--border-subtle)] text-[var(--brand-primary)] flex items-center justify-center shadow-inner shrink-0">
-                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                  <path d="M20 3v4"/>
-                  <path d="M22 5h-4"/>
-                  <path d="M4 17v2"/>
-                  <path d="M5 18H3"/>
-                </svg>
-              </div>
+              <app-ai-lantern class="size-10 sm:size-12" [mood]="lanternMood()" />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 font-bold text-sm leading-tight">
                   <span class="truncate">{{ i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant') }}</span>
@@ -236,11 +221,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               >
                 <div class="flex items-end gap-1.5 max-w-[88%] min-w-0">
                   @if (msg.role === 'assistant') {
-                    <div class="w-6 h-6 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center text-xs shrink-0 mb-0.5">
-                      <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                      </svg>
-                    </div>
+                    <app-ai-lantern class="size-7 mb-0.5" mood="rest" />
                   }
 
                   <div
@@ -498,11 +479,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             }
             @if (loading()) {
               <div class="flex items-end gap-1.5 max-w-[85%] items-start">
-                <div class="w-6 h-6 rounded-lg bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-center text-xs shrink-0">
-                  <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                  </svg>
-                </div>
+                <app-ai-lantern class="size-7" mood="rest" />
                 <div class="p-3 rounded-2xl rounded-bl-2xs bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] flex items-center gap-2">
                   <svg class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
@@ -590,10 +567,12 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
       .explore { margin-bottom: 4.5rem; }
     }
     @media (prefers-reduced-motion: no-preference) {
-      .ai-lantern { transform-origin: center top; animation: sway 4s ease-in-out infinite; }
+      [data-testid="ai-fab"]:is(:hover, :focus-visible) app-ai-lantern {
+        transform: translateY(-2px) rotate(-8deg);
+      }
+      [data-testid="ai-fab"] app-ai-lantern { transition: transform 220ms ease-out; }
       .sheet { animation: reveal 200ms ease-out; }
     }
-    @keyframes sway { 0%,100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
     @keyframes reveal { from { transform: translateY(32px); opacity: 0; } }
     @media (prefers-reduced-motion: reduce) {
       .ai-dialog, .ai-dialog * {
@@ -854,6 +833,18 @@ export class AiConciergeChatComponent implements OnChanges {
   ]);
 
   protected readonly messages = signal<ChatThreadMessage[]>([this.greeting()]);
+  protected readonly lanternMood = computed<LanternMood>(() => {
+    if (this.preview()) return 'rest';
+    if (this.historyOpen()) {
+      if (this.historyBusy()) return 'thinking';
+      return this.historyError() ? 'concerned' : 'rest';
+    }
+    if (this.loading() || this.locatingGps()) return 'thinking';
+    if (this.userInput().trim()) return 'listening';
+    const latest = this.messages().at(-1);
+    if (latest?.retry) return 'concerned';
+    return latest?.response && !latest.restored ? 'delighted' : 'welcome';
+  });
 
   private greeting(): ChatThreadMessage {
     return {

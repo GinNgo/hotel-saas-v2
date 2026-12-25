@@ -31,6 +31,8 @@ export interface GuestBookingSummaryDto {
   rentalType: string;
   checkInDate: string;
   checkOutDate: string;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
   status: string;
   totalAmount: number;
   currency: string;
@@ -43,6 +45,10 @@ export interface GuestPagedBookingsDto {
   page: number;
   pageSize: number;
   totalPages: number;
+  /** Account totals are independent of the page. Older servers may omit these fields. */
+  activeCount?: number;
+  netPaidVnd?: number;
+  featuredBooking?: GuestBookingSummaryDto | null;
 }
 
 export interface GuestLoyaltyMembershipDto {

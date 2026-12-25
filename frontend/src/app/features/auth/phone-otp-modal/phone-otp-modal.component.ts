@@ -20,6 +20,7 @@ import { FirebaseAuthService } from '../../../core/services/firebase-auth.servic
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationService } from '../../../core/services/notification.service';
 import { LoginResponse } from '../../../core/models/auth.model';
+import { guestDisplayName } from '../../../core/utils/guest-identity';
 import { environment } from '../../../../environments/environment';
 import {
   SORTED_PHONE_DIAL_CODES_BY_LENGTH,
@@ -185,6 +186,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
                     type="text"
                     autocomplete="name"
                     [(ngModel)]="fullName"
+                    maxlength="100"
                     placeholder="Nguyễn Văn A"
                     aria-describedby="phone-otp-fullname-hint"
                     class="app-form-control min-h-11 bg-[var(--auth-control-bg)] border-[var(--auth-control-border)] text-[var(--text-primary)] text-sm placeholder:text-[var(--text-muted)] placeholder:opacity-100"
@@ -337,7 +339,7 @@ export const POPULAR_PHONE_DIAL_CODES: readonly PhoneDialCodeOption[] = SUPPORTE
             </form>
           }
 
-          <!-- BƯỚC 3 (CÓ ĐIỀU KIỆN): BỔ SUNG TÊN HIỂN THỊ CHO KHÁCH HÀNG MỚI -->
+          <!-- Bổ sung tên nếu hồ sơ vẫn dùng tên tạm từ số điện thoại. -->
           @if (step() === 'complete-profile') {
             <form (ngSubmit)="completeProfile()" novalidate class="space-y-4">
               <div>
@@ -416,7 +418,8 @@ export class PhoneOtpModalComponent implements OnChanges {
     if (message.includes('xác minh bảo mật') || message.startsWith('Xác minh bảo mật')) return 'The security check was not completed. Reload the page and try again.';
     if (message.startsWith('Mã OTP đã hết') || message.startsWith('Phiên xác thực OTP')) return 'Your verification session has expired. Request a new code.';
     if (message.startsWith('Mã OTP')) return 'The code is invalid or expired. Check it or request a new code.';
-    if (message.startsWith('Họ và tên hiển thị')) return 'Enter at least two characters or select Skip to continue.';
+    if (message.startsWith('Họ và tên hiển thị')) return 'Enter a name with 2 to 100 characters, or select Skip to continue.';
+    if (message.startsWith('Vui lòng nhập tên')) return 'Enter your name instead of a phone number, or select Skip.';
     if (this.step() === 'complete-profile') return 'We could not update your name. Select Skip to continue.';
     if (this.step() === 'phone') return 'SMS verification is unavailable. Try again later or call 1900 6868 for help.';
     return 'We could not verify this phone number. Check your code and try again.';
@@ -462,7 +465,7 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   get modalTitle(): string {
-    if (this.step() === 'complete-profile') return this.i18n.pick('Chào mừng thành viên mới', 'Welcome to LuxeStay');
+    if (this.step() === 'complete-profile') return this.i18n.pick('Chào mừng bạn đến với LuxeStay', 'Welcome to LuxeStay');
     if (this.mode === 'register') return this.i18n.pick('Xác thực số điện thoại để đăng ký', 'Verify your phone to register');
     if (this.mode === 'link') return this.i18n.pick('Liên kết số điện thoại', 'Link your phone number');
     if (this.mode === 'reset-password') return this.i18n.pick('Xác thực số điện thoại để đặt lại mật khẩu', 'Verify your phone to reset your password');
@@ -529,21 +532,14 @@ export class PhoneOtpModalComponent implements OnChanges {
       this.statusMessage.set(null);
       this.otpCode = '';
       this.pendingLoginResult = null;
-      if (this.mode === 'login') {
-        this.fullName = '';
-      }
     }
 
     if ((changes['dialCode'] || openingModal) && this.dialCode?.trim()) {
       this.selectedDialCode = this.dialCode.trim();
     }
 
-    if (
-      (openingModal || changes['initialFullName']) &&
-      typeof this.initialFullName === 'string' &&
-      this.initialFullName.trim()
-    ) {
-      this.fullName = this.initialFullName.trim();
+    if (openingModal || changes['initialFullName']) {
+      this.fullName = this.initialFullName?.trim() ?? '';
     }
 
     if (openingModal || changes['initialPhoneNumber'] || changes['initialPhone']) {
@@ -657,7 +653,7 @@ export class PhoneOtpModalComponent implements OnChanges {
     this.selectedDialCode = '+84';
     this.phoneNumber = '0123456789';
     if (this.mode === 'register') {
-      this.fullName = 'Khách Kiểm Thử (+84123456789)';
+      this.fullName = 'Khách Kiểm Thử';
     }
   }
 
@@ -751,7 +747,7 @@ export class PhoneOtpModalComponent implements OnChanges {
       // Kịch bản Verify-only (verify / verify-for-booking / reset-password): không gọi authService.verifyPhoneFirebase
       if (this.isVerifyOnlyMode) {
         this.loading.set(false);
-        this.notification.success(this.i18n.pick(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`, 'Phone verified successfully!'));
+        this.notification.success(this.i18n.pick('Xác thực số điện thoại thành công!', 'Phone verified successfully!'));
         this.verified.emit({
           success: true,
           phoneNumber: verifyRes.phoneNumber,
@@ -762,7 +758,9 @@ export class PhoneOtpModalComponent implements OnChanges {
       }
 
       // 2. Gửi mã xác thực về WebApi Backend (cho mode login, register hoặc link)
-      const submittedFullName = this.mode === 'register' ? (this.fullName.trim() || undefined) : undefined;
+      const submittedFullName = this.mode === 'register' && guestDisplayName(this.fullName)
+        ? this.fullName.trim()
+        : undefined;
       this.authService.verifyPhoneFirebase({
         firebaseIdToken: verifyRes.idToken,
         fullName: submittedFullName,
@@ -777,17 +775,25 @@ export class PhoneOtpModalComponent implements OnChanges {
             firebaseIdToken: verifyRes.idToken
           };
 
-          if (this.mode === 'login' && loginResponse.isNewUser === true) {
+          const { globalRole, fullName } = loginResponse.user;
+          const isGuest = globalRole === 'Customer' || globalRole === 'Guest';
+          const displayName = guestDisplayName(fullName);
+          // Existing accounts keep their saved name even when the registration form supplied another.
+          if (isGuest && (this.mode === 'login' || this.mode === 'register') && !displayName) {
             this.stopCountdown();
             this.pendingLoginResult = resultEvent;
-            this.fullName = '';
+            this.fullName = submittedFullName ?? '';
             this.errorMessage.set(null);
             this.statusMessage.set('Xác thực thành công! Bạn có thể bổ sung tên hiển thị hoặc bỏ qua để tiếp tục.');
             this.step.set('complete-profile');
             return;
           }
 
-          this.notification.success(this.i18n.pick(`Xác thực SĐT ${verifyRes.phoneNumber} thành công!`, 'Phone verified successfully!'));
+          if (this.mode === 'link') {
+            this.notification.success(this.i18n.pick('Liên kết số điện thoại thành công!', 'Phone linked successfully!'));
+          } else if (isGuest && displayName) {
+            this.notification.success(this.i18n.pick(`Chào mừng ${displayName}!`, `Welcome, ${displayName}!`));
+          }
           this.verified.emit(resultEvent);
           this.closeModal();
         },
@@ -805,7 +811,7 @@ export class PhoneOtpModalComponent implements OnChanges {
   }
 
   completeProfile(): void {
-    if (this.loading()) {
+    if (this.loading() || !this.pendingLoginResult) {
       return;
     }
     const trimmedName = this.fullName.trim();
@@ -813,8 +819,13 @@ export class PhoneOtpModalComponent implements OnChanges {
       this.skipCompleteProfile();
       return;
     }
-    if (trimmedName.length < 2) {
-      this.errorMessage.set('Họ và tên hiển thị cần ít nhất 2 ký tự (hoặc bấm Bỏ qua để tiếp tục).');
+    if (trimmedName.length < 2 || trimmedName.length > 100) {
+      this.errorMessage.set('Họ và tên hiển thị cần ít nhất 2 ký tự và tối đa 100 ký tự. Bạn có thể bấm Bỏ qua để tiếp tục.');
+      return;
+    }
+    const displayName = guestDisplayName(trimmedName);
+    if (!displayName) {
+      this.errorMessage.set('Vui lòng nhập tên của bạn thay cho số điện thoại hoặc bấm Bỏ qua.');
       return;
     }
 
@@ -835,7 +846,7 @@ export class PhoneOtpModalComponent implements OnChanges {
             }
           };
         }
-        this.notification.success(this.i18n.pick(`Chào mừng ${trimmedName}!`, `Welcome, ${trimmedName}!`));
+        this.notification.success(this.i18n.pick(`Chào mừng ${displayName}!`, `Welcome, ${displayName}!`));
         if (pending) {
           this.verified.emit(pending);
         }
@@ -853,7 +864,7 @@ export class PhoneOtpModalComponent implements OnChanges {
     const pending = this.pendingLoginResult;
     this.pendingLoginResult = null;
     if (pending) {
-      this.notification.success(this.i18n.pick(`Xác thực SĐT ${pending.phoneNumber} thành công!`, 'Phone verified successfully!'));
+      this.notification.success(this.i18n.pick('Xác thực số điện thoại thành công!', 'Phone verified successfully!'));
       this.verified.emit(pending);
     }
     this.closeModal();

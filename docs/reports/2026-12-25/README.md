@@ -1,13 +1,13 @@
 **TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
 **KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-# DANH MỤC HỒ SƠ BÁO CÁO NGÀY 25/12/2026
+# DANH MỤC HỒ SƠ BÁO CÁO NGÀY 25–26/12/2026
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
 **Ngày cập nhật:** 25/12/2026\
-**Hạn nộp:** 25/12/2026\
+**Hạn nộp:** 25–26/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
 
@@ -25,20 +25,23 @@ Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v
 
 ## 1. Danh mục hồ sơ và thời hạn nộp
 
-Nhóm đã lưu trữ 10 báo cáo cùng các phụ lục và tài liệu minh chứng trên GitHub. Số liệu được tổng hợp theo thời điểm ghi nhận trong từng báo cáo.
+Cả 11 mục đều có bản thảo. Mười mục đầu có hạn ngày 25/12/2026, mục 55 có hạn ngày 26/12/2026. Giờ trong bảng theo giờ Việt Nam. Tình trạng dưới đây phản ánh hồ sơ trong kho. Việc nộp và phê duyệt được theo dõi trên cổng trường.
 
 | Mục | Hạn nộp | Báo cáo | Nội dung và tình trạng |
 | :-: | :-: | :- | :- |
-| 29 | 16:48 | [Bảng phân công công việc theo từng thành viên](29-Phan-cong.md) | Phân công 3 thành viên và 19 mã chỉ số đánh giá. |
-| 31 | 16:50 | [Kho mã nguồn và lịch sử phát triển](31-Kho-ma-nguon.md) | Kho công khai. Tại hai mốc ngày 24/12/2026, `main` có 530 commit và `develop` có 524 commit, trong đó 509 commit chung. |
+| 29 | 16:48 | [Bảng phân công công việc theo từng thành viên](29-Phan-cong.md) | [Phân công 11 tuần](29-Phan-cong-theo-sprint.md) của 3 thành viên và 19 chỉ số đánh giá. |
+| 31 | 16:50 | [Kho mã nguồn và lịch sử phát triển](31-Kho-ma-nguon.md) | Kho công khai. Tại 7afb2ca8 và 0b9d1b0e, main có 574 commit và develop có 577 commit, trong đó 572 commit chung. |
 | 32 | 22:32 | [Nhật ký sử dụng AI](32-Nhat-ky-AI.md) · [Phụ lục 32A](32A-Doi-chieu-prompt.md) | 116 mục khai báo, gồm 42 câu trích và 74 mục mô tả. Cần bổ sung prompt gốc còn thiếu. |
 | 33 | 22:33 | [Đặc tả yêu cầu và thiết kế hệ thống (SRS/SDD)](33-SRS-SDD.md) | 73 ca sử dụng, 198 sơ đồ. Bổ sung sáu kỳ hạn thuê bao, thanh toán và quét đơn hết hạn. |
 | 34 | 22:34 | [Phân tích tĩnh mã nguồn, quét secret và quy ước lập trình](34-Chat-luong-ma.md) | Kiểm tra bảo mật tại CI #627 và phạm vi từng lần quét trước đó. |
-| 35 | 22:34 | [Kế hoạch và kết quả kiểm thử hệ thống](35-Kiem-thu.md) | 73 ca nghiệp vụ, 175 tiêu chí. Bốn ca công khai đạt trên f5653e52. Bộ 19 ca thuộc ngày 17/12. |
-| 36 | 22:35 | [Tích hợp và triển khai liên tục (CI/CD)](36-CI-CD.md) | 885 lượt GitHub Actions, 49 lần cập nhật VPS thành công. CD #257 triển khai f5653e52. |
-| 37 | 22:35 | [Thực nghiệm người dùng](37-Thuc-nghiem.md) | 30 kịch bản. Chưa có dữ liệu người dùng và phiếu SUS để chấm điểm. |
+| 35 | 22:34 | [Kế hoạch và kết quả kiểm thử hệ thống](35-Kiem-thu.md) | 73 ca nghiệp vụ, 175 tiêu chí. [Độ phủ nhánh Backend](../uat/COVERAGE-WEEK11-ROLE-TESTS.md) đạt 74,78% cục bộ. Staging còn lỗi REC-07. |
+| 36 | 22:35 | [Tích hợp và triển khai liên tục (CI/CD)](36-CI-CD.md) | Phụ lục chốt 885 lượt, 49 lần cập nhật VPS thành công. CD #259 cập nhật VPS sau mốc chốt. |
+| 37 | 22:35 | [Thực nghiệm người dùng](37-Thuc-nghiem.md) | [PDF](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.pdf) · [Word](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.docx). Mô phỏng 10 hồ sơ, 28/29 ca vận hành đạt. Chưa có phiếu SUS của người tham gia. |
 | 38 | 22:36 | [Danh mục tài liệu tham khảo](38-Tai-lieu-tham-khao.md) | 18 tài liệu tham khảo. Nguồn kỹ thuật dùng để đối chiếu phiên bản được ghi riêng. |
 | 39 | 22:36 | [Minh chứng kết quả nổi bật của đề tài](39-Minh-chung.md) | Ba kết quả kỹ thuật. Minh chứng thành tích bên ngoài cần được xác nhận. |
+| 55 | 26/12 lúc 09:54 | [Báo cáo cuối kỳ](55-Bao-cao-cuoi.md) · [PDF](578_24TX810001_24TX810011_24TX810025_BaoCao.pdf) · [Word](578_24TX810001_24TX810011_24TX810025_BaoCao.docx) | 98 trang tính cả bìa và phụ lục A–L. Chờ giảng viên hướng dẫn xác nhận. |
+
+**Còn 4 mục cần bổ sung hoặc xác nhận trước khi nộp.** Mục 32 cần đối chiếu 74 bản mô tả với prompt gốc. Mục 37 cần kết quả thử nghiệm thực tế và phiếu SUS. Mục 39 cần minh chứng thành tích nếu có. Mục 55 cần giảng viên hướng dẫn xác nhận bản cuối.
 
 ## 2. Danh mục phụ lục
 
@@ -54,4 +57,4 @@ Nhóm đã lưu trữ 10 báo cáo cùng các phụ lục và tài liệu minh c
 
 ## 3. Báo cáo tổng hợp
 
-[Báo cáo tổng hợp hồ sơ ngày 25/12/2026](578-Bao-cao-25-12.md)
+[Tổng hợp 10 mục hạn ngày 25/12/2026](578-Bao-cao-25-12.md) · [Báo cáo cuối kỳ hạn ngày 26/12/2026](55-Bao-cao-cuoi.md)

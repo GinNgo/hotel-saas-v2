@@ -16,6 +16,7 @@ import { EmptyStateComponent } from '../../shared/components/empty-state/empty-s
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { PhoneOtpModalComponent } from '../auth/phone-otp-modal/phone-otp-modal.component';
 import { AuthService } from '../../core/services/auth.service';
+import { guestDisplayName } from '../../core/utils/guest-identity';
 import { GuestAccountService } from '../../core/services/guest-account.service';
 import { GuestLoyaltyMembershipDto, GuestMeDto } from '../../core/models/guest-account.model';
 import { UserDto } from '../../core/models/auth.model';
@@ -464,7 +465,7 @@ type QuoteWithPromo = PublicQuoteDto;
           >
             <h2 class="sr-only">{{ i18n.pick('Hướng dẫn chọn phòng trước khi giữ chỗ', 'How to select a room before placing a hold') }}</h2>
             <app-empty-state
-              icon="pi-building"
+              illustration="stays"
               [title]="i18n.pick('Chưa chọn hạng phòng để giữ chỗ', 'No room type selected')"
               [description]="i18n.pick('Vui lòng chọn cơ sở lưu trú và hạng phòng trước khi nhập thông tin đặt phòng, hoặc tra cứu đơn đã đặt bằng mã tra cứu.', 'Select a property and room type before entering your details, or use your booking code to look up an existing booking.')"
               [actionLabel]="i18n.pick('Tìm chỗ nghỉ ngay', 'Find a place to stay')"
@@ -1380,7 +1381,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.authStateVersion();
     const me = this.guestMe();
     const user = this.authUserSignal() ?? (this.authService?.currentUser as UserDtoWithVerification | null | undefined);
-    return (me?.fullName || user?.fullName || '').trim();
+    return guestDisplayName(me?.fullName ?? user?.fullName);
   });
 
   readonly accountDisplayEmail = computed<string>(() => {
@@ -2529,7 +2530,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     if (currentUser) {
       this.authUserSignal.set(currentUser);
       if (!this.bookingForSomeoneElse()) {
-        if (!this.guestName && currentUser.fullName) this.guestName = currentUser.fullName;
+        if (!this.guestName) this.guestName = guestDisplayName(currentUser.fullName);
         if (!this.guestEmail && currentUser.email && !this.isSyntheticPhoneEmail(currentUser.email)) {
           this.guestEmail = currentUser.email;
         }
@@ -2545,7 +2546,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           this.guestMe.set(me);
           this.authStateVersion.update(v => v + 1);
           if (!this.bookingForSomeoneElse()) {
-            if (!this.guestName && me.fullName) this.guestName = me.fullName;
+            if (!this.guestName) this.guestName = guestDisplayName(me.fullName);
             if (!this.guestEmail && me.email && !this.isSyntheticPhoneEmail(me.email)) {
               this.guestEmail = me.email;
             }
