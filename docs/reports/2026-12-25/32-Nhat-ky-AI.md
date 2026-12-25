@@ -1,72 +1,148 @@
-# 32. Nhật ký sử dụng AI
+**TRƯỜNG ĐẠI HỌC SƯ PHẠM KỸ THUẬT TP. HỒ CHÍ MINH**\
+**KHOA CÔNG NGHỆ THÔNG TIN – BỘ MÔN CÔNG NGHỆ PHẦN MỀM**
 
-**Đề tài 578** · Xây dựng Hệ thống Quản lý Khách sạn sử dụng công nghệ Web\
-**Sản phẩm** · Hotel SaaS Platform v2 – LuxeStay Cloud\
-**Khoa Công nghệ Thông tin, HCMUTE** · GVHD Huỳnh Xuân Phụng\
-**Hạn nộp** · 22:32 ngày 25/12/2026 (giờ Việt Nam)\
-**Nhóm thực hiện** · Ngô Võ Tuấn An (24TX810001), Nguyễn Khôi Nguyên (24TX810011), Trần Trọng Tân (24TX810025)
+# 32. NHẬT KÝ SỬ DỤNG AI
 
-## 1. Nhóm đã dùng AI như thế nào?
+**Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
+**Sản phẩm:** LuxeStay Cloud\
+**GVHD:** Huỳnh Xuân Phụng\
+**Ngày báo cáo:** 25/12/2026\
+**Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)
 
-Nhóm dùng AI để phân tích yêu cầu, đề xuất mã, viết kịch bản kiểm thử và soạn tài liệu. Trong 11 tuần, các bản khai được chọn có **116 mục**, gồm **42 câu lệnh trích từ bản khai** và **74 mục mô tả hoặc tóm tắt công việc**. Một mục có thể gộp nhiều lượt trao đổi. Nhóm chưa có đủ lịch sử để xác nhận nguyên văn tất cả các prompt.
+| STT | Họ và tên | MSSV |
+| :-: | - | :-: |
+| 1 | Ngô Võ Tuấn An (Nhóm trưởng) | 24TX810001 |
+| 2 | Nguyễn Khôi Nguyên | 24TX810011 |
+| 3 | Trần Trọng Tân | 24TX810025 |
 
-[Phụ lục 32A · Tra cứu 116 mục theo tuần và thành viên](32A-Doi-chieu-prompt.md) dẫn tới từng đoạn nguồn. [Nhật ký kỹ thuật](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L42-L222) ghi lại 12 tình huống nhóm phải sửa hoặc bổ sung điều kiện cho đề xuất của AI. Nhóm tính riêng các tình huống này để tránh đếm trùng với bản khai.
+## 1. Tổng quan sử dụng AI
 
-Báo cáo dùng tên công cụ và mô hình theo khai báo của thành viên. Mô hình [Gemini 3.5 Flash Lite dùng cho tìm kiếm lưu trú](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L11-L14) chạy trong sản phẩm. Nhóm chỉ thống kê các công cụ hỗ trợ quá trình làm đề tài.
+Trong quá trình thực hiện đề tài, nhóm sử dụng AI để hỗ trợ phân tích yêu cầu, thiết kế hệ thống, lập trình, kiểm thử, tìm nguyên nhân lỗi và hoàn thiện tài liệu.
 
-## 2. Công việc theo tuần và thành viên
+Theo các bản khai từ Tuần 01 đến Tuần 11 tại phiên bản `76882dc`, nhóm đã tổng hợp:
 
-Chọn tên công việc để xem khai báo của từng người. Tuần 05–06 dùng chung một biểu mẫu. Tuần 11 có bốn câu lệnh chung nên nhóm chưa chia số lượt cho từng người.
+| Nội dung | Số lượng |
+| - | -: |
+| Câu lệnh trích từ bản khai | 42 |
+| Nội dung mô tả hoặc tóm tắt công việc | 74 |
+| **Tổng số mục khai báo** | **116** |
+| Tình huống kiểm tra và chỉnh sửa đầu ra AI được ghi riêng | 12 |
 
-| Tuần | Ngô Võ Tuấn An | Nguyễn Khôi Nguyên | Trần Trọng Tân | Dạng lưu |
-| --- | --- | --- | --- | --- |
-| [01](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-1-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L147-L225) | [Gemini, ChatGPT/Codex · Kiến trúc, xác thực, phân quyền và CI/CD](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-1-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L184-L198) | [ChatGPT/Codex · Hạng phòng, phòng và bảng giá](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-1-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L199-L211) | [Gemini · Trạng thái và điều phối buồng phòng](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-1-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L212-L225) | 17 câu chi tiết |
-| [02](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-2-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L177-L206) | [Antigravity, ChatGPT · Vị trí, phiên đăng nhập và tích điểm](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-2-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L197-L200) | [Antigravity · Lịch phòng và đặt tại quầy](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-2-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L201-L203) | [ChatGPT · Nhận, trả phòng và kiểm soát giao dịch trùng](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-2-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L204-L206) | 10 hàng nhiệm vụ |
-| [03](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-3-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L180-L312) | [Antigravity · Dữ liệu địa giới và báo cáo chuỗi](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-3-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L225-L256) | [Antigravity · Giữ bộ lọc, báo giá và cách ly chi nhánh](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-3-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L257-L283) | [ChatGPT/Codex · Giữ phòng, tra cứu và bảo vệ dữ liệu khách](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-3-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L284-L312) | 10 câu chi tiết |
-| [04](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L10-L71) | [Antigravity · VNPay, xác thực email và giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L10-L37) | [Codex · Excel, hóa đơn PDF và VietQR](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L38-L59) | [Antigravity · Thông báo, gia hạn giữ phòng và hủy đơn](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L60-L72) | 11 câu bổ sung |
-| [05–06](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md?plain=1#L18-L239) | [Antigravity · OTP, triển khai và giám sát](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md?plain=1#L18-L94) | [Codex · QR hóa đơn, báo cáo và thử tải](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md?plain=1#L95-L164) | [Antigravity, Codex · Hoàn tiền, SignalR và kiểm thử liên chi nhánh](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md?plain=1#L165-L239) | 16 nhiệm vụ |
-| [07](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md?plain=1#L18-L158) | [Antigravity · Phân quyền, SePay và giám sát](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md?plain=1#L22-L68) | [Codex · Thử tải bằng k6 và phân quyền báo cáo](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md?plain=1#L69-L108) | [Antigravity · Hồ sơ khách, vận hành và kiểm thử đầu cuối](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md?plain=1#L109-L158) | 10 tóm tắt |
-| [08](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md?plain=1#L16-L317) | [Antigravity · Đăng nhập, tìm kiếm và CI/CD](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md?plain=1#L20-L105) | [Kiro · Thử tải tìm kiếm phòng bằng k6](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md?plain=1#L106-L175) | [Antigravity · Buồng phòng, hồ sơ khách và Playwright](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md?plain=1#L176-L317) | 11 tóm tắt |
-| [09](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L17-L443) | [Antigravity · Dữ liệu thử, triển khai và tìm kiếm](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L21-L171) | [Kiro · Tải trên Staging và biểu đồ doanh thu¹](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L172-L307) | [Antigravity · Playwright và chuẩn bị nghiệm thu](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L308-L443) | 16 tóm tắt |
-| [10](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md?plain=1#L17-L274) | [Antigravity · Xác thực, thanh toán và giữ phòng](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md?plain=1#L23-L115) | [ChatGPT, Codex · Danh mục tỉnh, đo tải và SignalR](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md?plain=1#L116-L190) | [Antigravity · Nhận phòng, hóa đơn và kịch bản nghiệm thu](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md?plain=1#L191-L274) | 11 tóm tắt |
-| [11](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L15-L20) | [Antigravity · Giám sát, khôi phục và hồ sơ khóa luận](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L144-L144) | [Antigravity · Phiếu SUS và kiểm tra khả năng tiếp cận](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L145-L145) | [ChatGPT, Antigravity · Rà yêu cầu, kiểm thử và công cụ UAT](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L212-L217) | 4 câu của nhóm |
+Một mục khai báo có thể bao gồm nhiều lượt trao đổi với AI. Số liệu trên không đại diện cho toàn bộ lịch sử hội thoại.
 
-¹ **Điểm cần xác nhận ở tuần 09.** [Bản khai của Nguyên](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L172-L184) ghi Kiro (Claude Opus 5.5). [Nhật ký 005](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L106-L117) ghi ChatGPT/Codex (GPT-6 Codex). Hai tài liệu cùng dẫn đến [bản sửa biểu đồ 8c89a1d](https://github.com/GinNgo/hotel-saas-v2/commit/8c89a1d76f2933c1c87859cc78efaa30a99a9773). Commit xác nhận thay đổi mã, còn công cụ dùng cho lần sửa này cần Nguyên đối chiếu với lịch sử cá nhân.
+Chi tiết được lưu tại [Phụ lục 32A – Đối chiếu prompt theo tuần và thành viên](32A-Doi-chieu-prompt.md) và [Nhật ký sử dụng AI](../../ai-usage-log/ai-usage-log.md).
 
-## 3. Từ yêu cầu đến kết quả tuần 11
+## 2. Nội dung sử dụng AI theo từng tuần
 
-[Báo cáo nhóm ngày 17–21/12](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L138-L148) ghi cả ba người dùng Google Antigravity. An khai Gemini 4 Neon, Carbon và Hydrogen. Nguyên dùng Antigravity để rà phiếu SUS và tiêu chí WCAG. Bản khai chưa nêu phiên bản mô hình của Nguyên. [Bản khai riêng của Tân](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L212-L217) còn ghi ChatGPT (GPT-6.2 Sol) để phân tích yêu cầu và Antigravity (Gemini 4 Neon) để kiểm thử. Tân trực tiếp xác định phạm vi tệp và đối chiếu kết quả.
+| Tuần | Ngô Võ Tuấn An | Nguyễn Khôi Nguyên | Trần Trọng Tân | Số mục |
+| - | - | - | - | -: |
+| [01](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-1-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L147-L225) | Gemini, ChatGPT/Codex: Kiến trúc, xác thực, phân quyền và CI/CD | ChatGPT/Codex: Hạng phòng, phòng và bảng giá | Gemini: Trạng thái và điều phối buồng phòng | 17 |
+| [02](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-2-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L177-L206) | Antigravity, ChatGPT: Vị trí, phiên đăng nhập và tích điểm | Antigravity: Lịch phòng và đặt phòng tại quầy | ChatGPT: Nhận phòng, trả phòng và kiểm soát giao dịch trùng | 10 |
+| [03](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-3-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L180-L312) | Antigravity: Dữ liệu địa giới và báo cáo chuỗi | Antigravity: Bộ lọc, báo giá và cách ly chi nhánh | ChatGPT/Codex: Giữ phòng, tra cứu và bảo vệ dữ liệu khách | 10 |
+| [04](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L10-L71) | Antigravity: VNPay, xác thực email và giao diện | Codex: Excel, hóa đơn PDF và VietQR | Antigravity: Thông báo, gia hạn giữ phòng và hủy đơn | 11 |
+| [05–06](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md?plain=1#L18-L239) | Antigravity: OTP, triển khai và giám sát | Codex: Hóa đơn QR, báo cáo và kiểm thử tải | Antigravity, Codex: Hoàn tiền, SignalR và kiểm thử liên chi nhánh | 16 |
+| [07](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md?plain=1#L18-L158) | Antigravity: Phân quyền, SePay và giám sát | Codex: Kiểm thử tải bằng k6 và phân quyền báo cáo | Antigravity: Hồ sơ khách, vận hành và kiểm thử E2E | 10 |
+| [08](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md?plain=1#L16-L317) | Antigravity: Đăng nhập, tìm kiếm và CI/CD | Kiro: Kiểm thử tải chức năng tìm kiếm phòng | Antigravity: Buồng phòng, hồ sơ khách và Playwright | 11 |
+| [09](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L17-L443) | Antigravity: Dữ liệu kiểm thử, triển khai và tìm kiếm | Kiro (theo bản khai Tuần 09): Kiểm thử tải và biểu đồ doanh thu | Antigravity: Playwright và chuẩn bị nghiệm thu | 16 |
+| [10](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md?plain=1#L17-L274) | Antigravity: Xác thực, thanh toán và giữ phòng | ChatGPT, OpenAI Codex: Danh mục tỉnh, kiểm thử tải và SignalR | Antigravity: Nhận phòng, hóa đơn và kịch bản nghiệm thu | 11 |
+| [11](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md) | Antigravity: Giám sát, khôi phục và báo cáo khóa luận | ChatGPT, OpenAI Codex: Khả năng tiếp cận, SUS và KPI-01 | ChatGPT, Antigravity: Kiểm thử, đối chiếu dữ liệu và chuẩn bị UAT | 4 |
+| **Tổng cộng** | | | | **116** |
 
-[Phiếu khai AI tuần 11](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L15-L27) lưu bốn prompt ở cấp nhóm. Bảng dưới đây tóm lược yêu cầu và cách kiểm tra đầu ra. Kết quả Nguyên bổ sung ngày 24/12 được ghi theo ngày cập nhật.
+Số mục Tuần 11 được giữ theo bản khai nhóm tại [phiên bản 76882dc](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md). Bản khai cập nhật ngày 25/12 đã phân chia nội dung theo từng thành viên và không được tính thêm vào số liệu trên.
 
-| Yêu cầu | Đầu ra AI hỗ trợ | Cách nhóm kiểm tra và xử lý |
-| --- | --- | --- |
-| [A · Phụ thu](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L17-L17) | Màn hình thêm phụ thu và danh mục khoản thu. | Khi chuyển hóa đơn, biểu mẫu còn dữ liệu cũ. Nhóm [sửa cách đọc trạng thái và đặt lại biểu mẫu](https://github.com/GinNgo/hotel-saas-v2/commit/ced8561703b63bcef87e112f675e32109aea9151). |
-| [B · Giám sát](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L18-L18) | Màn hình giám sát và bản sửa kịch bản triển khai. | Ký tự xuống dòng làm gián đoạn khôi phục. Nhóm [kiểm tra tên container trước khi đọc trạng thái](https://github.com/GinNgo/hotel-saas-v2/commit/3db17031a48fa082576fb099aa7bcd0e5852eea8) rồi [diễn tập khôi phục trong 9,923 giây](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L122-L122). |
-| [B · Kiểm định](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L19-L19) | Biên bản kiểm tra truy cập, khôi phục và khả năng tiếp cận. | Nhãn đọc thiếu “4-Tier”. Trong [báo cáo cập nhật 24/12](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L31-L45), Nguyên ghi 11/11 ca kiểm thử bố cục quản trị đạt sau khi sửa. Cần quét lại trên Staging. |
-| [C · Khóa luận](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L20-L20) | Bản thảo, sơ đồ và ảnh minh họa. | Nhóm loại ảnh lộ mã mở cửa và chưa điền các chỉ số cần người tham gia. [Phiếu khai](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L24-L27) ghi 21 sơ đồ đã kết xuất. |
+Riêng Tuần 09, thông tin công cụ sử dụng để sửa biểu đồ doanh thu chưa thống nhất giữa bản khai của Nguyên và mục 005 trong nhật ký AI. Nội dung này cần được đối chiếu với lịch sử sử dụng của thành viên phụ trách.
 
-## 4. Mười hai tình huống nhóm kiểm tra đầu ra AI
+## 3. Khai báo sử dụng AI Tuần 11
 
-Số thứ tự mở đúng mục trong nhật ký. Ngày trong bảng là ngày thực hiện do nhóm ghi, có thể sớm hơn ngày commit. Chẳng hạn, hai mục đầu cùng dẫn đến bản khởi tạo ngày 14/10. Các cột cuối giúp đối chiếu lời khai với mã đã lưu.
+### 3.1. Công cụ và phiên bản/model
 
-| Mục | Ngày · người phụ trách | Nghiệp vụ | Vấn đề và cách xử lý theo nhật ký | Commit |
-| --- | --- | --- | --- | --- |
-| [001](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L46-L57) | 03/10 · An | Khởi tạo dự án | Mẫu đăng ký MediatR cũ gây lỗi biên dịch. An chuyển sang đăng ký từ assembly và chạy lại bản dựng .NET. | [4acf372](https://github.com/GinNgo/hotel-saas-v2/commit/4acf37263e15025b43ae894deea337980f18b8e1) |
-| [002](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L61-L72) | 04/10 · An | Gia hạn phiên | Luồng cấp lại token bỏ sót doanh nghiệp bị đình chỉ. An kiểm tra trạng thái doanh nghiệp trước khi cấp phiên mới. | [4acf372](https://github.com/GinNgo/hotel-saas-v2/commit/4acf37263e15025b43ae894deea337980f18b8e1) |
-| [003](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L76-L87) | 06–08/10 · Nguyên | Xóa phòng | Xóa phòng đã phát sinh giao dịch có thể làm mất liên kết lịch sử. Nguyên kiểm tra đặt phòng liên quan trước khi xóa. | [cafb63e](https://github.com/GinNgo/hotel-saas-v2/commit/cafb63ee7bb30b2f5ac7788dcff6389e3f6c08bd) |
-| [004](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L91-L102) | 09–12/10 · Tân | Bàn giao phòng | Phòng bảo trì xong chưa chuyển về trạng thái sạch được. Tân bổ sung quy tắc `OutOfService → Clean` và xử lý cập nhật đồng thời. | [5e39c97](https://github.com/GinNgo/hotel-saas-v2/commit/5e39c97b9ff6dce7e71f691c708530e5571732ca) |
-| [005](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L106-L117) | 05/12 · Nguyên | Biểu đồ doanh thu | Giá trị rỗng làm hàm định dạng tiền báo lỗi kiểu. Nguyên kiểm tra `null`, hiển thị dấu gạch ngang và chạy lại bản dựng Angular. | [8c89a1d](https://github.com/GinNgo/hotel-saas-v2/commit/8c89a1d76f2933c1c87859cc78efaa30a99a9773), [79ce34e](https://github.com/GinNgo/hotel-saas-v2/commit/79ce34e8adc825d80a4f6c22d6ff180bf0322d99) |
-| [006](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L121-L132) | 14/12 · An | Xác thực Firebase | Máy chủ thiếu tệp cấu hình trong container. An cấu hình để container chỉ đọc tệp và bổ sung bước kiểm tra chữ ký qua khóa công khai của Google. | [a458469](https://github.com/GinNgo/hotel-saas-v2/commit/a45846900dfcfbfb323dc3478ec7b858d5e3ddb0) |
-| [007](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L136-L147) | 14/12 · An | Hóa đơn tại quầy | Hóa đơn thiếu QR và mã số thuế. An thêm QR theo mã đơn cho khách tại quầy, lấy mã số thuế từ mẫu in và giữ kín mã mở cửa. | [1c9364e](https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e7a691cc862ce5db140cb9357911259f5b) |
-| [008](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L151-L162) | 14/12 · An | Nút khóa phòng | Nút tràn khỏi thẻ phòng và màu chữ thiếu tương phản. An chỉnh bố cục và màu dựa trên kết quả Playwright và axe-core của nhóm. | [4752e4b](https://github.com/GinNgo/hotel-saas-v2/commit/4752e4bf7e8778a1e60ba26b29970d3621590501) |
-| [009](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L166-L177) | 15/12 · An | Đăng nhập Google | Liên kết tài khoản trùng làm máy chủ trả lỗi 500. An tra cứu liên kết hiện có và xử lý trùng tên trước khi tạo tài khoản. | [7663f97](https://github.com/GinNgo/hotel-saas-v2/commit/7663f970cb53e74f699a04cc85075fa823ff5d09) |
-| [010](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L181-L192) | 15/12 · An | Quay lại trang giữ phòng | Bộ định tuyến mã hóa sai tham số. An sửa cách chuyển trang, kiểm tra đích nội bộ và ngăn bản nháp ghi đè thông tin đã xác thực. | [419e822](https://github.com/GinNgo/hotel-saas-v2/commit/419e8224db3c284cd755b96f5aa215fe4bc3ef6b) |
-| [011](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L196-L207) | 16/12 · An | Biểu tượng trình duyệt | Trình duyệt giữ biểu tượng cũ quá lâu. An tách quy tắc lưu đệm trong Nginx và điều chỉnh khai báo kích thước biểu tượng SVG. | [a1e24cf](https://github.com/GinNgo/hotel-saas-v2/commit/a1e24cfc9afb257bc30d1060848936ac208c62eb) |
-| [012](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L211-L222) | 16/12 · An | Mã mở cửa | Liên kết tra cứu của khách có thể lộ mã cửa. An bỏ mã khỏi trang công khai và giới hạn việc cấp mã tại quầy theo trạng thái nhận phòng. | [365033e](https://github.com/GinNgo/hotel-saas-v2/commit/365033e708c0ef43e3f7b3b36e4a8ce97dc7ecf1), [5947e42](https://github.com/GinNgo/hotel-saas-v2/commit/5947e423e9a5add041e503d5a23d64e915248f19) |
+| Thành viên | Công cụ AI | Phiên bản/model |
+| - | - | - |
+| Ngô Võ Tuấn An | Google Antigravity | Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen |
+| Nguyễn Khôi Nguyên | ChatGPT, OpenAI Codex | GPT-6.3 Astra |
+| Trần Trọng Tân | ChatGPT, Google Antigravity | GPT-6.2 Sol, Gemini 4 Neon |
 
-## 5. Sử dụng AI khi hoàn thiện hồ sơ và phần còn thiếu
+Tên công cụ và mô hình được ghi theo khai báo của từng thành viên.
 
-[Ghi nhận ngày 23–24/12](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L38-L40) cho biết nhóm dùng Codex để tổng hợp lịch nộp, lịch sử Git, kết quả kiểm thử và CI/CD. Tân dùng ChatGPT để rà văn phong, số liệu và đường dẫn. Ngày 25/12, Codex hỗ trợ đối chiếu bản khai, phân loại các mục, lập phụ lục và kiểm tra liên kết của báo cáo này. Cùng ngày, nhóm dùng Codex để đối chiếu nhật ký triển khai, chạy kiểm thử và cập nhật các mục 33–39 cùng phụ lục L của báo cáo cuối. Các lượt biên soạn sau ngày 21/12 được ghi riêng theo ngày và nằm ngoài 116 mục.
+**Tài liệu đối chiếu:**
 
-Để hoàn tất yêu cầu về prompt gốc, từng thành viên cần đối chiếu câu đã gửi với bản khai, nhất là những mục chỉ còn mô tả nhiệm vụ. Nhóm còn cần xác nhận công cụ của mục 005, phiên bản mô hình của Nguyên tuần 11 và người thực hiện các phiên Codex soạn hồ sơ. Các câu trong kế hoạch giao việc chỉ dùng để tham khảo. Khi bổ sung lịch sử, nhóm cần ẩn thông tin đăng nhập, dữ liệu khách và mã mở cửa.
+- [Báo cáo tiến độ Tuần 11](../BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md).
+
+- [Khai báo sử dụng AI Tuần 11](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md).
+
+### 3.2. Nội dung hỗ trợ và kết quả kiểm tra
+
+| Thành viên | Nội dung AI hỗ trợ | Kết quả kiểm tra và chỉnh sửa |
+| - | - | - |
+| Ngô Võ Tuấn An | Quản lý phụ thu và minibar | Điều chỉnh cách xử lý trạng thái Folio và đặt lại biểu mẫu khi chuyển hóa đơn. |
+| Ngô Võ Tuấn An | Giám sát hệ thống, sao lưu và khôi phục dữ liệu | Khắc phục lỗi tệp `.rollback_state`. Kết quả diễn tập rollback đạt 9,923 giây. |
+| Ngô Võ Tuấn An | Sơ đồ thiết kế và báo cáo khóa luận | Đối chiếu số liệu, rà soát tài liệu và loại bỏ ảnh có thông tin nhạy cảm. |
+| Nguyễn Khôi Nguyên | Kiểm tra khả năng tiếp cận giao diện | Sửa thuộc tính `aria-label` của liên kết giám sát. Kiểm thử hồi quy đạt 11/11 bài. |
+| Nguyễn Khôi Nguyên | Phiếu SUS, Google Forms và biểu mẫu KPI-01 | Kiểm tra công thức tính điểm và thời gian thao tác. Chưa có dữ liệu người dùng thực tế. |
+| Trần Trọng Tân | Kiểm tra chức năng giám sát, phân quyền và Playwright | Kiểm tra 10/10 tiêu chí ghi nhận lỗi phía Client. Playwright Local đạt 19/19 kịch bản. |
+| Trần Trọng Tân | Truy vấn SQL và chuẩn bị công cụ UAT, KPI, SUS | Đối chiếu cấu hình thời gian đệm của 48/48 cơ sở. Diễn tập kỹ thuật 29/29 ca nghiệp vụ trên Local. |
+
+**Minh chứng:**
+
+- [PR #75 – Điều chỉnh chức năng phụ thu](https://github.com/GinNgo/hotel-saas-v2/pull/75).
+
+- [PR #78 – Giám sát và ghi nhận lỗi](https://github.com/GinNgo/hotel-saas-v2/pull/78).
+
+- [Biên bản sao lưu và khôi phục dữ liệu](../dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md).
+
+- [PR #88 – Công việc Tuần 11 của Nguyên](https://github.com/GinNgo/hotel-saas-v2/pull/88).
+
+- [Báo cáo cá nhân Nguyễn Khôi Nguyên](../BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md).
+
+- [Báo cáo cá nhân Trần Trọng Tân](../BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md).
+
+## 4. Các tình huống kiểm tra và chỉnh sửa đầu ra AI
+
+Trong quá trình triển khai, nhóm phát hiện một số đề xuất của AI chưa phù hợp với kiến trúc, quy tắc nghiệp vụ hoặc môi trường vận hành. Các trường hợp đã được ghi nhận trong nhật ký sử dụng AI như sau:
+
+| Mục | Thời gian | Thành viên | Vấn đề và cách xử lý | Minh chứng |
+| :-: | - | - | - | - |
+| 001 | 03/10 | An | Mẫu đăng ký MediatR cũ gây lỗi biên dịch. Điều chỉnh cách đăng ký và kiểm tra lại bản dựng .NET. | [4acf372](https://github.com/GinNgo/hotel-saas-v2/commit/4acf37263e15025b43ae894deea337980f18b8e1) |
+| 002 | 04/10 | An | Luồng gia hạn phiên chưa kiểm tra doanh nghiệp bị đình chỉ. Bổ sung bước kiểm tra trạng thái trước khi cấp phiên mới. | [4acf372](https://github.com/GinNgo/hotel-saas-v2/commit/4acf37263e15025b43ae894deea337980f18b8e1) |
+| 003 | 06–08/10 | Nguyên | Xóa phòng đã phát sinh giao dịch có thể ảnh hưởng dữ liệu lịch sử. Bổ sung kiểm tra đặt phòng liên quan trước khi xóa. | [cafb63e](https://github.com/GinNgo/hotel-saas-v2/commit/cafb63ee7bb30b2f5ac7788dcff6389e3f6c08bd) |
+| 004 | 09–12/10 | Tân | Phòng sau bảo trì chưa chuyển được về trạng thái sạch. Bổ sung quy tắc chuyển trạng thái và xử lý cập nhật đồng thời. | [5e39c97](https://github.com/GinNgo/hotel-saas-v2/commit/5e39c97b9ff6dce7e71f691c708530e5571732ca) |
+| 005 | 05/12 | Nguyên | Giá trị rỗng trong biểu đồ doanh thu gây lỗi định dạng tiền. Bổ sung kiểm tra `null` và chạy lại bản dựng Angular. | [8c89a1d](https://github.com/GinNgo/hotel-saas-v2/commit/8c89a1d76f2933c1c87859cc78efaa30a99a9773), [79ce34e](https://github.com/GinNgo/hotel-saas-v2/commit/79ce34e8adc825d80a4f6c22d6ff180bf0322d99) |
+| 006 | 14/12 | An | Container chưa đọc được cấu hình Firebase. Điều chỉnh cấu hình triển khai và bổ sung bước xác minh chữ ký. | [a458469](https://github.com/GinNgo/hotel-saas-v2/commit/a45846900dfcfbfb323dc3478ec7b858d5e3ddb0) |
+| 007 | 14/12 | An | Hóa đơn tại quầy thiếu mã QR và mã số thuế. Bổ sung thông tin theo dữ liệu đặt phòng và cấu hình mẫu in. | [1c9364e](https://github.com/GinNgo/hotel-saas-v2/commit/1c9364e7a691cc862ce5db140cb9357911259f5b) |
+| 008 | 14/12 | An | Nút thao tác bị tràn khỏi thẻ phòng và màu chữ chưa đủ tương phản. Điều chỉnh bố cục, màu sắc và kiểm thử lại. | [4752e4b](https://github.com/GinNgo/hotel-saas-v2/commit/4752e4bf7e8778a1e60ba26b29970d3621590501) |
+| 009 | 15/12 | An | Trùng dữ liệu liên kết tài khoản khi đăng nhập Google. Bổ sung kiểm tra tài khoản hiện có và xử lý trùng tên đăng nhập. | [7663f97](https://github.com/GinNgo/hotel-saas-v2/commit/7663f970cb53e74f699a04cc85075fa823ff5d09) |
+| 010 | 15/12 | An | Mất tham số khi quay lại trang giữ phòng sau đăng nhập. Điều chỉnh cách chuyển trang và xử lý dữ liệu bản nháp. | [419e822](https://github.com/GinNgo/hotel-saas-v2/commit/419e8224db3c284cd755b96f5aa215fe4bc3ef6b) |
+| 011 | 16/12 | An | Trình duyệt tiếp tục hiển thị biểu tượng cũ sau khi triển khai. Điều chỉnh cấu hình lưu đệm Nginx và khai báo biểu tượng. | [a1e24cf](https://github.com/GinNgo/hotel-saas-v2/commit/a1e24cfc9afb257bc30d1060848936ac208c62eb) |
+| 012 | 16/12 | An | Trang tra cứu công khai có thể hiển thị mã mở cửa trước khi khách nhận phòng. Giới hạn việc cấp mã theo trạng thái nhận phòng tại quầy. | [365033e](https://github.com/GinNgo/hotel-saas-v2/commit/365033e708c0ef43e3f7b3b36e4a8ce97dc7ecf1), [5947e42](https://github.com/GinNgo/hotel-saas-v2/commit/5947e423e9a5add041e503d5a23d64e915248f19) |
+
+Chi tiết yêu cầu, đề xuất của AI và nội dung sinh viên chỉnh sửa được lưu trong [nhật ký kỹ thuật](../../ai-usage-log/ai-usage-log.md).
+
+## 5. Kiểm tra và quản lý kết quả do AI hỗ trợ
+
+- Mã nguồn do AI đề xuất được kiểm tra theo yêu cầu nghiệp vụ, kiến trúc hệ thống và quy ước lập trình của nhóm.
+
+- Các thay đổi được kiểm tra thông qua build, kiểm thử tự động Backend, Frontend, Playwright E2E và các công cụ kiểm tra bảo mật.
+
+- Số liệu báo cáo được đối chiếu với kết quả kiểm thử và nhật ký triển khai tại từng thời điểm.
+
+- Kết quả diễn tập tự động không được sử dụng thay cho dữ liệu thực nghiệm người dùng.
+
+- Thông tin đăng nhập, dữ liệu khách hàng và thông tin nhạy cảm được loại bỏ khỏi nội dung minh chứng.
+
+Các lượt sử dụng AI để hỗ trợ tổng hợp hồ sơ ngày 23–25/12 được ghi riêng trong nhật ký và không tính thêm vào 116 mục đã thống kê.
+
+Nhóm tiếp tục bổ sung lịch sử prompt gốc đối với những nội dung hiện chỉ lưu dưới dạng tóm tắt.
+
+## 6. Tài liệu minh chứng
+
+- [Nhật ký sử dụng AI của nhóm](../../ai-usage-log/ai-usage-log.md).
+
+- [Phụ lục 32A – Đối chiếu prompt theo tuần và thành viên](32A-Doi-chieu-prompt.md).
+
+- [Khai báo sử dụng AI Tuần 11](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md).
+
+- [Báo cáo chất lượng mã nguồn](34-Chat-luong-ma.md).
+
+- [Báo cáo kế hoạch và kết quả kiểm thử](35-Kiem-thu.md).
+
+- [Báo cáo tích hợp và triển khai liên tục](36-CI-CD.md).
