@@ -117,7 +117,7 @@ Trong Tuần 11, nhóm tiếp tục bổ sung các bài kiểm thử nghiệp v�
 
 - Tích hợp các bản sửa bổ sung liên quan đến gói dịch vụ, kỳ hạn thanh toán và nghiệp vụ đặt phòng.
 
-- triển khai và kiểm tra phiên bản mới trên VPS ngày 25/12.
+- Triển khai và kiểm tra phiên bản mới trên VPS ngày 25/12.
 
 **Minh chứng:** [PR #84](https://github.com/GinNgo/hotel-saas-v2/pull/84), [PR #90](https://github.com/GinNgo/hotel-saas-v2/pull/90), [PR #92](https://github.com/GinNgo/hotel-saas-v2/pull/92), [PR #93](https://github.com/GinNgo/hotel-saas-v2/pull/93), [PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98).
 
