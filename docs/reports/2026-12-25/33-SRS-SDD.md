@@ -32,8 +32,6 @@ LuxeStay Cloud là nền tảng quản lý khách sạn đa chi nhánh theo mô 
 | Test Case nghiệp vụ | 73 |
 | Tiêu chí kiểm tra | 175 |
 
-Bộ tài liệu thiết kế được đối chiếu tại mốc `ccedbb9`. Các thay đổi phát sinh sau mốc này được tổng hợp tại Mục 6.
-
 ## 2. Đặc tả yêu cầu phần mềm (SRS)
 
 ### 2.1. Yêu cầu chức năng
