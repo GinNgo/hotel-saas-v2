@@ -3,7 +3,8 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Router, provideRouter } from '@angular/router';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, EMPTY } from 'rxjs';
+import { GuestAccountService } from '../../core/services/guest-account.service';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GuestLayoutComponent } from './guest-layout';
@@ -26,13 +27,17 @@ try {
 class RouteStub {}
 
 describe('Marketplace guest header', () => {
+  const badgeProvider = {
+    provide: GuestAccountService,
+    useValue: { currentTier: () => null, getMe: () => EMPTY, getLoyaltyProfile: () => EMPTY, resetBadge: () => {} },
+  };
   let users: BehaviorSubject<UserDto | null>;
 
   beforeEach(() => {
     users = new BehaviorSubject<UserDto | null>(null);
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [provideRouter([{path: 'booking/explore', component: RouteStub}]), { provide: AuthService, useValue: {
+      providers: [badgeProvider, provideRouter([{path: 'booking/explore', component: RouteStub}]), { provide: AuthService, useValue: {
         currentUser$: users.asObservable(), currentUser: null, isLoggedIn: true,
       } }],
     });
@@ -321,7 +326,7 @@ describe('Marketplace guest header', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [
+      providers: [badgeProvider,
         provideRouter([]),
         { provide: AuthService, useValue: { currentUser$: users.asObservable(), currentUser: null, isLoggedIn: false } },
         {
@@ -368,7 +373,7 @@ describe('Marketplace guest header', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [
+      providers: [badgeProvider,
         provideRouter([
           { path: 'booking', component: RouteStub },
           { path: 'booking/explore', component: RouteStub },
