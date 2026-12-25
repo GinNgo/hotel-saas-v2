@@ -1,6 +1,78 @@
 import { expect, Page, test } from '@playwright/test';
 import { asUser, lan, mockExperience, ok, propertyId } from './experience-fixtures';
 
+test('VIP wings grow with rank and respect reduced motion without changing the guest tier @public', async ({ page }) => {
+  await mockExperience(page);
+  await asUser(page, 'Customer', lan, 'Nguyễn Lan');
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.route('**/api/guest/me', route => ok(route, {
+    id: lan, fullName: 'Nguyễn Lan', email: lan + '@example.test', emailVerified: true,
+    capabilities: { canEditName: true, canViewBookings: true },
+  }));
+  await page.route('**/api/guest/profile', route => ok(route, {
+    userId: lan, totalPoints: 20, pointsValueVnd: 2000,
+    memberships: [{
+      membershipId: 'member-1', memberCode: 'TV01', tenantBrandName: 'LuxeStay', tier: 'Silver',
+      pointsBalance: 20, totalStays: 1, discountPercent: 2, joinedAt: '2026-01-01T00:00:00Z',
+    }],
+  }));
+  await page.route('**/api/guest/bookings?*', route => ok(route, {
+    items: [], page: 1, pageSize: 20, totalCount: 0, totalPages: 0, activeCount: 0, netPaidVnd: 0,
+  }));
+  const art = page.waitForResponse(response => response.url().includes('/frames/lotus-silver.webp'));
+  await page.goto('/booking/profile');
+  const name = page.locator('#member-name');
+  await expect(name).toContainText('Nguyễn Lan');
+  expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.getByRole('button', { name: /VIP Bạc/ }).first().press('Enter');
+  await expect(page.getByTestId('vip-frames')).toBeFocused();
+  const preview = page.getByTestId('vip-preview');
+  await preview.scrollIntoViewIfNeeded();
+  await expect(preview).toBeInViewport();
+  expect((await art).ok()).toBe(true);
+  const wings = preview.locator('.wing');
+  let previousWidth = 0;
+  const photo = preview.locator('.portrait');
+  const originalWidth = await photo.evaluate(node => node.clientWidth);
+  for (const rank of ['Silver', 'Gold', 'Diamond']) {
+    const option = page.locator(`[data-rank="${rank}"]`);
+    await option.press('Enter');
+    await expect(option).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview).toHaveAttribute('data-tier', rank);
+    const primaryWings = preview.locator('.wing:not(.lower)');
+    await expect(primaryWings).toHaveCount(2);
+    await expect(preview.locator('.wing.lower')).toHaveCount(rank === 'Silver' ? 0 : 2);
+    await expect(preview.locator('.plumes')).toHaveCount(rank === 'Diamond' ? 2 : 0);
+    // Every visible layer must have a decodable image, including the extra diamond feathers.
+    const dimensions = await preview.locator('.frame, .wing, .plumes, .heart').evaluateAll(async layers => {
+      const urls = layers.map(layer => getComputedStyle(layer).backgroundImage.slice(5, -2));
+      return Promise.all([...new Set(urls)].map(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return image.naturalWidth;
+      }));
+    });
+    expect(dimensions).toHaveLength(rank === 'Diamond' ? 2 : 1);
+    expect(Math.max(...dimensions)).toBeGreaterThanOrEqual(640);
+    const width = await primaryWings.first().evaluate(node => node.clientWidth);
+    expect(width).toBeGreaterThan(previousWidth);
+    previousWidth = width;
+    await expect.poll(() => wings.evaluateAll(nodes => nodes.every(node =>
+      node.getAnimations().some(animation => animation.playState === 'running'),
+    ))).toBe(true);
+    expect(await photo.evaluate(node => node.clientWidth)).toBe(originalWidth);
+    await expect(page.getByTestId('guest-account-link').locator('app-guest-avatar')).toHaveAttribute('data-tier', 'Silver');
+    await expect(page.getByTestId('guest-profile-avatar')).toHaveAttribute('data-tier', 'Silver');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect.poll(() => preview.evaluate(node => node.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(wings.first()).toBeVisible();
+  await expect(preview.locator('.heart')).toBeVisible();
+});
+
 const destination = {
   slug: 'my-khe',
   alt: 'Mỹ Khê trong nắng sớm',
