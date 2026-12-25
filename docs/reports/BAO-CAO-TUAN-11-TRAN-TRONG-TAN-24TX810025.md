@@ -219,43 +219,43 @@ Các hình ảnh dưới đây ghi nhận kết quả kiểm thử và công tá
 
 ### 4.1. Giao diện giám sát hệ thống
 
-![Giao diện giám sát hệ thống dành cho SuperAdmin]\(evidence/week11/e2e-01-platform-monitoring-superadmin.png)
+![Giao diện giám sát hệ thống dành cho SuperAdmin](evidence/week11/e2e-01-platform-monitoring-superadmin.png)
 
 ### 4.2. Kiểm tra phân quyền truy cập
 
-![Kết quả kiểm tra phân quyền và điều hướng Forbidden]\(evidence/week11/e2e-02-platform-monitoring-rbac-forbidden.png)
+![Kết quả kiểm tra phân quyền và điều hướng Forbidden](evidence/week11/e2e-02-platform-monitoring-rbac-forbidden.png)
 
 ### 4.3. Kiểm tra cổng khách hàng trên Staging
 
-![Kiểm tra chức năng tìm kiếm khách sạn trên Staging]\(evidence/week11/e2e-03-staging-public-b2c-discovery.png)
+![Kiểm tra chức năng tìm kiếm khách sạn trên Staging](evidence/week11/e2e-03-staging-public-b2c-discovery.png)
 
 ### 4.4. Công cụ hỗ trợ thu thập UAT, KPI và SUS
 
-![Biểu mẫu hỗ trợ thực nghiệm]\(evidence/week11/e2e-04-uat-helper-tool-empty-template.png)
+![Biểu mẫu hỗ trợ thực nghiệm](evidence/week11/e2e-04-uat-helper-tool-empty-template.png)
 
 ### 4.5. Kết quả kiểm thử Backend, Frontend và Playwright
 
-![Tổng hợp kết quả kiểm thử hệ thống]\(evidence/week11/e2e-05-quality-gate-cli-summary.png)
+![Tổng hợp kết quả kiểm thử hệ thống](evidence/week11/e2e-05-quality-gate-cli-summary.png)
 
 ### 4.6. Kiểm chứng nghiệp vụ lễ tân
 
-![Kiểm tra nghiệp vụ đặt phòng tại quầy]\(evidence/week11/e2e-dryrun-01-receptionist-walkin.png)
+![Kiểm tra nghiệp vụ đặt phòng tại quầy](evidence/week11/e2e-dryrun-01-receptionist-walkin.png)
 
 ### 4.7. Kiểm chứng nghiệp vụ thu ngân
 
-![Kiểm tra chức năng mở ca thu ngân]\(evidence/week11/e2e-dryrun-02-cashier-shift-open.png)
+![Kiểm tra chức năng mở ca thu ngân](evidence/week11/e2e-dryrun-02-cashier-shift-open.png)
 
 ### 4.8. Kiểm tra hóa đơn
 
-![Kiểm tra nội dung hóa đơn A4]\(evidence/week11/e2e-dryrun-03-invoice-a4-modal.png)
+![Kiểm tra nội dung hóa đơn A4](evidence/week11/e2e-dryrun-03-invoice-a4-modal.png)
 
 ### 4.9. Kiểm tra giao diện buồng phòng trên thiết bị di động
 
-![Giao diện buồng phòng tại kích thước 375x812]\(evidence/week11/e2e-dryrun-04-housekeeper-mobile-375x812.png)
+![Giao diện buồng phòng tại kích thước 375x812](evidence/week11/e2e-dryrun-04-housekeeper-mobile-375x812.png)
 
 ### 4.10. Kết quả đo thử KPI tự động
 
-![Kết quả Automated KPI Benchmark]\(evidence/week11/e2e-06-automated-kpi-benchmark.png)
+![Kết quả Automated KPI Benchmark](evidence/week11/e2e-06-automated-kpi-benchmark.png)
 
 ## 5. Lịch sử commit và phạm vi thay đổi
 
