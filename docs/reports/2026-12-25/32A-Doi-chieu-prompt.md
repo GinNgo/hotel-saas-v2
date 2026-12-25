@@ -2,7 +2,7 @@
 
 [Nhật ký sử dụng AI](32-Nhat-ky-AI.md) · Đề tài 578 · LuxeStay Cloud · 25/12/2026
 
-Mỗi mã từ 001 đến 116 mở đúng đoạn khai báo đã lưu. Cột “Nhóm” dành cho prompt chưa gắn với một cá nhân. Các mã chỉ có giá trị tra cứu trong phụ lục này. Nhật ký lỗi kỹ thuật có cách đánh số riêng.
+Phụ lục tổng hợp 116 mục khai báo AI theo tuần và thành viên. Mỗi mã từ 001 đến 116 dẫn đến nội dung khai báo tương ứng. Cột “Nhóm” ghi nhận những nội dung chưa phân chia theo cá nhân. Các mã trong phụ lục được đánh số riêng với nhật ký kiểm tra và chỉnh sửa kết quả AI.
 
 <a id="bang-tra"></a>
 
@@ -20,11 +20,11 @@ Mỗi mã từ 001 đến 116 mở đúng đoạn khai báo đã lưu. Cột “
 | [11](#tuan-11) | — | — | — | 4 | 4 | Câu trong bản khai |
 | **Tổng** | 43 | 31 | 38 | 4 | **116** | 42 câu, 74 tóm tắt |
 
-## Cách nhóm đếm và trích dẫn
+## Phương pháp thống kê và đối chiếu
 
 - Tuần 01 và 03 dùng phần câu lệnh chi tiết. Tuần 04 dùng [bản khai bổ sung](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-4-NGAN-GON.md?plain=1#L10-L71) có 11 câu, kể cả phần giao diện và VietQR. [Bảng chính có 9 hàng](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-NOP-TUAN-4-VA-KHAI-BAO-AI-CHINH-THUC.md?plain=1#L160-L172) dùng để kiểm tra cách sửa. Hai nguồn này có nội dung trùng nhau nên không cộng hai lần.
 - Tuần 02 chỉ lấy tên nhiệm vụ trong 10 hàng minh chứng. Tuần 05–06 và 07 dùng từng nhiệm vụ được đánh số trong ô 3. Tuần 08–10 tính mỗi tiêu đề “Prompt” một lần và giữ các bước con bên dưới. Không tính thêm các biểu mẫu điền lại, kế hoạch giao việc, 12 tình huống sửa lỗi hay các phiên biên tập sau tuần 11.
-- Tuần 11 dùng bốn câu tại ô 3 của phiếu nhóm. Bản khai theo tuần có thể đã qua biên tập. Các câu trích cho biết nhóm đã khai gì, chưa đủ để xác nhận toàn bộ hội thoại gốc.
+- Tuần 11 thống kê bốn câu (mã 113–116) trong bản khai chung tại phiên bản 76882dc. Bản khai cập nhật ngày 25/12/2026 trình bày chi tiết theo từng thành viên và được dẫn bổ sung để đối chiếu, không tính thêm vào 116 mục đã thống kê. Các nội dung trích dẫn phản ánh bản khai đã lưu, không phải toàn bộ hội thoại gốc.
 - Dấu ⟨…⟩ thay cho dữ liệu cần che. Phụ lục chuẩn hóa cách xuống dòng và bỏ ký hiệu trình bày bao quanh câu. Nguồn đối chiếu cố định tại [phiên bản 76882dc](https://github.com/GinNgo/hotel-saas-v2/tree/76882dc3df82375e0bd474987e7acc23da67f2e9).
 
 <a id="tuan-01"></a>
@@ -680,9 +680,11 @@ Mỗi mã từ 001 đến 116 mở đúng đoạn khai báo đã lưu. Cột “
 
 <a id="tuan-11"></a>
 
-## Tuần 11 · 4 câu của nhóm
+## Tuần 11 · 4 câu trong bản khai chung
 
 [Xem công cụ, đầu ra và cách kiểm tra](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md?plain=1#L7-L32) · [Bảng khai từng thành viên](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L138-L148) · [Khai báo riêng của Tân](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L212-L217)
+
+[Bản khai sử dụng AI Tuần 11 cập nhật ngày 25/12/2026 theo từng thành viên](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md).
 
 ### Nhóm đề tài 578
 
