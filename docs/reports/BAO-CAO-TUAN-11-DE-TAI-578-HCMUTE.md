@@ -40,26 +40,49 @@ Nhóm chưa có kết quả kiểm thử lại trên Linux/CI sau ngày 17/12 đ
 
 ### 1.2. Thực nghiệm người dùng, đo KPI và khảo sát SUS
 
-Nhóm đã chuẩn bị 29 kịch bản UAT thuộc ba vai trò vận hành, bảng ghi nhận thời gian thao tác và phiếu khảo sát SUS.
+Ngày 25/12/2026, nhóm dùng AI và trình duyệt tự động để mô phỏng **5 hồ sơ khách và 5 hồ sơ nhân viên** trên Staging. Nhóm ghi nhận riêng kết quả bàn giao phòng 102 và kết quả tìm phòng của khách.
 
-Ngày 22/12/2026, nhóm thực hiện diễn tập tự động các kịch bản trên môi trường Local.
+#### Bàn giao phòng 102
 
-| Nhóm nghiệp vụ | Số ca | Diễn tập tự động | UAT có người dùng |
-| :- | -: | :-: | :-: |
-| Lễ tân | 9 | 9/9 PASS | 0/9 |
-| Thu ngân | 11 | 11/11 PASS | 0/11 |
-| Buồng phòng | 9 | 9/9 PASS | 0/9 |
-| **Tổng cộng** | **29** | **29/29 PASS** | **0/29** |
+Trên Staging, **28/29 ca nghiệp vụ đạt (96,55%)**. Ở ca chưa đạt **REC-07**, cảnh báo trong hồ sơ khách không xuất hiện trên dòng đặt phòng hoặc trong hộp thoại nhận phòng. Lễ tân chỉ thấy lời nhắc thu cọc 253.500 đồng.
 
-Theo biên bản ngày 22/12 và hồ sơ đối chiếu ngày 25/12, nhóm chưa ghi nhận lượt đo KPI với người dùng và chưa thu được phiếu SUS hợp lệ.
+| Vai trò | Ca đạt trên Local ngày 22/12 | Ca đạt trên Staging ngày 25/12 |
+| --- | ---: | ---: |
+| Lễ tân | 9/9 | 8/9 |
+| Thu ngân | 11/11 | 11/11 |
+| Buồng phòng | 9/9 | 9/9 |
+| **Tổng** | **29/29** | **28/29** |
 
-Kết quả diễn tập tự động được sử dụng để kiểm tra nghiệp vụ và chuẩn bị cho các phiên thực nghiệm. Các chỉ số UAT, KPI và SUS sẽ được tổng hợp sau khi người dùng trực tiếp thực hiện tác vụ.
+Thu ngân thu 845.000 đồng tiền mặt. Cộng với 1.500.000 đồng đầu ca, quỹ cuối ca là 2.345.000 đồng, khớp với số tiền dự kiến. Sau khi trả phòng, nhân viên buồng phòng hoàn tất công việc và phòng 102 chuyển sang trạng thái sạch.
 
-**Minh chứng:**
+#### Mười lượt tìm phòng của khách
 
-- [Biên bản UAT, KPI và SUS Tuần 11](uat/HUMAN-UAT-KPI-SUS-WEEK11.md).
+Mỗi hồ sơ khách thực hiện hai lượt tìm phòng. Năm lượt có báo giá trong ngân sách. Nhóm chưa xác nhận giữ chỗ thành công ở các lượt này.
 
-- [Báo cáo thực nghiệm người dùng](2026-12-25/37-Thuc-nghiem.md).
+| Kết quả tìm phòng | Số lượt | Tỷ lệ |
+| --- | ---: | ---: |
+| Báo giá trong ngân sách | 5 | 50% |
+| Báo giá vượt ngân sách tại Phú Quốc và Nha Trang | 2 | 20% |
+| Không tìm thấy phòng cho ba người tại Đà Nẵng | 1 | 10% |
+| Trang kết quả hiển thị sai ngày và giờ thuê | 2 | 20% |
+| **Tổng** | **10** | **100%** |
+
+Ở hai lượt thuê theo giờ (KH03-A và KH03-B), khách chọn 14 giờ ngày 13/01/2027 tại TP.HCM và 14 giờ ngày 16/01/2027 tại Hà Nội. Cả hai trang kết quả đều hiển thị 12 giờ ngày 25/12/2026.
+
+#### Hai tình huống kiểm tra bổ sung
+
+- **Thu ngân (NV03)** — Khi nhập mã đơn phòng 101, bảng kê phòng 102 vẫn hiển thị đến khi nhấn Enter. Cả hai đơn thử đều đã thanh toán 650.000 đồng nên khó phân biệt nếu chỉ nhìn tổng tiền.
+- **Buồng phòng (NV05)** — Trên màn hình 320 × 640 px, khi tăng cỡ chữ từ 16 lên 20 px, một phần nhãn trạng thái và mức ưu tiên bị cắt.
+
+#### Tiến độ đo với người dùng trực tiếp
+
+Đến ngày 25/12, nhóm chưa ghi nhận phiên thử trực tiếp hoặc phiếu SUS hợp lệ. Tỷ lệ 96,55% chỉ phản ánh kết quả kiểm thử kỹ thuật. Nhóm chưa có dữ liệu để tính thời gian thao tác, tỷ lệ hoàn thành tác vụ, tỷ lệ chuyển đổi đặt phòng và điểm SUS của người dùng.
+
+Nhóm dự kiến mời ít nhất 5 khách và 5 nhân viên. Mỗi khách thực hiện hai yêu cầu. Người quan sát ghi thời gian, kết quả và số lần hỗ trợ, kể cả khi tác vụ bị chặn. Mỗi người tự điền một phiếu SUS sau khi thử. Mục tiêu là **ít nhất 85% tác vụ hoàn thành** và **điểm SUS trung bình từ 68/100**.
+
+**Nguồn số liệu ngày 25/12** — *Báo cáo trải nghiệm người dùng* (`37-Bao-cao-thuc-nghiem.pdf`), trang 1–4.
+
+[Biên bản diễn tập ngày 22/12](uat/HUMAN-UAT-KPI-SUS-WEEK11.md) · [Phương pháp đo tại mục 37](2026-12-25/37-Thuc-nghiem.md) · [Phiếu quan sát và phiếu SUS](2026-12-25/37A-Phieu-thu.md)
 
 ### 1.3. Nâng độ phủ nhánh kiểm thử Backend
 
@@ -299,6 +322,6 @@ Trong Tuần 11, nhóm đã hoàn thiện chức năng giám sát hệ thống, 
 
 Kết quả CI ngày 25/12 ghi nhận 1.461 bài kiểm thử Backend đạt, 1 bài bỏ qua và 1.455/1.455 bài Frontend đạt.
 
-Đối với các yêu cầu của giảng viên hướng dẫn từ Tuần 10, nhóm đã chuẩn bị đầy đủ kịch bản và biểu mẫu thực nghiệm, đồng thời tiếp tục bổ sung các bài kiểm thử. Các nội dung còn thiếu gồm kết quả chạy lại k6 trên Linux/CI, dữ liệu thực nghiệm người dùng và kết quả đo lại độ phủ nhánh Backend.
+Trên Staging, 28/29 ca vận hành đạt (96,55%). Nhóm ưu tiên sửa cảnh báo bị thiếu khi nhận phòng (REC-07) và lỗi thay đổi ngày giờ ở cả hai lượt tìm phòng theo giờ. Nhóm cũng cần kiểm tra lại bảng kê khi đổi mã đơn và cách hiển thị bộ lọc trên điện thoại.
 
-Trong Tuần 12, nhóm tập trung hoàn thiện các nội dung còn lại, báo cáo khóa luận và chuẩn bị báo cáo trước Hội đồng.
+Trong Tuần 12, nhóm sẽ tổ chức các phiên thử trực tiếp, đo KPI và thu phiếu SUS. Nhóm cũng cần chạy lại k6 trên Linux/CI, đo lại độ phủ nhánh Backend, hoàn thiện khóa luận và chuẩn bị báo cáo trước Hội đồng.
