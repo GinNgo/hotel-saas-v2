@@ -31,7 +31,7 @@ Các công cụ hỗ trợ phát triển phần mềm được ghi nhận riêng
 | 05–06 | [Khai báo tuần 05–06](../reports/KHAI-BAO-AI-TUAN-05-06-DE-TAI-578.md), [Tuần 05](../reports/BAO-CAO-NOP-TUAN-5-VA-KHAI-BAO-AI-CHINH-THUC.md), [Tuần 06](../reports/BAO-CAO-NOP-TUAN-6-VA-KHAI-BAO-AI-CHINH-THUC.md) | OTP, triển khai và giám sát, hóa đơn QR, kiểm thử tải, hoàn tiền D23, SignalR và cách ly chi nhánh. | An: Google Antigravity IDE; Nguyên: OpenAI Codex; Tân: Google Antigravity IDE, OpenAI Codex |
 | 07 | [Khai báo tuần 07](../reports/KHAI-BAO-AI-TUAN-07-DE-TAI-578.md) | Xác thực, phân quyền, đối soát SePay/VietQR, kiểm thử k6, vận hành PMS và E2E. | An: Google Antigravity IDE; Nguyên: OpenAI Codex; Tân: Google Antigravity IDE |
 | 08 | [Khai báo tuần 08](../reports/KHAI-BAO-AI-TUAN-08-DE-TAI-578.md) | Giám sát Prometheus, Loki, Promtail và Grafana, kiểm thử Playwright và k6, cải thiện khả năng tiếp cận. | An: Google Antigravity; Nguyên: Kiro; Tân: Google Antigravity |
-| 09 | [Khai báo tuần 09](../reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md) | Tích hợp Gemini, ca thu ngân, hồ sơ khách hàng, khóa phòng thông minh, đo tải và kiểm thử E2E. | An: Google Antigravity; Nguyên: Kiro (theo bản khai tuần); Tân: Google Antigravity |
+| 09 | [Khai báo tuần 09](../reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md) | Tích hợp Gemini, ca thu ngân, hồ sơ khách hàng, khóa phòng thông minh, đo tải và kiểm thử E2E. | An: Google Antigravity; Nguyên: Kiro (Claude Opus 5.5); Tân: Google Antigravity |
 | 10 | [Khai báo tuần 10](../reports/KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) | Tối ưu danh mục tỉnh, xác thực Firebase JWKS, hóa đơn walk-in, WCAG 2.1 AA, VietQR, SmartLock và kiểm thử hồi quy. | An: Google Antigravity; Nguyên: ChatGPT, OpenAI Codex; Tân: Google Antigravity |
 | 11 | [Khai báo Tuần 11](../reports/KHAI-BAO-AI-TUAN-11-DIEN-FORM.md) | Quản lý phụ thu, giám sát và khôi phục hệ thống, kiểm tra khả năng tiếp cận, kiểm thử hồi quy, chuẩn bị UAT, KPI, SUS và hoàn thiện tài liệu. | An: Google Antigravity; Nguyên: ChatGPT, OpenAI Codex; Tân: ChatGPT, Google Antigravity |
 
@@ -95,7 +95,7 @@ Các mục dưới đây ghi nhận 12 trường hợp nhóm phát hiện vấn 
 | - | - |
 | **Thời gian** | 05/12/2026 |
 | **Thành viên** | Nguyễn Khôi Nguyên (`24TX810011`) |
-| **Công cụ và mô hình** | Chưa xác nhận: bản khai Tuần 09 ghi Kiro (`Claude Opus 5.5`); nhật ký ghi ChatGPT/OpenAI Codex (`GPT-6 Codex`). |
+| **Công cụ và mô hình** | Kiro (`Claude Opus 5.5`) |
 | **Nội dung yêu cầu AI (tóm tắt)** | Định dạng giá trị tiền tệ VND trên tooltip biểu đồ doanh thu bằng `Intl.NumberFormat('vi-VN')` và tổng hợp kết quả kiểm thử tải k6 trên Staging. |
 | **Kết quả AI đề xuất** | Đề xuất truyền trực tiếp `context.parsed.y` vào hàm định dạng mà chưa xử lý giá trị `null` của Chart.js. |
 | **Kiểm tra, chỉnh sửa và kiểm chứng** | Khôi Nguyên bổ sung điều kiện kiểm tra dữ liệu rỗng, hiển thị dấu `-` thay vì định dạng giá trị `null`. Sau khi sửa lỗi kiểu `TS2345`, chạy lại `npm --prefix frontend run build` đạt 0 lỗi. |
