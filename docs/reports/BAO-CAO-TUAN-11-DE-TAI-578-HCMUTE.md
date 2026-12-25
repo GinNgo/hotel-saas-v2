@@ -257,8 +257,6 @@ Trong Tuần 11, nhóm sử dụng AI để hỗ trợ phân tích yêu cầu, l
 
 Nhóm kiểm tra lại các đề xuất của AI thông qua mã nguồn, kết quả kiểm thử và nhật ký triển khai. Các vấn đề được phát hiện và xử lý gồm lỗi lưu trạng thái rollback, xử lý trạng thái Folio và nhãn điều hướng trang giám sát.
 
-Nội dung khai báo chi tiết và các prompt thực hiện được trình bày tại [Khai báo sử dụng AI Tuần 11](KHAI-BAO-AI-TUAN-11-DIEN-FORM.md).
-
 ---
 
 ## 5. Các công việc còn lại và kế hoạch thực hiện Tuần 12
