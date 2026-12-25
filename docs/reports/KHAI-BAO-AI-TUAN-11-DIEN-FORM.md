@@ -11,7 +11,7 @@
 
 Trong Tuần 11, nhóm sử dụng AI để hỗ trợ lập trình, kiểm thử, tìm nguyên nhân lỗi, chuẩn bị biểu mẫu thực nghiệm người dùng và hoàn thiện tài liệu báo cáo.
 
-Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viên, không phải bản ghi nguyên văn toàn bộ cuộc trao đổi với AI.
+Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viên.
 
 ## 1. Công cụ AI (Ô 1)
 
@@ -27,8 +27,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 | - | - | - |
 | Ngô Võ Tuấn An | Google Antigravity | Gemini 4 Neon, Gemini 4 Carbon, Gemini 4 Hydrogen |
 | Nguyễn Khôi Nguyên | ChatGPT, OpenAI Codex | GPT-6.3 Astra |
-| Trần Trọng Tân | ChatGPT | GPT-6.2 Sol |
-| Trần Trọng Tân | Google Antigravity | Gemini 4 Neon |
+| Trần Trọng Tân | ChatGPT, Google Antigravity | GPT-6.2 Sol, Gemini 4 Neon |
 
 ## 3. Prompt đã dùng (Ô 3)
 
@@ -54,13 +53,13 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Cập nhật tài liệu SRS/SDD, sơ đồ thiết kế và hình ảnh minh chứng.
 
-- Tổng hợp nội dung của các thành viên, đối chiếu số liệu kiểm thử và hoàn thiện dự thảo báo cáo khóa luận.
+- Tổng hợp nội dung của các thành viên, đối chiếu số liệu kiểm thử và hoàn thiện dự thảo báo cáo cuối kỳ.
 
 ### 3.2. Nguyễn Khôi Nguyên
 
 **Kiểm tra giao diện và khả năng tiếp cận**
 
-- Đối chiếu kết quả đo độ phủ kiểm thử Frontend và các chức năng của trang giám sát.
+- Đối chiếu kết quả đo độ phủ kiểm thử Frontend và chức năng giám sát.
 
 - Kiểm tra lỗi không khớp giữa nội dung hiển thị và thuộc tính `aria-label` theo WCAG 2.1 AA.
 
@@ -72,13 +71,13 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Chuẩn bị phiếu khảo sát SUS, mã tạo Google Forms và bảng tính tổng hợp kết quả.
 
-- Xây dựng bảng ghi nhận thời gian từ khi khách tìm kiếm phòng đến khi giữ phòng thành công.
+- Xây dựng biểu mẫu ghi nhận thời gian từ khi khách tìm kiếm phòng đến khi giữ phòng thành công.
 
 **Chuẩn bị báo cáo cuối kỳ**
 
 - Tổng hợp kết quả kiểm thử hiệu năng, SignalR, độ phủ Frontend và khả năng tiếp cận.
 
-- Đối chiếu số liệu với các biên bản kiểm thử đã có.
+- Đối chiếu số liệu với các biên bản kiểm thử đã có và biên soạn nội dung báo cáo theo phần được phân công.
 
 ### 3.3. Trần Trọng Tân
 
@@ -88,7 +87,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Kiểm tra phân quyền truy cập chức năng giám sát đối với từng vai trò.
 
-- Chạy lại các bài kiểm thử Backend, Frontend và Playwright trên Local và Staging.
+- Chạy lại các bài kiểm thử Backend, Frontend và Playwright trên Local; kiểm tra các kịch bản Playwright chỉ đọc trên Staging.
 
 **Kiểm tra quy tắc chống đặt phòng trùng**
 
@@ -100,9 +99,15 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Chuẩn bị 29 kịch bản nghiệp vụ dành cho lễ tân, thu ngân và nhân viên buồng phòng.
 
-- Xây dựng công cụ ghi nhận thời gian thao tác, khảo sát SUS và tổng hợp dữ liệu CSV.
+- Chuẩn bị công cụ ghi nhận thời gian thao tác, khảo sát SUS và tổng hợp dữ liệu CSV.
 
-- Diễn tập các kịch bản bằng Playwright, ghi nhận kết quả kiểm thử kỹ thuật riêng với kết quả thực nghiệm người dùng.
+- Diễn tập các kịch bản bằng Playwright và ghi nhận kết quả kiểm thử kỹ thuật.
+
+**Hoàn thiện tài liệu báo cáo**
+
+- Rà soát nội dung báo cáo tiến độ và khai báo sử dụng AI.
+
+- Đối chiếu số liệu, lịch sử commit và kiểm tra các đường dẫn minh chứng.
 
 ## 4. Nội dung AI tạo ra (Ô 4)
 
@@ -114,7 +119,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Bản dự thảo biên bản kiểm tra bảo mật, sao lưu và khôi phục dữ liệu.
 
-- Sơ đồ thiết kế, nội dung cập nhật tài liệu và dự thảo báo cáo khóa luận.
+- Sơ đồ thiết kế, nội dung cập nhật tài liệu và dự thảo báo cáo cuối kỳ.
 
 ### 4.2. Nguyễn Khôi Nguyên
 
@@ -134,7 +139,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Kịch bản diễn tập nghiệp vụ, công cụ hỗ trợ UAT, biểu mẫu KPI, SUS và mã tổng hợp dữ liệu CSV.
 
-- Bảng tổng hợp kết quả kiểm thử và bản dự thảo báo cáo cá nhân Tuần 11.
+- Bảng tổng hợp kết quả kiểm thử, dự thảo báo cáo cá nhân và đề xuất chỉnh sửa báo cáo tiến độ, khai báo sử dụng AI.
 
 ## 5. Phần sinh viên đã kiểm tra, chỉnh sửa và hoàn thiện (Ô 5)
 
@@ -146,7 +151,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Đối chiếu kết quả sao lưu và khôi phục, ghi nhận dữ liệu khớp 8/8 bảng và 710/710 dòng.
 
-- Rà soát hình ảnh minh chứng, loại bỏ ảnh có thông tin nhạy cảm và đối chiếu lại số liệu trước khi đưa vào báo cáo.
+- Rà soát hình ảnh minh chứng, loại bỏ ảnh có thông tin nhạy cảm và đối chiếu số liệu trước khi đưa vào báo cáo.
 
 - Kiểm tra kết quả CI/CD và triển khai phiên bản ngày 25/12/2026 trên VPS.
 
@@ -164,7 +169,7 @@ Nội dung prompt được tóm tắt theo nhiệm vụ của từng thành viê
 
 - Phát hiện tên truy cập của liên kết đến trang giám sát thiếu nội dung “4-Tier” so với nhãn hiển thị. Đã chỉnh sửa và bổ sung bài kiểm thử hồi quy.
 
-- Kết quả kiểm thử bố cục quản trị đạt 11/11 bài. Cần tiếp tục quét lại toàn trang trên Staging.
+- Kết quả kiểm thử bố cục quản trị đạt 11/11 bài. Cần tiếp tục kiểm tra lại toàn trang trên Staging.
 
 - Kiểm tra công thức tính điểm SUS, xử lý câu trả lời thiếu, mã người tham gia trùng và kết quả ngoài thang điểm.
 
@@ -184,21 +189,25 @@ Các biểu mẫu khảo sát đã được chuẩn bị nhưng chưa có dữ l
 
 ### 5.3. Trần Trọng Tân
 
-- Đối chiếu mã nguồn chức năng ghi nhận lỗi phía Client đã được nhóm tích hợp. Kết quả kiểm tra đạt 10/10 tiêu chí, không phát hiện lỗi cần chỉnh sửa.
+- Đối chiếu mã nguồn chức năng ghi nhận lỗi phía Client đã được nhóm tích hợp, kết quả kiểm tra đạt 10/10 tiêu chí.
 
 - Chạy lại kiểm thử ngày 22/12, ghi nhận Backend 1.148/1.148, Frontend 1.224/1.224 và Playwright Local 19/19 bài đạt.
 
-- Kiểm tra 5/5 kịch bản chỉ đọc trên Staging. Còn 14 kịch bản chưa thực hiện do thiếu tài khoản phù hợp với quyền truy cập.
+- Kiểm tra 5/5 kịch bản chỉ đọc trên Staging. Còn 14 kịch bản chưa thực hiện trong đợt kiểm thử này do điều kiện tài khoản và quyền truy cập.
 
 - Đối chiếu dữ liệu Staging, xác nhận 48/48 cơ sở có cấu hình thời gian đệm 30 phút và không phát hiện trường hợp đặt phòng trùng trong phạm vi kiểm tra.
 
-- Điều chỉnh các bước kiểm tra trong kịch bản diễn tập UAT, xác minh kết quả của 29/29 ca nghiệp vụ trên Local.
+- Điều chỉnh các bước kiểm tra trong kịch bản diễn tập UAT, xác minh kết quả 29/29 ca nghiệp vụ trên Local.
 
-- Rà soát công cụ đo KPI, phiếu SUS và dữ liệu xuất CSV trước khi sử dụng trong phiên thực nghiệm.
+- Rà soát công cụ đo KPI, phiếu SUS và dữ liệu xuất CSV trước khi sử dụng trong thực nghiệm.
 
-Kết quả kiểm thử tự động được ghi nhận riêng. Nhóm chưa sử dụng thời gian chạy Playwright để thay thế số liệu thao tác của người dùng và chưa có phiếu SUS hợp lệ.
+- Rà soát và chỉnh sửa báo cáo tiến độ, khai báo sử dụng AI; đối chiếu nội dung với lịch sử commit và kết quả kiểm thử.
+
+Kết quả kiểm thử tự động được ghi nhận riêng với kết quả thực nghiệm người dùng. Nhóm chưa có phiếu SUS hợp lệ để tổng hợp điểm đánh giá.
 
 **Minh chứng:**
+
+- [Commit 6d5a80b](https://github.com/GinNgo/hotel-saas-v2/commit/6d5a80b).
 
 - [Báo cáo cá nhân Trần Trọng Tân](BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md).
 
