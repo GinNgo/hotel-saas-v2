@@ -398,6 +398,14 @@ Khi [xác nhận thanh toán](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb
 
 [Dịch vụ quét đơn hết hạn](https://github.com/GinNgo/hotel-saas-v2/blob/d81fb015613af1904825480c0e302bcf71d41989/backend/src/HotelSaas.Infrastructure/Services/ExpiredHoldSweepBackgroundService.cs#L36) có chu kỳ mặc định 15 giây. Dịch vụ tách từng đơn vị và cơ sở khi xử lý. Chu kỳ quét không bảo đảm mọi màn hình đồng bộ trong 15 giây. Cần quan sát cả trang khách, chủ cơ sở và lễ tân tại thời điểm hết hạn.
 
+### 6.4. Đối chiếu và làm rõ tài liệu thiết kế
+
+- Giờ nhận và trả phòng: tài liệu thiết kế tại mốc ccedbb9 ghi khung giờ mặc định 12:00–12:00. Qua đối chiếu mã nguồn [tạo chi nhánh](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/backend/src/HotelSaas.Application/Properties/Commands/CreateProperty/CreatePropertyCommand.cs#L108-L109) và [đăng ký đối tác](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/backend/src/HotelSaas.Application/Auth/Commands/RegisterPartner/RegisterPartnerCommandHandler.cs#L196-L197), luồng khởi tạo cơ sở đặt mặc định giờ nhận phòng 14:00 và giờ trả phòng 12:00. Khung giờ thực tế phụ thuộc cấu hình của từng chi nhánh; thời gian đệm dọn phòng tối thiểu là 30 phút.
+
+- Hiệu năng: kết quả p99 của API danh mục tỉnh đạt 213,66 ms ngày 12/12/2026, nhưng lần đo ngày 17/12/2026 đạt 446,82 ms, vượt ngưỡng 400 ms. Ở tải 50 VUs ngày 12/12, p95 tìm kiếm phòng là 106,47 ms, song 3.856/4.576 yêu cầu (84,26%) bị giới hạn tần suất HTTP 429. Kết quả này chưa đủ để khẳng định hệ thống đáp ứng toàn bộ tải. Xem [kết quả ngày 12/12](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/reports/load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md) và [kết quả ngày 17/12](https://github.com/GinNgo/hotel-saas-v2/blob/ccedbb99a96e36a97254b9259399adf28b11ae99/docs/reports/load-tests/SIGNALR-AND-FINAL-SHA-K6-2026-12-17.md).
+
+- Khả năng tiếp cận: nhóm thực hiện kiểm tra tự động theo WCAG 2.1 AA và khắc phục các lỗi phát hiện trong phạm vi các màn hình được kiểm thử. Kết quả không đồng nghĩa toàn bộ hệ thống đã được chứng nhận tuân thủ WCAG 2.1 AA.
+
 ## 7. Tổng hợp kết quả
 
 Nhóm đã xây dựng bộ tài liệu đặc tả yêu cầu và thiết kế hệ thống gồm 8 tài liệu SRS, 10 tài liệu SDD, 73 Use Case, 198 sơ đồ thiết kế và 73 Test Case nghiệp vụ với 175 tiêu chí cần kiểm tra.
