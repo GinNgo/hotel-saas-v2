@@ -99,7 +99,7 @@ export class GuestAccountService {
 
     return this.http
       .get<ApiResponse<GuestPagedBookingsDto>>(`${this.apiUrl}/bookings`, { params })
-      .pipe(map((res) => res.data));
+      .pipe(map((res) => requireGuestData(res)));
   }
 
   getLoyaltyProfile(): Observable<GuestProfileResponseDto> {
@@ -116,13 +116,13 @@ export class GuestAccountService {
 
     return this.http
       .get<ApiResponse<LoyaltyPointLedgerItemDto[]>>(`${this.apiUrl}/loyalty-ledger`, { params })
-      .pipe(map((res) => res.data ?? []));
+      .pipe(map((res) => requireGuestData(res)));
   }
 
   getInvoices(): Observable<GuestInvoiceRecordDto[]> {
     return this.http
       .get<ApiResponse<GuestInvoiceRecordDto[]>>(`${this.apiUrl}/invoices`)
-      .pipe(map((res) => res.data ?? []));
+      .pipe(map((res) => requireGuestData(res)));
   }
 
   getInvoicePrintView(invoiceOrReservationId: string): Observable<GuestInvoiceRecordDto> {

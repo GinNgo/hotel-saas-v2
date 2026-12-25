@@ -183,7 +183,7 @@ interface DirectBookingBenefit {
               class="rounded-3xl border border-[var(--border-subtle)] bg-[var(--surface-card)] overflow-hidden"
             >
               <app-empty-state
-                icon="pi-tag"
+                illustration="offers"
                 [title]="emptyStateTitle()"
                 [description]="emptyStateDescription()"
                 [actionLabel]="emptyStateActionLabel()"

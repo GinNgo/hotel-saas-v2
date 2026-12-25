@@ -26,6 +26,21 @@ public sealed record GuestPropertySummaryDto(
     string? City
 );
 
+public sealed record GuestPagedBookingsDto(
+    IReadOnlyList<GuestBookingSummaryDto> Items,
+    int TotalCount,
+    int Page,
+    int PageSize,
+    int ActiveCount,
+    decimal NetPaidVnd,
+    GuestBookingSummaryDto? FeaturedBooking
+)
+{
+    public int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
+    public bool HasPreviousPage => Page > 1;
+    public bool HasNextPage => Page < TotalPages;
+}
+
 public sealed record GuestBookingSummaryDto(
     Guid Id,
     string Reference,
@@ -38,7 +53,9 @@ public sealed record GuestBookingSummaryDto(
     decimal TotalAmount,
     string Currency = "VND",
     DateTime CreatedAtUtc = default,
-    string? LookupToken = null
+    string? LookupToken = null,
+    DateTime? CheckInTime = null,
+    DateTime? CheckOutTime = null
 );
 
 public sealed record GuestBookingDetailDto(

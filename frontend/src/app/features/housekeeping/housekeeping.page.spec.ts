@@ -1,6 +1,7 @@
 import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { Injector, runInInjectionContext, signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
 import { of, throwError, Subject } from 'rxjs';
 import { HousekeepingPage } from './housekeeping.page';
 import { RoomService } from '../../core/services/room.service';
@@ -11,7 +12,7 @@ import { NotificationService } from '../../core/services/notification.service';
 import { NotificationItem, RealtimeConnectionState } from '../../shared/components/notification-bell/notification-bell.model';
 import { RoomDto } from '../../core/models/room.model';
 import { RoomStatus } from '../../core/models/enums';
-import { HousekeepingPriority, HousekeepingTaskDto, HousekeepingTaskStatus } from '../../core/models/housekeeping.model';
+import { HousekeepingPriority, HousekeepingStaffOptionDto, HousekeepingTaskDto, HousekeepingTaskStatus } from '../../core/models/housekeeping.model';
 import { HttpErrorResponse } from '@angular/common/http';
 
 describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
@@ -641,7 +642,7 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
     });
   });
 
-  describe('Receptionist Direct Coordination (Zero Cleaner Account Required)', () => {
+  describe('Housekeeping task queue and receptionist coordination', () => {
     const sampleTask: HousekeepingTaskDto = {
       id: 'task-101',
       roomId: 'room-2',
@@ -660,8 +661,8 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       updatedAtUtc: '2026-10-18T08:00:00Z'
     };
 
-    function createWithHousekeepingService(staffList: Array<{ userId: string; fullName: string; staffRole: string }>) {
-      const mockHkService = {
+    function taskService(staffList: HousekeepingStaffOptionDto[]) {
+      return {
         getTasks: vi.fn().mockReturnValue(of([sampleTask])),
         getAssignableStaff: vi.fn().mockReturnValue(of(staffList)),
         createTask: vi.fn(),
@@ -680,7 +681,10 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
           notes: 'Cô Lan đã dọn xong'
         }))
       };
+    }
 
+    function createWithHousekeepingService(staffList: HousekeepingStaffOptionDto[]) {
+      const mockHkService = taskService(staffList);
       const injector = Injector.create({
         providers: [
           { provide: RoomService, useValue: mockRoomService },
@@ -693,6 +697,270 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       const comp = runInInjectionContext(injector, () => new HousekeepingPage());
       return { comp, mockHkService };
     }
+
+    const staff = { userId: 'hk-1', fullName: 'Lan', staffRole: 'Housekeeper' };
+    const claimed = {
+      ...sampleTask, status: HousekeepingTaskStatus.Claimed,
+      assignedToUserId: staff.userId, assignedToName: staff.fullName
+    };
+
+    async function renderQueue(tasks: HousekeepingTaskDto[] = [sampleTask]) {
+      const service = taskService([staff]);
+      service.getTasks.mockReturnValue(of(tasks));
+      const events = signal<readonly NotificationItem[]>([]);
+      const hub = {
+        connectionState: signal<RealtimeConnectionState>('connected'),
+        activePropertyId: signal('prop-1'), activeTenantId: signal('tenant-1'), notifications: events
+      };
+      TestBed.configureTestingModule({
+        imports: [HousekeepingPage],
+        providers: [
+          { provide: RoomService, useValue: mockRoomService },
+          { provide: AlertService, useValue: mockAlertService },
+          { provide: AuthService, useValue: mockAuthService },
+          { provide: NotificationService, useValue: hub },
+          { provide: HousekeepingService, useValue: service }
+        ]
+      });
+      const fixture = TestBed.createComponent(HousekeepingPage);
+      const root: HTMLElement = fixture.nativeElement;
+      const find = (selector: string) => {
+        const element = root.querySelector<HTMLElement>(selector);
+        if (!element) throw new Error('Missing control ' + selector);
+        return element;
+      };
+      const click = (selector: string) => {
+        find(selector).click();
+        fixture.detectChanges();
+      };
+      const fill = (selector: string, value: string) => {
+        const input = find(selector) as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement;
+        input.value = value;
+        input.dispatchEvent(new Event(input instanceof HTMLSelectElement ? 'change' : 'input'));
+        fixture.detectChanges();
+      };
+      fixture.detectChanges();
+      await fixture.whenStable();
+      return { service, events, hub, fixture, root, find, click, fill };
+    }
+
+    const claim = '[aria-label="Tự nhận việc phòng 102"]';
+    const start = '[aria-label="Bắt đầu dọn phòng 102"]';
+    const finish = '[aria-label="Hoàn tất dọn phòng 102"]';
+    const note = '[data-testid="task-quick-note-input"]';
+    const assign = '[aria-label="Phân công nhân viên cho phòng 102"]';
+    const create = 'button[aria-label="Tạo nhiệm vụ dọn phòng mới"]';
+    const refresh = '[aria-label="Làm mới dữ liệu buồng phòng"]';
+    const board = '[role="tab"]:nth-child(2)';
+
+    it('receives checkout via SignalR with polling off, claims once and hands a clean room back to reception', async () => {
+      const { service, events, fixture, root, find, click, fill } = await renderQueue([]);
+      click('[aria-label^="Tự làm mới"]');
+      expect(root.textContent).toContain('Hàng đợi buồng phòng đang trống');
+      service.getTasks.mockReturnValue(of([{ ...sampleTask, effectivePriority: HousekeepingPriority.Urgent }]));
+      events.set([{
+        id: 'checkout', type: 'RoomNeedsCleaning', propertyId: 'prop-1', tenantId: 'tenant-1',
+        title: 'Trả phòng', message: 'Phòng 102', isRead: false, createdAtUtc: sampleTask.createdAtUtc
+      }]);
+      fixture.detectChanges();
+      expect(find('progress').getAttribute('aria-label')).toBe('Nhiệm vụ đã hoàn tất');
+      expect(find('[data-testid="task-arrival-unknown"]').textContent).toContain('Xác nhận giờ bàn giao');
+      const response = new Subject<HousekeepingTaskDto>();
+      service.claimTask.mockReturnValue(response);
+      click(claim);
+      expect(find(claim).matches(':disabled')).toBe(true);
+      click(claim);
+      expect(service.claimTask).toHaveBeenCalledExactlyOnceWith(sampleTask.id, 'prop-1');
+      response.next(claimed);
+      fixture.detectChanges();
+      expect(root.querySelector(claim)).toBeNull();
+      expect(root.textContent).toContain('Đã nhận việc');
+      click(start);
+      expect(service.startTask).toHaveBeenCalledExactlyOnceWith(sampleTask.id, 'prop-1');
+      expect(root.querySelector(start)).toBeNull();
+      fill(note, '  Đã thay khăn  ');
+      service.completeTask.mockReturnValueOnce(of({
+        ...claimed, status: HousekeepingTaskStatus.Completed, roomStatus: RoomStatus.Clean, notes: 'Đã thay khăn'
+      }));
+      click(finish);
+      expect(service.completeTask).toHaveBeenCalledExactlyOnceWith(sampleTask.id, 'prop-1', 'Đã thay khăn');
+      expect(root.querySelector(finish)).toBeNull();
+      expect(root.textContent).toContain('Ghi chú: Đã thay khăn');
+      expect(root.textContent).toContain('Sẵn sàng');
+      expect(root.querySelector('progress')?.value).toBe(1);
+      expect(fixture.componentInstance.rooms().find(r => r.id === sampleTask.roomId)?.status).toBe(RoomStatus.Clean);
+    });
+
+    it('hides task controls and room transitions for read-only staff on both tabs', async () => {
+      mockAuthService.hasPermission.mockReturnValue(false);
+      const { root, click } = await renderQueue();
+      expect(root.textContent).toContain('Phòng 102');
+      for (const selector of [create, assign, claim, start, note]) expect(root.querySelector(selector)).toBeNull();
+      click(board);
+      expect(root.textContent).toContain('Chỉ xem (Không có quyền cập nhật)');
+      expect(root.querySelector('button[title="Bắt đầu dọn dẹp"]')).toBeNull();
+      expect(root.querySelector('[aria-label*="bảo trì"]')).toBeNull();
+    });
+
+    it('shows who won a conflicting claim and preserves handover notes on action failures', async () => {
+      const { service, root, click, fill, find } = await renderQueue();
+      service.claimTask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 409 })));
+      service.getTasks.mockReturnValueOnce(of([claimed]));
+      click(claim);
+      expect(root.querySelector(claim)).toBeNull();
+      expect(root.textContent).toContain('Phụ trách: Lan');
+      fill(note, 'Cần thêm khăn');
+      service.startTask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })));
+      click(start);
+      expect(mockAlertService.toastError).toHaveBeenCalledWith('Không thể bắt đầu dọn phòng.');
+      expect(find(start).matches(':disabled')).toBe(false);
+      click(start);
+      expect(service.startTask).toHaveBeenLastCalledWith(sampleTask.id, 'prop-1', 'Cần thêm khăn');
+      fill(note, 'Đã đủ khăn');
+      service.completeTask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({
+        status: 409, error: { message: 'Phòng đang bảo trì' }
+      })));
+      click(finish);
+      expect(mockAlertService.toastError).toHaveBeenLastCalledWith('Phòng đang bảo trì');
+      expect((find(note) as HTMLInputElement).value).toBe('Đã đủ khăn');
+      expect(find(finish).matches(':disabled')).toBe(false);
+      expect(root.querySelector('progress')?.value).toBe(0);
+    });
+
+    it('combines compact filters, retries a failed request and clears the empty result in one click', async () => {
+      const { service, root, click, fill, find } = await renderQueue();
+      const more = 'button[aria-expanded]';
+      click(more);
+      expect(find(more).getAttribute('aria-expanded')).toBe('true');
+      fill('[aria-label^="Lọc theo trạng thái"]', 'Claimed');
+      fill('[aria-label="Lọc theo mức độ ưu tiên"]', 'High');
+      service.getTasks.mockReturnValueOnce(throwError(() => new Error('offline'))).mockReturnValueOnce(of([]));
+      click('[aria-label="Chỉ hiện việc được giao cho tôi"]');
+      expect(find(more).textContent).toContain('Lọc thêm (2)');
+      expect(find('[role="alert"]').textContent).toContain('Không thể tải hàng đợi');
+      click('app-empty-state button');
+      expect(service.getTasks).toHaveBeenLastCalledWith('prop-1', {
+        status: 'Claimed', priority: 'High', assignedToMe: true
+      });
+      expect(root.textContent).toContain('Không có nhiệm vụ phù hợp');
+      click('app-empty-state button');
+      expect(service.getTasks).toHaveBeenLastCalledWith('prop-1', {
+        status: null, priority: null, assignedToMe: null
+      });
+      expect(find(more).textContent?.trim()).toBe('Lọc thêm');
+      expect(root.textContent).toContain('Phòng 102');
+    });
+
+    it('keeps a failed task draft, prevents double submission and clears the draft on reopen', async () => {
+      const { service, root, find, click, fill, fixture } = await renderQueue([]);
+      const submit = '[role="dialog"] button:last-child:not([aria-label])';
+      click(create);
+      fill('[aria-label="Chọn phòng cần dọn"]', '');
+      expect(find(submit).matches(':disabled')).toBe(true);
+      fill('[aria-label="Chọn phòng cần dọn"]', sampleTask.roomId);
+      fill('[aria-label="Chọn mức độ ưu tiên"]', 'High');
+      fill('[aria-label="Chọn nhân viên phụ trách"]', staff.userId);
+      fill('textarea', '  Thay ga  ');
+      const retry = new Subject<HousekeepingTaskDto>();
+      service.createTask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+        .mockReturnValueOnce(retry);
+      click(submit);
+      expect(mockAlertService.toastError).toHaveBeenCalledWith('Không thể tạo nhiệm vụ dọn phòng.');
+      click(submit);
+      expect(find(submit).matches(':disabled')).toBe(true);
+      click(submit);
+      expect(service.createTask).toHaveBeenCalledTimes(2);
+      expect(service.createTask).toHaveBeenLastCalledWith({
+        propertyId: 'prop-1', roomId: sampleTask.roomId, priority: 'High',
+        assignedToUserId: staff.userId, notes: 'Thay ga'
+      });
+      retry.next({ ...claimed, effectivePriority: HousekeepingPriority.High, notes: 'Thay ga' });
+      const dialog = '[role="dialog"]';
+      fixture.detectChanges();
+      expect(root.querySelector(dialog)).toBeNull();
+      expect(root.textContent).toContain('Ghi chú: Thay ga');
+      click(create);
+      expect(root.querySelector('textarea')?.value).toBe('');
+      click('[aria-label="Đóng hộp thoại tạo nhiệm vụ"]');
+      expect(root.querySelector(dialog)).toBeNull();
+    });
+
+    it('blocks unverified rooms until reload, then assigns staff and shows the local handover deadline', async () => {
+      const { service, root, find, click, fill } = await renderQueue([
+        { ...sampleTask, roomStatus: null, hasUpcomingCheckIn: true }
+      ]);
+      expect(root.textContent).toContain('Chờ xác minh');
+      expect(root.querySelector(assign)).toBeNull();
+      service.getTasks.mockReturnValueOnce(of([{ ...sampleTask, nextCheckInAtUtc: '2027-01-16T07:30:00Z' }]));
+      click('[aria-label="Tải lại trạng thái phòng 102"]');
+      expect(find('[data-testid="task-arrival"]').textContent).toContain('14:30');
+      service.assignTask.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 403 })))
+        .mockReturnValueOnce(of(claimed));
+      fill(assign, staff.userId);
+      expect(mockAlertService.toastError).toHaveBeenCalledWith('Không thể phân công nhiệm vụ.');
+      expect(root.textContent).toContain('Chưa phân công');
+      fill(assign, '');
+      fill(assign, staff.userId);
+      expect(service.assignTask).toHaveBeenCalledTimes(2);
+      expect(service.assignTask).toHaveBeenLastCalledWith(sampleTask.id, 'prop-1', staff.userId);
+      expect(root.textContent).toContain('Phụ trách: Lan');
+    });
+
+    it.each([
+      [403, {}, 'Bạn không có quyền cập nhật trạng thái buồng phòng.'],
+      [400, { title: 'Phòng bận' }, 'Phòng bận'],
+      [400, { message: 'Đã có khách' }, 'Đã có khách'],
+      [500, {}, 'Đã có lỗi xảy ra khi cập nhật trạng thái buồng phòng.']
+    ] as const)('leaves the room dirty and releases the update lock after HTTP %i (%s)', async (status, error, message) => {
+      const { fixture, root, click } = await renderQueue();
+      click(board);
+      expect(root.textContent).toContain('Đang có khách lưu trú');
+      mockRoomService.updateRoomStatus.mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status, error })));
+      click('[title="Bắt đầu dọn dẹp"]');
+      expect(mockAlertService.toastError).toHaveBeenCalledWith(message);
+      expect(fixture.componentInstance.updatingRoomId()).toBeNull();
+      expect(fixture.componentInstance.dirtyCount()).toBe(1);
+      expect(root.querySelector('[title="Bắt đầu dọn dẹp"]')).not.toBeNull();
+    });
+
+    it('requires another cleaning after maintenance and handles a live room status update without reloading', async () => {
+      const { fixture, root, click } = await renderQueue();
+      click(board);
+      mockRoomService.updateRoomStatus.mockReturnValueOnce(of({ ...samplePage1Rooms[4], status: RoomStatus.Dirty }));
+      click('[title^="Hoàn tất bảo trì"]');
+      expect(mockRoomService.updateRoomStatus).toHaveBeenCalledExactlyOnceWith(
+        'room-5', RoomStatus.Dirty, RoomStatus.OutOfService
+      );
+      expect(fixture.componentInstance.dirtyCount()).toBe(2);
+      mockRoomService.getRooms.mockClear();
+      mockRoomService.roomStatusChanged.set({ roomId: 'room-5', status: RoomStatus.Cleaning });
+      fixture.detectChanges();
+      expect(root.querySelector('[aria-label="Yêu cầu dọn lại phòng 301"]')).not.toBeNull();
+      expect(fixture.componentInstance.dirtyCount()).toBe(1);
+      expect(mockRoomService.getRooms).not.toHaveBeenCalled();
+    });
+
+    it('drops pending queue and staff reads when switching branches', async () => {
+      const { service, hub, fixture, root, click } = await renderQueue();
+      const oldQueue = new Subject<HousekeepingTaskDto[]>();
+      const oldStaff = new Subject<HousekeepingStaffOptionDto[]>();
+      service.getTasks.mockReturnValueOnce(oldQueue).mockReturnValue(of([]));
+      service.getAssignableStaff.mockReturnValueOnce(oldStaff).mockReturnValue(of([]));
+      click(refresh);
+      fixture.componentInstance.loadAssignableStaff();
+      expect(oldQueue.observed && oldStaff.observed).toBe(true);
+      mockAuthService.activePropertyId.set('prop-2');
+      hub.activePropertyId.set('prop-2');
+      fixture.detectChanges();
+      expect(service.getTasks).toHaveBeenLastCalledWith('prop-2', expect.objectContaining({ status: null }));
+      expect(service.getAssignableStaff).toHaveBeenLastCalledWith('prop-2');
+      expect(oldQueue.observed || oldStaff.observed).toBe(false);
+      oldQueue.next([claimed]);
+      oldStaff.next([staff]);
+      fixture.detectChanges();
+      expect(root.textContent).toContain('Hàng đợi buồng phòng đang trống');
+      expect(fixture.componentInstance.housekeepingStaff()).toEqual([]);
+    });
 
     it('formats the arrival in Vietnam time and leaves an unknown handover time blank', () => {
       const { comp } = createWithHousekeepingService([]);

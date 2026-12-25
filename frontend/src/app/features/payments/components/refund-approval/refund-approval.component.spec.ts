@@ -18,7 +18,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { signal, WritableSignal } from '@angular/core';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 
 import { RefundApprovalComponent } from './refund-approval.component';
 import { PaymentService } from '../../../../core/services/payment.service';
@@ -175,6 +175,14 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
     ]
   };
 
+  const approved: RefundRequestDetailDto = {
+    ...mockDetail,
+    ...mockRefundItems[1],
+    hoursUntilCheckIn: 72,
+    isFreeCancellation: true,
+    originalPayments: [{ ...mockDetail.originalPayments[0], amount: mockRefundItems[1].paidAmount }]
+  };
+
   beforeEach(async () => {
     activePropertyIdSignal = signal<string | null>('prop-1');
     activePropertyNameSignal = signal<string | null>('LuxeStay Saigon');
@@ -197,7 +205,7 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
         page: 1,
         pageSize: 10
       })),
-      getRefundRequestDetail: vi.fn().mockReturnValue(of(mockDetail)),
+      getRefundRequestDetail: vi.fn((id: string) => of(id === approved.paymentId ? approved : mockDetail)),
       approveRefund: vi.fn().mockReturnValue(of({
         ...mockRefundItems[0],
         status: 'Approved',
@@ -331,7 +339,7 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
     component.actionNotes = 'Đã đối soát';
     component.submitAction();
 
-    expect(mockPaymentService.confirmRefundPayout).toHaveBeenCalledWith('pay-001', 'prop-1', {
+    expect(mockPaymentService.confirmRefundPayout).toHaveBeenCalledWith('pay-002', 'prop-1', {
       payoutMethod: PaymentMethod.BankTransfer,
       bankTransactionRef: 'VCB-998877',
       notes: 'Đã đối soát'
@@ -440,7 +448,7 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
     component.submitAction();
 
     expect(mockPaymentService.confirmRefundPayout).toHaveBeenCalledWith(
-      'pay-001',
+      'pay-002',
       'prop-1',
       expect.objectContaining({
         payoutMethod: PaymentMethod.Cash,
@@ -457,5 +465,260 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
     expect(formatted).toContain('<strong class="text-slate-900 font-bold">Ít nhất 24 giờ trước giờ nhận phòng</strong>');
     expect(formatted).toContain('<strong class="text-rose-700 font-bold">Trong vòng 24 giờ</strong>');
     expect(formatted).toContain('<strong class="text-rose-700 font-bold">Phí phạt 30% tổng giá trị đơn đặt phòng</strong>');
+  });
+
+  describe('Refund desk', () => {
+    const root = (): HTMLElement => fixture.nativeElement;
+    const dialog = () => root().querySelector<HTMLElement>('[role="dialog"]')!;
+    function button(label: string, scope: HTMLElement = root()) {
+      return Array.from(scope.querySelectorAll('button')).find(
+        b => (b.getAttribute('aria-label') || b.textContent.trim()) === label
+      );
+    }
+
+    function click(label: string) {
+      const target = button(label);
+      expect(target, label).toBeDefined();
+      target!.click();
+      fixture.detectChanges();
+    }
+
+    function enter(id: string, value: string) {
+      const field = root().querySelector<HTMLInputElement | HTMLTextAreaElement>('#' + id)!;
+      field.value = value;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      fixture.detectChanges();
+      return field;
+    }
+
+    it('refreshes the approval and permits payout only after the server confirms approval', () => {
+      const response = new Subject<RefundRequestDto>();
+      mockPaymentService.approveRefund.mockReturnValueOnce(response);
+      fixture.detectChanges();
+      click('Xét duyệt');
+      expect(dialog().textContent).toContain('Áp dụng phí phạt');
+      expect(button('Xác nhận chi trả')).toBeUndefined();
+      click('Phê duyệt yêu cầu');
+      enter('approveNotesInput', '   ');
+      click('Xác nhận Duyệt');
+      expect(mockPaymentService.approveRefund).toHaveBeenCalledWith('pay-001', 'prop-1', undefined);
+      expect(button('Đang xử lý...')?.disabled).toBe(true);
+      expect(button('Hủy bỏ')?.disabled).toBe(true);
+      expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+
+      const updated = { ...mockDetail, status: 'Approved', statusName: 'Đã duyệt' };
+      mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(of(updated));
+      mockPaymentService.getRefundRequests.mockReturnValueOnce(of({ items: [updated], totalCount: 1 }));
+      response.next(updated);
+      response.complete();
+      fixture.detectChanges();
+      expect(component.totalPendingCount()).toBe(0);
+      expect(dialog().textContent).toContain('Sẵn sàng chi trả');
+      expect(button('Xác nhận chi trả')?.disabled).toBe(false);
+      expect(button('Phê duyệt yêu cầu')).toBeUndefined();
+    });
+
+    it('requires a reason and makes the rejected request read-only after refresh', () => {
+      const reason = 'Thiếu chứng từ gốc';
+      fixture.detectChanges();
+      click('Xét duyệt');
+      click('Từ chối');
+      click('Xác nhận Từ chối');
+      expect(mockPaymentService.rejectRefund).not.toHaveBeenCalled();
+      enter('rejectReasonInput', '  ' + reason + '  ');
+      mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(of({
+        ...mockDetail, status: 'Rejected', statusName: 'Đã từ chối', rejectionReason: reason
+      }));
+      click('Xác nhận Từ chối');
+      expect(mockPaymentService.rejectRefund).toHaveBeenCalledWith('pay-001', 'prop-1', reason);
+      expect(dialog().textContent).toContain(reason);
+      expect(button('Phê duyệt yêu cầu')).toBeUndefined();
+      expect(button('Xác nhận chi trả')).toBeUndefined();
+    });
+
+    it('records a cash voucher against the approved booking and shows only its business reference', () => {
+      fixture.detectChanges();
+      click('Chi tiết');
+      expect(dialog().textContent).toContain('REF-BOOK-02');
+      expect(dialog().textContent).toContain('Đủ điều kiện miễn phí hủy');
+      click('Xác nhận chi trả');
+      click('Tiền mặt (Cash)');
+      expect(root().textContent).toContain('Số phiếu chi tiền mặt');
+      enter('payoutBankRefInput', ' PC-45 ');
+      enter('payoutNotesInput', '  ');
+      const completed = {
+        ...approved, status: 'Completed', statusName: 'Đã hoàn tiền', method: 'Cash',
+        bankTransactionRef: 'BankRef:PC-45|Notes:internal', paidAtUtc: '2026-11-09T14:00:00Z'
+      };
+      mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(of(completed));
+      mockPaymentService.getRefundRequests.mockReturnValueOnce(of({ items: [completed], totalCount: 1 }));
+      click('Xác nhận Đã Chi Trả');
+      expect(mockPaymentService.confirmRefundPayout).toHaveBeenCalledWith('pay-002', 'prop-1', {
+        payoutMethod: PaymentMethod.Cash, bankTransactionRef: 'PC-45', notes: undefined
+      });
+      expect(component.totalCompletedCount()).toBe(1);
+      expect(dialog().textContent).toContain('Chứng từ: PC-45');
+      expect(dialog().textContent).not.toContain('internal');
+      expect(button('Xác nhận chi trả')).toBeUndefined();
+    });
+
+    it.each([
+      ['approveRefund', 'Xét duyệt', 'Phê duyệt yêu cầu', 'approveNotesInput', 'Xác nhận Duyệt'],
+      ['rejectRefund', 'Xét duyệt', 'Từ chối', 'rejectReasonInput', 'Xác nhận Từ chối'],
+      ['confirmRefundPayout', 'Chi tiết', 'Xác nhận chi trả', 'payoutBankRefInput', 'Xác nhận Đã Chi Trả']
+    ] as const)('retains the input on %s failure and unlocks the form', async (action, open, prompt, id, submit) => {
+      const error = 'Không thể chuyển trạng thái';
+      mockPaymentService[action].mockReturnValueOnce(throwError(() => ({ error: { detail: error } })));
+      fixture.detectChanges();
+      click(open);
+      click(prompt);
+      await fixture.whenStable();
+      const field = enter(id, 'VCB-123');
+      click(submit);
+      expect(mockAlertService.toastError).toHaveBeenCalledWith(error);
+      expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+      expect(field.value).toBe('VCB-123');
+      expect(button(submit)?.disabled).toBe(false);
+      expect(mockPaymentService.getRefundRequestDetail).toHaveBeenCalledTimes(1);
+      click('Hủy bỏ');
+      expect(root().querySelectorAll('[role="dialog"]')).toHaveLength(1);
+    });
+
+    it('hides approval and payout controls from a read-only receptionist', () => {
+      hasPermissionMock.mockImplementation((_func: string, action: number) => action === 1);
+      fixture.detectChanges();
+      expect(button('Xét duyệt')).toBeUndefined();
+      for (const detailButton of root().querySelectorAll<HTMLButtonElement>('tbody button')) {
+        detailButton.click();
+        fixture.detectChanges();
+        expect(dialog().textContent).toContain('Cần quyền Quản lý chi nhánh');
+        expect(button('Từ chối')).toBeUndefined();
+        expect(button('Phê duyệt yêu cầu')).toBeUndefined();
+        expect(button('Xác nhận chi trả')).toBeUndefined();
+        click('Đóng');
+      }
+      expect(mockPaymentService.getRefundRequestDetail).toHaveBeenCalledTimes(2);
+    });
+
+    it('opens the notification target by reservation id and leaves ambiguous search results closed', () => {
+      fixture.detectChanges();
+      component.onFilterStatusChange('PendingApproval');
+      component.onPageChange(3);
+      fixture.componentRef.setInput('initialSearchCode', '  #res-002 ');
+      fixture.detectChanges();
+      expect(mockPaymentService.getRefundRequests).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, searchTerm: 'res-002', status: undefined })
+      );
+      expect(dialog().textContent).toContain('REF-BOOK-02');
+      click('Đóng');
+      fixture.componentRef.setInput('initialSearchCode', '#REF-BOOK');
+      fixture.detectChanges();
+      expect(dialog()).toBeNull();
+      expect(mockPaymentService.getRefundRequestDetail).toHaveBeenCalledTimes(1);
+    });
+
+    it('displays payment history without exposing technical actor or purpose tags', () => {
+      const payment = mockDetail.originalPayments[0];
+      mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(of({
+        ...mockDetail, hoursUntilCheckIn: -2, originalPayments: [
+          { ...payment, amount: 500000, transactionRef: '[PURPOSE:DEPOSIT][BY:actor-1] VCB-001' },
+          { ...payment, id: 'cash', amount: 1500000, methodName: 'Cash', transactionRef: null }
+        ]
+      }));
+      fixture.detectChanges();
+      click('Xét duyệt');
+      const details = dialog().textContent;
+      expect(details).toContain('Sau thời điểm nhận phòng');
+      expect(details).toContain('Đặt cọc');
+      expect(details).toContain('VCB-001');
+      expect(details).toContain('Thu tiền mặt tại quầy');
+      expect(details).not.toMatch(/PURPOSE|actor-1/);
+    });
+
+    it('does not fetch or open a request without an active property', () => {
+      activePropertyIdSignal.set(null);
+      fixture.componentRef.setInput('initialSearchCode', '#REF-BOOK-01');
+      fixture.detectChanges();
+      component.loadRefundRequests();
+      component.openDetail(mockRefundItems[0]);
+      expect(mockPaymentService.getRefundRequests).not.toHaveBeenCalled();
+      expect(mockPaymentService.getRefundRequestDetail).not.toHaveBeenCalled();
+      expect(dialog()).toBeNull();
+      expect(root().textContent).toContain('Không tìm thấy yêu cầu hoàn tiền nào');
+    });
+
+    it('recovers from a list error and keeps approval unavailable when detail fails', () => {
+      mockPaymentService.getRefundRequests.mockReturnValueOnce(throwError(() => new Error('offline')));
+      mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(throwError(() => new Error('offline')));
+      fixture.detectChanges();
+      expect(root().textContent).toContain('Không thể tải danh sách yêu cầu hoàn tiền');
+      click('Làm mới');
+      expect(component.errorMessage()).toBeNull();
+      click('Xét duyệt');
+      expect(mockAlertService.toastError).toHaveBeenLastCalledWith('Không thể tải chi tiết yêu cầu hoàn tiền.');
+      expect(component.isLoadingDetail()).toBe(false);
+      expect(button('Phê duyệt yêu cầu')).toBeUndefined();
+      click('Đóng chi tiết yêu cầu hoàn tiền');
+      expect(dialog()).toBeNull();
+    });
+
+    it('uses calendar dates and clears all criteria when the filters are reset', () => {
+      fixture.detectChanges();
+      component.onPageSizeChange(20);
+      component.onPageChange(2);
+      component.dateFromObj = new Date(2026, 0, 2);
+      component.dateToObj = new Date(2026, 10, 29);
+      component.onDateFilterChange();
+      expect(mockPaymentService.getRefundRequests).toHaveBeenLastCalledWith(
+        expect.objectContaining({ page: 1, pageSize: 20, dateFrom: '2026-01-02', dateTo: '2026-11-29' })
+      );
+      click('Đã từ chối');
+      enter('refundSearchInput', 'REF');
+      click('Đặt lại bộ lọc hoàn tiền');
+      expect(mockPaymentService.getRefundRequests).toHaveBeenLastCalledWith({
+        propertyId: 'prop-1', page: 1, pageSize: 20, status: undefined,
+        dateFrom: undefined, dateTo: undefined, searchTerm: undefined
+      });
+    });
+
+    it('opens the matching notification and Escape cancels the action before closing its detail', () => {
+      fixture.componentRef.setInput('initialSearchCode', '#ref-book-01');
+      fixture.detectChanges();
+      expect(dialog().textContent).toContain('REF-BOOK-01');
+      click('Phê duyệt yêu cầu');
+      const escape = () => {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        fixture.detectChanges();
+      };
+      escape();
+      expect(root().querySelectorAll('[role="dialog"]')).toHaveLength(1);
+      expect(button('Phê duyệt yêu cầu')).toBeDefined();
+      escape();
+      expect(dialog()).toBeNull();
+      expect(mockPaymentService.approveRefund).not.toHaveBeenCalled();
+    });
+
+    it('sends only the final trimmed search on Enter and cancels pending refreshes on destroy', () => {
+      fixture.detectChanges();
+      vi.useFakeTimers();
+      try {
+        mockPaymentService.getRefundRequests.mockClear();
+        enter('refundSearchInput', 'REF-');
+        const search = enter('refundSearchInput', ' REF-BOOK-02 ');
+        search.dispatchEvent(new KeyboardEvent('keyup', { key: 'Enter' }));
+        fixture.detectChanges();
+        expect(mockPaymentService.getRefundRequests).toHaveBeenCalledWith(
+          expect.objectContaining({ page: 1, searchTerm: 'REF-BOOK-02' })
+        );
+        vi.advanceTimersByTime(350);
+        expect(mockPaymentService.getRefundRequests).toHaveBeenCalledTimes(1);
+        enter('refundSearchInput', 'new');
+        fixture.destroy();
+        vi.advanceTimersByTime(350);
+        expect(mockPaymentService.getRefundRequests).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
   });
 });

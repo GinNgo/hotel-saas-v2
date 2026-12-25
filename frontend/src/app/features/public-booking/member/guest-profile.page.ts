@@ -1,3 +1,4 @@
+import { GuestIconComponent } from '../../../shared/components/guest-icon/guest-icon.component';
 import {
   afterNextRender,
   ChangeDetectionStrategy,
@@ -7,18 +8,21 @@ import {
   ElementRef,
   inject,
   Injector,
-  OnInit,
   linkedSignal,
+  OnInit,
   signal,
   viewChild,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { distinctUntilChanged, map, Subject, Subscription, takeUntil } from 'rxjs';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { A11yModule } from '@angular/cdk/a11y';
 import { I18nService } from '../../../core/i18n/i18n.service';
 import { AuthService } from '../../../core/services/auth.service';
+import { GuestAvatarComponent } from '../../../shared/components/guest-avatar/guest-avatar.component';
+import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, LoyaltyTier } from '../../../core/utils/guest-identity';
 import { GuestAccountService } from '../../../core/services/guest-account.service';
 import { InvoicePrintModalService } from '../../../core/services/invoice-print-modal.service';
 import { AlertService } from '../../../core/services/alert.service';
@@ -27,6 +31,7 @@ import { PublicBookingService } from '../../../core/services/public-booking.serv
 import {
   GuestMeDto,
   GuestBookingSummaryDto,
+  GuestPagedBookingsDto,
   GuestProfileResponseDto,
   LoyaltyPointLedgerItemDto,
   GuestInvoiceRecordDto,
@@ -39,27 +44,34 @@ import { PhoneOtpModalComponent } from '../../auth/phone-otp-modal/phone-otp-mod
 import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/breadcrumb.component';
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeColor, StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
+import { BusinessDatePipe, BusinessDateTimePipe } from '../../../shared/pipes/business-date.pipe';
+import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
-import { GuestAvatarComponent } from '../../../shared/components/guest-avatar/guest-avatar.component';
-import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, LoyaltyTier } from '../../../core/utils/guest-identity';
 
 @Component({
   selector: 'app-guest-profile-page',
   standalone: true,
   imports: [
+    GuestIconComponent,
     CommonModule,
     FormsModule,
     RouterLink,
     A11yModule,
     BreadcrumbComponent,
+    GuestAvatarComponent,
     PhoneOtpModalComponent,
     EmptyStateComponent,
     StatusBadgeComponent,
-    GuestAvatarComponent,
+    BusinessDatePipe,
+    BusinessDateTimePipe,
+    PaginationComponent,
     VndCurrencyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  styles: [`
+  styles: `
+    :is(h2, h3)[tabindex] { scroll-margin-top: 7rem; }
+    button:enabled { cursor: pointer; }
+    :is(button, a, h2, h3):focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 3px; }
     .frame-preview {
       container-type: inline-size;
       background:
@@ -86,38 +98,27 @@ import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, Loyal
         margin-inline: 1.6rem; width: 4rem; height: 4rem;
       }
     }
-  `],
+  `,
   template: `
-    <main class="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8 text-[var(--text-primary)]">
-      <app-breadcrumb [customItems]="breadcrumbItems()" [showBackButton]="false" />
+    <main class="max-w-5xl mx-auto px-4 sm:px-6 py-3 sm:py-6 space-y-3 sm:space-y-5 text-[var(--text-primary)]">
+      <app-breadcrumb class="hidden sm:block" [customItems]="breadcrumbItems()" [showBackButton]="false" />
 
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] text-balance">
-            {{ i18n.pick('Tài khoản & Chuyến lưu trú', 'Account & stays') }}
-          </h1>
-        </div>
-        <div class="flex items-center gap-2 flex-wrap">
-          <a
-            routerLink="/booking/lookup"
-            class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-subtle)] text-[var(--text-secondary)] text-xs font-semibold transition-colors"
-          >
-            <i class="pi pi-search text-xs text-[var(--brand-primary)]"></i>
-            <span>{{ i18n.pick('Tra cứu mã đặt phòng', 'Find a booking') }}</span>
+      <div class="flex flex-wrap items-center justify-between gap-x-3">
+        <h1 class="font-display text-xl sm:text-2xl font-bold text-balance">
+          {{ i18n.pick('Tài khoản & Chuyến lưu trú', 'Account & stays') }}
+        </h1>
+        @if (isGuest()) {
+          <a routerLink="/booking/lookup"
+            class="min-h-11 inline-flex items-center justify-center gap-1.5 text-sm font-semibold text-[var(--brand-primary)] hover:underline">
+            <app-guest-icon name="search" [size]="17" />
+            {{ i18n.pick('Tra cứu mã đặt phòng', 'Find a booking') }}
           </a>
-          <a
-            routerLink="/booking"
-            class="min-h-11 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors"
-          >
-            <i class="pi pi-plus text-xs"></i>
-            <span>{{ i18n.pick('Đặt phòng mới', 'Book a new stay') }}</span>
-          </a>
-        </div>
+        }
       </div>
 
       @if (!user()) {
         <section class="bg-[var(--surface-card)] rounded-2xl p-6 sm:p-8 border border-[var(--border-subtle)] space-y-4 shadow-xs">
-          <h2 class="font-display text-xl font-semibold text-[var(--text-primary)]">{{ i18n.pick('Đăng nhập để xem Không gian Hội viên', 'Sign in to access your member area') }}</h2>
+          <h2 tabindex="-1" class="font-display text-xl font-semibold text-[var(--text-primary)]">{{ i18n.pick('Đăng nhập để xem Không gian Hội viên', 'Sign in to access your member area') }}</h2>
           <p class="text-sm text-[var(--text-secondary)]">
             {{ i18n.pick('Bạn có thể đăng nhập tài khoản khách lưu trú để quản lý lịch sử đặt phòng, hóa đơn, thẻ hội viên và ví điểm thưởng, hoặc tra cứu nhanh bằng mã giữ chỗ mà không cần đăng nhập.', 'Sign in to manage bookings, invoices, memberships and reward points, or look up a booking with your reservation code without signing in.') }}
           </p>
@@ -164,754 +165,688 @@ import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, Loyal
           </div>
         </section>
       } @else {
-        <!-- 1. BANNER TỔNG QUAN TÀI KHOẢN KHÁCH HÀNG -->
-        <section aria-labelledby="member-name"
-          class="bg-[var(--surface-card)] text-[var(--text-primary)] rounded-2xl p-3 sm:p-6 border border-[var(--border-subtle)] flex flex-col lg:flex-row justify-between gap-5 lg:items-center shadow-xs"
-        >
-          <div class="flex min-w-0 items-center gap-3 sm:gap-5">
+        <section class="flex flex-wrap items-center justify-between gap-x-6 gap-y-1" aria-labelledby="member-name">
+          <div class="flex items-center gap-3 sm:gap-5 min-w-0 flex-1 basis-72">
             <app-guest-avatar data-testid="guest-profile-avatar" class="member-portrait size-20 sm:size-28 text-lg sm:text-2xl"
-              [name]="displayName()" [tier]="tier()" [url]="currentAvatarUrl()" />
-
-            <div class="space-y-1.5 min-w-0">
-              <div class="flex items-center gap-2 flex-wrap">
-                @if (tier(); as activeTier) {
-                  <button type="button" (click)="openFramePreview()" class="min-h-11 inline-flex cursor-pointer items-center gap-2 text-sm font-bold text-[var(--status-warning-fg)] hover:underline underline-offset-4">
-                    <i class="pi pi-crown" aria-hidden="true"></i>
-                    VIP {{ tierName(activeTier) }}
-                    <i class="pi pi-chevron-right text-xs" aria-hidden="true"></i>
-                  </button>
-                } @else {
-                  <span class="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-0.5 rounded-full bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">
-                    <i class="pi pi-star-fill text-xs"></i> {{ i18n.pick('Tài khoản LuxeStay', 'LuxeStay account') }}
-                  </span>
-                }
-                @if (isEmailVerified()) {
-                  <span class="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)]">
-                    <i class="pi pi-verified text-xs"></i> {{ i18n.pick('Đã xác thực', 'Verified') }}
-                  </span>
-                }
-              </div>
-              <h2 id="member-name" class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] [overflow-wrap:anywhere] text-balance">
-                @if (displayName()) {
-                  <span class="hidden sm:inline">{{ i18n.pick('Xin chào,', 'Hello,') }} </span>{{ displayName() }}<span class="hidden sm:inline">!</span>
-                } @else {
-                  {{ i18n.pick('Tài khoản của bạn', 'Your account') }}
-                }
+              [name]="displayName()" [tier]="tier()" [url]="currentAvatarUrl()"
+              (imageError)="avatarUnavailable.set(true)" />
+            <div class="min-w-0">
+              <h2 id="member-name" class="font-display text-xl sm:text-3xl font-bold text-balance [overflow-wrap:anywhere]">
+                {{ displayName() || i18n.pick('Tài khoản của bạn', 'Your account') }}
               </h2>
-              <p class="text-xs sm:text-sm text-[var(--text-secondary)] flex items-center gap-2 flex-wrap">
-                <span class="min-w-0 [overflow-wrap:anywhere]">{{ user()?.email }}</span>
-                @if (phoneNumber()) {
-                  <span class="tabular-nums">• {{ phoneNumber() }}</span>
-                }
-              </p>
+              @if (tier(); as activeTier) {
+                <button type="button" (click)="openFramePreview()" class="min-h-11 inline-flex items-center gap-2 text-sm font-bold text-[var(--status-warning-fg)] hover:underline underline-offset-4">
+                  <i class="pi pi-crown" aria-hidden="true"></i>
+                  VIP {{ tierName(activeTier) }}
+                  <i class="pi pi-chevron-right text-xs" aria-hidden="true"></i>
+                </button>
+              } @else if (loyaltyData() && !loyaltyError()) {
+                <p class="mt-1 text-sm text-[var(--text-secondary)]">{{ i18n.pick('Khách lưu trú', 'Guest') }}</p>
+              }
             </div>
           </div>
-          <div class="flex items-center gap-2.5 self-start sm:self-center shrink-0">
-            <div class="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                (click)="startEditing()"
-                aria-label="Sửa hồ sơ, thay đổi ảnh đại diện hoặc họ tên"
-                class="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[var(--border-strong)] px-3 text-sm font-semibold text-[var(--brand-primary)] hover:bg-[var(--brand-primary-50)] cursor-pointer"
-                title="Thay đổi ảnh đại diện hoặc họ tên"
-              >
-                <i class="pi pi-pencil" aria-hidden="true"></i> Sửa hồ sơ
-              </button>
-              <button
-              type="button"
-              (click)="logout()"
-              class="min-h-11 px-4 py-2.5 bg-[var(--surface-subtle)] border border-[var(--border-strong)] text-[var(--text-primary)] rounded-xl hover:bg-[var(--surface-canvas)] text-xs font-semibold transition-colors cursor-pointer"
-            >
-              <i class="pi pi-sign-out mr-1 text-xs"></i> {{ i18n.pick('Đăng xuất', 'Sign out') }}
+          <div class="flex flex-wrap items-center gap-x-4 justify-between sm:justify-start w-full sm:w-auto">
+            @if (profileLoaded()) {
+            <button #editButton type="button" (click)="startEditing()" [disabled]="isSaving() || !profileLoaded()"
+              [title]="i18n.pick('Thay đổi ảnh đại diện hoặc họ tên', 'Change your photo or full name')"
+              class="min-h-11 inline-flex items-center gap-2 text-sm font-semibold text-[var(--brand-primary)] hover:underline underline-offset-4">
+              <app-guest-icon name="edit" [size]="18" />
+              {{ isEditing() ? i18n.pick('Tiếp tục sửa', 'Continue editing') : displayName() ? i18n.pick('Sửa hồ sơ', 'Edit profile') : i18n.pick('Thêm tên hiển thị', 'Add display name') }}
             </button>
-            </div>
+            }
+            <button type="button" (click)="logout()" class="min-h-11 inline-flex items-center gap-2 text-sm font-medium text-[var(--text-secondary)] hover:underline underline-offset-4">
+              <app-guest-icon name="exit" [size]="18" /> {{ i18n.pick('Đăng xuất', 'Sign out') }}
+            </button>
           </div>
         </section>
 
-        <!-- BANNER GỢI Ý BỔ SUNG EMAIL CHO TÀI KHOẢN ĐĂNG KÝ BẰNG SĐT -->
-        @if (isSyntheticEmail()) {
-          <div class="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--text-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] flex items-center justify-center shrink-0">
-                <i class="pi pi-envelope text-lg"></i>
-              </div>
-              <div>
-                <div class="text-xs font-bold text-[var(--status-warning-fg)]">{{ i18n.pick('Tài khoản được đăng ký bằng Số điện thoại (Chưa liên kết Email cá nhân)', 'You registered with a phone number and have yet to link a personal email') }}</div>
-                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  {{ i18n.pick('Thêm địa chỉ Email để tự động nhận vé phòng PDF, mã QR check-in và Hóa đơn lưu trú PDF về hộp thư cá nhân.', 'Add your email to receive your booking voucher, check-in QR code and PDF invoices.') }}
-                </p>
-              </div>
-            </div>
-            <button
-              type="button"
-              (click)="startEditing()"
-              class="min-h-11 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors shrink-0 cursor-pointer self-start sm:self-auto"
-            >
-              <i class="pi pi-plus text-xs mr-1"></i>
-              <span>{{ i18n.pick('Cập nhật Email ngay', 'Add email') }}</span>
-            </button>
-          </div>
-        } @else if (profileLoaded() && !isEmailVerified()) {
-          <div role="status" class="p-4 rounded-2xl bg-[var(--status-warning-bg)] border border-[var(--status-warning-border)] text-[var(--text-primary)] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-[var(--surface-card)] border border-[var(--status-warning-border)] text-[var(--status-warning-fg)] flex items-center justify-center shrink-0">
-                <i class="pi pi-envelope text-lg"></i>
-              </div>
-              <div>
-                <div class="text-xs font-bold text-[var(--status-warning-fg)]">{{ i18n.pick('Email chưa xác thực', 'Email not verified') }}</div>
-                <p class="text-xs text-[var(--text-secondary)] mt-0.5">
-                  {{ i18n.pick('Vui lòng xác thực địa chỉ email', 'Please verify your email') }} <strong>{{ user()?.email }}</strong> {{ i18n.pick('để bảo vệ tài khoản và nhận Hóa đơn lưu trú PDF.', 'to protect your account and receive PDF invoices.') }}
-                </p>
-                @if (verificationFeedback()) {
-                  <p class="text-xs font-semibold text-[var(--status-success-fg)] mt-1">{{ verificationFeedback() }}</p>
-                }
-              </div>
-            </div>
-            <button
-              type="button"
-              (click)="resendVerificationEmail()"
-              [disabled]="isResendingVerification()"
-              class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs shadow-xs transition-colors shrink-0 cursor-pointer disabled:opacity-50 self-start sm:self-auto inline-flex items-center gap-1.5"
-            >
-              @if (isResendingVerification()) {
-                <i class="pi pi-spin pi-spinner text-xs"></i>
-                <span>{{ i18n.pick('Đang gửi...', 'Sending...') }}</span>
-              } @else {
-                <i class="pi pi-send text-xs"></i>
-                <span>{{ i18n.pick('Gửi lại email xác thực', 'Resend verification email') }}</span>
-              }
-            </button>
-          </div>
-        }
-
-        <!-- 2. GUEST KPI METRICS STRIP (4 CARDS) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Chuyến lưu trú', 'Stays') }}</span>
-              <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
-                <i class="pi pi-calendar text-base"></i>
-              </div>
-            </div>
-            <div class="mt-2.5">
-              <div class="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] font-sans tabular-nums">{{ bookings().length }}</div>
-              <div class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-                {{ activeBookingsCount() }} {{ i18n.pick('đơn đang hiệu lực', activeBookingsCount() === 1 ? 'active booking' : 'active bookings') }}
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Ví điểm thưởng', 'Rewards wallet') }}</span>
-              <div class="w-9 h-9 rounded-xl bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] flex items-center justify-center">
-                <i class="pi pi-star-fill text-base"></i>
-              </div>
-            </div>
-            <div class="mt-2.5">
-              <div class="text-2xl sm:text-3xl font-extrabold text-[var(--status-warning-fg)] font-sans tabular-nums">
-                {{ (loyaltyData()?.totalPoints || 0) | number }}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] mt-1 tabular-nums">
-                {{ i18n.pick('Quy đổi ~', 'Worth about') }} {{ (loyaltyData()?.pointsValueVnd || 0) | vndCurrency }}
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Chi tiêu tích lũy', 'Total spending') }}</span>
-              <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
-                <i class="pi pi-wallet text-base"></i>
-              </div>
-            </div>
-            <div class="mt-2.5">
-              <div class="text-2xl sm:text-3xl font-extrabold text-[var(--brand-primary)] font-sans leading-tight break-words tabular-nums">
-                {{ totalSpentVnd() | vndCurrency }}
-              </div>
-              <div class="text-xs text-[var(--text-muted)] mt-1">
-                {{ i18n.pick('Tích điểm tự động sau trả phòng', 'Earn points automatically after check-out') }}
-              </div>
-            </div>
-          </div>
-
-          <div class="bg-[var(--surface-card)] rounded-xl border border-[var(--border-subtle)] p-4 sm:p-5 shadow-xs">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-semibold text-[var(--text-muted)] uppercase tracking-wider">{{ i18n.pick('Đặc quyền hội viên', 'Member benefits') }}</span>
-              <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center">
-                <i class="pi pi-shield text-base"></i>
-              </div>
-            </div>
-            <div class="mt-2.5">
-              <div class="text-lg font-extrabold text-[var(--text-primary)]">{{ i18n.pick('Giữ phòng 15 phút', 'Hold a room for 15 minutes') }}</div>
-              <div class="text-xs text-[var(--text-muted)] mt-1">
-                {{ i18n.pick('Quản lý đơn đặt phòng, đổi lịch & Hóa đơn lưu trú PDF', 'Manage bookings, change dates and get PDF invoices') }}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. NAVIGATION TABS -->
-        <nav [attr.aria-label]="i18n.pick('Các mục tài khoản', 'Account sections')" class="flex flex-wrap gap-2">
+        <nav [attr.aria-label]="i18n.pick('Các mục tài khoản', 'Account sections')" class="grid grid-cols-2 sm:grid-cols-4 gap-1 p-1 rounded-2xl bg-[var(--surface-subtle)]">
           @for (tab of tabs(); track tab.id) {
-            <button
-              type="button"
-              (click)="selectTab(tab.id)"
-              [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
+            <button type="button" (click)="selectTab(tab.id)" [attr.aria-current]="activeTab() === tab.id ? 'page' : null"
               [ngClass]="activeTab() === tab.id
-                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
-                : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)]'"
-              class="min-h-11 px-4 sm:px-5 rounded-xl border text-xs sm:text-sm font-semibold transition-all cursor-pointer"
-            >
-              {{ tab.label }}
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)]'
+                : 'text-[var(--text-secondary)] hover:bg-[var(--surface-card)]'"
+              class="min-h-11 inline-flex items-center justify-center gap-1.5 px-1.5 py-1.5 rounded-xl text-xs lg:text-sm font-semibold transition-colors">
+              <app-guest-icon [name]="tab.icon" />
+              <span>{{ tab.label }}</span>
             </button>
           }
         </nav>
 
-        <!-- 4. NỘI DUNG TỪNG TAB -->
-        <section class="bg-[var(--surface-card)] border border-[var(--border-subtle)] rounded-2xl p-5 sm:p-8 space-y-6 shadow-xs">
+        <ng-template #bookingFeedback>
+          @if (isLoadingBookings()) {
+            <p role="status" class="py-3 text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang tải đặt phòng…', 'Loading bookings…') }}</p>
+          } @else if (bookingsError()) {
+            <div role="alert" class="flex flex-wrap gap-x-4 items-center justify-between text-sm">
+              <p>{{ i18n.pick('Chưa tải được đặt phòng.', 'Unable to load bookings.') }}
+                @if (bookingPage()) { {{ i18n.pick('Đang hiển thị dữ liệu lần tải trước.', 'Showing the last available results.') }} }
+              </p>
+              <button type="button" class="min-h-11 font-semibold text-[var(--brand-primary)] hover:underline" (click)="retryBookings()">{{ i18n.pick('Thử lại', 'Retry') }}</button>
+            </div>
+          } @else if (bookingPage()?.totalCount === 0) {
+            <app-empty-state illustration="stays" [title]="i18n.pick('Chưa có đơn liên kết với tài khoản', 'No linked bookings')"
+              [description]="i18n.pick('Đơn bạn đặt khi đăng nhập sẽ hiển thị tại đây.', 'Bookings you make while signed in will appear here.')"
+              [actionLabel]="i18n.pick('Tìm phòng ngay', 'Find a room')" (actionClick)="goToBooking()" />
+          }
+        </ng-template>
+
+        <ng-template #stay let-b let-featured="featured">
+          <article class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-6 py-4 [overflow-wrap:anywhere]">
+            <div class="space-y-2 min-w-0">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <h3 [class]="featured ? 'font-display text-xl sm:text-2xl font-bold text-balance' : 'text-base font-bold'">{{ b.property.name }}</h3>
+                <app-status-badge type="custom" [status]="b.status" [customLabel]="getBookingStatusLabel(b.status)" [color]="getStatusBadgeColor(b.status)" />
+              </div>
+              <p class="flex gap-x-2 gap-y-1 flex-wrap items-center text-sm font-medium tabular-nums">
+                <app-guest-icon name="calendar" [size]="17" class="text-[var(--brand-primary)]" />
+                @if (b.rentalType === 'Hourly' && b.checkInTime && b.checkOutTime) {
+                  <time [attr.datetime]="b.checkInTime">{{ b.checkInTime | businessDateTime }}</time>
+                  <span>–</span>
+                  <time [attr.datetime]="b.checkOutTime">{{ b.checkOutTime | businessDateTime }}</time>
+                  <span class="text-xs text-[var(--text-secondary)]">{{ i18n.pick('Giờ Việt Nam', 'Vietnam time') }}</span>
+                } @else {
+                  <time [attr.datetime]="b.checkInDate">{{ b.checkInDate | businessDate }}</time>
+                  @if (b.checkOutDate !== b.checkInDate) {
+                    <span>–</span>
+                    <time [attr.datetime]="b.checkOutDate">{{ b.checkOutDate | businessDate }}</time>
+                  }
+                  @if (b.rentalType === 'Hourly') {
+                    <span class="text-xs text-[var(--text-secondary)]">{{ i18n.pick('Chưa có giờ nhận và trả phòng', 'Check-in and check-out times unavailable') }}</span>
+                  }
+                }
+              </p>
+              <p class="text-sm text-[var(--text-secondary)]">{{ b.roomTypeName }} · {{ getRentalTypeLabel(b.rentalType) }} ·
+                <span class="sr-only">{{ i18n.pick('Mã đặt phòng', 'Booking reference') }}</span>
+                <span class="font-mono">{{ b.reference }}</span>
+              </p>
+            </div>
+            <div class="flex flex-wrap justify-between items-center sm:items-end sm:flex-col sm:text-right gap-x-4 sm:shrink-0">
+              <div>
+                <p class="text-xs text-[var(--text-secondary)]">{{ i18n.pick('Giá trị đơn', 'Booking total') }}</p>
+                <div class="font-sans font-bold tabular-nums break-words">{{ b.totalAmount | vndCurrency }}</div>
+              </div>
+              <a [routerLink]="['/booking/status', b.lookupToken || b.reference]"
+                class="inline-flex min-h-11 items-center justify-center gap-2 text-sm font-semibold"
+                [ngClass]="featured ? 'sm:mt-2 px-4 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)] rounded-xl' : 'text-[var(--brand-primary)] hover:underline'">
+                {{ featured ? i18n.pick('Chi tiết', 'Details') : i18n.pick('Xem chi tiết', 'View details') }}
+                <span class="sr-only">{{ b.reference }}</span><i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+              </a>
+            </div>
+          </article>
+        </ng-template>
+
+        <section #tabPanel class="space-y-5 sm:space-y-6 [overflow-wrap:anywhere]">
           @switch (activeTab()) {
             @case ('account') {
-              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4 flex-wrap gap-2">
-                <div>
-                  <h2 class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin cá nhân & Tổng quan', 'Personal details & overview') }}</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Dữ liệu được xác thực trực tiếp theo tài khoản phiên đăng nhập', 'Details from your signed-in account') }}</p>
+              @if (!isEditing()) {
+                <div class="rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] px-4 sm:px-6 pt-2">
+                  <div class="flex flex-wrap items-center justify-between gap-x-3 border-b border-[var(--border-subtle)]">
+                    <h2 tabindex="-1" class="font-display font-bold text-lg sm:text-xl py-2">
+                      {{ stayTitle() }}
+                    </h2>
+                    @if (bookingPage(); as page) {
+                      <button type="button" (click)="selectTab('bookings')" class="min-h-11 inline-flex items-center gap-2 text-sm text-[var(--brand-primary)] font-semibold hover:underline">
+                        {{ i18n.pick('Xem tất cả', 'View all') }} ({{ page.totalCount }})
+                        <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
+                      </button>
+                    }
+                  </div>
+                  <ng-container [ngTemplateOutlet]="bookingFeedback" />
+                  @if (overviewStay(); as current) {
+                    <ng-container [ngTemplateOutlet]="stay" [ngTemplateOutletContext]="{ $implicit: current, featured: true }" />
+                  }
                 </div>
-                @if (!isEditing()) {
-                  <button
-                    type="button"
-                    (click)="startEditing()"
-                    class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-semibold text-[var(--brand-primary)] bg-[var(--brand-primary-50)] hover:opacity-90 border border-[var(--border-subtle)] cursor-pointer transition-colors"
-                  >
-                    {{ i18n.pick('Chỉnh sửa họ tên', 'Edit name') }}
-                  </button>
-                }
-              </div>
 
-              @if (isEditing()) {
-                <!-- FORM CHỈNH SỬA HỌ TÊN VÀ ẢNH ĐẠI DIỆN -->
-                <form (ngSubmit)="saveProfile()" class="max-w-xl space-y-4 bg-[var(--surface-subtle)] p-5 sm:p-6 rounded-2xl border border-[var(--border-subtle)]">
-                  <!-- Avatar Picker -->
-                  <div>
-                    <label for="profile-avatar-url" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
-                      {{ i18n.pick('Ảnh đại diện', 'Profile photo') }}
-                    </label>
-                    <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-3 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-card)]">
-                      <div class="relative shrink-0">
-                        @if (editAvatarUrl) {
-                          <img
-                            [src]="editAvatarUrl"
-                            [alt]="i18n.pick('Xem trước ảnh đại diện', 'Profile photo preview')"
-                            width="64"
-                            height="64"
-                            loading="lazy"
-                            class="w-16 h-16 rounded-2xl object-cover border-2 border-[var(--brand-primary)] shadow-sm"
-                            (error)="onAvatarImgError($event)"
-                          />
+                <div class="grid md:grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2 pt-2">
+                  <dl class="grid grid-cols-[1.4fr_1fr] sm:grid-cols-2 gap-4">
+                    <div class="space-y-1">
+                      <dt class="text-sm font-medium text-[var(--text-secondary)]">{{ i18n.pick('Chi tiêu tích lũy', 'Total spending') }}</dt>
+                      <dd data-testid="net-paid">
+                        @if (totalSpentVnd() !== null) {
+                          <div class="text-base min-[375px]:text-lg sm:text-xl font-bold font-sans text-[var(--brand-primary)] break-words tabular-nums">{{ totalSpentVnd() | vndCurrency }}</div>
+                          <p class="text-xs text-[var(--text-secondary)] mt-1">{{ i18n.pick('Đã trừ tiền hoàn', 'After refunds') }}</p>
                         } @else {
-                          <div class="w-16 h-16 rounded-2xl bg-[var(--surface-subtle)] text-[var(--text-secondary)] flex items-center justify-center font-bold text-lg border-2 border-[var(--border-strong)]">
-                            {{ userInitials() }}
-                          </div>
+                          {{ isLoadingBookings() ? i18n.pick('Đang tải…', 'Loading…') : i18n.pick('Chưa có dữ liệu', 'Unavailable') }}
                         }
-                      </div>
+                      </dd>
+                    </div>
+                    <div class="space-y-1">
+                      <dt class="text-sm font-medium text-[var(--text-secondary)]">{{ i18n.pick('Điểm hiện có', 'Available points') }}</dt>
+                      <dd data-testid="available-points">
+                        @if (loyaltyData(); as wallet) {
+                          <div class="font-sans tabular-nums font-bold text-xl">{{ formatPoints(wallet.totalPoints) }}</div>
+                          <div class="text-xs text-[var(--text-secondary)] tabular-nums mt-1">{{ i18n.pick('Tương đương', 'Worth') }} {{ wallet.pointsValueVnd | vndCurrency }}</div>
+                        }
+                        @if (loyaltyError()) {
+                          <button type="button" (click)="loadLoyalty()" class="min-h-11 text-sm text-[var(--brand-primary)] font-semibold underline underline-offset-4">{{ i18n.pick('Chưa tải được điểm. Thử lại', 'Points unavailable. Retry') }}</button>
+                        } @else if (isLoadingLoyalty()) {
+                          {{ i18n.pick('Đang tải…', 'Loading…') }}
+                        }
+                      </dd>
+                    </div>
+                  </dl>
+                  <button type="button" (click)="goToInvoices()" class="inline-flex items-center gap-2 justify-center min-h-11 text-sm font-semibold text-[var(--brand-primary)] hover:underline">
+                    <app-guest-icon name="booking" />{{ i18n.pick('Hóa đơn lưu trú PDF', 'PDF invoices') }}
+                  </button>
+                </div>
+              }
 
-                      <div class="flex-1 min-w-0 w-full space-y-2">
-                        <input
-                          id="profile-avatar-url"
-                          type="url"
-                          [(ngModel)]="editAvatarUrl"
-                          name="avatarUrl"
-                          class="w-full min-h-11 px-3.5 py-2 rounded-xl border border-[var(--border-strong)] text-xs text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none bg-[var(--surface-canvas)]"
-                          [placeholder]="i18n.pick('Dán đường dẫn ảnh đại diện cá nhân (https://...)', 'Paste your profile photo URL (https://...)')"
-                        />
-                        <div class="flex items-center gap-2 flex-wrap">
-                          <span class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Để trống để dùng ảnh chữ cái viết tắt từ tên của bạn.', 'Leave blank to use your initials.') }}</span>
+              <div class="pt-4 sm:pt-6 space-y-4 border-t border-[var(--border-subtle)]">
+                <h2 tabindex="-1" class="font-display text-lg sm:text-xl font-bold text-[var(--text-primary)]">
+                  {{ isEditing() ? i18n.pick('Sửa hồ sơ', 'Edit profile') : i18n.pick('Thông tin cá nhân', 'Personal details') }}
+                </h2>
+
+                @if (isLoadingProfile()) {
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">
+                    {{ i18n.pick('Đang tải thông tin cá nhân…', 'Loading personal details…') }}
+                  </p>
+                } @else if (profileError()) {
+                  <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    <p role="status" class="text-[var(--status-danger-fg)]">
+                      {{ i18n.pick('Chưa tải được thông tin cá nhân.', 'Could not load your personal details.') }}
+                    </p>
+                    <button type="button" (click)="loadProfile()" data-testid="retry-profile"
+                      class="inline-flex min-h-11 items-center gap-2 font-semibold text-[var(--brand-primary)] hover:underline underline-offset-4">
+                      <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
+                      {{ i18n.pick('Thử lại', 'Try again') }}
+                    </button>
+                  </div>
+                }
+
+                @if (isEditing()) {
+                  <form (ngSubmit)="saveProfile()" [attr.aria-busy]="isSaving()" class="max-w-xl space-y-5">
+                    <div>
+                      <label for="profile-full-name" class="block text-sm font-semibold mb-2">
+                        {{ i18n.pick('Họ và tên', 'Full name') }}
+                      </label>
+                      <input
+                        #nameInput
+                        id="profile-full-name"
+                        type="text"
+                        autocomplete="name"
+                        [(ngModel)]="editFullName"
+                        (ngModelChange)="saveProfileError.set(false)"
+                        name="fullName"
+                        required
+                        minlength="2"
+                        maxlength="100"
+                        [disabled]="isSaving()"
+                        [attr.aria-invalid]="invalidName"
+                        [attr.aria-describedby]="invalidName ? 'profile-name-error' : null"
+                        class="app-form-control scroll-mt-20"
+                      />
+                      @if (invalidName) {
+                        <p id="profile-name-error" class="app-field-error" role="alert">
+                          {{ nameError }}
+                        </p>
+                      }
+                    </div>
+
+                    <div>
+                      <label for="profile-avatar-url" class="block text-sm font-semibold mb-2">
+                        {{ i18n.pick('Đường dẫn ảnh đại diện', 'Profile photo URL') }}
+                      </label>
+                      <div class="flex items-start gap-3">
+                        <app-guest-avatar class="compact size-16 sm:size-20 text-base"
+                          [name]="editFullName" [tier]="tier()" [url]="avatarMalformed ? null : editAvatarUrl"
+                          (imageError)="previewUnavailable.set(true)" />
+                        <div class="flex-1 min-w-0">
+                          <input
+                            id="profile-avatar-url"
+                            type="url"
+                            [(ngModel)]="editAvatarUrl"
+                            (ngModelChange)="previewUnavailable.set(false); saveProfileError.set(false)"
+                            name="avatarUrl"
+                            maxlength="1000"
+                            [disabled]="isSaving()"
+                            autocomplete="url"
+                            autocapitalize="none"
+                            spellcheck="false"
+                            [attr.aria-invalid]="invalidAvatar"
+                            [attr.aria-describedby]="invalidAvatar ? 'profile-avatar-error' : 'profile-avatar-hint'"
+                            class="app-form-control"
+                            placeholder="https://..."
+                          />
+                          @if (invalidAvatar) {
+                            <p id="profile-avatar-error" class="app-field-error" role="alert">
+                              {{ i18n.pick('Nhập đường dẫn ảnh đầy đủ bắt đầu bằng https:// hoặc http://, hoặc để trống.', 'Enter a full photo URL starting with https:// or http://, or leave it blank.') }}
+                            </p>
+                          } @else {
+                            <p id="profile-avatar-hint" class="app-field-hint" role="status">
+                              @if (avatarMalformed) {
+                                {{ i18n.pick('Bạn có thể giữ ảnh cũ khi sửa tên, thay đường dẫn hoặc gỡ ảnh.', 'Keep the current photo when changing your name, replace the URL or remove the photo.') }}
+                              } @else if (previewUnavailable()) {
+                                {{ i18n.pick('Chưa tải được ảnh xem trước. Bạn vẫn có thể lưu đường dẫn này.', 'Preview unavailable. You can still save this URL.') }}
+                              } @else {
+                                {{ i18n.pick('Để trống để dùng chữ cái đầu của tên.', 'Leave blank to use your initials.') }}
+                              }
+                            </p>
+                          }
                           @if (editAvatarUrl) {
                             <button
                               type="button"
-                              (click)="clearAvatarUrl()"
-                              class="min-h-11 text-xs px-3 py-1.5 rounded-full border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger-fg)] hover:opacity-90 cursor-pointer transition-colors"
+                              (click)="clearAvatarUrl(); saveProfileError.set(false)"
+                              [disabled]="isSaving()"
+                              class="min-h-11 inline-flex items-center gap-2 text-sm font-medium text-[var(--status-danger-fg)] hover:underline disabled:opacity-50 cursor-pointer"
                             >
+                              <i class="pi pi-trash text-xs" aria-hidden="true"></i>
                               {{ i18n.pick('Gỡ ảnh', 'Remove photo') }}
                             </button>
                           }
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <label for="profile-full-name" class="block text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1">
-                      {{ i18n.pick('Họ và tên mới', 'New full name') }}
-                    </label>
-                    <input
-                      id="profile-full-name"
-                      type="text"
-                      [(ngModel)]="editFullName"
-                      name="fullName"
-                      required
-                      minlength="2"
-                      maxlength="100"
-                      class="w-full min-h-11 px-4 py-2.5 rounded-xl border border-[var(--border-strong)] text-sm text-[var(--text-primary)] focus:ring-2 focus:ring-[var(--focus-ring)] focus:outline-none bg-[var(--surface-card)]"
-                      [placeholder]="i18n.pick('Nhập họ và tên...', 'Enter your full name...')"
-                    />
-                    <p class="text-xs text-[var(--text-muted)] mt-1">
-                      {{ i18n.pick('Email và Số điện thoại được bảo vệ và không thể thay đổi tại màn hình này.', 'Your email and phone number are protected. You cannot change them here.') }}
+                    <p class="text-xs text-[var(--text-muted)]">
+                      {{ i18n.pick('Bạn không thể đổi email và số điện thoại trong biểu mẫu này.', 'You cannot change your email or phone number in this form.') }}
                     </p>
-                  </div>
-
-                  <div class="flex items-center gap-2 pt-2">
-                    <button
-                      type="submit"
-                      [disabled]="isSaving() || !editFullName.trim()"
-                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 cursor-pointer"
-                    >
-                      {{ isSaving() ? i18n.pick('Đang lưu...', 'Saving...') : i18n.pick('Lưu thay đổi', 'Save changes') }}
-                    </button>
-                    <button
-                      type="button"
-                      (click)="cancelEditing()"
-                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl text-xs font-medium border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] cursor-pointer"
-                    >
-                      {{ i18n.pick('Hủy bỏ', 'Cancel') }}
-                    </button>
-                  </div>
-                </form>
-              } @else {
-                <dl class="grid sm:grid-cols-3 gap-6">
-                  <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Họ và tên', 'Full name') }}</dt>
-                    <dd class="mt-1.5 text-base font-bold text-[var(--text-primary)]">
-                      {{ currentFullName() || user()?.fullName }}
-                    </dd>
-                  </div>
-                  <div class="min-w-0">
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Địa chỉ Email', 'Email address') }}</dt>
-                    <dd class="mt-1.5 text-base font-medium text-[var(--text-secondary)] break-words">
-                      {{ user()?.email }}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Số điện thoại xác thực', 'Verified phone number') }}</dt>
-                    <dd class="mt-1.5 flex items-center gap-2 flex-wrap">
-                      <span class="text-base font-sans tabular-nums font-bold" [ngClass]="phoneNumber() ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] italic text-xs'">
-                        {{ phoneNumber() || i18n.pick('Chưa liên kết', 'Not linked') }}
-                      </span>
+                    @if (saveProfileError()) {
+                      <p id="profile-save-error" role="alert" class="app-field-error">
+                        {{ i18n.pick('Chưa lưu được hồ sơ. Bản nháp vẫn còn. Hãy thử lưu lại.', 'Could not save your profile. Your draft is still here. Try saving again.') }}
+                      </p>
+                    }
+                    <div class="flex items-center flex-wrap gap-2">
+                      <button
+                        #saveProfileButton
+                        type="submit"
+                        [attr.aria-describedby]="saveProfileError() ? 'profile-save-error' : null"
+                        [disabled]="isSaving() || isLoadingProfile() || invalidName || invalidAvatar"
+                        class="min-h-11 inline-flex items-center px-4 rounded-xl text-sm font-semibold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] enabled:hover:bg-[var(--brand-primary-hover)] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {{ isSaving() ? i18n.pick('Đang lưu...', 'Saving...') : i18n.pick('Lưu thay đổi', 'Save changes') }}
+                      </button>
                       <button
                         type="button"
-                        (click)="showPhoneOtpModal.set(true)"
-                        class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-[var(--brand-primary)] bg-[var(--brand-primary-50)] hover:opacity-90 border border-[var(--border-subtle)] cursor-pointer transition-colors"
+                        (click)="cancelEditing()"
+                        [disabled]="isSaving()"
+                        class="min-h-11 inline-flex items-center px-4 rounded-xl text-sm font-medium border border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] disabled:opacity-50 cursor-pointer"
                       >
-                        <i class="pi pi-phone mr-1"></i>
-                        {{ phoneNumber() ? i18n.pick('Đổi SĐT', 'Change phone') : i18n.pick('Liên kết SĐT', 'Link phone') }}
+                        {{ i18n.pick('Hủy bỏ', 'Cancel') }}
                       </button>
-                    </dd>
-                  </div>
-                </dl>
-              }
-
-              <!-- Recent Bookings Preview inside Overview -->
-              <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
-                <div class="flex items-center justify-between">
-                  <h3 class="text-sm font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt phòng gần đây của bạn', 'Recent bookings') }}</h3>
-                  <button
-                    type="button"
-                    (click)="selectTab('bookings')"
-                    class="min-h-11 inline-flex items-center gap-1.5 px-2 text-xs font-semibold text-[var(--brand-primary)] hover:underline cursor-pointer"
-                  >
-                    <span>{{ i18n.pick('Xem tất cả', 'View all') }} (<span class="tabular-nums">{{ bookings().length }}</span>)</span>
-                    <i class="pi pi-arrow-right text-xs"></i>
-                  </button>
-                </div>
-
-                @if (bookings().length === 0) {
-                  <app-empty-state
-                    icon="pi-calendar-times"
-                    [title]="i18n.pick('Chưa có chuyến lưu trú nào', 'No stays yet')"
-                    [description]="i18n.pick('Bạn chưa có chuyến lưu trú nào gắn với tài khoản này. Khám phá các khách sạn & cơ sở lưu trú ngay!', 'This account has no stays yet. Explore hotels and other places to stay.')"
-                    [actionLabel]="i18n.pick('Tìm phòng ngay', 'Find a room')"
-                    actionIcon="pi pi-arrow-right"
-                    (actionClick)="goToBooking()"
-                  />
-                } @else {
-                  <div class="space-y-2.5">
-                    @for (b of bookings().slice(0, 3); track b.id) {
-                      <div class="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div>
-                          <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-bold text-[var(--text-primary)] text-sm">{{ b.property.name }}</span>
-                            <app-status-badge
-                              [status]="b.status"
-                              [customLabel]="getBookingStatusLabel(b.status)"
-                              [color]="getStatusBadgeColor(b.status)"
-                            />
-                          </div>
-                          <p class="text-xs text-[var(--text-muted)] mt-0.5 tabular-nums inline-flex items-center gap-1 flex-wrap">
-                            <span>{{ i18n.pick('Mã', 'Code') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span></span>
-                            <span>•</span>
-                            <span>{{ b.checkInDate }}</span>
+                    </div>
+                  </form>
+                } @else if (profileLoaded()) {
+                  <dl class="grid gap-5 md:grid-cols-2 lg:grid-cols-3 [overflow-wrap:anywhere]">
+                    <div>
+                      <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Họ và tên', 'Full name') }}</dt>
+                      <dd class="mt-1.5 text-base font-bold text-balance text-[var(--text-primary)]">
+                        {{ displayName() || i18n.pick('Chưa cập nhật', 'Not set') }}
+                      </dd>
+                    </div>
+                    <div class="min-w-0">
+                      <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Địa chỉ email', 'Email address') }}</dt>
+                      <dd class="mt-1.5 text-base font-medium text-[var(--text-secondary)] break-words">
+                        @if (isSyntheticEmail()) {
+                          <span class="block text-sm">
+                            {{ i18n.pick('Bạn đăng nhập bằng số điện thoại. Khi có hóa đơn, bạn có thể lưu Hóa đơn lưu trú PDF ngay tại đây.', 'You sign in by phone. Once issued, you can save your invoice as a PDF here.') }}
+                          </span>
+                          <button type="button" (click)="goToInvoices()"
+                            class="inline-flex min-h-11 items-center gap-2 font-semibold text-sm text-[var(--brand-primary)] hover:underline underline-offset-4">
+                            {{ i18n.pick('Xem hóa đơn', 'View invoices') }}
                             <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                            <span>{{ b.checkOutDate }}</span>
-                          </p>
-                        </div>
-                        <div class="flex items-center justify-between sm:justify-end gap-3">
-                          <span class="font-sans font-extrabold text-[var(--brand-primary)] text-sm tabular-nums">{{ b.totalAmount | vndCurrency }}</span>
-                          <a
-                            [routerLink]="['/booking/status', b.lookupToken || b.reference]"
-                            class="min-h-11 inline-flex items-center px-3 py-1.5 rounded-lg bg-[var(--surface-card)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-canvas)]"
-                          >
-                            {{ i18n.pick('Chi tiết', 'Details') }}
-                          </a>
-                        </div>
-                      </div>
-                    }
-                  </div>
+                          </button>
+                        } @else {
+                          {{ user()?.email }}
+                          @if (isEmailVerified()) {
+                            <span class="mt-2 flex gap-1 items-center text-xs text-[var(--status-success-fg)]">
+                              <i class="pi pi-verified" aria-hidden="true"></i>{{ i18n.pick('Email đã xác thực', 'Email verified') }}
+                            </span>
+                          } @else {
+                            <p class="mt-2 text-sm">{{ i18n.pick('Email chưa xác thực', 'Email not verified') }}</p>
+                            <button type="button" (click)="resendVerificationEmail()" [disabled]="isResendingVerification()"
+                              class="min-h-11 text-sm font-semibold text-[var(--brand-primary)] hover:underline">
+                              {{ isResendingVerification() ? i18n.pick('Đang gửi…', 'Sending…') : i18n.pick('Gửi lại email xác thực', 'Resend verification email') }}
+                            </button>
+                            @if (verificationFeedback()) { <p role="status" class="text-sm">{{ verificationFeedback() }}</p> }
+                          }
+                        }
+                      </dd>
+                    </div>
+                    <div>
+                      <dt class="text-xs font-semibold uppercase tracking-wider text-[var(--text-muted)]">{{ i18n.pick('Số điện thoại', 'Phone number') }}</dt>
+                      <dd class="mt-1.5 flex items-center gap-2 flex-wrap">
+                        <span class="text-base font-sans tabular-nums font-bold" [ngClass]="phoneNumber() ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)] italic text-xs'">
+                          {{ phoneNumber() || i18n.pick('Chưa liên kết', 'Not linked') }}
+                        </span>
+                        <button
+                          type="button"
+                          (click)="showPhoneOtpModal.set(true)"
+                          class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold text-[var(--brand-primary)] bg-[var(--brand-primary-50)] hover:opacity-90 border border-[var(--border-subtle)] cursor-pointer transition-colors"
+                        >
+                          <i class="pi pi-phone mr-1" aria-hidden="true"></i>
+                          {{ phoneNumber() ? i18n.pick('Đổi SĐT', 'Change phone') : i18n.pick('Liên kết SĐT', 'Link phone') }}
+                        </button>
+                      </dd>
+                    </div>
+                  </dl>
                 }
               </div>
             }
 
             @case ('bookings') {
-              <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
-                <div>
-                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt phòng và hóa đơn', 'Bookings and invoices') }}</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Chỉ hiển thị đơn đã liên kết với tài khoản. Với đơn tại quầy, hãy tra cứu bằng mã và liên hệ lễ tân để xác minh danh tính và kiểm tra liên kết.', 'Only bookings linked to your account appear here. For front desk bookings, look up the code and contact reception to verify your identity and check the account link.') }}</p>
-                </div>
-                <button
-                  type="button"
-                  (click)="loadBookings()"
-                  class="min-h-11 px-3 inline-flex items-center text-xs text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
-                >
-                  {{ i18n.pick('Làm mới', 'Refresh') }}
-                </button>
-              </div>
-
-              @if (isLoadingBookings()) {
-                <div class="py-12 text-center text-[var(--text-muted)] text-sm">
-                  <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] text-xl mb-2"></i>
-                  <p>{{ i18n.pick('Đang tải danh sách đặt phòng...', 'Loading bookings...') }}</p>
-                </div>
-              } @else if (bookings().length === 0) {
-                <app-empty-state
-                  icon="pi-calendar-times"
-                  [title]="i18n.pick('Chưa có đơn liên kết với tài khoản', 'No linked bookings')"
-                  [description]="i18n.pick('Các chuyến lưu trú bạn đặt sau khi đăng nhập sẽ tự động hiển thị tại đây.', 'Bookings you make while signed in will appear here automatically.')"
-                  [actionLabel]="i18n.pick('Khám phá chỗ nghỉ ngay', 'Explore places to stay')"
-                  (actionClick)="goToBooking()"
-                />
-              } @else {
-                <div class="space-y-4">
-                  @for (b of bookings(); track b.id) {
-                    <article class="p-4 rounded-xl border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] transition-all flex flex-col sm:flex-row justify-between sm:items-center gap-4 bg-[var(--surface-subtle)]">
-                      <div>
-                        <div class="flex items-center gap-2 mb-1 flex-wrap">
-                          <span class="font-bold text-[var(--text-primary)] text-sm">{{ b.property.name }}</span>
-                          <app-status-badge
-                            [status]="b.status"
-                            [customLabel]="getBookingStatusLabel(b.status)"
-                            [color]="getStatusBadgeColor(b.status)"
-                          />
-                        </div>
-                        <p class="text-xs text-[var(--text-muted)]">
-                          {{ i18n.pick('Mã đặt chỗ', 'Booking reference') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ b.reference }}</span> • {{ b.roomTypeName }}
-                        </p>
-                        <p class="text-xs text-[var(--text-secondary)] mt-1">
-                          {{ i18n.pick('Lưu trú', 'Stay') }}: <strong>{{ b.checkInDate }}</strong> {{ i18n.pick('đến', 'to') }} <strong>{{ b.checkOutDate }}</strong> ({{ getRentalTypeLabel(b.rentalType) }})
-                        </p>
-                      </div>
-                      <div class="text-right sm:shrink-0">
-                        <span class="block text-base font-sans font-extrabold text-[var(--brand-primary)] tabular-nums">
-                          {{ b.totalAmount | vndCurrency }}
-                        </span>
-                        <a
-                          [routerLink]="['/booking/status', b.lookupToken || b.reference]"
-                          class="min-h-11 inline-flex items-center gap-1 px-2 text-xs text-[var(--brand-primary)] hover:underline font-semibold mt-1"
-                        >
-                          {{ i18n.pick('Xem chi tiết', 'View details') }} <i class="pi pi-arrow-right text-xs"></i>
-                        </a>
-                      </div>
-                    </article>
-                  }
-                </div>
-              }
-
-              <!-- Danh sách Hóa đơn & Sổ cái (GET /api/guest/invoices) -->
-              <div class="pt-6 border-t border-[var(--border-subtle)] space-y-4">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Hóa đơn lưu trú của bạn', 'Your invoices') }}</h3>
-                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Hóa đơn phát sinh từ các đơn đặt phòng đã xác nhận hoặc trả phòng', 'Invoices for confirmed or completed stays') }}</p>
-                  </div>
-                  <button
-                    type="button"
-                    (click)="loadInvoices()"
-                    class="min-h-11 px-3 inline-flex items-center text-xs text-[var(--brand-primary)] hover:underline font-medium cursor-pointer"
-                  >
-                    {{ i18n.pick('Tải lại hóa đơn', 'Refresh invoices') }}
+              <div class="flex flex-wrap gap-x-4 items-center justify-between">
+                <h2 tabindex="-1" class="font-display text-xl font-bold">{{ i18n.pick('Đặt phòng và hóa đơn', 'Bookings and invoices') }}</h2>
+                <div class="flex items-center gap-4">
+                  <button type="button" (click)="goToInvoices()" class="min-h-11 text-sm text-[var(--brand-primary)] font-semibold hover:underline">{{ i18n.pick('Đến hóa đơn', 'Go to invoices') }}</button>
+                  <button type="button" (click)="loadBookings()" [disabled]="isLoadingBookings()" class="inline-flex gap-2 items-center min-h-11 text-sm text-[var(--brand-primary)] font-semibold hover:underline">
+                    <i class="pi pi-refresh text-xs" aria-hidden="true"></i>{{ i18n.pick('Làm mới', 'Refresh') }}
                   </button>
                 </div>
+              </div>
+              <p class="text-sm text-[var(--text-secondary)] max-w-prose">{{ i18n.pick('Chỉ hiển thị đơn đã liên kết với tài khoản. Nếu thiếu đơn tại quầy, hãy tra cứu bằng mã hoặc liên hệ lễ tân.', 'Only linked bookings appear here. For a missing front desk booking, look up its reference or contact reception.') }}</p>
 
+              @if (bookingPage(); as page) {
+                <p class="font-semibold text-sm tabular-nums">{{ page.totalCount }} {{ i18n.pick('đơn đặt phòng', page.totalCount === 1 ? 'booking' : 'bookings') }}
+                  @if (activeBookingsCount() !== null) {
+                    · {{ activeBookingsCount() }} {{ i18n.pick('đơn đang hiệu lực', 'active') }}
+                  }
+                </p>
+              }
+              <ng-container [ngTemplateOutlet]="bookingFeedback" />
+              @if (bookingPage(); as page) {
+                <div class="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)]" [attr.aria-busy]="isLoadingBookings()">
+                  @for (b of page.items; track b.id) {
+                    <ng-container [ngTemplateOutlet]="stay" [ngTemplateOutletContext]="{ $implicit: b, featured: false }" />
+                  }
+                </div>
+                @if (page.totalCount > 10) {
+                  <app-pagination [page]="page.page" [pageSize]="page.pageSize" [totalCount]="page.totalCount"
+                    [english]="i18n.isEnglish()" [unitLabel]="i18n.pick('đơn', 'bookings')" [pageSizeLabel]="i18n.pick('Mỗi trang', 'Per page')"
+                    (pageChange)="loadBookings($event, page.pageSize, true)" (pageSizeChange)="loadBookings(1, $event, true)" />
+                }
+              }
+
+              <section aria-labelledby="invoice-section-title" class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
+                <div class="flex items-center justify-between gap-x-3 flex-wrap">
+                  <h3 #invoiceSection tabindex="-1" id="invoice-section-title"
+                    class="scroll-mt-24 text-base font-bold text-[var(--text-primary)]">
+                    {{ i18n.pick('Hóa đơn lưu trú của bạn', 'Your invoices') }}
+                  </h3>
+                  <button type="button" (click)="loadInvoices()" [disabled]="isLoadingInvoices()"
+                    class="min-h-11 inline-flex items-center gap-2 text-sm text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer disabled:opacity-60">
+                    <i class="pi pi-refresh text-xs" aria-hidden="true"></i>
+                    {{ invoicesError() ? i18n.pick('Thử tải lại hóa đơn', 'Retry invoices') : i18n.pick('Tải lại hóa đơn', 'Refresh invoices') }}
+                  </button>
+                </div>
                 @if (isLoadingInvoices()) {
-                  <div class="py-6 text-center text-[var(--text-muted)] text-xs">
-                    <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                    <span>{{ i18n.pick('Đang tải danh sách hóa đơn...', 'Loading invoices...') }}</span>
-                  </div>
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">
+                    {{ i18n.pick('Đang tải hóa đơn…', 'Loading invoices…') }}
+                  </p>
+                } @else if (invoicesError()) {
+                  <p role="alert" class="text-sm text-[var(--status-danger-fg)]">
+                    {{ i18n.pick('Chưa tải được hóa đơn.', 'Could not load invoices.') }}
+                    @if (invoices().length) {
+                      {{ i18n.pick('Danh sách bên dưới là kết quả lần tải trước.', 'Showing the last available invoices.') }}
+                    }
+                  </p>
                 } @else if (invoices().length === 0) {
-                  <app-empty-state
-                    icon="pi-receipt"
+                  <app-empty-state icon="pi-receipt"
                     [title]="i18n.pick('Chưa có hóa đơn lưu trú', 'No invoices yet')"
-                    [description]="i18n.pick('Chưa có hóa đơn lưu trú nào được ghi nhận cho tài khoản này.', 'There are no invoices for this account yet.')"
+                    [description]="i18n.pick('Khi có hóa đơn, bạn có thể xem và in tại đây.', 'You can view and print invoices here when they are available.')"
                   />
-                } @else {
-                  <div class="space-y-3">
+                }
+                @if (invoices().length) {
+                  <ul class="divide-y divide-[var(--border-subtle)]" [attr.aria-busy]="isLoadingInvoices()">
                     @for (inv of invoices(); track inv.invoiceId) {
-                      <div class="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div class="space-y-1">
+                      <li class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 [overflow-wrap:anywhere]">
+                        <div class="min-w-0 space-y-1">
                           <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-mono font-bold text-[var(--text-primary)] text-xs">{{ inv.invoiceNumber }}</span>
-                            <span class="text-xs font-semibold text-[var(--text-secondary)]">{{ inv.propertyName }}</span>
-                            <app-status-badge
-                              [status]="inv.status"
+                            <span class="font-bold text-sm text-[var(--text-primary)]">{{ inv.propertyName }}</span>
+                            <span class="font-mono text-sm text-[var(--text-secondary)]">{{ inv.invoiceNumber }}</span>
+                            <app-status-badge [status]="inv.status"
                               [customLabel]="getInvoiceStatusLabel(inv.status)"
                               [color]="getInvoiceStatusBadgeColor(inv.status)"
                             />
                           </div>
-                          <p class="text-xs text-[var(--text-muted)]">
-                            {{ i18n.pick('Mã đặt phòng', 'Booking code') }}: <span class="font-mono">{{ inv.reservationCode }}</span> • {{ inv.roomName }} • {{ inv.issuedAt }}
+                          <p class="text-sm text-[var(--text-secondary)]">
+                            {{ i18n.pick('Mã đặt phòng', 'Booking code') }} <span class="font-mono">{{ inv.reservationCode }}</span>
+                            @if (inv.roomName) { · {{ inv.roomName }} }
+                            ·
+                            @let issued = guestActivityDate(inv.issuedAt);
+                            <time class="tabular-nums" [attr.datetime]="issued || null">{{ issued | businessDate }}{{ issued.includes('T') ? ' ' + (issued | date:'HH:mm':'+0700') : '' }}</time>
                           </p>
                           @if ((inv.promoDiscountAmount ?? 0) > 0) {
-                            <p class="text-xs break-all text-[var(--status-success-fg)]">Voucher {{ inv.promoCode }} · -{{ inv.promoDiscountAmount | vndCurrency }}</p>
+                            <p class="text-sm text-[var(--status-success-fg)]">{{ i18n.pick('Mã ưu đãi', 'Promo code') }} {{ inv.promoCode }} · -{{ inv.promoDiscountAmount | vndCurrency }}</p>
                           }
                           @if (inv.pointsDiscountAmount > 0) {
-                            <p class="text-xs text-[var(--status-success-fg)]">Đổi {{ inv.pointsUsed || '' }} điểm thưởng · -{{ inv.pointsDiscountAmount | vndCurrency }}</p>
+                            <p class="text-sm text-[var(--status-success-fg)]">{{ i18n.pick('Đổi điểm thưởng', 'Rewards redeemed') }} ({{ inv.pointsUsed | number }}) · -{{ inv.pointsDiscountAmount | vndCurrency }}</p>
                           }
                           @if ((inv.otherDiscountAmount ?? 0) > 0) {
-                            <p class="text-xs text-[var(--status-success-fg)]">Giảm giá khác · -{{ inv.otherDiscountAmount | vndCurrency }}</p>
+                            <p class="text-sm text-[var(--status-success-fg)]">{{ i18n.pick('Giảm giá khác', 'Other discounts') }} · -{{ inv.otherDiscountAmount | vndCurrency }}</p>
                           }
                         </div>
-                        <div class="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
-                          <span class="font-sans tabular-nums font-extrabold text-[var(--brand-primary)] text-sm mr-1">{{ inv.grandTotal | vndCurrency }}</span>
-                          <button
-                            type="button"
-                            (click)="openInvoicePrintModal(inv.reservationId || inv.invoiceId, inv.invoiceId)"
-                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] border border-[var(--border-subtle)] text-xs font-bold text-[var(--brand-primary)] hover:opacity-90 cursor-pointer"
-                          >
-                            <i class="pi pi-print text-xs"></i>
+                        <div class="flex items-center justify-between md:justify-end gap-3 flex-wrap">
+                          <span class="font-sans tabular-nums font-bold text-[var(--brand-primary)]">{{ inv.grandTotal | vndCurrency }}</span>
+                          <button type="button" (click)="openInvoicePrintModal(inv.reservationId || inv.invoiceId, inv.invoiceId)"
+                            [attr.aria-label]="i18n.pick('Xem & In hóa đơn ', 'View & print invoice ') + inv.invoiceNumber"
+                            class="min-h-11 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-50)] border border-[var(--border-subtle)] text-sm font-bold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] cursor-pointer">
+                            <i class="pi pi-print text-xs" aria-hidden="true"></i>
                             <span>{{ i18n.pick('Xem & In hóa đơn', 'View & print invoice') }}</span>
                           </button>
                         </div>
-                      </div>
+                      </li>
                     }
-                  </div>
+                  </ul>
                 }
-              </div>
+              </section>
 
-              <!-- Thông tin xuất Hóa đơn lưu trú PDF (PUT /api/guest/vat-profile) -->
-              <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
-                <div>
-                  <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin xuất Hóa đơn lưu trú PDF', 'PDF invoice details') }}</h3>
-                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Lưu thông tin đơn vị / doanh nghiệp để hiển thị trên Hóa đơn lưu trú PDF khi cần', 'Save your company details for use on PDF invoices.') }}</p>
-                </div>
-                <form (ngSubmit)="saveVatProfile()" class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[var(--surface-subtle)] p-4 rounded-xl border border-[var(--border-subtle)]">
-                  <div>
-                    <label for="vat-company-name" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Tên công ty', 'Company name') }}</label>
-                    <input
-                      id="vat-company-name"
-                      type="text"
-                      [(ngModel)]="vatCompanyName"
-                      name="vatCompanyName"
-                      [placeholder]="i18n.pick('Công ty TNHH...', 'Company Ltd...')"
-                      class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
-                    />
-                  </div>
-                  <div>
-                    <label for="vat-tax-code" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Mã số thuế', 'Tax ID') }}</label>
-                    <input
-                      id="vat-tax-code"
-                      type="text"
-                      [(ngModel)]="vatTaxCode"
-                      name="vatTaxCode"
-                      placeholder="010xxxxxxx"
-                      class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-xs font-mono focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
-                    />
-                  </div>
-                  <div>
-                    <label for="vat-company-address" class="block text-xs font-bold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Địa chỉ xuất hóa đơn', 'Billing address') }}</label>
-                    <input
-                      id="vat-company-address"
-                      type="text"
-                      [(ngModel)]="vatAddress"
-                      name="vatAddress"
-                      [placeholder]="i18n.pick('Địa chỉ đăng ký kinh doanh...', 'Registered business address...')"
-                      class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
-                    />
-                  </div>
-                  <div class="sm:col-span-3 flex justify-end">
-                    <button
-                      type="submit"
-                      [disabled]="isSavingVat()"
-                      class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold cursor-pointer disabled:opacity-50"
-                    >
-                      {{ isSavingVat() ? i18n.pick('Đang lưu...', 'Saving...') : i18n.pick('Lưu thông tin VAT', 'Save VAT details') }}
+              <section aria-labelledby="vat-details-title" class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
+                <h3 id="vat-details-title" class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Thông tin xuất Hóa đơn lưu trú PDF', 'PDF invoice details') }}</h3>
+                @if (loyaltyData()) {
+                  <p class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Bạn có thể lưu thông tin doanh nghiệp để dùng cho hóa đơn PDF.', 'Save your company details for use on PDF invoices.') }}</p>
+                  <form (ngSubmit)="saveVatProfile()" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <div>
+                      <label for="vat-company-name" class="block text-sm font-semibold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Tên công ty', 'Company name') }}</label>
+                      <input id="vat-company-name" type="text" autocomplete="organization" maxlength="200"
+                        [(ngModel)]="vatCompanyName" name="vatCompanyName" [readOnly]="isSavingVat()"
+                        class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-base focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                    </div>
+                    <div>
+                      <label for="vat-tax-code" class="block text-sm font-semibold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Mã số thuế', 'Tax ID') }}</label>
+                      <input id="vat-tax-code" type="text" maxlength="50"
+                        [(ngModel)]="vatTaxCode" name="vatTaxCode" [readOnly]="isSavingVat()"
+                        class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-base focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                    </div>
+                    <div class="sm:col-span-2 lg:col-span-1">
+                      <label for="vat-company-address" class="block text-sm font-semibold text-[var(--text-secondary)] mb-1">{{ i18n.pick('Địa chỉ xuất hóa đơn', 'Billing address') }}</label>
+                      <input id="vat-company-address" type="text" autocomplete="billing street-address" maxlength="500"
+                        [(ngModel)]="vatAddress" name="vatAddress" [readOnly]="isSavingVat()"
+                        class="w-full min-h-11 px-3 py-2 rounded-lg border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)] text-base focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                    </div>
+                    <div class="col-span-full flex flex-wrap items-center justify-end gap-3">
+                      @if (vatSaveError()) {
+                        <span role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ i18n.pick('Chưa lưu được thông tin xuất hóa đơn. Vui lòng thử lại.', 'Could not save your invoice details. Please try again.') }}</span>
+                      }
+                      <button type="submit" [disabled]="isSavingVat()"
+                        class="min-h-11 inline-flex items-center px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold cursor-pointer disabled:opacity-50">
+                        {{ isSavingVat() ? i18n.pick('Đang lưu…', 'Saving…') : i18n.pick('Lưu thông tin VAT', 'Save VAT details') }}
+                      </button>
+                    </div>
+                  </form>
+                } @else if (loyaltyError()) {
+                  <div class="flex flex-wrap gap-x-4 items-center text-sm">
+                    <p role="alert" class="text-[var(--status-danger-fg)]">{{ i18n.pick('Chưa tải được thông tin xuất hóa đơn.', 'Could not load your billing details.') }}</p>
+                    <button type="button" (click)="loadLoyalty(false)" class="min-h-11 text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer">
+                      {{ i18n.pick('Thử lại', 'Retry') }}
                     </button>
                   </div>
-                </form>
-              </div>
+                } @else {
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang tải thông tin xuất hóa đơn…', 'Loading billing details…') }}</p>
+                }
+              </section>
             }
 
             @case ('loyalty') {
               <div class="border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Hội viên và điểm thưởng', 'Memberships and rewards') }}</h2>
-                  <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Số dư điểm thưởng thực tế từ hệ thống sổ cái điểm', 'Current balance from your rewards activity') }}</p>
-                </div>
-                <button
-                  #enrollTriggerBtn
-                  type="button"
-                  (click)="openEnrollModal()"
-                  class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-xs font-bold shadow-xs transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto"
-                >
-                  <i class="pi pi-id-card text-xs"></i>
+                <h2 tabindex="-1" class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Hội viên và điểm thưởng', 'Memberships and rewards') }}</h2>
+                <button #enrollTriggerBtn type="button" (click)="openEnrollModal()" [disabled]="isLoadingLoyalty()"
+                  class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] text-sm font-bold transition-colors cursor-pointer inline-flex items-center gap-1.5 self-start sm:self-auto disabled:opacity-60">
+                  <i class="pi pi-id-card text-sm" aria-hidden="true"></i>
                   <span>{{ i18n.pick('Đăng ký thẻ hội viên', 'Join a loyalty program') }}</span>
                 </button>
               </div>
-
-              <section #frameGallery tabindex="-1" data-testid="vip-frames" class="min-w-0 mx-auto max-w-md space-y-3 scroll-mt-24" aria-labelledby="vip-frames-title">
-                <h3 id="vip-frames-title" class="font-bold text-[var(--text-primary)]">
-                  {{ i18n.pick('Khung ảnh đại diện VIP', 'VIP avatar frames') }}
-                </h3>
-                <div class="frame-preview rounded-2xl overflow-hidden text-center text-white" [attr.data-preview]="previewTier()">
-                  <div class="relative grid place-items-center pt-5">
-                    <app-guest-avatar data-testid="vip-preview" class="text-2xl sm:text-3xl"
-                      [url]="currentAvatarUrl()" [name]="displayName()" [tier]="previewTier()" />
-                  </div>
-                  <p aria-live="polite" class="mt-4 mb-3 text-sm font-semibold">
-                    <span class="text-[#f8d999]">{{ tier() === previewTier() ? i18n.pick('Đang dùng', 'In use') : i18n.pick('Xem thử', 'Preview') }}</span>
-                    <span aria-hidden="true"> · </span>VIP {{ tierName(previewTier()) }}
-                  </p>
-                  <div class="flex justify-center px-1 pb-3 sm:pb-5" role="group" aria-labelledby="vip-frames-title">
-                    @for (rank of ranks; track rank) {
-                      <button type="button" [attr.aria-pressed]="rank === previewTier()" (click)="previewTier.set(rank)"
-                        [attr.data-rank]="rank"
-                        class="frame-option basis-36 flex flex-col items-center justify-center gap-1 cursor-pointer min-h-11 rounded-xl py-1 text-xs sm:text-sm font-semibold">
-                        <app-guest-avatar class="compact size-10 sm:size-12 text-[10px]"
-                          [url]="currentAvatarUrl()" [name]="displayName()" [tier]="rank" />
-                        <span>{{ tierName(rank) }}</span>
+              <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_22rem] items-start gap-6 lg:gap-8">
+                <div class="min-w-0 space-y-4">
+                  @if (isLoadingLoyalty()) {
+                    <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang tải điểm và thẻ hội viên…', 'Loading your points and memberships…') }}</p>
+                  } @else if (loyaltyError()) {
+                    <div class="flex flex-wrap items-center gap-x-4 text-sm">
+                      <p role="alert" class="text-[var(--status-danger-fg)]">
+                        {{ i18n.pick('Chưa tải được điểm và thẻ hội viên.', 'Could not load your points and memberships.') }}
+                        @if (loyaltyData()) {
+                          {{ i18n.pick('Bạn đang xem dữ liệu lần tải trước.', 'Showing the last available details.') }}
+                        }
+                      </p>
+                      <button type="button" (click)="loadLoyalty(false)" class="min-h-11 text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer">
+                        {{ i18n.pick('Thử lại', 'Retry') }}
                       </button>
-                    }
-                  </div>
-                </div>
-                <p class="text-xs text-[var(--text-secondary)]">
-                  {{ i18n.pick('Ảnh đại diện dùng khung của thẻ có hạng cao nhất. Ưu đãi áp dụng theo từng thẻ.', 'Your highest membership tier sets your frame. Benefits apply separately to each card.') }}
-                </p>
-              </section>
-
-              @if (loyaltyData(); as loyalty) {
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div class="bg-[var(--brand-primary-50)] p-4 rounded-xl border border-[var(--border-subtle)]">
-                    <span class="text-xs font-semibold text-[var(--brand-primary)]">{{ i18n.pick('Tổng điểm tích lũy', 'Total points') }}</span>
-                    <p class="text-2xl font-sans font-extrabold text-[var(--text-primary)] tabular-nums mt-1">{{ loyalty.totalPoints | number }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block tabular-nums">{{ i18n.pick('Quy đổi ~', 'Worth about') }} {{ loyalty.pointsValueVnd | vndCurrency }}</span>
-                  </div>
-                  <div class="bg-[var(--status-success-bg)] p-4 rounded-xl border border-[var(--status-success-border)]">
-                    <span class="text-xs font-semibold text-[var(--status-success-fg)]">{{ i18n.pick('Điểm đã hoàn trả', 'Refunded points') }}</span>
-                    <p class="text-2xl font-sans font-extrabold text-[var(--status-success-fg)] tabular-nums mt-1">{{ loyalty.totalPointsRefunded | number }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">{{ i18n.pick('Từ các đơn hủy hợp lệ', 'From eligible cancellations') }}</span>
-                  </div>
-                  <div class="bg-[var(--status-warning-bg)] p-4 rounded-xl border border-[var(--status-warning-border)]">
-                    <span class="text-xs font-semibold text-[var(--status-warning-fg)]">{{ i18n.pick('Thẻ hội viên', 'Membership cards') }}</span>
-                    <p class="text-2xl font-sans font-extrabold text-[var(--status-warning-fg)] tabular-nums mt-1">{{ loyalty.memberships?.length || 0 }}</p>
-                    <span class="text-xs text-[var(--text-muted)] mt-0.5 block">{{ i18n.pick('Tại các chuỗi liên kết', 'Across participating hotel chains') }}</span>
-                  </div>
-                </div>
-
-                @if (loyalty.memberships && loyalty.memberships.length > 0) {
-                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                    @for (m of loyalty.memberships; track m.membershipId) {
-                      <div class="p-4 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] space-y-1.5">
-                        <div class="flex items-center justify-between gap-2">
-                          <span class="font-bold text-[var(--text-primary)] text-sm">{{ m.tenantBrandName || m.enrolledPropertyName }}</span>
-                          <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)] border border-[var(--status-warning-border)]">{{ tierName(m.tier) }}</span>
-                        </div>
-                        <div class="text-xs text-[var(--text-muted)]">
-                          {{ i18n.pick('Mã thẻ', 'Card number') }}: <span class="font-mono font-semibold text-[var(--text-secondary)]">{{ m.memberCode }}</span> • {{ m.enrolledPropertyName }}
-                        </div>
-                        <div class="flex items-center justify-between text-xs pt-1">
-                          <span class="text-[var(--text-secondary)]">{{ i18n.pick('Điểm hiện có', 'Available points') }}: <strong class="font-sans tabular-nums text-[var(--brand-primary)]">{{ m.pointsBalance | number }}</strong></span>
-                          <span class="text-[var(--status-success-fg)] font-semibold">{{ i18n.pick('Ưu đãi', 'Discount') }} {{ m.discountPercent }}%</span>
-                        </div>
+                    </div>
+                  }
+                  @if (loyaltyData(); as loyalty) {
+                    <dl class="space-y-2 tabular-nums">
+                      <div class="flex flex-wrap gap-x-3 items-baseline justify-between">
+                        <dt class="text-sm font-semibold text-[var(--text-secondary)]">{{ i18n.pick('Điểm hiện có', 'Available points') }}</dt>
+                        <dd class="text-[var(--brand-primary)] font-bold text-xl">{{ loyalty.totalPoints | number }}</dd>
                       </div>
+                      <div class="flex flex-wrap gap-x-3 justify-between text-sm text-[var(--text-secondary)]">
+                        <dt>{{ i18n.pick('Giá trị quy đổi', 'Redemption value') }}</dt>
+                        <dd>{{ loyalty.pointsValueVnd | vndCurrency }}</dd>
+                      </div>
+                      <div class="flex flex-wrap gap-x-3 justify-between text-sm text-[var(--text-secondary)]">
+                        <dt>{{ i18n.pick('Điểm đã hoàn', 'Refunded points') }}</dt>
+                        <dd>{{ loyalty.totalPointsRefunded | number }}</dd>
+                      </div>
+                    </dl>
+                    <h3 class="border-t border-[var(--border-subtle)] pt-5 font-bold text-[var(--text-primary)]">
+                      {{ i18n.pick('Thẻ hội viên', 'Membership cards') }} ({{ loyalty.memberships.length }})
+                    </h3>
+                    @if (loyalty.memberships.length) {
+                      <ul class="divide-y divide-[var(--border-subtle)]">
+                        @for (m of loyalty.memberships; track m.membershipId) {
+                          <li class="py-4 first:pt-0 space-y-1.5 text-sm [overflow-wrap:anywhere]">
+                            <div class="flex items-center justify-between flex-wrap gap-2">
+                              <span class="font-bold text-[var(--text-primary)]">{{ m.tenantBrandName || m.enrolledPropertyName }}</span>
+                              <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--status-warning-bg)] text-[var(--status-warning-fg)]">{{ tierName(m.tier) }}</span>
+                            </div>
+                            <p class="text-[var(--text-secondary)]">{{ i18n.pick('Mã thẻ', 'Card number') }} <span class="font-mono font-semibold">{{ m.memberCode }}</span> · {{ m.enrolledPropertyName }}</p>
+                            <div class="flex items-center flex-wrap justify-between gap-x-3">
+                              <strong class="tabular-nums text-[var(--brand-primary)]">{{ m.pointsBalance | number }} {{ i18n.pick('điểm', m.pointsBalance === 1 ? 'point' : 'points') }}</strong>
+                              <span class="text-[var(--status-success-fg)] font-semibold">{{ i18n.pick('Ưu đãi', 'Discount') }} {{ m.discountPercent }}%</span>
+                            </div>
+                            @if (m.staysToNextTier > 0 && m.nextTierName) {
+                              <p class="text-[var(--text-secondary)]">{{ i18n.pick('Còn ' + m.staysToNextTier + ' lượt lưu trú để lên hạng ' + tierName(m.nextTierName) + '.', m.staysToNextTier + (m.staysToNextTier === 1 ? ' more stay' : ' more stays') + ' to reach ' + tierName(m.nextTierName) + '.') }}</p>
+                            } @else if (m.tier === 'Diamond') {
+                              <p class="text-[var(--brand-primary)]">{{ i18n.pick('Đã đạt hạng cao nhất', 'Highest tier reached') }}</p>
+                            }
+                          </li>
+                        }
+                      </ul>
+                    } @else {
+                      <p class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Bạn chưa có thẻ hội viên. Chọn “Đăng ký thẻ hội viên” để xem các cơ sở tham gia.', 'You have no membership cards yet. Choose “Join a loyalty program” to see participating properties.') }}</p>
                     }
-                  </div>
-                }
-              } @else {
-                <p class="text-sm text-[var(--text-secondary)]">
-                  {{ i18n.pick('Chưa có dữ liệu hội viên theo tài khoản. Điểm thưởng sẽ được tích lũy khi bạn hoàn tất chuyến lưu trú.', 'This account has no memberships yet. You will earn points after completing a stay.') }}
-                </p>
-              }
+                  }
+                </div>
 
-              <!-- Sổ cái biến động điểm thưởng (GET /api/guest/loyalty-ledger) -->
-              <div class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
-                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div>
-                    <h3 class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Lịch sử sổ cái điểm thưởng', 'Rewards history') }}</h3>
-                    <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Chi tiết giao dịch tích điểm, tiêu điểm và hoàn điểm', 'Points earned, redeemed and refunded') }}</p>
+                <section #frameGallery tabindex="-1" data-testid="vip-frames" class="min-w-0 space-y-3 scroll-mt-24" aria-labelledby="vip-frames-title">
+                  <h3 id="vip-frames-title" class="font-bold text-[var(--text-primary)]">
+                    {{ i18n.pick('Khung ảnh đại diện VIP', 'VIP avatar frames') }}
+                  </h3>
+                  <div class="frame-preview rounded-2xl overflow-hidden text-center text-white" [attr.data-preview]="previewTier()">
+                    <div class="relative grid place-items-center pt-5">
+                      <app-guest-avatar data-testid="vip-preview" class="text-2xl sm:text-3xl"
+                        [url]="currentAvatarUrl()" [name]="displayName()" [tier]="previewTier()" />
+                    </div>
+                    <p aria-live="polite" class="mt-4 mb-3 text-sm font-semibold">
+                      <span class="text-[#f8d999]">{{ tier() === previewTier() ? i18n.pick('Đang dùng', 'In use') : i18n.pick('Xem thử', 'Preview') }}</span>
+                      <span aria-hidden="true"> · </span>VIP {{ tierName(previewTier()) }}
+                    </p>
+                    <div class="flex justify-center px-1 pb-3 sm:pb-5" role="group" aria-labelledby="vip-frames-title">
+                      @for (rank of ranks; track rank) {
+                        <button type="button" [attr.aria-pressed]="rank === previewTier()" (click)="previewTier.set(rank)"
+                          [attr.data-rank]="rank"
+                          class="frame-option basis-36 flex flex-col items-center justify-center gap-1 cursor-pointer min-h-11 rounded-xl py-1 text-xs sm:text-sm font-semibold">
+                          <app-guest-avatar class="compact size-10 sm:size-12 text-[10px]"
+                            [url]="currentAvatarUrl()" [name]="displayName()" [tier]="rank" />
+                          <span>{{ tierName(rank) }}</span>
+                        </button>
+                      }
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1.5 flex-wrap">
+                  <p class="text-xs text-[var(--text-secondary)]">
+                    {{ i18n.pick('Ảnh đại diện dùng khung của thẻ có hạng cao nhất. Ưu đãi áp dụng theo từng thẻ.', 'Your highest membership tier sets your frame. Benefits apply separately to each card.') }}
+                  </p>
+                </section>
+              </div>
+
+              <section aria-labelledby="rewards-history-title" class="pt-6 border-t border-[var(--border-subtle)] space-y-3">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <h3 id="rewards-history-title" class="text-base font-bold text-[var(--text-primary)]">{{ i18n.pick('Lịch sử điểm thưởng', 'Rewards history') }}</h3>
+                  <div role="group" [attr.aria-label]="i18n.pick('Lọc giao dịch điểm', 'Filter points activity')"
+                    class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
                     @for (f of ledgerFilters(); track f.value) {
-                      <button
-                        type="button"
-                        (click)="filterLedger(f.value)"
-                        class="min-h-11 inline-flex items-center px-3 py-2 rounded-lg text-xs font-semibold border cursor-pointer transition-colors"
+                      <button type="button" (click)="filterLedger(f.value)" [attr.aria-pressed]="ledgerFilter() === f.value"
+                        class="min-h-11 inline-flex justify-center items-center px-3 py-2 rounded-lg text-sm font-semibold border cursor-pointer transition-colors"
                         [ngClass]="ledgerFilter() === f.value
                           ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] border-[var(--brand-primary)]'
-                          : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]'"
-                      >
+                          : 'bg-[var(--surface-card)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:bg-[var(--surface-subtle)]'">
                         {{ f.label }}
                       </button>
                     }
                   </div>
                 </div>
-
                 @if (isLoadingLedger()) {
-                  <div class="py-6 text-center text-[var(--text-muted)] text-xs">
-                    <i class="pi pi-spin pi-spinner text-[var(--brand-primary)] mr-1"></i>
-                    <span>{{ i18n.pick('Đang tải lịch sử điểm thưởng...', 'Loading rewards history...') }}</span>
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang tải lịch sử điểm thưởng…', 'Loading rewards history…') }}</p>
+                } @else if (ledgerError()) {
+                  <div class="flex flex-wrap items-center gap-x-4 text-sm">
+                    <p role="alert" class="text-[var(--status-danger-fg)]">
+                      {{ i18n.pick('Chưa tải được lịch sử điểm thưởng.', 'Could not load your rewards history.') }}
+                      @if (loyaltyLedger().length) {
+                        {{ i18n.pick('Bạn đang xem dữ liệu lần tải trước.', 'Showing the last available activity.') }}
+                      }
+                    </p>
+                    <button type="button" (click)="loadLoyaltyLedger()" class="min-h-11 text-[var(--brand-primary)] hover:underline font-semibold cursor-pointer">
+                      {{ i18n.pick('Thử lại', 'Retry') }}
+                    </button>
                   </div>
                 } @else if (loyaltyLedger().length === 0) {
-                  <app-empty-state
-                    icon="pi-star"
-                    [title]="i18n.pick('Chưa có biến động điểm', 'No points activity yet')"
-                    [description]="i18n.pick('Chưa phát sinh giao dịch biến động điểm thưởng nào.', 'Your rewards transactions will appear here.')"
-                  />
-                } @else {
-                  <div class="space-y-2">
-                    @for (item of loyaltyLedger(); track item.id) {
-                      <div class="p-3.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] flex items-center justify-between gap-3 text-xs">
-                        <div class="space-y-0.5 min-w-0">
-                          <div class="font-bold text-[var(--text-primary)] truncate">{{ item.description || item.type }}</div>
-                          <div class="text-[var(--text-muted)] truncate">
-                            {{ item.propertyName }} • {{ i18n.pick('Mã đơn', 'Booking code') }}: <span class="font-mono">{{ item.reservationCode }}</span> • {{ item.createdAt }}
-                          </div>
-                        </div>
-                        <div class="text-right shrink-0">
-                          <div
-                            class="font-sans tabular-nums font-extrabold text-sm"
-                            [ngClass]="item.pointsDelta >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'"
-                          >
-                            {{ item.pointsDelta >= 0 ? '+' : '' }}{{ item.pointsDelta | number }} {{ i18n.pick('điểm', item.pointsDelta === 1 || item.pointsDelta === -1 ? 'point' : 'points') }}
-                          </div>
-                          <div class="text-xs text-[var(--text-muted)] font-sans tabular-nums">{{ i18n.pick('Số dư', 'Balance') }}: {{ item.balanceAfter | number }}</div>
-                        </div>
-                      </div>
-                    }
-                  </div>
+                  @if (ledgerFilter()) {
+                    <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Không có giao dịch phù hợp với bộ lọc này.', 'No transactions match this filter.') }}</p>
+                  } @else {
+                    <app-empty-state illustration="rewards" [title]="i18n.pick('Chưa có giao dịch điểm', 'No points activity yet')"
+                      [description]="i18n.pick('Các lần cộng, đổi và hoàn điểm sẽ xuất hiện tại đây.', 'Points you earn, redeem or get back will appear here.')" />
+                  }
                 }
-              </div>
+                @if (loyaltyLedger().length) {
+                  <ul class="divide-y divide-[var(--border-subtle)]" [attr.aria-busy]="isLoadingLedger()">
+                    @for (item of loyaltyLedger(); track item.id) {
+                      <li class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-sm [overflow-wrap:anywhere]">
+                        <div class="space-y-1 min-w-0">
+                          <p class="font-semibold text-[var(--text-primary)]">{{ item.description || item.type }}</p>
+                          <p class="text-[var(--text-secondary)]">
+                            {{ item.propertyName }} ·
+                            @if (item.reservationCode && item.reservationCode !== 'WELCOME-MEMBER') {
+                              {{ i18n.pick('Mã đơn', 'Booking code') }} <span class="font-mono">{{ item.reservationCode }}</span> ·
+                            }
+                            @let created = guestActivityDate(item.createdAt);
+                            <time class="tabular-nums" [attr.datetime]="created || null">{{ created | businessDate }}{{ created.includes('T') ? ' ' + (created | date:'HH:mm':'+0700') : '' }}</time>
+                          </p>
+                        </div>
+                        <div class="flex flex-wrap justify-between gap-x-3 sm:block sm:text-right sm:shrink-0 tabular-nums">
+                          <strong [ngClass]="item.pointsDelta >= 0 ? 'text-[var(--status-success-fg)]' : 'text-[var(--status-danger-fg)]'">
+                            {{ item.pointsDelta >= 0 ? '+' : '' }}{{ item.pointsDelta | number }} {{ i18n.pick('điểm', item.pointsDelta === 1 || item.pointsDelta === -1 ? 'point' : 'points') }}
+                          </strong>
+                          <p class="text-[var(--text-secondary)]">{{ i18n.pick('Số dư', 'Balance') }} {{ item.balanceAfter | number }}</p>
+                        </div>
+                      </li>
+                    }
+                  </ul>
+                }
+              </section>
             }
 
             @case ('security') {
               <div class="border-b border-[var(--border-subtle)] pb-4">
-                <h2 class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Bảo mật tài khoản & Liên kết đăng nhập', 'Account security & linked accounts') }}</h2>
+                <h2 tabindex="-1" class="font-display text-xl font-bold text-[var(--text-primary)]">{{ i18n.pick('Bảo mật tài khoản & Liên kết đăng nhập', 'Account security & linked accounts') }}</h2>
                 <p class="text-xs text-[var(--text-muted)] mt-0.5">{{ i18n.pick('Quản lý mật khẩu đăng nhập và các tài khoản liên kết Google', 'Manage your password and linked Google accounts') }}</p>
               </div>
 
@@ -1056,10 +991,12 @@ import { guestDisplayName, guestTierLabel, highestGuestTier, loyaltyTiers, Loyal
           }
         </section>
 
-        <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-[var(--brand-primary)] hover:underline font-semibold text-sm">
+        @if (bookingPage() && !bookingsError() && !isLoadingBookings() && activeBookingsCount() === 0 && bookingPage()!.totalCount > 0) {
+            <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-[var(--brand-primary)] hover:underline font-semibold text-sm">
           <span>{{ i18n.pick('Tiếp tục khám phá chỗ nghỉ', 'Explore more places to stay') }}</span>
           <i class="pi pi-arrow-right text-xs"></i>
         </a>
+          }
       }
 
       <!-- Modal Xác thực & Liên kết SĐT qua Firebase SMS OTP -->
@@ -1178,33 +1115,12 @@ export class GuestProfilePageComponent implements OnInit {
   readonly isGuest = computed(() => ['Customer', 'Guest'].includes(this.user()?.globalRole ?? ''));
   readonly isSyntheticEmail = computed(() => {
     const email = this.user()?.email || '';
-    return email.endsWith('@phone.hotelsaas.local') || email.includes('phone_') || !email.includes('@');
+    return email.toLowerCase().endsWith('@phone.hotelsaas.local') || !email.includes('@');
   });
   readonly activeTab = signal<string>('account');
 
   readonly currentFullName = signal<string>('');
   readonly currentAvatarUrl = signal<string>('');
-  readonly displayName = computed(() => guestDisplayName(this.currentFullName() || this.user()?.fullName));
-  readonly ranks = loyaltyTiers;
-  readonly tier = computed(() => highestGuestTier(this.loyaltyData()?.memberships));
-  readonly previewTier = linkedSignal<LoyaltyTier>(() => this.tier() ?? 'Silver');
-  private readonly frameGallery = viewChild<ElementRef<HTMLElement>>('frameGallery');
-
-  tierName(value: string): string {
-    const rank = this.ranks.find(tier => tier === value);
-    return rank ? guestTierLabel(rank, this.i18n) : value;
-  }
-
-  openFramePreview(): void {
-    this.previewTier.set(this.tier() ?? 'Silver');
-    this.selectTab('loyalty');
-    afterNextRender(() => {
-      const gallery = this.frameGallery()?.nativeElement;
-      gallery?.focus({ preventScroll: true });
-      gallery?.scrollIntoView?.({ block: 'start' });
-    }, { injector: this.injector });
-  }
-
   readonly phoneNumber = signal<string>('');
   readonly isEmailVerified = signal<boolean>(false);
   readonly profileLoaded = signal<boolean>(false);
@@ -1213,18 +1129,31 @@ export class GuestProfilePageComponent implements OnInit {
   private readonly verificationFeedbackText = signal<() => string>(() => '');
   readonly verificationFeedback = computed(() => this.verificationFeedbackText()());
 
-  readonly userInitials = computed(() => {
-    const name = (this.currentFullName() || this.user()?.fullName || this.i18n.pick('Khách', 'Guest')).trim();
-    const parts = name.split(/\s+/).filter(Boolean);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return name.slice(0, 2).toUpperCase();
-  });
+  readonly displayName = computed(() => guestDisplayName(this.currentFullName() || this.user()?.fullName));
+  readonly ranks = loyaltyTiers;
+  readonly tier = computed(() => highestGuestTier(this.loyaltyData()?.memberships));
+  readonly previewTier = linkedSignal<LoyaltyTier>(() => this.tier() ?? 'Silver');
+  private readonly frameGallery = viewChild<ElementRef<HTMLElement>>('frameGallery');
 
-  onAvatarImgError(_event: Event): void {
-    this.currentAvatarUrl.set('');
+  openFramePreview(): void {
+    this.previewTier.set(this.tier() ?? 'Silver');
+    this.selectTab('loyalty', false, false);
+    afterNextRender(() => {
+      const gallery = this.frameGallery()?.nativeElement;
+      gallery?.focus({ preventScroll: true });
+      gallery?.scrollIntoView?.({ block: 'start' });
+    }, { injector: this.injector });
   }
+
+  tierName(value: string): string {
+    const rank = this.ranks.find(tier => tier === value);
+    return rank ? guestTierLabel(rank, this.i18n) : value;
+  }
+
+  readonly avatarUnavailable = signal(false);
+  readonly previewUnavailable = signal(false);
+  private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
+  private readonly editButton = viewChild<ElementRef<HTMLButtonElement>>('editButton');
 
   openInvoicePrintModal(targetId: string, invoiceId?: string): void {
     if (!targetId) return;
@@ -1236,6 +1165,7 @@ export class GuestProfilePageComponent implements OnInit {
 
   clearAvatarUrl(): void {
     this.editAvatarUrl = '';
+    this.previewUnavailable.set(false);
   }
 
   onPhoneLinked(event: { success: boolean; phoneNumber: string }): void {
@@ -1249,8 +1179,8 @@ export class GuestProfilePageComponent implements OnInit {
   readonly isSaving = signal<boolean>(false);
   editFullName = '';
   editAvatarUrl = '';
+  private originalAvatarUrl = '';
 
-  readonly bookings = signal<GuestBookingSummaryDto[]>([]);
   readonly isLoadingBookings = signal<boolean>(false);
 
   readonly loyaltyData = signal<GuestProfileResponseDto | null>(null);
@@ -1297,17 +1227,31 @@ export class GuestProfilePageComponent implements OnInit {
     { value: 'Refunded', label: this.i18n.pick('Hoàn điểm', 'Refunded') },
   ]);
 
-  readonly activeBookingsCount = computed(() =>
-    this.bookings().filter(
-      b => b.status === 'Confirmed' || b.status === 'CheckedIn' || b.status === 'Held' || b.status === 'PendingPayment'
-    ).length
-  );
+  readonly bookingPage = signal<GuestPagedBookingsDto | null>(null);
+  readonly bookingsError = signal(false);
+  private pendingBookings?: Subscription;
+  private requestedPage = 1;
+  private requestedSize = 20;
+  private readonly recentStay = signal<GuestBookingSummaryDto | null>(null);
+  readonly activeBookingsCount = computed(() => this.bookingPage()?.activeCount ?? null);
+  readonly totalSpentVnd = computed(() => this.bookingPage()?.netPaidVnd ?? null);
+  readonly overviewStay = computed(() => this.bookingPage()?.featuredBooking ?? this.recentStay());
+  readonly stayTitle = computed(() => {
+    switch (this.overviewStay()?.status) {
+      case 'Held':
+      case 'PendingPayment': return this.i18n.pick('Đơn cần xử lý', 'Action needed');
+      case 'CheckedIn': return this.i18n.pick('Chuyến đang lưu trú', 'Current stay');
+      case 'Confirmed': return this.i18n.pick('Chuyến sắp tới', 'Upcoming stay');
+      default: return this.i18n.pick('Đặt phòng gần đây', 'Recent booking');
+    }
+  });
+  private readonly tabPanel = viewChild<ElementRef<HTMLElement>>('tabPanel');
+  private readonly invoiceSection = viewChild<ElementRef<HTMLElement>>('invoiceSection');
+  private readonly route = inject(ActivatedRoute);
 
-  readonly totalSpentVnd = computed(() =>
-    this.bookings()
-      .filter(b => b.status !== 'Cancelled' && b.status !== 'Expired')
-      .reduce((sum, b) => sum + (Number(b.totalAmount) || 0), 0)
-  );
+  formatPoints(value: number): string {
+    return value.toLocaleString(this.i18n.pick('vi-VN', 'en-US'));
+  }
 
   readonly breadcrumbItems = computed<BreadcrumbItem[]>(() => [
     { label: this.i18n.pick('Trang chủ', 'Home'), url: '/booking', icon: 'pi pi-home', isLast: false },
@@ -1315,63 +1259,111 @@ export class GuestProfilePageComponent implements OnInit {
   ]);
 
   readonly tabs = computed(() => [
-    { id: 'account', label: this.i18n.pick('Tổng quan & Hồ sơ', 'Overview & profile') },
-    { id: 'bookings', label: this.i18n.pick('Đặt phòng & Hóa đơn', 'Bookings & invoices') },
-    { id: 'loyalty', label: this.i18n.pick('Ví điểm & Hội viên', 'Rewards & memberships') },
-    { id: 'security', label: this.i18n.pick('Bảo mật & Liên kết', 'Security & linked accounts') },
+    { id: 'account', icon: 'profile' as const, label: this.i18n.pick('Tổng quan', 'Overview') },
+    { id: 'bookings', icon: 'booking' as const, label: this.i18n.pick('Đặt phòng', 'Bookings') },
+    { id: 'loyalty', icon: 'wallet' as const, label: this.i18n.pick('Ví điểm', 'Rewards') },
+    { id: 'security', icon: 'secure' as const, label: this.i18n.pick('Bảo mật', 'Security') },
   ]);
 
+  private readonly sessionEnded = new Subject<void>();
+
   ngOnInit(): void {
-    if (this.isGuest()) {
+    this.auth.currentUser$.pipe(
+      map(user => user && ['Customer', 'Guest'].includes(user.globalRole) ? user.id : null),
+      distinctUntilChanged(),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(id => {
+      this.sessionEnded.next();
+      this.resetAccount();
+      if (!id) return;
       this.loadProfile();
       this.loadBookings();
       this.loadLoyalty();
       this.loadInvoices();
       this.loadSocialAccounts();
-    }
+    });
+
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
+      const requested = params.get('tab');
+      const tab = this.tabs().find(item => item.id === requested)?.id ?? 'account';
+      const invoices = tab === 'bookings' && params.get('section') === 'invoices';
+      if (this.activeTab() !== tab || this.invoicesSelected !== invoices) {
+        this.activeTab.set(tab);
+        this.invoicesSelected = invoices;
+        this.focusPanel(invoices);
+      }
+    });
   }
 
-  selectTab(tabId: string): void {
+  private invoicesSelected = false;
+
+  selectTab(tabId: string, invoices = false, focus = true): void {
+    if (!this.tabs().some(tab => tab.id === tabId)) return;
     this.activeTab.set(tabId);
-    if (tabId === 'bookings') {
-      if (this.bookings().length === 0) {
-        this.loadBookings();
-      }
-      if (this.invoices().length === 0) {
-        this.loadInvoices();
-      }
-    } else if (tabId === 'loyalty') {
-      if (!this.loyaltyData()) {
-        this.loadLoyalty();
-      } else if (this.loyaltyLedger().length === 0) {
-        this.loadLoyaltyLedger();
-      }
-    } else if (tabId === 'security') {
-      this.loadSocialAccounts();
+    this.invoicesSelected = invoices;
+    if (this.route.snapshot.routeConfig) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { tab: tabId === 'account' ? null : tabId, section: invoices ? 'invoices' : null },
+        queryParamsHandling: 'merge',
+        preserveFragment: true,
+      });
     }
+    if (focus) this.focusPanel(invoices);
   }
+
+  goToInvoices(): void {
+    this.selectTab('bookings', true);
+  }
+
+  private focusPanel(invoices = false): void {
+    afterNextRender(() => {
+      const heading = invoices ? this.invoiceSection()?.nativeElement
+        : this.tabPanel()?.nativeElement.querySelector('h2');
+      heading?.focus({ preventScroll: true });
+      heading?.scrollIntoView?.({ block: 'start' });
+    }, { injector: this.injector });
+  }
+
+  readonly isLoadingProfile = signal(false);
+  readonly profileError = signal(false);
+  readonly saveProfileError = signal(false);
+  private readonly saveProfileButton = viewChild<ElementRef<HTMLButtonElement>>('saveProfileButton');
 
   loadProfile(): void {
+    if (this.isLoadingProfile()) return;
+    this.isLoadingProfile.set(true);
+    this.profileError.set(false);
+    this.profileLoaded.set(false);
     this.guestAccountService
       .getMe()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (me: GuestMeDto) => {
-          this.profileLoaded.set(true);
-          this.currentFullName.set(me.fullName);
-          this.phoneNumber.set(me.phoneNumber || '');
-          this.isEmailVerified.set(me.emailVerified);
-          this.currentAvatarUrl.set(me.avatarUrl === undefined ? this.user()?.avatarUrl || '' : me.avatarUrl || '');
+        next: me => {
+          this.isLoadingProfile.set(false);
+          if (me && me.id === this.user()?.id) this.applyProfile(me);
+          else this.profileError.set(true);
         },
         error: () => {
-          this.profileLoaded.set(true);
-          this.currentFullName.set(this.user()?.fullName || '');
-          this.currentAvatarUrl.set(this.user()?.avatarUrl || '');
+          this.isLoadingProfile.set(false);
+          this.profileError.set(true);
+          if (!this.currentAvatarUrl()) this.currentAvatarUrl.set(this.user()?.avatarUrl || '');
         },
       });
   }
 
+  private applyProfile(me: GuestMeDto): void {
+    this.profileError.set(false);
+    this.profileLoaded.set(true);
+    this.currentFullName.set(me.fullName);
+    this.phoneNumber.set(me.phoneNumber || '');
+    this.isEmailVerified.set(me.emailVerified);
+    this.avatarUnavailable.set(false);
+    this.currentAvatarUrl.set(me.avatarUrl === undefined ? this.user()?.avatarUrl || '' : me.avatarUrl || '');
+  }
+
   resendVerificationEmail(): void {
+    if (!this.profileLoaded() || this.isEmailVerified() || this.isSyntheticEmail()) return;
     if (this.isResendingVerification() || typeof this.guestAccountService.resendVerificationEmail !== 'function') {
       return;
     }
@@ -1381,7 +1373,7 @@ export class GuestProfilePageComponent implements OnInit {
 
     this.guestAccountService
       .resendVerificationEmail(email)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.isResendingVerification.set(false);
@@ -1397,142 +1389,261 @@ export class GuestProfilePageComponent implements OnInit {
   }
 
   startEditing(): void {
-    this.editFullName = this.currentFullName() || this.user()?.fullName || '';
-    this.editAvatarUrl = this.currentAvatarUrl() || '';
-    this.isEditing.set(true);
+    if (this.isSaving() || !this.profileLoaded()) return;
+    this.selectTab('account', false, false);
+    if (!this.isEditing()) {
+      this.editFullName = this.displayName();
+      this.originalAvatarUrl = this.currentAvatarUrl().trim();
+      this.editAvatarUrl = this.originalAvatarUrl;
+      this.previewUnavailable.set(this.avatarUnavailable());
+      this.isEditing.set(true);
+    }
+    afterNextRender(() => {
+      const input = this.nameInput()?.nativeElement;
+      input?.focus({ preventScroll: true });
+      input?.scrollIntoView?.({ block: 'center' });
+    }, { injector: this.injector });
   }
 
   cancelEditing(): void {
+    if (this.isSaving()) return;
     this.isEditing.set(false);
+    this.saveProfileError.set(false);
+    this.editFullName = '';
+    this.originalAvatarUrl = '';
+    this.clearAvatarUrl();
+    if (this.activeTab() === 'account') {
+      afterNextRender(() => this.editButton()?.nativeElement.focus(), { injector: this.injector });
+    }
+  }
+
+  get nameError(): string {
+    const name = this.editFullName.trim();
+    if (name.length < 2 || name.length > 100) {
+      return this.i18n.pick('Nhập họ và tên từ 2 đến 100 ký tự.', 'Enter a full name of 2 to 100 characters.');
+    }
+    if (!guestDisplayName(name) || !/\p{L}/u.test(name)) {
+      return this.i18n.pick('Nhập họ và tên có chữ cái thay cho số điện thoại.', 'Enter your name using letters instead of a phone number.');
+    }
+    return '';
+  }
+
+  get invalidName(): boolean {
+    return !!this.nameError;
+  }
+
+  get avatarMalformed(): boolean {
+    const url = this.editAvatarUrl.trim();
+    if (!url) return false;
+    if (url.length > 1000 || !/^https?:\/\/[^/?#]/i.test(url) || /[\s\\]/.test(url)) return true;
+    try {
+      const parsed = new URL(url);
+      return !parsed.hostname || !!parsed.username || !!parsed.password;
+    } catch {
+      return true;
+    }
+  }
+
+  get invalidAvatar(): boolean {
+    // An unchanged legacy photo is omitted from the update, even if its URL is no longer accepted.
+    return this.editAvatarUrl.trim() !== this.originalAvatarUrl && this.avatarMalformed;
   }
 
   saveProfile(): void {
+    if (this.isSaving() || this.isLoadingProfile() || !this.isEditing() || this.invalidName || this.invalidAvatar) return;
     const trimmed = this.editFullName.trim();
-    if (trimmed.length < 2) return;
-
+    const avatar = this.editAvatarUrl.trim();
+    // PATCH treats null as unchanged and an empty string as explicit removal.
+    const avatarToSave = avatar === this.originalAvatarUrl ? null : avatar;
+    this.saveProfileError.set(false);
     this.isSaving.set(true);
-    const avatarToSave = this.editAvatarUrl.trim() || null;
     this.guestAccountService
       .updateMe(trimmed, avatarToSave)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (updated: GuestMeDto) => {
           this.isSaving.set(false);
-          this.isEditing.set(false);
-          this.currentFullName.set(updated.fullName);
-          this.currentAvatarUrl.set(updated.avatarUrl || '');
+          this.cancelEditing();
+          this.applyProfile(updated);
           this.auth.updateCurrentUser({ fullName: updated.fullName, avatarUrl: updated.avatarUrl });
           this.alert.success(this.i18n.pick('Hồ sơ cá nhân và ảnh đại diện đã được cập nhật thành công.', 'Your profile and photo have been updated.'));
         },
-        error: (err) => {
+        error: () => {
           this.isSaving.set(false);
-          this.alert.error(err?.error?.message || this.i18n.pick('Không thể cập nhật hồ sơ vào lúc này.', 'Unable to update your profile right now.'));
+          this.saveProfileError.set(true);
+          afterNextRender(() => {
+            const button = this.saveProfileButton()?.nativeElement;
+            if (button && button.ownerDocument.activeElement === button.ownerDocument.body) button.focus();
+          }, { injector: this.injector });
         },
       });
   }
 
-  loadBookings(): void {
+  loadBookings(page = this.bookingPage()?.page ?? 1, size = this.bookingPage()?.pageSize ?? 20, focus = false): void {
+    this.pendingBookings?.unsubscribe();
+    this.requestedPage = page;
+    this.requestedSize = size;
     this.isLoadingBookings.set(true);
-    this.guestAccountService
-      .getBookings(1, 20)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.bookingsError.set(false);
+    if (focus && this.activeTab() === 'bookings') this.focusPanel();
+    this.pendingBookings = this.guestAccountService
+      .getBookings(page, size)
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
+        next: result => {
           this.isLoadingBookings.set(false);
-          this.bookings.set(res.items || []);
+          if (!result || !Array.isArray(result.items) || !Number.isInteger(result.totalCount)) {
+            this.bookingsError.set(true);
+            return;
+          }
+          if (page > 1 && !result.items.length) {
+            this.loadBookings(1, size);
+            return;
+          }
+          this.bookingPage.set(result);
+          if (page === 1) this.recentStay.set(result.items[0] ?? null);
+          if (this.invoicesSelected && this.activeTab() === 'bookings') this.focusPanel(true);
         },
         error: () => {
           this.isLoadingBookings.set(false);
-          this.bookings.set([]);
+          this.bookingsError.set(true);
         },
       });
   }
 
-  loadLoyalty(): void {
-    this.guestAccountService
-      .getLoyaltyProfile()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+  retryBookings(): void {
+    this.loadBookings(this.requestedPage, this.requestedSize, true);
+  }
+
+  readonly isLoadingLoyalty = signal(false);
+  readonly loyaltyError = signal(false);
+  readonly ledgerError = signal(false);
+  readonly invoicesError = signal(false);
+  readonly vatSaveError = signal(false);
+  private ledgerRead?: Subscription;
+
+  // The loyalty endpoints also return UTC in dd/MM/yyyy HH:mm without an offset.
+  // Convert explicitly before rendering in the business timezone, never parse it as MM/dd.
+  guestActivityDate(value: string): string {
+    const legacy = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2})$/.exec(value);
+    const iso = legacy ? legacy[3] + '-' + legacy[2] + '-' + legacy[1] + 'T' + legacy[4] + ':00Z' : value;
+    return iso && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(iso) && Number.isFinite(Date.parse(iso)) ? iso : '';
+  }
+
+  loadLoyalty(includeHistory = true): void {
+    const userId = this.user()?.id;
+    if (!userId || !this.isGuest() || this.isLoadingLoyalty()) return;
+    this.isLoadingLoyalty.set(true);
+    this.loyaltyError.set(false);
+    this.guestAccountService.getLoyaltyProfile()
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (data) => {
-          this.loyaltyData.set(data);
-          if (data) {
-            this.vatCompanyName = data.companyName || '';
-            this.vatTaxCode = data.companyTaxCode || '';
-            this.vatAddress = data.companyAddress || '';
+        next: data => {
+          if (this.user()?.id !== userId) return;
+          this.isLoadingLoyalty.set(false);
+          if (!data || data.userId !== userId || !Array.isArray(data.memberships) || !Number.isFinite(data.totalPoints)) {
+            this.loyaltyError.set(true);
+            return;
           }
+          // A refresh after enrollment must not overwrite the billing form on another tab.
+          if (!this.loyaltyData()) {
+            this.vatCompanyName = data.companyName ?? '';
+            this.vatTaxCode = data.companyTaxCode ?? '';
+            this.vatAddress = data.companyAddress ?? '';
+          }
+          this.loyaltyData.set(data);
         },
         error: () => {
-          this.loyaltyData.set(null);
+          if (this.user()?.id !== userId) return;
+          this.isLoadingLoyalty.set(false);
+          this.loyaltyError.set(true);
         },
       });
-    this.loadLoyaltyLedger();
+    if (includeHistory) this.loadLoyaltyLedger();
   }
 
   loadLoyaltyLedger(): void {
-    if (typeof this.guestAccountService.getLoyaltyLedger !== 'function') {
-      return;
-    }
+    const userId = this.user()?.id;
+    if (!userId || !this.isGuest()) return;
+    this.ledgerRead?.unsubscribe();
     this.isLoadingLedger.set(true);
-    this.guestAccountService
-      .getLoyaltyLedger(this.ledgerFilter() || undefined)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.ledgerError.set(false);
+    this.ledgerRead = this.guestAccountService.getLoyaltyLedger(this.ledgerFilter() || undefined)
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (items) => {
+        next: items => {
+          if (this.user()?.id !== userId) return;
           this.isLoadingLedger.set(false);
-          this.loyaltyLedger.set(items || []);
+          if (Array.isArray(items)) this.loyaltyLedger.set(items);
+          else this.ledgerError.set(true);
         },
         error: () => {
+          if (this.user()?.id !== userId) return;
           this.isLoadingLedger.set(false);
-          this.loyaltyLedger.set([]);
+          this.ledgerError.set(true);
         },
       });
   }
 
   filterLedger(filterType: string): void {
-    this.ledgerFilter.set(filterType);
+    if (this.ledgerFilter() !== filterType) {
+      this.ledgerFilter.set(filterType);
+      this.loyaltyLedger.set([]);
+    } else if (this.isLoadingLedger()) {
+      return;
+    }
     this.loadLoyaltyLedger();
   }
 
   loadInvoices(): void {
-    if (typeof this.guestAccountService.getInvoices !== 'function') {
-      return;
-    }
+    const userId = this.user()?.id;
+    if (!userId || !this.isGuest() || this.isLoadingInvoices()) return;
     this.isLoadingInvoices.set(true);
-    this.guestAccountService
-      .getInvoices()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.invoicesError.set(false);
+    this.guestAccountService.getInvoices()
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (items) => {
+        next: items => {
+          if (this.user()?.id !== userId) return;
           this.isLoadingInvoices.set(false);
-          this.invoices.set(items || []);
+          if (Array.isArray(items)) this.invoices.set(items);
+          else this.invoicesError.set(true);
         },
         error: () => {
+          if (this.user()?.id !== userId) return;
           this.isLoadingInvoices.set(false);
-          this.invoices.set([]);
+          this.invoicesError.set(true);
         },
       });
   }
 
   saveVatProfile(): void {
-    if (typeof this.guestAccountService.updateVatProfile !== 'function') {
-      return;
-    }
+    const userId = this.user()?.id;
+    if (!userId || !this.isGuest() || this.loyaltyData()?.userId !== userId || this.isSavingVat()) return;
     this.isSavingVat.set(true);
-    this.guestAccountService
-      .updateVatProfile({
-        companyName: this.vatCompanyName.trim() || null,
-        companyTaxCode: this.vatTaxCode.trim() || null,
-        companyAddress: this.vatAddress.trim() || null,
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+    this.vatSaveError.set(false);
+    const details = {
+      companyName: this.vatCompanyName.trim() || null,
+      companyTaxCode: this.vatTaxCode.trim() || null,
+      companyAddress: this.vatAddress.trim() || null,
+    };
+    this.guestAccountService.updateVatProfile(details)
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: saved => {
+          if (this.user()?.id !== userId) return;
           this.isSavingVat.set(false);
-          this.alert.success(this.i18n.pick('Cập nhật thông tin xuất hóa đơn VAT thành công.', 'VAT details updated.'));
+          if (!saved) {
+            this.vatSaveError.set(true);
+            return;
+          }
+          this.loyaltyData.update(profile => profile ? { ...profile, ...details } : null);
+          this.alert.success(this.i18n.pick('Đã lưu thông tin xuất hóa đơn.', 'Invoice details saved.'));
         },
-        error: (err) => {
+        error: () => {
+          if (this.user()?.id !== userId) return;
           this.isSavingVat.set(false);
-          this.alert.error(err?.error?.message || this.i18n.pick('Không thể cập nhật thông tin VAT lúc này.', 'Unable to update your VAT details right now.'));
+          this.vatSaveError.set(true);
         },
       });
   }
@@ -1558,7 +1669,7 @@ export class GuestProfilePageComponent implements OnInit {
 
     this.publicBookingService
       .getProperties({ page: 1, pageSize: 50 })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (props) => {
           this.isLoadingEnrollProperties.set(false);
@@ -1615,7 +1726,7 @@ export class GuestProfilePageComponent implements OnInit {
 
     this.guestAccountService
       .enrollMembership(propertyId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (membership) => {
           this.isEnrolling.set(false);
@@ -1638,7 +1749,7 @@ export class GuestProfilePageComponent implements OnInit {
     this.isLoadingSocialAccounts.set(true);
     this.guestAccountService
       .getSocialAccounts()
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.isLoadingSocialAccounts.set(false);
@@ -1670,7 +1781,7 @@ export class GuestProfilePageComponent implements OnInit {
       }
       this.guestAccountService
         .linkGoogleAccount(idToken)
-        .pipe(takeUntilDestroyed(this.destroyRef))
+        .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: () => {
             this.isLinkingSocial.set(false);
@@ -1696,7 +1807,7 @@ export class GuestProfilePageComponent implements OnInit {
     this.unlinkingProvider.set(provider);
     this.guestAccountService
       .unlinkSocialAccount(provider)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.unlinkingProvider.set(null);
@@ -1747,7 +1858,7 @@ export class GuestProfilePageComponent implements OnInit {
 
     this.guestAccountService
       .changePassword({ currentPassword: currentPwd, newPassword: nextPwd })
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
           this.isChangingPassword.set(false);
@@ -1874,14 +1985,40 @@ export class GuestProfilePageComponent implements OnInit {
   }
 
   logout(): void {
+    this.auth.logout();
+  }
+
+  private resetAccount(): void {
     this.activeTab.set('account');
+    this.invoicesSelected = false;
+    this.isLoadingProfile.set(false);
+    this.isLoadingBookings.set(false);
+    this.isLoadingInvoices.set(false);
+    this.isLoadingLoyalty.set(false);
+    this.isLoadingLedger.set(false);
+    this.isLoadingSocialAccounts.set(false);
+    this.isSaving.set(false);
+    this.isSavingVat.set(false);
+    this.isResendingVerification.set(false);
+    this.showPhoneOtpModal.set(false);
+    this.profileError.set(false);
+    this.saveProfileError.set(false);
+    this.vatSaveError.set(false);
+    this.ledgerFilter.set('');
+    this.isEditing.set(false);
+    this.editFullName = '';
+    this.originalAvatarUrl = '';
+    this.clearAvatarUrl();
+    this.avatarUnavailable.set(false);
     this.currentFullName.set('');
     this.currentAvatarUrl.set('');
     this.phoneNumber.set('');
     this.isEmailVerified.set(false);
     this.profileLoaded.set(false);
     this.verificationFeedbackText.set(() => '');
-    this.bookings.set([]);
+    this.pendingBookings = undefined;
+    this.bookingPage.set(null);
+    this.recentStay.set(null);
     this.loyaltyData.set(null);
     this.loyaltyLedger.set([]);
     this.invoices.set([]);
@@ -1898,6 +2035,5 @@ export class GuestProfilePageComponent implements OnInit {
     this.vatCompanyName = '';
     this.vatTaxCode = '';
     this.vatAddress = '';
-    this.auth.logout();
   }
 }

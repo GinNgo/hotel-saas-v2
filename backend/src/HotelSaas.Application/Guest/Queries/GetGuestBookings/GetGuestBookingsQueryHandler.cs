@@ -3,15 +3,17 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
-using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Guest.DTOs;
 using HotelSaas.Application.Reservations.DTOs;
+using HotelSaas.Application.Reservations.Services;
+using HotelSaas.Domain.Entities;
+using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Guest.Queries.GetGuestBookings;
 
-public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBookingsQuery, PagedResult<GuestBookingSummaryDto>>
+public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBookingsQuery, GuestPagedBookingsDto>
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentUserContext _userContext;
@@ -22,7 +24,7 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
         _userContext = userContext ?? throw new ArgumentNullException(nameof(userContext));
     }
 
-    public async Task<PagedResult<GuestBookingSummaryDto>> Handle(GetGuestBookingsQuery request, CancellationToken cancellationToken)
+    public async Task<GuestPagedBookingsDto> Handle(GetGuestBookingsQuery request, CancellationToken cancellationToken)
     {
         var userId = _userContext.UserId;
         if (userId == Guid.Empty)
@@ -30,23 +32,59 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
             throw new UnauthorizedAccessException("Yêu cầu đăng nhập tài khoản khách.");
         }
 
-        var baseQuery = _context.Reservations
+        // Guests can book at several hotels. Every projection must start from their own reservations.
+        var bookings = _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Include(r => r.Property)
-            .Include(r => r.Room)
-                .ThenInclude(rm => rm!.RoomType)
             .Where(r => r.GuestUserId == userId);
 
-        var totalCount = await baseQuery.CountAsync(cancellationToken);
+        var totals = await AccountTotals(bookings).SingleOrDefaultAsync(cancellationToken);
+        if (totals == null)
+            return new GuestPagedBookingsDto([], 0, request.Page, request.PageSize, 0, 0m, null);
 
-        var skip = (request.Page - 1) * request.PageSize;
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(now, ReservationTimeHelper.GetVietnamTimeZone()));
+        var active = await ReadSummaries(bookings.Where(r =>
+                r.Status == ReservationStatus.CheckedIn ||
+                (r.CheckOutDate >= today && (r.Status == ReservationStatus.Confirmed || r.Status == ReservationStatus.PendingPayment))),
+            userId, now, cancellationToken);
+        var featured = active.OrderByDescending(r => r.Status == nameof(ReservationStatus.CheckedIn))
+            .ThenBy(r => r.CheckInDate)
+            .ThenBy(r => r.CheckInTime)
+            .ThenBy(r => r.Id)
+            .FirstOrDefault();
 
-        var rows = await baseQuery
-            .OrderByDescending(r => r.CreatedAtUtc)
+        var skip = (long)(request.Page - 1) * request.PageSize;
+        var page = bookings.OrderByDescending(r => r.CreatedAtUtc)
             .ThenByDescending(r => r.Id)
-            .Skip(skip)
-            .Take(request.PageSize)
+            .Skip((int)Math.Min(skip, totals.TotalCount))
+            .Take(request.PageSize);
+        var items = await ReadSummaries(page, userId, null, cancellationToken);
+        return new GuestPagedBookingsDto(items, totals.TotalCount, request.Page, request.PageSize,
+            active.Count, totals.NetPaidVnd, featured);
+    }
+
+    internal sealed record BookingTotals(int TotalCount, decimal NetPaidVnd);
+
+    // Match the folio's D23 ledger rules. A paid deposit is already a receipt, and only a
+    // completed payout reverses it. Never add invoice face values or pending refund requests.
+    internal static IQueryable<BookingTotals> AccountTotals(IQueryable<Reservation> bookings) =>
+        bookings.GroupBy(r => r.GuestUserId)
+            .Select(group => new BookingTotals(
+                group.Count(),
+                group.Sum(r => r.Payments
+                    .Where(p => p.TenantId == r.TenantId && p.PropertyId == r.PropertyId &&
+                                (p.Status == PaymentStatus.Completed || p.Status == PaymentStatus.Refunded))
+                    .Sum(p => p.TransactionRef != null && p.TransactionRef.ToUpper().StartsWith("REFUND-COMPLETED-")
+                        ? -p.Amount
+                        : p.Status == PaymentStatus.Completed &&
+                          (p.TransactionRef == null || !p.TransactionRef.ToUpper().Contains("REFUND"))
+                            ? p.Amount : 0m))));
+
+    private static async Task<List<GuestBookingSummaryDto>> ReadSummaries(
+        IQueryable<Reservation> query, Guid userId, DateTime? activeAtUtc, CancellationToken cancellationToken)
+    {
+        var rows = await query
             .Select(r => new
             {
                 r.Id,
@@ -67,16 +105,17 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
             })
             .ToListAsync(cancellationToken);
 
-        var items = rows.Select(r =>
+        var items = new List<GuestBookingSummaryDto>(rows.Count);
+        foreach (var r in rows)
         {
-            var (rentalType, lookupToken) = ResolveSnapshotMetadata(
-                r.Notes,
-                r.GuestUserId,
-                userId,
-                r.CheckInDate,
-                r.CheckOutDate);
+            var metadata = ResolveSnapshotMetadata(r.Notes, r.GuestUserId, userId, r.CheckInDate, r.CheckOutDate);
+            // Hold expiry and exact hourly intervals live in the immutable snapshot, not date columns.
+            if (activeAtUtc.HasValue && r.Status != ReservationStatus.CheckedIn &&
+                (metadata.CheckOutTime <= activeAtUtc || (r.Status == ReservationStatus.PendingPayment &&
+                    metadata.HoldExpiresAtUtc <= activeAtUtc)))
+                continue;
 
-            return new GuestBookingSummaryDto(
+            items.Add(new GuestBookingSummaryDto(
                 r.Id,
                 r.ConfirmationCode,
                 new GuestPropertySummaryDto(
@@ -87,21 +126,25 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
                     r.PropertyCity
                 ),
                 r.RoomTypeName,
-                rentalType,
+                metadata.RentalType,
                 r.CheckInDate,
                 r.CheckOutDate,
                 r.Status.ToString(),
                 r.TotalAmount,
                 "VND",
                 r.CreatedAtUtc,
-                lookupToken
-            );
-        }).ToList();
-
-        return new PagedResult<GuestBookingSummaryDto>(items, totalCount, request.Page, request.PageSize);
+                metadata.LookupToken,
+                metadata.CheckInTime,
+                metadata.CheckOutTime
+            ));
+        }
+        return items;
     }
 
-    internal static (string RentalType, string? LookupToken) ResolveSnapshotMetadata(
+    internal sealed record BookingMetadata(string RentalType, string? LookupToken, DateTime? CheckInTime,
+        DateTime? CheckOutTime, DateTime? HoldExpiresAtUtc);
+
+    internal static BookingMetadata ResolveSnapshotMetadata(
         string? notes,
         Guid? guestUserId,
         Guid currentUserId,
@@ -120,6 +163,18 @@ public sealed class GetGuestBookingsQueryHandler : IRequestHandler<GetGuestBooki
             ? snapshot.LookupToken
             : null;
 
-        return (rentalType, lookupToken);
+        var start = UtcInstant(snapshot?.StartAtUtc);
+        var end = UtcInstant(snapshot?.EndAtUtc);
+        var validInterval = start < end;
+        return new BookingMetadata(rentalType, lookupToken, validInterval ? start : null,
+            validInterval ? end : null, snapshot?.HoldExpiresAtUtc);
+    }
+
+    private static DateTime? UtcInstant(DateTime? stamp)
+    {
+        if (!stamp.HasValue || stamp.Value == default) return null;
+        return stamp.Value.Kind == DateTimeKind.Local
+            ? stamp.Value.ToUniversalTime()
+            : DateTime.SpecifyKind(stamp.Value, DateTimeKind.Utc);
     }
 }

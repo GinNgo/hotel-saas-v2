@@ -12,6 +12,7 @@ import { PolicyService } from '../../core/services/policy.service';
 import { PaymentService } from '../../core/services/payment.service';
 import { ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
+import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PropertyPoliciesDto } from '../../core/models/policy.model';
 import {
@@ -2214,7 +2215,7 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(tooltip).toContain('Theo ngày');
   });
 
-  describe('PMS Front-Desk SmartLock Handover & PIN Privacy Controls', () => {
+  describe('Rendered front desk and SmartLock controls', () => {
     let fixture: ComponentFixture<ReservationsPage> | null = null;
 
     afterEach(() => {
@@ -2245,6 +2246,528 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
       fixture.detectChanges();
       return fixture;
     }
+
+    describe('Reception desk interactions', () => {
+      const stay = { ...sampleReservationDetailDto, status: ReservationStatus.CheckedIn };
+      const paid = { ...sampleFolio, paidAmount: sampleFolio.totalAmount, remainingBalance: 0, isFullyPaid: true };
+
+      async function render(items: ReservationDto[] = [sampleReservationDto]) {
+        mockReservationService.getReservations.mockReturnValue(of({
+          items, totalCount: items.length, page: 1, pageSize: 20
+        }));
+        mockRoomService.notifyRoomStatusChanged = vi.fn();
+        const fx = await createRenderedFixture();
+        const root: HTMLElement = fx.nativeElement;
+        const update = () => fx.detectChanges();
+        const button = (text: string, scope = '[role="dialog"]') => {
+          const match = Array.from(root.querySelectorAll<HTMLButtonElement>(scope + ' button'))
+            .find(el => el.textContent?.trim().startsWith(text));
+          if (!match) throw new Error(`Missing button "${text}" in ${scope}`);
+          return match;
+        };
+        const click = (text: string, scope?: string) => {
+          button(text, scope).click();
+          update();
+        };
+        const fill = (selector: string, value: string) => {
+          const field = root.querySelector<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(selector);
+          if (!field) throw new Error(`Missing field ${selector}`);
+          field.value = value;
+          field.dispatchEvent(new Event('input', { bubbles: true }));
+          field.dispatchEvent(new Event('change', { bubbles: true }));
+          update();
+        };
+        return { page: fx.componentInstance, root, update, button, click, fill };
+      }
+
+      it('keeps the same hourly window and quoted total through room selection and submission', async () => {
+        const { page, click, fill, button, root, update } = await render();
+        click('Tạo đặt phòng mới', '');
+        click('Trong ngày');
+        page.onCreateHourlyDateChange(new Date(2027, 0, 3));
+        fill('select[formControlName="roomTypeId"]', 'rt-101');
+        fill('input[formControlName="guestName"]', 'Khách UAT');
+        fill('input[formControlName="guestEmail"]', 'guest@example.test');
+        fill('input[formControlName="hourlyEndTime"]', '07:30');
+        expect(button('Kiểm tra & Tính giá').disabled).toBe(true);
+        fill('input[formControlName="hourlyEndTime"]', '10:30');
+        const schedule = {
+          propertyId: 'prop-123', rentalType: RentalType.Hourly,
+          checkInDate: '2027-01-03', checkOutDate: '2027-01-03',
+          startAtUtc: '2027-01-03T01:00:00.000Z', endAtUtc: '2027-01-03T03:30:00.000Z'
+        };
+        mockReservationService.calculateQuote.mockReturnValue(of({ ...sampleQuoteDto, rentalType: 'Hourly' }));
+        click('Kiểm tra & Tính giá');
+        expect(mockReservationService.calculateQuote).toHaveBeenCalledWith({ ...schedule, roomTypeId: 'rt-101' });
+        expect(mockReservationService.getAvailability).toHaveBeenCalledWith({ ...schedule, roomTypeId: 'rt-101' });
+        expect(root.textContent).toContain('1/2 phòng trống');
+        expect(button('Phòng 102').disabled).toBe(true);
+        expect(button('Phòng 102').title).toBe(sampleAvailability[1].conflictReason);
+        click('Phòng 101');
+        expect(button('Xác nhận tạo đặt phòng').disabled).toBe(false);
+        page.onCreateHourlyDateChange(new Date(2027, 0, 4));
+        update();
+        expect(button('Xác nhận tạo đặt phòng').disabled).toBe(true);
+        page.onCreateHourlyDateChange(new Date(2027, 0, 3));
+        click('Kiểm tra & Tính giá');
+        click('Xác nhận tạo đặt phòng');
+        expect(mockReservationService.createReservation).toHaveBeenCalledWith(expect.objectContaining({
+          ...schedule, roomId: 'room-101', expectedTotalAmount: sampleQuoteDto.totalAmount
+        }));
+        expect(root.querySelector('[role="dialog"]')).toBeNull();
+      });
+
+      it('recovers after an availability failure and refuses stale or fully booked dates', async () => {
+        const { page, click, root, update } = await render();
+        click('Tạo đặt phòng mới', '');
+        page.createForm.patchValue({ roomTypeId: 'rt-101', guestName: 'UAT', guestEmail: 'uat@example.test' });
+        page.onCreateCheckInDateChange(new Date(2027, 1, 7));
+        page.onCreateCheckOutDateChange(new Date(2027, 1, 8));
+        const delayed = new Subject<RoomAvailabilityDto[]>();
+        mockReservationService.getAvailability
+          .mockReturnValueOnce(throwError(() => ({ error: { message: 'Tạm ngưng tra cứu phòng' } })))
+          .mockReturnValueOnce(delayed)
+          .mockReturnValueOnce(of([sampleAvailability[1]]));
+        update();
+        click('Kiểm tra & Tính giá');
+        expect(root.textContent).toContain('Tạm ngưng tra cứu phòng');
+        expect(page.canSubmitCreate()).toBe(false);
+        click('Kiểm tra & Tính giá');
+        page.createForm.patchValue({ checkOutDate: '2027-02-09' });
+        delayed.next(sampleAvailability);
+        update();
+        expect(page.availableRooms()).toEqual([]);
+        expect(page.selectedRoomId()).toBeNull();
+        click('Kiểm tra & Tính giá');
+        expect(page.availableRooms()).toEqual([sampleAvailability[1]]);
+        expect(root.textContent).not.toContain('Tạm ngưng tra cứu phòng');
+        expect(page.availableCount()).toBe(0);
+        page.selectRoom(sampleAvailability[1]);
+        page.onSubmitCreate();
+        expect(mockReservationService.createReservation).not.toHaveBeenCalled();
+        click('Kiểm tra & Tính giá');
+        expect(page.canSubmitCreate()).toBe(true);
+      });
+
+      it('warns on low deposits, clears cancelled verification and notifies housekeeping after check-in', async () => {
+        mockPaymentService.getFolio.mockReturnValue(of({ ...sampleFolio, paidAmount: 0, remainingBalance: 500000 }));
+        const { root, page, click, button, fill, update } = await render();
+        page.viewDetails(sampleReservationDto);
+        update();
+        click('Nhận phòng');
+        expect(root.querySelectorAll('[role="dialog"]')).toHaveLength(1);
+        expect(root.textContent).toContain('mức cọc khuyến nghị 30%');
+        expect(root.textContent).toContain('150.000');
+        const confirm = 'Xác nhận nhận phòng';
+        expect(button(confirm).disabled).toBe(true);
+        fill('[role="dialog"] textarea', 'Yêu cầu thẻ phụ');
+        root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
+        update();
+        expect(button(confirm).disabled).toBe(false);
+        window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+        update();
+        expect(mockReservationService.checkIn).not.toHaveBeenCalled();
+        click('Nhận phòng', 'tbody');
+        expect(button(confirm).disabled).toBe(true);
+        expect(root.querySelector<HTMLTextAreaElement>('[role="dialog"] textarea')?.value).toBe('');
+        root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
+        update();
+        click(confirm);
+        expect(mockReservationService.checkIn).toHaveBeenCalledWith(stay.id, stay.propertyId);
+        expect(mockRoomService.notifyRoomStatusChanged).toHaveBeenCalledWith(stay.roomId, RoomStatus.Occupied, stay.roomNumber);
+      });
+
+      it('reuses the cash settlement key after a network failure and checks out only once after success', async () => {
+        const payment = new Subject<PaymentDto>();
+        mockPaymentService.createPayment
+          .mockReturnValueOnce(throwError(() => ({ status: 0 })))
+          .mockReturnValueOnce(payment);
+        const { page, button, click, update, root } = await render([stay]);
+        click('Trả phòng', 'tbody');
+        expect(button('Hoàn tất trả phòng').disabled).toBe(true);
+        page.confirmCheckOutModal();
+        expect(mockAlertService.toastError).toHaveBeenCalledWith(expect.stringContaining('300.000'));
+        click('Thu đủ');
+        expect(mockAlertService.toastError).toHaveBeenLastCalledWith('Không thể thu tiền quyết toán trước khi trả phòng.');
+        expect(button('Thu đủ').disabled).toBe(false);
+        click('Thu đủ');
+        expect(button('Thu đủ').disabled).toBe(true);
+        page.payAndCheckOut(stay, sampleFolio);
+        expect(mockPaymentService.createPayment).toHaveBeenCalledTimes(2);
+        const [payload, branch] = mockPaymentService.createPayment.mock.calls[0];
+        expect(payload).toEqual({
+          reservationId: stay.id, amount: 300000, method: PaymentMethod.Cash,
+          transactionRef: 'CHECKOUT-SETTLEMENT', idempotencyKey: expect.stringMatching(/.+/)
+        });
+        expect(branch).toBe(stay.propertyId);
+        expect(mockPaymentService.createPayment).toHaveBeenNthCalledWith(2, payload, branch);
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+        payment.next({
+          id: 'pay-003', reservationId: stay.id, amount: 300000, currency: 'VND',
+          method: PaymentMethod.Cash, methodName: 'Tiền mặt', status: PaymentStatus.Completed,
+          statusName: 'Thành công', createdAtUtc: '2026-10-16T05:00:00Z'
+        });
+        update();
+        expect(mockReservationService.checkOut).toHaveBeenCalledTimes(1);
+        expect(mockReservationService.checkOut).toHaveBeenCalledWith(stay.id, stay.propertyId);
+        expect(mockRoomService.notifyRoomStatusChanged).toHaveBeenCalledWith(stay.roomId, RoomStatus.Dirty, stay.roomNumber);
+        expect(root.querySelector('[role="dialog"]')).toBeNull();
+      });
+
+      it('allows a manager to waive the late fee explicitly without charging a paid folio again', async () => {
+        mockPaymentService.getFolio.mockReturnValue(of(paid));
+        const { click, root, fill, page, update } = await render([stay]);
+        click('Trả phòng', 'tbody');
+        expect(root.textContent).toContain('Đã thanh toán đủ (100%)');
+        root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!.click();
+        update();
+        const amount = '[role="dialog"] input[type="number"]';
+        fill(amount, '-1');
+        expect(page.checkOutOverrideLateSurcharge()).toBeNull();
+        fill(amount, '0');
+        fill('[role="dialog"] input[type="text"]', '  Miễn theo chính sách VIP  ');
+        click('Hoàn tất trả phòng');
+        expect(mockReservationService.checkOut).toHaveBeenCalledWith(stay.id, stay.propertyId, {
+          applyLateSurcharge: true, overrideLateSurchargeAmount: 0, lateSurchargeOverrideReason: 'Miễn theo chính sách VIP'
+        });
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+        click('Trả phòng', 'tbody');
+        expect(root.querySelector<HTMLInputElement>(amount)?.value).toBe('');
+        expect(root.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')?.checked).toBe(false);
+      });
+
+      it('prevents a receptionist without payment write access from settling an unpaid stay or overriding fees', async () => {
+        mockAuthService.activeRoleName.set('Receptionist');
+        mockAuthService.hasPermission.mockImplementation((code: string, mask: number) => code !== 'PAYMENTS' || mask === 1);
+        const { click, root, page, button } = await render([stay]);
+        click('Trả phòng', 'tbody');
+        const dialog = root.querySelector('[role="dialog"]')!;
+        expect(dialog.textContent).toContain('Còn dư nợ');
+        expect(dialog.textContent).not.toContain('Thu đủ (');
+        expect(dialog.querySelector('input[type="number"]')).toBeNull();
+        expect(button('Hoàn tất trả phòng').disabled).toBe(true);
+        page.payAndCheckOut(stay, sampleFolio);
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+      });
+
+      it('ignores another stay’s late folio and prevents payment or check-out after switching branches', async () => {
+        const pending = new Subject<FolioDto>();
+        mockPaymentService.getFolio.mockReturnValueOnce(pending);
+        const other = { ...stay, id: 'res-002', roomId: 'room-102', roomNumber: '102' };
+        mockPaymentService.getFolio.mockReturnValueOnce(of({ ...sampleFolio, reservationId: other.id }));
+        const { page, click, update } = await render([stay, other]);
+        click('Trả phòng', 'tbody');
+        page.confirmCheckOutModal();
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+        page.closeCheckOutModal();
+        page.openCheckOutModal(other);
+        pending.next(paid);
+        expect(page.checkOutFolio()?.remainingBalance).toBe(300000);
+        activePropertyIdSignal.set('prop-456');
+        update();
+        page.payAndCheckOut(stay, sampleFolio);
+        page.onCheckOut(stay);
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+      });
+
+      it('limits the timeline to a floor and exposes a free checkout date across a month boundary', async () => {
+        const nightly = {
+          ...sampleReservationDto, checkInDate: '2027-01-31', checkOutDate: '2027-02-02',
+          startAtUtc: '2027-01-31T07:00:00Z', endAtUtc: '2027-02-02T05:00:00Z'
+        };
+        const hourly = {
+          ...nightly, id: 'res-002', confirmationCode: 'RES-HOUR', rentalType: RentalType.Hourly,
+          roomNumber: '201', roomId: 'room-201', checkOutDate: '2027-01-31', endAtUtc: '2027-01-31T09:00:00Z'
+        };
+        mockReservationService.getTimelineReservations.mockReturnValue(of([nightly, hourly]));
+        const { page, root, click, fill, update } = await render();
+        click('Lịch phòng', '');
+        page.onTimelineStartDatePicked(new Date(2027, 0, 31));
+        update();
+        click('14 ngày', '');
+        const cells = (code: string) => root.querySelectorAll<HTMLButtonElement>(`button[aria-label^="Xem chi tiết đặt phòng ${code}"]`);
+        expect(cells(nightly.confirmationCode)).toHaveLength(2);
+        expect(cells(hourly.confirmationCode)).toHaveLength(1);
+        expect(cells(hourly.confirmationCode)[0].textContent).toContain('14:00 - 16:00');
+        expect(cells(hourly.confirmationCode)[0].title).toContain('Theo giờ');
+        fill('[aria-label="Lọc sơ đồ theo tầng"]', '1');
+        fill('[aria-label="Lọc sơ đồ theo loại phòng"]', nightly.roomTypeId);
+        expect(cells(hourly.confirmationCode)).toHaveLength(0);
+        expect(cells(nightly.confirmationCode)).toHaveLength(2);
+        const quick = (date: string) => root.querySelector<HTMLButtonElement>(`[aria-label="Đặt nhanh phòng 101 cho ngày ${date}"]`);
+        expect(quick('2027-02-01')).toBeNull();
+        quick('2027-02-02')!.click();
+        update();
+        expect(page.createForm.value).toMatchObject({ checkInDate: '2027-02-02', checkOutDate: '2027-02-03', roomTypeId: nightly.roomTypeId });
+        expect(mockReservationService.getAvailability).toHaveBeenCalledWith(expect.objectContaining({
+          checkInDate: '2027-02-02', checkOutDate: '2027-02-03', propertyId: nightly.propertyId
+        }));
+        click('Hủy');
+        root.querySelector<HTMLButtonElement>('[aria-label="Khoảng thời gian tiếp theo"]')!.click();
+        update();
+        expect(page.timelineStartDate()).toBe('2027-02-14');
+        root.querySelector<HTMLButtonElement>('[aria-label="Khoảng thời gian trước"]')!.click();
+        update();
+        expect(page.timelineStartDate()).toBe('2027-01-31');
+        cells(nightly.confirmationCode)[0].click();
+        update();
+        expect(mockReservationService.getReservationById).toHaveBeenCalledWith(nightly.id, nightly.propertyId);
+      });
+
+      it('refreshes a failed cashier summary with the Vietnamese business date and cancels late refreshes', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date('2027-01-31T17:02:00Z'));
+        const summary: PaymentSummaryDto = {
+          propertyId: 'prop-123', date: '2027-02-01', totalCollected: 345000, completedCount: 3,
+          cashCollected: 200000, bankTransferCollected: 45000, creditCardCollected: 100000
+        };
+        const pending = new Subject<PaymentSummaryDto>();
+        mockPaymentService.getPaymentSummary.mockReturnValueOnce(throwError(() => ({ error: { message: 'Mất kết nối' } })))
+          .mockReturnValueOnce(of(summary)).mockReturnValueOnce(pending);
+        const { page, root, click, update } = await render();
+        click('Báo cáo thu ngân', '');
+        expect(mockPaymentService.getPaymentSummary).toHaveBeenCalledWith(summary.propertyId, summary.date);
+        expect(root.querySelector('[role="dialog"] [role="alert"]')?.textContent).toContain('Mất kết nối');
+        click('Thử lại');
+        const dialog = root.querySelector('[role="dialog"]')!;
+        expect(dialog.querySelector('[role="alert"]')).toBeNull();
+        for (const fragment of ['345.000', '3 giao dịch thành công', '01/02/2027', '45.000', '100.000', 'Thẻ tín dụng']) {
+          expect(dialog.textContent).toContain(fragment);
+        }
+        const refresh = dialog.querySelector<HTMLButtonElement>('[aria-label="Làm mới báo cáo thu ngân"]')!;
+        refresh.click();
+        update();
+        expect(refresh.disabled).toBe(true);
+        click('Đóng');
+        pending.next({ ...summary, totalCollected: 999999 });
+        update();
+        expect(page.paymentSummary()?.totalCollected).not.toBe(999999);
+        expect(root.querySelector('[role="dialog"]')).toBeNull();
+      });
+
+      it('keeps a service charge on the original folio while suppressing duplicate clicks and recovering from errors', async () => {
+        mockReservationService.getReservationById.mockReturnValue(of(stay));
+        const pending = new Subject<FolioDto>();
+        const updated = { ...sampleFolio, totalAmount: 535000, remainingBalance: 335000 };
+        mockReservationService.addFolioItem = vi.fn()
+          .mockReturnValueOnce(throwError(() => ({ error: { message: 'Hết dịch vụ' } })))
+          .mockReturnValueOnce(of(updated))
+          .mockReturnValueOnce(pending);
+        const { root, click, button, page, update } = await render([stay]);
+        page.viewDetails(stay);
+        update();
+        expect(root.textContent).not.toContain('DISABLED');
+        click('Giặt');
+        expect(mockAlertService.toastError).toHaveBeenCalledWith('Hết dịch vụ');
+        expect(page.folio()?.remainingBalance).toBe(300000);
+        click('Giặt');
+        expect(root.textContent).toContain('335.000');
+        expect(page.folio()?.totalAmount).toBe(535000);
+        click('Giặt');
+        expect(button('Giặt').disabled).toBe(true);
+        page.addQuickMinibarToReservation(stay, page.catalog.items()[0]);
+        expect(mockReservationService.addFolioItem).toHaveBeenCalledTimes(3);
+        const other = { ...stay, id: 'res-002', confirmationCode: 'RES-OTHER' };
+        mockReservationService.getReservationById.mockReturnValue(of(other));
+        mockPaymentService.getFolio.mockReturnValue(of({ ...sampleFolio, reservationId: other.id }));
+        page.viewDetails(other);
+        pending.next({ ...updated, remainingBalance: 370000 });
+        update();
+        expect(page.folio()).toMatchObject({ reservationId: other.id, remainingBalance: 300000 });
+        expect(root.textContent).not.toContain('370.000');
+        expect(button('Giặt').disabled).toBe(false);
+      });
+
+      it('validates bank transfer amounts against the latest folio and refreshes the paid state', async () => {
+        const { root, page, click, button, fill, update } = await render();
+        page.viewDetails(sampleReservationDto);
+        update();
+        const confirm = 'Xác nhận thu tiền';
+        fill('input[formControlName="amount"]', '301000');
+        expect(button(confirm).disabled).toBe(true);
+        fill('input[formControlName="amount"]', '500');
+        expect(button(confirm).disabled).toBe(true);
+        click('Thu đủ dư nợ');
+        fill('select[formControlName="method"]', String(PaymentMethod.BankTransfer));
+        fill('input[formControlName="transactionRef"]', '  BANK-123  ');
+        expect(button(confirm).disabled).toBe(false);
+        mockPaymentService.getFolio.mockReturnValue(of(paid));
+        mockPaymentService.createPayment.mockReturnValue(of({
+          method: PaymentMethod.BankTransfer, methodName: 'Chuyển khoản', amount: 300000, reservationId: sampleReservationDto.id
+        }));
+        click(confirm);
+        expect(mockPaymentService.createPayment).toHaveBeenCalledWith(expect.objectContaining({
+          method: PaymentMethod.BankTransfer, transactionRef: 'BANK-123', amount: 300000, reservationId: sampleReservationDto.id
+        }), sampleReservationDto.propertyId);
+        expect(page.folio()?.remainingBalance).toBe(0);
+        const dialog = root.querySelector('[role="dialog"]')!;
+        expect(dialog.textContent).toContain('Đã thanh toán đủ');
+        expect(dialog.querySelector('input[formControlName="amount"]')).toBeNull();
+      });
+
+      it('sorts monetary amounts numerically and combines debounced searches with status changes', async () => {
+        const small = { ...sampleReservationDto, id: 'res-002', confirmationCode: 'RES-B', totalAmount: 90000 };
+        const { root, fill, click, update } = await render([sampleReservationDto, small]);
+        vi.useFakeTimers();
+        click('Tổng tiền', 'thead');
+        const firstRow = () => root.querySelector('tbody tr')?.textContent;
+        expect(firstRow()).toContain(small.confirmationCode);
+        click('Tổng tiền', 'thead');
+        expect(firstRow()).toContain(sampleReservationDto.confirmationCode);
+        fill('#reservationStatusFilter', String(ReservationStatus.Confirmed));
+        mockReservationService.getReservations.mockClear();
+        fill('#reservationSearchInput', 'R');
+        vi.advanceTimersByTime(200);
+        fill('#reservationSearchInput', 'RES-B');
+        vi.advanceTimersByTime(299);
+        expect(mockReservationService.getReservations).not.toHaveBeenCalled();
+        vi.advanceTimersByTime(1);
+        update();
+        expect(mockReservationService.getReservations).toHaveBeenCalledTimes(1);
+        expect(mockReservationService.getReservations).toHaveBeenCalledWith(expect.objectContaining({
+          propertyId: 'prop-123', search: 'RES-B', page: 1, status: ReservationStatus.Confirmed
+        }));
+        click('Làm mới', '');
+        expect(mockReservationService.getReservations).toHaveBeenCalledTimes(2);
+      });
+
+      it('keeps checkout blocked across folio errors until a successful retry confirms the account is paid', async () => {
+        const retry = new Subject<FolioDto>();
+        mockPaymentService.getFolio
+          .mockReturnValueOnce(throwError(() => ({ error: { message: 'Không truy cập được bảng kê' } })))
+          .mockReturnValueOnce(throwError(() => ({ status: 503 })))
+          .mockReturnValueOnce(retry);
+        const { click, page, root, button, update } = await render([stay]);
+        click('Trả phòng', 'tbody');
+        const dialog = root.querySelector('[role="dialog"]')!;
+        const finish = 'Hoàn tất trả phòng';
+        expect(dialog.textContent).toContain('Không truy cập được bảng kê');
+        expect(button(finish).disabled).toBe(true);
+        click('Thử lại');
+        expect(dialog.textContent).toContain('Không thể tải bảng kê công nợ');
+        expect(button(finish).disabled).toBe(true);
+        click('Thử lại');
+        expect(page.isLoadingCheckOutFolio()).toBe(true);
+        page.confirmCheckOutModal();
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+        retry.next(paid);
+        update();
+        expect(dialog.textContent).not.toContain('Không thể tải bảng kê công nợ');
+        expect(button(finish).disabled).toBe(false);
+        click(finish);
+        expect(mockReservationService.checkOut).toHaveBeenCalledWith(stay.id, stay.propertyId);
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+      });
+
+      it.each([
+        { refundStatus: 'PendingApproval', refundableAmount: 120000, netCollectibleAmount: 0, label: 'Chờ duyệt hoàn tiền' },
+        { refundStatus: 'Refunded', refundableAmount: 0, netCollectibleAmount: 0, label: 'Đã hoàn tiền' },
+        { refundStatus: null, refundableAmount: 0, netCollectibleAmount: 80000, label: 'Còn phải thu phí hủy' },
+        { refundStatus: null, refundableAmount: 0, netCollectibleAmount: 0, label: 'Không phát sinh nợ' }
+      ])('shows "$label" for a cancelled booking and hides normal payment actions', async ({ label, ...settlement }) => {
+        const cancelled = {
+          ...stay, status: ReservationStatus.Cancelled,
+          cancelledAtUtc: '2027-02-01T09:30:00Z', cancellationReason: 'Khách thay đổi lịch trình'
+        };
+        mockReservationService.getReservationById.mockReturnValue(of(cancelled));
+        mockPaymentService.getFolio.mockReturnValue(of({
+          ...sampleFolio, status: ReservationStatus.Cancelled, statusName: 'Đã hủy',
+          cancellationFee: 80000, ...settlement
+        }));
+        const { page, root, update } = await render([cancelled]);
+        page.viewDetails(cancelled);
+        update();
+        const dialog = root.querySelector('[role="dialog"]')!;
+        expect(dialog.textContent).toContain(cancelled.cancellationReason);
+        expect(dialog.textContent).toContain(label);
+        expect(dialog.querySelector('input[formControlName="amount"]')).toBeNull();
+        expect(dialog.textContent).not.toContain('Xác nhận nhận phòng');
+        expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+      });
+
+      it('discards a delayed ward list from the previous province and lets the desk retry a failed lookup', async () => {
+        const late = new Subject<{ code: string; name: string }[]>();
+        mockLocationService.getWards.mockReturnValueOnce(late).mockReturnValueOnce(throwError(() => ({ status: 503 })));
+        const { page, click, fill, root, update } = await render();
+        click('Tạo đặt phòng mới', '');
+        const province = 'select[formControlName="provinceCode"]';
+        const ward = 'select[formControlName="wardCode"]';
+        fill(province, '79');
+        expect(page.isLoadingWards()).toBe(true);
+        fill(province, '01');
+        late.next([{ code: 'stale', name: 'Phường cũ' }]);
+        update();
+        expect(page.isLoadingWards()).toBe(false);
+        expect(root.querySelector(ward)?.textContent).not.toContain('Phường cũ');
+        fill(province, '79');
+        fill(ward, '26740');
+        expect(page.createForm.value).toMatchObject({
+          provinceCode: '79', provinceName: 'Thành phố Hồ Chí Minh', wardCode: '26740', wardName: 'Phường Bến Thành'
+        });
+        fill(province, '');
+        expect(page.wards()).toEqual([]);
+        expect(page.createForm.get('wardName')?.value).toBe('');
+        expect(page.createForm.get('wardCode')?.value).toBe('');
+      });
+
+      it('opens the correct invoice from a checked-out row without re-running checkout', async () => {
+        const finished = { ...stay, status: ReservationStatus.CheckedOut };
+        const { root, update } = await render([finished]);
+        const print = vi.spyOn(TestBed.inject(InvoicePrintModalService), 'open').mockImplementation(() => {});
+        const invoiceButtons = root.querySelectorAll<HTMLButtonElement>('button[aria-label="In hóa đơn thanh toán"]');
+        expect(invoiceButtons.length).toBeGreaterThan(0);
+        invoiceButtons[0].click();
+        update();
+        expect(print).toHaveBeenCalledWith(finished.id);
+        expect(mockReservationService.checkOut).not.toHaveBeenCalled();
+      });
+
+      it('recovers a failed list load and preserves the latest page after a delayed search result', async () => {
+        const previous = new Subject<PagedResult<ReservationDto>>();
+        const { page, root, update, click } = await render();
+        mockReservationService.getReservations
+          .mockReturnValueOnce(throwError(() => ({ error: { message: 'Tạm ngưng tra cứu' } })))
+          .mockReturnValueOnce(of({ items: [sampleReservationDto], totalCount: 41, page: 1, pageSize: 20 }))
+          .mockReturnValueOnce(previous)
+          .mockReturnValueOnce(of({ items: [{ ...stay, confirmationCode: 'RES-THIRD' }], totalCount: 41, page: 3, pageSize: 20 }));
+        click('Làm mới', '');
+        expect(root.querySelector('[role="alert"]')?.textContent).toContain('Tạm ngưng tra cứu');
+        click('Thử lại', '');
+        expect(root.textContent).toContain(sampleReservationDto.confirmationCode);
+        expect(page.totalPages()).toBe(3);
+        page.goToPage(2);
+        page.goToPage(3);
+        previous.next({
+          items: [sampleReservationDto], totalCount: 41, page: 2, pageSize: 20,
+          totalPages: 3, hasPreviousPage: true, hasNextPage: true
+        });
+        update();
+        expect(page.currentPage()).toBe(3);
+        expect(root.textContent).toContain('RES-THIRD');
+        expect(root.textContent).not.toContain(sampleReservationDto.confirmationCode);
+        expect(mockReservationService.getReservations).toHaveBeenLastCalledWith(expect.objectContaining({
+          page: 3, pageSize: 20, propertyId: 'prop-123'
+        }));
+      });
+
+      it('trims the no-show reason and allows retry after a rejected update', async () => {
+        mockReservationService.markNoShow.mockReturnValueOnce(throwError(() => ({ error: { message: 'Đơn đã thay đổi' } })));
+        const { click, fill, page, update } = await render();
+        page.viewDetails(sampleReservationDto);
+        update();
+        click('Vắng mặt');
+        fill('[role="dialog"] textarea', '  Khách không đến  ');
+        click('Xác nhận Vắng mặt');
+        expect(mockReservationService.markNoShow).toHaveBeenCalledWith(stay.id, stay.propertyId, 'Khách không đến');
+        expect(mockAlertService.toastError).toHaveBeenCalledWith('Đơn đã thay đổi');
+        click('Vắng mặt', 'tbody');
+        click('Xác nhận Vắng mặt');
+        expect(mockReservationService.markNoShow).toHaveBeenLastCalledWith(stay.id, stay.propertyId, undefined);
+        expect(mockAlertService.toastSuccess).toHaveBeenCalledTimes(1);
+      });
+    });
 
     it('hides check-in on expired lists and details, including a stale dialog', async () => {
       const hold = {

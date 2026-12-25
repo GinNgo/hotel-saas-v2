@@ -2,13 +2,13 @@
 
 **[Đề tài 578][cong578] · Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)**  
 Tên sản phẩm theo [bản cam kết][sanpham] **Hotel SaaS Platform v2 - LuxeStay Cloud**  
-Giảng viên hướng dẫn **[TS. Huỳnh Xuân Phụng][gvhd]**  
+Giảng viên hướng dẫn **[Huỳnh Xuân Phụng][gvhd]**\
 Trường Đại học Công nghệ Kỹ thuật TP. Hồ Chí Minh · Khoa Công nghệ Thông tin  
-Cập nhật đến ngày **24/12/2026**
+Cập nhật đến ngày **25/12/2026**
 
 ## Phạm vi phụ trách
 
-Ba thành viên thực hiện các nhiệm vụ dưới đây theo [lộ trình nhóm][lotrinh]. Báo cáo tổng hợp kết quả của 11 sprint từ ngày 03/10/2026 đến hết ngày 24/12/2026.
+Ba thành viên thực hiện các nhiệm vụ dưới đây theo [lộ trình nhóm][lotrinh]. Báo cáo tổng hợp kết quả của 11 sprint từ ngày 03/10/2026 đến hết ngày 25/12/2026.
 
 | Thành viên | MSSV | Trách nhiệm xuyên suốt |
 |---|---|---|
@@ -18,7 +18,7 @@ Ba thành viên thực hiện các nhiệm vụ dưới đây theo [lộ trình 
 
 Thời gian của các sprint 01–10 lấy theo báo cáo tuần. Ngày 02/11 xuất hiện trong cả [tuần 04][t04] và [tuần 05][t05]. Riêng sprint 06 dùng mốc trong [báo cáo của Tân][tan06] vì báo cáo nhóm gộp hai tuần 05 và 06.
 
-Theo [kế hoạch][kh11], sprint 11 kéo dài từ 17 đến 25/12/2026. [Báo cáo nhóm][ky11] ghi nhận công việc từ 17 đến 21/12. Bảng này bổ sung kết quả từ các báo cáo cá nhân và bản triển khai đến [ngày 24/12][ngaycapnhat].
+Sprint 11 diễn ra từ ngày 17 đến 25/12/2026 theo [kế hoạch][kh11]. [Báo cáo nhóm][ky11] ghi công việc đến ngày 25/12. Nhóm giữ các mốc kiểm thử riêng của từng thành viên để đối chiếu.
 
 Nhấn vào **tên thành viên** để xem minh chứng cho từng nhiệm vụ hoặc **khoảng ngày** để đối chiếu lịch sprint. C01, N01 và T01 là mã công việc trong kế hoạch tuần.
 
@@ -132,7 +132,11 @@ Nhấn vào **tên thành viên** để xem minh chứng cho từng nhiệm vụ
 | **[Nguyên][nguyen-w11]** | Sửa nhãn liên kết giám sát và chuẩn bị khảo sát | Sau khi sửa nhãn, Nguyên chạy lại bộ kiểm thử bố cục quản trị trên máy cá nhân và [đạt 11/11 ca][nhan11]. Trang giám sát còn chờ quét lại trên máy chủ thử nghiệm. Nguyên chuẩn bị [bảng đo thời gian tìm và giữ phòng][mau] và [phiếu khảo sát SUS][khaosat]. |
 | **[Tân][tan-w11]** | Diễn tập nghiệp vụ và kiểm tra lại tồn phòng | Ngày 22/12, Tân [kiểm tra lại tồn phòng][dem22] và xác nhận 48/48 cơ sở đặt thời gian đệm 30 phút. Trên máy cá nhân, [29/29 ca kiểm thử tự động][tapduot] đều đạt, gồm 9 ca lễ tân, 11 ca thu ngân và 9 ca buồng phòng. |
 
-**Minh chứng** · [Báo cáo nhóm đến 21/12][t11] · [Báo cáo của Tân ngày 22/12][tan11] · [Báo cáo của Nguyên ngày 24/12][nguyen11] · [Biên bản đối chiếu tồn phòng][tonphong]
+**Minh chứng** · [Báo cáo nhóm ngày 25/12][t11] · [Báo cáo của Tân ngày 22/12][tan11] · [Báo cáo của Nguyên ngày 24/12][nguyen11] · [Biên bản đối chiếu tồn phòng][tonphong]
+
+### Kiểm tra bổ sung ngày 25/12
+
+Nhóm tích hợp [bản phát hành qua PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98). Nguyên đã chuẩn bị [bảng đo thời gian](https://github.com/GinNgo/hotel-saas-v2/commit/698d105) và [phiếu khảo sát](https://github.com/GinNgo/hotel-saas-v2/commit/378b83d). Tân ghi lại [kết quả diễn tập trên máy cá nhân](https://github.com/GinNgo/hotel-saas-v2/commit/6d5a80b). Trong lượt kiểm tra tự động bổ sung trên Staging, [28/29 ca đạt](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md). Ca REC-07 còn thiếu cảnh báo khách ở bước nhận phòng. Nhóm chưa ghi nhận người tham gia trực tiếp.
 
 ## Phối hợp và bàn giao đến ngày 24/12
 
@@ -222,9 +226,9 @@ Nhóm theo dõi riêng kiểm thử tự động và nghiệm thu với người
 [ngay11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/team/KE-HOACH-CHI-TIET-TUAN-11.md?plain=1#L13
 [sanpham]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md?plain=1#L5
 [ngaycapnhat]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L5
-[t11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md
-[ky11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L10-L13
-[an-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/1cc71076875dd0a0f15d03e0d6dc81bceeb60f2f/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md?plain=1#L54-L82
+[t11]: https://github.com/GinNgo/hotel-saas-v2/blob/0b9d1b0eaa4886495066cff315a9864ade4efafc/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md
+[ky11]: https://github.com/GinNgo/hotel-saas-v2/blob/0b9d1b0eaa4886495066cff315a9864ade4efafc/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md
+[an-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/0b9d1b0eaa4886495066cff315a9864ade4efafc/docs/reports/BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md
 [nguyen-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-NGUYEN-KHOI-NGUYEN-24TX810011.md?plain=1#L8-L17
 [tan-w11]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-11-TRAN-TRONG-TAN-24TX810025.md?plain=1#L103-L123
 [do17]: https://github.com/GinNgo/hotel-saas-v2/blob/8356a94be36d06faecc185f1795726a07601d752/docs/reports/BAO-CAO-TUAN-10-DE-TAI-578-HCMUTE.md?plain=1#L138-L142

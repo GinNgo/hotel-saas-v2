@@ -54,7 +54,7 @@ namespace HotelSaas.Application.Tests;
 /// Isolated in-memory unit tests covering Wave 3 Platform Governance, SupportAccessGrant (SDD-05 D24),
 /// DB-driven Subscription Billing / VNPay IPN, SystemBanners, Notifications REST persistence, and thin controllers.
 /// </summary>
-public sealed class PlatformAndGovernanceWave3Tests
+public sealed partial class PlatformAndGovernanceWave3Tests
 {
     private sealed class NoopTransaction : IDbContextTransaction
     {

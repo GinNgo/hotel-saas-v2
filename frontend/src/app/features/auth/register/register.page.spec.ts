@@ -425,6 +425,7 @@ describe('RegisterPage accessibility, semantic tokens & submission handling', ()
     page.returnUrl.set('/booking/hold?guests=2&rooms=1');
     page.onPhoneRegistered({ success: true, phoneNumber: '+84912345678' });
     expect(navigate).toHaveBeenCalledWith('/booking/hold?guests=2&rooms=1');
+    expect(mockNotification.success).not.toHaveBeenCalled();
   });
 
   it('hands off mode="register", unified country codes (including MY +60), autoSendOnOpen=true, grouped local phone, and prefilled fullName into PhoneOtpModal (F3, F10, F11, F21)', async () => {

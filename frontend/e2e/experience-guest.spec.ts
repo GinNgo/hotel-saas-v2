@@ -1,6 +1,102 @@
 import { expect, Page, test } from '@playwright/test';
 import { asUser, lan, mockExperience, ok, propertyId } from './experience-fixtures';
 
+for (const width of [320, 390, 768, 1024, 1440]) {
+  test(`Partner registration from home and the guest account at ${width}px @public`, async ({ page }) => {
+    await mockExperience(page);
+    await page.setViewportSize({ width, height: 812 });
+    await page.goto('/booking');
+    const partner = page.getByRole('link', { name: 'Trở thành đối tác', exact: true });
+    const hero = page.getByRole('group', { name: 'Chỗ nghỉ gợi ý' });
+    await expect(hero).toBeVisible();
+    await expect(hero.locator('a[href="/auth/partner-register"]')).toHaveCount(0);
+    if (width < 1024) {
+      await expect(page.getByRole('banner').locator(partner)).toBeHidden();
+      await page.getByTestId('guest-menu-toggle').click();
+    }
+    const homeLink = page.getByRole('banner').locator(partner);
+    await expect(homeLink).toBeInViewport({ ratio: 1 });
+    await homeLink.click();
+    await expect(page).toHaveURL(/\/auth\/partner-register$/);
+    await expect(page.locator('#email')).toBeEditable();
+
+    await asUser(page, 'Customer', lan, 'Nguyễn Lan');
+    await page.goto('/booking');
+    if (width < 1024) {
+      await page.getByTestId('guest-menu-toggle').click();
+      const menuLink = page.getByTestId('mobile-nav-group-account').locator(partner);
+      await expect(menuLink).toBeInViewport({ ratio: 1 });
+      await menuLink.click();
+    } else {
+      await page.getByTestId('guest-account-link').click();
+      await expect(page.getByRole('navigation', { name: 'Các mục tài khoản' }).locator(partner)).toHaveCount(0);
+      await page.getByRole('banner').locator(partner).click();
+    }
+    await expect(page).toHaveURL(/\/auth\/partner-register$/);
+    await expect(page.locator('#email')).toHaveValue(lan + '@example.test');
+    await expect(page.locator('#email')).not.toBeEditable();
+  });
+}
+
+test('Guest can page through stays, recover after a failed refresh and return directly to invoices @public', async ({ page }) => {
+  await mockExperience(page);
+  await asUser(page, 'Customer', lan, 'Nguyễn Lan');
+  await page.setViewportSize({ width: 390, height: 844 });
+  const stays = Array.from({ length: 26 }, (_, index) => ({
+    id: 'reservation-' + index, reference: 'LS' + (1001 + index),
+    property: { id: propertyId, name: 'Hải Vân', slug: 'hai-van' }, roomTypeName: 'Deluxe',
+    rentalType: 'Hourly', checkInDate: '2027-01-20', checkOutDate: '2027-01-20',
+    checkInTime: '2027-01-20T02:00:00Z', checkOutTime: '2027-01-20T05:00:00Z',
+    status: index ? 'CheckedOut' : 'PendingPayment', totalAmount: 4760000, currency: 'VND',
+  }));
+  await page.route('**/api/guest/me', route => ok(route, {
+    id: lan, fullName: 'Nguyễn Lan', email: lan + '@example.test', emailVerified: true,
+    capabilities: { canEditName: true, canViewBookings: true },
+  }));
+  await page.route('**/api/guest/profile', route => ok(route, {
+    userId: lan, totalPoints: 0, pointsValueVnd: 0, memberships: [],
+  }));
+  let offline = false;
+  await page.route('**/api/guest/bookings?*', route => {
+    if (offline) return route.fulfill({ status: 503, json: { success: false } });
+    const params = new URL(route.request().url()).searchParams;
+    const current = Number(params.get('page'));
+    const size = Number(params.get('pageSize'));
+    return ok(route, {
+      items: stays.slice((current - 1) * size, current * size), page: current, pageSize: size,
+      totalCount: stays.length, totalPages: Math.ceil(stays.length / size),
+      activeCount: 1, netPaidVnd: 0, featuredBooking: stays[0],
+    });
+  });
+  await page.goto('/booking/profile');
+  await expect(page.getByTestId('net-paid')).toContainText('0 ₫');
+  await expect(page.getByText('20/01/2027 09:00', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Xem tất cả (26)' }).press('Enter');
+  const title = page.getByRole('heading', { name: 'Đặt phòng và hóa đơn' });
+  await expect(title).toBeFocused();
+  await expect(title).toBeInViewport();
+  await page.getByRole('button', { name: 'Trang sau', exact: true }).click();
+  const last = page.getByRole('link', { name: /Xem chi tiết LS1026/ });
+  await expect(last).toHaveAttribute('href', '/booking/status/LS1026');
+  offline = true;
+  await page.getByRole('button', { name: 'Làm mới', exact: true }).click();
+  await expect(page.getByText(/Chưa tải được đặt phòng/)).toBeVisible();
+  await expect(last).toBeVisible();
+  await expect(page.getByText('Tìm phòng ngay')).toHaveCount(0);
+  offline = false;
+  await page.getByRole('button', { name: 'Thử lại', exact: true }).click();
+  await expect(page.getByText(/Chưa tải được đặt phòng/)).toHaveCount(0);
+  await expect(last).toBeVisible();
+  await page.getByRole('button', { name: 'Đến hóa đơn' }).click();
+  const invoices = page.getByRole('heading', { name: 'Hóa đơn lưu trú của bạn' });
+  await expect(invoices).toBeFocused();
+  await page.reload();
+  await expect(invoices).toBeFocused();
+  await expect(invoices).toBeInViewport();
+  await page.goBack();
+  await expect(title).toBeFocused();
+});
+
 test('VIP wings grow with rank and respect reduced motion without changing the guest tier @public', async ({ page }) => {
   await mockExperience(page);
   await asUser(page, 'Customer', lan, 'Nguyễn Lan');

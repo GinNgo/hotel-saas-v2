@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { Router, provideRouter } from '@angular/router';
-import { BehaviorSubject, EMPTY } from 'rxjs';
+import { BehaviorSubject, of } from 'rxjs';
 import { GuestAccountService } from '../../core/services/guest-account.service';
 import { JSDOM } from 'jsdom';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -27,17 +27,23 @@ try {
 class RouteStub {}
 
 describe('Marketplace guest header', () => {
-  const badgeProvider = {
-    provide: GuestAccountService,
-    useValue: { currentTier: () => null, getMe: () => EMPTY, getLoyaltyProfile: () => EMPTY, resetBadge: () => {} },
-  };
   let users: BehaviorSubject<UserDto | null>;
 
+  const guestAccount = {
+    currentTier: signal<'Silver' | 'Gold' | 'Diamond' | null>(null),
+    getMe: () => of(null), getLoyaltyProfile: () => of(null),
+    resetBadge: () => guestAccount.currentTier.set(null),
+  };
   beforeEach(() => {
     users = new BehaviorSubject<UserDto | null>(null);
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [badgeProvider, provideRouter([{path: 'booking/explore', component: RouteStub}]), { provide: AuthService, useValue: {
+      providers: [{ provide: GuestAccountService, useValue: guestAccount }, provideRouter([
+        { path: 'booking', component: RouteStub },
+        { path: 'booking/explore', component: RouteStub },
+        { path: 'booking/profile', component: RouteStub },
+        { path: 'auth/partner-register', component: RouteStub },
+      ]), { provide: AuthService, useValue: {
         currentUser$: users.asObservable(), currentUser: null, isLoggedIn: true,
       } }],
     });
@@ -100,7 +106,7 @@ describe('Marketplace guest header', () => {
     element.remove();
   });
 
-  it('preserves B2C discovery and lookup links in mobile navigation without B2B partner jargon', async () => {
+  it('keeps discovery and lookup separate from partner registration in the mobile menu', async () => {
     const fixture = TestBed.createComponent(GuestLayoutComponent);
     fixture.detectChanges();
     fixture.componentInstance.menuOpen.set(true);
@@ -114,7 +120,7 @@ describe('Marketplace guest header', () => {
     expect(element.querySelector('#guest-navigation a[href="/booking/brands"]')?.textContent?.trim()).toBe('Chuỗi thương hiệu');
     expect(element.querySelector('#guest-navigation a[href="/booking/deals"]')?.textContent?.trim()).toBe('Mã khuyến mãi');
     expect(element.querySelector('#guest-navigation a[href*="portal=admin"]')).toBeNull();
-    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).toBeNull();
+    expect(element.querySelectorAll('#guest-navigation a[href="/auth/partner-register"]')).toHaveLength(1);
     expect(element.querySelector('#guest-navigation')?.textContent).not.toContain('LuxeStay Cloud');
 
     const groupHeading = element.querySelector<HTMLElement>('[data-testid="mobile-nav-group-explore"] div')!;
@@ -124,6 +130,23 @@ describe('Marketplace guest header', () => {
     element.querySelector<HTMLAnchorElement>('#guest-navigation a')!.click();
     await fixture.whenStable();
     expect(fixture.componentInstance.menuOpen()).toBe(false);
+  });
+
+  it('opens registration from the signed-in account group and dismisses the drawer', async () => {
+    users.next({ fullName: 'Nguyễn An', globalRole: 'Customer' } as UserDto);
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    fixture.componentInstance.menuOpen.set(true);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    const group = element.querySelector('[data-testid="mobile-nav-group-account"]')!;
+    expect(group.querySelector('a[href="/booking/profile"]')?.textContent).toContain('Hồ sơ, ví điểm và hóa đơn');
+    expect(element.querySelectorAll('#guest-navigation a[href="/booking/profile"]')).toHaveLength(1);
+    const partner = group.querySelector<HTMLAnchorElement>('a[href="/auth/partner-register"]')!;
+    expect(partner.textContent?.trim()).toBe('Trở thành đối tác');
+    partner.click();
+    await fixture.whenStable();
+    expect(fixture.componentInstance.menuOpen()).toBe(false);
+    expect(TestBed.inject(Router).url).toBe('/auth/partner-register');
   });
 
   it('closes discovery when clicking outside without moving focus', () => {
@@ -172,11 +195,23 @@ describe('Marketplace guest header', () => {
     expect(element.querySelector('header nav[aria-label="Điều hướng chính"] a[href="/booking/brands"]')).toBeNull();
     expect(element.querySelector('footer a[href="/booking/brands"]')).not.toBeNull();
 
-    expect(element.querySelector('header a[href="/auth/partner-register"]')).toBeNull();
-
     const authPill = element.querySelector('header a[href="/booking/profile"]');
     expect(authPill?.className).toContain('whitespace-nowrap');
     expect(authPill?.className).not.toContain('bg-indigo-50');
+  });
+
+  it('shows a separate partner shortcut on the booking home page with search parameters and hides it in explore', async () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    const router = TestBed.inject(Router);
+    const element: HTMLElement = fixture.nativeElement;
+    const shortcut = () => element.querySelector('header a[href="/auth/partner-register"]');
+    await router.navigateByUrl('/booking?guests=2#featuredAccommodationsSection');
+    fixture.detectChanges();
+    expect(shortcut()?.textContent?.trim()).toBe('Trở thành đối tác');
+    expect(shortcut()?.closest('nav')).toBeNull();
+    await router.navigateByUrl('/booking/explore');
+    fixture.detectChanges();
+    expect(shortcut()).toBeNull();
   });
 
   it('uses conditional mobile sticky bar clearance on #booking-content instead of unconditional pb-24 (F20)', () => {
@@ -209,7 +244,7 @@ describe('Marketplace guest header', () => {
 
     const headerAiBtn = element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]');
     expect(headerAiBtn?.className).toContain('min-h-11');
-    expect(headerAiBtn?.querySelector('svg')).not.toBeNull();
+    expect(headerAiBtn?.querySelector('app-ai-lantern[data-mood="welcome"]')).not.toBeNull();
     expect(headerAiBtn?.textContent).toContain('AI');
 
     const headerLookup = element.querySelector<HTMLAnchorElement>('[data-testid="header-lookup-shortcut"]');
@@ -270,7 +305,7 @@ describe('Marketplace guest header', () => {
     fixture.componentInstance.menuOpen.set(true);
     fixture.detectChanges();
     const element: HTMLElement = fixture.nativeElement;
-    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).toBeNull();
+    expect(element.querySelector('[data-testid="mobile-nav-group-account"] a[href="/auth/partner-register"]')?.textContent?.trim()).toBe('Trở thành đối tác');
     expect(element.querySelector('#guest-navigation [data-testid="menu-theme-toggle-btn"]')).not.toBeNull();
 
     const footerPartnerLinks = Array.from(element.querySelectorAll('footer a[href="/auth/partner-register"]'));
@@ -284,6 +319,31 @@ describe('Marketplace guest header', () => {
     fixture.detectChanges();
     const account = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="guest-account-link"]');
     expect(account?.getAttribute('aria-label')).toBe('Tài khoản của An');
+  });
+
+  it('displays the signed-in frame, hides phone placeholders and drops stale images on account changes', () => {
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    users.next({ id: 'a', fullName: 'Khách 1234', globalRole: 'Customer', avatarUrl: 'https://example.test/a.jpg' } as UserDto);
+    guestAccount.currentTier.set('Diamond');
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const account = el.querySelector('[data-testid="guest-account-link"]')!;
+    expect(account.getAttribute('aria-label')).toBe('Tài khoản của tôi · VIP Kim Cương');
+    expect(account.textContent).not.toContain('1234');
+    expect(account.querySelector('app-guest-avatar')?.getAttribute('data-tier')).toBe('Diamond');
+    expect(account.querySelector('img')?.getAttribute('src')).toBe('https://example.test/a.jpg');
+    account.querySelector('img')!.dispatchEvent(new window.Event('error'));
+    fixture.detectChanges();
+    expect(account.querySelector('img')).toBeNull();
+    expect(account.querySelector('svg')).not.toBeNull();
+    users.next({ id: 'b', fullName: 'Nguyễn An', globalRole: 'Guest' } as UserDto);
+    fixture.detectChanges();
+    expect(account.querySelector('app-guest-avatar')?.getAttribute('data-tier')).toBe('Standard');
+    expect(account.textContent).toContain('NA');
+    expect(account.getAttribute('aria-label')).toBe('Tài khoản của An');
+    users.next(null);
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="guest-account-link"] app-guest-avatar')).toBeNull();
   });
 
   it('shows the LuxeStay brand and currency context in the footer without exposing the technology stack', () => {
@@ -326,7 +386,7 @@ describe('Marketplace guest header', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [badgeProvider,
+      providers: [{ provide: GuestAccountService, useValue: guestAccount },
         provideRouter([]),
         { provide: AuthService, useValue: { currentUser$: users.asObservable(), currentUser: null, isLoggedIn: false } },
         {
@@ -348,6 +408,68 @@ describe('Marketplace guest header', () => {
     expect(bannerSection?.textContent).not.toContain('Nâng cấp gói Enterprise');
     expect(bannerSection?.textContent).not.toContain('Gói ');
     expect(bannerSection?.innerHTML).not.toContain('indigo-');
+  });
+
+  it('docks the assistant for every account section, preserving partner access and restoring the floating action elsewhere', async () => {
+    TestBed.overrideProvider(ExperienceFlagsService, { useValue: {
+      chat: signal(true), images: signal(true), history: signal(true),
+    } });
+    users.next({ id: 'a', fullName: 'Nguyễn An', globalRole: 'Customer' } as UserDto);
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    const element: HTMLElement = fixture.nativeElement;
+    const router = TestBed.inject(Router);
+    const fab = () => element.querySelector('[data-testid="ai-fab"]');
+    const header = () => element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]');
+    const toggle = element.querySelector<HTMLButtonElement>('[data-testid="guest-menu-toggle"]')!;
+    for (const desktop of [true, false]) {
+      fixture.componentInstance.isDesktopViewport.set(desktop);
+      await router.navigateByUrl('/booking/profile?tab=bookings#invoices');
+      fixture.detectChanges();
+      expect(fab()).toBeNull();
+      expect(header()).not.toBeNull();
+      expect(element.querySelector('header a[href="/auth/partner-register"]')).not.toBeNull();
+      header()!.click();
+      fixture.detectChanges();
+      expect(element.querySelector('[data-testid="ai-chat-panel"]')).not.toBeNull();
+      element.querySelector<HTMLButtonElement>('button[aria-label="Đóng khung chat"]')!.click();
+      fixture.detectChanges();
+      expect(fab()).toBeNull();
+      await router.navigateByUrl('/booking');
+      fixture.detectChanges();
+      expect(fab()).not.toBeNull();
+      expect(header()).toBeNull();
+    }
+    toggle.click();
+    fixture.detectChanges();
+    expect(element.querySelector('#guest-navigation a[href="/auth/partner-register"]')).not.toBeNull();
+    expect(fab()).toBeNull();
+    expect(header()).toBeNull();
+    toggle.click();
+    fixture.detectChanges();
+    expect(fab()).not.toBeNull();
+  });
+
+  it('keeps the mobile results clear and exposes one accessible chat trigger across breakpoints', async () => {
+    TestBed.overrideProvider(ExperienceFlagsService, { useValue: {
+      chat: signal(true), images: signal(true), history: signal(true),
+    } });
+    const fixture = TestBed.createComponent(GuestLayoutComponent);
+    const root: HTMLElement = fixture.nativeElement;
+    const layout = fixture.componentInstance;
+    await TestBed.inject(Router).navigateByUrl('/booking/explore?view=map');
+    layout.isDesktopViewport.set(false);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="ai-fab"]')).toBeNull();
+    const trigger = root.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]')!;
+    expect(trigger.getAttribute('aria-label')).toContain('Trợ lý AI');
+    trigger.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="ai-chat-panel"]')).not.toBeNull();
+    trigger.click();
+    layout.isDesktopViewport.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="header-ai-concierge-btn"]')).toBeNull();
+    expect(root.querySelectorAll('[data-testid="ai-fab"]').length).toBe(1);
   });
 
   it('has a single floating assistant with history restricted to a signed-in guest when enabled', () => {
@@ -373,7 +495,7 @@ describe('Marketplace guest header', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [GuestLayoutComponent],
-      providers: [badgeProvider,
+      providers: [{ provide: GuestAccountService, useValue: guestAccount },
         provideRouter([
           { path: 'booking', component: RouteStub },
           { path: 'booking/explore', component: RouteStub },
@@ -402,7 +524,7 @@ describe('Marketplace guest header', () => {
       const headerAiBtn = element.querySelector<HTMLButtonElement>('[data-testid="header-ai-concierge-btn"]');
       expect(headerAiBtn).not.toBeNull();
       expect(headerAiBtn?.className).toContain('min-h-11');
-      expect(headerAiBtn?.querySelector('svg')).not.toBeNull();
+      expect(headerAiBtn?.querySelector('app-ai-lantern[data-mood="welcome"]')).not.toBeNull();
       expect(headerAiBtn?.querySelector('span span')?.className).toContain('xl:inline');
       expect(headerAiBtn?.textContent).toContain('Trợ lý AI');
     }

@@ -2705,7 +2705,7 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       const strip = compiled.querySelector('[data-testid="lookup-help-recovery-strip"]');
       expect(strip).not.toBeNull();
       expect(strip?.querySelector('h2')?.className).toContain('font-display');
-      expect(strip?.querySelector('h2 i.pi-question-circle')).not.toBeNull();
+      expect(strip?.querySelector('h2 app-guest-icon[name="help"] svg[aria-hidden="true"]')).not.toBeNull();
       expect(strip?.querySelector('i.pi-life-ring')).toBeNull();
       expect(strip?.textContent).toContain('Quên hoặc mất mã tra cứu?');
       expect(strip?.textContent).toContain('Tìm trong Email / SMS');

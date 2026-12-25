@@ -635,7 +635,7 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(component.filteredProperties()[1].isExpandedNearbySuggestion).toBe(true);
     });
 
-    it('removes partner CTA banner/button, uses 4 hero tags without skipped h3, and renders retry UI on loadError', () => {
+    it('keeps partner registration out of the stay showcase through load errors and retries', () => {
       mockBookingService.getProperties.mockReturnValue(throwError(() => new Error('Network error')));
       component.ngOnInit();
       fixture.detectChanges();
@@ -643,6 +643,7 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       const el = fixture.nativeElement as HTMLElement;
       expect(el.querySelector('app-hotelier-cta-banner')).toBeNull();
       expect(el.textContent).not.toContain('Đăng ký đối tác lưu trú mới');
+      expect(el.querySelector('.stay-hero')?.textContent).not.toContain('Trở thành đối tác');
       expect(el.querySelectorAll('[data-testid="home-property-type-tab"]').length).toBe(0);
 
       const errorBox = el.querySelector('[data-testid="booking-load-error"]');
@@ -657,6 +658,7 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
 
       expect(component.loadError()).toBe(false);
       expect(el.querySelector('[data-testid="booking-load-error"]')).toBeNull();
+      expect(el.querySelector('.stay-hero')?.textContent).not.toContain('Trở thành đối tác');
       // Hero showcase property name should use <p> rather than <h3> so headings stay h1 -> h2 -> h3
       const heroSection = el.querySelector('section');
       expect(heroSection?.querySelectorAll('h3').length).toBe(0);
@@ -1305,7 +1307,7 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(byId.get('haiphong')).toBe('/images/danang-ocean-suites.webp');
     });
 
-    it('renders accessible search label and swaps broken image src once without hiding the img', () => {
+    it('keeps the search label and uses a neutral map if a destination photo fails', () => {
       const el = fixture.nativeElement as HTMLElement;
       const input = el.querySelector('#popular-destinations-search') as HTMLInputElement | null;
       const label = el.querySelector('label[for="popular-destinations-search"]');
@@ -1316,9 +1318,12 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       const img = document.createElement('img');
       img.setAttribute('src', '/images/missing-destination.png');
       component.onDestinationImageError({ target: img } as unknown as Event);
-      expect(img.getAttribute('src')).toBe('/images/hanoi-old-quarter-hotel.webp');
-      expect(img.style.display).not.toBe('none');
+      expect(img.getAttribute('src')).toBe('/travel/map.webp');
+      expect(img.alt).toBe('');
+      expect(img.hidden).toBe(false);
       expect(img.dataset['fallbackApplied']).toBe('true');
+      component.onDestinationImageError({ target: img } as unknown as Event);
+      expect(img.hidden).toBe(true);
 
       expect(component.resolveDestinationImageUrl('/images/danang-ocean-suites.png')).toBe('/images/danang-ocean-suites.webp');
     });

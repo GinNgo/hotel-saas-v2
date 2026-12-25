@@ -1,0 +1,30 @@
+﻿Mã ca,Nhiệm vụ,Dữ liệu quan sát,Kết quả,Kết thúc (UTC),Thời lượng máy (ms)
+REC-01,Đăng nhập đúng vai,Lễ tân vào đúng chi nhánh MAIN của cơ sở thử.,PASS,2026-12-25T04:25:48.536Z,880
+CS-01,Vào màn hình thu ngân,"Tài khoản quản lý vào Thu ngân và Giao dịch. Ca hiện tại, lịch sử và danh sách thanh toán trả 200.",PASS,2026-12-25T04:25:49.701Z,1164
+HK-01,Đăng nhập buồng phòng,Tài khoản Housekeeper vào hàng đợi riêng trên màn hình cảm ứng mô phỏng 375 × 812.,PASS,2026-12-25T04:25:51.273Z,1274
+REC-02,Kiểm tra giá và phòng,"Chọn đúng hạng và phòng 102, đối chiếu báo giá với đơn tạo ở bước sau.",PASS,2026-12-25T04:25:52.088Z,814
+REC-03,Tạo đơn tại quầy,Máy chủ trả 201. Mã RES-EBFKCA xuất hiện trong danh sách với trạng thái đã xác nhận.,PASS,2026-12-25T04:25:52.487Z,399
+REC-07,Cảnh báo danh sách đen,"Hồ sơ hiện huy hiệu và cảnh báo. Cùng khách, cùng đơn nhưng hàng đặt phòng và hộp nhận phòng đều thiếu cảnh báo. Đã gỡ cờ thử và đọc lại.",FAIL,2026-12-25T04:25:56.897Z,4409
+REC-05,Nhận phòng,"Nút xác nhận bị khóa trước khi đối chiếu giấy tờ. Sau xác nhận, đơn chuyển sang đang lưu trú.",PASS,2026-12-25T04:25:57.403Z,505
+REC-04,Đối chiếu hồ sơ,"Tìm theo địa chỉ thử, đối chiếu tên và mã đơn. Bản xem trước giấy tờ giả chỉ lộ bốn ký tự cuối. Không lưu giấy tờ.",PASS,2026-12-25T04:25:58.019Z,616
+REC-06,Kiểm tra khóa mô phỏng,"Cấp, đổi và thu hồi PIN trên MockVirtual. Giao diện che mặc định và nhật ký không lộ mã đầy đủ.",PASS,2026-12-25T04:25:58.822Z,802
+CS-02,Mở ca,Ca SH-20261225-02 được mở với 1.500.000 ₫ đầu ca.,PASS,2026-12-25T04:25:59.033Z,210
+CS-03,Thu tiền mặt,Thu đủ 845.000 ₫ cho RES-EBFKCA. Tiền mặt dự kiến tăng lên 2.345.000 ₫.,PASS,2026-12-25T04:25:59.653Z,620
+CS-04,Ghi sổ chuyển khoản,Ghi 50.000 ₫ qua API cho đơn thử riêng RES-P5H5XN. Quỹ tiền mặt vẫn là 2.345.000 ₫.,PASS,2026-12-25T04:26:00.406Z,742
+CS-05,Duyệt và ghi hoàn,"Hủy đơn phụ, duyệt và xác nhận chi hoàn 50.000 ₫. Trạng thái Completed. Chỉ ghi sổ thử.",PASS,2026-12-25T04:26:01.807Z,1401
+CS-06,Ngăn thao tác trùng,"Sau khi hoàn, nút duyệt và chi không còn. Mở thêm ca bị từ chối với HTTP 409. Không gửi lệnh chi lần hai.",PASS,2026-12-25T04:26:01.908Z,101
+CS-07,Đối chiếu quỹ,1.500.000 ₫ đầu ca cộng 845.000 ₫ tiền mặt bằng 2.345.000 ₫. Khoản hoàn qua chuyển khoản tách riêng.,PASS,2026-12-25T04:26:02.033Z,125
+CS-08,Nhập số kiểm đếm,Nhập −1.000 ₫ hiện lỗi và khóa đóng ca. Nhập lại 2.345.000 ₫ thì có thể tiếp tục.,PASS,2026-12-25T04:26:02.092Z,59
+CS-09,Thử ba mức chênh lệch,"Hiển thị đúng −10.000 ₫, +10.000 ₫ và 0 ₫ so với quỹ dự kiến.",PASS,2026-12-25T04:26:02.159Z,66
+CS-10,Đóng ca,"Tải lại trang thấy đúng mã ca, số kiểm đếm 2.345.000 ₫, chênh lệch 0 ₫ và trạng thái Closed.",PASS,2026-12-25T04:26:02.543Z,384
+REC-08,Trả phòng,"Đơn đã tất toán, trả phòng thành công, việc dọn phòng 102 xuất hiện ở phiên buồng phòng.",PASS,2026-12-25T04:26:03.452Z,758
+HK-02,Nhận việc mới qua SignalR,Tắt làm mới theo chu kỳ. Việc dọn phòng 102 tự hiện ở phiên độc lập sau trả phòng.,PASS,2026-12-25T04:26:03.504Z,956
+HK-03,Nhận việc cho mình,"Nhận thành công việc dọn đúng phòng, gắn với tài khoản buồng phòng đang đăng nhập.",PASS,2026-12-25T04:26:04.343Z,164
+HK-04,Bắt đầu dọn,Lệnh bắt đầu thành công. Phòng bẩn chuyển sang đang dọn.,PASS,2026-12-25T04:26:04.508Z,164
+HK-05,Hoàn tất dọn,"Việc hoàn tất, ghi chú hiện trên bảng, phòng 102 chuyển sang sạch.",PASS,2026-12-25T04:26:04.694Z,186
+HK-08,Kiểm tra bộ lọc trên điện thoại,"Mở và đóng bộ lọc ở 375 × 812, kiểm tra chiều rộng và vùng chạm. Thử riêng ở 320 px có lỗi chữ lớn.",PASS,2026-12-25T04:26:04.802Z,108
+HK-09,Giới hạn quyền buồng phòng,"Hàng đợi cá nhân trả 200. Hai truy vấn chủ động tới thanh toán và hóa đơn đều trả 403, không thấy 403 ngoài dự kiến.",PASS,2026-12-25T04:26:05.009Z,206
+HK-07,Kiểm tra đệm 30 phút,"Nhận khi phòng bẩn bị từ chối với 409. Lịch cách giờ kết thúc 29 phút bị chặn, đủ 30 phút thì có phòng. Đơn phụ đã hủy miễn phí.",PASS,2026-12-25T04:26:05.209Z,2664
+HK-06,Bàn giao lại lễ tân,Sơ đồ phòng của lễ tân hiển thị Sẵn sàng và cho phép thao tác khách tại quầy.,PASS,2026-12-25T04:26:05.584Z,375
+CS-11,Xem trước hóa đơn A4,"Hóa đơn INV-20261225-RES-EBFKCA hiển thị đủ 845.000 ₫ đã trả. Kiểm tra nút in, tải và ô gửi. Chưa in hay gửi.",PASS,2026-12-25T04:26:06.128Z,543
+REC-09,Giới hạn quyền lễ tân,Thử vào trang quản trị và truy vấn phòng ở chi nhánh ngoài phạm vi. API từ chối với HTTP 403.,PASS,2026-12-25T04:26:06.369Z,240

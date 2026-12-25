@@ -70,7 +70,8 @@ public class GuestPortalController : BaseApiController
     /// Lấy danh sách lịch sử đặt phòng của khách đang đăng nhập (Phân trang, bảo mật theo Subject).
     /// </summary>
     [HttpGet("bookings")]
-    public async Task<ActionResult<ApiResponse<PagedResult<GuestBookingSummaryDto>>>> GetBookings(
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<ActionResult<ApiResponse<GuestPagedBookingsDto>>> GetBookings(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)

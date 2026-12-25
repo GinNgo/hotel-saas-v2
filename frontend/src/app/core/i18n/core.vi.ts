@@ -166,6 +166,7 @@ export const CORE_VI = {
   'header.logout': 'Đăng xuất',
   'header.logoutAria': 'Đăng xuất khỏi hệ thống',
   'header.profile': 'Tài khoản của tôi',
+  'header.becomePartner': 'Trở thành đối tác',
   'header.myBookings': 'Đơn đặt phòng của tôi',
   'header.home': 'Trang chủ',
   'header.explore': 'Khám phá',

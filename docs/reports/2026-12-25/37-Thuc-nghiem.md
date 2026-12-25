@@ -4,9 +4,52 @@
 
 Hạn nộp 22:35 ngày 25/12/2026 (giờ Việt Nam) · Đối chiếu hồ sơ ngày 25/12/2026
 
+[Bản PDF 14 trang](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.pdf) · [Bản Word](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.docx) · [10 hồ sơ mô phỏng](../evidence/week11/staging-20261225/10-ho-so-mo-phong.csv) · [10 lượt tìm phòng](../evidence/week11/staging-20261225/10-luot-tim-phong.csv) · [29 ca vận hành](../evidence/week11/staging-20261225/29-ca-van-hanh.csv)
+
 [Bốn ca kiểm thử trình duyệt](35B-Playwright.md) đạt ngày 25/12 chỉ kiểm tra chức năng tự động. Khi bắt đầu từng phiên với người dùng, người quan sát cần ghi lại mã phiên bản thực tế. [Biên bản tuần 11](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md) ghi tình trạng thu mẫu ngày 22/12.
 
-**Biên bản ngày 22/12 ghi nhận 0 người tham gia trực tiếp, 0 lượt đo với người dùng và 0 phiếu SUS.** Theo [biên bản UAT ngày 22/12](https://github.com/GinNgo/hotel-saas-v2/blob/273a19c5862f8adba3fd4302158fd0cbec8c301b/docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md), nhóm đã diễn tập tự động để kiểm tra quy trình. Chưa có cơ sở tính điểm khả năng sử dụng, tỷ lệ hoàn thành, tỷ lệ chuyển đổi hoặc thời gian thao tác thực tế. Các chỉ số này hiện chưa xác định.
+**Ngày 25/12, nhóm đã chạy đủ 29 ca vận hành trên Staging. Có 28 ca đạt và một ca chưa đạt.** Khi lễ tân mở hồ sơ khách, hệ thống hiển thị cảnh báo danh sách đen. Đến bước giao phòng cho chính khách đó, cảnh báo biến mất. Ngoài 29 ca tại khách sạn, hai lượt tìm phòng theo giờ còn trả về ngày giờ khác với thông tin đã chọn.
+
+## Kết quả từ 10 hồ sơ người sử dụng
+
+AI thực hiện các kịch bản trên Staging. Nhóm viết lại phần đánh giá ở ngôi thứ nhất dựa trên nhật ký và ảnh màn hình. Đây là lời kể mô phỏng, không phải trích dẫn phỏng vấn. Điểm SUS chỉ được tính từ phiếu do người tham gia tự trả lời.
+
+| Người sử dụng | Công việc | Kết quả quan sát |
+| --- | --- | --- |
+| KH01 | Khách công tác | TP.HCM, 11–12 và 18–20/01. Hai báo giá 800.000 ₫ và 1.600.000 ₫ đều trong trần. Mở biểu mẫu, kiểm tra tiền cọc và dừng trước SMS. |
+| KH02 | Gia đình ba người | Đà Nẵng không có lựa chọn cho ba khách. Ở Phú Quốc, báo giá 15.600.000 ₫ vượt trần 5.000.000 ₫. Chưa có căn cứ quy lỗi hệ thống. |
+| KH03 | Khách thuê theo giờ | Chọn TP.HCM ngày 13/01 và Hà Nội ngày 16/01 lúc 14 giờ. Cả hai kết quả dùng 25/12 lúc 12 giờ. Dừng để tránh đặt sai ngày. |
+| KH04 | Khách dùng tiếng Anh | Đà Lạt và Hội An cùng báo 1.850.000 ₫, dưới trần 2 triệu. Giờ qua đêm ở bộ lọc khác giờ trên trang chính sách. Phân trang còn tiếng Việt. |
+| KH05 | Khách so tổng chi | So sánh hai nơi ở TP.HCM và chọn nơi có giá 800.000 ₫. Nha Trang báo 13 triệu, vượt trần 4 triệu dù khoản cọc 3,9 triệu vẫn nằm trong trần. |
+| NV01 | Lễ tân mới | Đổi từ một đêm sang hai đêm. Báo giá cũ biến mất, cần bấm tính lại để thấy 650.000 ₫ thành 1.300.000 ₫. |
+| NV02 | Lễ tân dùng bàn phím | Phân biệt hai đơn trùng tên qua mã và số phòng. Lịch lọc che một phần hóa đơn. Dùng chuột mở lại thì đối chiếu được đủ số tiền. |
+| NV03 | Thu ngân tránh thu trùng | Đối chiếu hai mã khác nhau, mỗi đơn đã thu đủ 650.000 ₫ một lần, dư nợ 0 ₫. Không ghi thêm khoản thu. |
+| NV04 | Chủ cơ sở kiểm chi | Làm mới thấy một hóa đơn Pro 699.000 ₫ và còn bốn suất nhân sự. Màn lịch sử thiếu số tiền 2.000 ₫ theo QR thử. |
+| NV05 | Buồng phòng dùng một tay | Tìm phòng, phân biệt hàng đợi trống và không khớp bộ lọc. Tăng cỡ chữ gốc lên 125% làm cắt hai nhãn lọc. |
+
+### Đánh giá trải nghiệm
+
+**KH03 · Chọn một ngày, kết quả lại ra ngày khác**
+
+Tôi cần phòng hai tiếng, từ 2 đến 4 giờ chiều ngày 13/1. Lúc chọn, tôi còn nhìn thấy rõ ngày 13/1 và giờ nhận là 14 giờ. Bấm tìm xong lại thấy 12 giờ trưa ngày 25/12. Tôi dừng ở đó vì sợ đặt nhầm ngày.
+
+| Trước khi tìm, ngày 13/01 lúc 14 giờ | Sau khi tìm, ngày 25/12 lúc 12 giờ |
+| --- | --- |
+| ![Ngày giờ đã chọn trên điện thoại](../evidence/week11/staging-20261225/kh03-input.png) | ![Kết quả giữ nguyên ngày giờ cũ](../evidence/week11/staging-20261225/kh03-result.png) |
+
+**NV03 · Đã đổi mã, bảng kê vẫn là của phòng trước**
+
+Tôi vừa xem xong phòng 102, chuyển sang gõ mã của phòng 101. Nhìn xuống dưới vẫn thấy phòng 102, nút in cũng còn nguyên. Phải nhấn Enter thì bảng kê mới đổi. Hai phòng này cùng số tiền, chỉ nhìn vào giá là dễ nhầm lắm. Tôi kiểm tra lại từng mã, cả hai đã trả đủ nên không thu thêm.
+
+Hai tình huống này có cùng rủi ro. Người sử dụng đã sửa thông tin ở phía trên nhưng kết quả bên dưới vẫn thuộc lần tra trước. Với khách, cần giữ đúng ngày giờ từ lúc tìm đến lúc xác nhận giá. Với thu ngân, cần tạm khóa nút thu và in khi mã vừa nhập khác mã của bảng kê.
+
+[Xem đủ 10 bài đánh giá theo từng người sử dụng](../uat/HUMAN-UAT-KPI-SUS-WEEK11.md#9-mo-phong-tren-staging) · [Kết quả chi tiết 29 ca và hai ảnh REC-07](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md) · [Các vấn đề trên điện thoại và máy tính](../uat/RESPONSIVE-WEEK11-578.md)
+
+### Cách đọc kết quả
+
+Trong lượt bàn giao lúc 11h25, lễ tân đạt 8/9 ca, thu ngân đạt 11/11 và buồng phòng đạt 9/9. Tỷ lệ **96,55%** chỉ áp dụng cho lượt chạy kỹ thuật này. Mười lượt tìm phòng của năm hồ sơ khách được ghi riêng. Không lượt nào tạo giữ chỗ, vì vậy chưa có số đo thời gian đến khi giữ chỗ hoặc tỷ lệ xác nhận đơn của người tham gia.
+
+Đến ngày 25/12, hồ sơ hiện có ghi nhận **0 người tham gia trực tiếp và 0 phiếu SUS hợp lệ**. M01, M02 và M04–M07 chưa đủ dữ liệu đánh giá. Các số liệu từ ngày 22/12 được giữ ở mục 4 để đối chiếu với [biên bản gốc](https://github.com/GinNgo/hotel-saas-v2/blob/273a19c5862f8adba3fd4302158fd0cbec8c301b/docs/reports/uat/HUMAN-UAT-KPI-SUS-WEEK11.md).
 
 [Phụ lục 37A](37A-Phieu-thu.md) gồm 30 kịch bản, mẫu danh sách ẩn danh, nhật ký quan sát, phiếu SUS và bảng theo dõi cải tiến.
 
