@@ -123,7 +123,9 @@ M11 gồm hai nội dung kiểm thử riêng thuộc cùng một chỉ số. K�
 | Phân công công việc và lộ trình phát triển | [Lộ trình phát triển của ba thành viên](../../team/ROADMAP-CHI-TIET-3-THANH-VIEN.md) |
 | Báo cáo tiến độ thực hiện đề tài | [Thư mục báo cáo](https://github.com/GinNgo/hotel-saas-v2/tree/develop/docs/reports) |
 | Lịch sử phát triển mã nguồn | [GitHub Commits](https://github.com/GinNgo/hotel-saas-v2/commits/develop/) |
-
+| Minh chứng Ngô Võ Tuấn An | [CI/CD](36-CI-CD.md), [Kiểm chứng AI](../M16-AI-GROUNDING-VERIFICATION-WEEK11.md), [Sao lưu và phục hồi](../dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md) |
+| Minh chứng Nguyễn Khôi Nguyên | [Kiểm thử hiệu năng](../load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md), [WCAG](../a11y/WCAG-21-AA-RETEST-WEEK11.md), [Độ phủ Frontend](../COVERAGE-M18-FRONTEND-WEEK11.md) |
+| Minh chứng Trần Trọng Tân | [Playwright E2E](../uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md), [Đối chiếu tồn phòng](../M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md), [Chuẩn bị UAT/KPI/SUS](../uat/HUMAN-UAT-KPI-SUS-WEEK11.md) |
 ---
 
 [Danh mục báo cáo ngày 25/12/2026](README.md)
