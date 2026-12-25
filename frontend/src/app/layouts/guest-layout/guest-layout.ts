@@ -1,13 +1,15 @@
+import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, HostListener, inject, signal, ViewChild } from '@angular/core';
 import { CommonModule, DOCUMENT } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { isActive, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
 import { GuestAccountService } from '../../core/services/guest-account.service';
 import { guestDisplayName, guestTierLabel } from '../../core/utils/guest-identity';
 import { GuestAvatarComponent } from '../../shared/components/guest-avatar/guest-avatar.component';
+import { AiLanternComponent } from '../../shared/components/ai-concierge-chat/ai-lantern.component';
 import { EMPTY, catchError, distinctUntilChanged, map, merge, switchMap } from 'rxjs';
 import { ThemeService } from '../../core/services/theme.service';
 import { BrandLogoComponent } from '../../shared/components/brand-logo/brand-logo.component';
@@ -21,20 +23,35 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
   selector: 'app-guest-layout',
   standalone: true,
   imports: [
+    GuestIconComponent,
     CommonModule,
     A11yModule,
     RouterOutlet,
     RouterLink,
     RouterLinkActive,
     BrandLogoComponent,
+    GuestAvatarComponent,
+    AiLanternComponent,
     AiConciergeChatComponent,
     SystemBannerBarComponent,
     LanguageSwitcherComponent,
     SavedPropertiesComponent,
-    GuestAvatarComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    :host a:focus-visible, :host button:focus-visible, :host summary:focus-visible {
+      outline: 2px solid var(--focus-ring, #0D2E28);
+      outline-offset: 3px;
+    }
+    .skip-link { position: absolute; top: 0; left: 1rem; z-index: 50; padding: 1rem; background: var(--surface-card); color: var(--text-primary); transform: translateY(-110%); }
+    .skip-link:focus { transform: translateY(0); }
+    .guest-nav a[aria-current="page"] {
+      color: var(--brand-primary);
+      background: var(--brand-primary-50);
+    }
+    #guest-navigation :is(a, button) { gap: .75rem; font-size: .875rem; }
+    #guest-navigation app-guest-icon { color: var(--brand-primary); }
+    #guest-navigation [aria-current="page"] { background: var(--brand-primary-50); color: var(--brand-primary); }
     .member-link { display: inline-flex; gap: .375rem; padding: 0; min-width: 44px; }
     .member-name { max-width: 6.25rem; }
     @media (max-width: 767px), (min-width: 1024px) and (max-width: 1199px) {
@@ -48,29 +65,19 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
     @media (max-width: 390px) {
       [data-testid="guest-main-bar"]:has(.member-link) { padding-inline: .5rem; gap: 0; }
     }
-    @media (max-width: 366px) {
-      [data-testid="guest-main-bar"]:has(.member-link) > div:last-child { gap: 0; }
-    }
-    :host a:focus-visible, :host button:focus-visible, :host summary:focus-visible {
-      outline: 2px solid var(--focus-ring, #0D2E28);
-      outline-offset: 3px;
-    }
-    .skip-link { position: absolute; top: 0; left: 1rem; z-index: 50; padding: 1rem; background: var(--surface-card); color: var(--text-primary); transform: translateY(-110%); }
-    .skip-link:focus { transform: translateY(0); }
-    nav[aria-label="Điều hướng chính"] a[aria-current="page"] {
-      color: var(--brand-primary);
-      background: var(--brand-primary-50);
-    }
     @media (max-width: 430px), (min-width: 640px) and (max-width: 740px) {
       [data-testid="guest-menu-toggle"] span, [data-testid="header-ai-concierge-btn"] span { display: none; }
       [data-testid="guest-menu-toggle"], [data-testid="header-ai-concierge-btn"] { padding-inline: 0; }
+    }
+    @media (max-width: 366px) {
+      [data-testid="guest-main-bar"]:has(.member-link) > div:last-child { gap: 0; }
     }
     @media (max-width: 359px) {
       [data-testid="guest-main-bar"] { padding-inline: .5rem; gap: 0; }
       [data-testid="guest-main-bar"] > div:last-child { gap: 0; }
     }
-    @media (min-width: 1024px) and (max-width: 1150px) {
-      nav[aria-label="Điều hướng chính"] i { display: none; }
+    @media (min-width: 1024px) and (max-width: 1199px) {
+      .guest-nav app-guest-icon { display: none; }
       [data-testid="guest-main-bar"] { padding-inline: 1rem; }
     }
   `],
@@ -90,14 +97,14 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
           </div>
 
           <!-- Center Navigation Links (4 concise primary links for Cognitive Load <= 4) -->
-          <nav [attr.aria-label]="i18n.pick('Điều hướng chính', 'Main navigation')" class="hidden lg:flex items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
+          <nav [attr.aria-label]="i18n.pick('Điều hướng chính', 'Main navigation')" class="guest-nav hidden lg:flex flex-1 justify-center items-center gap-0.5 xl:gap-1 text-xs font-semibold tracking-wide text-[var(--text-secondary)]">
             <a
               routerLink="/booking/explore"
               ariaCurrentWhenActive="page"
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-compass text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+              <app-guest-icon name="explore" [size]="17" />
               <span>{{ i18n.pick('Tìm phòng', 'Find a room') }}</span>
             </a>
             <a
@@ -106,7 +113,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-map text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <app-guest-icon name="map" [size]="17" />
               <span>{{ i18n.pick('Điểm đến', 'Destinations') }}</span>
             </a>
             <a
@@ -115,7 +122,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-tag text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <app-guest-icon name="offers" [size]="17" />
               <span>{{ i18n.pick('Ưu đãi', 'Deals') }}</span>
             </a>
             <a
@@ -124,13 +131,20 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
               routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
               class="px-2.5 xl:px-3 min-h-11 py-2 rounded-xl hover:text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-all cursor-pointer flex items-center gap-1.5 whitespace-nowrap"
             >
-              <i class="pi pi-search text-xs text-[var(--text-muted)]" aria-hidden="true"></i>
+              <app-guest-icon name="booking" [size]="17" />
               <span>{{ i18n.pick('Tra cứu đơn', 'My booking') }}</span>
             </a>
           </nav>
 
+          @if (isBookingHome() || (isProfile() && isAuthenticated() && isCustomer())) {
+            <a
+              routerLink="/auth/partner-register"
+              class="hidden lg:inline-flex min-h-11 items-center whitespace-nowrap text-xs font-semibold text-[var(--brand-primary)] hover:underline underline-offset-4"
+            >{{ i18n.t('header.becomePartner') }}</a>
+          }
+
           <!-- Right Action Buttons -->
-          <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 shrink-0">
+          <div class="flex items-center gap-1.5 sm:gap-2 xl:gap-2.5 min-w-0">
             <app-saved-properties />
             @if (!floatingChat()) {
               <button
@@ -144,13 +158,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
                 data-testid="header-ai-concierge-btn"
                 class="inline-flex items-center justify-center gap-1.5 min-h-11 min-w-11 px-2.5 xl:px-3.5 rounded-xl bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-semibold transition-all cursor-pointer shrink-0 whitespace-nowrap"
               >
-                <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/>
-                  <path d="M20 3v4"/>
-                  <path d="M22 5h-4"/>
-                  <path d="M4 17v2"/>
-                  <path d="M5 18H3"/>
-                </svg>
+                <app-ai-lantern class="size-7" />
                 <span>
                   <span class="hidden xl:inline">{{ i18n.pick('Trợ lý AI', 'AI assistant') }}</span>
                   <span class="xl:hidden">AI</span>
@@ -219,29 +227,31 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
                 <span class="member-name truncate">{{ userFirstName() }}</span>
               </a>
             } @else {
-              <a
-                data-testid="guest-account-link"
-                [routerLink]="isAuthenticated() ? '/dashboard' : '/auth/login'"
-                [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
-                [attr.aria-label]="accountLabel()"
-                [title]="accountLabel()"
-                class="hidden sm:inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap shrink-0"
-                [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
-              >
-                @if (isAuthenticated()) {
-                  <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
-                    <circle cx="9" cy="7" r="4"/>
-                    <polyline points="16 11 18 13 22 9"/>
-                  </svg>
-                } @else {
-                  <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-                    <circle cx="12" cy="7" r="4"/>
-                  </svg>
-                }
-                <span class="hidden sm:inline max-w-32 truncate">{{ accountLabel() }}</span>
-              </a>
+            <a
+              data-testid="guest-account-link"
+              routerLinkActive="border-[var(--brand-primary)]"
+              ariaCurrentWhenActive="page"
+              [routerLink]="isAuthenticated() ? '/dashboard' : '/auth/login'"
+              [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
+              [attr.aria-label]="accountLabel()"
+              [title]="accountLabel()"
+              class="hidden sm:inline-flex items-center justify-center gap-1.5 sm:gap-2 min-h-11 min-w-11 px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs border whitespace-nowrap"
+              [class]="isAuthenticated() ? 'bg-[var(--surface-subtle)] text-[var(--text-primary)] border-[var(--border-strong)] hover:border-[var(--brand-primary)] hover:text-[var(--brand-primary)]' : 'bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] border-transparent shadow-xs'"
+            >
+              @if (isAuthenticated()) {
+                <svg class="w-4 h-4 shrink-0 text-[var(--brand-primary)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/>
+                  <circle cx="9" cy="7" r="4"/>
+                  <polyline points="16 11 18 13 22 9"/>
+                </svg>
+              } @else {
+                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
+                  <circle cx="12" cy="7" r="4"/>
+                </svg>
+              }
+              <span class="hidden sm:inline max-w-32 truncate">{{ accountLabel() }}</span>
+            </a>
             }
 
             <!-- Mobile & Explore Dropdown (hamburger is always visible below lg) -->
@@ -270,34 +280,78 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
                   [cdkTrapFocus]="menuOpen()"
                   [cdkTrapFocusAutoCapture]="menuOpen()"
                   [attr.aria-label]="i18n.pick('Khám phá và hỗ trợ', 'Explore and get support')"
-                  class="absolute right-0 mt-3 w-64 max-w-[calc(100vw-2rem)] max-h-[75dvh] overflow-y-auto rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl p-2.5 text-[var(--text-primary)] z-50 animate-fade-in"
+                  class="absolute right-0 mt-3 w-72 max-w-[calc(100vw-2rem)] max-h-[calc(100dvh-5rem)] overflow-y-auto overscroll-contain rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] shadow-2xl p-2.5 text-[var(--text-primary)] z-50 animate-fade-in"
                 >
                   <div data-testid="mobile-nav-group-explore" class="space-y-0.5">
-                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] border-b border-[var(--border-subtle)] mb-1">
+                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
                       {{ i18n.pick('Khám phá', 'Explore') }}
                     </div>
                     @for (link of exploreDiscoveryLinks; track link.path) {
                       <a
                         [routerLink]="link.path"
+                        ariaCurrentWhenActive="page"
                         routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
                         (click)="menuOpen.set(false)"
                         class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
                       >
+                        <app-guest-icon [name]="link.icon" [size]="20" />
                         {{ i18n.pick(link.label, link.labelEn) }}
                       </a>
                     }
+                  </div>
+                  <div data-testid="mobile-nav-group-account" class="border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-0.5">
+                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
+                      {{ i18n.pick('Tài khoản', 'Account') }}
+                    </div>
+                    <a
+                      data-testid="mobile-drawer-account-link"
+                      routerLinkActive="bg-[var(--brand-primary-50)]"
+                      ariaCurrentWhenActive="page"
+                      [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
+                      [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
+                      (click)="menuOpen.set(false)"
+                      class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                    >
+                      @if (isAuthenticated() && isCustomer()) {
+                        <app-guest-avatar class="compact size-11 text-xs" [name]="guestName()" [url]="currentUser()?.avatarUrl" [tier]="tier()" />
+                      } @else {
+                        <app-guest-icon name="profile" [size]="20" />
+                      }
+                      <span class="min-w-0 [overflow-wrap:anywhere]">
+                        {{ isAuthenticated() ? accountLabel() : i18n.pick('Đăng nhập / đăng ký', 'Sign in / Register') }}
+                        @if (isAuthenticated() && isCustomer()) {
+                          <span class="block text-xs font-normal text-[var(--text-secondary)]">
+                            {{ i18n.pick('Hồ sơ, ví điểm và hóa đơn', 'Profile, points & invoices') }}
+                          </span>
+                        }
+                      </span>
+                    </a>
+                    <a
+                      routerLink="/auth/partner-register"
+                      (click)="menuOpen.set(false)"
+                      class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
+                    >
+                      <app-guest-icon name="hotel" [size]="20" />
+                      <span>{{ i18n.t('header.becomePartner') }}</span>
+                    </a>
+                    <div class="sm:hidden flex items-center justify-between min-h-11 px-3 text-xs text-[var(--text-secondary)]">
+                      <span>{{ i18n.pick('Ngôn ngữ (VI / EN)', 'Language (VI / EN)') }}</span>
+                      <app-language-switcher variant="compact" />
+                    </div>
                   </div>
                   <div data-testid="mobile-nav-group-support" class="border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-0.5">
                     <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
                       {{ i18n.pick('Đặt phòng & hỗ trợ', 'Bookings & support') }}
                     </div>
-                    @for (link of exploreSupportLinks; track link.path) {
+                    @for (link of mobileSupportLinks(); track link.path) {
                       <a
                         [routerLink]="link.path"
+                        ariaCurrentWhenActive="page"
                         routerLinkActive="bg-[var(--surface-subtle)] text-[var(--brand-primary)] font-bold"
                         (click)="menuOpen.set(false)"
                         class="flex items-center min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
                       >
+                        <app-guest-icon [name]="link.icon" [size]="20" />
                         {{ i18n.pick(link.label, link.labelEn) }}
                       </a>
                     }
@@ -307,7 +361,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
                       [attr.aria-label]="i18n.pick('Gọi hotline 24/7: 1900 6868', 'Call our 24/7 hotline at 1900 6868')"
                       class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-medium text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] transition-colors"
                     >
-                      <i class="pi pi-phone text-xs text-[var(--brand-primary)]" aria-hidden="true"></i>
+                      <app-guest-icon name="phone" [size]="20" />
                       <span>Hotline 24/7: <strong class="text-[var(--text-primary)] font-bold num-tabular">1900 6868</strong></span>
                     </a>
                     <button
@@ -316,32 +370,9 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
                       data-testid="menu-theme-toggle-btn"
                       class="sm:hidden w-full flex items-center gap-2 min-h-11 px-3 text-xs text-[var(--text-secondary)] hover:bg-[var(--surface-subtle)] hover:text-[var(--brand-primary)] rounded-xl cursor-pointer"
                     >
-                      <i [class]="themeService.isDark() ? 'pi pi-sun text-amber-400 text-xs' : 'pi pi-moon text-xs'" aria-hidden="true"></i>
+                      <app-guest-icon [name]="themeService.isDark() ? 'day' : 'night'" [size]="20" />
                       <span>{{ themeService.isDark() ? i18n.pick('Giao diện sáng', 'Light mode') : i18n.pick('Giao diện tối', 'Dark mode') }}</span>
                     </button>
-                  </div>
-                  <div data-testid="mobile-nav-group-account" class="sm:hidden border-t border-[var(--border-subtle)] mt-2 pt-2 space-y-0.5">
-                    <div class="px-3 py-1.5 text-xs font-bold tracking-wider text-[var(--text-muted)] mb-1">
-                      {{ i18n.pick('Tài khoản', 'Account') }}
-                    </div>
-                    <div class="flex items-center justify-between min-h-11 px-3 text-xs text-[var(--text-secondary)]">
-                      <span>{{ i18n.pick('Ngôn ngữ (VI / EN)', 'Language (VI / EN)') }}</span>
-                      <app-language-switcher variant="compact" />
-                    </div>
-                    <a
-                      data-testid="mobile-drawer-account-link"
-                      [routerLink]="isAuthenticated() ? (isCustomer() ? '/booking/profile' : '/dashboard') : '/auth/login'"
-                      [queryParams]="isAuthenticated() ? {} : { portal: 'guest' }"
-                      (click)="menuOpen.set(false)"
-                      class="flex items-center gap-2 min-h-11 px-3 rounded-xl text-xs font-semibold text-[var(--brand-primary)] hover:bg-[var(--surface-subtle)] transition-colors"
-                    >
-                      @if (isAuthenticated() && isCustomer()) {
-                        <app-guest-avatar class="compact size-11 text-xs" [name]="guestName()" [url]="currentUser()?.avatarUrl" [tier]="tier()" />
-                      } @else {
-                        <i class="pi pi-user text-xs" aria-hidden="true"></i>
-                      }
-                      <span class="min-w-0 [overflow-wrap:anywhere]">{{ isAuthenticated() ? accountLabel() : i18n.pick('Đăng nhập / đăng ký', 'Sign in / Register') }}</span>
-                    </a>
                   </div>
                 </nav>
               }
@@ -445,7 +476,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
         </div>
       </footer>
 
-      <app-ai-concierge-chat #aiChat [showFloatingTrigger]="floatingChat()"
+      <app-ai-concierge-chat #aiChat [showFloatingTrigger]="floatingChat() && !menuOpen()"
         [accountKey]="currentUser()?.id ?? null" [saveHistory]="saveChatHistory()"
         [showImages]="features?.images() ?? true" />
     </div>
@@ -475,6 +506,7 @@ export class GuestLayoutComponent {
       }),
       takeUntilDestroyed(),
     ).subscribe();
+
     const win = this.document?.defaultView;
     if (win && typeof win.matchMedia === 'function') {
       const mql = win.matchMedia('(min-width: 768px)');
@@ -484,6 +516,14 @@ export class GuestLayoutComponent {
       };
       mql.addEventListener?.('change', handleViewportChange);
       this.destroyRef.onDestroy(() => mql.removeEventListener?.('change', handleViewportChange));
+
+      // At the lg breakpoint the drawer is hidden. Release its focus trap and the chat trigger.
+      const wideNav = win.matchMedia('(min-width: 1024px)');
+      const dismissDrawer = (event: MediaQueryListEvent) => {
+        if (event.matches) this.menuOpen.set(false);
+      };
+      wideNav.addEventListener?.('change', dismissDrawer);
+      this.destroyRef.onDestroy(() => wideNav.removeEventListener?.('change', dismissDrawer));
     }
 
     const rootEl = this.document?.documentElement;
@@ -521,21 +561,33 @@ export class GuestLayoutComponent {
   }
 
   readonly menuOpen = signal(false);
+  readonly isBookingHome = isActive('/booking', inject(Router), {
+    paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored',
+  });
   readonly mobileMenuOpen = this.menuOpen;
   readonly exploreDiscoveryLinks = [
-    { path: '/booking/explore', label: 'Tìm phòng & bản đồ', labelEn: 'Search rooms & map' },
-    { path: '/booking/destinations', label: 'Khám phá địa danh', labelEn: 'Explore landmarks' },
-    { path: '/booking/brands', label: 'Chuỗi thương hiệu', labelEn: 'Hotel brands' },
-    { path: '/booking/deals', label: 'Mã khuyến mãi', labelEn: 'Promo codes' },
+    { icon: 'explore' as const, path: '/booking/explore', label: 'Tìm phòng & bản đồ', labelEn: 'Search rooms & map' },
+    { icon: 'map' as const, path: '/booking/destinations', label: 'Khám phá địa danh', labelEn: 'Explore landmarks' },
+    { icon: 'hotel' as const, path: '/booking/brands', label: 'Chuỗi thương hiệu', labelEn: 'Hotel brands' },
+    { icon: 'offers' as const, path: '/booking/deals', label: 'Mã khuyến mãi', labelEn: 'Promo codes' },
   ];
   readonly exploreSupportLinks = [
-    { path: '/booking/lookup', label: 'Tra cứu đặt phòng', labelEn: 'Find my booking' },
-    { path: '/booking/profile', label: 'Hồ sơ, ví điểm và hóa đơn', labelEn: 'Profile, points & invoices' },
+    { icon: 'booking' as const, path: '/booking/lookup', label: 'Tra cứu đặt phòng', labelEn: 'Find my booking' },
+    { icon: 'wallet' as const, path: '/booking/profile', label: 'Hồ sơ, ví điểm và hóa đơn', labelEn: 'Profile, points & invoices' },
   ];
   readonly exploreLinks = [...this.exploreDiscoveryLinks, ...this.exploreSupportLinks];
   readonly currentUser = toSignal(this.authService.currentUser$, { initialValue: this.authService.currentUser });
   readonly features = inject(ExperienceFlagsService, { optional: true });
-  readonly floatingChat = computed(() => this.features?.chat() ?? true);
+  private readonly isExplore = isActive('/booking/explore', inject(Router), {
+    paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored',
+  });
+  readonly isProfile = isActive('/booking/profile', inject(Router), {
+    paths: 'exact', queryParams: 'ignored', fragment: 'ignored', matrixParams: 'ignored',
+  });
+  // Keep the assistant clear of account actions and the mobile map.
+  readonly floatingChat = computed(() =>
+    (this.features?.chat() ?? true) && !this.isProfile() && (this.isDesktopViewport() || !this.isExplore())
+  );
   readonly saveChatHistory = computed(() => {
     const user = this.currentUser();
     return !!user?.id && this.isAuthenticated() && user.globalRole === 'Customer'
@@ -551,6 +603,11 @@ export class GuestLayoutComponent {
     const role = this.currentUser()?.globalRole;
     return role === 'Customer' || role === 'Guest';
   });
+  readonly mobileSupportLinks = computed(() =>
+    this.isAuthenticated() && this.isCustomer()
+      ? this.exploreSupportLinks.filter(link => link.path !== '/booking/profile')
+      : this.exploreSupportLinks
+  );
   readonly guestName = computed(() => guestDisplayName(this.currentUser()?.fullName));
   readonly userFirstName = computed(() => {
     const parts = this.guestName().replace(/\([^)]*\)/g, '').trim().split(/\s+/);

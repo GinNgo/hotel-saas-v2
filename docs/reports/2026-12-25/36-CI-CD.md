@@ -19,6 +19,8 @@
 
 ---
 
+**Bổ sung tuần 11 sau mốc thống kê.** Trên nhánh main tại [7afb2ca8](https://github.com/GinNgo/hotel-saas-v2/commit/7afb2ca88f738c53880accfe4d2f1bfefbbb2216), [CI #631](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51660320732) đạt và [CD #259](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51660320661) cập nhật VPS thành công. Trên develop tại [0b9d1b0e](https://github.com/GinNgo/hotel-saas-v2/commit/0b9d1b0eaa4886495066cff315a9864ade4efafc), [CI #636](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51706180504) đạt. [CD #264](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51706180437) tạo ảnh thành công và bỏ qua bước cập nhật VPS. Các lượt bổ sung nằm ngoài bảng 885 lượt của phụ lục 36A.
+
 ## 1. Tổng quan
 
 Nhóm sử dụng GitHub Actions để tự động hóa quá trình tích hợp, kiểm thử, đóng gói và triển khai hệ thống. Mã nguồn được quản lý trên GitHub, Docker image được lưu trữ tại GitHub Container Registry (GHCR) và triển khai trên VPS.
@@ -73,7 +75,7 @@ Kế hoạch, kịch bản và kết quả kiểm thử được trình bày t�
 
 ## 4. Tổng hợp lịch sử chạy pipeline
 
-GitHub Actions ghi nhận **885 lượt chạy**, trong đó có **257 lượt CD**. Nhóm đối chiếu riêng từng tác vụ triển khai và xác nhận **49 lần cập nhật VPS thành công**. Bản [f5653e52](https://github.com/GinNgo/hotel-saas-v2/commit/f5653e525b3bf7eff302cb291cecebdb814178b3) đã thay thế 644f454e trên Staging sau [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246).
+Tại mốc chốt phụ lục 36A, GitHub Actions ghi nhận **885 lượt chạy**, trong đó có **257 lượt CD**. Nhóm đối chiếu riêng từng tác vụ triển khai và xác nhận **49 lần cập nhật VPS thành công**. Bản [f5653e52](https://github.com/GinNgo/hotel-saas-v2/commit/f5653e525b3bf7eff302cb291cecebdb814178b3) đã thay thế 644f454e trên Staging sau [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246).
 
 Thời gian tính theo giờ Việt Nam. Bảng thống kê các lượt đã hoàn thành, khởi tạo đến 02:27:01 ngày 25/12/2026. Mỗi mã lượt chạy được tính một lần theo kết quả sau lần thử cuối trong dữ liệu. Dữ liệu gồm các lượt còn truy xuất được trong [GitHub Actions](https://github.com/GinNgo/hotel-saas-v2/actions). Số thứ tự lớn nhất có thể khác tổng số bản ghi.
 

@@ -46,6 +46,12 @@ Một số nội dung được lưu dưới dạng tóm tắt. Số liệu trên
 | [10](../KHAI-BAO-AI-TUAN-10-DE-TAI-578.md) | Google Antigravity: Xác thực, thanh toán và giữ phòng | ChatGPT, OpenAI Codex: Danh mục tỉnh, kiểm thử tải và SignalR | Google Antigravity: Nhận phòng, hóa đơn và kịch bản nghiệm thu |
 | [11](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md) | Google Antigravity: Phụ thu, giám sát, khôi phục hệ thống và tài liệu | ChatGPT, OpenAI Codex: Khả năng tiếp cận, SUS và KPI-01 | ChatGPT, Google Antigravity: Kiểm thử hồi quy, chống đặt phòng trùng và chuẩn bị UAT |
 
+**Điểm cần xác nhận ở tuần 09.** [Bản khai của Nguyên](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/reports/KHAI-BAO-AI-TUAN-09-DE-TAI-578.md?plain=1#L172-L184) ghi Kiro (Claude Opus 5.5). [Nhật ký 005](https://github.com/GinNgo/hotel-saas-v2/blob/76882dc3df82375e0bd474987e7acc23da67f2e9/docs/ai-usage-log/ai-usage-log.md?plain=1#L106-L117) ghi ChatGPT/Codex (GPT-6 Codex). Hai tài liệu cùng dẫn đến [bản sửa biểu đồ 8c89a1d](https://github.com/GinNgo/hotel-saas-v2/commit/8c89a1d76f2933c1c87859cc78efaa30a99a9773). Commit xác nhận thay đổi mã, còn công cụ dùng cho lần sửa này cần Nguyên đối chiếu với lịch sử cá nhân.
+
+### Bản khai cập nhật ngày 25/12
+
+[Phiếu tuần 11 cập nhật](../KHAI-BAO-AI-TUAN-11-DIEN-FORM.md) ghi Nguyên dùng ChatGPT và OpenAI Codex. Bốn mục 113–116 của [bảng tra cứu](32A-Doi-chieu-prompt.md) được tổng hợp từ bản cũ ở cấp nhóm. Không dùng bốn mục này để suy ra số lượt của từng thành viên. Ngày 25/12, nhóm dùng AI để mô phỏng 10 hồ sơ, bổ sung kiểm thử và tổng hợp [kết quả](37-Thuc-nghiem.md). Nhóm chưa có phiếu trả lời của người dùng. Phần bổ sung này chưa tính vào 116 mục cũ.
+
 ## 3. Các trường hợp kiểm tra và chỉnh sửa đầu ra AI
 
 Nhật ký kỹ thuật ghi nhận 12 trường hợp nhóm phát hiện và chỉnh sửa nội dung do AI đề xuất chưa phù hợp với yêu cầu nghiệp vụ hoặc hệ thống:

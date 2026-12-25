@@ -1,3 +1,4 @@
+import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { SavePropertyComponent } from './save-property.component';
 import {
@@ -117,6 +118,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
   selector: 'app-booking-page',
   standalone: true,
   imports: [
+    GuestIconComponent,
     SavePropertyComponent,
     CommonModule,
     FormsModule,
@@ -174,7 +176,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                   </div>
                   <div class="stay-meta flex flex-wrap items-center gap-2.5 text-xs sm:text-sm tabular-nums">
                     <div data-testid="hero-showcase-province" class="flex items-center gap-1.5 min-w-0">
-                      <i class="pi pi-map-marker text-xs" aria-hidden="true"></i>
+                      <app-guest-icon name="pin" [size]="16" />
                       <span class="truncate">{{ getDisplayProvinceName(heroProp) }}</span>
                     </div>
                     @if (heroProp.startingPriceForSelectedMode > 0) {
@@ -322,7 +324,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
             </div>
             <a class="hidden md:inline-flex gap-2 items-center shrink-0 text-sm hover:underline min-h-11 text-[var(--text-secondary)]"
                routerLink="/booking/deals" [queryParams]="detailQueryParams()">
-              <i class="pi pi-tag text-sm" aria-hidden="true"></i> {{ i18n.pick('Xem ưu đãi', 'View offers') }}
+              <app-guest-icon name="offers" /> {{ i18n.pick('Xem ưu đãi', 'View offers') }}
               <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
             </a>
           </div>
@@ -556,7 +558,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                       </h3>
 
                       <p class="text-xs text-[var(--text-secondary)] flex items-center gap-1.5 line-clamp-1">
-                        <i class="pi pi-map-marker text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
+                        <app-guest-icon name="pin" [size]="16" class="text-[var(--text-muted)]" />
                         <span>{{ getPropertyAddress(property) }}</span>
                       </p>
                     </div>
@@ -609,14 +611,14 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
                   class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--brand-primary)] bg-[var(--surface-card)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary-50)] text-xs font-bold transition-all cursor-pointer"
                 >
                   <span>{{ i18n.pick('Xem tất cả trên bộ lọc & bản đồ', 'View all with filters and map') }}</span>
-                  <i class="pi pi-map text-xs" aria-hidden="true"></i>
+                  <app-guest-icon name="map" [size]="16" />
                 </a>
               </div>
             </div>
           } @else {
             <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-2xs">
               <app-empty-state
-                icon="pi-search"
+                illustration="map"
                 [title]="i18n.pick('Chưa tìm thấy chỗ nghỉ', 'No stays found')"
                 [description]="i18n.pick('Chưa có cơ sở nào khớp với tiêu chí lọc hiện tại. Hãy thử thay đổi điểm đến hoặc đặt lại bộ lọc.', 'No stays match your filters. Change the destination or reset your filters.')"
                 [actionLabel]="i18n.pick('Đặt lại bộ lọc tìm kiếm', 'Reset search filters')"

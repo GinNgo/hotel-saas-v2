@@ -17,6 +17,8 @@
 | 2 | Nguyễn Khôi Nguyên | 24TX810011 | [khoinguyen1310](https://github.com/khoinguyen1310) |
 | 3 | Trần Trọng Tân | 24TX810025 | [trantrongtan096](https://github.com/trantrongtan096) |
 
+**Đối chiếu tại 7afb2ca8 và 0b9d1b0e ngày 25/12.** [Nhánh main](https://github.com/GinNgo/hotel-saas-v2/tree/7afb2ca88f738c53880accfe4d2f1bfefbbb2216) có 574 commit. [Nhánh develop](https://github.com/GinNgo/hotel-saas-v2/tree/0b9d1b0eaa4886495066cff315a9864ade4efafc) có 577 commit. Hai nhánh chung 572 commit nên có tổng cộng 579 commit riêng biệt. Sáu tệp khác nhau đều thuộc thư mục báo cáo. Bảng bên dưới giữ kết quả tại các mốc ngày 24/12 để đối chiếu.
+
 ---
 
 ## 1. Kho mã nguồn và lịch sử commit

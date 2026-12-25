@@ -84,6 +84,8 @@ docs/agent-logs/
 
 # ── Scratch, Drafts & Ad-hoc Testing Scripts ──
 *.py
+!scripts/coverage/m18.py
+scripts/coverage/__pycache__/
 scratch/
 temp/
 screenshots/

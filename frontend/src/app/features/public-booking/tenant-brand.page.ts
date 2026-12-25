@@ -330,7 +330,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
               } @else {
                 <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                   <app-empty-state
-                    icon="pi-building"
+                    illustration="map"
                     [title]="i18n.pick('Chưa có thương hiệu phù hợp với loại hình đang\u00A0chọn', 'No matching brands')"
                     [description]="i18n.pick('Quý khách vui lòng chọn loại hình lưu trú khác hoặc xem toàn bộ danh mục đối\u00A0tác.', 'Choose a different property type or browse all partner brands.')"
                     [actionLabel]="i18n.pick('Hiển thị tất cả thương hiệu', 'Show all brands')"
@@ -537,7 +537,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
               @if (filteredProperties().length === 0) {
                 <div class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)]">
                   <app-empty-state
-                    icon="pi-building"
+                    illustration="map"
                     [title]="i18n.pick('Chưa có chi nhánh phù hợp bộ lọc đang\u00A0chọn', 'No matching properties')"
                     [description]="i18n.pick('Quý khách vui lòng đặt lại bộ lọc tỉnh thành hoặc loại hình để xem toàn bộ chi\u00A0nhánh.', 'Reset the location or property type filter to see all properties.')"
                     [actionLabel]="i18n.pick('Xem tất cả chi nhánh', 'View all properties')"

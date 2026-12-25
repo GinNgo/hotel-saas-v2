@@ -268,11 +268,35 @@ describe('AiConciergeChatComponent', () => {
     expect(getElement('article').textContent).not.toContain('Tổng ước tính');
   });
 
+  const mascot = () => getElement('[data-testid="ai-chat-header"] app-ai-lantern');
+
+  it('keeps one accessible chat log and signals greeting, typing, lookup and response with the lantern', () => {
+    const response = new Subject<AiChatResponse>();
+    sendChatMessage.mockReturnValue(response);
+    expect(mascot().getAttribute('aria-hidden')).toBe('true');
+    expect(mascot().getAttribute('data-mood')).toBe('welcome');
+    expect(root.querySelectorAll('[role="log"]')).toHaveLength(1);
+    enterMessage('Đà Lạt');
+    expect(mascot().getAttribute('data-mood')).toBe('listening');
+    getElement<HTMLButtonElement>('button[aria-label="Gửi tin nhắn"]').click();
+    fixture.detectChanges();
+    expect(mascot().getAttribute('data-mood')).toBe('thinking');
+    expect(getElement('[role="log"]').textContent).toContain('Trợ lý AI đang tra cứu');
+    response.next(reply);
+    response.complete();
+    fixture.detectChanges();
+    expect(mascot().getAttribute('data-mood')).toBe('delighted');
+    getElement<HTMLButtonElement>('[data-testid="ai-chat-new"]').click();
+    fixture.detectChanges();
+    expect(mascot().getAttribute('data-mood')).toBe('welcome');
+  });
+
   it('retries the same request without adding another guest bubble', () => {
     const guestMessage = 'Tìm phòng phù hợp';
     sendChatMessage.mockReturnValueOnce(throwError(() => new Error('Network unavailable'))).mockReturnValueOnce(of(reply));
 
     submitMessage(guestMessage);
+    expect(mascot().getAttribute('data-mood')).toBe('concerned');
     const retry = Array.from(root.querySelectorAll<HTMLButtonElement>('button')).find(button => button.textContent?.trim() === 'Thử lại');
     expect(retry).toBeDefined();
     retry?.click();
@@ -283,6 +307,7 @@ describe('AiConciergeChatComponent', () => {
     expect(thread.split(guestMessage)).toHaveLength(2);
     expect(thread).toContain(reply.text);
     expect(thread).not.toContain('Thử lại');
+    expect(mascot().getAttribute('data-mood')).toBe('delighted');
   });
 
   it('limits messages to 500 characters and displays the character count', () => {
@@ -326,7 +351,7 @@ describe('AiConciergeChatComponent', () => {
     expect(document.activeElement).toBe(getElement('button[aria-haspopup="dialog"]'));
   });
 
-  it('renders an Indochine Jade FAB pill with inline SVG and label from xl', async () => {
+  it('renders an Indochine Jade FAB pill with the welcoming concierge and label from xl', async () => {
     getElement<HTMLButtonElement>('button[aria-label="Đóng khung chat"]').click();
     fixture.detectChanges();
     await fixture.whenStable();
@@ -343,7 +368,7 @@ describe('AiConciergeChatComponent', () => {
     expect(fab.className).toContain('bg-[var(--brand-primary)]');
     expect(fab.className).toContain('text-[var(--brand-primary-fg)]');
     expect(fab.className).not.toContain('bg-slate-900');
-    expect(fab.querySelector('svg')).not.toBeNull();
+    expect(fab.querySelector('app-ai-lantern')?.getAttribute('data-mood')).toBe('welcome');
     expect(fab.querySelector('i.pi')).toBeNull();
 
     const label = getElement('[data-testid="ai-fab-label"]');
@@ -446,7 +471,8 @@ describe('AiConciergeChatComponent', () => {
     expect(header.className).not.toContain('from-teal-800');
     expect(header.className).not.toContain('to-slate-900');
     expect(header.textContent).toContain('Phòng & điểm đến');
-    expect(header.querySelectorAll('svg').length).toBe(3);
+    expect(header.querySelector('app-ai-lantern')?.getAttribute('data-mood')).toBe('welcome');
+    expect(header.querySelectorAll('button svg')).toHaveLength(2);
     expect(header.querySelector('i.pi')).toBeNull();
 
     const input = getElement<HTMLTextAreaElement>('textarea');

@@ -445,7 +445,84 @@ describe('PhoneOtpModalComponent', () => {
     cmp.closeModal();
   });
 
-  it('shows conditional Step 3 (complete-profile) ONLY when isNewUser=true in login mode and supports Hoàn tất & Bỏ qua', async () => {
+  it.each([
+    { isNewUser: true, name: 'Trần Mai Anh' },
+    { isNewUser: false, name: 'Nguyễn Ngọc Lan' }
+  ])('passes the registration name and greets the actual profile without overwriting it (new = $isNewUser)', async ({ isNewUser, name }) => {
+    mockVerifyPhoneOtp.mockResolvedValue({ success: true, idToken: 'fb', phoneNumber: '+84901112222' });
+    mockVerifyPhoneFirebase.mockReturnValue(of({ isNewUser, user: { globalRole: 'Customer', fullName: name } }));
+    const cmp = TestBed.createComponent(PhoneOtpModalComponent).componentInstance;
+    cmp.mode = 'register';
+    cmp.visible = true;
+    cmp.fullName = '  Trần Mai Anh  ';
+    cmp.otpCode = '123456';
+    const verified = vi.fn();
+    cmp.verified.subscribe(verified);
+    await cmp.verifyOtp();
+
+    expect(mockVerifyPhoneFirebase).toHaveBeenCalledWith({ firebaseIdToken: 'fb', fullName: 'Trần Mai Anh', rememberMe: true });
+    expect(mockUpdateDisplayName).not.toHaveBeenCalled();
+    expect(verified).toHaveBeenCalledTimes(1);
+    expect(cmp.visible).toBe(false);
+    expect(mockNotification.success).toHaveBeenCalledExactlyOnceWith(`Chào mừng ${name}!`);
+  });
+
+  it.each([
+    { mode: 'register', isNewUser: true, typed: '', saved: 'Khách 2222', expected: '' },
+    { mode: 'register', isNewUser: false, typed: 'Mai Anh', saved: 'Khách 2222', expected: 'Mai Anh' },
+    { mode: 'login', isNewUser: false, typed: '', saved: '+84901112222', expected: '' },
+    { mode: 'login', isNewUser: false, typed: '', saved: 'Khách 2222', expected: '' }
+  ] as const)('offers an optional name for $mode with placeholder $saved (new = $isNewUser)', async ({ mode, isNewUser, typed, saved, expected }) => {
+    mockVerifyPhoneOtp.mockResolvedValue({ success: true, idToken: 'fb', phoneNumber: '+84901112222' });
+    mockVerifyPhoneFirebase.mockReturnValue(of({ isNewUser, user: { globalRole: 'Customer', fullName: saved } }));
+    const cmp = TestBed.createComponent(PhoneOtpModalComponent).componentInstance;
+    cmp.mode = mode;
+    cmp.visible = true;
+    cmp.fullName = typed;
+    cmp.otpCode = '123456';
+    const verified = vi.fn();
+    cmp.verified.subscribe(verified);
+    await cmp.verifyOtp();
+
+    expect(cmp.step()).toBe('complete-profile');
+    expect(cmp.fullName).toBe(expected);
+    expect(verified).not.toHaveBeenCalled();
+    expect(mockNotification.success).not.toHaveBeenCalled();
+    cmp.skipCompleteProfile();
+    expect(verified).toHaveBeenCalledTimes(1);
+    expect(mockUpdateDisplayName).not.toHaveBeenCalled();
+    expect(mockNotification.success).toHaveBeenCalledExactlyOnceWith('Xác thực số điện thoại thành công!');
+  });
+
+  it.each([
+    { mode: 'link', globalRole: 'Customer' },
+    { mode: 'login', globalRole: 'TenantStaff' }
+  ] as const)('does not interrupt $mode for $globalRole with a profile prompt', async ({ mode, globalRole }) => {
+    mockVerifyPhoneOtp.mockResolvedValue({ success: true, idToken: 'fb', phoneNumber: '+84901112222' });
+    mockVerifyPhoneFirebase.mockReturnValue(of({ user: { globalRole, fullName: 'Khách 2222' } }));
+    const cmp = TestBed.createComponent(PhoneOtpModalComponent).componentInstance;
+    cmp.mode = mode;
+    cmp.visible = true;
+    cmp.otpCode = '123456';
+    const verified = vi.fn();
+    cmp.verified.subscribe(verified);
+    await cmp.verifyOtp();
+    expect(verified).toHaveBeenCalledTimes(1);
+    expect(mockUpdateDisplayName).not.toHaveBeenCalled();
+    expect(cmp.visible).toBe(false);
+    expect(mockNotification.success).toHaveBeenCalledTimes(mode === 'link' ? 1 : 0);
+  });
+
+  it('clears a previously typed registration name when the user reopens without one', () => {
+    const cmp = TestBed.createComponent(PhoneOtpModalComponent).componentInstance;
+    cmp.mode = 'register';
+    cmp.fullName = 'Nguyễn An';
+    cmp.initialFullName = '';
+    cmp.ngOnChanges({ visible: new SimpleChange(false, true, false) });
+    expect(cmp.fullName).toBe('');
+  });
+
+  it('lets newly provisioned phone users complete their name before continuing', async () => {
     mockVerifyPhoneOtp.mockResolvedValue({
       success: true,
       idToken: 'fb-new-user-token',
@@ -502,6 +579,11 @@ describe('PhoneOtpModalComponent', () => {
     expect(cmp.errorMessage()).toContain('2 ký tự');
     expect(cmp.visible).toBe(true);
 
+    cmp.fullName = '+84901112222';
+    cmp.completeProfile();
+    expect(mockUpdateDisplayName).not.toHaveBeenCalled();
+    expect(cmp.errorMessage()).toContain('số điện thoại');
+
     cmp.fullName = 'Trần Bảo An';
     cmp.completeProfile();
     fixture.detectChanges();
@@ -509,6 +591,7 @@ describe('PhoneOtpModalComponent', () => {
     expect(mockUpdateDisplayName).toHaveBeenCalledWith('Trần Bảo An');
     expect(emitted).toHaveLength(1);
     expect(emitted[0]?.loginResponse?.user.fullName).toBe('Trần Bảo An');
+    expect(mockNotification.success).toHaveBeenCalledExactlyOnceWith('Chào mừng Trần Bảo An!');
     expect(cmp.visible).toBe(false);
   });
 

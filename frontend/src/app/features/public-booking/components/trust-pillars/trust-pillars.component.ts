@@ -1,9 +1,10 @@
+import { GuestIconComponent, type GuestIconName } from '../../../../shared/components/guest-icon/guest-icon.component';
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
 
 interface TrustPillar {
-  icon: string;
+  icon: GuestIconName;
   iconBg: string;
   iconColor: string;
   title: string;
@@ -13,7 +14,7 @@ interface TrustPillar {
 @Component({
   selector: 'app-trust-pillars',
   standalone: true,
-  imports: [CommonModule],
+  imports: [GuestIconComponent, CommonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
   template: `
@@ -38,7 +39,7 @@ interface TrustPillar {
                   class="w-11 h-11 rounded-xl flex items-center justify-center text-lg shadow-2xs group-hover:scale-105 transition-transform shrink-0 border border-[var(--border-subtle)]"
                   [ngClass]="pillar.iconBg + ' ' + pillar.iconColor"
                 >
-                  <i [class]="pillar.icon" aria-hidden="true"></i>
+                  <app-guest-icon [name]="pillar.icon" [size]="25" />
                 </div>
               </div>
 
@@ -60,28 +61,28 @@ export class TrustPillarsComponent {
 
   readonly pillars = computed<TrustPillar[]>(() => [
     {
-      icon: 'pi pi-clock',
+      icon: 'time',
       iconBg: 'bg-[var(--brand-primary-50)]',
       iconColor: 'text-[var(--brand-primary)]',
       title: this.i18n.pick('Giữ Phòng Tạm Thời Theo Thời Gian Thực', 'Hold a room in real time'),
       description: this.i18n.pick('Giữ chỗ trong 15 phút (có thể gia hạn 1 lần thêm 5 phút) trong lúc bạn kiểm tra thông tin và hoàn tất đặt phòng.', 'Take 15 minutes to check your details and complete your booking. You can extend the hold once for five more minutes.')
     },
     {
-      icon: 'pi pi-verified',
+      icon: 'secure',
       iconBg: 'bg-[var(--status-success-bg)]',
       iconColor: 'text-[var(--status-success-fg)]',
       title: this.i18n.pick('Xem Trước Điều Kiện Hủy Phòng', 'Review cancellation terms'),
       description: this.i18n.pick('Hiển thị rõ mức phí hủy và số tiền dự kiến hoàn trả theo chính sách của cơ sở trước khi bạn xác nhận hủy.', 'See the cancellation fee and estimated refund under the property policy before you confirm.')
     },
     {
-      icon: 'pi pi-wallet',
+      icon: 'wallet',
       iconBg: 'bg-[var(--status-warning-bg)]',
       iconColor: 'text-[var(--status-warning-fg)]',
       title: this.i18n.pick('Báo Giá Theo Biểu Giá Cơ Sở', 'Rates set by each property'),
       description: this.i18n.pick('Tính giá trực tiếp theo giờ, qua đêm hoặc theo ngày cùng thuế VAT và phí dịch vụ do từng cơ sở cấu hình.', 'See hourly, overnight and daily rates, including VAT and service fees set by the property.')
     },
     {
-      icon: 'pi pi-sparkles',
+      icon: 'chat',
       iconBg: 'bg-[var(--surface-subtle)]',
       iconColor: 'text-[var(--text-primary)]',
       title: this.i18n.pick('Tra Cứu Mã Đặt Phòng & Trợ Lý AI', 'Booking lookup and AI assistance'),

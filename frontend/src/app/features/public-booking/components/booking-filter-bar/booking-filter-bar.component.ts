@@ -1,3 +1,4 @@
+import { GuestIconComponent, type GuestIconName } from '../../../../shared/components/guest-icon/guest-icon.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,13 +37,13 @@ interface RentalModeTab {
   type: RentalType;
   label: string;
   subLabel: string;
-  icon: string;
+  icon: GuestIconName;
 }
 
 interface PropertyTypeChip {
   type: PropertyType;
   label: string;
-  icon: string;
+  icon: GuestIconName;
 }
 
 
@@ -91,7 +92,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
 @Component({
   selector: 'app-booking-filter-bar',
   standalone: true,
-  imports: [CommonModule, FormsModule, BookingDatePickerComponent],
+  imports: [GuestIconComponent, CommonModule, FormsModule, BookingDatePickerComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
     :host { display: block; min-width: 0; }
@@ -172,7 +173,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
                 [class.text-[var(--text-primary)]]="rentalType() !== tab.type"
                 [class.hover:bg-[var(--surface-card)]]="rentalType() !== tab.type"
               >
-                <i class="hidden sm:inline-flex" aria-hidden="true"><i [class]="tab.icon"></i></i>
+                <app-guest-icon class="hidden sm:inline-flex" [name]="tab.icon" />
                 <span>{{ tab.label }}</span>
                 <span class="sr-only">{{ tab.subLabel }}</span>
               </button>
@@ -211,10 +212,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
           </div>
           <div class="flex items-center gap-1.5">
             <div class="relative flex-1 min-w-0">
-              <i
-                class="pi pi-map-marker absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none"
-                aria-hidden="true"
-              ></i>
+              <app-guest-icon name="pin" [size]="19" class="absolute left-3 sm:left-3.5 top-1/2 -translate-y-1/2 text-[var(--brand-primary)] pointer-events-none" />
               <input
                 id="booking-destination"
                 name="destinationKeyword"
@@ -258,7 +256,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
               class="min-w-11 min-h-11 h-11 px-2.5 rounded-xl border border-[var(--border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--brand-primary)] text-xs text-[var(--brand-primary)] hover:underline font-semibold inline-flex items-center justify-center gap-1 cursor-pointer transition-colors shrink-0"
               [title]="i18n.pick('Tìm cơ sở lưu trú gần vị trí của tôi', 'Find places to stay near me')"
             >
-              <i class="pi text-xs" [ngClass]="isLocating() ? 'pi-spin pi-compass' : 'pi-crosshairs'" aria-hidden="true"></i>
+              <app-guest-icon [name]="isLocating() ? 'explore' : 'crosshair'" [size]="17" [class.animate-spin]="isLocating()" />
               <span class="near-label sr-only min-[380px]:not-sr-only sm:not-sr-only">{{ i18n.pick('Gần tôi', 'Near me') }}</span>
             </button>
           </div>
@@ -459,7 +457,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
             (click)="emitSearch()"
             class="w-full min-h-11 px-1 sm:px-2 text-sm bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold rounded-xl transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
           >
-            <i class="pi pi-search" aria-hidden="true"></i>
+            <app-guest-icon name="search" [size]="19" />
             <span>{{ i18n.pick('Tìm phòng', 'Find a room') }}</span>
           </button>
           @if (showSecondaryChips) {
@@ -508,7 +506,7 @@ const SEARCH_ERRORS_EN: Readonly<Record<string, string>> = {
                 [class.border-[var(--border-strong)]]="!isPropertyTypeSelected(chip.type)"
                 [class.hover:border-[var(--brand-primary)]]="!isPropertyTypeSelected(chip.type)"
               >
-                <i [class]="chip.icon" aria-hidden="true"></i>
+                <app-guest-icon [name]="chip.icon" [size]="17" />
                 <span>{{ chip.label }}</span>
               </button>
             }
@@ -616,27 +614,27 @@ export class BookingFilterBarComponent {
       type: 'Daily',
       label: this.i18n.pick('Theo ngày', 'Daily'),
       subLabel: this.i18n.pick('Khách sạn, Resort, Homestay', 'Hotels, resorts & homestays'),
-      icon: 'pi pi-calendar',
+      icon: 'calendar',
     },
     {
       type: 'Hourly',
       label: this.i18n.pick('Theo giờ', 'Hourly'),
       subLabel: this.i18n.pick('Linh hoạt theo giờ (theo khung giờ từng cơ sở)', 'Flexible hours set by each property'),
-      icon: 'pi pi-clock',
+      icon: 'time',
     },
     {
       type: 'Overnight',
       label: this.i18n.pick('Qua đêm', 'Overnight'),
       subLabel: this.i18n.pick('Giờ nhận/trả theo từng cơ sở', 'Check-in and check-out times vary'),
-      icon: 'pi pi-moon',
+      icon: 'night',
     },
   ]);
 
   private readonly localizedPropertyTypeChips = computed<PropertyTypeChip[]>(() => [
-    { type: 'Hotel', label: this.i18n.pick('Khách sạn (Hotel)', 'Hotel'), icon: 'pi pi-building' },
-    { type: 'Motel', label: this.i18n.pick('Nhà nghỉ / Motel', 'Motel'), icon: 'pi pi-home' },
-    { type: 'Homestay', label: 'Homestay', icon: 'pi pi-heart' },
-    { type: 'Resort', label: 'Resort / Villa', icon: 'pi pi-sun' },
+    { type: 'Hotel', label: this.i18n.pick('Khách sạn (Hotel)', 'Hotel'), icon: 'hotel' },
+    { type: 'Motel', label: this.i18n.pick('Nhà nghỉ / Motel', 'Motel'), icon: 'house' },
+    { type: 'Homestay', label: 'Homestay', icon: 'heart' },
+    { type: 'Resort', label: 'Resort / Villa', icon: 'day' },
   ]);
 
   get propertyTypeChips(): PropertyTypeChip[] {

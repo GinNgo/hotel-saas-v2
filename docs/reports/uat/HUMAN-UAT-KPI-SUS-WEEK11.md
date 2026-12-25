@@ -18,6 +18,8 @@
 | Thời điểm kiểm thử | 22/12/2026 |
 | Trạng thái | Đã kiểm chứng kỹ thuật, chưa có dữ liệu thực nghiệm người dùng được xác nhận |
 
+**Cập nhật ngày 25/12/2026.** [Lần diễn tập trên Staging](STAGING-ROLE-HANDOFF-WEEK11-578.md) ghi nhận 28/29 ca đạt. REC-07 còn lỗi. Phần 10 trình bày mười hồ sơ mô phỏng. Nhóm chưa thu được phiếu SUS của người tham gia trực tiếp.
+
 ## 1. Phạm vi và chỉ tiêu đánh giá
 
 Căn cứ [Bản cam kết sản phẩm cuối cùng và bộ chỉ số đánh giá](../CAM-KET-SAN-PHAM-VA-METRIC-DE-TAI-578-HCMUTE.md), nhóm chuẩn bị các kịch bản kiểm thử nghiệp vụ, biểu mẫu đo thời gian thao tác và khảo sát khả năng sử dụng hệ thống.
@@ -272,7 +274,7 @@ Dựa trên quá trình kiểm thử Playwright, diễn tập nghiệp vụ và 
 
 Đây là kết quả rà soát khả năng sử dụng từ quá trình kiểm thử kỹ thuật. Các đề xuất trên chưa được đánh giá thông qua khảo sát SUS thực tế và chưa được tính thành điểm SUS.
 
-## 9. Kết luận
+## 9. Kết luận của đợt kiểm chứng trước ngày 25/12
 
 Trong Tuần 11, nhóm đã chuẩn bị kịch bản nghiệm thu, công cụ đo KPI và biểu mẫu khảo sát SUS. Kết quả diễn tập tự động trên Local đạt 29/29 ca nghiệp vụ vận hành; các kịch bản đo thử tìm kiếm, giữ phòng, nhận phòng và trả phòng đều thực hiện thành công ở lượt kiểm thử bổ sung.
 
@@ -289,3 +291,78 @@ Các chỉ tiêu yêu cầu dữ liệu thực nghiệm người dùng chưa đ�
 - [Báo cáo thực nghiệm người dùng](../2026-12-25/37-Thuc-nghiem.md).
 
 - [Commit cập nhật kết quả kiểm chứng ngày 22/12](https://github.com/GinNgo/hotel-saas-v2/commit/6d5a80b).
+
+## 10. Đánh giá theo hồ sơ mô phỏng trên Staging ngày 25/12
+
+[Bản PDF 14 trang](../2026-12-25/578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.pdf) · [Bản Word](../2026-12-25/578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.docx) · [10 hồ sơ mô phỏng](../evidence/week11/staging-20261225/10-ho-so-mo-phong.csv) · [10 lượt tìm phòng](../evidence/week11/staging-20261225/10-luot-tim-phong.csv) · [29 ca vận hành](../evidence/week11/staging-20261225/29-ca-van-hanh.csv)
+
+AI thực hiện các kịch bản trên Staging. Nhóm viết lại phần đánh giá ở ngôi thứ nhất dựa trên nhật ký và ảnh màn hình. Đây là lời kể mô phỏng, không phải trích dẫn phỏng vấn. Điểm SUS chỉ được tính từ phiếu do người tham gia tự trả lời.
+
+Năm hồ sơ khách KH01–KH05 thực hiện hai lượt tìm phòng mỗi hồ sơ. Năm hồ sơ NV01–NV05 xem xét công việc tại quầy, đối soát, quản lý gói và buồng phòng. Mã hồ sơ mô tả góc nhìn sử dụng. Lượt bàn giao 29 ca dùng ba tài khoản đồng thời trên ba phiên trình duyệt riêng.
+
+### Khách tìm phòng
+
+#### KH01 · Khách công tác · Tính trước khoản phải trả ở quầy
+
+Tôi đi công tác nên cần biết cả chuyến hết bao nhiêu để báo lại công ty. Một đêm giá 800.000 đồng, đặt cọc 240.000 đồng, đến nơi trả 560.000 đồng. Đổi sang hai đêm, phần còn lại hiện ngay 1.120.000 đồng. Tôi chỉ cần nhìn dòng đó là biết phải chuẩn bị bao nhiêu.
+
+#### KH02 · Gia đình ba người · Giá nào dành cho cả nhà?
+
+Nhà mình có hai người lớn với một bé. Ở Đà Nẵng mình tìm mãi chưa thấy phòng cho cả ba. Sang Phú Quốc, ngoài danh sách ghi từ 4,2 triệu một đêm. Mở ra mới biết phòng đủ chỗ cho nhà mình là 7,8 triệu một đêm. Nếu ngay từ đầu hiện giá cho ba người thì mình đã bỏ qua chỗ này.
+
+#### KH03 · Khách thuê theo giờ · Chọn một ngày, kết quả lại ra ngày khác
+
+Tôi cần phòng hai tiếng, từ 2 đến 4 giờ chiều ngày 13/1. Lúc chọn, tôi còn nhìn thấy rõ ngày 13/1 và giờ nhận là 14 giờ. Bấm tìm xong lại thấy 12 giờ trưa ngày 25/12. Tôi dừng ở đó vì sợ đặt nhầm ngày.
+
+#### KH04 · Khách dùng tiếng Anh · Cần biết chính xác mấy giờ được nhận phòng
+
+Tôi chuyển sang tiếng Anh và tìm được phòng ở Đà Lạt với giá 1.850.000 đồng. Tiền cọc và hạn hủy đều dễ tìm. Riêng giờ nhận phòng thì tôi phải đọc lại hai lần. Khung giờ ở mục Overnight khác với giờ ghi trong phần chính sách. Tôi cần biết mấy giờ có thể đến lấy phòng để còn đặt xe.
+
+#### KH05 · Khách so tổng chi · Tiền cọc vừa túi tiền, tổng tiền thì vượt xa
+
+Tôi để dành 4 triệu cho tiền phòng ở Nha Trang. Thấy tiền cọc 3,9 triệu, thoạt nhìn cứ tưởng vừa đủ. Xem lại báo giá mới thấy cả kỳ là 13 triệu. Tôi bỏ qua phòng này. Lúc so sánh các nơi, thứ tôi muốn thấy đầu tiên là tổng tiền cho những ngày mình đã chọn.
+
+### Nhân viên và chủ cơ sở
+
+#### NV01 · Lễ tân mới · Khách đổi ý ở thêm một đêm
+
+Khách hỏi ở thêm một đêm thì hết bao nhiêu. Tôi sửa ngày trả, giá cũ biến mất. Tôi đợi một chút rồi mới nhớ phải bấm “Kiểm tra & Tính giá” lần nữa. Lúc đó mới thấy 1.300.000 đồng, cọc 390.000 đồng. Chỉ cần hiện một dòng “Bấm để tính lại giá” ngay chỗ giá cũ là tôi biết phải làm gì tiếp.
+
+#### NV02 · Lễ tân dùng bàn phím · Xem hóa đơn bằng bàn phím
+
+Có hai đơn cùng tên, cùng 650.000 đồng nên tôi phải nhìn số phòng với mã đơn cho chắc. Tôi nhấn Tab đến nút Chi tiết rồi mở hóa đơn. Cái lịch vẫn nằm ngay trên chỗ cần xem. Nhấn Esc thì hóa đơn đóng mất, còn lịch vẫn ở đấy. Cuối cùng tôi dùng chuột mở lại mới đối chiếu được mã đơn của phòng 102.
+
+#### NV03 · Thu ngân tránh thu trùng · Đã đổi mã, bảng kê vẫn là của phòng trước
+
+Tôi vừa xem xong phòng 102, chuyển sang gõ mã của phòng 101. Nhìn xuống dưới vẫn thấy phòng 102, nút in cũng còn nguyên. Phải nhấn Enter thì bảng kê mới đổi. Hai phòng này cùng số tiền, chỉ nhìn vào giá là dễ nhầm lắm. Tôi kiểm tra lại từng mã, cả hai đã trả đủ nên không thu thêm.
+
+#### NV04 · Chủ cơ sở kiểm chi · Tìm hóa đơn sau khi mua gói
+
+Tôi vào mục Gói cước để xem tiền đã được ghi nhận chưa. Trên điện thoại phải kéo qua cả ba gói mới đến lịch sử. Bấm làm mới thì thấy trạng thái “Đã thanh toán”, nhưng mã giao dịch dài quá, tôi không đọc được phần cuối. Tôi muốn bấm ngay vào gói đang dùng để xem hóa đơn mới nhất và sao chép mã khi cần đối chiếu.
+
+#### NV05 · Buồng phòng dùng một tay · Tìm nhanh một phòng trên điện thoại nhỏ
+
+Tôi chỉ cần xem phòng 101 đã dọn chưa. Mở mục Theo tầng, tôi phải kéo qua sáu ô thống kê mới thấy chỗ nhập số phòng. Tôi thử tăng cỡ chữ cho dễ đọc thì phần cuối của hai ô lọc lại bị mất. Nếu đưa ô tìm phòng lên đầu, tôi có thể gõ số phòng ngay khi mở màn hình.
+
+### Những điểm cần sửa trước khi mời người dùng thử lại
+
+| Mức ưu tiên | Vấn đề và tác động | Cách xác nhận sau khi sửa |
+| --- | --- | --- |
+| Cao | KH03 chọn ngày và giờ mới nhưng tìm theo giá trị cũ, có thể chọn sai lịch. | So sánh ô nhập, tóm tắt, yêu cầu tìm kiếm và báo giá ở cả hai điểm đến sau khi dùng cảm ứng hoặc bàn phím. |
+| Cao | REC-07 có cảnh báo ở hồ sơ, bước giao phòng lại thiếu cảnh báo. | Mở cùng một đơn trước và sau khi bỏ cờ, rồi đổi khách để kiểm tra thông tin không lẫn giữa hai đơn. |
+| Cao | NV03 thấy thao tác thu và in của đơn cũ sau khi gõ mã khác. | Khóa thao tác khi mã trên ô tìm khác mã của bảng kê, mở lại khi tra đúng đơn. Thử bằng hai đơn cùng số tiền. |
+| Cao | NV04 thấy hóa đơn gói 699.000 ₫ trong khi mã thanh toán thử yêu cầu 2.000 ₫. | Tách giá gói và số tiền của giao dịch thử. Đối chiếu đúng một lần ghi nhận bằng mã giao dịch, không yêu cầu người dùng chuyển lại. |
+| Vừa | KH02 cần giá theo số khách. KH04 cần giờ nhận phòng thống nhất. NV02 và NV05 gặp nội dung che khuất. | Đối chiếu giá cho ba khách, giờ qua đêm và chính sách. Thử lại lịch bằng Tab, Esc và bộ lọc ở 320 px với cỡ chữ 125%. |
+
+### Đối chiếu nghiệp vụ
+
+| Vai trò | Số ca chạy | Đạt | Chưa đạt | Bị chặn |
+| --- | ---: | ---: | ---: | ---: |
+| Lễ tân | 9 | 8 | 1 | 0 |
+| Thu ngân | 11 | 11 | 0 | 0 |
+| Buồng phòng | 9 | 9 | 0 | 0 |
+| **Tổng** | **29** | **28** | **1** | **0** |
+
+Kết quả kỹ thuật đạt **28/29 (96,55%)**. REC-07 là ca duy nhất chưa đạt. Phần kiểm tra khách đặt phòng dừng trước khi giữ chỗ. Thời gian máy, quyết định dừng và số ca đạt không được đưa vào mẫu đo KPI của người tham gia.
+
+[Xem từng ca, ảnh đối chiếu và nhật ký](STAGING-ROLE-HANDOFF-WEEK11-578.md) · [Ghi chú giao diện](RESPONSIVE-WEEK11-578.md) · [Phương pháp và chỉ tiêu ở mục 37](../2026-12-25/37-Thuc-nghiem.md)

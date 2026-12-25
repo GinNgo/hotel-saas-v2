@@ -31,6 +31,7 @@ import { GoogleAuthButtonComponent } from '../google-auth-button.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ApiResponse } from '../../../core/models/api-response.model';
 import { LoginResponse, RegisterResponse } from '../../../core/models/auth.model';
+import { guestDisplayName } from '../../../core/utils/guest-identity';
 import { PhoneOtpModalComponent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
 import {
@@ -352,6 +353,7 @@ export type RegisterTab = 'email' | 'phone';
               id="phoneFullName"
               name="phoneFullName"
               [(ngModel)]="phoneFullName"
+              maxlength="100"
               type="text"
               autocomplete="name"
               [placeholder]="i18n.pick('Ví dụ: Nguyễn Văn A', 'Example: Nguyễn Văn A')"
@@ -739,7 +741,6 @@ export class RegisterPage implements OnInit {
 
   onPhoneRegistered(event: { success: boolean; loginResponse?: LoginResponse; phoneNumber: string }): void {
     if (event.success) {
-      this.notification.success(this.i18n.pick(`Chào mừng quý khách! Đăng ký thành công số điện thoại ${event.phoneNumber}`, `Welcome! You registered with ${event.phoneNumber}.`));
       this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
     }
   }
@@ -755,7 +756,10 @@ export class RegisterPage implements OnInit {
     this.authService.googleLogin(idToken, false).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (response) => {
         this.loading.set(false);
-        this.notification.success(this.i18n.pick(`Đăng ký Google thành công! Chào mừng ${response.user.fullName}`, `Signed up with Google. Welcome, ${response.user.fullName}!`));
+        const name = guestDisplayName(response.user.fullName);
+        this.notification.success(name
+          ? this.i18n.pick(`Đăng ký Google thành công! Chào mừng ${name}`, `Signed up with Google. Welcome, ${name}!`)
+          : this.i18n.pick('Đăng ký Google thành công!', 'Signed up with Google.'));
         this.navigateToReturnUrl(this.returnUrl(), '/booking/profile');
       },
       error: (err: HttpErrorResponse) => {

@@ -1,3 +1,4 @@
+import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { SavePropertyComponent } from './save-property.component';
 import {
   ChangeDetectionStrategy,
@@ -196,6 +197,7 @@ export type ExploreSmartChip =
   selector: 'app-explore-search-page',
   standalone: true,
   imports: [
+    GuestIconComponent,
     SavePropertyComponent,
     CommonModule,
     FormsModule,
@@ -291,7 +293,7 @@ export type ExploreSmartChip =
           >
             <span class="w-full flex items-center justify-between gap-2 min-w-0">
               <span class="flex items-center gap-1.5 min-w-0 flex-1">
-                <i class="pi pi-search text-[var(--brand-primary)] shrink-0 text-xs" aria-hidden="true"></i>
+                <app-guest-icon name="search" [size]="17" class="text-[var(--brand-primary)]" />
                 <span class="font-semibold text-[var(--text-primary)] truncate">{{ mobileSummaryDestination() }}</span>
               </span>
               <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-[var(--brand-primary-50)] font-bold text-[var(--brand-primary)] whitespace-nowrap">
@@ -390,7 +392,7 @@ export type ExploreSmartChip =
           >
             <div class="flex items-center justify-between border-b border-[var(--border-subtle)] pb-3 gap-2">
               <h2 id="explore-filters-heading" class="font-bold text-[var(--text-primary)] text-sm flex items-center gap-2">
-                <i class="pi pi-sliders-h text-[var(--brand-primary)]" aria-hidden="true"></i>
+                <app-guest-icon name="filters" [size]="20" class="text-[var(--brand-primary)]" />
                 <span>{{ i18n.pick('Bộ lọc chuyên sâu', 'More filters') }}</span>
               </h2>
               <div class="flex items-center gap-1">
@@ -927,7 +929,7 @@ export type ExploreSmartChip =
                     (click)="toggleMobileFilters()"
                     class="lg:hidden min-h-11 px-2 sm:px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] border border-[var(--border-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors whitespace-nowrap shrink-0"
                   >
-                    <i class="pi pi-sliders-h text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                    <app-guest-icon name="filters" [size]="17" class="text-[var(--brand-primary)]" />
                     <span>{{ i18n.pick('Bộ lọc', 'Filters') }}</span>
                     @if (activeSidebarFilterCount() > 0) {
                       <span
@@ -952,7 +954,7 @@ export type ExploreSmartChip =
                       [class.text-[var(--text-secondary)]]="viewMode() !== 'list'"
                       [class.hover:text-[var(--text-primary)]]="viewMode() !== 'list'"
                     >
-                      <i class="pi pi-list text-xs hidden sm:inline" aria-hidden="true"></i>
+                      <app-guest-icon name="list" [size]="17" class="hidden sm:inline-flex" />
                       <span>{{ i18n.pick('Danh sách', 'List') }}</span>
                     </button>
                     <button
@@ -967,7 +969,7 @@ export type ExploreSmartChip =
                       [class.text-[var(--text-secondary)]]="viewMode() !== 'map'"
                       [class.hover:text-[var(--text-primary)]]="viewMode() !== 'map'"
                     >
-                      <i class="pi pi-map text-xs hidden sm:inline" aria-hidden="true"></i>
+                      <app-guest-icon name="map" [size]="17" class="hidden sm:inline-flex" />
                       <span>{{ i18n.pick('Bản đồ', 'Map') }}</span>
                     </button>
                   </div>
@@ -1134,7 +1136,7 @@ export type ExploreSmartChip =
             } @else if (filteredProperties().length === 0) {
               <div data-testid="explore-empty" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)]">
                 <app-empty-state
-                  icon="pi pi-building"
+                  illustration="map"
                   [title]="i18n.pick('Chưa tìm thấy cơ sở phù hợp', 'No matching stays')"
                   [description]="activeSidebarFilterCount()
                     ? i18n.pick('Thử bỏ bớt bộ lọc. Điểm đến và lịch lưu trú của bạn sẽ được giữ nguyên.', 'Remove some filters. Your destination and dates will stay the same.')
@@ -1347,7 +1349,7 @@ export type ExploreSmartChip =
                               class="hidden sm:inline-flex min-h-11 px-3.5 py-2.5 rounded-xl text-xs font-semibold bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--text-secondary)] transition-colors items-center gap-1 cursor-pointer"
                               [title]="i18n.pick('Xem vị trí trên bản đồ', 'View location on the map')"
                             >
-                              <i class="pi pi-map text-[var(--text-muted)] text-xs" aria-hidden="true"></i>
+                              <app-guest-icon name="map" [size]="16" class="text-[var(--text-muted)]" />
                               <span>{{ i18n.pick('Bản đồ', 'Map') }}</span>
                             </button>
                             <a
@@ -1617,7 +1619,7 @@ export type ExploreSmartChip =
                       <div class="p-3.5 bg-[var(--surface-subtle)] border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex flex-wrap items-center gap-2">
                           <span class="font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                            <i class="pi pi-map text-[var(--brand-primary)]" aria-hidden="true"></i>
+                            <app-guest-icon name="map" [size]="19" class="text-[var(--brand-primary)]" />
                             <span>{{ i18n.pick('Bản đồ khu vực', 'Area map') }}</span>
                           </span>
                           <span class="text-xs px-2 py-0.5 rounded-full bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] tabular-nums" data-testid="map-pin-count">

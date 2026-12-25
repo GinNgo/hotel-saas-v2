@@ -128,4 +128,8 @@ M11 gồm hai nội dung kiểm thử riêng thuộc cùng một chỉ số. K�
 | Minh chứng Trần Trọng Tân | [Playwright E2E](../uat/PLAYWRIGHT-STAGING-WEEK11-MONITORING-RETEST.md), [Đối chiếu tồn phòng](../M03-INVENTORY-BUFFER-VERIFICATION-WEEK11.md), [Chuẩn bị UAT/KPI/SUS](../uat/HUMAN-UAT-KPI-SUS-WEEK11.md) |
 ---
 
+## Đối chiếu tuần 11
+
+[Xem phân công 11 tuần](29-Phan-cong-theo-sprint.md) và [báo cáo nhóm ngày 25/12](../BAO-CAO-TUAN-11-DE-TAI-578-HCMUTE.md). An tích hợp giám sát và cảnh báo HTTP. Nguyên sửa tên truy cập của liên kết giám sát, bổ sung kiểm thử bố cục và chuẩn bị khảo sát. Tân kiểm tra tồn phòng ở 48 cơ sở và diễn tập 29 ca trên máy cá nhân. Nhóm ghi riêng [lượt kiểm tra Staging ngày 25/12](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md) với 28 ca đạt và một ca còn lỗi.
+
 [Danh mục báo cáo ngày 25/12/2026](README.md)

@@ -13,6 +13,7 @@ import { GoogleAuthButtonComponent } from '../google-auth-button.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ContextSelectorDialogComponent } from '../context-selector/context-selector.dialog';
 import { LoginResponse, UserMembershipDto } from '../../../core/models/auth.model';
+import { guestDisplayName } from '../../../core/utils/guest-identity';
 import { FormFieldComponent, FormControlDirective } from '../../../shared/components/form-field/form-field.component';
 import { PhoneOtpModalComponent, PhoneOtpVerifiedEvent } from '../phone-otp-modal/phone-otp-modal.component';
 import { SocialAuthService } from '../../../core/services/social-auth.service';
@@ -748,10 +749,13 @@ export class LoginPage implements OnInit {
 
     // PHÂN HỆ 1: Khách hàng Lưu trú (Customer / Guest)
     if (globalRole === 'Customer' || globalRole === 'Guest') {
-      if (method === 'google') {
-        this.notification.success(this.i18n.pick(`Đăng nhập Google thành công! Chào mừng ${response.user.fullName}`, `Signed in with Google. Welcome, ${response.user.fullName}!`));
+      const name = guestDisplayName(response.user.fullName);
+      if (!name && method !== 'phone') {
+        this.notification.success(this.i18n.pick('Đăng nhập thành công!', 'Signed in successfully!'));
+      } else if (method === 'google') {
+        this.notification.success(this.i18n.pick(`Đăng nhập Google thành công! Chào mừng ${name}`, `Signed in with Google. Welcome, ${name}!`));
       } else if (method === 'password') {
-        this.notification.success(this.i18n.pick(`Chào mừng quý khách ${response.user.fullName}!`, `Welcome, ${response.user.fullName}!`));
+        this.notification.success(this.i18n.pick(`Chào mừng quý khách ${name}!`, `Welcome, ${name}!`));
       }
       this.navigateToReturnUrl(returnUrl, '/booking/profile');
       return;

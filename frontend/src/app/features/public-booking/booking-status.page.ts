@@ -1,3 +1,4 @@
+import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -39,7 +40,7 @@ export interface StatusErrorState {
 @Component({
   selector: 'app-booking-status',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent, ReviewPhotoPickerComponent, ReviewPhotosComponent],
+  imports: [GuestIconComponent, CommonModule, FormsModule, RouterLink, A11yModule, DatePicker, VndCurrencyPipe, BreadcrumbComponent, ReviewPhotoPickerComponent, ReviewPhotosComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="min-h-screen bg-[var(--surface-canvas)] py-6 sm:py-8 font-sans text-[var(--text-primary)]">
@@ -55,7 +56,7 @@ export interface StatusErrorState {
           <section class="bg-[var(--surface-card)] rounded-3xl border border-[var(--border-subtle)] p-6 sm:p-8 shadow-xs space-y-5 print:hidden">
             <div class="space-y-1.5">
               <h1 class="font-display text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight flex items-center gap-2.5">
-                <i class="pi pi-ticket text-[var(--brand-primary)] text-lg" aria-hidden="true"></i>
+                <app-guest-icon name="booking" [size]="26" class="text-[var(--brand-primary)]" />
                 <span>{{ i18n.pick('Theo dõi trạng thái đơn đặt phòng', 'Track your booking') }}</span>
               </h1>
               <p class="text-xs sm:text-sm text-[var(--text-muted)] leading-relaxed text-pretty">
@@ -89,7 +90,7 @@ export interface StatusErrorState {
                     [disabled]="isSearching()"
                     class="min-h-11 px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-[var(--brand-primary-fg)] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:border disabled:border-[var(--border-strong)] disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:cursor-not-allowed disabled:opacity-100 disabled:shadow-none transition-colors cursor-pointer shrink-0 flex items-center justify-center gap-2 whitespace-nowrap"
                   >
-                    <i class="pi pi-search text-xs" aria-hidden="true"></i>
+                    <app-guest-icon name="search" [size]="17" />
                     <span>{{ i18n.pick('Tra cứu ngay', 'Look up booking') }}</span>
                   </button>
                 </div>
@@ -154,7 +155,7 @@ export interface StatusErrorState {
             <div data-testid="lookup-help-recovery-strip" class="pt-5 border-t border-[var(--border-subtle)] space-y-3">
               <div class="space-y-1">
                 <h2 class="font-display text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-                  <i class="pi pi-question-circle text-[var(--brand-primary)] text-sm" aria-hidden="true"></i>
+                  <app-guest-icon name="help" [size]="20" class="text-[var(--brand-primary)]" />
                   <span>{{ i18n.pick('Quên hoặc mất mã tra cứu?', 'Lost your lookup code?') }}</span>
                 </h2>
                 <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
@@ -166,7 +167,7 @@ export interface StatusErrorState {
                 <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] flex flex-col justify-between gap-3">
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <i class="pi pi-envelope text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                      <app-guest-icon name="mail" [size]="20" class="text-[var(--brand-primary)]" />
                       <span>{{ i18n.pick('Tìm trong Email / SMS', 'Search email or SMS') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
@@ -187,7 +188,7 @@ export interface StatusErrorState {
                 <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] flex flex-col justify-between gap-3">
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <i class="pi pi-user text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                      <app-guest-icon name="profile" [size]="20" class="text-[var(--brand-primary)]" />
                       <span>{{ i18n.pick('Đã đăng nhập?', 'Already have an account?') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">
@@ -208,7 +209,7 @@ export interface StatusErrorState {
                 <div class="p-4 rounded-2xl bg-[var(--surface-subtle)] flex flex-col justify-between gap-3">
                   <div class="space-y-1.5">
                     <h3 class="font-display text-sm font-bold text-[var(--text-primary)] flex items-center gap-1.5">
-                      <i class="pi pi-headphones text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
+                      <app-guest-icon name="phone" [size]="20" class="text-[var(--brand-primary)]" />
                       <span>{{ i18n.pick('Cần hỗ trợ?', 'Need help?') }}</span>
                     </h3>
                     <p class="text-xs text-[var(--text-secondary)] leading-relaxed text-pretty">

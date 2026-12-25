@@ -1,0 +1,11 @@
+﻿Mã lượt mô phỏng,Nơi ở và lịch yêu cầu tháng 01/2027,Ngân sách (VND),Tổng tiền (VND),Quan sát cuối lượt
+KH01-A,"TP.HCM, 11–12/01",1500000,800000,"Mở biểu mẫu. Cọc 240.000, còn 560.000."
+KH01-B,"TP.HCM, 18–20/01",3000000,1600000,"Mở biểu mẫu. Cọc 480.000, còn 1.120.000."
+KH02-A,"Đà Nẵng, 11–13/01",5000000,,Không có kết quả cho ba người.
+KH02-B,"Phú Quốc, 18–20/01",5000000,15600000,Phòng đủ chỗ vượt trần 10.600.000.
+KH03-A,"TP.HCM, 13/01, 14 giờ, 2 giờ",,,Kết quả dùng 12 giờ ngày 25/12/2026.
+KH03-B,"Hà Nội, 16/01, 14 giờ, 4 giờ",,,Cùng sai lệch. Thời lượng vẫn là 4 giờ.
+KH04-A,"Đà Lạt, 12–13/01",2000000,1850000,Giờ nhận qua đêm khác chính sách chung.
+KH04-B,"Hội An, 19–20/01",2000000,1850000,"Giờ nhận 14 giờ, trả 12 giờ, khớp chính sách."
+KH05-A,"TP.HCM, 12–13/01",2000000,800000,"So hai nơi, chọn nơi có tổng tiền thấp hơn."
+KH05-B,"Nha Trang, 18–20/01",4000000,13000000,"Cọc 3.900.000, còn 9.100.000. Vượt trần."

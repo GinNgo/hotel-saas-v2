@@ -51,6 +51,18 @@ Kết quả kiểm thử được ghi nhận từ môi trường phát triển c
 
 Các số liệu trên được ghi nhận theo từng phiên bản và phạm vi kiểm thử. Kết quả kiểm thử tự động đạt không đồng nghĩa với toàn bộ chức năng và chỉ số đánh giá của hệ thống đã hoàn thành.
 
+### Kết quả bổ sung ngày 25/12 trên máy cá nhân và Staging
+
+| Phạm vi | Trước | Sau | Cách đối chiếu |
+| --- | --- | --- | --- |
+| Backend, bộ kiểm thử đã chọn trên 182 tệp | 666 ca đạt | 1.069 ca đạt | Độ phủ nhánh tăng từ 2.817/7.243 (38,89%) lên 5.416/7.243 (74,78%). Cả bốn phân hệ đều vượt 70%. |
+| Frontend, 111 tệp kiểm thử | 1.455 ca đạt | 1.504 ca đạt | Độ phủ nhánh tăng từ 61,29% lên 63,41%. Độ phủ dòng tăng từ 69,78% lên 74,01%. |
+| Vận hành, 29 ca | 22/12, máy cá nhân, 29 đạt | 25/12, Staging, 28 đạt | Lễ tân đạt 8/9, thu ngân 11/11 và buồng phòng 9/9. Ca REC-07 còn lỗi. |
+
+[Mốc đo Backend ngày 16/12](../COVERAGE-M18-BACKEND-WEEK10.md) có 6.588 nhánh. Nhóm chỉ tính mức tăng giữa hai lần chạy cục bộ có cùng phạm vi. [Bảng theo phân hệ và lệnh chạy lại](../uat/COVERAGE-WEEK11-ROLE-TESTS.md) ghi rõ bộ kiểm thử đã dùng. Kết quả này cần được xác nhận lại trên CI.
+
+Khi nhận phòng, lễ tân thấy nhắc thu cọc nhưng không thấy cảnh báo đã bật trong hồ sơ khách. [Nhật ký và ảnh của ca REC-07](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md) cho thấy sự khác biệt trên cùng một đơn. Hai lần tìm phòng theo giờ dùng sai lịch khách chọn. Với một đơn khác đã tất toán, giao diện chuẩn bị yêu cầu tạo VietQR 650.000 đồng. Nhóm chặn yêu cầu trước khi gửi nên chưa có căn cứ kết luận thu trùng. [Nhật ký giao diện](../uat/RESPONSIVE-WEEK11-578.md) ghi thêm trường hợp nhãn bị cắt, nút bị che và cách kiểm tra lại. Đây là kết quả tự động. Nhóm chưa có số đo thao tác trực tiếp của người dùng.
+
 ## 2. Kế hoạch kiểm thử
 
 ### 2.1. Mục tiêu kiểm thử
@@ -430,15 +442,9 @@ Các tình huống bổ sung được theo dõi riêng với 73 ca nghiệp vụ
 
 ## 10. Kết luận
 
-Đến ngày 25/12/2026, mã nguồn Staging đã có thay đổi xử lý D01 và D02. Nhóm vẫn giữ hai mục này trong danh sách chờ kiểm thử lại trên môi trường triển khai.
+Theo [CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750), bản triển khai ngày 25/12 có 1.461 ca Backend đạt, một ca bỏ qua và 1.455 ca Frontend đạt. Bộ kiểm thử cục bộ sau bổ sung đạt 74,78% độ phủ nhánh Backend trong phạm vi đã chọn. Nhóm giữ riêng kết quả này cho đến khi chạy lại toàn bộ CI.
 
-Cả bốn ca công khai đều đạt ở từng lần kiểm tra trước và sau khi cập nhật K7. Trên bản `644f454e`, trong lần kiểm thử cục bộ thứ hai, Vitest đạt 1.423/1.423 ca.
-
-Kết quả kiểm thử tự động tại CI #596 ngày 24/12/2026 đạt 1.236/1.236 ca Backend và 1.375/1.375 ca Frontend. Đợt kiểm thử Playwright trên Staging ngày 17/12/2026 đạt 19/19 kịch bản.
-
-Độ phủ dòng của bốn phân hệ Backend đạt 81,18%, trong khi độ phủ dòng toàn bộ Frontend tại mốc ngày 23/12/2026 đạt 68,99%. Tại mốc 17/12/2026, 3/4 nhóm phân hệ cốt lõi Frontend đạt ngưỡng 70% độ phủ dòng.
-
-Các lỗi liên quan đến thời hạn giữ phòng, tính công suất gợi ý giá, trạng thái nhận phòng và hiệu năng SignalR vẫn được tiếp tục theo dõi và kiểm thử lại theo từng phiên bản.
+Trên Staging, 28/29 ca vận hành đạt. Cần sửa cảnh báo ở bước nhận phòng và kiểm tra lại ngày giờ tìm phòng, thông tin bảng kê sau khi đổi mã đơn, giao diện ở màn hình hẹp và các lỗi D01–D04. Chưa có kết quả đo lại k6 trên Linux sau ngày 17/12.
 
 ---
 

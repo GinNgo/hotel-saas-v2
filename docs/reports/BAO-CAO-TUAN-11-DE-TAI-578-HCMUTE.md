@@ -4,12 +4,12 @@
 # BÁO CÁO TIẾN ĐỘ TUẦN 11 VÀ KHAI BÁO SỬ DỤNG AI
 
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
-**GVHD:** Huỳnh Xuân Phụng ([phunghx@hcmute.edu.vn](mailto\:phunghx@hcmute.edu.vn))\
+**GVHD:** Huỳnh Xuân Phụng ([phunghx@hcmute.edu.vn](mailto:phunghx@hcmute.edu.vn))\
 **Thời gian báo cáo:** 17/12/2026 – 25/12/2026\
 **Ngày cập nhật:** 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)\
-**Mốc triển khai Tuần 11:** `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/commit/f5653e52), [PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98).
+**Mốc triển khai dùng để kiểm tra cổng đặt phòng:** `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/commit/f5653e525b3bf7eff302cb291cecebdb814178b3), [PR #98](https://github.com/GinNgo/hotel-saas-v2/pull/98).
 
 | STT | Họ và tên | MSSV | GitHub |
 | :-: | :- | :-: | :- |
@@ -28,11 +28,11 @@ Sau khi báo cáo Tuần 10 được giảng viên hướng dẫn thông qua, nh
 Kết quả đo thời gian phản hồi p99 của API danh mục tỉnh với 100 người dùng ảo:
 
 | Thời điểm | Môi trường kiểm thử | p99 | Kết quả |
-| - | - | -: | - |
-| 12/12/2026 | Linux/Docker | 213,66 ms | Đạt |
+| :- | :- | -: | :- |
+| 12/12/2026 | Docker | 213,66 ms | Đạt |
 | 17/12/2026 | Windows | 446,82 ms | Chưa đạt |
 
-Kết quả ngày 17/12 vượt ngưỡng 400 ms khoảng 46,82 ms. Qua đối chiếu nhật ký kiểm thử, điều kiện mạng và tải CPU trên máy thực hiện có thể ảnh hưởng đến kết quả giữa hai lần chạy.
+Kết quả ngày 17/12 vượt ngưỡng 400 ms khoảng 46,82 ms. Kết quả này cao hơn mức [213,66 ms ngày 12/12](load-tests/PUBLIC-SEARCH-BEFORE-AFTER-2026-12-12.md) đúng 233,16 ms. Lần đầu dùng Docker, lần sau dùng k6 trên Windows qua mạng dân dụng. Chưa có dữ liệu đồng thời về mạng và tải CPU để tách ảnh hưởng của từng yếu tố.
 
 Nhóm chưa có kết quả kiểm thử lại trên Linux/CI sau ngày 17/12 để xác định nguyên nhân chênh lệch. Hạng mục này cần tiếp tục thực hiện với cùng kịch bản và mức tải.
 
@@ -40,26 +40,49 @@ Nhóm chưa có kết quả kiểm thử lại trên Linux/CI sau ngày 17/12 đ
 
 ### 1.2. Thực nghiệm người dùng, đo KPI và khảo sát SUS
 
-Nhóm đã chuẩn bị kịch bản nghiệp vụ, biểu mẫu quan sát, phiếu khảo sát SUS và công cụ ghi nhận kết quả.
+Ngày 25/12/2026, nhóm dùng AI và trình duyệt tự động để mô phỏng **5 hồ sơ khách và 5 hồ sơ nhân viên** trên Staging. Nhóm ghi nhận riêng kết quả bàn giao phòng 102 và kết quả tìm phòng của khách.
 
-Ngày 22/12/2026, nhóm thực hiện diễn tập tự động trên môi trường Local tại phiên bản `4ac78fa`.
+#### Bàn giao phòng 102
 
-| Vai trò | Số ca kiểm thử | Số ca đạt |
-| - | -: | -: |
-| Lễ tân | 9 | 9 |
-| Thu ngân | 11 | 11 |
-| Buồng phòng | 9 | 9 |
-| **Tổng cộng** | **29** | **29** |
+Trên Staging, **28/29 ca nghiệp vụ đạt (96,55%)**. Ở ca chưa đạt **REC-07**, cảnh báo trong hồ sơ khách không xuất hiện trên dòng đặt phòng hoặc trong hộp thoại nhận phòng. Lễ tân chỉ thấy lời nhắc thu cọc 253.500 đồng.
 
-Kết quả diễn tập xác nhận các quy trình vận hành trong phạm vi kiểm thử. Nhóm chưa có dữ liệu thực nghiệm của người tham gia để tính các chỉ số KPI, tỷ lệ hoàn thành tác vụ, tỷ lệ chuyển đổi đặt phòng và điểm SUS.
+| Vai trò | Ca đạt trên Local ngày 22/12 | Ca đạt trên Staging ngày 25/12 |
+| --- | ---: | ---: |
+| Lễ tân | 9/9 | 8/9 |
+| Thu ngân | 11/11 | 11/11 |
+| Buồng phòng | 9/9 | 9/9 |
+| **Tổng** | **29/29** | **28/29** |
 
-Các kết quả kiểm thử tự động được ghi nhận riêng, không sử dụng để thay thế kết quả thực nghiệm người dùng.
+Thu ngân thu 845.000 đồng tiền mặt. Cộng với 1.500.000 đồng đầu ca, quỹ cuối ca là 2.345.000 đồng, khớp với số tiền dự kiến. Sau khi trả phòng, nhân viên buồng phòng hoàn tất công việc và phòng 102 chuyển sang trạng thái sạch.
 
-**Minh chứng:**
+#### Mười lượt tìm phòng của khách
 
-- [Biên bản UAT, KPI và SUS Tuần 11](uat/HUMAN-UAT-KPI-SUS-WEEK11.md).
+Mỗi hồ sơ khách thực hiện hai lượt tìm phòng. Năm lượt có báo giá trong ngân sách. Nhóm chưa xác nhận giữ chỗ thành công ở các lượt này.
 
-- [Báo cáo thực nghiệm người dùng](2026-12-25/37-Thuc-nghiem.md).
+| Kết quả tìm phòng | Số lượt | Tỷ lệ |
+| --- | ---: | ---: |
+| Báo giá trong ngân sách | 5 | 50% |
+| Báo giá vượt ngân sách tại Phú Quốc và Nha Trang | 2 | 20% |
+| Không tìm thấy phòng cho ba người tại Đà Nẵng | 1 | 10% |
+| Trang kết quả hiển thị sai ngày và giờ thuê | 2 | 20% |
+| **Tổng** | **10** | **100%** |
+
+Ở hai lượt thuê theo giờ (KH03-A và KH03-B), khách chọn 14 giờ ngày 13/01/2027 tại TP.HCM và 14 giờ ngày 16/01/2027 tại Hà Nội. Cả hai trang kết quả đều hiển thị 12 giờ ngày 25/12/2026.
+
+#### Hai tình huống kiểm tra bổ sung
+
+- **Thu ngân (NV03)** — Khi nhập mã đơn phòng 101, bảng kê phòng 102 vẫn hiển thị đến khi nhấn Enter. Cả hai đơn thử đều đã thanh toán 650.000 đồng nên khó phân biệt nếu chỉ nhìn tổng tiền.
+- **Buồng phòng (NV05)** — Trên màn hình 320 × 640 px, khi tăng cỡ chữ từ 16 lên 20 px, một phần nhãn trạng thái và mức ưu tiên bị cắt.
+
+#### Tiến độ đo với người dùng trực tiếp
+
+Đến ngày 25/12, nhóm chưa ghi nhận phiên thử trực tiếp hoặc phiếu SUS hợp lệ. Tỷ lệ 96,55% chỉ phản ánh kết quả kiểm thử kỹ thuật. Nhóm chưa có dữ liệu để tính thời gian thao tác, tỷ lệ hoàn thành tác vụ, tỷ lệ chuyển đổi đặt phòng và điểm SUS của người dùng.
+
+Nhóm dự kiến mời ít nhất 5 khách và 5 nhân viên. Mỗi khách thực hiện hai yêu cầu. Người quan sát ghi thời gian, kết quả và số lần hỗ trợ, kể cả khi tác vụ bị chặn. Mỗi người tự điền một phiếu SUS sau khi thử. Mục tiêu là **ít nhất 85% tác vụ hoàn thành** và **điểm SUS trung bình từ 68/100**.
+
+**Nguồn số liệu ngày 25/12** — *Báo cáo trải nghiệm người dùng* (`37-Bao-cao-thuc-nghiem.pdf`), trang 1–4.
+
+[Biên bản diễn tập ngày 22/12](uat/HUMAN-UAT-KPI-SUS-WEEK11.md) · [Phương pháp đo tại mục 37](2026-12-25/37-Thuc-nghiem.md) · [Phiếu quan sát và phiếu SUS](2026-12-25/37A-Phieu-thu.md)
 
 - [Kịch bản thực nghiệm và phiếu khảo sát](2026-12-25/37A-Phieu-thu.md).
 
@@ -75,11 +98,11 @@ Kết quả đo độ phủ mã nguồn Backend ngày 16/12/2026:
 | Cách ly dữ liệu và phân quyền | 72,78% | 61,03% |
 | **Tổng hợp** | **81,18%** | **60,19%** |
 
-Cả bốn phân hệ đạt ngưỡng 70% về độ phủ dòng, nhưng chưa đạt ngưỡng 70% về độ phủ nhánh.
+Ở lần đo ngày 16/12, cả bốn phân hệ đạt ngưỡng 70% về độ phủ dòng. Chưa phân hệ nào đạt 70% độ phủ nhánh.
 
-Trong Tuần 11, nhóm tiếp tục bổ sung kiểm thử nghiệp vụ và các trường hợp ngoại lệ. Tuy nhiên, chưa có kết quả đo lại Branch Coverage Backend để đánh giá mức cải thiện.
+Ngày 25/12, [lần đo cục bộ trên cùng 182 tệp M18](uat/COVERAGE-WEEK11-ROLE-TESTS.md) cho thấy độ phủ nhánh tăng từ 38,89% lên **74,78%** với tập kiểm thử đã chọn. Cả bốn phân hệ đều vượt 70% trên tập này. Cần chạy lại toàn bộ CI để có số liệu đối chiếu với bảng trên.
 
-Đối với Frontend, độ phủ nhánh tăng từ 59,38% ngày 17/12 lên 60,37% ngày 23/12.
+Đối với Frontend, độ phủ nhánh tăng từ 59,38% ngày 17/12 lên 60,37% ngày 23/12. Lần đo cục bộ ngày 25/12 đạt **63,41%** độ phủ nhánh và **74,01%** độ phủ dòng với 1.504 ca đạt. Kết quả Frontend được theo dõi riêng.
 
 **Minh chứng:**
 
@@ -183,7 +206,7 @@ Thực hiện truy vấn chỉ đọc trên cơ sở dữ liệu Staging và ki�
 
 Kết quả ghi nhận 48/48 cơ sở có cấu hình thời gian đệm 30 phút, không phát hiện trường hợp đặt phòng trùng trong phạm vi dữ liệu kiểm tra. Bài kiểm thử tích hợp liên quan đến quy tắc đệm cũng thực hiện thành công.
 
-#### c. Chuẩn bị UAT, KPI và tài liệu minh chứng
+#### c. Chuẩn bị thử nghiệm, KPI và tài liệu minh chứng
 
 - Chuẩn bị 29 kịch bản nghiệp vụ lễ tân, thu ngân và buồng phòng.
 
@@ -253,9 +276,11 @@ Phiên bản `f5653e52` được cập nhật lên VPS thành công lúc 02:33 n
 
 ---
 
+Sau mốc CD #257, [CD #259](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51660320661) đã cập nhật VPS từ nhánh main tại 7afb2ca8. [CD #264](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51706180437) trên develop tại 0b9d1b0e bỏ qua bước cập nhật VPS. Hai phiên bản này khác nhau ở sáu tệp báo cáo.
+
 ## 4. Khai báo sử dụng AI
 
-Trong Tuần 11, nhóm sử dụng AI để hỗ trợ phân tích yêu cầu, lập trình, kiểm thử, tìm nguyên nhân lỗi và hoàn thiện tài liệu báo cáo.
+Trong tuần 11, nhóm sử dụng AI để hỗ trợ phân tích yêu cầu, lập trình, kiểm thử, tìm nguyên nhân lỗi và rà soát tài liệu báo cáo. Ở mục 37, AI mô phỏng thao tác và viết nhận xét theo góc nhìn của 10 hồ sơ từ ảnh và nhật ký. Nhóm tách kết quả này khỏi phiếu khảo sát và thời gian do người tham gia trực tiếp thực hiện.
 
 | Thành viên | Công cụ AI | Phiên bản/model |
 | - | - | - |
@@ -291,7 +316,7 @@ Nhóm kiểm tra lại các đề xuất của AI thông qua mã nguồn, kết 
 
 ### 5.3. Trần Trọng Tân
 
-- Phối hợp thực hiện UAT các nghiệp vụ lễ tân, thu ngân và buồng phòng.
+- Phối hợp thử trực tiếp các nghiệp vụ lễ tân, thu ngân và buồng phòng.
 
 - Thu thập dữ liệu KPI-02 và khảo sát SUS theo phạm vi phụ trách.
 
@@ -303,8 +328,8 @@ Nhóm kiểm tra lại các đề xuất của AI thông qua mã nguồn, kết 
 
 ## 6. Tổng kết
 
-Trong Tuần 11, nhóm đã hoàn thiện chức năng giám sát hệ thống, thực hiện kiểm tra bảo mật, diễn tập sao lưu và khôi phục dữ liệu, kiểm thử hồi quy và triển khai phiên bản mới lên VPS.
+Theo [CI #627](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738750), bản triển khai ngày 25/12 có 1.461 ca Backend đạt, một ca bỏ qua và 1.455 ca Frontend đạt. Bộ kiểm thử cục bộ sau bổ sung đạt 74,78% độ phủ nhánh Backend trong phạm vi đã chọn. Nhóm giữ riêng kết quả này cho đến khi chạy lại toàn bộ CI.
 
-Kết quả CI ngày 25/12/2026 ghi nhận 1.461 bài kiểm thử Backend đạt, 1 bài bỏ qua và 1.455/1.455 bài kiểm thử Frontend đạt. Kết quả diễn tập tự động ngày 22/12 đạt 29/29 ca nghiệp vụ trên Local.
+Trên Staging, 28/29 ca vận hành đạt (96,55%). Nhóm ưu tiên sửa cảnh báo bị thiếu khi nhận phòng (REC-07) và lỗi thay đổi ngày giờ ở cả hai lượt tìm phòng theo giờ. Nhóm cũng cần kiểm tra lại bảng kê khi đổi mã đơn và cách hiển thị bộ lọc trên điện thoại. Các lỗi D01–D04 vẫn cần kiểm tra lại. Chưa có kết quả đo lại k6 trên Linux sau ngày 17/12.
 
-Nhóm cần tiếp tục thực hiện kiểm thử k6 trên Linux/CI, tổ chức thực nghiệm người dùng, đo lại độ phủ nhánh Backend, hoàn thiện báo cáo cuối kỳ và chuẩn bị trình bày trước hội đồng.
+Nhóm còn phải tổ chức phiên thử trực tiếp, ghi thời gian thao tác và thu phiếu SUS. [Báo cáo thực nghiệm](2026-12-25/37-Thuc-nghiem.md) ghi riêng phần mô phỏng và mẫu phiếu để dùng trong phiên này.

@@ -138,6 +138,14 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
         return throwError(() => error);
       }
 
+      // The account page shows each unavailable section with a local retry, including a failed edit.
+      if ((error.status >= 500 || error.status === 0) &&
+          router.url?.split(/[?#]/)[0] === '/booking/profile' &&
+          ['me', 'profile', 'bookings', 'loyalty-ledger', 'invoices', 'vat-profile']
+            .some(path => requestPath === `${apiPath}/guest/${path}`)) {
+        return throwError(() => error);
+      }
+
       if (error.status >= 500) {
         if (!requestPath.endsWith('/audit-logs')) {
           notification.error(appendCorrelationId('Lỗi hệ thống. Vui lòng thử lại sau.', correlationId));

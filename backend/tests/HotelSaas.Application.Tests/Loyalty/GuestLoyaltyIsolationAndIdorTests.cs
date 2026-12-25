@@ -15,6 +15,7 @@ using HotelSaas.Application.Auth.Commands.RevokeToken;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Guest.Commands.UpdateGuestProfile;
 using HotelSaas.Application.Guest.Queries.GetGuestBookingDetail;
 using HotelSaas.Application.Guest.Queries.GetGuestBookings;
 using HotelSaas.Application.Loyalty.Commands.EnrollPropertyMembership;
@@ -741,6 +742,148 @@ public sealed class GuestLoyaltyIsolationAndIdorTests
         Assert.Equal("INV-2026-0001", result.InvoiceNumber);
         Assert.Equal(200_000m, result.TaxAmount);
         Assert.Equal("0309998887", result.PropertyTaxCode);
+    }
+
+    [Fact]
+    public async Task GetGuestBookings_TotalsAndFeaturedStayCoverEveryPageForOwnerOnly()
+    {
+        var tenant = new StubTenantService();
+        var db = new FakeApplicationDbContext(tenant);
+        var owner = Guid.NewGuid();
+        var user = CreateCustomerContext(tenant, new StubPropertyService(), owner, "guest@example.com");
+        var handler = new GetGuestBookingsQueryHandler(db, user);
+        var start = DateTime.UtcNow.Date.AddDays(5).AddHours(6);
+        var day = DateOnly.FromDateTime(start);
+
+        Reservation AddBooking(int index, ReservationStatus status, Guid guestId)
+        {
+            var booking = new Reservation
+            {
+                Id = Guid.NewGuid(), GuestUserId = guestId, TenantId = Guid.NewGuid(), PropertyId = Guid.NewGuid(),
+                ConfirmationCode = $"RES-{index}", CreatedAtUtc = start.AddDays(-index - 10),
+                Status = status, TotalAmount = 4_760_000m, CheckInDate = day, CheckOutDate = day
+            };
+            db.ReservationList.Add(booking);
+            return booking;
+        }
+
+        static Payment Pay(Reservation booking, decimal amount, PaymentStatus status, string? reference = null)
+        {
+            var payment = new Payment
+            {
+                Id = Guid.NewGuid(), ReservationId = booking.Id, PropertyId = booking.PropertyId,
+                TenantId = booking.TenantId, Status = status, Amount = amount, TransactionRef = reference
+            };
+            booking.Payments.Add(payment);
+            return payment;
+        }
+
+        var stranger = AddBooking(0, ReservationStatus.CheckedIn, Guid.NewGuid());
+        Pay(stranger, 9_000_000m, PaymentStatus.Completed);
+        for (var index = 1; index <= 22; index++)
+            AddBooking(index, ReservationStatus.CheckedOut, owner);
+
+        var cancelled = AddBooking(23, ReservationStatus.Cancelled, owner);
+        Pay(cancelled, 900_000m, PaymentStatus.Completed);
+        Pay(cancelled, 200_000m, PaymentStatus.Completed, "REFUND-COMPLETED-23");
+        Pay(cancelled, 100_000m, PaymentStatus.Refunded, "refund-completed-23b");
+        Pay(cancelled, 40_000m, PaymentStatus.Pending, "REFUND-PENDING-23");
+        Pay(cancelled, 10_000m, PaymentStatus.Completed, "REFUND-APPROVED-23");
+        Pay(cancelled, 10_000m, PaymentStatus.Completed).PropertyId = Guid.NewGuid();
+        Pay(cancelled, 10_000m, PaymentStatus.Completed).TenantId = Guid.NewGuid();
+
+        var expired = AddBooking(24, ReservationStatus.PendingPayment, owner);
+        expired.Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+        {
+            RentalType = RentalType.Hourly, HoldExpiresAtUtc = DateTime.UtcNow.AddMinutes(-15)
+        });
+        var unpaid = AddBooking(25, ReservationStatus.PendingPayment, owner);
+        unpaid.Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+        {
+            RentalType = RentalType.Hourly, HoldExpiresAtUtc = DateTime.UtcNow.AddMinutes(15),
+            StartAtUtc = start.AddHours(3), EndAtUtc = start.AddHours(5)
+        });
+        Pay(unpaid, 4_760_000m, PaymentStatus.Pending);
+        Pay(unpaid, 4_760_000m, PaymentStatus.Failed);
+
+        var hourly = AddBooking(26, ReservationStatus.Confirmed, owner);
+        hourly.Notes = ReservationSnapshotHelper.Serialize(new ReservationSnapshot
+        {
+            RentalType = RentalType.Hourly, StartAtUtc = start, EndAtUtc = start.AddHours(2),
+            LookupToken = "revoked", IsTokenRevoked = true
+        });
+        Pay(hourly, 300_000m, PaymentStatus.Completed, "[PURPOSE:DEPOSIT]");
+        Pay(hourly, 500_000m, PaymentStatus.Completed);
+        db.InvoiceList.Add(new Invoice { ReservationId = hourly.Id, PaidAmount = 800_000m });
+
+        var first = await handler.Handle(new GetGuestBookingsQuery(1, 20), default);
+        var second = await handler.Handle(new GetGuestBookingsQuery(2, 20), default);
+        Assert.Equal(26, first.TotalCount);
+        Assert.Equal(2, first.TotalPages);
+        Assert.Equal(20, first.Items.Count);
+        Assert.True(first.HasNextPage);
+        Assert.Equal(6, second.Items.Count);
+        Assert.False(second.HasNextPage);
+        Assert.Equal(hourly.Id, second.Items.Last().Id);
+        Assert.Equal(2, first.ActiveCount);
+        Assert.Equal(1_400_000m, first.NetPaidVnd);
+        Assert.Equal(first.NetPaidVnd, second.NetPaidVnd);
+        Assert.Equal(first.FeaturedBooking, second.Items.Last());
+        Assert.Equal(first.FeaturedBooking, second.FeaturedBooking);
+        Assert.Equal(start, first.FeaturedBooking!.CheckInTime);
+        Assert.Equal(DateTimeKind.Utc, first.FeaturedBooking.CheckInTime!.Value.Kind);
+        Assert.Equal(start.AddHours(2), first.FeaturedBooking.CheckOutTime);
+        Assert.Null(first.FeaturedBooking.LookupToken);
+
+        unpaid.Status = ReservationStatus.CheckedIn;
+        var updated = await handler.Handle(new GetGuestBookingsQuery(1, 20), default);
+        Assert.Equal(unpaid.Id, updated.FeaturedBooking?.Id);
+    }
+
+    [Fact]
+    public async Task GetGuestBookings_UnpaidOrEmptyAccountHasZeroNet_AndMissingTimesStayNull()
+    {
+        var tenant = new StubTenantService();
+        var db = new FakeApplicationDbContext(tenant);
+        var owner = Guid.NewGuid();
+        var user = CreateCustomerContext(tenant, new StubPropertyService(), owner, "guest@example.com");
+        var handler = new GetGuestBookingsQueryHandler(db, user);
+        var empty = await handler.Handle(new GetGuestBookingsQuery(), default);
+        Assert.Empty(empty.Items);
+        Assert.Null(empty.FeaturedBooking);
+        Assert.Equal(0m, empty.NetPaidVnd);
+
+        var future = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
+        db.ReservationList.Add(new Reservation
+        {
+            Id = Guid.NewGuid(), GuestUserId = owner, Status = ReservationStatus.PendingPayment,
+            CheckInDate = future, CheckOutDate = future, Notes = "Legacy booking", TotalAmount = 4_760_000m
+        });
+        var unpaid = await handler.Handle(new GetGuestBookingsQuery(), default);
+        Assert.Equal(0m, unpaid.NetPaidVnd);
+        Assert.Equal(1, unpaid.ActiveCount);
+        Assert.Equal("Hourly", unpaid.FeaturedBooking?.RentalType);
+        Assert.Null(unpaid.FeaturedBooking?.CheckInTime);
+        Assert.Null(unpaid.FeaturedBooking?.CheckOutTime);
+    }
+
+    [Fact]
+    public async Task UpdateGuestProfile_NameOnlyRetainsExistingAvatar_EmptyStringRemovesIt()
+    {
+        var tenant = new StubTenantService();
+        var db = new FakeApplicationDbContext(tenant);
+        var owner = new User { Id = Guid.NewGuid(), FullName = "Linh", AvatarUrl = "legacy/photo.png" };
+        db.UserList.Add(owner);
+        var user = CreateCustomerContext(tenant, new StubPropertyService(), owner.Id, "guest@example.com");
+        var handler = new UpdateGuestProfileCommandHandler(db, user);
+
+        var changed = await handler.Handle(new UpdateGuestProfileCommand("Linh Nguyễn"), default);
+        Assert.Equal("Linh Nguyễn", changed.FullName);
+        Assert.Equal("legacy/photo.png", changed.AvatarUrl);
+
+        var removed = await handler.Handle(new UpdateGuestProfileCommand("Linh Nguyễn", ""), default);
+        Assert.Null(removed.AvatarUrl);
+        Assert.Null(owner.AvatarUrl);
     }
 
     [Fact]
