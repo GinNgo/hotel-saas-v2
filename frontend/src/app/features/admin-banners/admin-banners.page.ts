@@ -1,3 +1,4 @@
+import { actionError, closeEditor, confirmedAction } from '../../shared/confirmed-action';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,6 +13,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
+import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
@@ -32,6 +35,7 @@ import { TranslatePipe } from '../../core/i18n';
     CommonModule,
     FormsModule,
     A11yModule,
+    PaginationComponent,
     PageHeaderComponent,
     StatCardComponent,
     StatusBadgeComponent,
@@ -48,7 +52,7 @@ import { TranslatePipe } from '../../core/i18n';
       >
         <button
           type="button"
-          (click)="loadBanners()"
+          (click)="loadBanners()" [disabled]="busy()"
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
         >
           <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
@@ -56,7 +60,7 @@ import { TranslatePipe } from '../../core/i18n';
         </button>
         <button
           type="button"
-          (click)="openCreateModal()"
+          (click)="openCreateModal()" [disabled]="busy()"
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-xs cursor-pointer"
         >
           <i class="pi pi-plus" aria-hidden="true"></i>
@@ -96,7 +100,7 @@ import { TranslatePipe } from '../../core/i18n';
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
           <!-- Mobile Stacked Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (b of banners(); track b.id) {
+            @for (b of pagination.items(); track b.id) {
               <article class="p-4 space-y-3 text-xs">
                 <div class="flex items-start gap-3">
                   <img
@@ -120,14 +124,14 @@ import { TranslatePipe } from '../../core/i18n';
                 <div class="flex items-center justify-end gap-2">
                   <button
                     type="button"
-                    (click)="toggleBannerActive(b)"
+                    (click)="toggleBannerActive(b)" [disabled]="busy()"
                     class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
                   >
                     {{ b.isActive ? 'Tạm ẩn' : 'Bật lại' }}
                   </button>
                   <button
                     type="button"
-                    (click)="openEditModal(b)"
+                    (click)="openEditModal(b)" [disabled]="busy()"
                     [attr.aria-label]="'Chỉnh sửa banner ' + b.title"
                     class="min-h-11 min-w-11 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold cursor-pointer"
                   >
@@ -135,7 +139,7 @@ import { TranslatePipe } from '../../core/i18n';
                   </button>
                   <button
                     type="button"
-                    (click)="deleteBanner(b)"
+                    (click)="deleteBanner(b)" [disabled]="busy()"
                     [attr.aria-label]="'Xóa banner ' + b.title"
                     class="min-h-11 min-w-11 px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold cursor-pointer"
                   >
@@ -159,7 +163,7 @@ import { TranslatePipe } from '../../core/i18n';
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (b of banners(); track b.id) {
+                @for (b of pagination.items(); track b.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                     <td class="py-3.5 px-4">
                       <div class="flex items-center gap-3">
@@ -195,14 +199,14 @@ import { TranslatePipe } from '../../core/i18n';
                       <div class="inline-flex items-center gap-2">
                         <button
                           type="button"
-                          (click)="toggleBannerActive(b)"
+                          (click)="toggleBannerActive(b)" [disabled]="busy()"
                           class="min-h-11 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
                         >
                           {{ b.isActive ? 'Tạm ẩn' : 'Bật lại' }}
                         </button>
                         <button
                           type="button"
-                          (click)="openEditModal(b)"
+                          (click)="openEditModal(b)" [disabled]="busy()"
                           [attr.aria-label]="'Chỉnh sửa banner ' + b.title"
                           class="min-h-11 min-w-11 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer"
                         >
@@ -210,7 +214,7 @@ import { TranslatePipe } from '../../core/i18n';
                         </button>
                         <button
                           type="button"
-                          (click)="deleteBanner(b)"
+                          (click)="deleteBanner(b)" [disabled]="busy()"
                           [attr.aria-label]="'Xóa banner ' + b.title"
                           class="min-h-11 min-w-11 px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 text-xs font-semibold cursor-pointer"
                         >
@@ -223,6 +227,12 @@ import { TranslatePipe } from '../../core/i18n';
               </tbody>
             </table>
           </div>
+          @if (pagination.total() > 10) {
+            <app-pagination
+              [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
+              (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+              unitLabel="banner" />
+          }
         </div>
       }
     </div>
@@ -234,12 +244,11 @@ import { TranslatePipe } from '../../core/i18n';
         aria-labelledby="banner-modal-title"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
-        (keydown.escape)="showModal.set(false)"
-        (click)="showModal.set(false)"
+        (click)="closeModal()"
         class="fixed inset-0 z-[65] !m-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
       >
         <div
-          (click)="$event.stopPropagation()"
+          (click)="$event.stopPropagation()" [attr.inert]="isSaving() ? '' : null"
           class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl w-full max-w-xl overflow-hidden my-8"
         >
           <div class="px-6 py-4 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between">
@@ -249,7 +258,7 @@ import { TranslatePipe } from '../../core/i18n';
             <button
               type="button"
               aria-label="Đóng cửa sổ banner"
-              (click)="showModal.set(false)"
+              (click)="closeModal()" [disabled]="busy()"
               class="min-w-11 min-h-11 rounded-xl text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center cursor-pointer"
             >
               <i class="pi pi-times" aria-hidden="true"></i>
@@ -337,7 +346,7 @@ import { TranslatePipe } from '../../core/i18n';
           <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex justify-end gap-3">
             <button
               type="button"
-              (click)="showModal.set(false)"
+              (click)="closeModal()" [disabled]="busy()"
               class="min-h-11 px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 cursor-pointer"
             >
               Hủy
@@ -345,7 +354,7 @@ import { TranslatePipe } from '../../core/i18n';
             <button
               type="button"
               (click)="saveBanner()"
-              [disabled]="isSaving()"
+              [disabled]="busy()"
               class="min-h-11 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold disabled:opacity-50 cursor-pointer"
             >
               {{ isSaving() ? 'Đang lưu...' : 'Lưu Banner' }}
@@ -362,8 +371,11 @@ export class AdminBannersPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly banners = signal<SystemBannerDto[]>([]);
+  readonly pagination = localPagination(this.banners);
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
+  readonly confirming = signal(false);
+  readonly busy = computed(() => this.isSaving() || this.confirming() || this.isLoading());
   readonly showModal = signal(false);
   readonly editingId = signal<string | null>(null);
 
@@ -378,11 +390,27 @@ export class AdminBannersPage implements OnInit {
   readonly activeCount = computed(() => this.banners().filter(b => b.isActive).length);
   readonly targetedCount = computed(() => this.banners().filter(b => !!b.targetPlanCode).length);
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.showModal() && !this.isSaving()) {
-      this.showModal.set(false);
-    }
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event?: Event): void {
+    if (!event?.defaultPrevented) void this.closeModal();
+  }
+
+  private initialForm = '';
+
+  private snapshot(): string {
+    return JSON.stringify([
+      this.formTitle, this.formImageUrl, this.formTargetUrl, this.formTargetPlanCode,
+      this.formValidFromLocal, this.formValidToLocal, this.formIsActive
+    ]);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.showModal() && this.snapshot() !== this.initialForm;
+  }
+
+  closeModal(): Promise<void> {
+    if (this.isSaving()) return Promise.resolve();
+    return closeEditor(this.showModal, this.hasUnsavedChanges(), this.confirming, this.alertService, this.destroyRef);
   }
 
   ngOnInit(): void {
@@ -390,6 +418,7 @@ export class AdminBannersPage implements OnInit {
   }
 
   loadBanners(): void {
+    if (this.busy() || this.showModal()) return;
     this.isLoading.set(true);
     this.bannerService
       .getAllBanners()
@@ -407,6 +436,7 @@ export class AdminBannersPage implements OnInit {
   }
 
   openCreateModal(): void {
+    if (this.busy() || this.showModal()) return;
     this.editingId.set(null);
     this.formTitle = '';
     this.formImageUrl = '';
@@ -415,10 +445,12 @@ export class AdminBannersPage implements OnInit {
     this.formValidFromLocal = '';
     this.formValidToLocal = '';
     this.formIsActive = true;
+    this.initialForm = this.snapshot();
     this.showModal.set(true);
   }
 
   openEditModal(banner: SystemBannerDto): void {
+    if (this.busy() || this.showModal()) return;
     this.editingId.set(banner.id);
     this.formTitle = banner.title;
     this.formImageUrl = banner.imageUrl;
@@ -427,10 +459,12 @@ export class AdminBannersPage implements OnInit {
     this.formValidFromLocal = this.toDateTimeLocalInput(banner.validFromUtc);
     this.formValidToLocal = this.toDateTimeLocalInput(banner.validToUtc);
     this.formIsActive = banner.isActive;
+    this.initialForm = this.snapshot();
     this.showModal.set(true);
   }
 
   saveBanner(): void {
+    if (this.busy() || !this.showModal()) return;
     const title = this.formTitle.trim();
     const imageUrl = this.formImageUrl.trim();
     if (!title) {
@@ -446,6 +480,10 @@ export class AdminBannersPage implements OnInit {
       return;
     }
 
+    if ([this.formValidFromLocal, this.formValidToLocal].some(value => value && !Number.isFinite(Date.parse(value)))) {
+      this.alertService.error('Vui lòng nhập thời gian hiển thị hợp lệ.');
+      return;
+    }
     const fromIso = this.formValidFromLocal ? new Date(this.formValidFromLocal).toISOString() : null;
     const toIso = this.formValidToLocal ? new Date(this.formValidToLocal).toISOString() : null;
     if (fromIso && toIso && new Date(toIso) < new Date(fromIso)) {
@@ -485,56 +523,50 @@ export class AdminBannersPage implements OnInit {
       });
   }
 
-  toggleBannerActive(banner: SystemBannerDto): void {
-    const req: SaveSystemBannerRequest = {
-      title: banner.title,
-      imageUrl: banner.imageUrl,
-      targetUrl: banner.targetUrl,
-      targetPlanCode: banner.targetPlanCode,
-      validFromUtc: banner.validFromUtc,
-      validToUtc: banner.validToUtc,
-      isActive: !banner.isActive
-    };
-
-    this.bannerService
-      .updateBanner(banner.id, req)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.banners.update(list => list.map(b => (b.id === updated.id ? updated : b)));
-          this.alertService.success(updated.isActive ? 'Đã kích hoạt banner.' : 'Đã tạm ẩn banner.');
-        },
-        error: err => this.alertService.error(err?.error?.message || 'Không thể đổi trạng thái banner.')
-      });
+  async toggleBannerActive(banner: SystemBannerDto): Promise<void> {
+    if (this.busy() || this.showModal()) return;
+    const action = banner.isActive ? 'Tạm ẩn' : 'Kích hoạt';
+    return confirmedAction(this.confirming, this.destroyRef,
+      () => this.alertService.confirmAction({
+        title: `${action} banner?`, text: banner.title, confirmButtonText: action
+      }),
+      () => this.bannerService.updateBanner(banner.id, {
+        title: banner.title,
+        imageUrl: banner.imageUrl,
+        targetUrl: banner.targetUrl,
+        targetPlanCode: banner.targetPlanCode,
+        validFromUtc: banner.validFromUtc,
+        validToUtc: banner.validToUtc,
+        isActive: !banner.isActive
+      }),
+      updated => {
+        this.banners.update(list => list.map(b => b.id === updated.id ? updated : b));
+        this.alertService.success(updated.isActive ? 'Đã kích hoạt banner.' : 'Đã tạm ẩn banner.');
+      },
+      err => this.alertService.error(actionError(err, 'Không thể đổi trạng thái banner.'))
+    );
   }
 
   async deleteBanner(banner: SystemBannerDto): Promise<void> {
-    const confirmed = await this.alertService.confirmDelete({
-      title: 'Xóa vĩnh viễn banner?',
-      text: `Bạn có chắc chắn muốn xóa vĩnh viễn banner "${banner.title}"?`
-    });
-    if (!confirmed) {
-      return;
-    }
-    this.bannerService
-      .deleteBanner(banner.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          this.banners.update(list => list.filter(b => b.id !== banner.id));
-          this.alertService.success('Đã xóa banner.');
-        },
-        error: err => this.alertService.error(err?.error?.message || 'Không thể xóa banner.')
-      });
+    if (this.busy() || this.showModal()) return;
+    return confirmedAction(this.confirming, this.destroyRef,
+      () => this.alertService.confirmDelete({
+        title: 'Xóa vĩnh viễn banner?',
+        text: `Bạn có chắc chắn muốn xóa vĩnh viễn banner "${banner.title}"?`
+      }),
+      () => this.bannerService.deleteBanner(banner.id),
+      () => {
+        this.banners.update(list => list.filter(b => b.id !== banner.id));
+        this.alertService.success('Đã xóa banner.');
+      },
+      err => this.alertService.error(actionError(err, 'Không thể xóa banner.'))
+    );
   }
 
   private isSafeUrl(url: string): boolean {
-    const lower = url.toLowerCase();
-    return (
-      lower.startsWith('https://') ||
-      lower.startsWith('http://') ||
-      (lower.startsWith('/') && !lower.startsWith('//'))
-    );
+    if (/[\\\s]/.test(url)) return false;
+    if (url.startsWith('/')) return !url.startsWith('//');
+    return /^https?:\/\/[^/]/i.test(url) && URL.canParse(url);
   }
 
   private toDateTimeLocalInput(iso?: string | null): string {

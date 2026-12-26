@@ -591,6 +591,35 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
     expect(comp.verifiedScheduleKey()).toBeTruthy();
   });
 
+  it.each(['hourly', 'day use'])('allows %s without hidden overnight fields when the desk cannot read policies', (mode) => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    comp.openCreateModal();
+    comp.createForm.patchValue({
+      checkInTime: '', checkOutTime: '', roomTypeId: 'rt-101',
+      guestName: 'Khách kiểm thử', guestEmail: 'guest@example.invalid',
+      hourlyDate: '2026-10-15', hourlyStartTime: '09:00', hourlyEndTime: '11:00'
+    });
+    if (mode === 'day use') {
+      comp.applyDayUsePreset();
+    } else {
+      comp.createForm.patchValue({ rentalType: RentalType.Hourly });
+      comp.onRentalTypeChanged();
+    }
+    comp.onCalculateQuoteAndAvailability();
+    comp.selectedRoomId.set('room-101');
+    expect(comp.canSubmitCreate()).toBe(true);
+    comp.createForm.patchValue({ guestEmail: '' });
+    expect(comp.canSubmitCreate()).toBe(false);
+
+    comp.createForm.patchValue({ guestEmail: 'guest@example.invalid', rentalType: RentalType.Overnight });
+    comp.onRentalTypeChanged();
+    expect(comp.canCheckAvailability()).toBe(false);
+    expect(comp.createForm.get('checkInTime')?.invalid).toBe(true);
+    expect(comp.createForm.get('checkOutTime')?.invalid).toBe(true);
+    expect(comp.calculatedQuote()).toBeNull();
+  });
+
   it('8. should submit create reservation successfully with idempotency key and refresh list', () => {
     const comp = createComponent();
     comp.ngOnInit();
@@ -1668,6 +1697,23 @@ describe('ReservationsPage Logic, Quote Integration, Snapshot Display & Availabi
   });
 
   // ── Timeline & Walk-in Front-Desk Reception Tests (Phase 2 & 3) ─────────────
+
+  it('keeps incomplete calendar data hidden and resets after a successful retry', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    const rooms = new Subject<never>();
+    mockRoomService.getRooms.mockReturnValueOnce(rooms);
+    comp.setViewMode('timeline');
+    expect(comp.isTimelineLoading()).toBe(true);
+    rooms.error(new Error('offline'));
+    expect(comp.isTimelineLoading()).toBe(false);
+    expect(comp.timelineLoadFailed()).toBe(true);
+    expect(comp.timelineRooms()).toEqual([]);
+    expect(comp.timelineReservations()).toEqual([]);
+    comp.loadTimelineData();
+    expect(comp.timelineLoadFailed()).toBe(false);
+    expect(comp.timelineReservations().length).toBeGreaterThan(0);
+  });
 
   it('35. should toggle view mode between table and timeline and load timeline data', () => {
     const comp = createComponent();

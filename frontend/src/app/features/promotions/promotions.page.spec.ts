@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PromotionsPageComponent } from './promotions.page';
 import { PromotionDto } from '../../core/models/promotion.model';
@@ -49,6 +49,37 @@ describe('Promotions management', () => {
     expect(page.availabilityLabel({ ...promo, currentUsage: 100 })).toBe('Tạm hết lượt');
     expect(page.availabilityLabel({ ...promo, currentUsage: 100, heldUsage: 0 })).toBe('Đã hết lượt');
     expect(page.availabilityLabel({ ...promo, endsAtUtc: promo.startsAtUtc })).toContain('Đã hết hạn');
+  });
+
+  it('keeps a pending promotion in the dialog and allows cancel after a failed save', () => {
+    const response = new Subject<PromotionDto>();
+    service.updatePromotion.mockReturnValueOnce(response);
+    const fixture = TestBed.createComponent(PromotionsPageComponent);
+    const page = fixture.componentInstance;
+    page.openEditModal(promo);
+    fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="dialog"]')!;
+    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const cancel = dialog.querySelector<HTMLButtonElement>('app-dialog-actions button[type="button"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Đóng hộp thoại khuyến mãi"]')!;
+    submit.click();
+    fixture.detectChanges();
+    expect(service.updatePromotion).toHaveBeenCalledTimes(1);
+    expect(dialog.querySelector('[role="status"]')?.textContent?.trim()).toBeTruthy();
+    for (const button of [submit, cancel, close]) {
+      expect(button.disabled).toBe(true);
+      button.click();
+    }
+    dialog.click();
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    expect(page.showModal()).toBe(true);
+    expect(service.updatePromotion).toHaveBeenCalledTimes(1);
+    response.error({ error: { message: 'Lỗi lưu mã' } });
+    fixture.detectChanges();
+    expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+    expect(submit.disabled).toBe(false);
+    cancel.click();
+    expect(page.showModal()).toBe(false);
   });
 
   it('submits single-night promotions as date-only without shifting the booking window', () => {

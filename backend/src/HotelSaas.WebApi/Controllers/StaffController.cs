@@ -47,11 +47,15 @@ public sealed class StaffController : ControllerBase
         [FromQuery] bool? isActive,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(new GetStaffMembersQuery
         {
             Search = search,
+            SortBy = sortBy,
+            SortDirection = sortDirection,
             PropertyId = propertyId,
             StaffRole = staffRole,
             IsActive = isActive,

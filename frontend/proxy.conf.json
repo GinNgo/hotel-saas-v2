@@ -1,4 +1,9 @@
 {
+  "^/health/ready(?:[?]|$)": {
+    "target": "https://luxustay.duckdns.org",
+    "secure": true,
+    "changeOrigin": true
+  },
   "/api": {
     "target": "https://luxustay.duckdns.org",
     "secure": true,

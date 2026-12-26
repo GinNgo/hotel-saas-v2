@@ -362,6 +362,8 @@ public sealed class MultiTenantSaaSRbacFlowTests
                 var createStaffHandler = new CreateStaffMemberCommandHandler(
                     staffCtx,
                     new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                    new MutableUserContext(new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                        new MutablePropertyService { IsTenantWide = true }),
                     passwordHasher);
 
                 var createdStaff = await createStaffHandler.Handle(new CreateStaffMemberCommand
@@ -454,6 +456,8 @@ public sealed class MultiTenantSaaSRbacFlowTests
                 var multiStaffHandler = new CreateStaffMemberCommandHandler(
                     multiCtx,
                     new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                    new MutableUserContext(new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                        new MutablePropertyService { IsTenantWide = true }),
                     passwordHasher);
 
                 var assignB1 = await multiStaffHandler.Handle(new CreateStaffMemberCommand

@@ -262,30 +262,27 @@ describe('ReservationService', () => {
     );
   });
 
-  it('9. should call getTimelineReservations with pageSize 200 and return item array', () => {
-    const mockItems = [
-      { id: 'res-1', confirmationCode: 'RES-001' },
-      { id: 'res-2', confirmationCode: 'RES-002' }
-    ];
-
-    mockHttp.get.mockReturnValue(of({
-      items: mockItems,
-      totalCount: 2,
-      page: 1,
-      pageSize: 200
+  it('loads all calendar pages with the same property and date window', () => {
+    const first = Array.from({ length: 100 }, (_, i) => ({ id: String(i + 1) }));
+    mockHttp.get.mockReturnValueOnce(of({
+      items: first, totalCount: 101, page: 1, pageSize: 100, totalPages: 2
+    })).mockReturnValueOnce(of({
+      items: [{ id: '101' }], totalCount: 101, page: 2, pageSize: 100, totalPages: 2
     }));
 
-    service.getTimelineReservations('prop-123', '2026-10-15', '2026-10-22').subscribe(items => {
-      expect(items.length).toBe(2);
-      expect(items[0].confirmationCode).toBe('RES-001');
-    });
-
-    expect(mockHttp.get).toHaveBeenCalledWith(
-      `${environment.apiUrl}/reservations`,
-      expect.objectContaining({
-        params: expect.anything()
-      })
-    );
+    const next = vi.fn();
+    service.getTimelineReservations('prop-123', '2026-10-15', '2026-10-22').subscribe(next);
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(next.mock.calls[0][0].map((item: { id: string }) => item.id)).toEqual([...first.map(item => item.id), '101']);
+    expect(mockHttp.get).toHaveBeenCalledTimes(2);
+    for (const [i, [url, options]] of mockHttp.get.mock.calls.entries()) {
+      expect(url).toBe(environment.apiUrl + '/reservations');
+      expect(options.params.get('propertyId')).toBe('prop-123');
+      expect(options.params.get('from')).toBe('2026-10-15');
+      expect(options.params.get('to')).toBe('2026-10-22');
+      expect(options.params.get('page')).toBe(String(i + 1));
+      expect(options.params.get('pageSize')).toBe('100');
+    }
   });
 });
 

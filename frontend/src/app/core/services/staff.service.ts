@@ -26,8 +26,12 @@ import {
 
 type StaffPage = PagedResult<StaffMemberDto> & { roleCounts?: StaffRoleCounts };
 
+export type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
+
 export interface GetStaffFilter {
   search?: string;
+  sortBy?: StaffSortField;
+  sortDirection?: 'asc' | 'desc';
   propertyId?: string;
   staffRole?: StaffRole;
   isActive?: boolean;
@@ -61,6 +65,8 @@ export class StaffService {
     if (filter?.propertyId) params = params.set('propertyId', filter.propertyId);
     if (filter?.staffRole !== undefined) params = params.set('staffRole', filter.staffRole.toString());
     if (filter?.isActive !== undefined) params = params.set('isActive', filter.isActive.toString());
+    if (filter?.sortBy) params = params.set('sortBy', filter.sortBy);
+    if (filter?.sortDirection) params = params.set('sortDirection', filter.sortDirection);
     if (filter?.page) params = params.set('page', filter.page.toString());
     if (filter?.pageSize) params = params.set('pageSize', filter.pageSize.toString());
 

@@ -10,7 +10,6 @@ using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Platform.DTOs;
 using HotelSaas.Application.Platform.Queries.GetPlatformOverview;
 using HotelSaas.Domain.Entities;
-using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,7 +19,7 @@ internal static class AdminPlanMappingHelper
 {
     internal static void EnsureSuperAdmin(ICurrentUserContext currentUser)
     {
-        if (currentUser.IsAuthenticated && currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền quản lý gói dịch vụ.");
         }

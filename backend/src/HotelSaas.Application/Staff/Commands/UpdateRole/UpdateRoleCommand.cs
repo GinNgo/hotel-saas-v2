@@ -51,7 +51,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         UpdateRoleCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenantService.TenantId;
+        var tenantId = StaffAccess.RequireTenant(_currentTenantService);
 
         var role = await _context.AccessRoles
             .Include(r => r.Permissions)
@@ -68,11 +68,12 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
             throw new BadRequestException("ERR_SYSTEM_ROLE_IMMUTABLE", "Không thể chỉnh sửa chức vụ mặc định của hệ thống.");
         }
 
-        if (tenantId.HasValue && role.TenantId.HasValue && role.TenantId.Value != tenantId.Value)
+        if (role.TenantId != tenantId)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền chỉnh sửa chức vụ của tổ chức khác.");
         }
 
+        var functions = await RoleGrants.ValidateAsync(_context, request.Permissions, cancellationToken);
         var oldName = role.Name;
         var oldDescription = role.Description;
         var oldPermissionSummary = role.Permissions
@@ -89,11 +90,6 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         _context.RolePermissions.RemoveRange(role.Permissions);
 
         // Add updated permissions
-        var functionIds = request.Permissions.Select(p => p.FunctionId).Distinct().ToList();
-        var functions = await _context.PermissionFunctions
-            .Where(f => functionIds.Contains(f.Id))
-            .ToDictionaryAsync(f => f.Id, cancellationToken);
-
         var newRolePermissions = new List<RolePermission>();
         foreach (var p in request.Permissions)
         {
@@ -124,7 +120,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
 
         if (metadataChanged || permissionsChanged)
         {
-            var auditTenantId = role.TenantId ?? tenantId ?? Guid.Empty;
+            var auditTenantId = tenantId;
             if (auditTenantId != Guid.Empty)
             {
                 try
@@ -165,7 +161,7 @@ public sealed class UpdateRoleCommandHandler : IRequestHandler<UpdateRoleCommand
         await _context.SaveChangesAsync(cancellationToken);
 
         var count = await _context.TenantStaffMembers
-            .CountAsync(s => s.RoleId == role.Id, cancellationToken);
+            .CountAsync(s => s.TenantId == tenantId && s.RoleId == role.Id, cancellationToken);
 
         var permissionDtos = newRolePermissions.Select(rp =>
         {

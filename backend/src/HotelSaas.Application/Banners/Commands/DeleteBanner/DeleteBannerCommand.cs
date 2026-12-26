@@ -4,8 +4,8 @@ using System.Threading.Tasks;
 using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Platform;
 using HotelSaas.Domain.Entities;
-using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -35,7 +35,7 @@ public sealed class DeleteBannerCommandHandler : IRequestHandler<DeleteBannerCom
 
     public async Task<Unit> Handle(DeleteBannerCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền xóa System Banner.");
         }

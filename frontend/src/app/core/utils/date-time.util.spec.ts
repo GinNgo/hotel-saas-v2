@@ -8,6 +8,8 @@ import {
   parseDateParts,
   formatCalendarDate,
   parseCalendarDate,
+  getTodayVnDateString,
+  addDaysToDateString,
   getStartOfDayUtc,
   getStartOfNextDayUtc,
   formatBusinessDate,
@@ -15,6 +17,18 @@ import {
 } from './date-time.util';
 
 describe('DateTime Utilities - Strict Validation & Vietnam Business Timezone', () => {
+  it('rolls the business day at Vietnamese midnight, independently of the device time zone', () => {
+    expect(getTodayVnDateString(new Date('2027-12-31T16:59:59Z'))).toBe('2027-12-31');
+    expect(getTodayVnDateString(new Date('2027-12-31T17:00:00Z'))).toBe('2028-01-01');
+  });
+
+  it('adds calendar days without rolling invalid input into a different month', () => {
+    expect(addDaysToDateString('2028-02-28', 1)).toBe('2028-02-29');
+    expect(addDaysToDateString('2028-03-01', -1)).toBe('2028-02-29');
+    expect(addDaysToDateString('2027-02-29', 1)).toBe('');
+    expect(addDaysToDateString('', 1)).toBe('');
+  });
+
   describe('1. Leap Year Calculation (isLeapYear)', () => {
     it('identifies standard leap years divisible by 4', () => {
       expect(isLeapYear(2024)).toBe(true);

@@ -552,7 +552,10 @@ describe('RefundApprovalComponent — Task Week 05 T01 (Decision D23 Verificatio
       };
       mockPaymentService.getRefundRequestDetail.mockReturnValueOnce(of(completed));
       mockPaymentService.getRefundRequests.mockReturnValueOnce(of({ items: [completed], totalCount: 1 }));
+      const paid = vi.fn();
+      component.payoutConfirmed.subscribe(paid);
       click('Xác nhận Đã Chi Trả');
+      expect(paid).toHaveBeenCalledWith('prop-1');
       expect(mockPaymentService.confirmRefundPayout).toHaveBeenCalledWith('pay-002', 'prop-1', {
         payoutMethod: PaymentMethod.Cash, bankTransactionRef: 'PC-45', notes: undefined
       });

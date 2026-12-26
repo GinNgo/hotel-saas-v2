@@ -135,6 +135,7 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     };
 
     mockReservationService = {
+      getTimelineReservations: vi.fn(() => of([sampleRooms[1].activeReservation!])),
       getReservations: vi.fn().mockReturnValue(of({ items: [sampleRooms[1].activeReservation!], totalCount: 1 })),
       createReservation: vi.fn().mockReturnValue(of(sampleRooms[1].activeReservation!)),
       addFolioItem: vi.fn().mockReturnValue(of({
@@ -187,6 +188,59 @@ describe('RoomsPage — Timeline Gantt Chart & Minibar Folio Tests', () => {
     fixture = TestBed.createComponent(RoomsPage);
     component = fixture.componentInstance;
     fixture.detectChanges();
+  });
+
+  it('keeps the 101st room, room type, active stay and calendar booking', () => {
+    const result = <T>(items: T[], page: number) => of({
+      items: items.slice((page - 1) * 100, page * 100), page, pageSize: 100,
+      totalCount: items.length, totalPages: Math.ceil(items.length / 100)
+    });
+    const rooms = Array.from({ length: 101 }, (_, i) =>
+      ({ ...sampleRooms[0], id: 'r' + i, roomNumber: String(i + 1) }));
+    const bookings = rooms.map(room => ({ ...sampleRooms[1].activeReservation!, roomId: room.id }));
+    mockRoomService.getRooms.mockImplementation(({ page }: { page: number }) => result(rooms, page));
+    mockRoomTypeService.getRoomTypes.mockImplementation((_: unknown, page: number) =>
+      result(rooms.map(room => ({ id: room.id, name: room.roomNumber })), page));
+    mockReservationService.getReservations.mockImplementation(({ page }: { page: number }) =>
+      result(bookings, page));
+
+    mockReservationService.getTimelineReservations.mockReturnValue(of(bookings));
+    component.loadData();
+    expect(component.rooms()).toHaveLength(101);
+    expect(component.rooms()[100].activeReservation?.roomId).toBe('r100');
+    expect(component.allTimelineReservations()).toHaveLength(101);
+    expect(component.roomTypes()).toHaveLength(101);
+    expect(component.isLoading()).toBe(false);
+  });
+
+  it('requests the visible calendar range again when the dates or day count change', () => {
+    component.timelineStartDate.set('2026-12-26');
+    component.setTimelineDays(14);
+    expect(mockReservationService.getTimelineReservations).toHaveBeenLastCalledWith(
+      'prop-1', '2026-12-26', '2027-01-08');
+    component.nextTimeline();
+    expect(mockReservationService.getTimelineReservations).toHaveBeenLastCalledWith(
+      'prop-1', '2027-01-09', '2027-01-22');
+  });
+
+  it('does not expose walk-in slots until the calendar loads successfully', () => {
+    fixture.detectChanges();
+    const pending = new Subject<never>();
+    mockReservationService.getTimelineReservations.mockReturnValueOnce(pending);
+    component.viewMode.set('timeline');
+    component.loadTimelineReservations();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('Đang tải lịch đặt phòng');
+    expect(root.querySelector('button[aria-label^="Nhận phòng nhanh cho phòng"]')).toBeNull();
+    pending.error(new Error('offline'));
+    fixture.detectChanges();
+    expect(root.textContent).toContain('Không thể tải lịch đặt phòng');
+    expect(root.querySelector('button[aria-label^="Nhận phòng nhanh cho phòng"]')).toBeNull();
+    component.loadTimelineReservations();
+    fixture.detectChanges();
+    expect(component.timelineState()).toBe('ready');
+    expect(root.querySelector('button[aria-label^="Nhận phòng nhanh cho phòng"]')).not.toBeNull();
   });
 
   it('distinguishes a missing rate from a zero rate on the room board', () => {

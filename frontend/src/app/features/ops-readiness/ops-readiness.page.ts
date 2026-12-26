@@ -5,7 +5,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 import { LoadingOverlayService } from '../../core/services/loading-overlay.service';
 import {
   LokiLogQueryResultDto,
@@ -59,33 +59,31 @@ import {
               <span
                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border"
                 [ngClass]="
-                  checkingHealth()
-                    ? 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
-                    : liveHealth()?.status === 'ready'
-                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                      : 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                  liveStatus() === 'ready'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                    : liveStatus() === 'degraded'
+                      ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+                      : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700'
                 "
                 data-testid="live-health-status-badge"
+                role="status"
               >
                 <span
                   class="w-2 h-2 rounded-full"
                   [ngClass]="
-                    checkingHealth()
-                      ? 'bg-slate-400 animate-pulse motion-reduce:animate-none'
-                      : liveHealth()?.status === 'ready'
-                        ? 'bg-emerald-500 animate-pulse motion-reduce:animate-none'
-                        : 'bg-rose-500'
+                    liveStatus() === 'ready'
+                      ? 'bg-emerald-500 animate-pulse motion-reduce:animate-none'
+                      : liveStatus() === 'degraded' ? 'bg-rose-500' : 'bg-slate-400'
                   "
                   aria-hidden="true"
                 ></span>
                 <span>
-                  {{
-                    checkingHealth()
-                      ? 'Đang kiểm tra...'
-                      : liveHealth()?.status === 'ready'
-                        ? 'Hệ thống Sẵn sàng (Ready)'
-                        : 'Hệ thống Gián đoạn (Degraded)'
-                  }}
+                  @switch (liveStatus()) {
+                    @case ('checking') { {{ i18n.pick('Đang kiểm tra...', 'Checking...') }} }
+                    @case ('ready') { {{ i18n.pick('Hệ thống Sẵn sàng (Ready)', 'Ready') }} }
+                    @case ('degraded') { {{ i18n.pick('Hệ thống Gián đoạn (Degraded)', 'Degraded') }} }
+                    @default { {{ i18n.pick('Chưa xác định trạng thái', 'Status unknown') }} }
+                  }
                 </span>
               </span>
               <code class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
@@ -96,7 +94,7 @@ import {
               {{ 'opsReadiness.liveHealthHeading' | t }}
             </h2>
             <p class="text-xs text-slate-500 dark:text-slate-400">
-              Kiểm tra kết nối trực tiếp tới WebAPI &amp; PostgreSQL thực tế, kèm lối tắt tới bảng điều khiển Grafana &amp; Loki.
+              {{ i18n.pick('Kiểm tra kết nối tới WebAPI và PostgreSQL. Xem thêm trên Grafana và Loki.', 'Check WebAPI and PostgreSQL connectivity. See Grafana and Loki for details.') }}
             </p>
           </div>
 
@@ -141,31 +139,34 @@ import {
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
             <div>
-              <div class="text-slate-500 dark:text-slate-400 font-semibold">Kết nối Cơ sở dữ liệu (PostgreSQL)</div>
+              <div class="text-slate-500 dark:text-slate-400 font-semibold">{{ i18n.pick('Kết nối Cơ sở dữ liệu (PostgreSQL)', 'Database connection (PostgreSQL)') }}</div>
               <div
                 class="mt-1 text-sm font-extrabold"
                 [ngClass]="
-                  liveHealth()?.database === 'connected'
+                  liveDatabase() === 'connected'
                     ? 'text-emerald-700 dark:text-emerald-400'
-                    : 'text-rose-700 dark:text-rose-400'
+                    : liveDatabase() === 'unreachable'
+                      ? 'text-rose-700 dark:text-rose-400'
+                      : 'text-slate-700 dark:text-slate-200'
                 "
                 data-testid="live-health-db-status"
               >
-                {{
-                  checkingHealth() && !liveHealth()
-                    ? 'Đang kiểm tra...'
-                    : liveHealth()?.database === 'connected'
-                      ? 'Đã kết nối (Connected)'
-                      : 'Không thể kết nối (Unreachable)'
-                }}
+                @switch (liveDatabase()) {
+                  @case ('checking') { {{ i18n.pick('Đang kiểm tra...', 'Checking...') }} }
+                  @case ('connected') { {{ i18n.pick('Đã kết nối (Connected)', 'Connected') }} }
+                  @case ('unreachable') { {{ i18n.pick('Không thể kết nối (Unreachable)', 'Unreachable') }} }
+                  @default { {{ i18n.pick('Chưa xác định', 'Unknown') }} }
+                }
               </div>
             </div>
             <i
               class="pi text-lg"
               [ngClass]="
-                liveHealth()?.database === 'connected'
+                liveDatabase() === 'connected'
                   ? 'pi-database text-emerald-700 dark:text-emerald-400'
-                  : 'pi-exclamation-triangle text-rose-600 dark:text-rose-400'
+                  : liveDatabase() === 'unreachable'
+                    ? 'pi-exclamation-triangle text-rose-600 dark:text-rose-400'
+                    : 'pi-question-circle text-slate-500 dark:text-slate-400'
               "
               aria-hidden="true"
             ></i>
@@ -173,7 +174,7 @@ import {
 
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
             <div>
-              <div class="text-slate-500 dark:text-slate-400 font-semibold">Độ trễ phản hồi API</div>
+              <div class="text-slate-500 dark:text-slate-400 font-semibold">{{ i18n.pick('Độ trễ phản hồi API', 'API latency') }}</div>
               <div class="mt-1 text-sm font-extrabold font-mono text-slate-900 dark:text-slate-100 tabular-nums" data-testid="live-health-latency">
                 {{ liveHealth() ? liveHealth()!.latencyMs + ' ms' : '—' }}
               </div>
@@ -183,7 +184,7 @@ import {
 
           <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 flex items-center justify-between gap-2">
             <div>
-              <div class="text-slate-500 dark:text-slate-400 font-semibold">Lần kiểm tra gần nhất</div>
+              <div class="text-slate-500 dark:text-slate-400 font-semibold">{{ 'opsReadiness.lastChecked' | t }}</div>
               <div class="mt-1 text-sm font-bold text-slate-800 dark:text-slate-100 tabular-nums">
                 {{ liveHealth()?.timestamp ? (liveHealth()!.timestamp | businessDateTime) : '—' }}
               </div>
@@ -192,10 +193,10 @@ import {
           </div>
         </div>
 
-        @if (liveHealth()?.errorMessage) {
+        @if (probeError(); as message) {
           <div role="alert" class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-200 text-xs font-medium flex items-center gap-2">
             <i class="pi pi-exclamation-circle text-rose-600 dark:text-rose-400 shrink-0" aria-hidden="true"></i>
-            <span>{{ liveHealth()!.errorMessage }}</span>
+            <span>{{ message }}</span>
           </div>
         }
 
@@ -1022,8 +1023,30 @@ export class OpsReadinessPage implements OnInit {
   private readonly systemHealth = inject(SystemHealthService);
   private readonly destroyRef = inject(DestroyRef);
 
+  protected readonly i18n = inject(I18nService);
   readonly liveHealth = signal<SystemReadinessResult | null>(null);
   readonly checkingHealth = signal<boolean>(false);
+  protected readonly liveStatus = computed(() => this.checkingHealth() ? 'checking' : this.liveHealth()?.status);
+  protected readonly liveDatabase = computed(() => this.checkingHealth() ? 'checking' : this.liveHealth()?.database);
+  protected readonly probeError = computed(() => {
+    if (this.checkingHealth()) return null;
+    switch (this.liveHealth()?.issue) {
+      case 'database':
+        return this.i18n.pick('Cơ sở dữ liệu hiện không thể kết nối.', 'The database is unreachable.');
+      case 'invalid-response':
+        return this.i18n.pick(
+          'Không đọc được trạng thái. Kiểm tra đường dẫn và phản hồi của /health/ready.',
+          'Unable to read the status. Check the route and response for /health/ready.'
+        );
+      case 'unavailable':
+        return this.i18n.pick(
+          'Không thể kết nối tới điểm kiểm tra /health/ready. Vui lòng thử lại.',
+          'Cannot reach /health/ready. Try again.'
+        );
+      default:
+        return null;
+    }
+  });
 
   readonly obsStackStatus = signal<ObservabilityStackStatusDto | null>(null);
   readonly formMinLogLevel = signal<string>('Information');

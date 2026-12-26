@@ -1,3 +1,6 @@
+import { loadAllPages } from '../../core/utils/load-all-pages';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -22,7 +25,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { ActivatedRoute, Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
-import { Subject, Subscription } from 'rxjs';
+import { forkJoin, of, Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { BusinessDatePipe, VndCurrencyPipe } from '../../shared';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -57,9 +60,7 @@ import {
   PaymentDto,
   FolioDto,
   PaymentMethod,
-  PAYMENT_METHOD_LABELS,
   PaymentStatus,
-  PAYMENT_STATUS_LABELS,
   PaymentSummaryDto,
   CreatePaymentRequest as CreatePaymentDtoRequest
 } from '../../core/models/payment.model';
@@ -123,7 +124,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quản lý đặt phòng</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">{{ i18n?.t('reservations.manageTitle') ?? 'Quản lý đặt phòng' }}</h1>
             @if (activeProperty(); as prop) {
               <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                 {{ prop.name }}
@@ -833,6 +834,11 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               actionIcon="pi pi-building"
               (actionClick)="openContextSelector()"
             ></app-empty-state>
+          } @else if (timelineLoadFailed()) {
+            <div role="alert" class="p-4">
+              Không thể tải lịch đặt phòng.
+              <button type="button" (click)="loadTimelineData()" class="min-h-11 px-3 underline">Thử lại</button>
+            </div>
           } @else if (filteredTimelineRooms().length === 0) {
             <app-empty-state
               title="Không có phòng nào phù hợp"
@@ -1201,19 +1207,20 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                                 <td class="py-1.5 px-3 text-slate-600">{{ formatUtcTime(pay.createdAtUtc) }}</td>
                                 <td class="py-1.5 px-3 font-medium text-slate-800">
                                   <span class="inline-flex items-center gap-1">
-                                    <i class="pi" [ngClass]="pay.method === PaymentMethod.Cash ? 'pi-money-bill text-emerald-600' : 'pi-building-columns text-blue-600'"></i>
-                                    {{ pay.methodName }}
+                                    <i class="pi" [ngClass]="paymentMethodCode(pay.method) === PaymentMethod.Cash ? 'pi-money-bill text-emerald-600' : 'pi-building-columns text-blue-600'"></i>
+                                    {{ paymentMethodLabel(pay.method) }}
                                   </span>
                                 </td>
-                                <td class="py-1.5 px-3 text-slate-600 truncate max-w-[150px]" [title]="pay.transactionRef || ''">
-                                  {{ pay.transactionRef || '—' }}
+                                <td class="py-1.5 px-3 text-slate-600 truncate max-w-[150px]" [title]="businessReference(pay.transactionRef) || ''">
+                                  {{ businessReference(pay.transactionRef) || '—' }}
                                 </td>
                                 <td class="py-1.5 px-3 text-right font-semibold text-slate-800 tabular-nums">
                                   {{ pay.amount | vndCurrency }}
                                 </td>
                                 <td class="py-1.5 px-3 text-center">
-                                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                                    {{ pay.statusName }}
+                                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                                        [ngClass]="isPaymentComplete(pay.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'">
+                                    {{ paymentStatusLabel(pay.status) }}
                                   </span>
                                 </td>
                               </tr>
@@ -2603,6 +2610,12 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private readonly locationService = inject(LocationService, { optional: true });
   private readonly policyService = inject(PolicyService);
   private readonly paymentService = inject(PaymentService);
+  protected readonly i18n = inject(I18nService, { optional: true });
+  readonly paymentMethodCode = methodCode;
+  readonly businessReference = businessReference;
+  readonly paymentMethodLabel = (value: string | number) => methodLabel(value, this.i18n);
+  readonly paymentStatusLabel = (value: string | number) => statusLabel(value, this.i18n);
+  readonly isPaymentComplete = (value: string | number) => statusCode(value) === PaymentStatus.Completed;
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
   private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
@@ -2633,6 +2646,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly timelineRooms = signal<RoomDto[]>([]);
   readonly timelineReservations = signal<ReservationDto[]>([]);
   readonly isTimelineLoading = signal<boolean>(false);
+  readonly timelineLoadFailed = signal(false);
   readonly timelineFloorFilter = signal<number | null>(null);
   readonly timelineRoomTypeFilter = signal<string | null>(null);
 
@@ -2890,7 +2904,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private paymentSub?: Subscription;
   private minibarSub?: Subscription;
   private summarySub?: Subscription;
-  private timelineRoomsSub?: Subscription;
   private timelineResSub?: Subscription;
   private provincesSub?: Subscription;
   private wardsSub?: Subscription;
@@ -3119,6 +3132,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     this.timelineRooms.set([]);
     this.timelineReservations.set([]);
+    this.isTimelineLoading.set(false);
+    this.timelineLoadFailed.set(false);
 
     if (newPropertyId) {
       this.loadReservations();
@@ -3143,7 +3158,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.paymentSub?.unsubscribe();
     this.minibarSub?.unsubscribe();
     this.summarySub?.unsubscribe();
-    this.timelineRoomsSub?.unsubscribe();
     this.timelineResSub?.unsubscribe();
     this.provincesSub?.unsubscribe();
     this.wardsSub?.unsubscribe();
@@ -3299,13 +3313,12 @@ export class ReservationsPage implements OnInit, OnDestroy {
     }
 
     this.roomTypesSub?.unsubscribe();
-    this.roomTypesSub = this.roomTypeService
-      .getRoomTypes(undefined, 1, 100)
+    this.roomTypesSub = loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
+        next: (items) => {
           if (this.activeProperty()?.id !== propId) return;
-          this.roomTypes.set(res.items || []);
+          this.roomTypes.set(items);
           this.cdr?.markForCheck();
         },
         error: () => {
@@ -3492,6 +3505,16 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   onRentalTypeChanged(): void {
+    // An hourly stay only uses hourlyDate and the two hourly time fields.
+    const hourly = this.createForm.get('rentalType')?.value === RentalType.Hourly;
+    for (const key of ['checkInDate', 'checkInTime', 'checkOutDate', 'checkOutTime']) {
+      const control = this.createForm.get(key);
+      if (hourly) {
+        control?.disable({ emitEvent: false });
+      } else {
+        control?.enable({ emitEvent: false });
+      }
+    }
     this.resetCalculatedQuoteAndAvailability();
   }
 
@@ -4729,7 +4752,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           this.isSubmittingPayment.set(false);
           this.currentPaymentIdempotencyKey = null;
           this.lastPaymentFingerprint = null;
-          this.alertService.toastSuccess(`Thu tiền thành công: ${this.vndPipe.transform(payment.amount)} (${payment.methodName}).`);
+          this.alertService.toastSuccess(`Thu tiền thành công: ${this.vndPipe.transform(payment.amount)} (${this.paymentMethodLabel(payment.method)}).`);
 
           if (this.selectedReservationDetail()?.id === detail.id) {
             this.loadFolio(detail.id, propId);
@@ -4832,52 +4855,39 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   loadTimelineData(): void {
+    this.timelineResSub?.unsubscribe();
+    this.timelineLoadFailed.set(false);
     const propId = this.activeProperty()?.id;
     if (!propId) {
       this.timelineRooms.set([]);
       this.timelineReservations.set([]);
+      this.isTimelineLoading.set(false);
       return;
     }
 
-    this.isTimelineLoading.set(true);
     const startDate = this.timelineStartDate();
     const endDate = addDaysToDateString(startDate, this.timelineDaysCount() + 1);
-
-    // 1. Load rooms for property
-    this.timelineRoomsSub?.unsubscribe();
-    if (this.roomService) {
-      this.timelineRoomsSub = this.roomService
-        .getRooms({ pageSize: 100 })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (res) => {
-            this.timelineRooms.set(res.items || []);
-            this.cdr?.markForCheck();
-          },
-          error: () => {
-            this.timelineRooms.set([]);
-            this.cdr?.markForCheck();
-          }
-        });
-    }
-
-    // 2. Load reservations in timeline window
-    this.timelineResSub?.unsubscribe();
-    this.timelineResSub = this.reservationService
-      .getTimelineReservations(propId, startDate, endDate)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (items) => {
-          this.timelineReservations.set(items || []);
-          this.isTimelineLoading.set(false);
-          this.cdr?.markForCheck();
-        },
-        error: () => {
-          this.timelineReservations.set([]);
-          this.isTimelineLoading.set(false);
-          this.cdr?.markForCheck();
-        }
-      });
+    const roomService = this.roomService;
+    this.isTimelineLoading.set(true);
+    this.timelineResSub = forkJoin({
+      rooms: roomService
+        ? loadAllPages((page, pageSize) => roomService.getRooms({ page, pageSize }))
+        : of([]),
+      bookings: this.reservationService.getTimelineReservations(propId, startDate, endDate)
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ rooms, bookings }) => {
+        if (this.activeProperty()?.id !== propId) return;
+        this.timelineRooms.set(rooms);
+        this.timelineReservations.set(bookings);
+        this.isTimelineLoading.set(false);
+      },
+      error: () => {
+        this.timelineRooms.set([]);
+        this.timelineReservations.set([]);
+        this.timelineLoadFailed.set(true);
+        this.isTimelineLoading.set(false);
+      }
+    });
   }
 
   goToToday(): void {

@@ -6,8 +6,8 @@ using HotelSaas.Application.Banners.DTOs;
 using HotelSaas.Application.Banners.Queries.GetActiveBanners;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Platform;
 using HotelSaas.Domain.Entities;
-using HotelSaas.Domain.Enums;
 using MediatR;
 
 namespace HotelSaas.Application.Banners.Commands.CreateBanner;
@@ -63,7 +63,7 @@ public sealed class CreateBannerCommandHandler : IRequestHandler<CreateBannerCom
 
     public async Task<SystemBannerDto> Handle(CreateBannerCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền tạo System Banner.");
         }

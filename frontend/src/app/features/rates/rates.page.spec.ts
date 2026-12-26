@@ -277,6 +277,35 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     expect(comp.clientErrors().some(e => e.includes('Vui lòng nhập giá thuê qua đêm tiêu chuẩn'))).toBe(true);
   });
 
+  it('synchronizes cached picker values and the exclusive end boundary with edits and resets', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    comp.openCreateModal();
+    const originalStart = comp.effectiveFromDateValue();
+    const originalEnd = comp.effectiveToDateValue();
+    expect(originalStart).toBeInstanceOf(Date);
+    expect(originalEnd).toBeInstanceOf(Date);
+    comp.rateForm.patchValue({ changeReason: 'Cập nhật' });
+    expect(comp.effectiveFromDateValue()).toBe(originalStart);
+    expect(comp.effectiveToDateValue()).toBe(originalEnd);
+    comp.onEffectiveFromChange(new Date(2096, 1, 28));
+    expect(comp.effectiveFromDateValue()).toEqual(new Date(2096, 1, 28, 12));
+    expect(comp.minEffectiveToDateObj()).toEqual(new Date(2096, 1, 29, 12));
+    comp.onEffectiveToChange(new Date(2096, 2, 1));
+    expect(comp.effectiveToDateValue()).toEqual(new Date(2096, 2, 1, 12));
+    comp.onEffectiveToChange(null);
+    expect(comp.effectiveToDateValue()).toBeNull();
+    expect(comp.rateForm.get('effectiveTo')?.hasError('required')).toBe(true);
+    comp.onEffectiveFromChange(null);
+    expect(comp.effectiveFromDateValue()).toBeNull();
+    expect(comp.rateForm.get('effectiveFrom')?.hasError('required')).toBe(true);
+    comp.closeCreateModal();
+    comp.openCreateModal();
+    expect(comp.effectiveFromDateValue()).toEqual(originalStart);
+    expect(comp.effectiveToDateValue()).toEqual(originalEnd);
+    expect(comp.rateForm.pristine).toBe(true);
+  });
+
   it('5. should reject effectiveFrom in past and effectiveTo <= effectiveFrom', () => {
     const comp = createComponent();
     comp.ngOnInit();

@@ -1,3 +1,5 @@
+import { Subscription } from 'rxjs';
+import { loadAllPages } from '../../core/utils/load-all-pages';
 import {
   Component,
   OnInit,
@@ -24,6 +26,7 @@ import { RoomTypeDto, CreateRoomTypeRequest, UpdateRoomTypeRequest } from '../..
 import {
   PageHeaderComponent,
   StatCardComponent,
+  DialogActionsComponent,
   EmptyStateComponent,
   LoadingSpinnerComponent,
   VndCurrencyPipe
@@ -68,6 +71,7 @@ interface PresetRoomImage {
     RouterLink,
     PageHeaderComponent,
     StatCardComponent,
+    DialogActionsComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
     ContextSelectorDialogComponent,
@@ -572,6 +576,7 @@ interface PresetRoomImage {
             <button
               type="button"
               (click)="closeModal()"
+              [disabled]="isSubmitting()"
               aria-label="Đóng hộp thoại loại phòng"
               class="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
             >
@@ -763,25 +768,13 @@ interface PresetRoomImage {
               ></textarea>
             </div>
 
-            <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                (click)="closeModal()"
-                class="min-h-11 px-4 py-2.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="submit"
-                [disabled]="roomTypeForm.invalid || isSubmitting()"
-                class="min-h-11 px-5 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-300 text-white text-xs sm:text-sm font-semibold shadow-sm transition-all cursor-pointer inline-flex items-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-              >
-                @if (isSubmitting()) {
-                  <i class="pi pi-spin pi-spinner text-xs"></i>
-                }
-                <span>{{ editingRoomType() ? 'Lưu cập nhật' : 'Tạo loại phòng' }}</span>
-              </button>
-            </div>
+            <app-dialog-actions
+              [submitLabel]="editingRoomType() ? 'Lưu cập nhật' : 'Tạo loại phòng'"
+              cancelLabel="Hủy bỏ"
+              [submitDisabled]="roomTypeForm.invalid"
+              [saving]="isSubmitting()"
+              (cancelled)="closeModal()"
+            />
           </form>
         </div>
       </div>
@@ -1078,16 +1071,18 @@ export class RoomTypesPage implements OnInit, OnDestroy {
     }
   }
 
+  private roomTypesRequest?: Subscription;
+
   loadRoomTypes(): void {
+    this.roomTypesRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.roomTypeService
-      .getRoomTypes(undefined, 1, 100)
+    this.roomTypesRequest = loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: res => {
-          this.roomTypes.set(res?.items || []);
+        next: items => {
+          this.roomTypes.set(items);
           this.loading.set(false);
           this.cdr?.markForCheck();
         },

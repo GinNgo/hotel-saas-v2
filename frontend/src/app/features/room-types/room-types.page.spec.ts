@@ -9,6 +9,38 @@ import { RoomTypeService } from '../../core/services/room-type.service';
 import { RoomTypesPage } from './room-types.page';
 
 describe('Room type gallery', () => {
+  it('allows cancelling an invalid room type and blocks all dismissals during a save', () => {
+    TestBed.configureTestingModule({
+      imports: [RoomTypesPage],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: { activePropertyId: () => 'p', hasPermission: () => true } },
+        { provide: AlertService, useValue: {} },
+        { provide: RoomTypeService, useValue: { getRoomTypes: () => of({ items: [] }) } }
+      ]
+    });
+    const fixture = TestBed.createComponent(RoomTypesPage);
+    const page = fixture.componentInstance;
+    page.openCreateModal();
+    fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('[role="dialog"]')!;
+    const submit = dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const cancel = dialog.querySelector<HTMLButtonElement>('app-dialog-actions button[type="button"]')!;
+    const close = dialog.querySelector<HTMLButtonElement>('button[aria-label="Đóng hộp thoại loại phòng"]')!;
+    expect(submit.disabled).toBe(true);
+    expect(cancel.disabled).toBe(false);
+    page.isSubmitting.set(true);
+    fixture.detectChanges();
+    expect(close.disabled).toBe(true);
+    expect(cancel.disabled).toBe(true);
+    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(page.isModalOpen()).toBe(true);
+    page.isSubmitting.set(false);
+    fixture.detectChanges();
+    cancel.click();
+    expect(page.isModalOpen()).toBe(false);
+  });
+
   it('reports errors, updates the cover, reorders photos and restores the album when reopened', () => {
     let room: RoomTypeDto = {
       id: 'room-1', code: 'DLX', name: 'Deluxe', basePrice: 800000, maxOccupancy: 2,

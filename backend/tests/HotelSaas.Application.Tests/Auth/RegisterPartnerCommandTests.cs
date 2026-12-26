@@ -23,7 +23,7 @@ public sealed partial class RegisterPartnerCommandTests
 
     #region Local Async DbSet Helpers
 
-    private sealed class WritableAsyncDbSet<T> : DbSet<T>, IOrderedQueryable<T>, IAsyncEnumerable<T> where T : class
+    internal sealed class WritableAsyncDbSet<T> : DbSet<T>, IOrderedQueryable<T>, IAsyncEnumerable<T> where T : class
     {
         public List<T> Items { get; }
         private readonly IQueryable<T> _queryable;
@@ -41,6 +41,12 @@ public sealed partial class RegisterPartnerCommandTests
         public override EntityEntry<T> Add(T entity)
         {
             Items.Add(entity);
+            return null!;
+        }
+
+        public override EntityEntry<T> Remove(T entity)
+        {
+            Items.Remove(entity);
             return null!;
         }
 

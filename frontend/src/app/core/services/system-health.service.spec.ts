@@ -87,10 +87,25 @@ describe('SystemHealthService', () => {
     expect(result!.status).toBe('degraded');
     expect(result!.database).toBe('unreachable');
     expect(result!.httpStatus).toBe(503);
-    expect(result!.errorMessage).toContain('Cơ sở dữ liệu');
+    expect(result!.issue).toBe('database');
   });
 
-  it('falls back to degraded status on network error', () => {
+  it.each([
+    { status: 200, body: '<!doctype html><html></html>' },
+    { status: 200, body: { status: 'ready' } },
+    { status: 200, body: { status: 'ready', database: 'unreachable' } },
+    { status: 503, body: { message: 'Service unavailable' } }
+  ])('keeps the database state unknown for an invalid HTTP $status probe payload', ({ status, body }) => {
+    let result: SystemReadinessResult | undefined;
+    service.checkReadiness().subscribe(res => { result = res; });
+    httpMock.expectOne('/health/ready').flush(body, { status, statusText: 'Probe' });
+
+    expect(result).toMatchObject({
+      status: 'unknown', database: 'unknown', httpStatus: status, issue: 'invalid-response'
+    });
+  });
+
+  it('bounds the wait for a probe and leaves the database state unknown on network error', () => {
     let result: SystemReadinessResult | undefined;
     service.checkReadiness().subscribe(res => {
       result = res;
@@ -103,10 +118,11 @@ describe('SystemHealthService', () => {
     req.error(new ProgressEventCtor('error'));
 
     expect(result).toBeDefined();
-    expect(result!.status).toBe('degraded');
-    expect(result!.database).toBe('unreachable');
+    expect(req.request.timeout).toBe(10000);
+    expect(result!.status).toBe('unknown');
+    expect(result!.database).toBe('unknown');
     expect(result!.httpStatus).toBe(0);
-    expect(result!.errorMessage).toContain('/health/ready');
+    expect(result!.issue).toBe('unavailable');
   });
 
   it('fetches observability stack status, updates runtime settings, and queries Loki logs', () => {

@@ -17,7 +17,7 @@ import '@angular/compiler';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { AdminPlansPage } from './admin-plans.page';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -103,6 +103,8 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
     mockAlertService = {
       success: vi.fn(),
       error: vi.fn(),
+      confirmAction: vi.fn().mockResolvedValue(true),
+      confirmDelete: vi.fn().mockResolvedValue(true),
       info: vi.fn()
     };
 
@@ -193,11 +195,74 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
     expect(component.termPrice(10, 3, 5)).toBe(29);
   });
 
-  it('should toggle active status and update state', () => {
+  it('should toggle active status and update state', async () => {
     component.ngOnInit();
     const inactivePlan = samplePlans[2];
-    component.toggleActive(inactivePlan);
+    await component.toggleActive(inactivePlan);
     expect(mockPlansService.toggleActive).toHaveBeenCalledWith(inactivePlan.id);
     expect(mockAlertService.success).toHaveBeenCalled();
+  });
+  it('checks numeric inputs in the rendered editor and preserves changes after failure', async () => {
+    fixture.detectChanges();
+    component.openEditModal(samplePlans[0]);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+    const set = (id: string, value: string) => {
+      const input = root.querySelector<HTMLInputElement>(id)!;
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    set('#plan-monthly-price', '');
+    component.savePlan();
+    set('#plan-monthly-price', '0');
+    set('#plan-max-rooms', '0');
+    component.savePlan();
+    set('#plan-max-rooms', '1.5');
+    component.savePlan();
+    expect(mockPlansService.updatePlan).not.toHaveBeenCalled();
+    set('#plan-max-rooms', '23');
+    const req = new Subject<AdminSubscriptionPlanDto>();
+    mockPlansService.updatePlan.mockReturnValueOnce(req);
+    component.savePlan();
+    component.savePlan();
+    component.onEscapeKey();
+    expect(component.showModal()).toBe(true);
+    expect(mockPlansService.updatePlan).toHaveBeenCalledTimes(1);
+    expect(mockPlansService.updatePlan).toHaveBeenCalledWith('plan-1', expect.objectContaining({
+      maxRooms: 23, monthlyPrice: 0
+    }));
+    req.error({ error: { detail: 'Chưa lưu được' } });
+    expect(component.formMaxRooms).toBe(23);
+    expect(component.busy()).toBe(false);
+    expect(mockAlertService.error).toHaveBeenCalledWith('Chưa lưu được');
+    mockAlertService.confirmDelete.mockResolvedValueOnce(false);
+    await component.closeModal();
+    expect(component.showModal()).toBe(true);
+    await component.closeModal();
+    expect(component.showModal()).toBe(false);
+  });
+
+  it('locks the list until a confirmed status change completes and honors cancellation', async () => {
+    component.ngOnInit();
+    mockAlertService.confirmAction.mockResolvedValueOnce(false);
+    await component.toggleActive(samplePlans[0]);
+    expect(mockPlansService.toggleActive).not.toHaveBeenCalled();
+    const req = new Subject<AdminSubscriptionPlanDto>();
+    mockPlansService.toggleActive.mockReturnValueOnce(req);
+    await component.toggleActive(samplePlans[0]);
+    await component.toggleActive(samplePlans[0]);
+    expect(mockPlansService.toggleActive).toHaveBeenCalledTimes(1);
+    req.error(new Error('offline'));
+    expect(component.plans()[0].isActive).toBe(true);
+    expect(component.busy()).toBe(false);
+  });
+
+  it('keeps all KPIs when displaying the last plan', () => {
+    component.plans.set(Array.from({ length: 21 }, (_, i) => ({ ...samplePlans[0], id: String(i) })));
+    component.pagination.page.set(2);
+    expect(component.pagination.items().map(p => p.id)).toEqual(['20']);
+    expect(component.activePlansCount()).toBe(21);
   });
 });

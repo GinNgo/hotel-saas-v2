@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Invoices;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -140,15 +141,14 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
         // 4. Tải thanh toán đã hoàn tất
         var (fromUtc, toUtcExclusive) = ReportPaymentPeriod.UtcBounds(effectiveFrom, effectiveTo);
 
-        var paymentTotals = await _context.Payments
+        var payments = _context.Payments
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId.Value &&
                         propertyIds.Contains(p.PropertyId) &&
-                        p.Status == PaymentStatus.Completed &&
-                        (p.TransactionRef == null || !p.TransactionRef.Contains("REFUND")) &&
                         p.PaidAtUtc >= fromUtc &&
-                        p.PaidAtUtc < toUtcExclusive)
+                        p.PaidAtUtc < toUtcExclusive);
+        var paymentTotals = await InvoiceLedgerScope.CompletedReceipts(payments)
             .GroupBy(payment => payment.Method)
             .Select(group => new { Method = group.Key, Amount = group.Sum(payment => payment.Amount), Count = group.Count() })
             .ToListAsync(cancellationToken);

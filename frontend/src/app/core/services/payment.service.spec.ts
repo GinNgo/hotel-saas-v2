@@ -125,6 +125,7 @@ describe('PaymentService', () => {
 
     service.getPayments(filter).subscribe(data => {
       expect(data.items).toEqual([]);
+      expect(mockHttp.get.mock.calls[0][1].params.get('status')).toBe('2');
       expect(data.totalCount).toBe(0);
     });
 

@@ -20,6 +20,7 @@ using HotelSaas.Infrastructure.Hubs;
 using HotelSaas.Infrastructure.Services;
 using HotelSaas.WebApi.Logging;
 using HotelSaas.WebApi.Middleware;
+using HotelSaas.WebApi.Services;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.RateLimiting;
@@ -637,6 +638,126 @@ public sealed class ObservabilityMetricsAndLoggingTests
         {
             SelfLog.Disable();
         }
+    }
+
+    [Theory]
+    [InlineData(12d, LogEventLevel.Verbose)]
+    [InlineData(500d, LogEventLevel.Warning)]
+    [InlineData(null, LogEventLevel.Verbose)]
+    public void WebSocket_UsesHandshakeDurationInsteadOfConnectionLifetime(double? handshakeMs, LogEventLevel expected)
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Path = "/hubs/notifications";
+        context.Response.StatusCode = StatusCodes.Status101SwitchingProtocols;
+        if (handshakeMs.HasValue)
+        {
+            context.Items[CorrelationAndStructuredLogMiddleware.UpgradeElapsedItemKey] = handshakeMs.Value;
+        }
+
+        Assert.Equal(handshakeMs, CorrelationAndStructuredLogMiddleware.HttpElapsedMs(context, 60_000));
+        Assert.Equal(expected, Program.ResolveSerilogRequestLevel(context, 60_000, null));
+        Assert.Equal(LogEventLevel.Error, Program.ResolveSerilogRequestLevel(context, 60_000, new InvalidOperationException()));
+
+        context.Response.StatusCode = StatusCodes.Status200OK;
+        Assert.Equal(LogEventLevel.Warning, Program.ResolveSerilogRequestLevel(context, 500, null));
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+        Assert.Equal(LogEventLevel.Error, Program.ResolveSerilogRequestLevel(context, 1, null));
+    }
+
+    [Fact]
+    public async Task WebSocket_OnStartingCapturesHandshakeForHttpLatency()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.WebHost.UseTestServer();
+        builder.Services.AddSingleton<ICurrentTenantService, StubTenantService>();
+        builder.Services.AddSingleton<ICurrentPropertyService, StubPropertyService>();
+        builder.Services.AddSingleton<ICurrentUserContext, CurrentUserContext>();
+        await using var app = builder.Build();
+        app.UseMiddleware<CorrelationAndStructuredLogMiddleware>();
+        var measured = new TaskCompletionSource<object?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        app.Run(async ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status101SwitchingProtocols;
+            await ctx.Response.StartAsync();
+            measured.SetResult(ctx.Items[CorrelationAndStructuredLogMiddleware.UpgradeElapsedItemKey]);
+        });
+        await app.StartAsync();
+
+        var result = await app.GetTestServer().SendAsync(ctx =>
+        {
+            ctx.Request.Method = HttpMethods.Get;
+            ctx.Request.Path = "/hubs/notifications";
+        });
+        Assert.Equal(StatusCodes.Status101SwitchingProtocols, result.Response.StatusCode);
+        var handshake = Assert.IsType<double>(await measured.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+        Assert.True(handshake >= 0);
+    }
+
+    [Fact]
+    public async Task WebSocket_UnmeasuredUpgradeCountsRequestWithoutRecordingSocketLifetime()
+    {
+        // DefaultHttpContext has no server to fire OnStarting. A missing handshake must
+        // neither contribute a synthetic latency sample nor mask an exception.
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Testing" });
+        builder.Services.AddSingleton<ICurrentTenantService, StubTenantService>();
+        builder.Services.AddSingleton<ICurrentPropertyService, StubPropertyService>();
+        builder.Services.AddSingleton<ICurrentUserContext>(sp => new CurrentUserContext(
+            sp.GetRequiredService<ICurrentTenantService>(), sp.GetRequiredService<ICurrentPropertyService>()));
+        var telemetry = new PlatformTelemetryStore();
+        builder.Services.AddSingleton<IPlatformTelemetryStore>(telemetry);
+        await using var app = builder.Build();
+        var pipeline = new ApplicationBuilder(app.Services);
+        pipeline.UseMiddleware<CorrelationAndStructuredLogMiddleware>();
+        pipeline.Run(ctx =>
+        {
+            ctx.Response.StatusCode = StatusCodes.Status101SwitchingProtocols;
+            if (ctx.Items["throw"] is true)
+            {
+                throw new InvalidOperationException();
+            }
+            return Task.CompletedTask;
+        });
+        var invoke = pipeline.Build();
+        var context = new DefaultHttpContext { RequestServices = app.Services };
+        context.Request.Path = "/hubs/notifications";
+        context.Request.Method = HttpMethods.Get;
+        const string latencyCount = "hotelsaas_http_request_duration_seconds_count";
+        var before = SystemMetricsRegistry.ExportPrometheusText();
+        await invoke(context);
+        var after = SystemMetricsRegistry.ExportPrometheusText();
+        Assert.Equal(GetMetricValueOrZero(before, "hotelsaas_http_requests_total") + 1,
+            GetMetricValueOrZero(after, "hotelsaas_http_requests_total"));
+        Assert.Equal(GetMetricValueOrZero(before, latencyCount), GetMetricValueOrZero(after, latencyCount));
+        Assert.Empty(telemetry.GetRecentEvents(5));
+
+        var failed = new DefaultHttpContext { RequestServices = app.Services };
+        failed.Request.Path = "/hubs/notifications";
+        failed.Items["throw"] = true;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => invoke(failed));
+        var issue = Assert.Single(telemetry.GetRecentEvents(5));
+        Assert.Equal(500, issue.StatusCode);
+        Assert.Equal("Error", issue.Level);
+    }
+
+    [Fact]
+    public void RoutineReads_AreQuietOnlyWhenSuccessfulFastAndWithoutDiagnosticPayloads()
+    {
+        var context = new DefaultHttpContext();
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/api/rooms";
+        Assert.Equal(LogEventLevel.Verbose, Program.ResolveSerilogRequestLevel(context, 8, null));
+        Assert.Equal(LogEventLevel.Warning, Program.ResolveSerilogRequestLevel(context, 500, null));
+        context.Response.StatusCode = 403;
+        Assert.NotEqual(LogEventLevel.Verbose, Program.ResolveSerilogRequestLevel(context, 8, null));
+        context.Response.StatusCode = 200;
+        context.Request.Method = HttpMethods.Post;
+        Assert.Equal(LogEventLevel.Information, Program.ResolveSerilogRequestLevel(context, 8, null));
+        context.Request.Method = HttpMethods.Get;
+        context.Request.Path = "/api/payments";
+        Assert.Equal(LogEventLevel.Information, Program.ResolveSerilogRequestLevel(context, 8, null));
+        context.Request.Path = "/api/rooms";
+        context.Items[CorrelationAndStructuredLogMiddleware.ResponsePayloadItemKey] = "{}";
+        Assert.Equal(LogEventLevel.Information, Program.ResolveSerilogRequestLevel(context, 8, null));
     }
 
     [Fact]

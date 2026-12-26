@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Invoices;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reports.DTOs;
 using HotelSaas.Domain.Entities;
@@ -73,7 +74,6 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(p => p.TenantId == tenantId &&
-                        p.Status == PaymentStatus.Completed &&
                         p.PaidAtUtc >= fromUtc &&
                         p.PaidAtUtc < toUtcExclusive);
 
@@ -90,8 +90,7 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
 
         if (request.RoomTypeId.HasValue && request.RoomTypeId != Guid.Empty)
         {
-            var reservationIds = reservationsQuery.Select(reservation => reservation.Id);
-            paymentsQuery = paymentsQuery.Where(payment => reservationIds.Contains(payment.ReservationId));
+            paymentsQuery = paymentsQuery.Where(payment => scope.PaymentReservationIds.Contains(payment.ReservationId));
         }
 
         var paymentTotals = await GroupPaymentTotals(paymentsQuery).ToListAsync(cancellationToken);
@@ -148,10 +147,10 @@ public sealed class GetRevenueSummaryQueryHandler : IRequestHandler<GetRevenueSu
             group.Count()));
 
     /// <summary>Aggregates scoped payments by method after removing refund transactions.</summary>
-    internal static IQueryable<PaymentTotal> GroupPaymentTotals(IQueryable<Payment> payments) => payments
-        .Where(p => p.TransactionRef == null || !p.TransactionRef.ToUpper().Contains("REFUND"))
-        .GroupBy(p => p.Method)
-        .Select(group => new PaymentTotal(group.Key, group.Sum(p => p.Amount), group.Count()));
+    internal static IQueryable<PaymentTotal> GroupPaymentTotals(IQueryable<Payment> payments) =>
+        InvoiceLedgerScope.CompletedReceipts(payments)
+            .GroupBy(p => p.Method)
+            .Select(group => new PaymentTotal(group.Key, group.Sum(p => p.Amount), group.Count()));
 
     /// <summary>Database totals for a check-in and check-out date pair.</summary>
     internal sealed record StayTotal(DateOnly CheckInDate, DateOnly CheckOutDate, decimal Revenue, int Bookings);
