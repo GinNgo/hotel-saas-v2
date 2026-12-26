@@ -1510,7 +1510,7 @@ export interface StatusErrorState {
                       <span class="font-bold text-[var(--text-primary)] font-sans text-sm tabular-nums">{{ detail.totalAmount | vndCurrency }}</span>
                     </div>
 
-                    @if (detail.depositRequired > 0) {
+                    @if (detail.status !== 'Cancelled' && detail.depositRequired > 0) {
                       <div class="flex justify-between items-center text-[var(--text-secondary)]">
                         <span>{{ i18n.pick('Khoản đặt cọc yêu cầu:', 'Required deposit:') }}</span>
                         <span class="font-sans font-semibold text-[var(--status-warning-fg)] tabular-nums">{{ detail.depositRequired | vndCurrency }}</span>
@@ -1539,7 +1539,7 @@ export interface StatusErrorState {
                       </div>
                 }
 
-                    @if (detail.isFullyPaid) {
+                    @if (detail.status !== 'Cancelled' && detail.isFullyPaid) {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
                         <span class="text-[var(--text-muted)]">{{ i18n.pick('Tình trạng thanh toán:', 'Payment status:') }}</span>
                         <span class="font-bold text-[var(--status-success-fg)] flex items-center gap-1">
@@ -1547,7 +1547,7 @@ export interface StatusErrorState {
                           <span>{{ i18n.pick('Đã thanh toán đủ 100%', 'Paid in full') }}</span>
                         </span>
                       </div>
-                    } @else if (detail.paidAmount > 0) {
+                    } @else if (detail.status !== 'Cancelled' && detail.paidAmount > 0) {
                       <div class="pt-2 border-t border-[var(--border-subtle)] flex items-center justify-between text-xs">
                         <span class="text-[var(--text-muted)]">{{ i18n.pick('Tình trạng thanh toán:', 'Payment status:') }}</span>
                         <span class="font-semibold text-[var(--status-warning-fg)]">{{ i18n.pick('Đã thanh toán một phần', 'Partially paid') }}</span>
@@ -1682,7 +1682,11 @@ export interface StatusErrorState {
             <div class="border-b-2 border-slate-900 pb-3 mb-4 flex justify-between items-start">
               <div>
                 <div class="text-xs font-black tracking-widest text-slate-500 uppercase">
-                  {{ i18n.pick('LUXESTAY — XÁC NHẬN ĐẶT PHÒNG', 'LUXESTAY — BOOKING CONFIRMATION') }}
+                  @if (detail.status === 'Cancelled') {
+                    {{ i18n.pick('LUXESTAY — THÔNG TIN HỦY PHÒNG', 'LUXESTAY — CANCELLATION DETAILS') }}
+                  } @else {
+                    {{ i18n.pick('LUXESTAY — XÁC NHẬN ĐẶT PHÒNG', 'LUXESTAY — BOOKING CONFIRMATION') }}
+                  }
                 </div>
                 <h1 class="text-lg sm:text-xl font-extrabold text-slate-900 tracking-tight mt-0.5">
                   {{ getPrintDocumentTitle(detail.status) }}
@@ -1805,18 +1809,35 @@ export interface StatusErrorState {
                     <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Tổng tiền lưu trú (Đã bao gồm thuế & phí)', 'Total stay cost (including taxes and fees)') }}</td>
                     <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.totalAmount | vndCurrency }}</td>
                   </tr>
-                  <tr>
-                    <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Khoản đặt cọc yêu cầu', 'Required deposit') }}</td>
-                    <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.depositRequired | vndCurrency }}</td>
-                  </tr>
+                  @if (detail.status !== 'Cancelled') {
+                    <tr>
+                      <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Khoản đặt cọc yêu cầu', 'Required deposit') }}</td>
+                      <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.depositRequired | vndCurrency }}</td>
+                    </tr>
+                  }
                   <tr>
                     <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Số tiền đã thanh toán', 'Amount paid') }}</td>
                     <td class="py-1.5 px-3 text-right font-semibold text-[var(--status-success-fg)] tabular-nums">{{ detail.paidAmount | vndCurrency }}</td>
                   </tr>
-                  <tr class="bg-slate-50 font-bold">
-                    <td class="py-2 px-3 text-slate-900 uppercase text-xs">{{ i18n.pick('Tổng còn phải thanh toán', 'Outstanding balance') }}</td>
-                    <td class="py-2 px-3 text-right text-sm text-slate-900 font-sans tabular-nums font-bold">{{ detail.remainingBalance | vndCurrency }}</td>
-                  </tr>
+                  @if (detail.status === 'Cancelled') {
+                    @if (detail.cancellationFee != null) {
+                      <tr>
+                        <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Phí hủy phòng', 'Cancellation fee') }}</td>
+                        <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.cancellationFee | vndCurrency }}</td>
+                      </tr>
+                    }
+                    @if (detail.refundableAmount && detail.refundableAmount > 0) {
+                      <tr>
+                        <td class="py-1.5 px-3 text-slate-800">{{ i18n.pick('Số tiền yêu cầu hoàn', 'Refund requested') }}</td>
+                        <td class="py-1.5 px-3 text-right font-medium text-slate-900 tabular-nums">{{ detail.refundableAmount | vndCurrency }}</td>
+                      </tr>
+                    }
+                  } @else {
+                    <tr class="bg-slate-50 font-bold">
+                      <td class="py-2 px-3 text-slate-900 uppercase text-xs">{{ i18n.pick('Tổng còn phải thanh toán', 'Outstanding balance') }}</td>
+                      <td class="py-2 px-3 text-right text-sm text-slate-900 font-sans tabular-nums font-bold">{{ detail.remainingBalance | vndCurrency }}</td>
+                    </tr>
+                  }
                 </tbody>
               </table>
             </div>
@@ -1857,7 +1878,11 @@ export interface StatusErrorState {
                 <span>{{ i18n.pick('Phiếu chứng từ điện tử', 'Electronic voucher') }}</span>
               </div>
               <p class="leading-relaxed">
-                * Phiếu thông tin này được trích xuất trực tiếp từ hệ thống quản lý đặt phòng LuxeStay. Quý khách vui lòng xuất trình phiếu này kèm giấy tờ tùy thân hợp lệ khi làm thủ tục nhận phòng tại cơ sở lưu trú.
+                @if (detail.status === 'Cancelled') {
+                  {{ i18n.pick('Phiếu này dùng để đối chiếu thông tin hủy phòng và không có giá trị nhận phòng.', 'This document records the cancellation and cannot be used for check-in.') }}
+                } @else {
+                  * Phiếu thông tin này được trích xuất trực tiếp từ hệ thống quản lý đặt phòng LuxeStay. Quý khách vui lòng xuất trình phiếu này kèm giấy tờ tùy thân hợp lệ khi làm thủ tục nhận phòng tại cơ sở lưu trú.
+                }
               </p>
             </div>
           </div>

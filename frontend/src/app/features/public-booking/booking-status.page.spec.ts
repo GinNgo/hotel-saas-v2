@@ -166,6 +166,28 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     visibility.mockRestore();
   });
 
+  it('omits payment requests on a free cancellation even with a stale stay balance', () => {
+    mockBookingService.getBookingByToken.mockReturnValue(of({
+      ...sampleBookingA,
+      status: 'Cancelled',
+      cancellationFee: 0,
+      remainingBalance: sampleBookingA.totalAmount,
+    }));
+    fixture.detectChanges();
+
+    const page = fixture.nativeElement as HTMLElement;
+    const sheet = page.querySelector('.print-sheet');
+    expect(sheet?.textContent).toContain('Phí hủy phòng');
+    expect(sheet?.textContent).toContain('không có giá trị nhận phòng');
+    expect(sheet?.textContent).not.toContain('xuất trình phiếu');
+    expect(sheet?.textContent).not.toContain('LUXESTAY — XÁC NHẬN ĐẶT PHÒNG');
+    expect(sheet?.textContent).toContain('0 ₫');
+    expect(page.textContent).not.toContain('Tổng còn phải thanh toán');
+    expect(page.textContent).not.toContain('Khoản đặt cọc yêu cầu');
+    expect(page.textContent).not.toContain('Đã thanh toán đủ 100%');
+    expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['PendingApproval', 'Chờ đối soát & duyệt hoàn tiền'],
     ['Approved', 'Đã duyệt, chờ chi trả'],
@@ -183,6 +205,10 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     fixture.detectChanges();
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
     expect(text).toContain(label);
+    const sheet = (fixture.nativeElement as HTMLElement).querySelector('.print-sheet');
+    expect(sheet?.textContent).toMatch(/Phí hủy phòng\s*50[,.]000 ₫/);
+    expect(sheet?.textContent).toMatch(/Số tiền yêu cầu hoàn\s*400[,.]000 ₫/);
+    expect(sheet?.textContent).not.toContain('Tổng còn phải thanh toán');
     if (refundStatus !== 'PendingApproval') expect(text).not.toContain('Chờ đối soát & duyệt hoàn tiền');
   });
 
