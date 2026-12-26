@@ -20,11 +20,48 @@ namespace HotelSaas.WebApi.Tests;
 public sealed class SupportInboxHttpPipelineTests
 {
     private const string Tickets = "/api/support/tickets";
+    private const string Attention = Tickets + "/attention-count";
     private const string Text = "Không lưu được giá cuối tuần";
     private static readonly Guid Lan = Guid.NewGuid(), Huy = Guid.NewGuid(), Minh = Guid.NewGuid(),
-        OtherAdmin = Guid.NewGuid(), OtherBranch = Guid.NewGuid(), OtherTenant = Guid.NewGuid(),
+        OtherAdmin = Guid.NewGuid(), DisabledAdmin = Guid.NewGuid(), LockedAdmin = Guid.NewGuid(),
+        OtherBranch = Guid.NewGuid(), OtherTenant = Guid.NewGuid(),
         Revoked = Guid.NewGuid(), Guest = Guid.NewGuid(), SecondGuest = Guid.NewGuid(), Branch = Guid.NewGuid(),
         SecondBranch = Guid.NewGuid(), ExternalBranch = Guid.NewGuid(), TenantA = Guid.NewGuid(), TenantB = Guid.NewGuid();
+
+    private sealed class InboxNotifications : ISupportNotifier
+    {
+        public List<(Guid Ticket, Guid[] Recipients)> Events { get; } = [];
+
+        public Task ChangedAsync(Guid ticketId, IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+        {
+            Events.Add((ticketId, userIds.Order().ToArray()));
+            return Task.CompletedTask;
+        }
+    }
+
+    [PostgresFact]
+    public async Task Inbox_RefreshesActiveAdminsOnCreateAndClaim_ThenOnlyParticipantsForPrivateMessages()
+    {
+        var notifications = new InboxNotifications();
+        await using var app = await SupportHost.StartAsync(notifier: notifications);
+        using var lan = app.Client(Lan);
+        using var minh = app.Client(Minh);
+        var create = new { subject = "Giá phòng", content = Text, clientMessageId = Guid.NewGuid() };
+        var ticket = await Post(lan, Tickets, create);
+        Assert.Equal(Id(ticket), Id(await Post(lan, Tickets, create)));
+        var path = Path(ticket);
+        await Post(minh, path + "/claim", Version(ticket));
+        var reply = Message();
+        await Post(minh, path + "/messages", reply);
+        await Post(minh, path + "/messages", reply);
+
+        var queue = new[] { Lan, Minh, OtherAdmin }.Order().ToArray();
+        Assert.All(notifications.Events, e => Assert.Equal(Id(ticket), e.Ticket));
+        Assert.Collection(notifications.Events,
+            created => Assert.Equal(queue, created.Recipients),
+            claimed => Assert.Equal(queue, claimed.Recipients),
+            sent => Assert.Equal(new[] { Lan, Minh }.Order().ToArray(), sent.Recipients));
+    }
 
     [PostgresFact]
     public async Task Inbox_RestrictsContentToParticipants_AndRecoversOneCopyAfterReconnect()
@@ -35,6 +72,7 @@ public sealed class SupportInboxHttpPipelineTests
         using var other = app.Client(OtherAdmin);
         using var anonymous = app.CreateClient();
         await Reject(anonymous.GetAsync(Tickets), HttpStatusCode.Unauthorized);
+        await Reject(anonymous.GetAsync(Attention), HttpStatusCode.Unauthorized);
         await Reject(anonymous.PostAsync("/hubs/support/negotiate?negotiateVersion=1", null), HttpStatusCode.Unauthorized);
         using var negotiation = await minh.PostAsync("/hubs/support/negotiate?negotiateVersion=1", null);
         negotiation.EnsureSuccessStatusCode();
@@ -48,6 +86,9 @@ public sealed class SupportInboxHttpPipelineTests
         var path = Path(ticket);
         Assert.Equal(Branch, Id(ticket, "propertyId"));
         Assert.Equal(Lan, Id(ticket, "ownerId"));
+        Assert.Equal(0, (await Get(lan, Attention)).GetInt32());
+        Assert.Equal(1, (await Get(minh, Attention)).GetInt32());
+        Assert.Equal(1, (await Get(other, Attention)).GetInt32());
         var summary = Assert.Single((await Get(minh, Tickets)).EnumerateArray());
         Assert.Equal(Id(ticket), Id(summary));
         Assert.DoesNotContain(Text, summary.ToString());
@@ -65,6 +106,8 @@ public sealed class SupportInboxHttpPipelineTests
         var winnerIndex = SingleWinner(claims);
         var winner = winnerIndex == 0 ? minh : other;
         var loser = winnerIndex == 0 ? other : minh;
+        Assert.Equal(0, (await Get(loser, Attention)).GetInt32());
+        Assert.Equal(1, (await Get(winner, Attention)).GetInt32());
         await Deny(loser.GetAsync(path + "/messages"));
         Assert.Empty((await Get(loser, Tickets)).EnumerateArray());
         var initial = (await Get(winner, path + "/messages")).EnumerateArray().Single(x => Content(x) == Text);
@@ -74,12 +117,19 @@ public sealed class SupportInboxHttpPipelineTests
         var responses = await Task.WhenAll(Post(winner, path + "/messages", message), Post(winner, path + "/messages", message));
         Assert.Equal(Id(responses[0]), Id(responses[1]));
         var unread = await Get(lan, path);
-        Assert.True(unread.GetProperty("unreadCount").GetInt32() > 0);
+        Assert.Equal(2, unread.GetProperty("unreadCount").GetInt32());
+        Assert.Equal(1, (await Get(lan, Attention)).GetInt32());
+        foreach (var id in new[] { Huy, OtherBranch, OtherTenant })
+        {
+            using var peer = app.Client(id);
+            Assert.Equal(0, (await Get(peer, Attention)).GetInt32());
+        }
         var since = await Get(lan, path + "/messages?afterId=" + Id(initial));
         var reply = Assert.Single(since.EnumerateArray(), x => Content(x) == message.content);
         Assert.Equal(Id(responses[0]), Id(reply));
         var read = await Post(lan, path + "/read", new { messageId = Id(reply) });
         Assert.Equal(0, read.GetProperty("unreadCount").GetInt32());
+        Assert.Equal(0, (await Get(lan, Attention)).GetInt32());
         await Reject(winner.GetAsync("/api/rooms"), HttpStatusCode.Forbidden);
         Assert.False(await app.Db.SupportAccessGrants.IgnoreQueryFilters().AnyAsync());
     }
@@ -377,7 +427,7 @@ public sealed class SupportInboxHttpPipelineTests
         public void Advance(TimeSpan duration) => Interlocked.Add(ref _ticks, duration.Ticks);
     }
 
-    private sealed class SupportHost : WebApplicationFactory<Program>
+    private sealed class SupportHost(ISupportNotifier? notifier) : WebApplicationFactory<Program>
     {
         private readonly string _schema = $"support_qa_{Guid.NewGuid():N}";
         private readonly NpgsqlConnectionStringBuilder _connection = new(Environment.GetEnvironmentVariable("TEST_DB_CONNECTION"))
@@ -399,12 +449,16 @@ public sealed class SupportInboxHttpPipelineTests
                 .UseSetting("Experience:Support", "true")
                 .UseSetting("Experience:Voice", "true")
                 .UseSetting("Experience:Handover", "true")
-                .ConfigureServices(services => services.AddSingleton<TimeProvider>(Clock));
+                .ConfigureServices(services =>
+                {
+                    services.AddSingleton<TimeProvider>(Clock);
+                    if (notifier is not null) services.AddSingleton(notifier);
+                });
         }
 
-        public static async Task<SupportHost> StartAsync(bool live = false)
+        public static async Task<SupportHost> StartAsync(bool live = false, ISupportNotifier? notifier = null)
         {
-            var app = new SupportHost();
+            var app = new SupportHost(notifier);
             if (live) app.UseKestrel(0);
             if (app._connection.Database != "hotel_saas_p1b01a_test")
                 throw new InvalidOperationException("Only the dedicated test database may host a support fixture.");
@@ -460,7 +514,7 @@ public sealed class SupportInboxHttpPipelineTests
         }
 
         private static GlobalUserRole Role(Guid id) => id == Guest || id == SecondGuest ? GlobalUserRole.Customer :
-            id == Minh || id == OtherAdmin ? GlobalUserRole.SuperAdmin : GlobalUserRole.TenantStaff;
+            id == Minh || id == OtherAdmin || id == DisabledAdmin || id == LockedAdmin ? GlobalUserRole.SuperAdmin : GlobalUserRole.TenantStaff;
 
         private static Guid PropertyOf(Guid id) =>
             id == OtherTenant ? ExternalBranch : id == OtherBranch ? SecondBranch : Branch;
@@ -508,13 +562,14 @@ public sealed class SupportInboxHttpPipelineTests
                 var roleId = Guid.NewGuid();
                 Db.AccessRoles.Add(new AccessRole { Id = roleId, Code = "MANAGER", Name = "Manager", TenantId = tenant });
                 foreach (var id in tenant == TenantA
-                    ? new[] { Lan, Huy, Revoked, OtherBranch, Guest, SecondGuest, Minh, OtherAdmin } : new[] { OtherTenant })
+                    ? new[] { Lan, Huy, Revoked, OtherBranch, Guest, SecondGuest, Minh, OtherAdmin, DisabledAdmin, LockedAdmin } : new[] { OtherTenant })
                 {
                     var name = id.ToString("N");
                     Db.Users.Add(new User
                     {
                         Id = id, FullName = id == Lan ? "Lan" : id == Minh ? "Minh" : id == Huy ? "Huy" : name, Username = name, Email = $"{name}@example.test",
-                        PasswordHash = Guid.NewGuid().ToString("N"), IsActive = true, GlobalRole = Role(id)
+                        PasswordHash = Guid.NewGuid().ToString("N"), IsActive = id != DisabledAdmin, GlobalRole = Role(id),
+                        LockoutEndUtc = id == LockedAdmin ? Clock.GetUtcNow().UtcDateTime.AddHours(1) : null
                     });
                     if (Role(id) == GlobalUserRole.TenantStaff)
                         Db.TenantStaffMembers.Add(new TenantStaff

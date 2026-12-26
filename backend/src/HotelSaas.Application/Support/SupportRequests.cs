@@ -4,6 +4,7 @@ using MediatR;
 namespace HotelSaas.Application.Support;
 
 public sealed record ListSupportTickets : IRequest<SupportTicketDto[]>;
+public sealed record GetSupportAttentionCount : IRequest<int>;
 public sealed record GetSupportTicket(Guid Id) : IRequest<SupportTicketDto>;
 public sealed record GetSupportStaff(Guid Id) : IRequest<SupportAgent[]>;
 public sealed record GetSupportMessages(Guid Id, Guid? AfterId) : IRequest<SupportMessageDto[]>;

@@ -76,6 +76,10 @@ export class SupportInboxService {
     return this.get<SupportTicket[]>('');
   }
 
+  attentionCount(): Observable<number> {
+    return this.get<number>('/attention-count');
+  }
+
   create(subject: string, content: string, clientMessageId: string) {
     return this.post<SupportTicket>('', { subject, content, clientMessageId });
   }

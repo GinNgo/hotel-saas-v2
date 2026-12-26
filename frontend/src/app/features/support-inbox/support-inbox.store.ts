@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { Injectable, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   Observable,
   Subject,
@@ -14,13 +14,12 @@ import {
 } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AuthService } from '../../core/services/auth.service';
-import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
+import { SupportNotificationsService } from '../../core/services/support-notifications.service';
 import {
   SupportInboxService,
   SupportMessage,
   SupportTicket,
 } from '../../core/services/support-inbox.service';
-import { SupportRealtimeService } from '../../core/services/support-realtime.service';
 
 interface Draft {
   text: string;
@@ -35,17 +34,13 @@ export class SupportInboxStore {
   private readonly auth = inject(AuthService);
   private readonly api = inject(SupportInboxService);
   private readonly i18n = inject(I18nService);
-  readonly realtime = inject(SupportRealtimeService);
-  readonly flags = inject(ExperienceFlagsService);
-  readonly user = toSignal(this.auth.currentUser$, { initialValue: this.auth.currentUser });
-  readonly admin = computed(() => this.user()?.globalRole === 'SuperAdmin');
-  readonly scope = computed(() => {
-    const account = this.user();
-    const property = this.auth.activePropertyId();
-    return this.flags.support() && account && (this.admin() || property)
-      ? [account.id, account.tenantId, account.globalRole, property].join('/')
-      : null;
-  });
+  private readonly support = inject(SupportNotificationsService);
+  readonly realtime = this.support.realtime;
+  readonly flags = this.support.flags;
+  readonly user = this.support.user;
+  readonly admin = this.support.admin;
+  readonly scope = this.support.scope;
+  private readonly loadedScope = signal<string | null>(null);
 
   readonly tickets = signal<SupportTicket[]>([]);
   readonly selectedId = signal<string | null>(null);
@@ -70,16 +65,16 @@ export class SupportInboxStore {
   private readonly refreshEvents = new Subject<void>();
 
   constructor() {
+    const attention = computed(() => {
+      if (!this.loadedScope() || this.loadedScope() !== this.scope()) return null;
+      return this.tickets().filter((t) => (this.admin() && !t.adminId) || t.unreadCount > 0).length;
+    });
+    this.support.useInbox(attention, this.destroyRef);
     effect(() => {
       const scope = this.scope();
       untracked(() => {
         this.reset();
-        if (scope) {
-          this.refresh();
-          void this.realtime.connect().catch(() => {
-            /* HTTP fallback stays active. */
-          });
-        }
+        if (scope) this.refresh();
       });
     });
     this.destroyRef.onDestroy(() => this.reset());
@@ -107,6 +102,7 @@ export class SupportInboxStore {
 
   private reset() {
     this.changedContext.next();
+    this.loadedScope.set(null);
     this.drafts.clear();
     this.tickets.set([]);
     this.clearThread();
@@ -114,13 +110,11 @@ export class SupportInboxStore {
     this.notice.set('');
     this.loadError.set(false);
     this.refreshQueued = false;
-    void this.realtime.disconnect().catch(() => {
-      /* The connection is already offline. */
-    });
   }
 
   refresh() {
-    if (!this.scope()) return;
+    const scope = this.scope();
+    if (!scope) return;
     if (this.listRequest && !this.listRequest.closed) {
       this.refreshQueued = true;
       return;
@@ -147,6 +141,7 @@ export class SupportInboxStore {
           for (const id of this.drafts.keys())
             if (!allowed.some((t) => t.id === id)) this.drafts.delete(id);
           this.tickets.set(allowed);
+          this.loadedScope.set(scope);
           if (this.selectedId() && !this.active()) {
             this.clearThread();
             this.notice.set(
@@ -163,6 +158,7 @@ export class SupportInboxStore {
           this.loadError.set(true);
           if (this.accessError(err)) {
             this.tickets.set([]);
+            this.loadedScope.set(scope);
             this.drafts.clear();
             this.clearThread();
           }
