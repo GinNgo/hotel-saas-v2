@@ -1,3 +1,4 @@
+import { loadAllPages } from '../../core/utils/load-all-pages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
 import {
@@ -24,7 +25,7 @@ import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } 
 import { ActivatedRoute, Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
-import { Subject, Subscription } from 'rxjs';
+import { forkJoin, of, Subject, Subscription } from 'rxjs';
 import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
 import { BusinessDatePipe, VndCurrencyPipe } from '../../shared';
 import { ReservationService } from '../../core/services/reservation.service';
@@ -833,6 +834,11 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               actionIcon="pi pi-building"
               (actionClick)="openContextSelector()"
             ></app-empty-state>
+          } @else if (timelineLoadFailed()) {
+            <div role="alert" class="p-4">
+              Không thể tải lịch đặt phòng.
+              <button type="button" (click)="loadTimelineData()" class="min-h-11 px-3 underline">Thử lại</button>
+            </div>
           } @else if (filteredTimelineRooms().length === 0) {
             <app-empty-state
               title="Không có phòng nào phù hợp"
@@ -2640,6 +2646,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly timelineRooms = signal<RoomDto[]>([]);
   readonly timelineReservations = signal<ReservationDto[]>([]);
   readonly isTimelineLoading = signal<boolean>(false);
+  readonly timelineLoadFailed = signal(false);
   readonly timelineFloorFilter = signal<number | null>(null);
   readonly timelineRoomTypeFilter = signal<string | null>(null);
 
@@ -2897,7 +2904,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private paymentSub?: Subscription;
   private minibarSub?: Subscription;
   private summarySub?: Subscription;
-  private timelineRoomsSub?: Subscription;
   private timelineResSub?: Subscription;
   private provincesSub?: Subscription;
   private wardsSub?: Subscription;
@@ -3126,6 +3132,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     this.timelineRooms.set([]);
     this.timelineReservations.set([]);
+    this.isTimelineLoading.set(false);
+    this.timelineLoadFailed.set(false);
 
     if (newPropertyId) {
       this.loadReservations();
@@ -3150,7 +3158,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.paymentSub?.unsubscribe();
     this.minibarSub?.unsubscribe();
     this.summarySub?.unsubscribe();
-    this.timelineRoomsSub?.unsubscribe();
     this.timelineResSub?.unsubscribe();
     this.provincesSub?.unsubscribe();
     this.wardsSub?.unsubscribe();
@@ -3306,13 +3313,12 @@ export class ReservationsPage implements OnInit, OnDestroy {
     }
 
     this.roomTypesSub?.unsubscribe();
-    this.roomTypesSub = this.roomTypeService
-      .getRoomTypes(undefined, 1, 100)
+    this.roomTypesSub = loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
+        next: (items) => {
           if (this.activeProperty()?.id !== propId) return;
-          this.roomTypes.set(res.items || []);
+          this.roomTypes.set(items);
           this.cdr?.markForCheck();
         },
         error: () => {
@@ -3499,6 +3505,16 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   onRentalTypeChanged(): void {
+    // An hourly stay only uses hourlyDate and the two hourly time fields.
+    const hourly = this.createForm.get('rentalType')?.value === RentalType.Hourly;
+    for (const key of ['checkInDate', 'checkInTime', 'checkOutDate', 'checkOutTime']) {
+      const control = this.createForm.get(key);
+      if (hourly) {
+        control?.disable({ emitEvent: false });
+      } else {
+        control?.enable({ emitEvent: false });
+      }
+    }
     this.resetCalculatedQuoteAndAvailability();
   }
 
@@ -4839,52 +4855,39 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   loadTimelineData(): void {
+    this.timelineResSub?.unsubscribe();
+    this.timelineLoadFailed.set(false);
     const propId = this.activeProperty()?.id;
     if (!propId) {
       this.timelineRooms.set([]);
       this.timelineReservations.set([]);
+      this.isTimelineLoading.set(false);
       return;
     }
 
-    this.isTimelineLoading.set(true);
     const startDate = this.timelineStartDate();
     const endDate = addDaysToDateString(startDate, this.timelineDaysCount() + 1);
-
-    // 1. Load rooms for property
-    this.timelineRoomsSub?.unsubscribe();
-    if (this.roomService) {
-      this.timelineRoomsSub = this.roomService
-        .getRooms({ pageSize: 100 })
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: (res) => {
-            this.timelineRooms.set(res.items || []);
-            this.cdr?.markForCheck();
-          },
-          error: () => {
-            this.timelineRooms.set([]);
-            this.cdr?.markForCheck();
-          }
-        });
-    }
-
-    // 2. Load reservations in timeline window
-    this.timelineResSub?.unsubscribe();
-    this.timelineResSub = this.reservationService
-      .getTimelineReservations(propId, startDate, endDate)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (items) => {
-          this.timelineReservations.set(items || []);
-          this.isTimelineLoading.set(false);
-          this.cdr?.markForCheck();
-        },
-        error: () => {
-          this.timelineReservations.set([]);
-          this.isTimelineLoading.set(false);
-          this.cdr?.markForCheck();
-        }
-      });
+    const roomService = this.roomService;
+    this.isTimelineLoading.set(true);
+    this.timelineResSub = forkJoin({
+      rooms: roomService
+        ? loadAllPages((page, pageSize) => roomService.getRooms({ page, pageSize }))
+        : of([]),
+      bookings: this.reservationService.getTimelineReservations(propId, startDate, endDate)
+    }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: ({ rooms, bookings }) => {
+        if (this.activeProperty()?.id !== propId) return;
+        this.timelineRooms.set(rooms);
+        this.timelineReservations.set(bookings);
+        this.isTimelineLoading.set(false);
+      },
+      error: () => {
+        this.timelineRooms.set([]);
+        this.timelineReservations.set([]);
+        this.timelineLoadFailed.set(true);
+        this.isTimelineLoading.set(false);
+      }
+    });
   }
 
   goToToday(): void {

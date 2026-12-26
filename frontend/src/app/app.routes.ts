@@ -392,6 +392,7 @@ export const routes: Routes = [
         path: 'plans',
         title: 'Quản lý gói dịch vụ — LuxeStay',
         canActivate: [platformAdminGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/admin-plans/admin-plans.page').then(m => m.AdminPlansPage)
       },
       {
@@ -422,6 +423,7 @@ export const routes: Routes = [
         path: 'admin-banners',
         title: 'Quản lý banner — LuxeStay',
         canActivate: [platformAdminGuard],
+        canDeactivate: [unsavedChangesGuard],
         loadComponent: () => import('./features/admin-banners/admin-banners.page').then(m => m.AdminBannersPage)
       },
       {

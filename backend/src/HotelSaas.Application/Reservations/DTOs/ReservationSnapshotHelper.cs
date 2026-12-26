@@ -21,6 +21,13 @@ public static class ReservationSnapshotHelper
         WriteIndented = false
     };
 
+    /// <summary>Sum recognized non-room lines once, using the net amount after adjustments.</summary>
+    public static decimal NonRoomCharges(ReservationSnapshot? snapshot) =>
+        snapshot?.Breakdown?.Where(line => line?.Category?.Trim().ToUpperInvariant() is
+            "SERVICE" or "MINIBAR" or "FOODBEVERAGE" or "LAUNDRY" or "RESTAURANT" or
+            "SERVICECHARGE" or "EXTRABED" or "INCIDENTAL" or "OTHER" or "SURCHARGE")
+            .Sum(line => line.Amount) ?? 0m;
+
     public static string Serialize(ReservationSnapshot snapshot)
     {
         return JsonSerializer.Serialize(snapshot, JsonOptions);

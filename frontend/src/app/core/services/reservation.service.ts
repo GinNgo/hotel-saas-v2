@@ -1,3 +1,4 @@
+import { loadAllPages } from '../utils/load-all-pages';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -241,14 +242,9 @@ export class ReservationService {
    * Retrieves reservations within a specific date window for Room Timeline / Gantt grid.
    */
   getTimelineReservations(propertyId: string, fromDate: string, toDate: string): Observable<ReservationDto[]> {
-    return this.getReservations({
-      propertyId,
-      from: fromDate,
-      to: toDate,
-      pageSize: 200
-    }).pipe(
-      map(res => res.items)
-    );
+    return loadAllPages((page, pageSize) => this.getReservations({
+      propertyId, from: fromDate, to: toDate, page, pageSize
+    }));
   }
 
   adjustFolioItem(reservationId: string, lineId: string, request: AdjustFolioItemRequest): Observable<FolioDto> {

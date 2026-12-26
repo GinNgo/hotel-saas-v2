@@ -1,9 +1,10 @@
+import { loadAllPages } from '../../core/utils/load-all-pages';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListener, Injector, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 import { Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
@@ -637,7 +638,7 @@ export interface TimelineDateCol {
               <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200 text-xs">
                 <button
                   type="button"
-                  (click)="timelineDaysCount.set(7)"
+                  (click)="setTimelineDays(7)"
                   [ngClass]="timelineDaysCount() === 7 ? 'bg-white shadow-2xs text-emerald-700 font-bold' : 'text-slate-600 hover:text-slate-900'"
                   class="min-h-11 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                 >
@@ -645,7 +646,7 @@ export interface TimelineDateCol {
                 </button>
                 <button
                   type="button"
-                  (click)="timelineDaysCount.set(14)"
+                  (click)="setTimelineDays(14)"
                   [ngClass]="timelineDaysCount() === 14 ? 'bg-white shadow-2xs text-emerald-700 font-bold' : 'text-slate-600 hover:text-slate-900'"
                   class="min-h-11 px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
                 >
@@ -655,125 +656,136 @@ export interface TimelineDateCol {
             </div>
           </div>
 
-          <!-- Timeline Grid Container -->
-          <div class="overflow-x-auto border border-slate-200 rounded-xl">
-            <table class="w-full border-collapse text-xs select-none min-w-[700px]">
-              <!-- Timeline Table Header -->
-              <thead>
-                <tr class="bg-slate-50 border-b border-slate-200">
-                  <!-- Sticky Left Header: Room Information -->
-                  <th class="sticky left-0 z-20 bg-slate-50 p-3 text-left font-bold text-slate-700 min-w-[160px] border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                    Phòng / Tầng
-                  </th>
-                  <!-- Date Headers -->
-                  @for (col of timelineDates(); track col.dateStr) {
-                    <th
-                      [ngClass]="{
-                        'bg-emerald-50/80 text-emerald-900 border-b-2 border-b-emerald-500': col.isToday,
-                        'bg-slate-100/50 text-slate-600': col.isWeekend && !col.isToday,
-                        'text-slate-700': !col.isWeekend && !col.isToday
-                      }"
-                      class="p-2 text-center border-r border-slate-200 min-w-[120px]"
-                    >
-                      <div class="font-bold text-xs uppercase">{{ col.dayOfWeek }}</div>
-                      <div class="text-[11px] font-semibold">{{ col.dateFormatted }}</div>
-                      @if (col.isToday) {
-                        <span class="inline-block px-1.5 py-0.2 rounded-full bg-emerald-700 text-white text-[9px] font-bold mt-0.5">
-                          Hôm nay
-                        </span>
-                      }
+          @if (timelineState() === 'loading') {
+            <p role="status" class="p-4">Đang tải lịch đặt phòng…</p>
+          } @else if (timelineState() === 'error') {
+            <div role="alert" class="p-4">
+              Không thể tải lịch đặt phòng.
+              <button type="button" (click)="loadTimelineReservations()" class="min-h-11 px-3 underline">Thử lại</button>
+            </div>
+          } @else if (timelineState() === 'idle') {
+            <p role="status" class="p-4">Chọn chi nhánh để xem lịch đặt phòng.</p>
+          } @else {
+            <!-- Timeline Grid Container -->
+            <div class="overflow-x-auto border border-slate-200 rounded-xl">
+              <table class="w-full border-collapse text-xs select-none min-w-[700px]">
+                <!-- Timeline Table Header -->
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200">
+                    <!-- Sticky Left Header: Room Information -->
+                    <th class="sticky left-0 z-20 bg-slate-50 p-3 text-left font-bold text-slate-700 min-w-[160px] border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
+                      Phòng / Tầng
                     </th>
-                  }
-                </tr>
-              </thead>
-
-              <!-- Timeline Table Body: Room Rows -->
-              <tbody>
-                @for (room of filteredRooms(); track room.id) {
-                  <tr class="border-b border-slate-200/80 hover:bg-slate-50/40 transition-colors">
-                    <!-- Sticky Left Column: Room info -->
-                    <td class="sticky left-0 z-10 bg-white p-2.5 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
-                      <div class="flex items-center gap-2">
-                        <span class="w-2.5 h-2.5 rounded-full shrink-0" [ngClass]="getRoomDotClass(room)"></span>
-                        <div>
-                          <div class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
-                            <span>Phòng {{ room.roomNumber }}</span>
-                            <span class="text-[10px] text-slate-500 font-normal">T{{ room.floor }}</span>
-                          </div>
-                          <div class="text-[10px] text-slate-500 truncate max-w-[120px]" [title]="room.roomTypeName">
-                            {{ room.roomTypeName }}
-                          </div>
-                          @if (!authService.activePropertyId() && getRoomPropertyName(room); as propName) {
-                            <div class="text-[9px] font-semibold text-indigo-700 truncate max-w-[120px]" [title]="propName">
-                              {{ propName }}
-                            </div>
-                          }
-                        </div>
-                      </div>
-                    </td>
-
-                    <!-- Date Cells -->
+                    <!-- Date Headers -->
                     @for (col of timelineDates(); track col.dateStr) {
-                      <td
+                      <th
                         [ngClass]="{
-                          'bg-emerald-50/20': col.isToday,
-                          'bg-slate-50/30': col.isWeekend && !col.isToday
+                          'bg-emerald-50/80 text-emerald-900 border-b-2 border-b-emerald-500': col.isToday,
+                          'bg-slate-100/50 text-slate-600': col.isWeekend && !col.isToday,
+                          'text-slate-700': !col.isWeekend && !col.isToday
                         }"
-                        class="p-1 border-r border-slate-200/80 h-16 align-middle relative text-center"
+                        class="p-2 text-center border-r border-slate-200 min-w-[120px]"
                       >
-                        @if (getCellBooking(room, col.dateStr); as booking) {
-                          <!-- Booking chip -->
-                          <div
-                            [ngClass]="getBookingChipClass(booking)"
-                            class="rounded-lg p-1.5 text-left shadow-2xs border transition-all relative overflow-hidden group/chip space-y-1"
-                          >
-                            <button
-                              type="button"
-                              (click)="onTimelineBookingClick(booking, room)"
-                              [attr.aria-label]="'Xem đặt phòng ' + booking.confirmationCode + ' của ' + booking.guestName"
-                              class="w-full text-left min-h-11 rounded px-1 py-0.5 cursor-pointer hover:bg-black/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                            >
-                              <div class="flex items-center justify-between text-[10px] font-bold truncate">
-                                <span class="truncate">{{ booking.guestName }}</span>
-                                <span class="text-[9px] opacity-80 uppercase">{{ getBookingStatusShort(booking.status) }}</span>
-                              </div>
-                              <div class="text-[9px] font-mono tabular-nums opacity-90 truncate">
-                                {{ booking.totalAmount | vndCurrency }}
-                              </div>
-                            </button>
-                            <!-- Mini button in chip -->
-                            <div class="flex items-center justify-between pt-1 border-t border-black/10 text-[9px] gap-1">
-                              <span class="truncate text-[8px] font-mono">{{ booking.confirmationCode }}</span>
-                              <button
-                                type="button"
-                                (click)="openFolioModalForReservation(booking, room)"
-                                [attr.aria-label]="'Thêm Minibar cho đặt phòng ' + booking.confirmationCode"
-                                class="min-h-11 px-2 py-0.5 rounded bg-white/95 hover:bg-white text-indigo-700 font-bold border border-indigo-200 text-[9px] cursor-pointer shrink-0"
-                                title="Thêm Minibar & Dịch vụ"
-                              >
-                                + Minibar
-                              </button>
-                            </div>
-                          </div>
-                        } @else {
-                          <!-- Empty Room Cell: Click to Walk-in on that date -->
-                          <button
-                            type="button"
-                            (click)="openQuickWalkinForRoomOnDate(room, col.dateStr)"
-                            [attr.aria-label]="'Nhận phòng nhanh cho phòng ' + room.roomNumber + ' ngày ' + col.dateFormatted"
-                            class="w-full min-h-11 h-full rounded-md opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-emerald-50 text-emerald-700 text-[10px] font-semibold flex items-center justify-center gap-1 transition-opacity cursor-pointer border border-dashed border-emerald-300"
-                          >
-                            <i class="pi pi-plus text-[9px]"></i>
-                            <span>Nhận</span>
-                          </button>
+                        <div class="font-bold text-xs uppercase">{{ col.dayOfWeek }}</div>
+                        <div class="text-[11px] font-semibold">{{ col.dateFormatted }}</div>
+                        @if (col.isToday) {
+                          <span class="inline-block px-1.5 py-0.2 rounded-full bg-emerald-700 text-white text-[9px] font-bold mt-0.5">
+                            Hôm nay
+                          </span>
                         }
-                      </td>
+                      </th>
                     }
                   </tr>
-                }
-              </tbody>
-            </table>
-          </div>
+                </thead>
+
+                <!-- Timeline Table Body: Room Rows -->
+                <tbody>
+                  @for (room of filteredRooms(); track room.id) {
+                    <tr class="border-b border-slate-200/80 hover:bg-slate-50/40 transition-colors">
+                      <!-- Sticky Left Column: Room info -->
+                      <td class="sticky left-0 z-10 bg-white p-2.5 border-r border-slate-200 shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]">
+                        <div class="flex items-center gap-2">
+                          <span class="w-2.5 h-2.5 rounded-full shrink-0" [ngClass]="getRoomDotClass(room)"></span>
+                          <div>
+                            <div class="font-bold text-slate-900 text-xs flex items-center gap-1.5">
+                              <span>Phòng {{ room.roomNumber }}</span>
+                              <span class="text-[10px] text-slate-500 font-normal">T{{ room.floor }}</span>
+                            </div>
+                            <div class="text-[10px] text-slate-500 truncate max-w-[120px]" [title]="room.roomTypeName">
+                              {{ room.roomTypeName }}
+                            </div>
+                            @if (!authService.activePropertyId() && getRoomPropertyName(room); as propName) {
+                              <div class="text-[9px] font-semibold text-indigo-700 truncate max-w-[120px]" [title]="propName">
+                                {{ propName }}
+                              </div>
+                            }
+                          </div>
+                        </div>
+                      </td>
+
+                      <!-- Date Cells -->
+                      @for (col of timelineDates(); track col.dateStr) {
+                        <td
+                          [ngClass]="{
+                            'bg-emerald-50/20': col.isToday,
+                            'bg-slate-50/30': col.isWeekend && !col.isToday
+                          }"
+                          class="p-1 border-r border-slate-200/80 h-16 align-middle relative text-center"
+                        >
+                          @if (getCellBooking(room, col.dateStr); as booking) {
+                            <!-- Booking chip -->
+                            <div
+                              [ngClass]="getBookingChipClass(booking)"
+                              class="rounded-lg p-1.5 text-left shadow-2xs border transition-all relative overflow-hidden group/chip space-y-1"
+                            >
+                              <button
+                                type="button"
+                                (click)="onTimelineBookingClick(booking, room)"
+                                [attr.aria-label]="'Xem đặt phòng ' + booking.confirmationCode + ' của ' + booking.guestName"
+                                class="w-full text-left min-h-11 rounded px-1 py-0.5 cursor-pointer hover:bg-black/5 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                              >
+                                <div class="flex items-center justify-between text-[10px] font-bold truncate">
+                                  <span class="truncate">{{ booking.guestName }}</span>
+                                  <span class="text-[9px] opacity-80 uppercase">{{ getBookingStatusShort(booking.status) }}</span>
+                                </div>
+                                <div class="text-[9px] font-mono tabular-nums opacity-90 truncate">
+                                  {{ booking.totalAmount | vndCurrency }}
+                                </div>
+                              </button>
+                              <!-- Mini button in chip -->
+                              <div class="flex items-center justify-between pt-1 border-t border-black/10 text-[9px] gap-1">
+                                <span class="truncate text-[8px] font-mono">{{ booking.confirmationCode }}</span>
+                                <button
+                                  type="button"
+                                  (click)="openFolioModalForReservation(booking, room)"
+                                  [attr.aria-label]="'Thêm Minibar cho đặt phòng ' + booking.confirmationCode"
+                                  class="min-h-11 px-2 py-0.5 rounded bg-white/95 hover:bg-white text-indigo-700 font-bold border border-indigo-200 text-[9px] cursor-pointer shrink-0"
+                                  title="Thêm Minibar & Dịch vụ"
+                                >
+                                  + Minibar
+                                </button>
+                              </div>
+                            </div>
+                          } @else {
+                            <!-- Empty Room Cell: Click to Walk-in on that date -->
+                            <button
+                              type="button"
+                              (click)="openQuickWalkinForRoomOnDate(room, col.dateStr)"
+                              [attr.aria-label]="'Nhận phòng nhanh cho phòng ' + room.roomNumber + ' ngày ' + col.dateFormatted"
+                              class="w-full min-h-11 h-full rounded-md opacity-60 hover:opacity-100 focus-visible:opacity-100 hover:bg-emerald-50 text-emerald-700 text-[10px] font-semibold flex items-center justify-center gap-1 transition-opacity cursor-pointer border border-dashed border-emerald-300"
+                            >
+                              <i class="pi pi-plus text-[9px]"></i>
+                              <span>Nhận</span>
+                            </button>
+                          }
+                        </td>
+                      }
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          }
         </div>
       }
     </div>
@@ -1759,6 +1771,17 @@ export class RoomsPage implements OnInit, OnDestroy {
   timelineStartDate = signal<string>(this.getTodayVnDate());
   timelineDaysCount = signal<number>(7);
   allTimelineReservations = signal<ReservationDto[]>([]);
+  readonly timelineState = signal<'idle' | 'loading' | 'ready' | 'error'>('idle');
+  private readonly bookingsByRoom = computed(() => {
+    const index = new Map<string, ReservationDto[]>();
+    for (const booking of this.allTimelineReservations()) {
+      if (!booking.roomId) continue;
+      const bookings = index.get(booking.roomId) ?? [];
+      bookings.push(booking);
+      index.set(booking.roomId, bookings);
+    }
+    return index;
+  });
 
 
 
@@ -1926,32 +1949,36 @@ export class RoomsPage implements OnInit, OnDestroy {
     };
   }
 
+  private inventoryRequest?: Subscription;
+  private timelineRequest?: Subscription;
+
   loadData(): void {
+    this.inventoryRequest?.unsubscribe();
+    const inventory = new Subscription();
+    this.inventoryRequest = inventory;
     this.isLoading.set(true);
     this.roomLoadFailed.set(false);
     const previousErrors = this.roomUpdateErrors();
     const propId = this.authService.activePropertyId();
 
-    this.roomTypeService
-      .getRoomTypes()
+    inventory.add(loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
-          this.roomTypes.set(res?.items || []);
+        next: items => {
+          if (this.authService.activePropertyId() !== propId) return;
+          this.roomTypes.set(items);
           this.cdr?.markForCheck();
         },
-        error: () => {}
-      });
+        error: () => this.roomTypes.set([])
+      }));
 
-    if (propId) {
-      this.loadTimelineReservations();
-    }
+    this.loadTimelineReservations();
 
-    this.roomService
-      .getRooms({ pageSize: 100 })
+    inventory.add(loadAllPages((page, pageSize) => this.roomService.getRooms({ page, pageSize }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (paged) => {
+        next: items => {
+          if (this.authService.activePropertyId() !== propId) return;
           // Clear only errors that predate this successful refresh.
           this.roomUpdateErrors.update(current => {
             if (current === previousErrors) return new Map();
@@ -1961,21 +1988,23 @@ export class RoomsPage implements OnInit, OnDestroy {
             });
             return remaining;
           });
-          const rawRooms: ExtendedRoomDto[] = (paged.items || []).map(room => ({
+          const rawRooms: ExtendedRoomDto[] = items.map(room => ({
             ...room,
             floor: Number(room.floor),
           }));
 
           // If active property, load active reservations to enrich occupied rooms
           if (propId) {
-            this.reservationService
-              .getReservations({ propertyId: propId, status: 3, pageSize: 50 })
+            inventory.add(loadAllPages((page, pageSize) => this.reservationService.getReservations({
+              propertyId: propId, status: 3, page, pageSize
+            }))
               .pipe(takeUntilDestroyed(this.destroyRef))
               .subscribe({
-                next: (resPaged) => {
-                  const resList = resPaged.items || [];
+                next: reservations => {
+                  if (this.authService.activePropertyId() !== propId) return;
+                  const byRoom = new Map(reservations.map(res => [res.roomId, res]));
                   const enriched: ExtendedRoomDto[] = rawRooms.map(r => {
-                    const active = resList.find(res => res.roomId === r.id);
+                    const active = byRoom.get(r.id);
                     if (active) {
                       const display: 'Hourly' | 'Overnight' | 'Daily' = active.rentalType === 1 ? 'Hourly' : (active.rentalType === 2 ? 'Overnight' : 'Daily');
                       return {
@@ -1995,7 +2024,7 @@ export class RoomsPage implements OnInit, OnDestroy {
                   this.isLoading.set(false);
                   this.cdr?.markForCheck();
                 }
-              });
+              }));
           } else {
             this.rooms.set(rawRooms);
             this.isLoading.set(false);
@@ -2008,7 +2037,7 @@ export class RoomsPage implements OnInit, OnDestroy {
           this.alertService.toastError('Không thể tải danh sách phòng.', 'Lỗi');
           this.cdr?.markForCheck();
         }
-      });
+      }));
   }
 
   getRoomCardClasses(room: ExtendedRoomDto): string {
@@ -2311,20 +2340,22 @@ export class RoomsPage implements OnInit, OnDestroy {
   // --- Timeline (Gantt Tape Chart) Methods ---
   prevTimeline(): void {
     this.timelineStartDate.set(this.addDays(this.timelineStartDate(), -this.timelineDaysCount()));
+    this.loadTimelineReservations();
   }
 
   nextTimeline(): void {
     this.timelineStartDate.set(this.addDays(this.timelineStartDate(), this.timelineDaysCount()));
+    this.loadTimelineReservations();
   }
 
   todayTimeline(): void {
     this.timelineStartDate.set(this.getTodayVnDate());
+    this.loadTimelineReservations();
   }
 
   getCellBooking(room: ExtendedRoomDto, dateStr: string): ReservationDto | null {
-    const list = this.allTimelineReservations();
+    const list = this.bookingsByRoom().get(room.id) ?? [];
     const found = list.find(res => {
-      if (res.roomId !== room.id) return false;
       // Exclude Cancelled (4) or Rejected (6)
       if (res.status === 4 || res.status === 6) return false;
 
@@ -2570,19 +2601,32 @@ export class RoomsPage implements OnInit, OnDestroy {
       });
   }
 
-  loadTimelineReservations(): void {
-    const propId = this.authService.activePropertyId();
-    if (!propId) return;
+  setTimelineDays(days: 7 | 14): void {
+    if (this.timelineDaysCount() === days) return;
+    this.timelineDaysCount.set(days);
+    this.loadTimelineReservations();
+  }
 
-    this.reservationService
-      .getReservations({ propertyId: propId, pageSize: 200 })
+  loadTimelineReservations(): void {
+    this.timelineRequest?.unsubscribe();
+    this.allTimelineReservations.set([]);
+    this.timelineState.set('idle');
+    const propertyId = this.authService.activePropertyId();
+    if (!propertyId) return;
+
+    const from = this.timelineStartDate();
+    const to = this.addDays(from, this.timelineDaysCount() - 1);
+    this.timelineState.set('loading');
+    this.timelineRequest = this.reservationService.getTimelineReservations(propertyId, from, to)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (res) => {
-          this.allTimelineReservations.set(res?.items || []);
+        next: reservations => {
+          if (this.authService.activePropertyId() !== propertyId) return;
+          this.allTimelineReservations.set(reservations);
+          this.timelineState.set('ready');
           this.cdr?.markForCheck();
         },
-        error: () => {}
+        error: () => this.timelineState.set('error')
       });
   }
 

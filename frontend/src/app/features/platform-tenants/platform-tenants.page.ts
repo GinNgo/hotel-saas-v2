@@ -12,6 +12,8 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
+import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -37,6 +39,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
     CommonModule,
     FormsModule,
     A11yModule,
+    PaginationComponent,
     PageHeaderComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
@@ -160,7 +163,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         </div>
       } @else {
         <div class="space-y-4">
-          @for (t of filteredTenants(); track t.id) {
+          @for (t of pagination.items(); track t.id) {
             <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden">
               <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
                 <div class="space-y-1.5 min-w-0">
@@ -266,6 +269,12 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             </article>
           }
         </div>
+        @if (pagination.total() > 10) {
+          <app-pagination
+            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
+            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+            unitLabel="đối tác" />
+        }
       }
 
       <!-- Active Support Access Grants (SDD-05 D24) -->
@@ -296,7 +305,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         } @else {
           <!-- Mobile Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (g of sortedPlatformGrants(); track g.id) {
+            @for (g of grantsPagination.items(); track g.id) {
               <article class="py-3 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-slate-900 dark:text-slate-100">{{ g.tenantName }}</span>
@@ -359,7 +368,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (g of sortedPlatformGrants(); track g.id) {
+                @for (g of grantsPagination.items(); track g.id) {
                   <tr>
                     <td class="py-3 px-3 font-semibold text-slate-900 dark:text-slate-100">{{ g.tenantName }}</td>
                     <td class="py-3 px-3">{{ g.targetSupportEmail || g.targetSupportName }}</td>
@@ -389,6 +398,12 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
               </tbody>
             </table>
           </div>
+          @if (grantsPagination.total() > 10) {
+            <app-pagination
+              [totalCount]="grantsPagination.total()" [page]="grantsPagination.page()" [pageSize]="grantsPagination.size()"
+              (pageChange)="grantsPagination.page.set($event)" (pageSizeChange)="grantsPagination.size.set($event)"
+            />
+          }
         }
       </section>
     </div>
@@ -406,7 +421,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
           }
           <label class="block text-sm">
             Lý do gửi cho đối tác
-            <textarea name="reason" required maxlength="500" rows="4" [ngModel]="reviewNote()" (ngModelChange)="reviewNote.set($event)"
+            <textarea name="reason" [disabled]="busyId() !== null" required maxlength="500" rows="4" [ngModel]="reviewNote()" (ngModelChange)="reviewNote.set($event)"
               class="mt-2 block w-full p-3 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)]"></textarea>
           </label>
           <div class="flex gap-2 justify-end">
@@ -575,6 +590,8 @@ export class PlatformTenantsPage implements OnInit {
     }
     return matches;
   });
+  readonly pagination = localPagination(this.filteredTenants, () =>
+    JSON.stringify([this.searchKeyword(), this.statusFilter(), this.onlyPendingPublish(), this.tenantOrder()]));
 
   readonly sortedPlatformGrants = computed(() => {
     const list = [...this.platformGrants()];
@@ -587,6 +604,9 @@ export class PlatformTenantsPage implements OnInit {
       return String(a[field] ?? '').localeCompare(String(b[field] ?? ''), 'vi') * dir;
     });
   });
+
+  readonly grantsPagination = localPagination(this.sortedPlatformGrants, () =>
+    JSON.stringify([this.grantSortField(), this.grantSortDir()]));
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
@@ -664,7 +684,8 @@ export class PlatformTenantsPage implements OnInit {
   }
 
   async toggleTenantStatus(tenant: PlatformTenantDto): Promise<void> {
-    if (this.busyId() !== null) return;
+    if (this.busyId() !== null || this.isLoading() || this.tenantLoadFailed() || this.returningBranch()) return;
+    if (tenant.statusName !== 'Active' && tenant.statusName !== 'Suspended') return;
     this.busyId.set(tenant.id);
     const nextAction = tenant.statusName === 'Active' ? 'Tạm đình chỉ' : 'Kích hoạt lại';
     const confirmed = await this.alertService.confirmAction({
@@ -673,7 +694,7 @@ export class PlatformTenantsPage implements OnInit {
       confirmButtonText: nextAction,
       cancelButtonText: 'Hủy',
       icon: 'warning'
-    });
+    }).catch(() => false);
     if (!confirmed || this.destroyRef.destroyed) {
       this.busyId.set(null);
       return;
@@ -705,17 +726,30 @@ export class PlatformTenantsPage implements OnInit {
   readonly reviewNote = signal('');
 
   requestReviewNote(branch: PlatformTenantBranchDto): void {
-    if (this.busyId() !== null) return;
+    if (this.busyId() !== null || this.isLoading() || this.tenantLoadFailed() || this.returningBranch()) return;
+    if (branch.reviewStatus !== 'Pending' && branch.reviewStatus !== 'Approved') return;
     this.reviewNote.set('');
     this.returningBranch.set(branch);
   }
 
-  reviewBranch(branch: PlatformTenantBranchDto, approve: boolean): void {
-    if (this.busyId() !== null || this.isLoading()) return;
+  async reviewBranch(branch: PlatformTenantBranchDto, approve: boolean): Promise<void> {
+    if (this.busyId() !== null || this.isLoading() || this.tenantLoadFailed() || (approve && this.returningBranch())) return;
     if (branch.reviewStatus !== 'Pending' && (approve || branch.reviewStatus !== 'Approved')) return;
     const note = approve ? undefined : this.reviewNote().trim();
     if (!approve && (!note || note.length > 500 || this.returningBranch()?.id !== branch.id)) return;
     this.busyId.set(branch.id);
+    if (approve) {
+      const owner = this.tenants().find(t => t.branches.some(b => b.id === branch.id));
+      const confirmed = await this.alertService.confirmAction({
+        title: 'Duyệt hồ sơ chi nhánh?',
+        text: `${owner?.name ?? ''} · ${branch.name}. Sau khi được duyệt, đối tác có thể tự mở bán. Thao tác này không thu tiền hoặc kích hoạt gói dịch vụ.`,
+        confirmButtonText: 'Duyệt hồ sơ'
+      }).catch(() => false);
+      if (!confirmed || this.destroyRef.destroyed) {
+        this.busyId.set(null);
+        return;
+      }
+    }
     this.governanceService
       .approvePropertyPublish(branch.id, approve, note)
       .pipe(takeUntilDestroyed(this.destroyRef))

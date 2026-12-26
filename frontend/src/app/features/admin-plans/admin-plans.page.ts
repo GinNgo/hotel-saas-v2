@@ -1,3 +1,4 @@
+import { actionError, closeEditor, confirmedAction } from '../../shared/confirmed-action';
 import { billingCycleLabel } from '../../core/utils/billing-cycle';
 import { contractMonths, discountFields, planDiscounts, termPrice } from '../../core/utils/admin-plan-pricing';
 import {
@@ -16,7 +17,9 @@ import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { AlertService } from '../../core/services/alert.service';
-import { AdminSubscriptionPlanDto, CreateSubscriptionPlanRequest, UpdateSubscriptionPlanRequest } from '../../core/models/admin-plan.model';
+import { AdminSubscriptionPlanDto, UpdateSubscriptionPlanRequest } from '../../core/models/admin-plan.model';
+import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { TranslatePipe } from '../../core/i18n';
@@ -24,7 +27,7 @@ import { TranslatePipe } from '../../core/i18n';
 @Component({
   selector: 'app-admin-plans-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
+  imports: [CommonModule, FormsModule, A11yModule, PaginationComponent, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-8 max-w-7xl mx-auto pb-12">
@@ -43,7 +46,7 @@ import { TranslatePipe } from '../../core/i18n';
         >
           <button
             type="button"
-            (click)="loadPlans()"
+            (click)="loadPlans()" [disabled]="busy()"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
@@ -51,7 +54,7 @@ import { TranslatePipe } from '../../core/i18n';
           </button>
           <button
             type="button"
-            (click)="openCreateModal()"
+            (click)="openCreateModal()" [disabled]="busy()"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
@@ -97,7 +100,7 @@ import { TranslatePipe } from '../../core/i18n';
 
       <!-- Pricing Plans Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (plan of plans(); track plan.id) {
+        @for (plan of pagination.items(); track plan.id) {
           <div
             class="relative rounded-2xl border transition-all duration-200 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between"
             [class.border-indigo-500]="plan.isPopular"
@@ -192,7 +195,7 @@ import { TranslatePipe } from '../../core/i18n';
             <div class="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
               <button
                 type="button"
-                (click)="toggleActive(plan)"
+                (click)="toggleActive(plan)" [disabled]="busy()"
                 class="min-h-11 text-xs font-medium px-3.5 py-2 rounded-xl border transition-colors cursor-pointer"
                 [class.border-slate-200]="plan.isActive"
                 [class.text-slate-600]="plan.isActive"
@@ -206,7 +209,7 @@ import { TranslatePipe } from '../../core/i18n';
 
               <button
                 type="button"
-                (click)="openEditModal(plan)"
+                (click)="openEditModal(plan)" [disabled]="busy()"
                 class="min-h-11 inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 rounded-xl transition-colors cursor-pointer"
               >
                 <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
@@ -216,6 +219,12 @@ import { TranslatePipe } from '../../core/i18n';
           </div>
         }
       </div>
+      @if (pagination.total() > 10) {
+        <app-pagination
+          [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
+          (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+          unitLabel="gói dịch vụ" />
+      }
     </div>
 
     <!-- Plan Form Modal (Create / Edit) -->
@@ -226,12 +235,11 @@ import { TranslatePipe } from '../../core/i18n';
         aria-labelledby="plan-modal-title"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
-        (keydown.escape)="closeModal()"
         (click)="closeModal()"
         class="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[65] !m-0 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto"
       >
           <div
-            (click)="$event.stopPropagation()"
+            (click)="$event.stopPropagation()" [attr.inert]="isSaving() ? '' : null"
             class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/80 dark:border-slate-700 w-full max-w-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150"
           >
             <!-- Modal Header -->
@@ -244,7 +252,7 @@ import { TranslatePipe } from '../../core/i18n';
               </div>
               <button
                 type="button"
-                (click)="closeModal()"
+                (click)="closeModal()" [disabled]="busy()"
                 aria-label="Đóng cửa sổ cấu hình gói dịch vụ"
                 class="min-w-11 min-h-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
@@ -430,7 +438,7 @@ import { TranslatePipe } from '../../core/i18n';
             <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700 flex items-center justify-end gap-3">
               <button
                 type="button"
-                (click)="closeModal()"
+                (click)="closeModal()" [disabled]="busy()"
                 class="min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 Hủy bỏ
@@ -438,7 +446,7 @@ import { TranslatePipe } from '../../core/i18n';
               <button
                 type="button"
                 (click)="savePlan()"
-                [disabled]="isSaving()"
+                [disabled]="busy()"
                 class="min-h-11 inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <i class="pi pi-check" [class.animate-spin]="isSaving()" aria-hidden="true"></i>
@@ -456,8 +464,11 @@ export class AdminPlansPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly plans = signal<AdminSubscriptionPlanDto[]>([]);
+  readonly pagination = localPagination(this.plans);
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
+  readonly confirming = signal(false);
+  readonly busy = computed(() => this.isSaving() || this.confirming() || this.isLoading());
   readonly showModal = signal(false);
   readonly isEditing = signal(false);
   readonly currentEditPlan = signal<AdminSubscriptionPlanDto | null>(null);
@@ -490,11 +501,28 @@ export class AdminPlansPage implements OnInit {
   readonly activePlansCount = computed(() => this.plans().filter(p => p.isActive).length);
   readonly popularPlanName = computed(() => this.plans().find(p => p.isPopular)?.name || '');
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.showModal() && !this.isSaving()) {
-      this.closeModal();
-    }
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event?: Event): void {
+    if (!event?.defaultPrevented) void this.closeModal();
+  }
+
+  private initialForm = '';
+
+  private snapshot(): string {
+    return JSON.stringify([
+      this.formCode, this.formName, this.formMonthlyPrice, this.formYearlyPrice, this.formDiscounts,
+      this.formDescription, this.formMaxRooms, this.formMaxProperties, this.formMaxStaff,
+      this.formFeatures(), this.newFeatureInput, this.formIsPopular, this.formHasReports, this.formIsActive
+    ]);
+  }
+
+  hasUnsavedChanges(): boolean {
+    return this.showModal() && this.snapshot() !== this.initialForm;
+  }
+
+  closeModal(): Promise<void> {
+    if (this.isSaving()) return Promise.resolve();
+    return closeEditor(this.showModal, this.hasUnsavedChanges(), this.confirming, this.alertService, this.destroyRef);
   }
 
   ngOnInit(): void {
@@ -502,6 +530,7 @@ export class AdminPlansPage implements OnInit {
   }
 
   loadPlans(): void {
+    if (this.busy() || this.showModal()) return;
     this.isLoading.set(true);
     this.plansService
       .getAllPlans()
@@ -519,6 +548,7 @@ export class AdminPlansPage implements OnInit {
   }
 
   openCreateModal(): void {
+    if (this.busy() || this.showModal()) return;
     this.isEditing.set(false);
     this.currentEditPlan.set(null);
     this.formDiscounts = planDiscounts();
@@ -540,6 +570,7 @@ export class AdminPlansPage implements OnInit {
     this.formHasVnPay = false;
     this.formHasReports = false;
     this.formIsActive = true;
+    this.initialForm = this.snapshot();
     this.showModal.set(true);
   }
 
@@ -580,6 +611,7 @@ export class AdminPlansPage implements OnInit {
   }
 
   openEditModal(plan: AdminSubscriptionPlanDto): void {
+    if (this.busy() || this.showModal()) return;
     this.isEditing.set(true);
     this.currentEditPlan.set(plan);
     this.formDiscounts = planDiscounts(plan);
@@ -597,12 +629,10 @@ export class AdminPlansPage implements OnInit {
     this.formHasVnPay = plan.hasVnPay;
     this.formHasReports = plan.hasAdvancedReports;
     this.formIsActive = plan.isActive;
+    this.initialForm = this.snapshot();
     this.showModal.set(true);
   }
 
-  closeModal(): void {
-    this.showModal.set(false);
-  }
 
   addFeature(): void {
     const val = this.newFeatureInput.trim();
@@ -617,6 +647,7 @@ export class AdminPlansPage implements OnInit {
   }
 
   savePlan(): void {
+    if (this.busy() || !this.showModal()) return;
     if (this.terms.some(term => !this.validDiscount(this.formDiscounts[term.field]))) {
       this.alertService.error('Mức giảm phải từ 0 đến 99,99% và có tối đa 2 chữ số thập phân.');
       return;
@@ -626,100 +657,75 @@ export class AdminPlansPage implements OnInit {
       return;
     }
 
-    this.isSaving.set(true);
-    if (this.isEditing()) {
-      const plan = this.currentEditPlan();
-      if (!plan) return;
-      const req: UpdateSubscriptionPlanRequest = {
-        name: this.formName,
-        monthlyPrice: this.formMonthlyPrice,
-        yearlyPrice: this.formYearlyPrice,
-        ...this.formDiscounts,
-        description: this.formDescription,
-        maxRooms: this.formMaxRooms,
-        maxProperties: this.formMaxProperties,
-        maxStaff: this.formMaxStaff,
-        features: this.formFeatures(),
-        isPopular: this.formIsPopular,
-        sortOrder: plan.sortOrder,
-        hasVnPay: this.formHasVnPay,
-        hasAdvancedReports: this.formHasReports,
-        isActive: this.formIsActive
-      };
-
-      this.plansService
-        .updatePlan(plan.id, req)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.alertService.success('Đã cập nhật gói dịch vụ thành công!');
-            this.isSaving.set(false);
-            this.closeModal();
-            this.loadPlans();
-          },
-          error: err => {
-            this.alertService.error(err.error?.message || 'Lỗi khi cập nhật gói');
-            this.isSaving.set(false);
-          }
-        });
-    } else {
-      if (!this.formCode.trim()) {
-        this.alertService.error('Vui lòng nhập mã gói');
-        this.isSaving.set(false);
-        return;
-      }
-      const req: CreateSubscriptionPlanRequest = {
-        code: this.formCode.trim().toUpperCase(),
-        name: this.formName,
-        monthlyPrice: this.formMonthlyPrice,
-        yearlyPrice: this.formYearlyPrice,
-        ...this.formDiscounts,
-        description: this.formDescription,
-        maxRooms: this.formMaxRooms,
-        maxProperties: this.formMaxProperties,
-        maxStaff: this.formMaxStaff,
-        features: this.formFeatures(),
-        isPopular: this.formIsPopular,
-        sortOrder: this.plans().length + 1,
-        hasVnPay: this.formHasVnPay,
-        hasAdvancedReports: this.formHasReports,
-        isActive: this.formIsActive
-      };
-
-      this.plansService
-        .createPlan(req)
-        .pipe(takeUntilDestroyed(this.destroyRef))
-        .subscribe({
-          next: () => {
-            this.alertService.success('Đã tạo mới gói dịch vụ thành công!');
-            this.isSaving.set(false);
-            this.closeModal();
-            this.loadPlans();
-          },
-          error: err => {
-            this.alertService.error(err.error?.message || 'Lỗi khi tạo gói mới');
-            this.isSaving.set(false);
-          }
-        });
+    if (this.formName.trim().length > 150 || this.formCode.trim().length > 50) {
+      this.alertService.error('Tên gói tối đa 150 ký tự và mã gói tối đa 50 ký tự.');
+      return;
     }
+    if ([this.formMonthlyPrice, this.formYearlyPrice].some(price => !Number.isFinite(price) || price < 0)) {
+      this.alertService.error('Vui lòng nhập giá tháng và năm từ 0 trở lên.');
+      return;
+    }
+    if ([this.formMaxRooms, this.formMaxProperties, this.formMaxStaff]
+      .some(limit => !Number.isInteger(limit) || limit <= 0 || limit > 2147483647)) {
+      this.alertService.error('Giới hạn phòng, chi nhánh và nhân viên phải là số nguyên dương hợp lệ.');
+      return;
+    }
+    if (!this.formCode.trim()) {
+      this.alertService.error('Vui lòng nhập mã gói');
+      return;
+    }
+    const plan = this.currentEditPlan();
+    const req: UpdateSubscriptionPlanRequest = {
+      name: this.formName.trim(),
+      monthlyPrice: this.formMonthlyPrice,
+      yearlyPrice: this.formYearlyPrice,
+      ...this.formDiscounts,
+      description: this.formDescription,
+      maxRooms: this.formMaxRooms,
+      maxProperties: this.formMaxProperties,
+      maxStaff: this.formMaxStaff,
+      features: this.formFeatures(),
+      isPopular: this.formIsPopular,
+      sortOrder: plan?.sortOrder ?? this.plans().length + 1,
+      hasVnPay: this.formHasVnPay,
+      hasAdvancedReports: this.formHasReports,
+      isActive: this.formIsActive
+    };
+    this.isSaving.set(true);
+    const request = plan
+      ? this.plansService.updatePlan(plan.id, req)
+      : this.plansService.createPlan({ ...req, code: this.formCode.trim().toUpperCase() });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        this.isSaving.set(false);
+        this.showModal.set(false);
+        this.alertService.success(plan ? 'Đã cập nhật gói dịch vụ thành công!' : 'Đã tạo mới gói dịch vụ thành công!');
+        this.loadPlans();
+      },
+      error: err => {
+        this.isSaving.set(false);
+        this.alertService.error(actionError(err, plan ? 'Lỗi khi cập nhật gói' : 'Lỗi khi tạo gói mới'));
+      }
+    });
   }
 
-  toggleActive(plan: AdminSubscriptionPlanDto): void {
-    this.plansService
-      .toggleActive(plan.id)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.plans.update(list => list.map(p => (p.id === updated.id ? updated : p)));
-          this.alertService.success(
-            updated.isActive
-              ? `Đã kích hoạt lại gói ${updated.name}`
-              : `Đã tạm ẩn gói ${updated.name}`
-          );
-        },
-        error: err => {
-          this.alertService.error(err.error?.message || 'Không thể đổi trạng thái gói');
-        }
-      });
+  async toggleActive(plan: AdminSubscriptionPlanDto): Promise<void> {
+    if (this.busy() || this.showModal()) return;
+    const action = plan.isActive ? 'Tạm ẩn' : 'Kích hoạt lại';
+    return confirmedAction(this.confirming, this.destroyRef,
+      () => this.alertService.confirmAction({
+        title: `${action} gói dịch vụ?`,
+        text: `${plan.name} (${plan.code})`,
+        confirmButtonText: action
+      }),
+      () => this.plansService.toggleActive(plan.id),
+      updated => {
+        this.plans.update(list => list.map(p => p.id === updated.id ? updated : p));
+        this.alertService.success(updated.isActive
+          ? `Đã kích hoạt lại gói ${updated.name}`
+          : `Đã tạm ẩn gói ${updated.name}`);
+      },
+      err => this.alertService.error(actionError(err, 'Không thể đổi trạng thái gói'))
+    );
   }
 }

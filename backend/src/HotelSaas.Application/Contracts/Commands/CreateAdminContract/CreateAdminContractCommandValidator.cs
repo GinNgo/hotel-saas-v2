@@ -33,6 +33,12 @@ public sealed class CreateAdminContractCommandValidator : AbstractValidator<Crea
             .MaximumLength(50)
             .When(x => x.RepresentativePhone != null);
 
+        RuleFor(x => x.StartDate)
+            .NotEmpty().WithMessage("Ngày bắt đầu hợp đồng là bắt buộc.");
+
+        RuleFor(x => x.EndDate)
+            .GreaterThan(x => x.StartDate).WithMessage("Ngày kết thúc phải sau ngày bắt đầu hợp đồng.");
+
         RuleFor(x => x.BillingCycle)
             .MaximumLength(50)
             .Must(value => AdminContractHelper.TryParseBillingCycle(value, out _))

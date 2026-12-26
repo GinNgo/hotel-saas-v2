@@ -6,8 +6,8 @@ using HotelSaas.Application.Banners.DTOs;
 using HotelSaas.Application.Banners.Queries.GetActiveBanners;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Platform;
 using HotelSaas.Domain.Entities;
-using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -41,6 +41,9 @@ public sealed class UpdateBannerCommandValidator : AbstractValidator<UpdateBanne
             .Must(url => BannerMappingHelper.IsSafeHttpOrRelativeUrl(url, allowRelative: true))
             .WithMessage("Đường dẫn ảnh không hợp lệ.");
 
+        RuleFor(x => x.TargetPlanCode)
+            .MaximumLength(50).WithMessage("Mã gói mục tiêu không được vượt quá 50 ký tự.");
+
         RuleFor(x => x.TargetUrl)
             .MaximumLength(1000).WithMessage("Đường dẫn đích không được vượt quá 1000 ký tự.")
             .Must(url => BannerMappingHelper.IsSafeHttpOrRelativeUrl(url, allowRelative: true))
@@ -65,7 +68,7 @@ public sealed class UpdateBannerCommandHandler : IRequestHandler<UpdateBannerCom
 
     public async Task<SystemBannerDto> Handle(UpdateBannerCommand request, CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền cập nhật System Banner.");
         }

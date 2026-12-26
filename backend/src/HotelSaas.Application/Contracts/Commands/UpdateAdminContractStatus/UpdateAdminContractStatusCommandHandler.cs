@@ -26,7 +26,7 @@ public sealed class UpdateAdminContractStatusCommandHandler : IRequestHandler<Up
     {
         AdminContractHelper.EnsureSuperAdmin(_currentUser);
 
-        if (string.IsNullOrWhiteSpace(request.Status) ||
+        if (string.IsNullOrWhiteSpace(request.Status) || request.Status.Contains(',') ||
             !Enum.TryParse<TenantContractStatus>(request.Status, true, out var newStatus) ||
             !Enum.IsDefined(typeof(TenantContractStatus), newStatus))
         {

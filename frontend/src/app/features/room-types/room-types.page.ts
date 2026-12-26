@@ -1,3 +1,5 @@
+import { Subscription } from 'rxjs';
+import { loadAllPages } from '../../core/utils/load-all-pages';
 import {
   Component,
   OnInit,
@@ -1069,16 +1071,18 @@ export class RoomTypesPage implements OnInit, OnDestroy {
     }
   }
 
+  private roomTypesRequest?: Subscription;
+
   loadRoomTypes(): void {
+    this.roomTypesRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set(null);
 
-    this.roomTypeService
-      .getRoomTypes(undefined, 1, 100)
+    this.roomTypesRequest = loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: res => {
-          this.roomTypes.set(res?.items || []);
+        next: items => {
+          this.roomTypes.set(items);
           this.loading.set(false);
           this.cdr?.markForCheck();
         },

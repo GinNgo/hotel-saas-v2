@@ -43,18 +43,19 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
         CreateRoleCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenantService.TenantId;
+        var tenantId = StaffAccess.RequireTenant(_currentTenantService);
         var normalizedCode = request.Code.Trim().ToUpperInvariant();
 
         // Check uniqueness within tenant or system
         var exists = await _context.AccessRoles
-            .AnyAsync(r => r.Code == normalizedCode && (r.IsSystemRole || (tenantId.HasValue && r.TenantId == tenantId.Value)), cancellationToken);
+            .AnyAsync(r => r.Code == normalizedCode && (r.IsSystemRole || r.TenantId == tenantId), cancellationToken);
 
         if (exists)
         {
             throw new InvalidOperationException($"Mã chức vụ '{normalizedCode}' đã tồn tại trong hệ thống.");
         }
 
+        var functions = await RoleGrants.ValidateAsync(_context, request.Permissions, cancellationToken);
         var role = new AccessRole
         {
             Id = Guid.NewGuid(),
@@ -70,10 +71,6 @@ public sealed class CreateRoleCommandHandler : IRequestHandler<CreateRoleCommand
 
         // Add permissions
         var rolePermissions = new List<RolePermission>();
-        var functionIds = request.Permissions.Select(p => p.FunctionId).Distinct().ToList();
-        var functions = await _context.PermissionFunctions
-            .Where(f => functionIds.Contains(f.Id))
-            .ToDictionaryAsync(f => f.Id, cancellationToken);
 
         foreach (var p in request.Permissions)
         {

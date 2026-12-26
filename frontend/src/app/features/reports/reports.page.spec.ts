@@ -1,6 +1,8 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, DeferBlockBehavior, DeferBlockState } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { InvoiceLedgerComponent } from './components/invoice-ledger/invoice-ledger.component';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -680,7 +682,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(mockReportService.getPmsKpi).not.toHaveBeenCalled();
     expect(mockInvoiceService.getInvoices).toHaveBeenCalled();
     expect(mockInvoiceService.getMonthlyArSummary).toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('app-invoice-ledger')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(InvoiceLedgerComponent))).not.toBeNull();
   });
 
   it('loads each branch source once and ignores the initial date-picker echo', () => {

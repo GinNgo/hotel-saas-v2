@@ -36,9 +36,6 @@ public sealed class ReportExportService(
         var roomTypeLabel = await scope.GetRoomTypeLabelAsync(cancellationToken);
         var tenantId = scope.TenantId;
         var effectivePropertyId = scope.PropertyId;
-        var query = scope.Reservations
-            .Include(reservation => reservation.Property)
-            .Include(reservation => reservation.Payments);
 
         var propertiesQuery = context.Properties
             .IgnoreQueryFilters()
@@ -56,36 +53,57 @@ public sealed class ReportExportService(
             .Select(property => property.Name + " — " + property.Address)
             .ToListAsync(cancellationToken);
 
-        var reservations = await query.OrderBy(reservation => reservation.CheckInDate)
-            .ThenBy(reservation => reservation.ConfirmationCode)
+        var rows = await LoadRevenueRowsAsync(scope, cancellationToken);
+        return CreateRevenueWorkbook(fromDate, toDate, rows, propertyInfo.Count == 0 ? "Toàn bộ cơ sở" : string.Join(" | ", propertyInfo), roomTypeLabel);
+    }
+
+    // Both files show full booking values and current collections, including receipts after issuance.
+    private async Task<RevenueExportRow[]> LoadRevenueRowsAsync(RevenueReportScope scope, CancellationToken cancellationToken)
+    {
+        var reservations = await scope.Reservations
+            .OrderBy(r => r.CheckInDate)
+            .ThenBy(r => r.ConfirmationCode)
+            .Select(r => new
+            {
+                r.Id, r.ConfirmationCode, r.GuestName, r.CheckInDate, r.CheckOutDate, r.TotalAmount, r.Status, r.Notes,
+                PropertyName = r.Property != null ? r.Property.Name : string.Empty,
+                Receipts = r.Payments.Where(p => p.TenantId == r.TenantId && p.PropertyId == r.PropertyId &&
+                        p.Status == PaymentStatus.Completed &&
+                        (p.TransactionRef == null || !p.TransactionRef.ToUpper().Contains("REFUND")))
+                    .Select(p => p.Amount).ToList()
+            })
             .ToListAsync(cancellationToken);
 
-        var reservationIds = reservations.Select(reservation => reservation.Id).ToArray();
+        var reservationIds = reservations.Select(r => r.Id).ToArray();
         var invoices = await context.Invoices.AsNoTracking()
-            .Where(invoice => invoice.TenantId == tenantId && reservationIds.Contains(invoice.ReservationId))
-            .ToDictionaryAsync(invoice => invoice.ReservationId, cancellationToken);
+            .Where(i => i.TenantId == scope.TenantId && i.Status == InvoiceStatus.Issued && reservationIds.Contains(i.ReservationId))
+            .Select(i => new { i.ReservationId, i.Subtotal, i.ServiceFeeAmount, i.DiscountAmount, i.TaxAmount, i.PaidAmount })
+            .ToDictionaryAsync(i => i.ReservationId, cancellationToken);
 
-        var rows = reservations.Select(reservation =>
+        return reservations.Select(r =>
         {
-            invoices.TryGetValue(reservation.Id, out var invoice);
+            invoices.TryGetValue(r.Id, out var invoice);
+            // An issued invoice may already include the folio extras in its subtotal.
+            // Use the same net line amounts as the PMS report and never add the fee twice.
+            var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
+            var extras = ReservationSnapshotHelper.NonRoomCharges(snapshot);
+            var service = extras > 0m ? Math.Min(extras, Math.Max(0m, r.TotalAmount)) : invoice?.ServiceFeeAmount ?? 0m;
+            var room = extras > 0m
+                ? Math.Max(0m, r.TotalAmount - service - (invoice?.TaxAmount ?? 0m))
+                : invoice is null ? r.TotalAmount : Math.Max(0m, invoice.Subtotal - service - invoice.DiscountAmount);
             return new RevenueExportRow(
-                reservation.ConfirmationCode,
-                reservation.GuestName,
-                reservation.Property?.Name ?? string.Empty,
-                reservation.CheckInDate,
-                reservation.CheckOutDate,
-                invoice is null ? reservation.TotalAmount : Math.Max(0m, invoice.Subtotal - invoice.ServiceFeeAmount - invoice.DiscountAmount),
-                invoice?.ServiceFeeAmount ?? 0m,
+                r.ConfirmationCode,
+                r.GuestName,
+                r.PropertyName,
+                r.CheckInDate,
+                r.CheckOutDate,
+                room,
+                service,
                 invoice?.TaxAmount ?? 0m,
-                invoice?.PaidAmount ?? reservation.Payments
-                    .Where(payment => payment.Status == PaymentStatus.Completed &&
-                        (payment.TransactionRef == null ||
-                         !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
-                    .Sum(payment => payment.Amount),
-                ReportExportFormat.StatusLabel(reservation.Status),
-                reservation.TotalAmount);
+                r.Receipts.Count > 0 ? r.Receipts.Sum() : invoice?.PaidAmount ?? 0m,
+                ReportExportFormat.StatusLabel(r.Status),
+                r.TotalAmount);
         }).ToArray();
-        return CreateRevenueWorkbook(fromDate, toDate, rows, propertyInfo.Count == 0 ? "Toàn bộ cơ sở" : string.Join(" | ", propertyInfo), roomTypeLabel);
     }
 
     public static byte[] CreateRevenueWorkbook(
@@ -158,37 +176,7 @@ public sealed class ReportExportService(
     {
         var scope = new RevenueReportScope(context, currentUser, fromDate, toDate, propertyId, roomTypeId);
         var roomTypeLabel = await scope.GetRoomTypeLabelAsync(cancellationToken);
-        var rawRows = await scope.Reservations.OrderBy(reservation => reservation.CheckInDate)
-            .ThenBy(reservation => reservation.ConfirmationCode)
-            .Select(reservation => new
-            {
-                reservation.ConfirmationCode,
-                reservation.GuestName,
-                PropertyName = reservation.Property != null ? reservation.Property.Name : string.Empty,
-                reservation.CheckInDate,
-                reservation.CheckOutDate,
-                reservation.TotalAmount,
-                reservation.Status,
-                CompletedPayments = reservation.Payments
-                    .Where(payment => payment.Status == PaymentStatus.Completed)
-                    .Select(payment => new { payment.Amount, payment.TransactionRef })
-            })
-            .ToListAsync(cancellationToken);
-
-        var rows = rawRows.Select(reservation => new
-        {
-            reservation.ConfirmationCode,
-            reservation.GuestName,
-            reservation.PropertyName,
-            reservation.CheckInDate,
-            reservation.CheckOutDate,
-            reservation.TotalAmount,
-            reservation.Status,
-            PaidAmount = reservation.CompletedPayments
-                .Where(payment => payment.TransactionRef == null ||
-                    !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase))
-                .Sum(payment => payment.Amount)
-        }).ToList();
+        var rows = await LoadRevenueRowsAsync(scope, cancellationToken);
 
         QuestPDF.Settings.License = LicenseType.Community;
         return Document.Create(document => document.Page(page =>
@@ -234,12 +222,12 @@ public sealed class ReportExportService(
                     table.Cell().Text(row.PropertyName);
                     table.Cell().Text(row.CheckInDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
                     table.Cell().Text(row.CheckOutDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
-                    table.Cell().Text(ReportExportFormat.StatusLabel(row.Status));
-                    table.Cell().AlignRight().Text(row.TotalAmount.ToString("N0") + " ₫");
+                    table.Cell().Text(row.Status);
+                    table.Cell().AlignRight().Text((row.BookingAmount ?? row.RoomAmount).ToString("N0") + " ₫");
                     table.Cell().AlignRight().Text(row.PaidAmount.ToString("N0") + " ₫");
                 }
             });
-            page.Footer().AlignRight().Text($"Tổng giá trị đơn: {rows.Sum(row => row.TotalAmount):N0} ₫    |    Tổng thực thu: {rows.Sum(row => row.PaidAmount):N0} ₫");
+            page.Footer().AlignRight().Text($"Tổng giá trị đơn: {rows.Sum(row => row.BookingAmount ?? row.RoomAmount):N0} ₫    |    Tổng thực thu: {rows.Sum(row => row.PaidAmount):N0} ₫");
         })).GeneratePdf();
     }
 

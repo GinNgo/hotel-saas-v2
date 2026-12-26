@@ -22,16 +22,19 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
+    private readonly ICurrentUserContext _user;
 
     private readonly ISubscriptionQuotaGuard? _quotaGuard;
 
     public UpdateStaffMemberCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService currentTenantService,
+        ICurrentUserContext user,
         ISubscriptionQuotaGuard? quotaGuard = null)
     {
         _context = context;
         _currentTenantService = currentTenantService;
+        _user = user;
         _quotaGuard = quotaGuard;
     }
 
@@ -47,6 +50,7 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
 
         await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         var staff = await _context.TenantStaffMembers
+            .VisibleTo(_user)
             .Include(s => s.User)
             .Include(s => s.Property)
             .Include(s => s.Role)
@@ -76,23 +80,22 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
                     "Vui lòng chọn vai trò phân quyền tương ứng khi đổi chức danh hệ thống.");
         }
 
-        if (request.PropertyId.HasValue)
+        var targetProperty = request.PropertyId == Guid.Empty ? null : request.PropertyId ?? staff.PropertyId;
+        if (targetProperty != staff.PropertyId)
         {
-            if (request.PropertyId.Value == Guid.Empty)
-            {
-                staff.PropertyId = null;
-            }
-            else
-            {
-                var exists = await _context.Properties
-                    .AnyAsync(p => p.Id == request.PropertyId.Value && p.TenantId == tenantId.Value, cancellationToken);
-                if (!exists)
-                {
-                    throw new NotFoundException(nameof(Property), request.PropertyId.Value);
-                }
-                staff.PropertyId = request.PropertyId.Value;
-            }
+            StaffAccess.EnsureAssignmentAllowed(_user, targetProperty);
+            if (targetProperty.HasValue && !await _context.Properties.AnyAsync(
+                    p => p.Id == targetProperty.Value && p.TenantId == tenantId.Value, cancellationToken))
+                throw new NotFoundException(nameof(Property), targetProperty.Value);
+
+            if (await _context.TenantStaffMembers.AnyAsync(s => s.TenantId == tenantId.Value &&
+                    s.UserId == staff.UserId && s.PropertyId == targetProperty && s.Id != staff.Id, cancellationToken))
+                throw new ConflictException("ERR_DUPLICATE_STAFF_ASSIGNMENT",
+                    "Nhân viên đã được phân công tại chi nhánh hoặc phạm vi này.");
         }
+
+        var targetRole = staff.RoleId;
+        var targetOccupation = request.StaffRole ?? staff.StaffRole;
 
         if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
         {
@@ -108,18 +111,19 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             {
                 throw new ForbiddenException("ERR_FORBIDDEN", "Không được phép gán vai trò Quản trị Nền tảng (SUPER_ADMIN) cho nhân sự cơ sở.");
             }
-            staff.RoleId = requestedRole.Id;
-            staff.StaffRole = StaffRoleMapping.Resolve(requestedRole, request.StaffRole ?? staff.StaffRole);
-        }
-        else if (request.StaffRole.HasValue)
-        {
-            staff.StaffRole = request.StaffRole.Value;
+            targetRole = requestedRole.Id;
+            targetOccupation = StaffRoleMapping.Resolve(requestedRole, targetOccupation);
         }
 
-        if (request.IsActive.HasValue)
-        {
-            staff.IsActive = request.IsActive.Value;
-        }
+        if ((request.IsActive == false || targetOccupation != StaffRole.Owner) &&
+            await StaffAccess.IsLastOwnerAsync(_context, staff, cancellationToken))
+            throw new ConflictException("ERR_LAST_OWNER",
+                "Hãy chỉ định một chủ cơ sở khác đang hoạt động trước khi khóa hoặc đổi vai trò của chủ cơ sở cuối cùng.");
+
+        staff.PropertyId = targetProperty;
+        staff.RoleId = targetRole;
+        staff.StaffRole = targetOccupation;
+        staff.IsActive = request.IsActive ?? staff.IsActive;
 
         await _context.SaveChangesAsync(cancellationToken);
         if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);

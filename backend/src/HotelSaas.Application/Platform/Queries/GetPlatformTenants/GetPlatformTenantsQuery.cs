@@ -37,7 +37,7 @@ public sealed class GetPlatformTenantsQueryHandler
         GetPlatformTenantsQuery request,
         CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền xem danh sách thuê bao.");
         }

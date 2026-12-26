@@ -113,7 +113,7 @@
             <button class="action primary" (click)="edit()">Thêm dịch vụ</button>
           </div>
         </div>
-        @for (item of filtered(); track item.id) {
+        @for (item of pagination.items(); track item.id) {
           <div class="line">
             <div class="actions">
               @if (item.imageUrl) {
@@ -136,6 +136,12 @@
             </div>
           </div>
         } @empty { <app-empty-state title="Không có dịch vụ" description="Thử đổi từ khóa hoặc thêm dịch vụ." /> }
+        @if (pagination.total() > 10) {
+          <app-pagination
+            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
+            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+            unitLabel="dịch vụ" />
+        }
       </section>
     }
   }

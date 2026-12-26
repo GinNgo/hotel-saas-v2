@@ -25,7 +25,7 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
         DeleteRoleCommand request,
         CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenantService.TenantId;
+        var tenantId = StaffAccess.RequireTenant(_currentTenantService);
 
         var role = await _context.AccessRoles
             .Include(r => r.Permissions)
@@ -41,12 +41,12 @@ public sealed class DeleteRoleCommandHandler : IRequestHandler<DeleteRoleCommand
             throw new BadRequestException("ERR_SYSTEM_ROLE_IMMUTABLE", "Không thể xóa chức vụ mặc định của hệ thống.");
         }
 
-        if (tenantId.HasValue && role.TenantId.HasValue && role.TenantId.Value != tenantId.Value)
+        if (role.TenantId != tenantId)
         {
             throw new UnauthorizedAccessException("Bạn không có quyền xóa chức vụ của tổ chức khác.");
         }
 
-        // Check if any active staff members are assigned to this role
+        // Inactive assignments also retain a reference to this role.
         var hasStaff = await _context.TenantStaffMembers
             .AnyAsync(s => s.RoleId == role.Id, cancellationToken);
 

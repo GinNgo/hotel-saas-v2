@@ -1,7 +1,6 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
-using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -121,43 +120,26 @@ public sealed class DeleteRoomCommandHandler : IRequestHandler<DeleteRoomCommand
                     membership.ErrorMessage ?? "Không có quyền thực hiện thao tác trên chi nhánh này.");
         }
 
-        // 5. Active reservations check (Confirmed, CheckedIn, PendingPayment) -> Prohibit deletion
-        var hasActiveReservations = await _context.Reservations
-            .IgnoreQueryFilters()
-            .AnyAsync(r => r.TenantId == tenantId.Value &&
-                           r.PropertyId == targetPropertyId &&
-                           r.RoomId == request.Id &&
-                           (r.Status == ReservationStatus.Confirmed ||
-                            r.Status == ReservationStatus.CheckedIn ||
-                            r.Status == ReservationStatus.PendingPayment),
-                      cancellationToken);
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await RoomDeactivation.EnsureAllowedAsync(_context, room, cancellationToken);
 
-        if (hasActiveReservations)
-        {
-            throw new ConflictException("ERR_ROOM_HAS_ACTIVE_BOOKINGS",
-                "Không thể xóa phòng đang có đặt phòng đang hoạt động.");
-        }
+        // Preserve operational records even for rooms without any reservation history.
+        var hasHistory = await _context.Reservations.IgnoreQueryFilters().AnyAsync(
+            r => r.TenantId == tenantId.Value && r.PropertyId == targetPropertyId && r.RoomId == room.Id, cancellationToken)
+            || await _context.SmartLockDevices.IgnoreQueryFilters().AnyAsync(
+                d => d.TenantId == tenantId.Value && d.PropertyId == targetPropertyId && d.RoomId == room.Id, cancellationToken)
+            || await _context.SmartLockAccessLogs.IgnoreQueryFilters().AnyAsync(
+                l => l.TenantId == tenantId.Value && l.PropertyId == targetPropertyId && l.RoomId == room.Id, cancellationToken)
+            || await _context.HousekeepingTasks.IgnoreQueryFilters().AnyAsync(
+                t => t.TenantId == tenantId.Value && t.RoomId == room.Id, cancellationToken);
 
-        // 6. Check historical reservations (CheckedOut, Cancelled, NoShow)
-        var hasHistoricalReservations = await _context.Reservations
-            .IgnoreQueryFilters()
-            .AnyAsync(r => r.TenantId == tenantId.Value &&
-                           r.PropertyId == targetPropertyId &&
-                           r.RoomId == request.Id,
-                      cancellationToken);
-
-        if (hasHistoricalReservations)
-        {
-            // Soft delete to protect relational FK constraints and accounting history
+        if (hasHistory)
             room.IsActive = false;
-            await _context.SaveChangesAsync(cancellationToken);
-            return true;
-        }
+        else
+            _context.Rooms.Remove(room);
 
-        // 7. No reservations at all -> Hard delete
-        _context.Rooms.Remove(room);
         await _context.SaveChangesAsync(cancellationToken);
-
+        await transaction.CommitAsync(cancellationToken);
         return true;
     }
 }

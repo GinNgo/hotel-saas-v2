@@ -1,3 +1,4 @@
+import { loadAllPages } from '../../core/utils/load-all-pages';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
@@ -1390,14 +1391,12 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
     this.isLoadingRoomTypes.set(true);
     this.roomTypesSub?.unsubscribe();
 
-    this.roomTypesSub = this.roomTypeService
-      .getRoomTypes(undefined, 1, 100)
+    this.roomTypesSub = loadAllPages((page, size) => this.roomTypeService.getRoomTypes(undefined, page, size))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: res => {
+        next: items => {
           this.isLoadingRoomTypes.set(false);
-          const rawItems = res.items || [];
-          const list = rawItems.filter((item, idx, arr) => arr.findIndex(x => x.id === item.id) === idx);
+          const list = items.filter((item, idx, arr) => arr.findIndex(x => x.id === item.id) === idx);
           this.roomTypes.set(list);
 
           // If there is an active selection already, keep it; otherwise pick first if available

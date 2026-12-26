@@ -8,11 +8,12 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { StaffService } from '../../core/services/staff.service';
+import { StaffService, type StaffSortField } from '../../core/services/staff.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -20,12 +21,6 @@ import {
   staffRoleCounts,
   StaffMemberDto,
   AccessRoleDto,
-  PermissionFunctionDto,
-  RoleDetailDto,
-  RolePermissionDto,
-  RolePermissionInput,
-  CreateRoleRequest,
-  UpdateRoleRequest,
   StaffRole,
   STAFF_ROLE_LABELS,
   STAFF_ROLE_BADGES,
@@ -37,20 +32,6 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { RolesManagementComponent } from './roles-management.component';
-import { PermissionsMatrixComponent } from './permissions-matrix.component';
-
-interface PermissionMatrixRow {
-  functionId: string;
-  code: string;
-  name: string;
-  moduleCode: string;
-  canRead: boolean;
-  canCreate: boolean;
-  canUpdate: boolean;
-  canDelete: boolean;
-}
-
-type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
 
 @Component({
   selector: 'app-staff',
@@ -63,8 +44,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
     PageHeaderComponent,
     EmptyStateComponent,
     PaginationComponent,
-    RolesManagementComponent,
-    PermissionsMatrixComponent
+    RolesManagementComponent
   ],
   template: `
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
@@ -87,33 +67,16 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
               <span>Làm mới</span>
             </button>
 
-            <button
-              type="button"
-              (click)="openCreateModal()"
-              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-            >
-              <i class="pi pi-user-plus text-xs" aria-hidden="true"></i>
-              <span>Thêm nhân viên</span>
-            </button>
-          } @else {
-            <button
-              type="button"
-              (click)="loadRolesAndFunctions()"
-              class="min-h-11 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold shadow-2xs transition-colors cursor-pointer"
-              title="Làm mới chức vụ"
-            >
-              <i class="pi pi-refresh text-xs" [class.animate-spin]="loadingRoles()" aria-hidden="true"></i>
-              <span>Làm mới</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="openCreateRoleModal()"
-              class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
-            >
-              <i class="pi pi-plus-circle text-xs" aria-hidden="true"></i>
-              <span>Tạo chức vụ mới</span>
-            </button>
+            @if (canCreate()) {
+              <button
+                type="button"
+                (click)="openCreateModal()"
+                class="min-h-11 inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+              >
+                <i class="pi pi-user-plus text-xs" aria-hidden="true"></i>
+                <span>Thêm nhân viên</span>
+              </button>
+            }
           }
         </div>
       </app-page-header>
@@ -132,17 +95,19 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           <span>Nhân viên ({{ totalCount() }})</span>
         </button>
 
-        <button
-          type="button"
-          role="tab"
-          [attr.aria-selected]="activeTab() === 'roles'"
-          (click)="activeTab.set('roles')"
-          class="min-h-11 flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer tabular-nums"
-          [ngClass]="activeTab() === 'roles' ? 'border-indigo-600 text-indigo-800 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
-        >
-          <i class="pi pi-shield text-sm" aria-hidden="true"></i>
-          <span>Chức vụ và quyền hạn ({{ rolesWithPermissions().length }})</span>
-        </button>
+        @if (canReadRoles()) {
+          <button
+            type="button"
+            role="tab"
+            [attr.aria-selected]="activeTab() === 'roles'"
+            (click)="activeTab.set('roles')"
+            class="min-h-11 flex items-center gap-2 px-4 py-2.5 text-xs font-bold border-b-2 transition-all cursor-pointer tabular-nums"
+            [ngClass]="activeTab() === 'roles' ? 'border-indigo-600 text-indigo-800 dark:text-indigo-300 bg-indigo-50/50 dark:bg-indigo-950/40 rounded-t-lg' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'"
+          >
+            <i class="pi pi-shield text-sm" aria-hidden="true"></i>
+            <span>Chức vụ và quyền hạn ({{ allRoles().length }})</span>
+          </button>
+        }
       </div>
 
       <!-- Guide Banner: Quản lý tài khoản con & Cấp quyền chi nhánh -->
@@ -218,7 +183,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng nhân sự</div>
             <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ totalCount() }}</div>
-            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Toàn hệ thống</div>
+            <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">Theo bộ lọc hiện tại</div>
           </div>
           <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
             <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Quản lý và chủ cơ sở</div>
@@ -244,7 +209,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
               <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
               <div class="text-xs">Đang tải danh sách nhân sự...</div>
             </div>
-          } @else if (sortedStaffList().length === 0) {
+          } @else if (staffList().length === 0) {
             <app-empty-state
               iconClass="pi pi-users"
               title="Chưa có nhân viên nào"
@@ -253,7 +218,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
           } @else {
             <!-- Mobile Card View (< md) -->
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-              @for (member of sortedStaffList(); track member.id) {
+              @for (member of staffList(); track member.id) {
                 <div class="p-4 space-y-3">
                   <div class="flex items-start justify-between gap-2">
                     <div class="flex items-center gap-2.5 min-w-0">
@@ -297,22 +262,26 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                   </div>
 
                   <div class="flex items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      (click)="openEditModal(member)"
-                      [attr.aria-label]="'Chỉnh sửa phân công nhân viên ' + member.fullName"
-                      class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
-                    >
-                      <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
-                    </button>
-                    <button
-                      type="button"
-                      (click)="confirmDelete(member)"
-                      [attr.aria-label]="'Thu hồi phân công nhân viên ' + member.fullName"
-                      class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
-                    >
-                      <i class="pi pi-trash text-xs" aria-hidden="true"></i>
-                    </button>
+                    @if (canUpdate()) {
+                      <button
+                        type="button"
+                        (click)="openEditModal(member)"
+                        [attr.aria-label]="'Chỉnh sửa phân công nhân viên ' + member.fullName"
+                        class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                      >
+                        <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
+                      </button>
+                    }
+                    @if (canDelete()) {
+                      <button
+                        type="button"
+                        (click)="confirmDelete(member)"
+                        [attr.aria-label]="'Thu hồi phân công nhân viên ' + member.fullName"
+                        class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
+                      >
+                        <i class="pi pi-trash text-xs" aria-hidden="true"></i>
+                      </button>
+                    }
                   </div>
                 </div>
               }
@@ -368,7 +337,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                   </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                  @for (member of sortedStaffList(); track member.id) {
+                  @for (member of staffList(); track member.id) {
                     <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                       <td class="px-5 py-3.5">
                         <div class="flex items-center gap-3">
@@ -422,24 +391,28 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                       </td>
 
                       <td class="px-5 py-3.5 text-right space-x-1">
-                        <button
-                          type="button"
-                          (click)="openEditModal(member)"
-                          [attr.aria-label]="'Chỉnh sửa phân công nhân viên ' + member.fullName"
-                          class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
-                          title="Chỉnh sửa vai trò"
-                        >
-                          <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
-                        </button>
-                        <button
-                          type="button"
-                          (click)="confirmDelete(member)"
-                          [attr.aria-label]="'Thu hồi phân công nhân viên ' + member.fullName"
-                          class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
-                          title="Xóa phân công"
-                        >
-                          <i class="pi pi-trash text-xs" aria-hidden="true"></i>
-                        </button>
+                        @if (canUpdate()) {
+                          <button
+                            type="button"
+                            (click)="openEditModal(member)"
+                            [attr.aria-label]="'Chỉnh sửa phân công nhân viên ' + member.fullName"
+                            class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 transition-colors cursor-pointer"
+                            title="Chỉnh sửa vai trò"
+                          >
+                            <i class="pi pi-pencil text-xs" aria-hidden="true"></i>
+                          </button>
+                        }
+                        @if (canDelete()) {
+                          <button
+                            type="button"
+                            (click)="confirmDelete(member)"
+                            [attr.aria-label]="'Thu hồi phân công nhân viên ' + member.fullName"
+                            class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-600 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/60 transition-colors cursor-pointer"
+                            title="Xóa phân công"
+                          >
+                            <i class="pi pi-trash text-xs" aria-hidden="true"></i>
+                          </button>
+                        }
                       </td>
                     </tr>
                   }
@@ -454,6 +427,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                 [pageSize]="pageSize()"
                 [page]="currentPage()"
                 (pageChange)="onPageChange($event)"
+                (pageSizeChange)="onPageSizeChange($event)"
               ></app-pagination>
             </div>
           }
@@ -463,111 +437,11 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
       <!-- TAB 2: QUẢN LÝ CHỨC VỤ & CẤP QUYỀN CRUD (RolesManagementComponent)     -->
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
-      @if (activeTab() === 'roles') {
+      @if (activeTab() === 'roles' && canReadRoles()) {
         <app-roles-management
           [showHeader]="false"
-          (rolesChanged)="loadRolesAndFunctions()"
+          (rolesChanged)="loadRoleOptions()"
         ></app-roles-management>
-      }
-
-      <!-- ═══════════════════════════════════════════════════════════════════════ -->
-      <!-- MODAL: CẤU HÌNH CHỨC VỤ & CẤP QUYỀN CRUD                                -->
-      <!-- ═══════════════════════════════════════════════════════════════════════ -->
-      @if (showRoleModal()) {
-        <div
-          class="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="staff-role-modal-title"
-          cdkTrapFocus
-          [cdkTrapFocusAutoCapture]="true"
-          (click)="closeRoleModal()"
-        >
-          <div
-            class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-2xl max-w-5xl w-full p-6 space-y-4 max-h-[92vh] overflow-y-auto"
-            (click)="$event.stopPropagation()"
-          >
-            <div class="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-              <h2 id="staff-role-modal-title" class="text-base font-bold text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                <i class="pi pi-shield text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i>
-                <span>{{ isEditingRole() ? 'Sửa quyền theo chức vụ' : 'Thêm chức vụ và cấp quyền' }}</span>
-              </h2>
-              <button
-                type="button"
-                (click)="closeRoleModal()"
-                aria-label="Đóng cửa sổ cấu hình chức vụ"
-                class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer transition-colors"
-              >
-                <i class="pi pi-times text-sm" aria-hidden="true"></i>
-              </button>
-            </div>
-
-            <div class="space-y-4 text-xs">
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label for="staff-role-code" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Mã chức vụ (Code) *</label>
-                  <input
-                    id="staff-role-code"
-                    type="text"
-                    [(ngModel)]="roleForm.code"
-                    [disabled]="isEditingRole()"
-                    placeholder="VD: ACCOUNTANT, SALES, SECURITY"
-                    class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono text-xs uppercase focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 dark:disabled:bg-slate-800/50"
-                  />
-                  <p class="text-[10px] text-slate-600 mt-1">Chữ hoa, số và gạch dưới (không đổi sau khi tạo).</p>
-                </div>
-
-                <div>
-                  <label for="staff-role-name" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Tên chức vụ hiển thị *</label>
-                  <input
-                    id="staff-role-name"
-                    type="text"
-                    [(ngModel)]="roleForm.name"
-                    placeholder="VD: Kế toán trưởng, Nhân viên kinh doanh"
-                    class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-
-                <div>
-                  <label for="staff-role-desc" class="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Mô tả chức năng &amp; quyền hạn</label>
-                  <input
-                    id="staff-role-desc"
-                    type="text"
-                    [(ngModel)]="roleForm.description"
-                    placeholder="Mô tả phạm vi trách nhiệm của vị trí này..."
-                    class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
-                  />
-                </div>
-              </div>
-
-              <app-permissions-matrix
-                [rows]="matrixRows()"
-                (rowsChange)="matrixRows.set($event)"
-              ></app-permissions-matrix>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <button
-                type="button"
-                (click)="closeRoleModal()"
-                class="min-h-11 px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-              >
-                Hủy bỏ
-              </button>
-              <button
-                type="button"
-                (click)="submitRole()"
-                [disabled]="submittingRole()"
-                class="min-h-11 px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
-              >
-                @if (submittingRole()) {
-                  <i class="pi pi-spin pi-spinner mr-1" aria-hidden="true"></i>
-                }
-                <span>{{ isEditingRole() ? 'Cập nhật chức vụ' : 'Tạo chức vụ' }}</span>
-              </button>
-            </div>
-          </div>
-        </div>
       }
 
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -660,8 +534,9 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                     (change)="onRoleSelectionChange()"
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   >
+                    <option value="" disabled>Chọn chức vụ</option>
                     @for (r of allRoles(); track r.id) {
-                      <option [value]="r.id">{{ r.name }} ({{ r.code }})</option>
+                      <option [value]="r.id" [disabled]="r.isActive === false">{{ r.name }} ({{ r.code }})</option>
                     }
                   </select>
                 </div>
@@ -752,7 +627,7 @@ type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
                     class="w-full min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   >
                     @for (r of allRoles(); track r.id) {
-                      <option [value]="r.id">{{ r.name }} ({{ r.code }})</option>
+                      <option [value]="r.id" [disabled]="r.isActive === false">{{ r.name }} ({{ r.code }})</option>
                     }
                   </select>
                 </div>
@@ -825,14 +700,14 @@ export class StaffPage implements OnInit {
 
   staffList = signal<StaffMemberDto[]>([]);
   allRoles = signal<AccessRoleDto[]>([]);
-  rolesWithPermissions = signal<RoleDetailDto[]>([]);
-  permissionFunctions = signal<PermissionFunctionDto[]>([]);
+  readonly canCreate = computed(() => this.authService.hasPermission('STAFF', 2));
+  readonly canUpdate = computed(() => this.authService.hasPermission('STAFF', 4));
+  readonly canDelete = computed(() => this.authService.hasPermission('STAFF', 8));
+  readonly canReadRoles = computed(() => this.authService.hasPermission('ROLES', 1));
   properties = signal<{ id: string; name: string }[]>([]);
 
   loading = signal<boolean>(false);
-  loadingRoles = signal<boolean>(false);
   submitting = signal<boolean>(false);
-  submittingRole = signal<boolean>(false);
 
   totalCount = signal<number>(0);
   currentPage = signal<number>(1);
@@ -847,11 +722,8 @@ export class StaffPage implements OnInit {
 
   showCreateModal = signal<boolean>(false);
   showEditModal = signal<boolean>(false);
-  showRoleModal = signal<boolean>(false);
-  isEditingRole = signal<boolean>(false);
 
   editingMember = signal<StaffMemberDto | null>(null);
-  editingRoleId = '';
 
   selectedCreateRoleId = '';
   selectedEditRoleId = '';
@@ -872,46 +744,17 @@ export class StaffPage implements OnInit {
     isActive: true
   };
 
-  roleForm = {
-    code: '',
-    name: '',
-    description: ''
-  };
-
-  matrixRows = signal<PermissionMatrixRow[]>([]);
-
   readonly roleCounts = signal(staffRoleCounts([]));
-
-  sortedStaffList = computed(() => {
-    const field = this.sortField();
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-
-    return [...this.staffList()].sort((a, b) => {
-      switch (field) {
-        case 'roleName':
-          return (a.roleName || this.getRoleLabel(a.staffRole)).localeCompare(b.roleName || this.getRoleLabel(b.staffRole), 'vi') * dir;
-        case 'propertyName':
-          return (a.propertyName || (a.isTenantWide ? 'Toàn chuỗi (HQ)' : '')).localeCompare(b.propertyName || (b.isTenantWide ? 'Toàn chuỗi (HQ)' : ''), 'vi') * dir;
-        case 'isActive':
-          return (Number(a.isActive) - Number(b.isActive)) * dir;
-        case 'fullName':
-        default:
-          return a.fullName.localeCompare(b.fullName, 'vi') * dir;
-      }
-    });
-  });
 
   ngOnInit(): void {
     this.loadProperties();
-    this.loadRolesAndFunctions();
+    this.loadRoleOptions();
     this.loadStaff();
   }
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
-    if (this.showRoleModal() && !this.submittingRole()) {
-      this.closeRoleModal();
-    } else if (this.showEditModal() && !this.submitting()) {
+    if (this.showEditModal() && !this.submitting()) {
       this.closeEditModal();
     } else if (this.showCreateModal() && !this.submitting()) {
       this.closeCreateModal();
@@ -925,6 +768,7 @@ export class StaffPage implements OnInit {
       this.sortField.set(field);
       this.sortDirection.set(field === 'isActive' ? 'desc' : 'asc');
     }
+    this.onPageChange(1);
   }
 
   getAriaSort(field: StaffSortField): 'ascending' | 'descending' | 'none' {
@@ -948,39 +792,23 @@ export class StaffPage implements OnInit {
     });
   }
 
-  loadRolesAndFunctions(): void {
-    this.loadingRoles.set(true);
+  loadRoleOptions(): void {
     this.staffService.getRoles().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: r => {
-        this.allRoles.set(r);
-        if (r.length > 0 && !this.selectedCreateRoleId) {
-          this.selectedCreateRoleId = r[0].id;
-        }
-      },
-      error: () => {}
-    });
-
-    this.staffService.getPermissionFunctions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: f => this.permissionFunctions.set(f),
-      error: () => {}
-    });
-
-    this.staffService.getRolesWithPermissions().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: details => {
-        this.rolesWithPermissions.set(details);
-        this.loadingRoles.set(false);
-      },
-      error: () => {
-        this.loadingRoles.set(false);
-      }
+      next: roles => this.allRoles.set(roles),
+      error: () => this.alertService.toastError('Không thể tải danh sách chức vụ.')
     });
   }
 
+  private listRequest?: Subscription;
+
   loadStaff(): void {
+    this.listRequest?.unsubscribe();
     this.loading.set(true);
-    this.staffService
+    this.listRequest = this.staffService
       .getStaffMembers({
         search: this.searchKeyword,
+        sortBy: this.sortField(),
+        sortDirection: this.sortDirection(),
         propertyId: this.selectedPropertyFilter || undefined,
         staffRole: this.selectedRoleFilter ?? undefined,
         page: this.currentPage(),
@@ -989,6 +817,13 @@ export class StaffPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
+          if (this.currentPage() > 1 && !res.items.length) {
+            const lastPage = Math.max(1, Math.ceil(res.totalCount / this.pageSize()));
+            if (lastPage < this.currentPage()) {
+              this.onPageChange(lastPage);
+              return;
+            }
+          }
           this.staffList.set(res.items);
           this.roleCounts.set(staffRoleCounts(res.items, res.roleCounts));
           this.totalCount.set(res.totalCount ?? res.items?.length ?? 0);
@@ -1011,6 +846,11 @@ export class StaffPage implements OnInit {
     this.loadStaff();
   }
 
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.onPageChange(1);
+  }
+
   onPageChange(page: number): void {
     this.currentPage.set(page);
     this.loadStaff();
@@ -1024,19 +864,6 @@ export class StaffPage implements OnInit {
     return STAFF_ROLE_BADGES[role] || 'bg-slate-100 text-slate-800 border-slate-200';
   }
 
-  getCrudShortSummary(p: RolePermissionDto): string {
-    const letters: string[] = [];
-    const canRead = p.canRead !== undefined ? p.canRead : (p.actionMask & 1) !== 0;
-    const canCreate = p.canCreate !== undefined ? p.canCreate : (p.actionMask & 2) !== 0;
-    const canUpdate = p.canUpdate !== undefined ? p.canUpdate : (p.actionMask & 4) !== 0;
-    const canDelete = p.canDelete !== undefined ? p.canDelete : (p.actionMask & 8) !== 0;
-    if (canRead) letters.push('R');
-    if (canCreate) letters.push('C');
-    if (canUpdate) letters.push('U');
-    if (canDelete) letters.push('D');
-    return letters.join('');
-  }
-
   onRoleSelectionChange(): void {
     const role = this.allRoles().find(r => r.id === this.selectedCreateRoleId);
     if (role) {
@@ -1048,8 +875,8 @@ export class StaffPage implements OnInit {
   }
 
   openCreateModal(): void {
-    const defaultRole = this.allRoles()[0];
-    this.selectedCreateRoleId = defaultRole ? defaultRole.id : '';
+    if (!this.canCreate()) return;
+    this.selectedCreateRoleId = '';
     this.createForm = {
       fullName: '',
       email: '',
@@ -1066,6 +893,12 @@ export class StaffPage implements OnInit {
   }
 
   submitCreate(): void {
+    if (!this.canCreate() || this.submitting()) return;
+    if (!this.allRoles().some(role => role.id === this.selectedCreateRoleId && role.isActive !== false)) {
+      this.alertService.toastError('Vui lòng chọn chức vụ đang hoạt động.');
+      return;
+    }
+    this.onRoleSelectionChange();
     if (!this.createForm.fullName.trim() || !this.createForm.email.trim()) {
       this.alertService.toastError('Vui lòng điền họ tên và email hợp lệ.');
       return;
@@ -1102,7 +935,7 @@ export class StaffPage implements OnInit {
           : 'Thêm nhân sự mới thành công.';
         this.alertService.toastSuccess(successMsg);
         this.loadStaff();
-        this.loadRolesAndFunctions();
+        this.loadRoleOptions();
       },
       error: err => {
         this.submitting.set(false);
@@ -1136,6 +969,7 @@ export class StaffPage implements OnInit {
   }
 
   openEditModal(member: StaffMemberDto): void {
+    if (!this.canUpdate()) return;
     this.editingMember.set(member);
     this.selectedEditRoleId = member.roleId;
     this.editForm = {
@@ -1153,7 +987,7 @@ export class StaffPage implements OnInit {
   }
 
   submitEdit(): void {
-    if (!this.editForm.id) return;
+    if (!this.canUpdate() || this.submitting() || !this.editForm.id) return;
 
     this.editForm.roleId = this.selectedEditRoleId;
 
@@ -1164,7 +998,7 @@ export class StaffPage implements OnInit {
         this.closeEditModal();
         this.alertService.toastSuccess('Cập nhật nhân sự thành công.');
         this.loadStaff();
-        this.loadRolesAndFunctions();
+        this.loadRoleOptions();
       },
       error: err => {
         this.submitting.set(false);
@@ -1175,181 +1009,21 @@ export class StaffPage implements OnInit {
   }
 
   async confirmDelete(member: StaffMemberDto): Promise<void> {
+    if (!this.canDelete()) return;
     const confirmed = await this.alertService.confirmDelete({
       title: 'Thu hồi phân công nhân sự?',
       text: `Bạn có chắc chắn muốn thu hồi phân công nhân sự của "${member.fullName}"?`
     });
-    if (confirmed) {
+    if (confirmed && !this.destroyRef.destroyed && this.canDelete()) {
       this.staffService.deleteStaffMember(member.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
         next: () => {
           this.alertService.toastSuccess('Đã thu hồi phân công nhân sự.');
           this.loadStaff();
-          this.loadRolesAndFunctions();
+          this.loadRoleOptions();
         },
         error: err => {
           const msg = err.error?.message || 'Không thể xóa phân công nhân sự.';
           this.alertService.toastError(msg);
-        }
-      });
-    }
-  }
-
-  // ── Role Management Methods ──────────────────────────────────────────────
-
-  openCreateRoleModal(): void {
-    this.isEditingRole.set(false);
-    this.editingRoleId = '';
-    this.roleForm = {
-      code: '',
-      name: '',
-      description: ''
-    };
-
-    const functions = this.permissionFunctions();
-    this.matrixRows.set(functions.map(f => ({
-      functionId: f.id,
-      code: f.code,
-      name: f.name,
-      moduleCode: f.moduleCode,
-      canRead: true,
-      canCreate: false,
-      canUpdate: false,
-      canDelete: false
-    })));
-
-    this.showRoleModal.set(true);
-  }
-
-  openEditRoleModal(role: RoleDetailDto): void {
-    this.isEditingRole.set(true);
-    this.editingRoleId = role.id;
-    this.roleForm = {
-      code: role.code,
-      name: role.name,
-      description: role.description || ''
-    };
-
-    const functions = this.permissionFunctions();
-    const permMap = new Map(role.permissions.map(p => [p.functionId, p]));
-
-    this.matrixRows.set(functions.map(f => {
-      const existing = permMap.get(f.id) || role.permissions.find(p => p.functionCode === f.code);
-      return {
-        functionId: f.id,
-        code: f.code,
-        name: f.name,
-        moduleCode: f.moduleCode,
-        canRead: existing ? (existing.canRead ?? (existing.actionMask & 1) !== 0) : false,
-        canCreate: existing ? (existing.canCreate ?? (existing.actionMask & 2) !== 0) : false,
-        canUpdate: existing ? (existing.canUpdate ?? (existing.actionMask & 4) !== 0) : false,
-        canDelete: existing ? (existing.canDelete ?? (existing.actionMask & 8) !== 0) : false
-      };
-    }));
-
-    this.showRoleModal.set(true);
-  }
-
-  closeRoleModal(): void {
-    this.showRoleModal.set(false);
-  }
-
-  toggleRow(row: PermissionMatrixRow): void {
-    const allChecked = row.canRead && row.canCreate && row.canUpdate && row.canDelete;
-    row.canRead = !allChecked;
-    row.canCreate = !allChecked;
-    row.canUpdate = !allChecked;
-    row.canDelete = !allChecked;
-    this.matrixRows.set([...this.matrixRows()]);
-  }
-
-  toggleAllPermissions(checked: boolean): void {
-    const rows = this.matrixRows().map(r => ({
-      ...r,
-      canRead: checked,
-      canCreate: checked,
-      canUpdate: checked,
-      canDelete: checked
-    }));
-    this.matrixRows.set(rows);
-  }
-
-  submitRole(): void {
-    if (!this.roleForm.name.trim()) {
-      this.alertService.toastError('Vui lòng nhập tên chức vụ.');
-      return;
-    }
-
-    if (!this.isEditingRole() && !this.roleForm.code.trim()) {
-      this.alertService.toastError('Vui lòng nhập mã chức vụ (chữ in hoa).');
-      return;
-    }
-
-    const permissions: RolePermissionInput[] = this.matrixRows().map(r => ({
-      functionId: r.functionId,
-      canRead: r.canRead,
-      canCreate: r.canCreate,
-      canUpdate: r.canUpdate,
-      canDelete: r.canDelete
-    }));
-
-    this.submittingRole.set(true);
-
-    if (this.isEditingRole()) {
-      const req: UpdateRoleRequest = {
-        id: this.editingRoleId,
-        name: this.roleForm.name.trim(),
-        description: this.roleForm.description?.trim(),
-        permissions
-      };
-
-      this.staffService.updateRole(this.editingRoleId, req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.submittingRole.set(false);
-          this.closeRoleModal();
-          this.alertService.toastSuccess('Cập nhật chức vụ và phân quyền thành công.');
-          this.loadRolesAndFunctions();
-        },
-        error: err => {
-          this.submittingRole.set(false);
-          this.alertService.toastError(err.error?.message || 'Không thể cập nhật chức vụ.');
-        }
-      });
-    } else {
-      const req: CreateRoleRequest = {
-        code: this.roleForm.code.trim().toUpperCase(),
-        name: this.roleForm.name.trim(),
-        description: this.roleForm.description?.trim(),
-        permissions
-      };
-
-      this.staffService.createRole(req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.submittingRole.set(false);
-          this.closeRoleModal();
-          this.alertService.toastSuccess('Tạo chức vụ mới và cấp quyền thành công.');
-          this.loadRolesAndFunctions();
-        },
-        error: err => {
-          this.submittingRole.set(false);
-          this.alertService.toastError(err.error?.message || 'Không thể tạo chức vụ.');
-        }
-      });
-    }
-  }
-
-  async confirmDeleteRole(role: RoleDetailDto): Promise<void> {
-    const confirmed = await this.alertService.confirmDelete({
-      title: 'Xóa chức vụ tùy biến?',
-      text: `Bạn có chắc chắn muốn xóa chức vụ "${role.name}" (${role.code})?`
-    });
-    if (confirmed) {
-      this.staffService.deleteRole(role.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-        next: () => {
-          this.alertService.toastSuccess('Đã xóa chức vụ thành công.');
-          this.loadRolesAndFunctions();
-        },
-        error: err => {
-          this.alertService.toastError(err.error?.message || 'Không thể xóa chức vụ.');
         }
       });
     }
