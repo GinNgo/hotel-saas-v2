@@ -51,6 +51,12 @@ describe('PropertyManagementService branch context', () => {
     expect(update.request.headers.get('X-Property-Id')).toBe(activeId);
     update.flush({});
     await updated;
+    const publication = firstValueFrom(service.changePublication('old-property', 'submit'));
+    const post = http.expectOne({ method: 'POST', url: url + '/old-property/publication' });
+    expect(post.request.body).toEqual({ action: 'submit' });
+    expect(post.request.headers.get('X-Property-Id')).toBe(activeId);
+    post.flush({ success: true, data: { reviewStatus: 'Pending' } });
+    await publication;
     http.verify();
   });
 });

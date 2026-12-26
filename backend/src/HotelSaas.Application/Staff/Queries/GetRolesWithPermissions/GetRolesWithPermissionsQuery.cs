@@ -11,26 +11,30 @@ public sealed class GetRolesWithPermissionsQueryHandler : IRequestHandler<GetRol
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
+    private readonly ICurrentUserContext _user;
 
     public GetRolesWithPermissionsQueryHandler(
         IApplicationDbContext context,
-        ICurrentTenantService currentTenantService)
+        ICurrentTenantService currentTenantService,
+        ICurrentUserContext user)
     {
         _context = context;
         _currentTenantService = currentTenantService;
+        _user = user;
     }
 
     public async Task<IReadOnlyList<RoleDetailDto>> Handle(
         GetRolesWithPermissionsQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenantService.TenantId;
+        var tenantId = StaffAccess.RequireTenant(_currentTenantService);
 
         var roles = await _context.AccessRoles
             .AsNoTracking()
             .Include(r => r.Permissions)
                 .ThenInclude(rp => rp.Function)
-            .Where(r => (r.IsSystemRole && r.Code != "SUPER_ADMIN") || (tenantId.HasValue && r.TenantId == tenantId.Value))
+            .Where(r => r.Code != "SUPER_ADMIN" &&
+                ((r.IsSystemRole && r.TenantId == null) || r.TenantId == tenantId))
             .OrderBy(r => r.IsSystemRole ? 0 : 1)
             .ThenBy(r => r.Name)
             .ToListAsync(cancellationToken);
@@ -38,7 +42,8 @@ public sealed class GetRolesWithPermissionsQueryHandler : IRequestHandler<GetRol
         // Get staff counts per role for this tenant
         var staffCounts = await _context.TenantStaffMembers
             .AsNoTracking()
-            .Where(s => !tenantId.HasValue || s.TenantId == tenantId.Value)
+            .VisibleTo(_user)
+            .Where(s => s.TenantId == tenantId)
             .GroupBy(s => s.RoleId)
             .Select(g => new { RoleId = g.Key, Count = g.Count() })
             .ToDictionaryAsync(x => x.RoleId, x => x.Count, cancellationToken);

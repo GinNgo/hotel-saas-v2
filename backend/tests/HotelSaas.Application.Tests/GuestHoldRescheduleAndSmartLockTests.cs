@@ -397,7 +397,7 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
         public DbSet<ServiceStockMovement> ServiceStockMovements { get; }
         public DbSet<Reservation> Reservations { get; }
         public DbSet<Payment> Payments { get; }
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; } = new HotelSaas.Application.Tests.Public.GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]);
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies { get; }
@@ -515,6 +515,7 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
             Slug = "branch-da-lat",
             Address = "10 Tran Phu, Da Lat",
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             CheckInTime = new TimeOnly(14, 0),
             CheckOutTime = new TimeOnly(12, 0),

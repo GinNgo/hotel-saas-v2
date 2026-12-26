@@ -38,11 +38,15 @@ public sealed class GuestsController : ControllerBase
         [FromQuery] bool? isVip,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null,
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(new GetGuestDirectoryQuery
         {
             Search = search,
+            SortBy = sortBy,
+            SortDirection = sortDirection,
             LoyaltyTier = loyaltyTier,
             IsVip = isVip,
             Page = page,

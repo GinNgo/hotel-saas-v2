@@ -155,10 +155,7 @@ internal readonly record struct StayAllocation(int SoldUnits, decimal Total, dec
         var snapshot = ReservationSnapshotHelper.TryDeserialize(notes);
         // Deduct itemized extras from the discounted total. Preserve legacy room-only bookings
         // when no structured breakdown exists. Never infer a category from customer free text.
-        var extras = snapshot?.Breakdown?.Where(line => line?.Category?.Trim().ToUpperInvariant() is
-            "SERVICE" or "MINIBAR" or "FOODBEVERAGE" or "LAUNDRY" or "RESTAURANT" or
-            "SERVICECHARGE" or "EXTRABED" or "INCIDENTAL" or "OTHER" or "SURCHARGE")
-            .Sum(line => line.Amount) ?? 0m;
+        var extras = ReservationSnapshotHelper.NonRoomCharges(snapshot);
         var nights = end - arrival.DayNumber;
         return new StayAllocation(units, total * units / nights, Math.Max(0m, total - extras) * units / nights,
             snapshot?.RentalType == RentalType.Hourly || (snapshot is null && arrival == departure));

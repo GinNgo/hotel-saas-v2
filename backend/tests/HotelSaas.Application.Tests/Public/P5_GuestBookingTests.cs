@@ -241,6 +241,7 @@ public sealed class P5_GuestBookingTests
                     Slug = propertySlug,
                     Address = "200 Vo Nguyen Giap",
                     City = "Da Nang",
+                    ReviewStatus = PropertyReviewStatus.Approved,
                     IsPublished = true,
                     Status = PropertyStatus.Active,
                     CheckInTime = new TimeOnly(14, 0),
@@ -561,9 +562,11 @@ public sealed class P5_GuestBookingTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task GetGuestBookingByToken_MasksPII_AndReturnsMetrics(bool suspendTenant)
+    [InlineData("paused")]
+    [InlineData("suspended")]
+    [InlineData("pending")]
+    [InlineData("expired")]
+    public async Task GetGuestBookingByToken_MasksPII_AndReturnsMetrics(string reason)
     {
         await using var fixture = await TestFixture.CreateAsync(this, roomCount: 2);
         var tenantSvc = new MockTenantService();
@@ -590,15 +593,28 @@ public sealed class P5_GuestBookingTests
         );
 
         var hold = await holdHandler.Handle(request, CancellationToken.None);
-        if (suspendTenant)
+        if (reason == "suspended")
         {
             var tenant = await ctx.Tenants.IgnoreQueryFilters().SingleAsync(t => t.Id == fixture.TenantId);
             tenant.Status = TenantStatus.Suspended;
         }
+        else if (reason == "expired")
+        {
+            ctx.Subscriptions.Add(new Subscription
+            {
+                TenantId = fixture.TenantId,
+                Status = SubscriptionStatus.Active,
+                CurrentPeriodStartUtc = DateTime.UtcNow.AddDays(-60),
+                CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(-20)
+            });
+        }
         else
         {
             var property = await ctx.Properties.IgnoreQueryFilters().SingleAsync(p => p.Id == fixture.PropertyId);
-            property.IsPublished = false;
+            if (reason == "paused")
+                property.IsPublished = false;
+            else
+                property.ReviewStatus = PropertyReviewStatus.Pending;
         }
         await ctx.SaveChangesAsync();
 
@@ -1233,6 +1249,7 @@ public sealed class P5_GuestBookingTests
             Address = "12 Trường Sa",
             City = "Da Nang",
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             CheckInTime = new TimeOnly(15, 0),
             CheckOutTime = new TimeOnly(11, 0)
@@ -1608,6 +1625,7 @@ public sealed class P5_GuestBookingTests
             Slug = "khach-san-son-tra-luxury",
             Address = "88 Vo Van Kiet, Da Nang",
             City = "Da Nang",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -2113,6 +2131,7 @@ public sealed class P5_GuestBookingTests
             Slug = "ahb-cang",
             Address = "50 Tran Hung Dao, Da Nang",
             City = "Da Nang",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),

@@ -624,6 +624,85 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
     expect(component.promoError()).toContain('Chưa có tổng tiền mới');
   });
 
+  it('prefers the selected room, skips broken photos, and labels assigned illustrations', () => {
+    component.quote.set(sampleQuote);
+    component.property.set({
+      ...sampleProperty, hasRoomGallery: true, thumbnailUrl: '/images/saigon-riverside-tower.png',
+      galleryUrls: ['/images/saigon-riverside-tower.png'],
+      availableRoomTypes: [
+        { roomTypeId: 'other', images: ['/images/standard-twin-heritage.png'] },
+        { roomTypeId: component.roomTypeId(), images: ['/images/deluxe-double-pine.png', '/uploads/my-room.webp'] }
+      ] as PublicPropertyDto['availableRoomTypes']
+    });
+    expect(component.stayImage()).toBe('/uploads/my-room.webp');
+    component.skipImage('/uploads/my-room.webp');
+    expect(component.stayImage()).toBe('/images/deluxe-double-pine.webp');
+    expect(component.isIllustration(component.stayImage())).toBe(true);
+  });
+
+  it('loads a room-specific photo when staging only provides a combined gallery and ignores stale responses', () => {
+    const first = new Subject<unknown[]>();
+    const rooms = [
+      { id: 'other', imageUrl: '/uploads/other.jpg' },
+      { id: 'rt-deluxe-1', imageUrl: '/uploads/deluxe.jpg' }
+    ];
+    mockBookingService.getPropertyBySlug.mockReturnValue(of({
+      ...sampleProperty, hasRoomGallery: true, galleryUrls: ['/uploads/other.jpg']
+    }));
+    mockBookingService.getRoomTypes = vi.fn().mockReturnValueOnce(first)
+      .mockReturnValueOnce(of(rooms)).mockReturnValueOnce(throwError(() => new Error('offline')));
+    component.loadPreview();
+    expect(component.quote()).toEqual(sampleQuote);
+    expect(component.stayImage()).toBe('');
+    component.loadPreview();
+    expect(component.stayImage()).toBe('/uploads/deluxe.jpg');
+    first.next([{ id: 'rt-deluxe-1', imageUrl: '/uploads/old.jpg' }]);
+    expect(component.stayImage()).toBe('/uploads/deluxe.jpg');
+    component.loadPreview();
+    expect(component.stayImage()).toBe('');
+    expect(component.quote()).toEqual(sampleQuote);
+  });
+
+  it('retains the applied code and totals on failed removal, then clears both on success', () => {
+    component.loadPreview();
+    component.promoCodeInput.set('save');
+    const discounted = { ...sampleQuote, totalAmount: 1200000, promoCode: 'SAVE', promoDiscountAmount: 300000 };
+    mockBookingService.calculateQuote.mockReturnValueOnce(of(discounted));
+    component.applyPromoCode();
+    const pending = new Subject<QuoteDto>();
+    mockBookingService.calculateQuote.mockReturnValueOnce(pending);
+    component.clearPromoCode();
+    expect(component.isApplyingPromo()).toBe(true);
+    expect(component.appliedPromoCode()).toBe('SAVE');
+    pending.error(new Error('offline'));
+    expect(component.appliedPromoCode()).toBe('SAVE');
+    expect(component.quote()).toBe(discounted);
+    expect(component.promoError()).toContain('giữ nguyên');
+    component.clearPromoCode();
+    expect(component.quote()).toEqual(sampleQuote);
+    expect(component.promoCodeInput()).toBe('');
+    expect(component.appliedPromoCode()).toBeNull();
+    expect(component.stayQueryParams()['promoCode']).toBeUndefined();
+  });
+
+  it('requires server confirmation before replacing an applied code', () => {
+    component.loadPreview();
+    component.promoCodeInput.set('OLD');
+    mockBookingService.calculateQuote.mockReturnValueOnce(of({ ...sampleQuote, promoCode: 'OLD' }));
+    component.applyPromoCode();
+    component.editPromo();
+    component.promoCodeInput.set('new');
+    component.applyPromoCode();
+    expect(component.appliedPromoCode()).toBe('OLD');
+    expect(component.promoError()).toBeTruthy();
+    mockBookingService.calculateQuote.mockReturnValueOnce(of({ ...sampleQuote, promoCode: 'NEW', totalAmount: 1000000 }));
+    component.applyPromoCode();
+    expect(component.appliedPromoCode()).toBe('NEW');
+    expect(component.quoteTotal()).toBe(1000000);
+    expect(component.amountDue()).toBe(300000);
+    expect(component.editingPromo()).toBe(false);
+  });
+
   // 11. Chống stale late response ghi đè dữ liệu mới
   it('11. should discard stale late responses from outdated request generations', () => {
     const quoteSubjectA = new Subject<QuoteDto>();
@@ -1333,14 +1412,12 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(policyBox?.textContent).toContain('30%');
       expect(policyBox?.textContent).toContain('0đ');
 
-      // F11: left column keeps only compact lg:hidden mobile reminder and removes redundant 15-min info banner
-      const formEl = compiled.querySelector('form');
-      expect(formEl?.textContent).not.toContain('Máy chủ giữ phòng tạm trong 15 phút');
-      expect(formEl?.querySelector('[data-testid="pre-hold-deposit-policy-box"]')).toBeNull();
-      expect(formEl?.querySelector('[data-testid="sepay-vietqr-method-card"]')).toBeNull();
-      const mobileReminder = formEl?.querySelector('[data-testid="mobile-hold-policy-reminder"]');
-      expect(mobileReminder).not.toBeNull();
-      expect(mobileReminder?.className).toContain('lg:hidden');
+      const formEl = compiled.querySelector('form')!;
+      const promo = formEl.querySelector('#hold-promo-input')!;
+      const payment = formEl.querySelector('[data-testid="hold-payment-scope-selector"]')!;
+      const submit = formEl.querySelector('[type="submit"]')!;
+      expect(promo.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(policyBox!.compareDocumentPosition(submit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
       // When loyalty points are redeemed, deposit scales cleanly with estimatedFinalTotal()
       component.guestMemberships.set([{
@@ -1355,6 +1432,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       fixture.detectChanges();
       expect(component.effectiveDepositRequired()).toBe(300000);
       expect(policyBox?.textContent).toMatch(/300[.,]000/);
+      expect(compiled.querySelector('[data-testid="hold-due"]')?.textContent).toMatch(/700[.,]000/);
     });
 
     it('shows only the unpaid part of the deposit and no payment action on a closed hold', () => {
@@ -1411,7 +1489,7 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(summary?.textContent).toContain(sampleProperty.name);
       expect(summary?.textContent).toContain(sampleQuote.roomTypeName);
       expect(summary?.textContent).toMatch(/1[.,]500[.,]000/);
-      expect(summary?.nextElementSibling?.querySelector('form')).toBeTruthy();
+      expect(summary?.nextElementSibling?.matches('form')).toBeTruthy();
       component.quote.set(null);
       fixture.detectChanges();
       expect(root.querySelector('[data-testid="hold-mobile-summary"]')).toBeNull();
@@ -1488,13 +1566,14 @@ describe('BookingHoldPageComponent (T01 — Giữ phòng, hết hạn và thử 
       expect(specialDetails?.querySelector('#hold-special-requests')).not.toBeNull();
       expect(promoDetails?.querySelector('#hold-promo-input')).not.toBeNull();
       expect(specialDetails?.hasAttribute('open')).toBe(false);
-      expect(promoDetails?.hasAttribute('open')).toBe(false);
+      expect(promoDetails?.querySelector('input')?.placeholder).toBe('Nhập mã ưu đãi');
 
       component.specialRequests.set('Nhận phòng trễ');
       component.appliedPromoCode.set('SUMMER20');
       fixture.detectChanges();
       expect(specialDetails?.hasAttribute('open')).toBe(true);
-      expect(promoDetails?.hasAttribute('open')).toBe(true);
+      expect(promoDetails?.textContent).toContain('SUMMER20');
+      expect(promoDetails?.querySelector('input')).toBeNull();
     });
 
     it('should save and restore sessionStorage draft by slug/roomId, clear it on hold success, and localize token & icons (F7, F15, F16, F22)', () => {
@@ -2467,4 +2546,3 @@ describe('BookingHoldPageComponent (Logged-in Account Card, Book-for-other & Ret
     );
   });
 });
-

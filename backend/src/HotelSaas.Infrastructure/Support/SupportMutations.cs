@@ -34,12 +34,20 @@ internal sealed partial class SupportTickets
         }
     }
 
-    private async Task NotifyAsync(SupportTicket ticket, Guid previousOwner, CancellationToken ct)
+    private async Task NotifyAsync(SupportTicket ticket, Guid previousOwner, bool queueChanged, CancellationToken ct)
     {
         var users = new HashSet<Guid> { ticket.OwnerId, previousOwner };
         if (ticket.AdminId is Guid admin) users.Add(admin);
         try
         {
+            // SuperAdmins can discover unassigned tickets. Refresh their queue on entry/exit
+            // only. The hub sends no content and REST checks visibility again on every read.
+            if (queueChanged)
+            {
+                users.UnionWith(await SupportAccess.ActiveUsers(db, access.Now)
+                    .Where(u => u.GlobalRole == GlobalUserRole.SuperAdmin)
+                    .Select(u => u.Id).ToArrayAsync(ct));
+            }
             await notifier.ChangedAsync(ticket.Id, users, ct);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -83,7 +91,7 @@ internal sealed partial class SupportTickets
         new Mutation(ticket, actor, db, now).AddMessage(request.Content.Trim(), request.ClientMessageId);
         await PersistAsync(db, ct);
         if (tx != null) await tx.CommitAsync(ct);
-        await NotifyAsync(ticket, actor.Id, ct);
+        await NotifyAsync(ticket, actor.Id, queueChanged: true, ct);
         return await Handle(new GetSupportTicket(ticket.Id), ct);
     }
 
@@ -143,7 +151,7 @@ internal sealed partial class SupportTickets
         await apply(mutation);
         if (mutation.Changed) await PersistAsync(context, ct);
         if (tx != null) await tx.CommitAsync(ct);
-        if (mutation.Changed) await NotifyAsync(ticket, before, ct);
+        if (mutation.Changed) await NotifyAsync(ticket, before, queueChanged: claim, ct);
         return mutation;
     }
 

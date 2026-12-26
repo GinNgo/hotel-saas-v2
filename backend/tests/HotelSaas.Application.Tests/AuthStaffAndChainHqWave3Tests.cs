@@ -456,7 +456,7 @@ public sealed class AuthStaffAndChainHqWave3Tests
             PropertyId = Guid.NewGuid()
         };
         db.TenantStaffList.Add(member);
-        var handler = new UpdateStaffMemberCommandHandler(db, service);
+        var handler = new UpdateStaffMemberCommandHandler(db, service, new StubUserContext());
         var request = new UpdateStaffMemberCommand { Id = member.Id, StaffRole = StaffRole.Housekeeper };
         var error = await Assert.ThrowsAsync<BadRequestException>(() =>
             handler.Handle(request with { IsActive = false, PropertyId = Guid.Empty }, default));
@@ -471,6 +471,46 @@ public sealed class AuthStaffAndChainHqWave3Tests
         var saved = await handler.Handle(request, default);
         Assert.Equal(StaffRole.Housekeeper, saved.StaffRole);
         Assert.Equal(role.Id, saved.RoleId);
+    }
+
+    [Theory]
+    [InlineData("fullName", "asc")]
+    [InlineData("propertyName", "desc")]
+    [InlineData("roleName", "desc")]
+    [InlineData("isActive", "desc")]
+    public async Task StaffDirectorySort_OrdersAcrossPagesAndKeepsFilteredCounts(string field, string direction)
+    {
+        var tenantId = Guid.NewGuid();
+        var service = new StubTenantService { TenantId = tenantId };
+        var db = new FakeWave3DbContext(service);
+        TenantStaff Member(string suffix, bool first, Guid tenant) => new()
+        {
+            Id = Guid.Parse($"00000000-0000-0000-0000-{suffix.PadLeft(12, '0')}"),
+            TenantId = tenant, StaffRole = StaffRole.Manager, IsActive = first,
+            User = new User { FullName = first ? "An" : "Zoe", Email = "test@example.test" },
+            Role = new AccessRole { Name = first ? "Z Staff" : "A Staff" },
+            PropertyId = Guid.NewGuid(), Property = new Property { Name = first ? "Z" : "A" }
+        };
+        var a = Member("1", true, tenantId);
+        var b = Member("2", true, tenantId);
+        var c = Member("3", false, tenantId);
+        var hidden = Member("4", true, tenantId);
+        hidden.StaffRole = StaffRole.Receptionist;
+        db.TenantStaffList.AddRange([c, b, a, hidden, Member("5", true, Guid.NewGuid())]);
+        var handler = new GetStaffMembersQueryHandler(db, service, new StubUserContext());
+        var request = new GetStaffMembersQuery
+        {
+            Search = " EXAMPLE ", StaffRole = StaffRole.Manager, PageSize = 1, SortBy = field, SortDirection = direction
+        };
+        var results = new List<Guid>();
+        for (int page = 1; page <= 3; page++)
+        {
+            var result = await handler.Handle(request with { Page = page }, default);
+            Assert.Equal(3, result.TotalCount);
+            Assert.Equal(new StaffRoleCounts(3, 0, 0), result.RoleCounts);
+            results.Add(Assert.Single(result.Items).Id);
+        }
+        Assert.Equal(new[] { a.Id, b.Id, c.Id }, results);
     }
 
     [Fact]
@@ -504,7 +544,7 @@ public sealed class AuthStaffAndChainHqWave3Tests
         Assert.Equal(2, result.TotalCount);
         Assert.Equal(new StaffRoleCounts(2, 0, 0), result.RoleCounts);
 
-        var update = new UpdateStaffMemberCommandHandler(db, service);
+        var update = new UpdateStaffMemberCommandHandler(db, service, new StubUserContext());
         var saved = await update.Handle(new UpdateStaffMemberCommand
         {
             Id = member.Id, RoleId = manager.Id, StaffRole = StaffRole.Housekeeper
@@ -904,7 +944,7 @@ public sealed class AuthStaffAndChainHqWave3Tests
         var jwt = CreateJwtService();
         var email = new RecordingEmailService();
 
-        var handler = new CreateStaffMemberCommandHandler(db, tenantSvc, hasher, quotaGuard, jwt, email);
+        var handler = new CreateStaffMemberCommandHandler(db, tenantSvc, new StubUserContext(), hasher, quotaGuard, jwt, email);
 
         // 1. Existing Customer without explicit confirmation -> Conflict ERR_CUSTOMER_ACCOUNT_EXISTS
         var conflictEx = await Assert.ThrowsAsync<ConflictException>(() =>

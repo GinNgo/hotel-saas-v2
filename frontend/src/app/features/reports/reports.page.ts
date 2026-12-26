@@ -12,7 +12,8 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute } from '@angular/router';
 import { CommonModule } from '@angular/common';
-import { forkJoin, Subject, takeUntil } from 'rxjs';
+import { finalize, forkJoin, Subject, takeUntil, tap } from 'rxjs';
+import { downloadBlob } from '../../core/utils/download-blob';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { ReportService } from '../../core/services/report.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -30,7 +31,7 @@ import { PageHeaderComponent } from '../../shared/components/page-header/page-he
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
 import { RevenueChartsComponent } from '../../shared/components/revenue-charts/revenue-charts.component';
 import { InvoiceLedgerComponent } from './components/invoice-ledger/invoice-ledger.component';
-import { BUSINESS_TIMEZONE_OFFSET_HOURS, formatCalendarDate, parseCalendarDate } from '../../core/utils/date-time.util';
+import { formatCalendarDate, getTodayVnDateString, parseCalendarDate } from '../../core/utils/date-time.util';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import { I18nService, TranslatePipe } from '../../core/i18n';
 
@@ -237,16 +238,11 @@ export class ReportsPage implements OnInit {
     this.loadData();
   }
 
-  private businessToday(): Date {
-    const today = new Date(Date.now() + BUSINESS_TIMEZONE_OFFSET_HOURS * 3600000);
-    return new Date(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 12);
-  }
-
   selectQuickPeriod(days: number): void {
     this.customPeriod.set(false);
     this.calendarPeriod.set('');
     this.selectedDays.set(days);
-    const end = this.businessToday();
+    const end = parseCalendarDate(getTodayVnDateString())!;
     const start = new Date(end);
     start.setDate(end.getDate() - (days - 1));
 
@@ -258,7 +254,7 @@ export class ReportsPage implements OnInit {
   selectCalendarPeriod(period: 'week' | 'month' | 'quarter' | 'year'): void {
     this.customPeriod.set(false);
     this.calendarPeriod.set(period);
-    const today = this.businessToday();
+    const today = parseCalendarDate(getTodayVnDateString())!;
     const end = new Date(today.getFullYear(), today.getMonth(), today.getDate(), 12);
     let start: Date;
     if (period === 'week') {
@@ -483,77 +479,39 @@ export class ReportsPage implements OnInit {
   }
 
   exportCsv(): void {
-    const { fromDate, toDate } = this;
-    this.isExporting.set(true);
-    this.reportService
-      .exportCsv(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: blob => {
-          this.isExporting.set(false);
-          const url = window.URL.createObjectURL(blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = `BaoCao_DoanhThu_${fromDate}_${toDate}.csv`;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          window.URL.revokeObjectURL(url);
-          this.alertService.toastSuccess('File CSV (UTF-8 BOM) đã được tải về máy tính, sẵn sàng mở bằng Excel.', 'Xuất file thành công');
-        },
-        error: () => {
-          this.isExporting.set(false);
-          this.alertService.toastError('Không thể tạo file báo cáo. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
-        }
-      });
+    this.exportReport('exportCsv', 'csv',
+      'File CSV (UTF-8 BOM) đã được tải về máy tính, sẵn sàng mở bằng Excel.', 'báo cáo');
   }
 
   exportExcel(): void {
-    const { fromDate, toDate } = this;
-    this.isExporting.set(true);
-    this.reportService
-      .exportExcel(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: blob => {
-          this.isExporting.set(false);
-          this.downloadBlob(blob, `BaoCao_DoanhThu_${fromDate}_${toDate}.xlsx`);
-          this.alertService.toastSuccess('Báo cáo Excel đã được tải về.', 'Xuất file thành công');
-        },
-        error: () => {
-          this.isExporting.set(false);
-          this.alertService.toastError('Không thể tạo file Excel. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
-        }
-      });
+    this.exportReport('exportExcel', 'xlsx', 'Báo cáo Excel đã được tải về.', 'Excel');
   }
 
   exportPdf(): void {
-    const { fromDate, toDate } = this;
-    this.isExporting.set(true);
-    this.reportService
-      .exportPdf(this.fromDate, this.toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: blob => {
-          this.isExporting.set(false);
-          this.downloadBlob(blob, `BaoCao_DoanhThu_${fromDate}_${toDate}.pdf`);
-          this.alertService.toastSuccess('Báo cáo PDF đã được tải về.', 'Xuất file thành công');
-        },
-        error: () => {
-          this.isExporting.set(false);
-          this.alertService.toastError('Không thể tạo file PDF. Vui lòng thử lại sau.', 'Lỗi xuất báo cáo');
-        }
-      });
+    this.exportReport('exportPdf', 'pdf', 'Báo cáo PDF đã được tải về.', 'PDF');
   }
 
-  private downloadBlob(blob: Blob, filename: string): void {
-    const url = window.URL.createObjectURL(blob);
-    const anchor = document.createElement('a');
-    anchor.href = url;
-    anchor.download = filename;
-    document.body.appendChild(anchor);
-    anchor.click();
-    document.body.removeChild(anchor);
-    window.URL.revokeObjectURL(url);
+  private exportReport(
+    method: 'exportCsv' | 'exportExcel' | 'exportPdf',
+    extension: 'csv' | 'xlsx' | 'pdf',
+    successMessage: string,
+    fileLabel: string
+  ): void {
+    if (this.isExporting()) return;
+    const { fromDate, toDate } = this;
+    const filename = `BaoCao_DoanhThu_${fromDate}_${toDate}.${extension}`;
+    this.isExporting.set(true);
+    this.reportService[method](fromDate, toDate, this.getScopedPropertyId(), this.getExportRoomTypeId())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        tap(blob => downloadBlob(blob, filename)),
+        finalize(() => this.isExporting.set(false))
+      )
+      .subscribe({
+        next: () => this.alertService.toastSuccess(successMessage, 'Xuất file thành công'),
+        error: () => this.alertService.toastError(
+          `Không thể tạo file ${fileLabel}. Vui lòng thử lại sau.`, 'Lỗi xuất báo cáo'
+        )
+      });
   }
 }

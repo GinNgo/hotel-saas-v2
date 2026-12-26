@@ -56,7 +56,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
         public DbSet<Room> Rooms => throw new NotImplementedException();
         public DbSet<Reservation> Reservations => throw new NotImplementedException();
         public DbSet<Payment> Payments => throw new NotImplementedException();
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; } = new HotelSaas.Application.Tests.Public.GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]);
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => throw new NotImplementedException();
@@ -242,6 +242,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 10.7785,
             Longitude = 106.6902,
             TouristZoneSlug = null,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -259,6 +260,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 11.9404,
             Longitude = 108.4452,
             TouristZoneSlug = "da-lat",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -296,6 +298,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "coastal-oceanfront",
             Address = "200 Võ Nguyên Giáp, Đà Nẵng",
             City = "Đà Nẵng",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -309,6 +312,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "capital-heritage",
             Address = "20 Hàng Gai, Hoàn Kiếm, Hà Nội",
             City = "Hà Nội",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -323,6 +327,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "imperial-riverside",
             Address = "5 Lê Lợi, TP. Huế, Thừa Thiên Huế",
             City = "Huế",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -366,6 +371,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Latitude = 10.8150,
             Longitude = 106.6600,
             TouristZoneSlug = null, // Not in 'quan-1-tphcm' zone
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -523,6 +529,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
         Property Hotel(string code, string city, string address) => new()
         {
             Id = Guid.NewGuid(), TenantId = tenant.Id, Name = code, Code = code,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Slug = code, City = city, Address = address, Status = PropertyStatus.Active
         };
@@ -557,6 +564,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "marina-vung-tau",
             Address = "115 Trần Phú, Phường 5, Vũng Tàu, Bà Rịa - Vũng Tàu",
             City = "Bà Rịa - Vũng Tàu",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -570,6 +578,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "an-lam-thuan-an",
             Address = "21/4 Trung Street, Phường Vĩnh Phú, Bình Dương",
             City = "Bình Dương",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -583,6 +592,7 @@ public sealed class GeoSearchAndFuzzyPerfectionTests
             Slug = "anantara-hoi-an",
             Address = "1 Phạm Hồng Thái, Phường Cẩm Châu, Hội An, Quảng Nam",
             City = "Quảng Nam",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };

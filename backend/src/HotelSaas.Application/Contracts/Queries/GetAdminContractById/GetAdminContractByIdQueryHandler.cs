@@ -5,6 +5,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Contracts.Common;
 using HotelSaas.Application.Contracts.DTOs;
+using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -36,21 +37,24 @@ public sealed class GetAdminContractByIdQueryHandler : IRequestHandler<GetAdminC
             throw new NotFoundException("Không tìm thấy hợp đồng.");
         }
 
-        var propertiesCount = await _context.Properties
+        var activePropertyIds = await _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .CountAsync(p => p.TenantId == contract.TenantId, cancellationToken);
+            .Where(p => p.TenantId == contract.TenantId && p.Status == PropertyStatus.Active)
+            .Select(p => p.Id)
+            .ToListAsync(cancellationToken);
 
         var roomsCount = await _context.Rooms
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .CountAsync(r => r.TenantId == contract.TenantId, cancellationToken);
+            .CountAsync(r => r.TenantId == contract.TenantId && r.IsActive &&
+                activePropertyIds.Contains(r.PropertyId), cancellationToken);
 
         return AdminContractHelper.ToDetailDto(
             contract,
             contract.Tenant?.Name ?? "Đối tác",
             contract.Tenant?.Code ?? string.Empty,
-            propertiesCount,
+            activePropertyIds.Count,
             roomsCount);
     }
 }

@@ -2483,6 +2483,43 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(component.vietQr()?.qrImageUrl).toBe('https://example.test/vietqr-retry.png');
     });
 
+    it('checks payment without a second QR or duplicate requests, and retires a settled QR', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      fixture.detectChanges();
+      const pending = new Subject<GuestBookingDetailDto>();
+      mockBookingService.getBookingByToken.mockClear().mockReturnValueOnce(pending);
+      mockBookingService.generateVietQr.mockClear();
+      const btn = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="check-payment"]')!;
+      btn.click();
+      component.checkPayment();
+      expect(mockBookingService.getBookingByToken).toHaveBeenCalledTimes(1);
+      pending.next(sampleBookingA);
+      expect(component.paymentCheck()).toBe('pending');
+      expect(mockBookingService.generateVietQr).not.toHaveBeenCalled();
+      mockBookingService.getBookingByToken.mockReturnValueOnce(throwError(() => new Error('offline')));
+      component.checkPayment();
+      expect(component.paymentCheck()).toBe('offline');
+      expect(component.vietQr()).toBeTruthy();
+      mockBookingService.getBookingByToken.mockReturnValueOnce(of({ ...sampleBookingA, status: 'Confirmed' }));
+      component.checkPayment();
+      fixture.detectChanges();
+      expect(component.vietQr()).toBeNull();
+      expect(fixture.nativeElement.querySelector('[data-testid="pending-payment-hub"]')).toBeNull();
+    });
+
+    it('ignores late manual payment checks after a new lookup', () => {
+      mockBookingService.getBookingByToken.mockReturnValue(of(sampleBookingA));
+      fixture.detectChanges();
+      const pending = new Subject<GuestBookingDetailDto>();
+      mockBookingService.getBookingByToken.mockReturnValueOnce(pending).mockReturnValueOnce(of(sampleBookingB));
+      component.checkPayment();
+      component.fetchBooking(sampleBookingB.lookupToken);
+      pending.next(sampleBookingA);
+      expect(component.booking()?.reservationId).toBe(sampleBookingB.reservationId);
+      expect(component.checkingPayment()).toBe(false);
+      expect(component.paymentCheck()).toBeNull();
+    });
+
     it('should render VietQR/SePay QR image, bank account details, amount, transfer memo, and copy buttons when generateVietQr succeeds', () => {
       // Arrange
       mockBookingService.generateVietQr.mockReturnValue(of({

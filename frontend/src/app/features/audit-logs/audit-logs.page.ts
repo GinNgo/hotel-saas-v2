@@ -17,12 +17,16 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ScrollingModule } from '@angular/cdk/scrolling';
-import { EMPTY, catchError, expand, of, reduce } from 'rxjs';
+import { EMPTY, expand, map, reduce } from 'rxjs';
+import { downloadBlob } from '../../core/utils/download-blob';
+import {
+  BUSINESS_TIMEZONE, getStartOfDayUtc, getStartOfNextDayUtc, getTodayVnDateString
+} from '../../core/utils/date-time.util';
 import { AuditLogService } from '../../core/services/audit-log.service';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
-import { ApiResponse, PagedResult } from '../../core/models/api-response.model';
+import { PagedResult } from '../../core/models/api-response.model';
 import { AuditFieldChange, AuditLogDetail, AuditLogFilterParams, AuditLogListItem } from '../../core/models/audit-log.model';
 import {
   AUDIT_ACTION_OPTIONS,
@@ -1083,31 +1087,32 @@ export class AuditLogsPage implements OnInit {
       : 'pi-sort-amount-down text-indigo-600';
   }
 
+  private auditFilters(): Omit<AuditLogFilterParams, 'page' | 'pageSize'> {
+    const fromUtc = this.fromUtc || getStartOfDayUtc(this.fromDate);
+    const endExclusive = this.toUtc || getStartOfNextDayUtc(this.toDate);
+    // Both audit APIs compare <= toUtc. Include the last PostgreSQL microsecond only.
+    const toUtc = endExclusive
+      ? new Date(Date.parse(endExclusive) - 1).toISOString().replace('Z', '999Z')
+      : undefined;
+    return {
+      action: this.selectedAction.trim() || undefined,
+      entityName: this.selectedEntityName.trim() || undefined,
+      propertyId: this.getEffectivePropertyId(),
+      fromUtc: fromUtc || undefined,
+      toUtc,
+      search: this.searchKeyword.trim() || undefined
+    };
+  }
+
   loadAuditLogs(): void {
     this.loading.set(true);
     this.errorMessage.set('');
 
     const params: AuditLogFilterParams = {
-      action: this.selectedAction.trim() || undefined,
-      entityName: this.selectedEntityName.trim() || undefined,
-      propertyId: this.getEffectivePropertyId(),
+      ...this.auditFilters(),
       page: this.currentPage(),
       pageSize: this.pageSize()
     };
-
-    if (this.fromUtc) {
-      params.fromUtc = this.fromUtc;
-    } else if (this.fromDate) {
-      params.fromUtc = new Date(this.fromDate + 'T00:00:00Z').toISOString();
-    }
-    if (this.toUtc) {
-      params.toUtc = this.toUtc;
-    } else if (this.toDate) {
-      params.toUtc = new Date(this.toDate + 'T23:59:59Z').toISOString();
-    }
-    if (this.searchKeyword.trim()) {
-      params.search = this.searchKeyword.trim();
-    }
 
     this.auditLogService
       .getAuditLogs(params)
@@ -1189,40 +1194,23 @@ export class AuditLogsPage implements OnInit {
     const MAX_EXPORT_ROWS = 1000;
     let latestServerTotal = totalCount;
 
-    const baseParams: Omit<AuditLogFilterParams, 'page' | 'pageSize'> = {
-      action: this.selectedAction.trim() || undefined,
-      entityName: this.selectedEntityName.trim() || undefined,
-      propertyId: this.getEffectivePropertyId()
-    };
-
-    if (this.fromUtc) {
-      baseParams.fromUtc = this.fromUtc;
-    } else if (this.fromDate) {
-      baseParams.fromUtc = new Date(this.fromDate + 'T00:00:00Z').toISOString();
-    }
-    if (this.toUtc) {
-      baseParams.toUtc = this.toUtc;
-    } else if (this.toDate) {
-      baseParams.toUtc = new Date(this.toDate + 'T23:59:59Z').toISOString();
-    }
-    if (this.searchKeyword.trim()) {
-      baseParams.search = this.searchKeyword.trim();
-    }
-
+    const baseParams = this.auditFilters();
     const fetchPage = (page: number) =>
       this.auditLogService
         .getAuditLogs({ ...baseParams, page, pageSize: EXPORT_PAGE_SIZE })
-        .pipe(catchError(() => of(null)));
+        .pipe(map(res => {
+          if (!res.success || !res.data) throw new Error('Incomplete audit export');
+          return res.data;
+        }));
 
     fetchPage(1)
       .pipe(
-        expand((res, index) => {
+        expand((data, index) => {
           const currentPageNum = index + 1;
-          const data = res?.success ? res.data : null;
-          if (data && typeof data.totalCount === 'number') {
+          if (typeof data.totalCount === 'number') {
             latestServerTotal = Math.max(latestServerTotal, data.totalCount);
           }
-          if (!data || currentPageNum >= MAX_EXPORT_PAGES) {
+          if (currentPageNum >= MAX_EXPORT_PAGES) {
             return EMPTY;
           }
           const hasMore =
@@ -1232,16 +1220,8 @@ export class AuditLogsPage implements OnInit {
               currentPageNum * EXPORT_PAGE_SIZE < (data.totalCount ?? 0));
           return hasMore ? fetchPage(currentPageNum + 1) : EMPTY;
         }),
-        reduce<ApiResponse<PagedResult<AuditLogListItem>> | null, AuditLogListItem[]>((acc, res) => {
-          if (res?.success && res.data?.items?.length) {
-            if (typeof res.data.totalCount === 'number') {
-              latestServerTotal = Math.max(latestServerTotal, res.data.totalCount);
-            }
-            const remaining = MAX_EXPORT_ROWS - acc.length;
-            if (remaining > 0) {
-              acc.push(...res.data.items.slice(0, remaining));
-            }
-          }
+        reduce<PagedResult<AuditLogListItem>, AuditLogListItem[]>((acc, data) => {
+          acc.push(...data.items.slice(0, MAX_EXPORT_ROWS - acc.length));
           return acc;
         }, []),
         takeUntilDestroyed(this.destroyRef)
@@ -1249,13 +1229,12 @@ export class AuditLogsPage implements OnInit {
       .subscribe({
         next: collected => {
           this.exporting.set(false);
-          const exportItems = collected.length > 0 ? collected : currentItems;
-          const hitCap = exportItems.length >= MAX_EXPORT_ROWS && latestServerTotal > MAX_EXPORT_ROWS;
-          this.generateAndDownloadCsv(exportItems, hitCap ? latestServerTotal : undefined);
+          const hitCap = collected.length >= MAX_EXPORT_ROWS && latestServerTotal > MAX_EXPORT_ROWS;
+          this.generateAndDownloadCsv(collected, hitCap ? latestServerTotal : undefined);
         },
         error: () => {
           this.exporting.set(false);
-          this.generateAndDownloadCsv(currentItems);
+          this.alertService.toastError('Không thể tải đủ các trang nhật ký để xuất CSV. Vui lòng thử lại.');
         }
       });
   }
@@ -1269,7 +1248,7 @@ export class AuditLogsPage implements OnInit {
     const headers = [
       'Mã kiểm toán (ID)',
       'Thời gian (UTC)',
-      'Thời gian (Địa phương)',
+      'Thời gian (Việt Nam, UTC+7)',
       'Chi nhánh',
       'Mã chi nhánh',
       'Người thực hiện',
@@ -1281,8 +1260,12 @@ export class AuditLogsPage implements OnInit {
       'Các trường thay đổi'
     ];
 
+    const businessTime = new Intl.DateTimeFormat('en-GB', {
+      timeZone: BUSINESS_TIMEZONE, dateStyle: 'short', timeStyle: 'medium', hour12: false
+    });
     const rows = items.map(item => {
-      const localTime = item.createdAtUtc ? new Date(item.createdAtUtc).toLocaleString('vi-VN') : '';
+      const instant = Date.parse(item.createdAtUtc);
+      const localTime = Number.isFinite(instant) ? businessTime.format(instant).replace(',', '') : '';
       const actionLabel = this.getActionLabel(item.action);
       const entityLabel = this.getEntityDisplayLabel(item.entityName);
       const changedFieldsStr = (item.changedFields || []).map(f => this.getFieldDisplayLabel(f)).join(', ');
@@ -1307,20 +1290,16 @@ export class AuditLogsPage implements OnInit {
     const csvContent = '\uFEFF' + [headers.map(h => this.escapeCsvCell(h)).join(','), ...rows].join('\r\n');
 
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.setAttribute('href', url);
-
     const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10);
-    const timeStr = `${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+    const dateStr = getTodayVnDateString(now);
+    const timeStr = this.formatVietnamTime(now.toISOString()).slice(0, 5).replace(':', '');
     const propCode = this.authService.activePropertyCode() || 'HQ';
-    link.setAttribute('download', `audit_logs_${propCode}_${dateStr}_${timeStr}.csv`);
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    try {
+      downloadBlob(blob, `audit_logs_${propCode}_${dateStr}_${timeStr}.csv`);
+    } catch {
+      this.alertService.toastError('Không thể tải tệp CSV nhật ký. Vui lòng thử lại.');
+      return;
+    }
 
     if (truncatedFromTotal && truncatedFromTotal > items.length) {
       this.alertService.toastWarning(
@@ -1586,7 +1565,7 @@ export class AuditLogsPage implements OnInit {
     const d = new Date(utcDateStr);
     if (isNaN(d.getTime())) return '—';
     return d.toLocaleDateString('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
+      timeZone: BUSINESS_TIMEZONE,
       year: 'numeric',
       month: '2-digit',
       day: '2-digit'
@@ -1598,7 +1577,7 @@ export class AuditLogsPage implements OnInit {
     const d = new Date(utcDateStr);
     if (isNaN(d.getTime())) return '—';
     return d.toLocaleTimeString('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh',
+      timeZone: BUSINESS_TIMEZONE,
       hour: '2-digit',
       minute: '2-digit',
       second: '2-digit',

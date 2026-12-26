@@ -2,16 +2,18 @@ import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { PlatformGovernanceService, PlatformTenantDto } from '../../core/services/platform-governance.service';
+import { PlatformGovernanceService, PlatformTenantDto, SupportAccessGrantDto } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PlatformTenantsPage } from './platform-tenants.page';
 
 describe('PlatformTenantsPage', () => {
   const tenants = [
-    { id: '1', name: 'Biển', branches: [{ id: 'b1', name: 'Đà Nẵng', isPublished: true }] },
-    { id: '2', name: 'An', branches: [{ id: 'b2', name: 'Đà Lạt', isPublished: false }] },
+    { id: '1', name: 'Biển', branches: [{ id: 'b1', name: 'Đà Nẵng', reviewStatus: 'Approved', isPublished: true }] },
+    { id: '2', name: 'An', branches: [{ id: 'b2', name: 'Đà Lạt', reviewStatus: 'Pending', isPublished: false }] },
   ] as PlatformTenantDto[];
+  const alerts = { success: vi.fn(), error: vi.fn(), confirmAction: vi.fn().mockResolvedValue(true) };
   const api = {
+    toggleTenantStatus: vi.fn(),
     getPlatformTenants: vi.fn(() => of(tenants)),
     getPlatformSupportGrants: vi.fn(() => of([])),
     approvePropertyPublish: vi.fn(),
@@ -22,7 +24,7 @@ describe('PlatformTenantsPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: PlatformGovernanceService, useValue: api },
-        { provide: AlertService, useValue: { success: vi.fn(), error: vi.fn() } },
+        { provide: AlertService, useValue: alerts },
       ],
     });
     page = TestBed.runInInjectionContext(() => new PlatformTenantsPage());
@@ -61,20 +63,98 @@ describe('PlatformTenantsPage', () => {
     expect(page.grantsLoadFailed()).toBe(false);
   });
 
-  it('prevents a duplicate approval and waits for the confirmed publication flag', () => {
+  it('counts only submitted branches and keeps hidden, approved, and returned branches out of the queue', () => {
+    const b = tenants[1].branches[0];
+    page.tenants.set([{ ...tenants[1], branches: [
+      b,
+      { ...b, id: 'b3', reviewStatus: 'Draft' },
+      { ...b, id: 'b4', reviewStatus: 'Approved' },
+      { ...b, id: 'b5', reviewStatus: 'ChangesRequested' }
+    ] }]);
+    expect(page.pendingPublishCount()).toBe(1);
+    page.onlyPendingPublish.set(true);
+    expect(page.filteredTenants()[0].branches).toEqual([b]);
+    page.reviewBranch({ ...b, reviewStatus: 'Draft' }, true);
+    expect(api.approvePropertyPublish).not.toHaveBeenCalled();
+  });
+
+  it('prevents a duplicate approval and reloads approved branches still closed for sale', async () => {
     const response = new Subject<{ isPublished: boolean }>();
     api.approvePropertyPublish.mockReturnValue(response);
     const branch = tenants[1].branches[0];
+    api.getPlatformTenants.mockReturnValueOnce(of([{ ...tenants[1], branches: [{ ...branch, reviewStatus: 'Approved' }] }]));
     page.onlyPendingPublish.set(true);
-    page.toggleBranchPublish(branch);
-    page.toggleBranchPublish(branch);
+    const approving = page.reviewBranch(branch, true);
+    await page.reviewBranch(branch, true);
+    await approving;
     expect(api.approvePropertyPublish).toHaveBeenCalledTimes(1);
-    expect(api.approvePropertyPublish).toHaveBeenCalledWith('b2', true);
+    expect(api.approvePropertyPublish).toHaveBeenCalledWith('b2', true, undefined);
     expect(page.pendingPublishCount()).toBe(1);
-    response.next({ isPublished: true });
+    response.next({ isPublished: false });
     response.complete();
     expect(page.filteredTenants()).toHaveLength(0);
     expect(page.pendingPublishCount()).toBe(0);
+    expect(page.tenants()[0].branches[0].isPublished).toBe(false);
     expect(page.busyId()).toBeNull();
+  });
+
+  it('requires a reason to return a pending file or revoke approval', () => {
+    api.approvePropertyPublish.mockReturnValue(of({ isPublished: false }));
+    for (const tenant of tenants) {
+      const branch = tenant.branches[0];
+      page.requestReviewNote(branch);
+      page.reviewNote.set('  ');
+      page.reviewBranch(branch, false);
+      expect(page.returningBranch()).toBe(branch);
+      page.reviewNote.set('  Cần ảnh  ');
+      page.reviewBranch(branch, false);
+      expect(api.approvePropertyPublish).toHaveBeenCalledWith(branch.id, false, 'Cần ảnh');
+      expect(page.returningBranch()).toBeNull();
+    }
+    expect(api.approvePropertyPublish).toHaveBeenCalledTimes(2);
+  });
+  it('requires confirmation before approval and prevents unintended tenant activation', async () => {
+    alerts.confirmAction.mockResolvedValueOnce(false);
+    await page.reviewBranch(tenants[1].branches[0], true);
+    expect(alerts.confirmAction).toHaveBeenCalledWith(expect.objectContaining({
+      text: expect.stringContaining('An · Đà Lạt')
+    }));
+    expect(api.approvePropertyPublish).not.toHaveBeenCalled();
+    await page.toggleTenantStatus({ ...tenants[0], statusName: 'Pending' });
+    expect(api.toggleTenantStatus).not.toHaveBeenCalled();
+    expect(page.busyId()).toBeNull();
+  });
+
+  it('keeps review notes on errors and blocks a repeated submission', async () => {
+    const request = new Subject<void>();
+    api.approvePropertyPublish.mockReturnValueOnce(request);
+    const branch = tenants[1].branches[0];
+    page.requestReviewNote(branch);
+    page.reviewNote.set('Thiếu ảnh');
+    await page.reviewBranch(branch, false);
+    await page.reviewBranch(branch, false);
+    page.onEscapeKey();
+    request.error({ error: { detail: 'Lỗi duyệt' } });
+    expect(api.approvePropertyPublish).toHaveBeenCalledTimes(1);
+    expect(alerts.error).toHaveBeenCalledWith('Lỗi duyệt');
+    expect(page.returningBranch()).toBe(branch);
+    expect(page.reviewNote()).toBe('Thiếu ảnh');
+    expect(page.busyId()).toBeNull();
+  });
+
+  it('pages tenants and support grants independently after filters and sorts', () => {
+    page.tenants.set(Array.from({ length: 21 }, (_, i) => ({ ...tenants[0], id: String(i), name: 'Hotel ' + i })));
+    page.platformGrants.set(Array.from({ length: 22 }, (_, i) => ({
+      id: String(i), tenantName: 'Hotel ' + i, expiresAtUtc: '2026-10-01'
+    } as SupportAccessGrantDto)));
+    page.pagination.page.set(2);
+    page.grantsPagination.page.set(2);
+    expect(page.pagination.items()).toHaveLength(1);
+    expect(page.grantsPagination.items()).toHaveLength(2);
+    page.searchKeyword.set('Hotel 20');
+    expect(page.pagination.page()).toBe(1);
+    expect(page.grantsPagination.page()).toBe(2);
+    page.toggleGrantSort('tenantName');
+    expect(page.grantsPagination.page()).toBe(1);
   });
 });

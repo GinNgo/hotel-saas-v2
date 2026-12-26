@@ -22,6 +22,8 @@ import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 import { SubscriptionsPage } from './subscriptions.page';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
+import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
   SubscriptionPackageDto,
@@ -36,6 +38,7 @@ try {
 }
 
 describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
+  const hasPermission = vi.fn();
   let fixture: ComponentFixture<SubscriptionsPage>;
   let component: SubscriptionsPage;
   let mockSubscriptionService: {
@@ -133,6 +136,7 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
 
   beforeEach(async () => {
     vi.useFakeTimers();
+    hasPermission.mockReset().mockImplementation((code: string, mask: number) => code === 'SUBSCRIPTIONS' && mask === 4);
 
     mockSubscriptionService = {
       getCurrentSubscription: vi.fn().mockReturnValue(of(samplePendingSub)),
@@ -157,6 +161,8 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
       imports: [SubscriptionsPage],
       providers: [
         provideRouter([]),
+        { provide: ExperienceFlagsService, useValue: { support: vi.fn().mockReturnValue(false) } },
+        { provide: AuthService, useValue: { hasPermission, activePropertyId: () => 'test-branch' } },
         { provide: SubscriptionService, useValue: mockSubscriptionService },
         { provide: AlertService, useValue: mockAlertService }
       ]
@@ -164,6 +170,20 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
 
     fixture = TestBed.createComponent(SubscriptionsPage);
     component = fixture.componentInstance;
+  });
+
+  it('offers a consultation without creating a payment or submitting a ticket', () => {
+    vi.mocked(TestBed.inject(ExperienceFlagsService).support).mockReturnValue(true);
+    fixture.detectChanges();
+    const link = fixture.nativeElement.querySelector('a[href*="support-inbox"]');
+    expect(link?.getAttribute('href')).toContain('topic=custom-plan');
+    expect(mockSubscriptionService.upgradeSubscription).not.toHaveBeenCalled();
+  });
+
+  it('provides a request template when the support inbox is disabled', () => {
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('textarea[readonly]')?.value).toContain('Số cơ sở');
+    expect(fixture.nativeElement.querySelector('a[href*="support-inbox"]')).toBeNull();
   });
 
   afterEach(() => {
@@ -247,6 +267,59 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
   });
 
   const active = { ...samplePendingSub, pendingPayment: null, currentPeriodEndUtc: '2099-01-01T00:00:00Z' };
+
+  it('keeps billing read-only without requesting the QR or initiating a purchase', async () => {
+    hasPermission.mockReturnValue(false);
+    fixture.detectChanges();
+    expect(mockSubscriptionService.getCurrentSubscription).toHaveBeenCalled();
+    expect(mockSubscriptionService.getSubscriptionVietQr).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Bạn chỉ có quyền xem');
+    expect(fixture.nativeElement.querySelector('img[alt*="VietQR"]')).toBeNull();
+    component.currentSub.set(active);
+    await component.upgradeTo(samplePlans[1]);
+    expect(mockAlertService.confirmAction).not.toHaveBeenCalled();
+    expect(mockSubscriptionService.upgradeSubscription).not.toHaveBeenCalled();
+  });
+
+  it('labels expiry, grace, disabled status and warnings for each finite quota', () => {
+    vi.setSystemTime(new Date('2026-11-29T00:00:00Z'));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Gói sắp hết hạn.');
+    component.currentSub.set({ ...samplePendingSub, currentRoomCount: 24, currentStaffCount: 11 });
+    fixture.detectChanges();
+    const text = fixture.nativeElement.textContent;
+    expect(text).toContain('Sắp hết hạn mức phòng (24/30)');
+    expect(text).toContain('Đã dùng hết hạn mức cơ sở (1/1)');
+    expect(text).toContain('Đã vượt hạn mức nhân viên (11/10)');
+    vi.setSystemTime(new Date('2026-12-01T00:00:00Z'));
+    component.currentSub.set({ ...samplePendingSub });
+    expect(component.subscriptionState().notice).toContain('Còn 7 ngày ân hạn');
+    vi.setSystemTime(new Date('2026-12-08T00:00:00Z'));
+    component.currentSub.set({ ...samplePendingSub });
+    expect(component.subscriptionState().label).toBe('Hết hạn');
+    component.currentSub.set({ ...active, isBlocked: true });
+    expect(component.subscriptionState().label).toBe('Hết hạn');
+    component.currentSub.set({ ...active, status: 'Suspended' });
+    expect(component.subscriptionState().label).toBe('Tạm ngừng');
+    expect(component.blockedReason(samplePlans[1])).toContain('Liên hệ hỗ trợ');
+    component.currentSub.set({ ...active, status: 'Cancelled' });
+    expect(component.subscriptionState().label).toBe('Đã hủy');
+  });
+
+  it('rejects plans below existing usage even after expiry and allows matching limits', async () => {
+    vi.setSystemTime(new Date('2026-12-09T00:00:00Z'));
+    fixture.detectChanges();
+    const expired = { ...samplePendingSub, tier: 2, pendingPayment: null };
+    for (const usage of [{ currentStaffCount: 11 }, { currentPropertyCount: 2 }, { currentRoomCount: 31 }]) {
+      component.currentSub.set({ ...expired, ...usage });
+      await component.upgradeTo(samplePlans[0]);
+      expect(component.blockedReason(samplePlans[0])).toContain('vượt hạn mức');
+      expect(component.blockedReason(samplePlans[1])).toBeNull();
+    }
+    expect(mockAlertService.confirmAction).not.toHaveBeenCalled();
+    component.currentSub.set({ ...expired, currentStaffCount: 10, currentRoomCount: 30 });
+    expect(component.blockedReason(samplePlans[0])).toBeNull();
+  });
 
   it('quotes only legacy periods when prices are absent, including annual savings', () => {
     fixture.detectChanges();

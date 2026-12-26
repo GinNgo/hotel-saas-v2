@@ -27,6 +27,9 @@ public sealed class SupportTicketsController(ISender sender) : ControllerBase
     [HttpGet]
     public Task<ApiResponse<SupportTicketDto[]>> List(CancellationToken ct) => Send(new ListSupportTickets(), ct);
 
+    [HttpGet("attention-count")]
+    public Task<ApiResponse<int>> AttentionCount(CancellationToken ct) => Send(new GetSupportAttentionCount(), ct);
+
     [HttpGet("{id:guid}")]
     public Task<ApiResponse<SupportTicketDto>> Get(Guid id, CancellationToken ct) => Send(new GetSupportTicket(id), ct);
 

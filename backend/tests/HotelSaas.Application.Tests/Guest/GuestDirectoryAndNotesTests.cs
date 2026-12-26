@@ -304,6 +304,56 @@ public sealed class GuestDirectoryAndNotesTests
         Assert.DoesNotContain(differentPhone.Id, flags.Keys);
     }
 
+    [Theory]
+    [InlineData("fullName", "asc", "phone:0901111111", "phone:0902222222")]
+    [InlineData("loyaltyTier", "desc", "phone:0901111111", "phone:0902222222")]
+    [InlineData("completedStays", "desc", "phone:0901111111", "phone:0902222222")]
+    [InlineData("totalSpent", "asc", "phone:0902222222", "phone:0903333333")]
+    public async Task GuestDirectorySort_OrdersResolvedFieldsBeforePagingWithStableTies(
+        string field, string direction, string expectedFirst, string expectedSecond)
+    {
+        var tenant = Guid.NewGuid();
+        var (db, scope, profiles) = ContextWithProfiles([
+            Booking(tenant, "0903333333"), Booking(tenant, "0902222222"),
+            Booking(tenant, "0901111111"), Booking(tenant, "0901111111"), Booking(Guid.NewGuid(), "0900000000")
+        ], tenant);
+        profiles.Add(new GuestProfile { TenantId = tenant, NormalizedPhone = "0901111111", FullName = "An" });
+        var handler = new GetGuestDirectoryQueryHandler(db, scope);
+        var request = new GetGuestDirectoryQuery { SortBy = field, SortDirection = direction, PageSize = 1 };
+        var first = await handler.Handle(request, default);
+        var second = await handler.Handle(request with { Page = 2 }, default);
+        Assert.Equal(3, first.TotalCount);
+        Assert.Equal(3, second.TotalCount);
+        Assert.Equal(expectedFirst, Assert.Single(first.Items).GuestKey);
+        Assert.Equal(expectedSecond, Assert.Single(second.Items).GuestKey);
+        var standard = await handler.Handle(request with { LoyaltyTier = "Standard" }, default);
+        Assert.Equal(2, standard.TotalCount);
+        Assert.Equal("phone:0902222222", Assert.Single(standard.Items).GuestKey);
+    }
+
+    [Fact]
+    public async Task GuestDirectorySort_SearchMatchesOneStayButAggregatesAllStaysAndPreservesTier()
+    {
+        var tenant = Guid.NewGuid();
+        var previous = Booking(tenant, email: "a@example.test");
+        previous.GuestName = "First Name";
+        var (db, scope, profiles) = ContextWithProfiles([
+            previous, Booking(tenant, email: "a@example.test"), Booking(tenant, "0900000001")
+        ], tenant);
+        profiles.Add(new GuestProfile { TenantId = tenant, NormalizedEmail = "a@example.test", FullName = "New Name" });
+        var handler = new GetGuestDirectoryQueryHandler(db, scope);
+        foreach (var search in new[] { "First Name", "New Name" })
+        {
+            var result = await handler.Handle(new GetGuestDirectoryQuery
+                { Search = search, LoyaltyTier = "silver", SortBy = "totalSpent" }, default);
+            Assert.Equal(1, result.TotalCount);
+            var guest = Assert.Single(result.Items);
+            Assert.Equal("New Name", guest.FullName);
+            Assert.Equal(2, guest.CompletedStays);
+            Assert.Equal(2_000_000, guest.TotalSpent);
+        }
+    }
+
     [Fact]
     public async Task Directory_IncludesPhoneLessGuests_NormalizesEmail_AndNeverMergesAnonymousNames()
     {

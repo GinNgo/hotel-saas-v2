@@ -357,6 +357,14 @@ app.UseMiddleware<CorrelationAndStructuredLogMiddleware>();
 app.UseSerilogRequestLogging(opts =>
 {
     opts.GetLevel = ResolveSerilogRequestLevel;
+    // The built-in template normally reports the full connection lifetime as HTTP latency.
+    opts.GetMessageTemplateProperties = (ctx, path, elapsedMs, statusCode) =>
+    [
+        new LogEventProperty("RequestMethod", new ScalarValue(ctx.Request.Method)),
+        new LogEventProperty("RequestPath", new ScalarValue(path)),
+        new LogEventProperty("StatusCode", new ScalarValue(statusCode)),
+        new LogEventProperty("Elapsed", new ScalarValue(CorrelationAndStructuredLogMiddleware.HttpElapsedMs(ctx, elapsedMs)))
+    ];
     opts.EnrichDiagnosticContext = EnrichSerilogDiagnosticContext;
 });
 app.UseMiddleware<ExceptionHandlingMiddleware>();
@@ -529,6 +537,29 @@ public partial class Program
             return LogEventLevel.Verbose;
         }
 
+        var httpMs = CorrelationAndStructuredLogMiddleware.HttpElapsedMs(httpContext, elapsedMs);
+        if (httpMs >= CorrelationAndStructuredLogMiddleware.SlowRequestMs)
+        {
+            return LogEventLevel.Warning;
+        }
+
+        if (httpContext.Response.StatusCode == StatusCodes.Status101SwitchingProtocols)
+        {
+            return LogEventLevel.Verbose;
+        }
+
+        // Only routine inventory reads and notification polling are quiet. Keep writes, diagnostics and business events.
+        if (httpContext.Response.StatusCode == StatusCodes.Status200OK &&
+            HttpMethods.IsGet(httpContext.Request.Method) &&
+            (httpContext.Request.Path.Equals("/api/rooms", StringComparison.OrdinalIgnoreCase) ||
+             httpContext.Request.Path.Equals("/api/room-types", StringComparison.OrdinalIgnoreCase) ||
+             httpContext.Request.Path.Equals("/api/notifications/unread-count", StringComparison.OrdinalIgnoreCase)) &&
+            !httpContext.Items.ContainsKey(CorrelationAndStructuredLogMiddleware.RequestPayloadItemKey) &&
+            !httpContext.Items.ContainsKey(CorrelationAndStructuredLogMiddleware.ResponsePayloadItemKey))
+        {
+            return LogEventLevel.Verbose;
+        }
+
         return LogEventLevel.Information;
     }
 
@@ -559,7 +590,15 @@ public partial class Program
                         startObj is long startTimestamp
             ? Math.Round(Stopwatch.GetElapsedTime(startTimestamp).TotalMilliseconds, 2)
             : 0d;
-        diagnosticContext.Set("ElapsedMs", elapsedMs);
+        var httpMs = CorrelationAndStructuredLogMiddleware.HttpElapsedMs(httpContext, elapsedMs);
+        if (httpMs.HasValue)
+        {
+            diagnosticContext.Set("ElapsedMs", Math.Round(httpMs.Value, 2));
+        }
+        if (httpContext.Response.StatusCode == StatusCodes.Status101SwitchingProtocols)
+        {
+            diagnosticContext.Set("ConnectionDurationMs", elapsedMs);
+        }
 
         var tenantService = httpContext.RequestServices.GetService<ICurrentTenantService>();
         var propertyService = httpContext.RequestServices.GetService<ICurrentPropertyService>();

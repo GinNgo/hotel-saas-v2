@@ -1,5 +1,6 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Reviews.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -42,7 +43,8 @@ public sealed class GetReviewPhotoQueryHandler(
         }
         else
         {
-            reviews = reviews.Where(r => r.IsPublished && r.Reservation!.Property!.IsPublished);
+            var visible = PublicInventory.ForSale(context).Select(p => p.Id);
+            reviews = reviews.Where(r => r.IsPublished && visible.Contains(r.Reservation!.PropertyId));
         }
 
         var photos = reviews.SelectMany(r => r.Photos, (r, photo) => new { r.TenantId, Photo = photo })

@@ -37,7 +37,7 @@ public sealed class GetPlatformTenantsQueryHandler
         GetPlatformTenantsQuery request,
         CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền xem danh sách thuê bao.");
         }
@@ -129,7 +129,7 @@ public sealed class GetPlatformTenantsQueryHandler
         {
             var tenantProps = propsByTenant.TryGetValue(t.Id, out var pList) ? pList : new List<Property>();
             if (request.OnlyPendingPublish == true &&
-                !tenantProps.Any(p => p.Status == PropertyStatus.Active && !p.IsPublished))
+                !tenantProps.Any(p => p.Status == PropertyStatus.Active && p.ReviewStatus == PropertyReviewStatus.Pending))
             {
                 continue;
             }
@@ -153,7 +153,9 @@ public sealed class GetPlatformTenantsQueryHandler
                 p.Status,
                 p.IsPublished,
                 roomsByProperty.TryGetValue(p.Id, out var rc) ? rc : 0,
-                p.CreatedAtUtc
+                p.CreatedAtUtc,
+                p.ReviewStatus,
+                p.ReviewNote
             )).ToList();
 
             result.Add(new PlatformTenantDto(
@@ -171,7 +173,7 @@ public sealed class GetPlatformTenantsQueryHandler
                 SubscriptionStatus: sub?.Status.ToString() ?? SubscriptionStatus.Active.ToString(),
                 ActiveBranchesCount: tenantProps.Count(p => p.Status == PropertyStatus.Active),
                 TotalBranchesCount: tenantProps.Count,
-                PublishedBranchesCount: tenantProps.Count(p => p.Status == PropertyStatus.Active && p.IsPublished),
+                PublishedBranchesCount: tenantProps.Count(p => p.Status == PropertyStatus.Active && p.ReviewStatus == PropertyReviewStatus.Approved && p.IsPublished),
                 RoomCount: roomsByTenant.TryGetValue(t.Id, out var totalRooms) ? totalRooms : 0,
                 MaxRoomsAllowed: matchedPlan?.MaxRooms ?? fallbackRooms,
                 StaffCount: staffByTenant.TryGetValue(t.Id, out var totalStaff) ? totalStaff : 0,

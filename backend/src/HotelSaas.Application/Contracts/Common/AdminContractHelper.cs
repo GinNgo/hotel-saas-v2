@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Platform;
 using HotelSaas.Application.Contracts.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -13,7 +14,7 @@ internal static class AdminContractHelper
 {
     internal static void EnsureSuperAdmin(ICurrentUserContext currentUser)
     {
-        if (currentUser.IsAuthenticated && currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền quản lý hợp đồng đối tác.");
         }

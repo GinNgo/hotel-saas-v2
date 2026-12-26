@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reports.Common;
 using HotelSaas.Application.Reports.DTOs;
-using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -26,9 +25,7 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
 
     public async Task<ExportedReportFileDto> Handle(ExportReportCsvQuery request, CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var effectiveFrom = request.FromDate ?? today.AddDays(-29);
-        var effectiveTo = request.ToDate ?? today;
+        var (effectiveFrom, effectiveTo) = ReportExportFormat.Period(request.FromDate, request.ToDate, DateTime.UtcNow);
 
         var scope = new RevenueReportScope(_context, _currentUser, effectiveFrom, effectiveTo,
             request.PropertyId, request.RoomTypeId);
@@ -40,21 +37,10 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
             .ToListAsync(cancellationToken);
 
         var sb = new StringBuilder();
-        sb.AppendLine("Mã Đặt Phòng,Khách Hàng,Email,Số Điện Thoại,Chi Nhánh,Số Phòng,Ngày Nhận Phòng,Ngày Trả Phòng,Số Khách,Tổng Tiền (VND),Trạng Thái,Ngày Tạo,Bộ lọc hạng phòng,Từ ngày,Đến ngày");
+        sb.AppendLine($"Mã Đặt Phòng,Khách Hàng,Email,Số Điện Thoại,Chi Nhánh,Số Phòng,Ngày Nhận Phòng,Ngày Trả Phòng,Số Khách,Tổng Tiền (VND),Trạng Thái,Ngày Tạo ({ReportExportFormat.ZoneLabel}),Bộ lọc hạng phòng,Từ ngày,Đến ngày");
 
         foreach (var r in list)
         {
-            var statusText = r.Status switch
-            {
-                ReservationStatus.PendingPayment => "Chờ thanh toán",
-                ReservationStatus.Confirmed => "Đã xác nhận",
-                ReservationStatus.CheckedIn => "Đang ở",
-                ReservationStatus.CheckedOut => "Đã trả phòng",
-                ReservationStatus.Cancelled => "Đã hủy",
-                ReservationStatus.NoShow => "Vắng mặt",
-                _ => r.Status.ToString()
-            };
-
             var line = string.Format(
                 CultureInfo.InvariantCulture,
                 "\"{0}\",\"{1}\",\"{2}\",\"{3}\",\"{4}\",\"{5}\",\"{6}\",\"{7}\",{8},{9},\"{10}\",\"{11}\",\"{12}\",\"{13:dd/MM/yyyy}\",\"{14:dd/MM/yyyy}\"",
@@ -64,12 +50,12 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
                 ReportScopeHelper.EscapeCsv(r.GuestPhone ?? string.Empty),
                 ReportScopeHelper.EscapeCsv(r.Property?.Name ?? "Chi nhánh"),
                 ReportScopeHelper.EscapeCsv(r.Room?.RoomNumber ?? "Chưa chỉ định"),
-                r.CheckInDate.ToString("dd/MM/yyyy"),
-                r.CheckOutDate.ToString("dd/MM/yyyy"),
+                r.CheckInDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
+                r.CheckOutDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture),
                 r.NumberOfGuests,
                 r.TotalAmount.ToString("F0", CultureInfo.InvariantCulture),
-                statusText,
-                r.CreatedAtUtc.ToString("dd/MM/yyyy HH:mm"),
+                ReportExportFormat.StatusLabel(r.Status),
+                ReportExportFormat.Timestamp(r.CreatedAtUtc),
                 ReportScopeHelper.EscapeCsv(roomTypeLabel),
                 effectiveFrom,
                 effectiveTo
@@ -84,7 +70,7 @@ public sealed class ExportReportCsvQueryHandler : IRequestHandler<ExportReportCs
         Buffer.BlockCopy(preamble, 0, fullBytes, 0, preamble.Length);
         Buffer.BlockCopy(contentBytes, 0, fullBytes, preamble.Length, contentBytes.Length);
 
-        var filename = $"BaoCao_DoanhThu_{effectiveFrom:yyyyMMdd}_{effectiveTo:yyyyMMdd}.csv";
+        var filename = FormattableString.Invariant($"BaoCao_DoanhThu_{effectiveFrom:yyyyMMdd}_{effectiveTo:yyyyMMdd}.csv");
         return new ExportedReportFileDto(fullBytes, "text/csv; charset=utf-8", filename);
     }
 }

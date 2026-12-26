@@ -120,7 +120,7 @@ export const CORE_VI = {
   'nav.groupAdminSecurity': 'Quản trị & Bảo mật',
   'nav.staff': 'Nhân sự và phân quyền',
   'nav.roles': 'Phân quyền',
-  'nav.subscriptions': 'Gói cước SaaS',
+  'nav.subscriptions': 'Gói dịch vụ',
   'nav.supportInbox': 'Hỗ trợ hệ thống',
   'nav.supportGrants': 'Ủy quyền hỗ trợ',
   'nav.auditLogs': 'Nhật ký hoạt động',
@@ -325,7 +325,7 @@ export const CORE_VI = {
   // Platform tenants
   'platformTenants.title': 'Đối tác và chi nhánh',
   'platformTenants.subtitle': 'Quản lý chuỗi khách sạn, gói dịch vụ và phạm vi chi nhánh trên nền tảng',
-  'platformTenants.searchPlaceholder': 'Tìm theo tên đối tác, mã tenant hoặc domain...',
+  'platformTenants.searchPlaceholder': 'Tìm tên, mã hoặc tên miền',
   'platformTenants.filterPlan': 'Gói dịch vụ',
   'platformTenants.filterStatus': 'Trạng thái hoạt động',
   'platformTenants.createTenant': 'Thêm đối tác mới',
@@ -343,8 +343,8 @@ export const CORE_VI = {
   'platformTenants.suspendedTenants': 'Tạm ngưng',
   'platformTenants.emptyTitle': 'Chưa có đối tác nào phù hợp bộ lọc',
   'platformTenants.pendingBranches': 'Chi nhánh chờ duyệt',
-  'platformTenants.totalSaasRevenue': 'Tổng thu SaaS đã nhận',
-  'platformTenants.onlyPendingPublish': 'Chỉ hiện Tenant có chi nhánh chờ duyệt xuất bản',
+  'platformTenants.totalSaasRevenue': 'Tiền gói đã thu',
+  'platformTenants.onlyPendingPublish': 'Chỉ hiện hồ sơ chờ duyệt',
 
   // Audit logs
   'auditLogs.title': 'Nhật ký hoạt động',

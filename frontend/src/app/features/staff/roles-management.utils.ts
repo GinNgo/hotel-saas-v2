@@ -19,6 +19,8 @@ export interface PermissionMatrixRow {
   canCreate: boolean;
   canUpdate: boolean;
   canDelete: boolean;
+  canApprove?: boolean;
+  canExport?: boolean;
 }
 
 export interface RolePermissionStats {
@@ -319,7 +321,8 @@ export function toggleCrudCellWithCascade<
         canRead: false,
         canCreate: false,
         canUpdate: false,
-        canDelete: false
+        canDelete: false,
+        ...clearExtraActions(row)
       };
     }
     return { ...row, canRead: true };
@@ -344,7 +347,8 @@ export function applyScoreMaskToRow<T extends Pick<PermissionMatrixRow, 'canRead
     canRead: (maskScore & CRUD_BIT_WEIGHTS.READ) !== 0,
     canCreate: (maskScore & CRUD_BIT_WEIGHTS.CREATE) !== 0,
     canUpdate: (maskScore & CRUD_BIT_WEIGHTS.UPDATE) !== 0,
-    canDelete: (maskScore & CRUD_BIT_WEIGHTS.DELETE) !== 0
+    canDelete: (maskScore & CRUD_BIT_WEIGHTS.DELETE) !== 0,
+    ...(maskScore === 15 ? {} : clearExtraActions(row))
   };
 }
 
@@ -483,4 +487,11 @@ export function normalizeRoleCode(rawCode: string): string {
     .toUpperCase()
     .replace(/\s+/g, '_')
     .replace(/[^A-Z0-9_]/g, '');
+}
+
+function clearExtraActions(row: object) {
+  return {
+    ...("canApprove" in row ? { canApprove: false } : {}),
+    ...("canExport" in row ? { canExport: false } : {})
+  };
 }

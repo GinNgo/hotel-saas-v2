@@ -165,6 +165,12 @@ public sealed class UpdateRoomCommandHandler : IRequestHandler<UpdateRoomCommand
             throw new ConflictException("ERR_PROPERTY_MISMATCH", "Loại phòng mới phải thuộc cùng chi nhánh với phòng.");
         }
 
+        await using var transaction = !request.IsActive
+            ? await _context.BeginTransactionAsync(cancellationToken)
+            : null;
+        if (transaction != null)
+            await RoomDeactivation.EnsureAllowedAsync(_context, room, cancellationToken);
+
         // 9. Update room fields without altering room status
         room.RoomNumber = normalizedRoomNumber;
         room.RoomTypeId = request.RoomTypeId;
@@ -173,6 +179,8 @@ public sealed class UpdateRoomCommandHandler : IRequestHandler<UpdateRoomCommand
         room.IsActive = request.IsActive;
 
         await _context.SaveChangesAsync(cancellationToken);
+        if (transaction != null)
+            await transaction.CommitAsync(cancellationToken);
 
         return new RoomDto(
             room.Id,

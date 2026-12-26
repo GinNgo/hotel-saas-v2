@@ -48,6 +48,15 @@ public sealed class CreateAdminContractCommandHandler : IRequestHandler<CreateAd
             ? $"HD-{DateTime.UtcNow:yyyyMM}-{Random.Shared.Next(1000, 9999)}"
             : request.ContractNumber.Trim().ToUpperInvariant();
 
+        // Contract numbers are platform-wide, including contracts for other tenants.
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await _context.LockIdempotencyKeyAsync(Guid.Empty, $"contract-number:{contractNo}", cancellationToken);
+        if (await _context.TenantContracts.IgnoreQueryFilters()
+            .AnyAsync(c => c.ContractNumber == contractNo, cancellationToken))
+        {
+            throw new ConflictException("ERR_CONTRACT_NUMBER_EXISTS", "Số hợp đồng đã tồn tại.");
+        }
+
         var now = DateTime.UtcNow;
         var contract = new TenantContract
         {
@@ -61,7 +70,7 @@ public sealed class CreateAdminContractCommandHandler : IRequestHandler<CreateAd
             RepresentativeEmail = (request.RepresentativeEmail ?? string.Empty).Trim(),
             RepresentativePhone = request.RepresentativePhone?.Trim() ?? string.Empty,
             StartDate = request.StartDate,
-            EndDate = request.EndDate > request.StartDate ? request.EndDate : request.StartDate.AddMonths(12),
+            EndDate = request.EndDate,
             BillingCycle = AdminContractHelper.ParseBillingCycle(request.BillingCycle),
             ContractValue = request.ContractValue,
             Status = TenantContractStatus.Active,
@@ -76,6 +85,7 @@ public sealed class CreateAdminContractCommandHandler : IRequestHandler<CreateAd
 
         _context.TenantContracts.Add(contract);
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return AdminContractHelper.ToDetailDto(contract, tenant.Name, tenant.Code);
     }

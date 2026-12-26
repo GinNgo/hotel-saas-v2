@@ -120,7 +120,10 @@ public sealed class DeleteRoomTypeCommandHandler : IRequestHandler<DeleteRoomTyp
                     membership.ErrorMessage ?? "Không có quyền thực hiện thao tác trên chi nhánh này.");
         }
 
-        // 5. In-use check: Prohibit deleting if any rooms are linked to this RoomType
+        await using var transaction = await _context.BeginTransactionAsync(cancellationToken);
+        await _context.LockRoomTypeRowAsync(request.Id, tenantId.Value, targetPropertyId, cancellationToken);
+
+        // 5. Keep linked rooms, rates (including retired ones) and their audit history.
         var hasRooms = await _context.Rooms
             .IgnoreQueryFilters()
             .AnyAsync(r => r.TenantId == tenantId.Value &&
@@ -133,9 +136,19 @@ public sealed class DeleteRoomTypeCommandHandler : IRequestHandler<DeleteRoomTyp
                 "Không thể xóa loại phòng đang có phòng sử dụng.");
         }
 
+        if (await _context.RoomTypeRates.IgnoreQueryFilters().AnyAsync(
+                r => r.TenantId == tenantId.Value && r.PropertyId == targetPropertyId && r.RoomTypeId == request.Id, cancellationToken)
+            || await _context.RoomTypeRateAudits.IgnoreQueryFilters().AnyAsync(
+                a => a.TenantId == tenantId.Value && a.PropertyId == targetPropertyId && a.RoomTypeId == request.Id, cancellationToken))
+        {
+            throw new ConflictException("ERR_ROOMTYPE_IN_USE",
+                "Không thể xóa loại phòng đã có bảng giá hoặc lịch sử thay đổi giá.");
+        }
+
         // 6. Delete room type
         _context.RoomTypes.Remove(roomType);
         await _context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return true;
     }

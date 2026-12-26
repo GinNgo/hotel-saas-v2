@@ -33,6 +33,7 @@ import {
   isValidMapCoordinate,
 } from '../../shared/components/google-map-picker/osm-tile-map.component';
 import {
+  assignedPropertyPhotos,
   InvariantPropertyCardMedia,
   formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
@@ -3502,8 +3503,10 @@ export class ExploreSearchPageComponent implements OnInit {
 
   openGalleryModal(property: PublicPropertyDto): void {
     const resolvedCardThumb = this.getCardThumbnailUrl(property);
-    const urls = (property.galleryUrls?.length ? property.galleryUrls : (resolvedCardThumb ? [resolvedCardThumb] : []))
-      .filter(u => typeof u === 'string' && u.trim().length > 0 && !u.toLowerCase().includes('images.unsplash.com'));
+    const urls = property.hasRoomGallery
+      ? assignedPropertyPhotos(property)
+      : (property.galleryUrls?.length ? property.galleryUrls : (resolvedCardThumb ? [resolvedCardThumb] : []))
+          .filter(u => typeof u === 'string' && u.trim().length > 0 && !u.toLowerCase().includes('images.unsplash.com'));
     if (urls.length === 0) return;
 
     const photos: GalleryPhotoItem[] = urls.map((url, idx) => ({

@@ -3,6 +3,7 @@ using FluentValidation;
 using HotelSaas.Application.Auth.Commands.ForgotPassword;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Application.Staff.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -42,6 +43,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 {
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
+    private readonly ICurrentUserContext _user;
     private readonly IPasswordHasher _passwordHasher;
     private readonly ISubscriptionQuotaGuard? _quotaGuard;
     private readonly IJwtService? _jwtService;
@@ -50,6 +52,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
     public CreateStaffMemberCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService currentTenantService,
+        ICurrentUserContext user,
         IPasswordHasher passwordHasher,
         ISubscriptionQuotaGuard? quotaGuard = null,
         IJwtService? jwtService = null,
@@ -57,6 +60,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
     {
         _context = context;
         _currentTenantService = currentTenantService;
+        _user = user;
         _passwordHasher = passwordHasher;
         _quotaGuard = quotaGuard;
         _jwtService = jwtService;
@@ -77,8 +81,10 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
         Guid? targetPropertyId = request.PropertyId.HasValue && request.PropertyId.Value != Guid.Empty
             ? request.PropertyId
             : null;
+        StaffAccess.EnsureAssignmentAllowed(_user, targetPropertyId);
         var now = DateTime.UtcNow;
 
+        await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         // Find or create user
         var user = await _context.Users
             .IgnoreQueryFilters()
@@ -236,6 +242,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 
         _context.TenantStaffMembers.Add(staff);
         await _context.SaveChangesAsync(cancellationToken);
+        if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);
 
         var invitedViaEmail = false;
         if (shouldSendInvite && !string.IsNullOrEmpty(inviteSetupToken) && _emailService != null)

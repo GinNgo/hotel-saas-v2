@@ -16,6 +16,7 @@ public sealed class RevenueReportScope
     public Guid TenantId { get; }
     public Guid? PropertyId { get; }
     public IQueryable<Reservation> Reservations { get; }
+    internal IQueryable<Guid> PaymentReservationIds { get; }
 
     public RevenueReportScope(IApplicationDbContext context, ICurrentUserContext user,
         DateOnly fromDate, DateOnly toDate, Guid? propertyId, Guid? roomTypeId)
@@ -34,8 +35,7 @@ public sealed class RevenueReportScope
             .Where(r => r.TenantId == TenantId &&
                         r.Status != ReservationStatus.Cancelled &&
                         r.Status != ReservationStatus.PendingPayment &&
-                        r.Status != ReservationStatus.NoShow &&
-                        r.CheckInDate <= toDate && r.CheckOutDate >= fromDate);
+                        r.Status != ReservationStatus.NoShow);
         if (PropertyId.HasValue)
             reservations = reservations.Where(r => r.PropertyId == PropertyId.Value);
         if (_excluded.Length > 0)
@@ -50,7 +50,11 @@ public sealed class RevenueReportScope
             var roomIds = rooms.Select(room => room.Id);
             reservations = reservations.Where(reservation => roomIds.Contains(reservation.RoomId));
         }
-        Reservations = reservations;
+        // Filter receipts by payment time even if the stay took place outside the report period.
+        PaymentReservationIds = reservations.Select(r => r.Id);
+        // A checkout at the start of the period earns no night. Keep same-day rentals.
+        Reservations = reservations.Where(r => r.CheckInDate <= toDate &&
+            (r.CheckOutDate > fromDate || r.CheckInDate == fromDate));
     }
 
     public async Task<string> GetRoomTypeLabelAsync(CancellationToken cancellationToken)

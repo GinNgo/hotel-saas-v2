@@ -1,3 +1,4 @@
+import { actionError, closeEditor, confirmedAction } from '../../shared/confirmed-action';
 import { contractCycles } from '../../core/models/admin-contract.model';
 import { contractMonths, discountFields, planDiscounts, termPrice } from '../../core/utils/admin-plan-pricing';
 import { billingCycleLabel } from '../../core/utils/billing-cycle';
@@ -16,13 +17,15 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DatePicker } from 'primeng/datepicker';
-import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
+import { parseCalendarDate, formatCalendarDate, getTodayVnDateString, parseDateParts } from '../../core/utils/date-time.util';
 import { Router } from '@angular/router';
 import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 import { AdminContractsService } from '../../core/services/admin-contracts.service';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { PlatformGovernanceService } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
+import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDatePipe } from '../../shared/pipes/business-date.pipe';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
@@ -49,6 +52,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
     A11yModule,
     DatePicker,
     SearchableSelectComponent,
+    PaginationComponent,
     PageHeaderComponent,
     BusinessDatePipe,
     VndCurrencyPipe,
@@ -72,7 +76,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
         >
           <button
             type="button"
-            (click)="loadContracts()"
+            (click)="reload()" [disabled]="busy() || loadingTenants() || loadingPlans()"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors shadow-2xs cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
@@ -80,7 +84,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
           </button>
           <button
             type="button"
-            (click)="openCreateModal()"
+            (click)="openCreateModal()" [disabled]="busy() || loadingTenants() || loadingPlans() || !availablePlans().length || !tenantOptions().length"
             class="min-h-11 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           >
             <i class="pi pi-plus" aria-hidden="true"></i>
@@ -88,6 +92,12 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
           </button>
         </app-page-header>
       </div>
+
+      @if (!loadingPlans() && !loadingTenants() && (!availablePlans().length || !tenantOptions().length)) {
+        <p role="status">{{ !tenantOptions().length ? 'Chưa có đối tác để tạo hợp đồng.' : 'Chưa có gói dịch vụ đang mở.' }}
+          <button type="button" (click)="reload()" class="underline" [disabled]="busy()">Tải lại</button>
+        </p>
+      }
 
       <!-- Stats Grid -->
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -145,7 +155,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs overflow-hidden">
         <!-- Mobile Stacked Cards (<768px) -->
         <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-          @for (c of sortedContracts(); track c.id) {
+          @for (c of pagination.items(); track c.id) {
             <article class="p-4 space-y-2.5 text-xs">
               <div class="flex items-start justify-between gap-2">
                 <div>
@@ -177,7 +187,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                   @if (c.status === 'Draft' || c.status === 'PendingSignature') {
                     <button
                       type="button"
-                      (click)="signContract(c)"
+                      (click)="signContract(c)" [disabled]="busy()"
                       [attr.aria-label]="'Ký xác nhận và kích hoạt hợp đồng ' + c.contractNumber"
                       class="min-w-11 min-h-11 inline-flex items-center justify-center text-emerald-600 hover:bg-emerald-50 rounded-xl cursor-pointer"
                     >
@@ -187,7 +197,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                   @if (c.status === 'Active') {
                     <button
                       type="button"
-                      (click)="terminateContract(c)"
+                      (click)="terminateContract(c)" [disabled]="busy()"
                       [attr.aria-label]="'Chấm dứt hợp đồng ' + c.contractNumber"
                       class="min-w-11 min-h-11 inline-flex items-center justify-center text-rose-500 hover:bg-rose-50 rounded-xl cursor-pointer"
                     >
@@ -246,7 +256,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-              @for (c of sortedContracts(); track c.id) {
+              @for (c of pagination.items(); track c.id) {
                 <tr class="hover:bg-slate-50/60 dark:hover:bg-slate-800/50 transition-colors">
                   <td class="py-3.5 px-4 font-mono font-bold text-slate-900 dark:text-slate-100 tabular-nums">
                     {{ c.contractNumber }}
@@ -312,7 +322,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                       @if (c.status === 'Draft' || c.status === 'PendingSignature') {
                         <button
                           type="button"
-                          (click)="signContract(c)"
+                          (click)="signContract(c)" [disabled]="busy()"
                           [attr.aria-label]="'Ký xác nhận điện tử và kích hoạt hợp đồng ' + c.contractNumber"
                           class="min-w-11 min-h-11 inline-flex items-center justify-center text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                           title="Ký xác nhận điện tử & Kích hoạt"
@@ -324,7 +334,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                       @if (c.status === 'Active') {
                         <button
                           type="button"
-                          (click)="terminateContract(c)"
+                          (click)="terminateContract(c)" [disabled]="busy()"
                           [attr.aria-label]="'Chấm dứt hợp đồng ' + c.contractNumber"
                           class="min-w-11 min-h-11 inline-flex items-center justify-center text-rose-500 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 rounded-xl transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
                           title="Chấm dứt hợp đồng"
@@ -347,6 +357,12 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             </tbody>
           </table>
         </div>
+        @if (pagination.total() > 10) {
+          <app-pagination
+            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
+            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
+            unitLabel="hợp đồng" />
+        }
       </div>
     </div>
 
@@ -359,11 +375,10 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
         aria-labelledby="create-contract-modal-title"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
-        (keydown.escape)="showCreateModal.set(false)"
-        (click)="showCreateModal.set(false)"
+        (click)="closeCreateModal()"
       >
           <div
-            (click)="$event.stopPropagation()"
+            (click)="$event.stopPropagation()" [attr.inert]="isSaving() ? '' : null"
             class="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200/80 dark:border-slate-700 w-full max-w-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150"
           >
             <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between">
@@ -373,7 +388,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
               </div>
               <button
                 type="button"
-                (click)="showCreateModal.set(false)"
+                (click)="closeCreateModal()"
+                [disabled]="busy()"
                 aria-label="Đóng cửa sổ tạo hợp đồng"
                 class="min-w-11 min-h-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
@@ -414,8 +430,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                   <label for="contract-cycle-select" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chu kỳ thanh toán</label>
                   <select
                     id="contract-cycle-select"
-                    [(ngModel)]="newBillingCycle"
-                    (ngModelChange)="onPlanSelected(); suggestEndDate()"
+                    [ngModel]="newBillingCycle"
+                    (ngModelChange)="onBillingCycleChange($event)"
                     class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     @for (cycle of cycles; track cycle) {
@@ -482,7 +498,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                 </div>
                 <div>
                   <label for="contract-value" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Tổng giá trị HĐ (VND)</label>
-                  <input id="contract-value" type="number" [(ngModel)]="newContractValue" class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums" />
+                  <input id="contract-value" type="number" min="0" [(ngModel)]="newContractValue" class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 tabular-nums" />
                 </div>
               </div>
 
@@ -501,7 +517,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700 flex items-center justify-end gap-3">
               <button
                 type="button"
-                (click)="showCreateModal.set(false)"
+                (click)="closeCreateModal()"
+                [disabled]="busy()"
                 class="min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 Hủy bỏ
@@ -509,11 +526,11 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
               <button
                 type="button"
                 (click)="submitCreateContract()"
-                [disabled]="isSaving()"
+                [disabled]="busy()"
                 class="min-h-11 inline-flex items-center gap-2 px-5 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition-colors shadow-sm disabled:opacity-50 cursor-pointer"
               >
                 <i class="pi pi-check" [class.animate-spin]="isSaving()" aria-hidden="true"></i>
-                <span>{{ isSaving() ? 'Đang tạo...' : 'Ký tạo Hợp đồng' }}</span>
+                <span>{{ isSaving() ? 'Đang tạo...' : 'Tạo và kích hoạt' }}</span>
               </button>
             </div>
           </div>
@@ -532,9 +549,12 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   readonly contracts = signal<TenantContractDto[]>([]);
   readonly availablePlans = signal<AdminSubscriptionPlanDto[]>([]);
   readonly tenantOptions = signal<SearchableSelectItem[]>([]);
+  readonly loadingPlans = signal(false);
   readonly loadingTenants = signal(false);
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
+  readonly confirming = signal(false);
+  readonly busy = computed(() => this.isSaving() || this.confirming() || this.isLoading());
   readonly showCreateModal = signal(false);
   readonly isMobile = signal(typeof window !== 'undefined' && window.innerWidth < 768);
 
@@ -554,33 +574,37 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   // New Contract Form (no hardcoded personal details)
   newTenantId = '';
   newPlanCode = 'PRO';
-  newPlanName = 'Gói Chuyên Nghiệp (Pro)';
   readonly cycles = contractCycles;
   newBillingCycle: ContractBillingCycle = 'Annual';
   newRepName = '';
   newRepEmail = '';
   newRepPhone = '';
-  newStartDate = '';
-  newEndDate = '';
+  // Keep the same Date reference across change detection passes. A fresh Date on each
+  // read causes NgModel to schedule a new write to PrimeNG, even for the same day.
+  private startDate: Date | null = null;
+  newEndDateValue: Date | null = null;
 
   private initialCreateSnapshot = '';
 
   get newStartDateValue(): Date | null {
-    return parseCalendarDate(this.newStartDate);
+    return this.startDate;
   }
   set newStartDateValue(val: Date | null) {
-    this.newStartDate = formatCalendarDate(val);
+    if (formatCalendarDate(val) === this.newStartDate) return;
+    this.startDate = val;
     this.suggestEndDate();
   }
 
-  get newEndDateValue(): Date | null {
-    return parseCalendarDate(this.newEndDate);
+  get newStartDate(): string {
+    return formatCalendarDate(this.startDate);
   }
-  set newEndDateValue(val: Date | null) {
-    this.newEndDate = formatCalendarDate(val);
+  get newEndDate(): string {
+    return formatCalendarDate(this.newEndDateValue);
   }
-  newContractValue = 6990000;
-  newTerms = 'Bên A cam kết cung cấp dịch vụ hạ tầng SaaS Hotel v2 với SLA 99.9%, hỗ trợ backup hàng ngày và bảo mật tuyệt đối.';
+  newContractValue = 0;
+  private readonly defaultTerms = 'Bên A cam kết cung cấp dịch vụ hạ tầng SaaS Hotel v2 với SLA 99.9%, hỗ trợ backup hàng ngày và bảo mật tuyệt đối.';
+
+  newTerms = this.defaultTerms;
 
   readonly activeCount = computed(() => this.contracts().filter(c => c.status === 'Active').length);
   readonly pendingCount = computed(() => this.contracts().filter(c => c.status === 'PendingSignature').length);
@@ -619,12 +643,17 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       return String(a[field] ?? '').localeCompare(String(b[field] ?? ''), 'vi') * dir;
     });
   });
+  readonly pagination = localPagination(this.sortedContracts, () =>
+    JSON.stringify([this.searchKeyword(), this.statusFilter(), this.sortField(), this.sortDirection()]));
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
-    if (this.showCreateModal() && !this.isSaving()) {
-      this.showCreateModal.set(false);
-    }
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event?: Event): void {
+    if (!event?.defaultPrevented) this.closeCreateModal();
+  }
+
+  closeCreateModal(): Promise<void> {
+    if (this.isSaving()) return Promise.resolve();
+    return closeEditor(this.showCreateModal, this.hasUnsavedChanges(), this.confirming, this.alertService, this.destroyRef);
   }
 
   hasUnsavedChanges(): boolean {
@@ -641,7 +670,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       newRepPhone: this.newRepPhone,
       newStartDate: this.newStartDate,
       newEndDate: this.newEndDate,
-      newContractValue: Number(this.newContractValue) || 0,
+      newContractValue: this.newContractValue,
       newTerms: this.newTerms
     });
   }
@@ -661,16 +690,22 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   ngOnInit(): void {
+    this.reload();
+    this.initDefaultDates();
+  }
+
+  reload(): void {
+    if (this.busy() || this.loadingPlans() || this.loadingTenants() || this.showCreateModal()) return;
     this.loadContracts();
     this.loadPlans();
     this.loadTenants();
-    this.initDefaultDates();
   }
 
   loadTenants(): void {
     if (!this.platformGovernanceService) {
       return;
     }
+    this.tenantOptions.set([]);
     this.loadingTenants.set(true);
     this.platformGovernanceService
       .getPlatformTenants()
@@ -688,25 +723,37 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
           this.loadingTenants.set(false);
         },
         error: () => {
+          this.alertService.error('Không thể tải danh sách đối tác.');
           this.loadingTenants.set(false);
         }
       });
   }
 
   private initDefaultDates(): void {
-    const today = new Date();
-    this.newStartDateValue = today;
+    this.startDate = parseCalendarDate(getTodayVnDateString());
+    this.suggestEndDate();
+  }
+
+  onBillingCycleChange(cycle: ContractBillingCycle): void {
+    if (cycle === this.newBillingCycle) return;
+    this.newBillingCycle = cycle;
+    this.onPlanSelected();
+    this.suggestEndDate();
   }
 
   suggestEndDate(): void {
     const start = this.newStartDateValue;
-    if (!start) return;
+    if (!start) {
+      this.newEndDateValue = null;
+      return;
+    }
     const month = start.getMonth() + contractMonths[this.newBillingCycle];
     const lastDay = new Date(start.getFullYear(), month + 1, 0).getDate();
-    this.newEndDateValue = new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay));
+    this.newEndDateValue = new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay), 12);
   }
 
   loadContracts(): void {
+    if (this.busy() || this.showCreateModal()) return;
     this.isLoading.set(true);
     this.contractsService
       .getAllContracts()
@@ -723,12 +770,23 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       });
   }
 
+  // The contracts request runs in parallel and must not block the plan selector.
   loadPlans(): void {
+    if (this.loadingPlans() || this.showCreateModal()) return;
+    this.loadingPlans.set(true);
+    this.availablePlans.set([]);
     this.plansService
       .getAllPlans()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: plans => this.availablePlans.set(plans)
+        next: plans => {
+          this.availablePlans.set(plans.filter(plan => plan.isActive));
+          this.loadingPlans.set(false);
+        },
+        error: err => {
+          this.loadingPlans.set(false);
+          this.alertService.error(actionError(err, 'Không thể tải danh sách gói dịch vụ.'));
+        }
       });
   }
 
@@ -737,7 +795,6 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   onPlanSelected(): void {
     const p = this.availablePlans().find(x => x.code === this.newPlanCode);
     if (p) {
-      this.newPlanName = p.name;
       const cycle = this.newBillingCycle;
       this.newContractValue = cycle === 'Monthly' ? p.monthlyPrice
         : cycle === 'Annual' ? (p.yearlyPrice || p.monthlyPrice * 10)
@@ -746,13 +803,11 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   openCreateModal(): void {
-    if (!this.newTenantId) {
-      if (this.contracts().length > 0) {
-        this.newTenantId = this.contracts()[0].tenantId;
-      } else if (this.tenantOptions().length > 0) {
-        this.newTenantId = this.tenantOptions()[0].value;
-      }
-    }
+    if (this.busy() || this.showCreateModal()) return;
+    this.newTenantId = '';
+    this.newContractValue = 0;
+    this.newTerms = this.defaultTerms;
+    this.newPlanCode = 'PRO';
     this.newBillingCycle = 'Annual';
     this.initDefaultDates();
     this.newRepName = '';
@@ -766,9 +821,11 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
     this.showCreateModal.set(true);
   }
 
-  submitCreateContract(): void {
-    if (!this.newTenantId.trim()) {
-      this.alertService.error('Vui lòng nhập TenantId');
+  async submitCreateContract(): Promise<void> {
+    if (this.busy() || !this.showCreateModal()) return;
+    const tenant = this.tenantOptions().find(option => option.value === this.newTenantId);
+    if (!tenant) {
+      this.alertService.error('Vui lòng chọn đối tác khách sạn.');
       return;
     }
     if (!this.newRepName.trim() || !this.newRepEmail.trim()) {
@@ -776,11 +833,31 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       return;
     }
 
-    this.isSaving.set(true);
+    const plan = this.availablePlans().find(p => p.code === this.newPlanCode && p.isActive);
+    if (!plan) {
+      this.alertService.error('Vui lòng chọn gói dịch vụ đang mở.');
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(this.newRepEmail.trim())) {
+      this.alertService.error('Email người đại diện không hợp lệ.');
+      return;
+    }
+    if (!Number.isFinite(this.newContractValue) || this.newContractValue < 0) {
+      this.alertService.error('Giá trị hợp đồng phải từ 0 trở lên.');
+      return;
+    }
+    if (!parseDateParts(this.newStartDate) || !parseDateParts(this.newEndDate)) {
+      this.alertService.error('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ.');
+      return;
+    }
+    if (this.newEndDate <= this.newStartDate) {
+      this.alertService.error('Ngày kết thúc hợp đồng phải sau ngày bắt đầu.');
+      return;
+    }
     const req: CreateTenantContractRequest = {
       tenantId: this.newTenantId.trim(),
       planCode: this.newPlanCode,
-      planName: this.newPlanName,
+      planName: plan.name,
       contractType: 'Standard',
       representativeName: this.newRepName.trim(),
       representativeEmail: this.newRepEmail.trim(),
@@ -793,6 +870,23 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       notes: 'Hợp đồng tạo bởi SuperAdmin portal'
     };
 
+    this.isSaving.set(true);
+    try {
+      const confirmed = await this.alertService.confirmAction({
+        title: 'Tạo và kích hoạt hợp đồng?',
+        text: `${tenant.label} · ${plan.name} · ${req.startDate} đến ${req.endDate} · ${this.newContractValue.toLocaleString('vi-VN')} ₫. Hợp đồng sẽ có hiệu lực ngay khi tạo.`,
+        confirmButtonText: 'Tạo và kích hoạt',
+        cancelButtonText: 'Kiểm tra lại'
+      });
+      if (!confirmed || this.destroyRef.destroyed) {
+        this.isSaving.set(false);
+        return;
+      }
+    } catch {
+      this.isSaving.set(false);
+      if (!this.destroyRef.destroyed) this.alertService.error('Không thể mở hộp thoại xác nhận.');
+      return;
+    }
     this.contractsService
       .createContract(req)
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -804,53 +898,39 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
           this.loadContracts();
         },
         error: err => {
-          this.alertService.error(err.error?.message || 'Không thể tạo hợp đồng');
+          this.alertService.error(actionError(err, 'Không thể tạo hợp đồng'));
           this.isSaving.set(false);
         }
       });
   }
 
-  signContract(c: TenantContractDto): void {
-    this.contractsService
-      .updateContractStatus(c.id, {
-        status: 'Active',
-        note: 'Đã ký số và kích hoạt trực tuyến'
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.contracts.update(list => list.map(item => (item.id === updated.id ? { ...item, ...updated } : item)));
-          this.alertService.success(`Đã ký điện tử và kích hoạt hợp đồng ${updated.contractNumber || c.contractNumber}!`);
-        },
-        error: err => {
-          this.alertService.error(err.error?.message || 'Lỗi khi ký số');
-        }
-      });
+  async signContract(c: TenantContractDto): Promise<void> {
+    if (c.status !== 'Draft' && c.status !== 'PendingSignature') return;
+    return this.changeStatus(c, 'Active');
   }
 
   async terminateContract(c: TenantContractDto): Promise<void> {
-    const confirmed = await this.alertService.confirmDelete({
-      title: 'Chấm dứt hợp đồng?',
-      text: `Bạn có chắc chắn muốn chấm dứt hợp đồng ${c.contractNumber}?`,
-      confirmButtonText: 'Chấm dứt hợp đồng',
-      cancelButtonText: 'Hủy bỏ'
-    });
-    if (!confirmed) return;
+    if (c.status !== 'Active') return;
+    return this.changeStatus(c, 'Terminated');
+  }
 
-    this.contractsService
-      .updateContractStatus(c.id, {
-        status: 'Terminated',
-        note: 'Chấm dứt trước hạn theo yêu cầu của đối tác hoặc quản trị viên'
-      })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: updated => {
-          this.contracts.update(list => list.map(item => (item.id === updated.id ? { ...item, ...updated } : item)));
-          this.alertService.success(`Đã chấm dứt hợp đồng ${updated.contractNumber || c.contractNumber}`);
-        },
-        error: err => {
-          this.alertService.error(err.error?.message || 'Lỗi khi chấm dứt hợp đồng');
-        }
-      });
+  private async changeStatus(c: TenantContractDto, status: 'Active' | 'Terminated'): Promise<void> {
+    if (this.busy() || this.showCreateModal()) return;
+    const sign = status === 'Active';
+    const text = `${c.contractNumber} · ${c.tenantName} · ${c.planName}`;
+    return confirmedAction(this.confirming, this.destroyRef,
+      () => sign
+        ? this.alertService.confirmAction({ title: 'Ký và kích hoạt hợp đồng?', text, confirmButtonText: 'Ký và kích hoạt' })
+        : this.alertService.confirmDelete({ title: 'Chấm dứt hợp đồng?', text, confirmButtonText: 'Chấm dứt hợp đồng' }),
+      () => this.contractsService.updateContractStatus(c.id, {
+        status,
+        note: sign ? 'Đã ký số và kích hoạt trực tuyến' : 'Chấm dứt trước hạn theo yêu cầu của đối tác hoặc quản trị viên'
+      }),
+      updated => {
+        this.contracts.update(list => list.map(item => item.id === updated.id ? { ...item, ...updated } : item));
+        this.alertService.success(`${sign ? 'Đã ký điện tử và kích hoạt' : 'Đã chấm dứt'} hợp đồng ${updated.contractNumber || c.contractNumber}`);
+      },
+      err => this.alertService.error(actionError(err, sign ? 'Lỗi khi ký số' : 'Lỗi khi chấm dứt hợp đồng'))
+    );
   }
 }

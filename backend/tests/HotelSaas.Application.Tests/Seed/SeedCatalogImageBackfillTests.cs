@@ -139,6 +139,7 @@ public sealed class SeedCatalogImageBackfillTests
         CheckOutTime = new TimeOnly(12, 0),
         TouristZoneSlug = zone,
         IsPublished = true,
+        ReviewStatus = PropertyReviewStatus.Approved,
         Status = PropertyStatus.Active,
         CreatedAtUtc = DateTime.UtcNow,
         UpdatedAtUtc = DateTime.UtcNow

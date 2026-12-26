@@ -132,6 +132,8 @@ public sealed class GetTenantPropertiesQueryHandler : IRequestHandler<GetTenantP
                 StarRating = p.StarRating,
                 Status = p.Status,
                 IsPublished = p.IsPublished,
+                ReviewStatus = p.ReviewStatus,
+                ReviewNote = p.ReviewNote,
                 TouristZoneSlug = p.TouristZoneSlug,
                 TouristZoneName = p.TouristZoneName,
                 AllowHourlyBooking = p.AllowHourlyBooking,

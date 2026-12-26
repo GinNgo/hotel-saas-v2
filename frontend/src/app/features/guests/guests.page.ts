@@ -8,11 +8,12 @@ import {
   inject,
   signal
 } from '@angular/core';
+import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { GuestService } from '../../core/services/guest.service';
+import { GuestService, type GuestSortField } from '../../core/services/guest.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
   GuestDirectoryItemDto,
@@ -28,8 +29,6 @@ import {
   GuestProfileFormComponent,
   GuestProfileFormModel
 } from './components/guest-profile-form/guest-profile-form.component';
-
-type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpent';
 
 @Component({
   selector: 'app-guests',
@@ -72,20 +71,20 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng khách hàng</div>
           <div class="text-2xl font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ totalCount() }}</div>
-          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Từng đặt phòng</div>
+          <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Theo bộ lọc hiện tại</div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Khách VIP</div>
           <div class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{{ countVip() }}</div>
-          <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">Chi tiêu cao &amp; Đặt nhiều</div>
+          <div class="text-[11px] text-amber-700 dark:text-amber-400 mt-0.5 font-medium">Trên trang hiển thị</div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
           <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Khách quay lại</div>
           <div class="text-2xl font-extrabold text-emerald-900 dark:text-emerald-400 mt-1 tabular-nums">{{ countReturning() }}</div>
-          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">&ge; 2 lượt lưu trú</div>
+          <div class="text-[11px] text-emerald-700 dark:text-emerald-400 mt-0.5 font-medium">&ge; 2 lượt lưu trú · Trang này</div>
         </div>
         <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs">
-          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Doanh thu tích lũy</div>
+          <div class="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">Tổng chi tiêu</div>
           <div class="text-xl sm:text-2xl font-extrabold text-indigo-900 dark:text-indigo-400 mt-1 tabular-nums">
             {{ totalRevenueFromPage() | vndCurrency }}
           </div>
@@ -140,7 +139,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
             <div class="text-xs">Đang tải danh bạ khách hàng...</div>
           </div>
-        } @else if (sortedGuests().length === 0) {
+        } @else if (guestList().length === 0) {
           <app-empty-state
             iconClass="pi pi-id-card"
             title="Chưa có dữ liệu khách hàng"
@@ -149,7 +148,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
         } @else {
           <!-- Mobile Card Fallback (< md) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (guest of sortedGuests(); track guest.guestKey || guest.id) {
+            @for (guest of guestList(); track guest.guestKey || guest.id) {
               <div class="p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                   <div class="flex items-center gap-2.5 min-w-0">
@@ -268,7 +267,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
-                @for (guest of sortedGuests(); track guest.guestKey || guest.id) {
+                @for (guest of guestList(); track guest.guestKey || guest.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                     <!-- Name & Badge -->
                     <td class="px-5 py-3.5">
@@ -358,6 +357,7 @@ type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpen
               [pageSize]="pageSize()"
               [page]="currentPage()"
               (pageChange)="onPageChange($event)"
+              (pageSizeChange)="onPageSizeChange($event)"
             ></app-pagination>
           </div>
         }
@@ -604,29 +604,6 @@ export class GuestsPage implements OnInit {
     this.guestList().reduce((sum, g) => sum + g.totalSpent, 0)
   );
 
-  sortedGuests = computed(() => {
-    const field = this.sortField();
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-    const tierOrder: Record<string, number> = { diamond: 3, gold: 2, silver: 1 };
-
-    return [...this.guestList()].sort((a, b) => {
-      switch (field) {
-        case 'fullName':
-          return a.fullName.localeCompare(b.fullName, 'vi') * dir;
-        case 'loyaltyTier': {
-          const aRank = tierOrder[a.loyaltyTier?.toLowerCase()] ?? 0;
-          const bRank = tierOrder[b.loyaltyTier?.toLowerCase()] ?? 0;
-          return (aRank - bRank) * dir;
-        }
-        case 'completedStays':
-          return (a.completedStays - b.completedStays) * dir;
-        case 'totalSpent':
-        default:
-          return (a.totalSpent - b.totalSpent) * dir;
-      }
-    });
-  });
-
   ngOnInit(): void {
     this.loadGuests();
   }
@@ -645,6 +622,7 @@ export class GuestsPage implements OnInit {
       this.sortField.set(field);
       this.sortDirection.set(field === 'fullName' ? 'asc' : 'desc');
     }
+    this.onPageChange(1);
   }
 
   getAriaSort(field: GuestSortField): 'ascending' | 'descending' | 'none' {
@@ -657,11 +635,16 @@ export class GuestsPage implements OnInit {
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-emerald-600' : 'pi-sort-amount-down text-emerald-600';
   }
 
+  private listRequest?: Subscription;
+
   loadGuests(): void {
+    this.listRequest?.unsubscribe();
     this.loading.set(true);
-    this.guestService
+    this.listRequest = this.guestService
       .getGuestDirectory({
         search: this.searchKeyword,
+        sortBy: this.sortField(),
+        sortDirection: this.sortDirection(),
         loyaltyTier: this.selectedTierFilter || undefined,
         page: this.currentPage(),
         pageSize: this.pageSize()
@@ -669,6 +652,13 @@ export class GuestsPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
+          if (this.currentPage() > 1 && !res.items.length) {
+            const lastPage = Math.max(1, Math.ceil(res.totalCount / this.pageSize()));
+            if (lastPage < this.currentPage()) {
+              this.onPageChange(lastPage);
+              return;
+            }
+          }
           this.guestList.set(res.items);
           this.totalCount.set(res.totalCount);
           this.loading.set(false);
@@ -688,6 +678,11 @@ export class GuestsPage implements OnInit {
   onFilterChange(): void {
     this.currentPage.set(1);
     this.loadGuests();
+  }
+
+  onPageSizeChange(size: number): void {
+    this.pageSize.set(size);
+    this.onPageChange(1);
   }
 
   onPageChange(page: number): void {

@@ -331,11 +331,11 @@
             @if (canViewChainHq()) {
               @if (!hq) {
                 <button class="action" (click)="viewMode.set('HQ')">
-                  <i class="pi pi-sitemap" aria-hidden="true"></i>{{ 'dashboard.desk.group' | t }}
+                  <i class="pi pi-sitemap" aria-hidden="true"></i>{{ 'dashboard.desk.preview' | t }}
                 </button>
               } @else if (authService.activePropertyId()) {
                 <button class="action" (click)="viewMode.set('PROPERTY')">
-                  <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ authService.activePropertyName() }}
+                  <i class="pi pi-arrow-left" aria-hidden="true"></i>{{ 'dashboard.desk.backToBranch' | t }} {{ authService.activePropertyName() || ('dashboard.desk.branchScope' | t) }}
                 </button>
               }
             }
@@ -433,7 +433,7 @@
             }
             @if (authService.activePropertyId() && authService.hasPermission('AUDIT_LOGS', 1)) {
               <section class="panel">
-                <div class="bar"><h2>{{ 'dashboard.hq.auditLogsTitle' | t }}</h2>
+                <div class="bar"><h2>{{ 'dashboard.desk.branchLog' | t }} {{ authService.activePropertyName() || ('dashboard.desk.branchScope' | t) }}</h2>
                   <a class="link" routerLink="/audit-logs">{{ 'common.all' | t }} ↗</a>
                 </div>
                 @for (log of chainAuditLogs().slice(0,4); track log.id) {

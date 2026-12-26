@@ -15,6 +15,23 @@
 export const BUSINESS_TIMEZONE = 'Asia/Ho_Chi_Minh';
 export const BUSINESS_TIMEZONE_OFFSET_HOURS = 7;
 
+/** Ngày nghiệp vụ của một thời điểm, không phụ thuộc múi giờ của thiết bị. */
+export function getTodayVnDateString(now: Date = new Date()): string {
+  const vn = new Date(now.getTime() + BUSINESS_TIMEZONE_OFFSET_HOURS * 3_600_000);
+  if (Number.isNaN(vn.getTime())) return '';
+  const month = String(vn.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(vn.getUTCDate()).padStart(2, '0');
+  return `${vn.getUTCFullYear()}-${month}-${day}`;
+}
+
+/** Cộng ngày lịch, không chuyển ngày đã chọn thành một thời điểm UTC. */
+export function addDaysToDateString(value: string, days: number): string {
+  const date = parseCalendarDate(value);
+  if (!date || !Number.isInteger(days)) return '';
+  date.setDate(date.getDate() + days);
+  return formatCalendarDate(date);
+}
+
 /**
  * Kiểm tra một năm có phải năm nhuận hay không (theo lịch Gregory).
  * Năm nhuận chia hết cho 4, ngoại trừ năm tròn thế kỷ không chia hết cho 400.

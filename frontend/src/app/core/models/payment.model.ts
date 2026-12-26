@@ -12,18 +12,19 @@ export const PAYMENT_METHOD_LABELS: Record<number, string> = {
   [PaymentMethod.CreditCard]: 'Thẻ tín dụng'
 };
 
+// Match the API enum for filters. Reconciliation builds also return Cancelled.
 export enum PaymentStatus {
   Pending = 1,
-  Processing = 2,
-  Completed = 3,
-  Failed = 4,
-  Cancelled = 5,
-  Refunded = 6
+  Completed = 2,
+  Failed = 3,
+  Refunded = 4,
+  Expired = 5,
+  Cancelled = 6
 }
 
 export const PAYMENT_STATUS_LABELS: Record<number, string> = {
   [PaymentStatus.Pending]: 'Chờ xử lý',
-  [PaymentStatus.Processing]: 'Đang xử lý',
+  [PaymentStatus.Expired]: 'Hết hạn',
   [PaymentStatus.Completed]: 'Thành công',
   [PaymentStatus.Failed]: 'Thất bại',
   [PaymentStatus.Cancelled]: 'Đã hủy',

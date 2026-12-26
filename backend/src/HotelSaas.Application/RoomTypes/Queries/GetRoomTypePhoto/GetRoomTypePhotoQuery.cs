@@ -1,5 +1,6 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -15,10 +16,11 @@ public sealed class GetRoomTypePhotoQueryHandler(IApplicationDbContext context)
     {
         var rooms = context.RoomTypes.AsNoTracking();
         if (!request.Staff)
+        {
+            var visible = PublicInventory.ForSale(context).Select(p => p.Id);
             rooms = rooms.IgnoreQueryFilters().Where(rt => rt.Property != null &&
-                rt.Property.TenantId == rt.TenantId && rt.Property.IsPublished &&
-                rt.Property.Status == PropertyStatus.Active && rt.Property.Tenant != null &&
-                rt.Property.Tenant.Status == TenantStatus.Active);
+                rt.Property.TenantId == rt.TenantId && visible.Contains(rt.PropertyId));
+        }
 
         var bytes = await rooms.SelectMany(rt => rt.Photos)
             .Where(photo => photo.Id == request.Id)

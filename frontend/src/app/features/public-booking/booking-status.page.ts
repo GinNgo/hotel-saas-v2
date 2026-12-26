@@ -1,6 +1,6 @@
 import { GuestIconComponent } from '../../shared/components/guest-icon/guest-icon.component';
 import { I18nService } from '../../core/i18n/i18n.service';
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, isDevMode, signal, viewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -594,11 +594,13 @@ export interface StatusErrorState {
 
               @if (!isHoldExpired() && getSelectedTargetAmount(detail) > 0) {
               <section
+                #paymentHub
+                tabindex="-1"
                 data-testid="pending-payment-hub"
                 aria-label="{{ i18n.pick('Thanh toán đặt phòng', 'Booking payment') }}"
-                class="mx-3 sm:mx-8 mb-6 print:hidden"
+                class="mx-3 sm:mx-8 mb-6 scroll-mt-20 print:hidden"
               >
-                <div class="p-3 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-4 text-[var(--text-primary)]">
+                <div class="p-3 sm:p-6 rounded-2xl bg-[var(--surface-card)] border border-[var(--border-subtle)] space-y-3 text-[var(--text-primary)]">
                   <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)]">
                     <div class="flex items-center gap-2.5 min-w-0">
                       <div class="w-9 h-9 rounded-xl bg-[var(--brand-primary-50)] text-[var(--brand-primary)] flex items-center justify-center font-bold text-sm shrink-0">
@@ -654,13 +656,16 @@ export interface StatusErrorState {
 
                     <!-- Option 2: VietQR NAPAS 24/7 / Chuyển khoản ngân hàng (SePay tự động xác nhận) -->
                     <div
-                      class="min-w-0 p-2 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-4"
+                      class="min-w-0 p-2 sm:p-5 rounded-xl bg-[var(--surface-subtle)] transition-all space-y-3"
                       [class.ring-1]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                       [class.ring-[var(--brand-primary)]]="selectedPaymentMethod() === 'VietQR' || selectedPaymentMethod() === 'BankTransfer'"
                     >
                       <div class="flex items-center justify-between gap-2 flex-wrap">
                         <span class="px-2.5 py-1 rounded-full bg-[var(--brand-primary-50)] text-[var(--brand-primary)] text-xs font-bold uppercase tracking-wider">
                           {{ selectedPaymentMethod() === 'BankTransfer' ? i18n.pick('CHUYỂN KHOẢN / VIETQR', 'BANK TRANSFER / VIETQR') : 'VIETQR 24/7 (SEPAY)' }}
+                        </span>
+                        <span class="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--text-secondary)]">
+                          <i class="pi pi-clock" aria-hidden="true"></i>{{ i18n.pick('Chờ thanh toán', 'Awaiting payment') }}
                         </span>
                       </div>
 
@@ -672,11 +677,11 @@ export interface StatusErrorState {
                           <legend class="text-xs font-bold text-[var(--text-secondary)]">
                             {{ i18n.pick('Chọn mức thanh toán VietQR', 'Choose a VietQR payment amount') }}
                           </legend>
-                          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                          <div class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,8rem),1fr))] gap-2">
                             <label
                               data-testid="status-payment-scope-deposit"
                               (click)="selectPaymentScope('deposit')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
+                              class="min-h-11 min-w-0 px-2 sm:px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'deposit'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -692,7 +697,7 @@ export interface StatusErrorState {
                                 />
                                 <span class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Đặt cọc giữ chỗ', 'Pay a deposit') }}</span>
                               </span>
-                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
+                              <span class="text-center sm:text-left sm:pl-6 font-sans tabular-nums text-sm sm:text-base font-bold text-[var(--brand-primary)] [overflow-wrap:anywhere]">
                                 {{ getRemainingDeposit(detail) | vndCurrency }}
                               </span>
                             </label>
@@ -700,7 +705,7 @@ export interface StatusErrorState {
                             <label
                               data-testid="status-payment-scope-full"
                               (click)="selectPaymentScope('full')"
-                              class="min-h-11 px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col items-start gap-1.5 select-none"
+                              class="min-h-11 min-w-0 px-2 sm:px-3.5 py-2.5 rounded-xl border cursor-pointer transition-all flex flex-col justify-between gap-1.5 select-none"
                               [ngClass]="paymentScope() === 'full'
                                 ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
                                 : 'bg-[var(--surface-card)] border-[var(--border-subtle)] hover:border-[var(--border-strong)]'"
@@ -716,7 +721,7 @@ export interface StatusErrorState {
                                 />
                                 <span class="text-xs font-bold text-[var(--text-primary)]">{{ i18n.pick('Thanh toán toàn bộ 100%', 'Pay in full (100%)') }}</span>
                               </span>
-                              <span class="pl-6 font-sans tabular-nums text-base font-bold text-[var(--brand-primary)] break-all">
+                              <span class="text-center sm:text-left sm:pl-6 font-sans tabular-nums text-sm sm:text-base font-bold text-[var(--brand-primary)] [overflow-wrap:anywhere]">
                                 {{ detail.remainingBalance | vndCurrency }}
                               </span>
                             </label>
@@ -725,7 +730,7 @@ export interface StatusErrorState {
                       }
 
                       <div data-testid="status-payment-outlook" role="status" class="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--text-secondary)]">
-                        <span>{{ i18n.pick('Còn trả tại chỗ nghỉ sau khi thanh toán', 'Due at the property after payment') }}</span>
+                        <span>{{ i18n.pick('Còn lại sau khi chuyển', 'Due after transfer') }}</span>
                         <strong class="tabular-nums">{{ (detail.remainingBalance - getSelectedTargetAmount(detail)) | vndCurrency }}</strong>
                       </div>
                       <div class="p-2 sm:p-4 bg-[var(--surface-card)] rounded-xl flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-5">
@@ -768,7 +773,7 @@ export interface StatusErrorState {
                                 </span>
                               </div>
                             } @else {
-                              <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-sm">
+                              <div class="font-sans tabular-nums text-[var(--brand-primary)] font-bold text-lg">
                                 {{ i18n.pick('Số tiền:', 'Amount:') }} {{ qrAmountInfo.amount | vndCurrency }}
                               </div>
                             }
@@ -823,6 +828,23 @@ export interface StatusErrorState {
                             </div>
                           }
                         </div>
+                      </div>
+                      <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+                        <button type="button" data-testid="check-payment" (click)="checkPayment()"
+                          [disabled]="checkingPayment()" [attr.aria-busy]="checkingPayment()"
+                          class="shrink-0 min-h-11 px-4 rounded-xl text-sm font-bold bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-70 cursor-pointer">
+                          <i class="pi pi-refresh mr-1" [class.pi-spin]="checkingPayment()" aria-hidden="true"></i>
+                          {{ checkingPayment() ? i18n.pick('Đang kiểm tra…', 'Checking…') : i18n.pick('Kiểm tra thanh toán', 'Check payment') }}
+                        </button>
+                        <p role="status" data-testid="payment-check-result" class="text-sm text-[var(--text-secondary)]">
+                          @if (paymentCheck() === 'offline') {
+                            {{ i18n.pick('Chưa kiểm tra được. Nếu đã chuyển tiền, vui lòng thử kiểm tra lại sau.', 'Could not check payment. If you already paid, check again later.') }}
+                          } @else if (paymentCheck() === 'pending') {
+                            {{ i18n.pick('Đơn vẫn chờ xác nhận. Nếu đã chuyển khoản, bạn không cần chuyển lại.', 'Still awaiting confirmation. If you already paid, do not pay again.') }}
+                          } @else {
+                            {{ i18n.pick('Giá và ưu đãi đã chốt khi giữ phòng.', 'Your rate and discounts were locked when the room was held.') }}
+                          }
+                        </p>
                       </div>
                       <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
                         {{ i18n.pick('Kiểm tra người nhận, số tiền và nội dung trước khi chuyển. Nếu đã chuyển khoản, hãy chờ hệ thống cập nhật trạng thái và không quét mã lần nữa.', 'Verify the recipient, amount and transfer reference before paying. If you have already paid, wait for the status to update and do not scan the code again.') }}
@@ -2721,6 +2743,10 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   private fetchGeneration = 0;
   private timerInterval?: ReturnType<typeof setInterval>;
+  private readonly injector = inject(Injector);
+  private readonly paymentHub = viewChild<ElementRef<HTMLElement>>('paymentHub');
+  readonly checkingPayment = signal(false);
+  readonly paymentCheck = signal<'pending' | 'offline' | null>(null);
   private pollingInterval?: ReturnType<typeof setInterval>;
   private copyTimeout?: ReturnType<typeof setTimeout>;
   private copyCodeTimeout?: ReturnType<typeof setTimeout>;
@@ -3102,6 +3128,8 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
     this.booking.set(null); // CRITICAL T02: Xóa booking cũ ngay khi bắt đầu tra cứu mã mới
     this.initializedScopeForReservationId = '';
+    this.paymentCheck.set(null);
+    this.checkingPayment.set(false);
     this.searchError.set(null);
     this.tokenError.set('');
     this.clearTimer();
@@ -3137,6 +3165,14 @@ export class BookingStatusPage implements OnInit, OnDestroy {
         if (b.status === 'PendingPayment' && b.holdExpiresAtUtc) {
           this.startHoldCountdown(b.holdExpiresAtUtc, b.status);
           if (!this.isHoldExpired()) this.startPolling(token);
+          if (this.queryPaymentScope && !this.route.snapshot?.fragment && !this.isExpiringSoon()) {
+            afterNextRender(() => {
+              const hub = this.paymentHub()?.nativeElement;
+              if (!hub || currentGen !== this.fetchGeneration || this.isDestroyed) return;
+              hub.focus({ preventScroll: true });
+              hub.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+            }, { injector: this.injector });
+          }
         } else {
           this.clearTimer();
           this.remainingSeconds.set(0);
@@ -3256,46 +3292,65 @@ export class BookingStatusPage implements OnInit, OnDestroy {
 
   private startPolling(token: string): void {
     this.stopPolling();
-    // Đồng bộ trạng thái tự động với PMS/Cashier mỗi 5 giây khi đơn đang Chờ thanh toán
-    this.pollingInterval = setInterval(() => {
-      const b = this.booking();
-      if (this.isDestroyed || !b || b.status !== 'PendingPayment' || this.isHoldExpired()) {
-        this.stopPolling();
-        return;
-      }
+    this.pollingInterval = setInterval(() => this.refreshPayment(token, false), 5000);
+  }
 
-      const pollGen = this.fetchGeneration;
-      this.publicBookingService.getBookingByToken(token).pipe(
-        take(1),
-        takeUntilDestroyed(this.destroyRef)
-      ).subscribe({
-        next: (updated) => {
-          if (this.isDestroyed || pollGen !== this.fetchGeneration || this.booking() !== b || this.isHoldExpired()) return;
-          if (updated.status !== 'PendingPayment') {
-            this.booking.set(updated);
-            this.stopPolling();
-            this.clearTimer();
-            this.remainingSeconds.set(0);
-            this.isHoldExpired.set(updated.status === 'Expired');
-          } else if (
-            updated.depositRequired !== b.depositRequired ||
-            updated.isFullyPaid !== b.isFullyPaid ||
-            updated.paidAmount !== b.paidAmount ||
-            updated.remainingBalance !== b.remainingBalance ||
-            updated.holdExpiresAtUtc !== b.holdExpiresAtUtc ||
-            updated.holdExtensionCount !== b.holdExtensionCount
-          ) {
-            this.syncPaymentDetail(updated);
-            if (updated.holdExpiresAtUtc && updated.holdExpiresAtUtc !== b.holdExpiresAtUtc) {
-              this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
-            }
-          }
-        },
-        error: () => {
-          // Bỏ qua lỗi polling mạng nhất thời để không làm gián đoạn giao diện khách
+  checkPayment(): void {
+    const token = this.booking()?.lookupToken || this.lastFetchedToken;
+    if (token) this.refreshPayment(token, true);
+  }
+
+  private refreshPayment(token: string, manual: boolean): void {
+    const before = this.booking();
+    if (this.isDestroyed || !before || before.status !== 'PendingPayment' || this.isHoldExpired()) {
+      this.stopPolling();
+      return;
+    }
+    if (this.checkingPayment()) return;
+    const generation = this.fetchGeneration;
+    if (manual) {
+      this.checkingPayment.set(true);
+      this.paymentCheck.set(null);
+    }
+
+    const isCurrent = () => !this.isDestroyed && generation === this.fetchGeneration
+      && this.booking() === before && !this.isHoldExpired();
+    this.publicBookingService.getBookingByToken(token).pipe(
+      take(1),
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe({
+      next: updated => {
+        if (manual && generation === this.fetchGeneration) this.checkingPayment.set(false);
+        if (!isCurrent() || updated.reservationId !== before.reservationId) return;
+        if (manual || this.paymentCheck() === 'offline') {
+          this.paymentCheck.set(updated.status === 'PendingPayment' ? 'pending' : null);
         }
-      });
-    }, 5000);
+        if (updated.status !== 'PendingPayment') {
+          this.syncPaymentDetail(updated);
+          this.stopPolling();
+          this.clearTimer();
+          this.remainingSeconds.set(0);
+          this.isHoldExpired.set(updated.status === 'Expired');
+        } else if (
+          updated.depositRequired !== before.depositRequired ||
+          updated.isFullyPaid !== before.isFullyPaid ||
+          updated.paidAmount !== before.paidAmount ||
+          updated.remainingBalance !== before.remainingBalance ||
+          updated.holdExpiresAtUtc !== before.holdExpiresAtUtc ||
+          updated.holdExtensionCount !== before.holdExtensionCount
+        ) {
+          this.syncPaymentDetail(updated);
+          if (updated.holdExpiresAtUtc && updated.holdExpiresAtUtc !== before.holdExpiresAtUtc) {
+            this.startHoldCountdown(updated.holdExpiresAtUtc, updated.status);
+          }
+        }
+      },
+      error: () => {
+        if (!manual || generation !== this.fetchGeneration) return;
+        this.checkingPayment.set(false);
+        if (isCurrent()) this.paymentCheck.set('offline');
+      }
+    });
   }
 
   private stopPolling(): void {

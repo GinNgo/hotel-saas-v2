@@ -27,11 +27,12 @@ public sealed class GetStaffRolesQueryHandler : IRequestHandler<GetStaffRolesQue
         GetStaffRolesQuery request,
         CancellationToken cancellationToken)
     {
-        var tenantId = _currentTenantService.TenantId;
+        var tenantId = StaffAccess.RequireTenant(_currentTenantService);
 
         var roles = await _context.AccessRoles
             .AsNoTracking()
-            .Where(r => (r.IsSystemRole && r.Code != "SUPER_ADMIN") || (tenantId.HasValue && r.TenantId == tenantId.Value))
+            .Where(r => r.Code != "SUPER_ADMIN" &&
+                ((r.IsSystemRole && r.TenantId == null) || r.TenantId == tenantId))
             .OrderBy(r => r.IsSystemRole ? 0 : 1)
             .ThenBy(r => r.Name)
             .Select(r => new AccessRoleDto

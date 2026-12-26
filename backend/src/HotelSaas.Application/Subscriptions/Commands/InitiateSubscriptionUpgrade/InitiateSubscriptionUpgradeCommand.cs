@@ -77,6 +77,7 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
             throw new ForbiddenException("ERR_TENANT_REQUIRED", "Yêu cầu ngữ cảnh doanh nghiệp hợp lệ.");
         }
 
+        await using var tx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         var targetTier = (SubscriptionTier)request.TargetTier;
         var catalog = await SubscriptionCatalogHelper.LoadCatalogAsync(_context, activeOnly: true, cancellationToken);
         var targetPlan = catalog.FirstOrDefault(p => p.Tier == request.TargetTier &&
@@ -97,16 +98,14 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
         var subscription = await _context.Subscriptions
             .IgnoreQueryFilters()
             .Where(s => s.TenantId == tenantId.Value)
-            .OrderByDescending(s => s.CreatedAtUtc)
+            .OrderByDescending(s => s.CreatedAtUtc).ThenByDescending(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        if (subscription is { Status: SubscriptionStatus.Active } &&
-            subscription.CurrentPeriodEndUtc > now && targetTier < subscription.Tier)
+        if (subscription != null)
         {
-            throw new ConflictException("ERR_SUBSCRIPTION_DOWNGRADE", "Chưa thể hạ gói khi gói đang dùng còn hạn.");
+            await SubscriptionCatalogHelper.EnsurePlanChangeAsync(_context, subscription, targetPlan, now, cancellationToken);
         }
-
-        if (subscription == null)
+        else
         {
             var basePlan = SubscriptionCatalogHelper.ResolvePlanForTier(catalog, SubscriptionTier.Basic);
             subscription = new Subscription
@@ -127,28 +126,37 @@ public sealed class InitiateSubscriptionUpgradeCommandHandler
             _context.Subscriptions.Add(subscription);
         }
 
-        var shortSuffix = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
-        var transactionRef = $"SUB_{(int)targetTier}_{(int)request.BillingCycle}_{shortSuffix}";
-        var invoiceNumber = $"INV-SUB-{now:yyyyMMdd}-{(int)targetTier}-{(int)request.BillingCycle}-{shortSuffix[..6]}";
-
-        var pendingPayment = new SubscriptionPayment
+        // Double-clicks and network retries for the same quote must reuse the same invoice.
+        var prefix = $"SUB_{(int)targetTier}_{(int)request.BillingCycle}_";
+        var cutoff = now.AddMinutes(-15);
+        var pendingPayment = await _context.SubscriptionPayments.IgnoreQueryFilters()
+            .Where(p => p.TenantId == tenantId.Value && p.SubscriptionId == subscription.Id &&
+                p.Status == PaymentStatus.Pending && p.Amount == amount && p.CreatedAtUtc >= cutoff &&
+                p.TransactionRef != null && p.TransactionRef.StartsWith(prefix) && p.InvoiceNumber != null)
+            .OrderByDescending(p => p.CreatedAtUtc).FirstOrDefaultAsync(cancellationToken);
+        if (pendingPayment == null)
         {
-            Id = Guid.NewGuid(),
-            TenantId = tenantId.Value,
-            SubscriptionId = subscription.Id,
-            Amount = amount,
-            Method = PaymentMethod.VNPay,
-            Status = PaymentStatus.Pending,
-            TransactionRef = transactionRef,
-            InvoiceNumber = invoiceNumber,
-            PaidAtUtc = null,
-            CreatedAtUtc = now,
-            UpdatedAtUtc = now
-        };
+            var shortSuffix = Guid.NewGuid().ToString("N")[..10].ToUpperInvariant();
+            pendingPayment = new SubscriptionPayment
+            {
+                Id = Guid.NewGuid(),
+                TenantId = tenantId.Value,
+                SubscriptionId = subscription.Id,
+                Amount = amount,
+                Method = PaymentMethod.VNPay,
+                Status = PaymentStatus.Pending,
+                TransactionRef = prefix + shortSuffix,
+                InvoiceNumber = $"INV-SUB-{now:yyyyMMdd}-{(int)targetTier}-{(int)request.BillingCycle}-{shortSuffix[..6]}",
+                CreatedAtUtc = now,
+                UpdatedAtUtc = now
+            };
+            _context.SubscriptionPayments.Add(pendingPayment);
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        if (tx != null) await tx.CommitAsync(cancellationToken);
 
-        _context.SubscriptionPayments.Add(pendingPayment);
-        await _context.SaveChangesAsync(cancellationToken);
-
+        var transactionRef = pendingPayment.TransactionRef!;
+        var invoiceNumber = pendingPayment.InvoiceNumber!;
         string? paymentUrl = null;
         if (_vnpayPaymentService != null)
         {

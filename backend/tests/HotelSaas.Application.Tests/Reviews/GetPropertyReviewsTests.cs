@@ -23,6 +23,7 @@ public sealed class GetPropertyReviewsTests
         _property = new Property
         {
             Id = Guid.NewGuid(), TenantId = tenant.Id, Tenant = tenant, Slug = "test-hotel",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true, Status = PropertyStatus.Active
         };
         _deluxe = RoomTypeFor("Deluxe");
@@ -30,6 +31,7 @@ public sealed class GetPropertyReviewsTests
 
         var db = DispatchProxy.Create<IApplicationDbContext, ReviewsContext>();
         var proxy = (ReviewsContext)db;
+        proxy.Tenants = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Tenant>([tenant]);
         proxy.Properties = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Property>([_property]);
         proxy.Reviews = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<GuestReview>(_reviews);
         _handler = new GetPropertyReviewsQueryHandler(db);
@@ -199,12 +201,15 @@ public sealed class GetPropertyReviewsTests
 
     public class ReviewsContext : DispatchProxy
     {
+        public DbSet<Tenant> Tenants { get; set; } = null!;
         public DbSet<Property> Properties { get; set; } = null!;
         public DbSet<GuestReview> Reviews { get; set; } = null!;
 
         protected override object? Invoke(MethodInfo? method, object?[]? args) => method?.Name switch
         {
             "get_Properties" => Properties,
+            "get_Tenants" => Tenants,
+            "get_Subscriptions" => new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]),
             "get_GuestReviews" => Reviews,
             _ => throw new NotSupportedException(method?.Name)
         };

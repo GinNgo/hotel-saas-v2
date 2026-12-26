@@ -378,6 +378,7 @@ public sealed class LocationsAndAiChatTests
             IEnumerable<SupportAccessGrant>? supportAccessGrants = null)
         {
             Properties = new TrackingAsyncDbSet<Property>(properties, e => ExecutedExpressions.Add(e.ToString()));
+            Tenants = new TrackingAsyncDbSet<Tenant>(properties.Select(p => p.Tenant).OfType<Tenant>(), _ => { });
             RoomTypes = new TrackingAsyncDbSet<RoomType>(roomTypes, e => ExecutedExpressions.Add(e.ToString()));
             Reservations = new TrackingAsyncDbSet<Reservation>(reservations ?? Array.Empty<Reservation>(), e => ExecutedExpressions.Add(e.ToString()));
             TenantContracts = new TrackingAsyncDbSet<TenantContract>(tenantContracts ?? Array.Empty<TenantContract>(), e => ExecutedExpressions.Add(e.ToString()));
@@ -393,7 +394,7 @@ public sealed class LocationsAndAiChatTests
 
         public DbSet<User> Users => throw new NotImplementedException();
         public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();
-        public DbSet<Tenant> Tenants => throw new NotImplementedException();
+        public DbSet<Tenant> Tenants { get; }
         public DbSet<AccessRole> AccessRoles => throw new NotImplementedException();
         public DbSet<PermissionFunction> PermissionFunctions => throw new NotImplementedException();
         public DbSet<RolePermission> RolePermissions => throw new NotImplementedException();
@@ -401,7 +402,7 @@ public sealed class LocationsAndAiChatTests
         public DbSet<Room> Rooms { get; }
         public DbSet<Reservation> Reservations { get; }
         public DbSet<Payment> Payments => throw new NotImplementedException();
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; } = new TrackingAsyncDbSet<Subscription>([], _ => { });
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => throw new NotImplementedException();
@@ -613,6 +614,7 @@ public sealed class LocationsAndAiChatTests
             Address = "10 Lê Lợi, Quận 1",
             Latitude = 10.7731,
             Longitude = 106.6988,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -666,6 +668,7 @@ public sealed class LocationsAndAiChatTests
             Address = "200 Võ Nguyên Giáp",
             CheckInTime = new TimeOnly(15, 30),
             CheckOutTime = new TimeOnly(11, 0),
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -709,6 +712,7 @@ public sealed class LocationsAndAiChatTests
             TouristZoneSlug = "da-lat",
             CheckInTime = new TimeOnly(15, 0),
             CheckOutTime = new TimeOnly(11, 30),
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -758,6 +762,7 @@ public sealed class LocationsAndAiChatTests
             Slug = "public-concierge-stay",
             City = "Đà Nẵng",
             Address = "100 Võ Nguyên Giáp",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };

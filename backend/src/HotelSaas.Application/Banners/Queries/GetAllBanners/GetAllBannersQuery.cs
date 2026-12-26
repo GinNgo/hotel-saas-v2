@@ -7,7 +7,7 @@ using HotelSaas.Application.Banners.DTOs;
 using HotelSaas.Application.Banners.Queries.GetActiveBanners;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
-using HotelSaas.Domain.Enums;
+using HotelSaas.Application.Platform;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -33,7 +33,7 @@ public sealed class GetAllBannersQueryHandler
         GetAllBannersQuery request,
         CancellationToken cancellationToken)
     {
-        if (_currentUser.IsAuthenticated && _currentUser.GlobalRole != GlobalUserRole.SuperAdmin)
+        if (!_currentUser.IsVerifiedSuperAdmin())
         {
             throw new ForbiddenException("ERR_FORBIDDEN", "Chỉ Quản trị viên Nền tảng (SuperAdmin) mới có quyền quản lý System Banner.");
         }

@@ -31,6 +31,7 @@ internal sealed class ConciergeTestDbContext : IApplicationDbContext
         IEnumerable<RoomTypeRate>? rates = null)
     {
         Properties = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Property>(properties ?? []);
+        Tenants = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Tenant>((properties ?? []).Select(p => p.Tenant).OfType<Tenant>());
         RoomTypes = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<RoomType>(roomTypes ?? []);
         Rooms = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Room>(rooms ?? []);
         Reservations = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Reservation>(reservations ?? []);
@@ -65,7 +66,7 @@ internal sealed class ConciergeTestDbContext : IApplicationDbContext
     /// <inheritdoc />
     DbSet<RefreshToken> IApplicationDbContext.RefreshTokens => throw new NotSupportedException();
     /// <inheritdoc />
-    DbSet<Tenant> IApplicationDbContext.Tenants => throw new NotSupportedException();
+    public DbSet<Tenant> Tenants { get; }
     /// <inheritdoc />
     DbSet<AccessRole> IApplicationDbContext.AccessRoles => throw new NotSupportedException();
     /// <inheritdoc />
@@ -77,7 +78,7 @@ internal sealed class ConciergeTestDbContext : IApplicationDbContext
     /// <inheritdoc />
     DbSet<Payment> IApplicationDbContext.Payments => throw new NotSupportedException();
     /// <inheritdoc />
-    DbSet<Subscription> IApplicationDbContext.Subscriptions => throw new NotSupportedException();
+    public DbSet<Subscription> Subscriptions { get; } = new GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]);
     /// <inheritdoc />
     DbSet<SubscriptionPlan> IApplicationDbContext.SubscriptionPlans => throw new NotSupportedException();
     /// <inheritdoc />

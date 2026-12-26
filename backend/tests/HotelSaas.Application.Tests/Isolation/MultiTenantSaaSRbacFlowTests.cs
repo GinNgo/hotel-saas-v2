@@ -297,7 +297,7 @@ public sealed class MultiTenantSaaSRbacFlowTests
                 Assert.True(partnerALogin.Memberships![0].IsTenantWide);
             }
 
-            // 3. Partner A creates Branch 2 -> TotalRooms == 3 & AvailableRooms == 3, GetMyMemberships lists 2 branches + HQ
+            // 3. Partner A creates Branch 2 -> no fictitious rooms, GetMyMemberships lists 2 branches + HQ
             Guid branch1Id = partnerAResponse.PropertyId;
             Guid branch2Id;
             await using (var propCtx = CreateDbContext(
@@ -320,14 +320,14 @@ public sealed class MultiTenantSaaSRbacFlowTests
                     StarRating: 5), CancellationToken.None);
 
                 branch2Id = branch2.Id;
-                Assert.Equal(3, branch2.TotalRooms);
-                Assert.Equal(3, branch2.AvailableRooms);
+                Assert.Equal(0, branch2.TotalRooms);
+                Assert.Equal(0, branch2.AvailableRooms);
 
                 var persistedRooms = await propCtx.Rooms.IgnoreQueryFilters()
                     .Where(r => r.PropertyId == branch2Id)
                     .ToListAsync();
-                Assert.Equal(3, persistedRooms.Count);
-                Assert.All(persistedRooms, r => Assert.Equal(RoomStatus.Clean, r.Status));
+                Assert.Empty(persistedRooms);
+                Assert.False(branch2.IsPublished);
 
                 var branch1Policies = await propCtx.PropertySurchargePolicies.IgnoreQueryFilters()
                     .Where(sp => sp.PropertyId == branch1Id && sp.IsActive)
@@ -362,6 +362,8 @@ public sealed class MultiTenantSaaSRbacFlowTests
                 var createStaffHandler = new CreateStaffMemberCommandHandler(
                     staffCtx,
                     new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                    new MutableUserContext(new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                        new MutablePropertyService { IsTenantWide = true }),
                     passwordHasher);
 
                 var createdStaff = await createStaffHandler.Handle(new CreateStaffMemberCommand
@@ -454,6 +456,8 @@ public sealed class MultiTenantSaaSRbacFlowTests
                 var multiStaffHandler = new CreateStaffMemberCommandHandler(
                     multiCtx,
                     new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                    new MutableUserContext(new MutableTenantService { TenantId = partnerAResponse.TenantId },
+                        new MutablePropertyService { IsTenantWide = true }),
                     passwordHasher);
 
                 var assignB1 = await multiStaffHandler.Handle(new CreateStaffMemberCommand

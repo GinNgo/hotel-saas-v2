@@ -194,7 +194,7 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
             TaxRatePercent = 0m,
             ServiceFeeRatePercent = 0m,
             Status = PropertyStatus.Active,
-            IsPublished = true
+            IsPublished = false
         };
 
         // Auto-match nearest landmarks and tourist zones (3-layer fallback)
@@ -275,8 +275,8 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
         };
         _context.Subscriptions.Add(subscription);
 
-        // 10. Seed Starter RoomType, Physical Rooms, and Active Rate Schedule
-        TrySeedStarterInventory(tenantId, propertyId, user.Id, request);
+        // 10. Prepare a rate template. The operator adds actual rooms before submitting for review.
+        SeedPropertyDefaults(tenantId, propertyId, user.Id, request);
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -285,12 +285,12 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
             tenantId,
             propertyId,
             trimmedPropertyName,
-            "Đăng ký đối tác khách sạn thành công! Bạn có thể bắt đầu thiết lập phòng và nhận khách ngay.",
+            "Đăng ký đối tác khách sạn thành công! Bạn có thể thêm phòng và nhận khách tại quầy ngay.",
             tenantSlug,
             propertySlug);
     }
 
-    private void TrySeedStarterInventory(
+    private void SeedPropertyDefaults(
         Guid tenantId,
         Guid propertyId,
         Guid userId,
@@ -299,7 +299,7 @@ public sealed class RegisterPartnerCommandHandler : IRequestHandler<RegisterPart
         var nightlyPrice = request.DefaultNightlyPrice is > 0 ? request.DefaultNightlyPrice.Value : 500000m;
         var hourlyPrice = request.DefaultHourlyPrice is > 0 ? request.DefaultHourlyPrice.Value : 150000m;
 
-        CreatePropertyCommandHandler.TrySeedStarterInventory(
+        CreatePropertyCommandHandler.SeedPropertyDefaults(
             _context,
             tenantId,
             propertyId,

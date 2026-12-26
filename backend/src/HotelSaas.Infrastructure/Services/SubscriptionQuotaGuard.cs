@@ -75,6 +75,12 @@ public sealed class SubscriptionQuotaGuard : ISubscriptionQuotaGuard
         Guid tenantId,
         CancellationToken cancellationToken)
     {
+        if (await SubscriptionCatalogHelper.BlockedTenantIds(_context, DateTime.UtcNow)
+            .ContainsAsync(tenantId, cancellationToken))
+        {
+            throw new ForbiddenException("ERR_SUBSCRIPTION_BLOCKED",
+                "Gói đã hết thời gian gia hạn hoặc bị ngừng sử dụng. Vui lòng kiểm tra gói dịch vụ.");
+        }
         var plan = await SubscriptionCatalogHelper.GetTenantPlanAsync(_context, tenantId, cancellationToken);
         return (plan.MaxRooms, plan.MaxProperties, plan.MaxStaff, (SubscriptionTier)plan.Tier, plan.Name);
     }

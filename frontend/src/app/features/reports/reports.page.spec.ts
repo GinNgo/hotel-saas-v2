@@ -1,6 +1,8 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed, DeferBlockBehavior, DeferBlockState } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { InvoiceLedgerComponent } from './components/invoice-ledger/invoice-ledger.component';
 import { provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -406,6 +408,21 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     revokeUrlSpy.mockRestore();
   });
 
+  it('only downloads once during a pending export and restores the buttons on failure', () => {
+    const response = new Subject<Blob>();
+    mockReportService.exportPdf.mockReturnValueOnce(response);
+    component.exportPdf();
+    component.exportPdf();
+    expect(mockReportService.exportPdf).toHaveBeenCalledTimes(1);
+    expect(component.isExporting()).toBe(true);
+
+    response.error(new Error('offline'));
+
+    expect(component.isExporting()).toBe(false);
+    expect(mockAlertService.toastError).toHaveBeenCalled();
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+  });
+
   it('9. should default to "branch", hide "group" tab, and send propertyId when user is single-branch staff', () => {
     mockAuthService.isTenantWide = false;
     mockAuthService.activePropertyId.set('prop-branch-01');
@@ -665,7 +682,7 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     expect(mockReportService.getPmsKpi).not.toHaveBeenCalled();
     expect(mockInvoiceService.getInvoices).toHaveBeenCalled();
     expect(mockInvoiceService.getMonthlyArSummary).toHaveBeenCalled();
-    expect(fixture.nativeElement.querySelector('app-invoice-ledger')).not.toBeNull();
+    expect(fixture.debugElement.query(By.directive(InvoiceLedgerComponent))).not.toBeNull();
   });
 
   it('loads each branch source once and ignores the initial date-picker echo', () => {

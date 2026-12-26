@@ -88,32 +88,16 @@ public static class SystemMetricsRegistry
         string method,
         string path,
         int statusCode,
-        double elapsedMs,
+        double? elapsedMs,
         Guid? tenantId,
         Guid? propertyId,
         string? errorCode = null)
     {
         Interlocked.Increment(ref _totalRequests);
 
-        var clampedElapsedMs = Math.Max(0d, elapsedMs);
-        var elapsedSeconds = clampedElapsedMs / 1000.0;
-        Interlocked.Increment(ref _latencyTotalCount);
-        Interlocked.Add(ref _latencyTotalMicroseconds, (long)Math.Round(clampedElapsedMs * 1000.0));
-        lock (LatencyRingLock)
+        if (elapsedMs.HasValue)
         {
-            LatencyRing[_latencyRingIndex] = clampedElapsedMs;
-            _latencyRingIndex = (_latencyRingIndex + 1) % LatencyRingCapacity;
-            if (_latencyRingCount < LatencyRingCapacity)
-            {
-                _latencyRingCount++;
-            }
-        }
-        for (var i = 0; i < LatencyBucketBounds.Length; i++)
-        {
-            if (elapsedSeconds <= LatencyBucketBounds[i])
-            {
-                Interlocked.Increment(ref LatencyBucketCounts[i]);
-            }
+            RecordLatency(elapsedMs.Value);
         }
 
         Routes.Record(method, path, statusCode);
@@ -150,6 +134,30 @@ public static class SystemMetricsRegistry
              errorCode.Contains("MEMBERSHIP_REVOKED", StringComparison.OrdinalIgnoreCase)))
         {
             RecordIsolationBlock(errorCode);
+        }
+    }
+
+    private static void RecordLatency(double elapsedMs)
+    {
+        var clampedElapsedMs = Math.Max(0d, elapsedMs);
+        var elapsedSeconds = clampedElapsedMs / 1000.0;
+        Interlocked.Increment(ref _latencyTotalCount);
+        Interlocked.Add(ref _latencyTotalMicroseconds, (long)Math.Round(clampedElapsedMs * 1000.0));
+        lock (LatencyRingLock)
+        {
+            LatencyRing[_latencyRingIndex] = clampedElapsedMs;
+            _latencyRingIndex = (_latencyRingIndex + 1) % LatencyRingCapacity;
+            if (_latencyRingCount < LatencyRingCapacity)
+            {
+                _latencyRingCount++;
+            }
+        }
+        for (var i = 0; i < LatencyBucketBounds.Length; i++)
+        {
+            if (elapsedSeconds <= LatencyBucketBounds[i])
+            {
+                Interlocked.Increment(ref LatencyBucketCounts[i]);
+            }
         }
     }
 
@@ -485,6 +493,16 @@ public sealed class CorrelationAndStructuredLogMiddleware
         _logger = logger;
     }
 
+    internal static readonly object UpgradeElapsedItemKey = new();
+    internal const double SlowRequestMs = 500d;
+
+    // A successful upgrade returns from the middleware only when the connection closes.
+    // Use the HTTP handshake for latency, or omit the sample if no headers were sent.
+    internal static double? HttpElapsedMs(HttpContext context, double elapsedMs) =>
+        context.Response.StatusCode == StatusCodes.Status101SwitchingProtocols
+            ? context.Items[UpgradeElapsedItemKey] as double?
+            : elapsedMs;
+
     public static bool IsObservabilityProbePath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -522,13 +540,19 @@ public sealed class CorrelationAndStructuredLogMiddleware
         var correlationId = ResolveOrGenerateCorrelationId(context);
         context.Items[CorrelationIdHeaderName] = correlationId;
         context.Items["CorrelationId"] = correlationId;
-        context.Items[RequestStartTimestampItemKey] = Stopwatch.GetTimestamp();
+        var start = Stopwatch.GetTimestamp();
+        context.Items[RequestStartTimestampItemKey] = start;
         if (!context.Response.Headers.ContainsKey(CorrelationIdHeaderName))
         {
             context.Response.Headers[CorrelationIdHeaderName] = correlationId;
         }
         context.Response.OnStarting(() =>
         {
+            if (context.Response.StatusCode == StatusCodes.Status101SwitchingProtocols)
+            {
+                context.Items[UpgradeElapsedItemKey] = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            }
+
             if (!context.Response.Headers.ContainsKey(CorrelationIdHeaderName))
             {
                 context.Response.Headers[CorrelationIdHeaderName] = correlationId;
@@ -536,7 +560,6 @@ public sealed class CorrelationAndStructuredLogMiddleware
             return Task.CompletedTask;
         });
 
-        var sw = Stopwatch.StartNew();
         var method = context.Request.Method;
         var path = context.Request.Path.Value ?? "/";
         var clientIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
@@ -627,15 +650,15 @@ public sealed class CorrelationAndStructuredLogMiddleware
             }
             finally
             {
-                sw.Stop();
-
                 var tenantId = tenantService.TenantId;
                 var propertyId = propertyService.PropertyId;
                 var isTenantWide = propertyService.IsTenantWide;
                 var statusCode = unhandledException != null && context.Response.StatusCode < 400
                     ? StatusCodes.Status500InternalServerError
                     : context.Response.StatusCode;
-                var elapsedMs = Math.Round(sw.Elapsed.TotalMilliseconds, 2);
+                var durationMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                var httpMs = HttpElapsedMs(context, durationMs);
+                var elapsedMs = Math.Round(httpMs ?? durationMs, 2);
 
                 using (LogContext.PushProperty("TenantId", tenantId?.ToString() ?? "anonymous"))
                 using (LogContext.PushProperty("PropertyId", propertyId?.ToString() ?? (isTenantWide ? "tenant-wide" : "unscoped")))
@@ -652,10 +675,10 @@ public sealed class CorrelationAndStructuredLogMiddleware
                     var errorCode = context.Items.TryGetValue("ErrorCode", out var codeObj) ? codeObj?.ToString() : null;
                     if (!IsObservabilityProbePath(path))
                     {
-                        SystemMetricsRegistry.RecordHttpRequest(method, path, statusCode, elapsedMs, tenantId, propertyId, errorCode);
+                        SystemMetricsRegistry.RecordHttpRequest(method, path, statusCode, httpMs, tenantId, propertyId, errorCode);
 
                         if (telemetryStore != null &&
-                            (statusCode >= 400 || unhandledException != null || elapsedMs >= 500d))
+                            (statusCode >= 400 || unhandledException != null || httpMs >= SlowRequestMs))
                         {
                             telemetryStore.RecordHttpEvent(
                                 DateTime.UtcNow,

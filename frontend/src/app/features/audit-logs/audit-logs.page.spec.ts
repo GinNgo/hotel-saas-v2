@@ -145,7 +145,8 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
       error: vi.fn(),
       success: vi.fn(),
       toastSuccess: vi.fn(),
-      toastWarning: vi.fn()
+      toastWarning: vi.fn(),
+      toastError: vi.fn()
     };
 
     mockRouter = {
@@ -221,6 +222,8 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     expect(mockAuditLogService.getAuditLogs).toHaveBeenCalledWith(expect.objectContaining({
       action: 'Update',
       entityName: 'RoomTypeRate',
+      fromUtc: '2026-09-30T17:00:00.000Z',
+      toUtc: '2026-10-31T16:59:59.999999Z',
       propertyId: '22222222-2222-2222-2222-222222222222',
       page: 1,
       pageSize: 20
@@ -347,6 +350,52 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
 
     expect(component.isDetailModalOpen()).toBe(false);
     expect(component.selectedDetail()).toBe(null);
+  });
+
+  it('exports the UTC instant and Vietnam time with the same business date in the filename', async () => {
+    const instant = '2026-12-31T17:05:27Z';
+    component.auditLogs.set([{ ...sampleItems[0], createdAtUtc: instant }]);
+    component.totalRecords.set(1);
+    const create = vi.fn().mockReturnValue('blob:audit');
+    vi.stubGlobal('URL', class extends URL {
+      static override createObjectURL = create;
+      static override revokeObjectURL = vi.fn();
+    });
+    let filename = '';
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download;
+    });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(instant));
+      component.exportToCsv();
+      expect(filename).toBe('audit_logs_DL-01_2027-01-01_0005.csv');
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    }
+    const file = create.mock.calls[0][0] as Blob;
+    const csv = await file.text();
+    expect(csv).toContain('Thời gian (Việt Nam, UTC+7)');
+    expect(csv).toContain('"2026-12-31T17:05:27Z","01/01/2027 00:05:27"');
+  });
+
+  it('applies the same inclusive UTC cutoff and never announces a partial CSV as complete', () => {
+    component.onAuditDateFilterChange({
+      fromDate: '2027-01-01', toDate: '2027-01-01', mode: 'range',
+      startUtc: '2026-12-31T17:00:00.000Z', endExclusiveUtc: '2027-01-01T17:00:00.000Z'
+    });
+    const bounds = { fromUtc: '2026-12-31T17:00:00.000Z', toUtc: '2027-01-01T16:59:59.999999Z' };
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining(bounds));
+    component.totalRecords.set(150);
+    mockAuditLogService.getAuditLogs
+      .mockReturnValueOnce(of({ success: true, data: { items: sampleItems, hasNextPage: true } }))
+      .mockReturnValueOnce(throwError(() => new Error('network')));
+    component.exportToCsv();
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({ ...bounds, page: 2 }));
+    expect(component.exporting()).toBe(false);
+    expect(mockAlertService.toastError).toHaveBeenCalled();
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
   });
 
   it('15. should paginate CSV export in chunks of pageSize 100 until hasNextPage is false without exceeding backend limit', () => {

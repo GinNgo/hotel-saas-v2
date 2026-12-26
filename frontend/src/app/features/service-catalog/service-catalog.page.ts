@@ -5,6 +5,8 @@ import { Observable, Subject, forkJoin, takeUntil } from 'rxjs';
 import { AuthService } from '../../core/services/auth.service';
 import { ServiceCatalogItem, ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { localPagination } from '../../shared/components/pagination/local-pagination';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
@@ -15,7 +17,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
   selector: 'app-service-catalog',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [ReactiveFormsModule, PageHeaderComponent, EmptyStateComponent, BusinessDateTimePipe, VndCurrencyPipe],
+  imports: [ReactiveFormsModule, PaginationComponent, PageHeaderComponent, EmptyStateComponent, BusinessDateTimePipe, VndCurrencyPipe],
   templateUrl: './service-catalog.page.html',
   styleUrls: ['../management.css'],
   styles: [`
@@ -88,6 +90,7 @@ export class ServiceCatalogPage {
       [item.code, item.name, item.category].some(field => field.toLowerCase().includes(term))
     ) : [];
   });
+  readonly pagination = localPagination(this.filtered, () => this.query());
   readonly categories = [
     ['Minibar', 'Minibar'], ['Service', 'Dịch vụ'], ['FoodBeverage', 'Ăn uống'], ['Surcharge', 'Phụ thu']
   ];

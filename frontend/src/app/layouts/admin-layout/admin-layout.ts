@@ -20,6 +20,8 @@ import { ExperienceFlagsService } from '../../core/services/experience-flags.ser
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { NotificationService } from '../../core/services/notification.service';
+import { SupportNotificationsService } from '../../core/services/support-notifications.service';
+import { SupportRealtimeService } from '../../core/services/support-realtime.service';
 import { ThemeService } from '../../core/services/theme.service';
 import { I18nService, TranslatePipe } from '../../core/i18n';
 import { ContextSelectorDialogComponent } from '../../features/auth/context-selector/context-selector.dialog';
@@ -38,6 +40,7 @@ import { UserMembershipDto } from '../../core/models/auth.model';
 @Component({
   selector: 'app-admin-layout',
   standalone: true,
+  providers: [SupportRealtimeService, SupportNotificationsService],
   imports: [
     CommonModule,
     RouterOutlet,
@@ -405,6 +408,12 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               class="flex items-center gap-3 px-3.5 min-h-11 py-2.5 rounded-lg text-sm text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-subtle)] transition-all">
               <i class="pi pi-comments text-base text-emerald-700 dark:text-emerald-400" aria-hidden="true"></i>
               <span>{{ 'nav.supportInbox' | t }}</span>
+              @if (support.count() > 0) {
+                <span class="ml-auto rounded-full bg-emerald-700 px-2 py-0.5 text-xs font-semibold text-white"
+                  data-testid="support-inbox-badge" aria-live="polite">
+                  {{ support.count() > 99 ? '99+' : support.count() }}
+                </span>
+              }
             </a>
           }
           @if (isSuperAdmin()) {
@@ -580,6 +589,8 @@ import { UserMembershipDto } from '../../core/models/auth.model';
               <!-- Trung tâm thông báo (Notification Bell T01-A) -->
               <app-notification-bell
                 [notifications]="notificationService.notifications()"
+                [supportCount]="support.count()"
+                (supportSelect)="openSupportInbox()"
                 [activeTenantId]="user.tenantId || activeTenantId"
                 [activePropertyId]="authService.activePropertyId()"
                 [loading]="notificationService.loading()"
@@ -653,6 +664,7 @@ export class AdminLayoutComponent {
   readonly authService = inject(AuthService);
   readonly alertService = inject(AlertService);
   readonly notificationService = inject(NotificationService);
+  readonly support = inject(SupportNotificationsService);
   readonly themeService = inject(ThemeService);
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
@@ -913,6 +925,10 @@ export class AdminLayoutComponent {
     this.router.navigateByUrl('/', { skipLocationChange: true }).then(() => {
       void this.router.navigateByUrl(targetUrl);
     });
+  }
+
+  openSupportInbox(): void {
+    void this.router.navigate(['/support-inbox']);
   }
 
   onNotificationSelect(item: NotificationItem): void {

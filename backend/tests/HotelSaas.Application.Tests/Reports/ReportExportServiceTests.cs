@@ -1,4 +1,5 @@
 using ClosedXML.Excel;
+using HotelSaas.Application.Reports.Common;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Infrastructure.Services;
 
@@ -6,6 +7,18 @@ namespace HotelSaas.Application.Tests.Reports;
 
 public sealed class ReportExportServiceTests
 {
+    [Theory]
+    [InlineData(16, 2026, 12, 31)]
+    [InlineData(17, 2027, 1, 1)]
+    public void ExportPeriod_DefaultsToThirtyVietnamCalendarDays(int hour, int year, int month, int day)
+    {
+        var now = new DateTime(2026, 12, 31, hour, 0, 0, DateTimeKind.Utc);
+        var today = new DateOnly(year, month, day);
+        var (from, to) = ReportExportFormat.Period(null, null, now);
+        Assert.Equal(today.AddDays(-29), from);
+        Assert.Equal(today, to);
+    }
+
     [Fact]
     public void CreateRevenueWorkbook_WritesRowsAndSumFormulas()
     {

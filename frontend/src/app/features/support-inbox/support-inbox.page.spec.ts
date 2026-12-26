@@ -1,3 +1,4 @@
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -8,6 +9,8 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { SupportTicket } from '../../core/services/support-inbox.service';
+import { SupportNotificationsService } from '../../core/services/support-notifications.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { SupportRealtimeService } from '../../core/services/support-realtime.service';
 import { SupportVoiceService } from '../../core/services/support-voice.service';
 import { SupportInboxStore } from './support-inbox.store';
@@ -85,7 +88,9 @@ describe('SupportInboxPage', () => {
   let fixture: ComponentFixture<SupportInboxPage>;
   let page: SupportInboxPage;
 
+  let topic: string | null = null;
   beforeEach(() => {
+    topic = null;
     vi.clearAllMocks();
     auth.currentUser$.next(staff);
     auth.activePropertyId.set('prop');
@@ -96,6 +101,7 @@ describe('SupportInboxPage', () => {
     TestBed.configureTestingModule({
       imports: [SupportInboxPage],
       providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return convertToParamMap({ topic }); } } } },
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: auth },
@@ -106,6 +112,8 @@ describe('SupportInboxPage', () => {
         providers: [
           SupportInboxStore,
           SupportCallStore,
+          SupportNotificationsService,
+          { provide: NotificationService, useValue: { info: vi.fn(), playNotificationSound: vi.fn() } },
           { provide: SupportRealtimeService, useValue: socket },
           { provide: SupportVoiceService, useValue: voice },
         ],
@@ -115,6 +123,40 @@ describe('SupportInboxPage', () => {
     fixture = TestBed.createComponent(SupportInboxPage);
     page = fixture.componentInstance;
   });
+  it('opens a draft only for the selected branch and clears it on branch change', () => {
+    fixture.destroy();
+    // jsdom may expose the dialog element without its native methods.
+    const dialogProto = HTMLDialogElement.prototype;
+    const nativeShow = Object.getOwnPropertyDescriptor(dialogProto, 'showModal');
+    const nativeClose = Object.getOwnPropertyDescriptor(dialogProto, 'close');
+    if (!nativeShow) Object.defineProperty(dialogProto, 'showModal', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+    });
+    if (!nativeClose) Object.defineProperty(dialogProto, 'close', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = false; },
+    });
+    try {
+      topic = 'custom-plan';
+      fixture = TestBed.createComponent(SupportInboxPage);
+      page = fixture.componentInstance;
+      fixture.detectChanges();
+      http.expectOne(url).flush(ok([]));
+      fixture.detectChanges();
+      expect(page.panel()).toBe('create');
+      expect(page.content()).toContain('…');
+      http.expectNone(req => req.method === 'POST');
+      auth.activePropertyId.set('another');
+      fixture.detectChanges();
+      expect(page.panel()).toBeNull();
+      expect(page.content()).toBe('');
+      http.expectOne(url).flush(ok([]));
+      http.expectNone(req => req.method === 'POST');
+    } finally {
+      if (!nativeShow) Reflect.deleteProperty(dialogProto, 'showModal');
+      if (!nativeClose) Reflect.deleteProperty(dialogProto, 'close');
+    }
+  });
+
   function open(t = ticket) {
     fixture.detectChanges();
     http.expectOne(url).flush(ok([t]));
@@ -161,12 +203,19 @@ describe('SupportInboxPage', () => {
     const unclaimed = { ...ticket, adminId: null };
     fixture.detectChanges();
     http.expectOne(url).flush(ok([unclaimed]));
+    fixture.detectChanges();
+    const support = fixture.debugElement.injector.get(SupportNotificationsService);
+    expect(support.count()).toBe(1);
+    http.expectNone(url + '/attention-count');
+    expect(socket.connect).toHaveBeenCalledTimes(1);
     page.select(unclaimed);
     http.expectNone(thread + '/messages');
     page.s.mutate(page.api.claim(unclaimed));
     const claim = http.expectOne(thread + '/claim');
     expect(claim.request.body).toEqual({ expectedVersion: 4 });
     claim.flush(ok({ ...ticket, version: 5 }));
+    fixture.detectChanges();
+    expect(support.count()).toBe(0);
     http.expectOne(thread + '/messages').flush(ok([msg]));
     expect(page.s.canRead(page.s.active()!)).toBe(true);
   });
@@ -175,9 +224,13 @@ describe('SupportInboxPage', () => {
     Object.defineProperty(document, 'hidden', { value: false, configurable: true });
     try {
       open({ ...ticket, unreadCount: 1 });
+      const support = fixture.debugElement.injector.get(SupportNotificationsService);
+      expect(support.count()).toBe(1);
       const read = http.expectOne(thread + '/read');
       expect(read.request.body).toEqual({ messageId: 'm' });
       read.flush(ok(ticket));
+      fixture.detectChanges();
+      expect(support.count()).toBe(0);
       expect(page.s.active()?.unreadCount).toBe(0);
     } finally {
       Reflect.deleteProperty(document, 'hidden');

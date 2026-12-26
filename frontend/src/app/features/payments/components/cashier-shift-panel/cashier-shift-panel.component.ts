@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, input, output, signal } from '@angular/core';
+import { TranslatePipe } from '../../../../core/i18n';
+import { ChangeDetectionStrategy, Component, computed, input, linkedSignal, output, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import {
@@ -19,7 +20,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
   selector: 'app-cashier-shift-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, VndCurrencyPipe, BusinessDateTimePipe],
+  imports: [CommonModule, FormsModule, VndCurrencyPipe, BusinessDateTimePipe, TranslatePipe],
   template: `
     <section
       class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 px-4 pt-4 pb-1 sm:px-5 space-y-3 shadow-2xs"
@@ -37,14 +38,18 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Ca thu ngân</h2>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">{{ 'payments.shift.panelTitle' | t }}</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">
             <strong class="text-slate-700 dark:text-slate-200">{{ cashierName() }}</strong> ·
             <strong class="text-slate-700 dark:text-slate-200">{{ propertyName() }}</strong>
           </p>
         </div>
 
-        @if (activeShift(); as shift) {
+        @if (loading() || unavailable()) {
+          <span role="status" class="text-xs text-slate-600 dark:text-slate-300">
+            {{ loading() ? 'Đang cập nhật ca' : 'Chưa xác định được trạng thái ca' }}
+          </span>
+        } @else if (activeShift(); as shift) {
           <span
             data-testid="shift-status-badge"
             class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
@@ -57,14 +62,14 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
             data-testid="shift-status-badge"
             class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300"
           >
-            Chưa mở ca
+            {{ 'payments.shift.noActiveShift' | t }}
           </span>
         }
       </div>
 
       @if (loading()) {
         <div data-testid="shift-loading-state" class="text-xs text-slate-500 py-6 text-center">
-          Đang tải thông tin ca thu ngân...
+          {{ 'payments.shift.loadingPanel' | t }}
         </div>
       } @else {
       @if (errorMessage()) {
@@ -77,14 +82,25 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
         </div>
       }
 
+      @if (unavailable()) {
+        <button
+          type="button"
+          data-testid="retry-shift-btn"
+          class="min-h-11 rounded-xl px-4 text-sm font-semibold text-emerald-800 dark:text-emerald-300"
+          (click)="retryRequested.emit()"
+        >
+          <i class="pi pi-refresh mr-1" aria-hidden="true"></i>
+          {{ 'payments.shift.reloadPanel' | t }}
+        </button>
+      } @else {
       <!-- OPEN SHIFT STATE -->
       @if (!activeShift()) {
         <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
-          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">Mở ca thu ngân mới</h3>
+          <h3 class="text-sm font-bold text-slate-800 dark:text-slate-100">{{ 'payments.shift.openNew' | t }}</h3>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="opening-float-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tiền quỹ đầu ca (VND)
+                {{ 'payments.shift.openingFloat' | t }}
               </label>
               <input
                 id="opening-float-input"
@@ -100,7 +116,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
             </div>
             <div>
               <label for="open-notes-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Ghi chú đầu ca (tùy chọn)
+                {{ 'payments.shift.initialNote' | t }}
               </label>
               <input
                 id="open-notes-input"
@@ -109,7 +125,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
                 [ngModel]="openNotes()"
                 (ngModelChange)="openNotes.set($event)"
                 [disabled]="submitting() || !canMutate()"
-                placeholder="VD: Nhận bàn giao két ca sáng..."
+                [placeholder]="'payments.shift.openExample' | t"
                 class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -129,7 +145,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
               [disabled]="submitting() || !canMutate() || !!openValidationError()"
               class="min-h-11 px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
             >
-              {{ submitting() ? 'Đang mở ca...' : 'Mở ca thu ngân' }}
+              {{ (submitting() ? 'payments.shift.openingNow' : 'payments.shift.openAction') | t }}
             </button>
           </div>
         </div>
@@ -146,32 +162,32 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
           }
           <div class="grid grid-cols-2 lg:grid-cols-5 gap-3">
             <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-3">
-              <div class="text-[11px] font-semibold uppercase text-slate-500">Tiền đầu ca</div>
+              <div class="text-[11px] font-semibold uppercase text-slate-500">{{ 'payments.shift.initialCash' | t }}</div>
               <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">
                 {{ shift.openingFloatVnd | vndCurrency }}
               </div>
             </div>
             <div class="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/40 dark:bg-emerald-950/20 p-3">
-              <div class="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">Thu tiền mặt</div>
+              <div class="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">{{ 'payments.shift.cashRevenue' | t }}</div>
               <div class="text-sm sm:text-base font-extrabold text-emerald-800 dark:text-emerald-300 mt-1 tabular-nums">
                 {{ shift.cashRevenueVnd | vndCurrency }}
               </div>
             </div>
             <div class="rounded-xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 p-3">
-              <div class="text-[11px] font-semibold uppercase text-indigo-700 dark:text-indigo-400">Chuyển khoản / QR</div>
+              <div class="text-[11px] font-semibold uppercase text-indigo-700 dark:text-indigo-400">{{ 'payments.shift.transferRevenue' | t }}</div>
               <div class="text-sm sm:text-base font-extrabold text-indigo-800 dark:text-indigo-300 mt-1 tabular-nums">
                 {{ shift.transferRevenueVnd | vndCurrency }}
               </div>
-              <div class="text-[10px] text-indigo-600 dark:text-indigo-400">Không cộng vào két</div>
+              <div class="text-[10px] text-indigo-600 dark:text-indigo-400">{{ 'payments.shift.excludes' | t }}</div>
             </div>
             <div class="rounded-xl border border-rose-200 dark:border-rose-800/60 bg-rose-50/40 dark:bg-rose-950/20 p-3">
-              <div class="text-[11px] font-semibold uppercase text-rose-700 dark:text-rose-400">Tổng hoàn trả</div>
+              <div class="text-[11px] font-semibold uppercase text-rose-700 dark:text-rose-400">{{ 'payments.shift.refundPayout' | t }}</div>
               <div class="text-sm sm:text-base font-extrabold text-rose-800 dark:text-rose-300 mt-1 tabular-nums">
                 {{ shift.refundPayoutVnd | vndCurrency }}
               </div>
             </div>
             <div class="rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50/60 dark:bg-amber-950/20 p-3 col-span-2 lg:col-span-1">
-              <div class="text-[11px] font-semibold uppercase text-amber-800 dark:text-amber-300">Két tiền dự kiến</div>
+              <div class="text-[11px] font-semibold uppercase text-amber-800 dark:text-amber-300">{{ 'payments.shift.expectedCash' | t }}</div>
               <div
                 data-testid="expected-cash-value"
                 class="text-sm sm:text-base font-extrabold text-amber-900 dark:text-amber-200 mt-1 tabular-nums"
@@ -190,7 +206,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
               [disabled]="submitting() || !canMutate()"
               class="min-h-11 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
             >
-              Chốt két và đóng ca
+              {{ 'payments.shift.finishShift' | t }}
             </button>
           </div>
         </div>
@@ -218,13 +234,13 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
 
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div class="rounded-lg bg-white dark:bg-slate-900 p-3 border border-slate-200 dark:border-slate-700">
-              <div class="text-slate-500">Tiền mặt dự kiến trong két</div>
+              <div class="text-slate-500">{{ 'payments.shift.expectedDrawer' | t }}</div>
               <div class="text-base font-extrabold text-slate-900 dark:text-slate-100 tabular-nums mt-0.5">
                 {{ shift.expectedCashVnd | vndCurrency }}
               </div>
             </div>
             <div class="rounded-lg bg-white dark:bg-slate-900 p-3 border border-slate-200 dark:border-slate-700">
-              <div class="text-slate-500">Chênh lệch dự tính (Thực tế - Dự kiến)</div>
+              <div class="text-slate-500">{{ 'payments.shift.difference' | t }}</div>
               <div
                 data-testid="computed-variance-value"
                 class="text-base font-extrabold tabular-nums mt-0.5"
@@ -240,7 +256,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label for="actual-cash-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Tiền mặt kiểm đếm thực tế (VND)
+                {{ 'payments.shift.actualCountedCash' | t }}
               </label>
               <input
                 id="actual-cash-input"
@@ -255,7 +271,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
             </div>
             <div>
               <label for="close-notes-input" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Ghi chú bàn giao
+                {{ 'payments.shift.handoverNotes' | t }}
               </label>
               <input
                 id="close-notes-input"
@@ -263,7 +279,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
                 maxlength="1000"
                 [ngModel]="closeNotes()"
                 (ngModelChange)="closeNotes.set($event)"
-                placeholder="Ghi chú giải trình nếu có chênh lệch..."
+                [placeholder]="'payments.shift.closeExample' | t"
                 class="w-full min-h-11 px-3 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-slate-100"
               />
             </div>
@@ -288,10 +304,10 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
               type="button"
               data-testid="confirm-close-shift-btn"
               (click)="submitCloseShift()"
-              [disabled]="submitting() || !!closeValidationError()"
+              [disabled]="submitting() || !canMutate() || !!closeValidationError()"
               class="min-h-11 px-4 py-2 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
             >
-              {{ submitting() ? 'Đang chốt ca...' : 'Xác nhận đóng ca' }}
+              {{ (submitting() ? 'payments.shift.closingNow' : 'payments.shift.confirmClose') | t }}
             </button>
           </div>
         </div>
@@ -299,7 +315,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
 
       <!-- SHIFT HISTORY -->
       <details class="space-y-2 pb-2">
-        <summary class="min-h-11 py-3 cursor-pointer font-semibold text-sm text-slate-700 dark:text-slate-200">Lịch sử ca và cách tính két</summary>
+        <summary class="min-h-11 py-3 cursor-pointer font-semibold text-sm text-slate-700 dark:text-slate-200">{{ 'payments.shift.historyDetails' | t }}</summary>
         <p class="text-sm text-slate-600 dark:text-slate-300">Két tính theo người thực thu và thực chi. Chứng từ thiếu người thực hiện chỉ được tính khi có một ca mở tại thời điểm giao dịch.</p>
         @if (history().length === 0) {
           <p class="text-xs text-slate-500 py-3">Chưa có lịch sử ca thu ngân.</p>
@@ -342,6 +358,7 @@ import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pip
         }
       </details>
       }
+      }
     </section>
   `
 })
@@ -351,6 +368,8 @@ export class CashierShiftPanelComponent {
   readonly activeShift = input<CashierShiftDto | null>(null);
   readonly history = input<readonly CashierShiftDto[]>([]);
   readonly loading = input<boolean>(false);
+  readonly unavailable = input(false);
+  readonly retryRequested = output<void>();
   readonly submitting = input<boolean>(false);
   readonly canMutate = input<boolean>(true);
   readonly prototypeMode = input<boolean>(true);
@@ -361,7 +380,15 @@ export class CashierShiftPanelComponent {
 
   readonly openingFloatVnd = signal<number>(0);
   readonly openNotes = signal<string>('');
-  readonly closeModalOpen = signal<boolean>(false);
+  // A count belongs to exactly one drawer and expected balance.
+  private readonly drawerKey = computed(() => {
+    const shift = this.activeShift();
+    return shift ? shift.id + ':' + shift.expectedCashVnd : null;
+  });
+  readonly closeModalOpen = linkedSignal({
+    source: this.drawerKey,
+    computation: (): boolean => false
+  });
   readonly actualCountedCashVnd = signal<number>(0);
   readonly closeNotes = signal<string>('');
 
@@ -399,7 +426,7 @@ export class CashierShiftPanelComponent {
 
   openCloseModal(): void {
     const shift = this.activeShift();
-    if (!shift) return;
+    if (!shift || this.loading() || this.unavailable() || this.submitting() || !this.canMutate()) return;
     this.actualCountedCashVnd.set(shift.expectedCashVnd);
     this.closeNotes.set('');
     this.closeModalOpen.set(true);
@@ -413,7 +440,7 @@ export class CashierShiftPanelComponent {
   }
 
   submitOpenShift(): void {
-    if (this.openValidationError() || this.submitting() || !this.canMutate()) {
+    if (this.loading() || this.unavailable() || this.activeShift() || this.openValidationError() || this.submitting() || !this.canMutate()) {
       return;
     }
     this.openShiftRequested.emit({
@@ -423,7 +450,7 @@ export class CashierShiftPanelComponent {
   }
 
   submitCloseShift(): void {
-    if (this.closeValidationError() || this.submitting() || !this.canMutate() || !this.activeShift()) {
+    if (!this.closeModalOpen() || this.loading() || this.unavailable() || this.closeValidationError() || this.submitting() || !this.canMutate() || !this.activeShift()) {
       return;
     }
     this.closeShiftRequested.emit({

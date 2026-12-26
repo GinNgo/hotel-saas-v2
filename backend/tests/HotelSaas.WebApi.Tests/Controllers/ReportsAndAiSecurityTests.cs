@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Linq.Expressions;
@@ -810,6 +811,54 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.Equal("ERR_PROPERTY_REQUIRED", exMissing.ErrorCode);
     }
 
+    [Theory]
+    [InlineData(16, 59, "31/12/2026 23:59")]
+    [InlineData(17, 0, "01/01/2027 00:00")]
+    [InlineData(17, 5, "01/01/2027 00:05")]
+    public async Task ExportCsv_UsesVietnamCreationTime_AndPreservesStayDatesAndAmount(
+        int hour, int minute, string expected)
+    {
+        var tenantId = Guid.NewGuid();
+        var propertyId = Guid.NewGuid();
+        var day = new DateOnly(2027, 1, 2);
+        var db = new FakeReportsDbContext();
+        db.ReservationsSet.Add(new Reservation
+        {
+            Id = Guid.NewGuid(),
+            TenantId = tenantId,
+            PropertyId = propertyId,
+            ConfirmationCode = "RES-LOCAL",
+            GuestName = "Nguyễn \"An\"",
+            CheckInDate = day,
+            CheckOutDate = day.AddDays(1),
+            CreatedAtUtc = new DateTime(2026, 12, 31, hour, minute, 0, DateTimeKind.Utc),
+            NumberOfGuests = 2,
+            TotalAmount = 1_200_000m,
+            Status = ReservationStatus.CheckedOut
+        });
+
+        var user = CreateUserContext(tenantId, propertyId, isTenantWide: false);
+        var handler = new ExportReportCsvQueryHandler(db, user);
+        var savedCulture = CultureInfo.CurrentCulture;
+        try
+        {
+            // A different date separator must not change the layout of a Vietnamese export.
+            CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("de-DE");
+            var result = await handler.Handle(new ExportReportCsvQuery(day, day.AddDays(1)), CancellationToken.None);
+            var csv = System.Text.Encoding.UTF8.GetString(result.Content);
+            Assert.Equal("BaoCao_DoanhThu_20270102_20270103.csv", result.FileName);
+            Assert.StartsWith("\uFEFFMã Đặt Phòng", csv);
+            Assert.Contains("Ngày Tạo (UTC+7)", csv);
+            Assert.Contains("\"Nguyễn \"\"An\"\"\"", csv);
+            Assert.Contains($"\"02/01/2027\",\"03/01/2027\",2,1200000,\"Đã trả phòng\",\"{expected}\"", csv);
+            Assert.Contains("\"Tất cả\",\"02/01/2027\",\"03/01/2027\"", csv);
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = savedCulture;
+        }
+    }
+
     [Fact]
     public async Task ReportExportService_ExcludesRefundTransactions_InExcelAndPdf_And_ChecksInvoiceBranchOwnership()
     {
@@ -885,6 +934,10 @@ public sealed partial class ReportsAndAiSecurityTests
         {
             var sheet = workbook.Worksheet("Doanh thu");
             Assert.Equal("EXP-A1", sheet.Cell("A5").GetString());
+            Assert.Contains("UTC+7", sheet.Cell("A3").GetString());
+            Assert.Equal(day.ToDateTime(TimeOnly.MinValue), sheet.Cell("D5").GetDateTime());
+            Assert.Equal(day.AddDays(1).ToDateTime(TimeOnly.MinValue), sheet.Cell("E5").GetDateTime());
+            Assert.Equal("Đã trả phòng", sheet.Cell("J5").GetString());
             Assert.Equal(1_200_000m, sheet.Cell("I5").GetValue<decimal>());
             Assert.True(string.IsNullOrWhiteSpace(sheet.Cell("A6").GetString()));
         }
@@ -965,7 +1018,8 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.Contains(policies, p => p.SurchargeType == SurchargeType.LateCheckOut && p.FromTime == new TimeOnly(18, 0, 0) && p.ToTime == new TimeOnly(23, 59, 59) && p.Percentage == 100m);
 
         // UpdatePropertyCommand with IsPublished = null MUST NOT auto-publish
-        var updateHandler = new UpdatePropertyCommandHandler(db, tenantSvc, LocationService);
+        var updateHandler = new UpdatePropertyCommandHandler(db, tenantSvc, LocationService,
+            new CurrentPropertyService { IsTenantWide = true });
         var updatedNullPublish = await updateHandler.Handle(new UpdatePropertyCommand(
             PropertyId: createdEntity.Id,
             Name: "Da Nang Ocean Updated",
@@ -974,15 +1028,17 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.False(updatedNullPublish.IsPublished);
         Assert.False(createdEntity.IsPublished);
 
-        // Explicit IsPublished = true toggles publish state
-        var updatedPublished = await updateHandler.Handle(new UpdatePropertyCommand(
+        // Editing the profile cannot stand in for the protected publication endpoint.
+        await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.BadRequestException>(() => updateHandler.Handle(new UpdatePropertyCommand(
             PropertyId: createdEntity.Id,
             Name: "Da Nang Ocean Updated",
             Address: "50 Vo Nguyen Giap",
             City: "Đà Nẵng",
-            IsPublished: true), CancellationToken.None);
-        Assert.True(updatedPublished.IsPublished);
-        Assert.True(createdEntity.IsPublished);
+            IsPublished: true), CancellationToken.None));
+        Assert.False(createdEntity.IsPublished);
+        var method = typeof(PropertiesController).GetMethod(nameof(PropertiesController.ChangePublication))!;
+        Assert.Contains(method.GetCustomAttributes<RequirePermissionAttribute>(true),
+            a => a.FunctionCode == "PROPERTIES" && a.RequiredAction == PermissionAction.Approve);
     }
 
     [Fact]

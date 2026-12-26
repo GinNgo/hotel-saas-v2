@@ -12,6 +12,7 @@ public static class SupportRegistration
         services.AddScoped<ISupportPeerLookup, SupportAccess>();
         services.AddScoped<SupportAccess>();
         services.AddScoped<IRequestHandler<ListSupportTickets, SupportTicketDto[]>, SupportTickets>();
+        services.AddScoped<IRequestHandler<GetSupportAttentionCount, int>, SupportTickets>();
         services.AddScoped<IRequestHandler<GetSupportTicket, SupportTicketDto>, SupportTickets>();
         services.AddScoped<IRequestHandler<GetSupportMessages, SupportMessageDto[]>, SupportTickets>();
         services.AddScoped<IRequestHandler<GetSupportStaff, SupportAgent[]>, SupportTickets>();

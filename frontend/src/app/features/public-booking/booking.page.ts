@@ -31,9 +31,9 @@ import {
   resolvePropertyGallery,
   resolvePropertyThumbnail,
   resolveRoomThumbnail,
-  toWebpLocalImageUrl,
 } from '../../core/utils/hotel-image.util';
 import {
+  assignedPropertyPhotos,
   formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
   formatPropertyLocationBadge,
@@ -782,7 +782,7 @@ export class BookingPageComponent implements OnInit {
     if (this.brokenCardImageKeys().has(this.getPropertyImageKey(prop))) {
       return { imageUrl: '', isIllustration: false };
     }
-    if (!prop.thumbnailUrl && !prop.imageUrl && !(prop.galleryUrls?.length)) {
+    if (!prop.hasRoomGallery && !prop.thumbnailUrl && !prop.imageUrl && !(prop.galleryUrls?.length)) {
       return { imageUrl: '', isIllustration: false };
     }
     return resolveInvariantPropertyCardMedia(prop);
@@ -854,31 +854,12 @@ export class BookingPageComponent implements OnInit {
   }
 
   private galleryHeroImages(prop: PublicPropertyDto): string[] {
-    // A seeded room cover can appear on several cards. Prefer a real upload or
-    // the property's own landscape illustration for the full-width banner.
-    const uploads = new Set<string>();
-    const illustrations = new Set<string>();
+    const photos = assignedPropertyPhotos(prop);
     const landscape = getPropertyIllustration(prop.slug);
-    if (landscape) illustrations.add(landscape);
-
-    const location = this.buildLocationContext(prop);
-    const add = (url?: string | null) => {
-      if (!url || /placeholder|images\.unsplash\.com|^\/images\/.*banner/i.test(url.trim())) return;
-      if (isSystemFallbackImageUrl(url)) {
-        illustrations.add(toWebpLocalImageUrl(url));
-      } else {
-        const image = resolvePropertyThumbnail(prop.name, location, url, prop.propertyType);
-        if (image) uploads.add(image);
-      }
-    };
-    add(prop.thumbnailUrl);
-    add(prop.imageUrl);
-    prop.galleryUrls?.forEach(add);
-    for (const room of prop.availableRoomTypes ?? []) {
-      add(room.imageUrl);
-      room.images?.forEach(add);
+    if (landscape && !photos.some(url => !isSystemFallbackImageUrl(url))) {
+      return [...new Set([landscape, ...photos])];
     }
-    return uploads.size ? [...uploads] : [...illustrations];
+    return photos;
   }
 
   private computeHeroShowcaseImage(prop: PublicPropertyDto, firstCardImage: string): string {
@@ -1723,17 +1704,18 @@ export class BookingPageComponent implements OnInit {
   }
 
   openPhotoGallery(property: PublicPropertyDto): void {
-    if (!property.galleryUrls?.length && !property.thumbnailUrl) return;
+    const urls = property.hasRoomGallery
+      ? assignedPropertyPhotos(property)
+      : property.galleryUrls?.length ? property.galleryUrls : [property.thumbnailUrl].filter(Boolean);
+    if (!urls.length) return;
     const categoryLabel = this.getPropertyTypeLabel(property.propertyTypeName || property.propertyType);
-    const photos: GalleryPhotoItem[] = (property.galleryUrls ?? []).map((url, i) => ({
+    const photos: GalleryPhotoItem[] = urls.map((url, i) => ({
       url,
       title: `${property.name} - ${this.i18n.pick('Ảnh', 'Photo')} ${i + 1}` + (isSystemFallbackImageUrl(url) ? this.i18n.pick(' · Ảnh minh họa', ' · Illustration') : ''),
       category: categoryLabel,
     }));
     this.selectedGalleryTitle.set(property.name);
-    this.selectedGalleryPhotos.set(
-      photos.length > 0 ? photos : [{ url: property.thumbnailUrl, title: property.name, category: categoryLabel }]
-    );
+    this.selectedGalleryPhotos.set(photos);
     this.isGalleryOpen.set(true);
   }
 
