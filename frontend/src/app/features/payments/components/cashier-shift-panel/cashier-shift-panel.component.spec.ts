@@ -98,6 +98,26 @@ describe('CashierShiftPanelComponent (UI Prototype — Presentational)', () => {
     expect(closed).toEqual([{ actualCountedCashVnd: 3000000, handoverNotes: null }]);
   });
 
+  it('discards an old count before another close when the drawer changes', async () => {
+    const fixture = await createComponent();
+    const panel = fixture.componentInstance;
+    const closed = vi.fn();
+    panel.closeShiftRequested.subscribe(closed);
+    fixture.componentRef.setInput('activeShift', ACTIVE_SHIFT_FIXTURE);
+    fixture.detectChanges();
+    panel.openCloseModal();
+    panel.onActualCashChange(3000000);
+    expect(panel.closeModalOpen()).toBe(true);
+    fixture.componentRef.setInput('activeShift', { ...ACTIVE_SHIFT_FIXTURE, expectedCashVnd: 3600000 });
+    fixture.detectChanges();
+    expect(panel.closeModalOpen()).toBe(false);
+    panel.submitCloseShift();
+    expect(closed).not.toHaveBeenCalled();
+    panel.openCloseModal();
+    expect(panel.actualCountedCashVnd()).toBe(3600000);
+    expect(panel.computedVarianceVnd()).toBe(0);
+  });
+
   it('disables mutations when canMutate is false and renders error alert cleanly', async () => {
     const fixture = await createComponent();
     const spy = vi.fn();

@@ -1,3 +1,5 @@
+import { I18nService } from '../../core/i18n/i18n.service';
+import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -57,9 +59,7 @@ import {
   PaymentDto,
   FolioDto,
   PaymentMethod,
-  PAYMENT_METHOD_LABELS,
   PaymentStatus,
-  PAYMENT_STATUS_LABELS,
   PaymentSummaryDto,
   CreatePaymentRequest as CreatePaymentDtoRequest
 } from '../../core/models/payment.model';
@@ -123,7 +123,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 pb-2 border-b border-slate-200/80">
         <div>
           <div class="flex items-center gap-2.5">
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">Quản lý đặt phòng</h1>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-800 tracking-tight">{{ i18n?.t('reservations.manageTitle') ?? 'Quản lý đặt phòng' }}</h1>
             @if (activeProperty(); as prop) {
               <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
                 {{ prop.name }}
@@ -1201,19 +1201,20 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                                 <td class="py-1.5 px-3 text-slate-600">{{ formatUtcTime(pay.createdAtUtc) }}</td>
                                 <td class="py-1.5 px-3 font-medium text-slate-800">
                                   <span class="inline-flex items-center gap-1">
-                                    <i class="pi" [ngClass]="pay.method === PaymentMethod.Cash ? 'pi-money-bill text-emerald-600' : 'pi-building-columns text-blue-600'"></i>
-                                    {{ pay.methodName }}
+                                    <i class="pi" [ngClass]="paymentMethodCode(pay.method) === PaymentMethod.Cash ? 'pi-money-bill text-emerald-600' : 'pi-building-columns text-blue-600'"></i>
+                                    {{ paymentMethodLabel(pay.method) }}
                                   </span>
                                 </td>
-                                <td class="py-1.5 px-3 text-slate-600 truncate max-w-[150px]" [title]="pay.transactionRef || ''">
-                                  {{ pay.transactionRef || '—' }}
+                                <td class="py-1.5 px-3 text-slate-600 truncate max-w-[150px]" [title]="businessReference(pay.transactionRef) || ''">
+                                  {{ businessReference(pay.transactionRef) || '—' }}
                                 </td>
                                 <td class="py-1.5 px-3 text-right font-semibold text-slate-800 tabular-nums">
                                   {{ pay.amount | vndCurrency }}
                                 </td>
                                 <td class="py-1.5 px-3 text-center">
-                                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800">
-                                    {{ pay.statusName }}
+                                  <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold"
+                                        [ngClass]="isPaymentComplete(pay.status) ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-800'">
+                                    {{ paymentStatusLabel(pay.status) }}
                                   </span>
                                 </td>
                               </tr>
@@ -2603,6 +2604,12 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private readonly locationService = inject(LocationService, { optional: true });
   private readonly policyService = inject(PolicyService);
   private readonly paymentService = inject(PaymentService);
+  protected readonly i18n = inject(I18nService, { optional: true });
+  readonly paymentMethodCode = methodCode;
+  readonly businessReference = businessReference;
+  readonly paymentMethodLabel = (value: string | number) => methodLabel(value, this.i18n);
+  readonly paymentStatusLabel = (value: string | number) => statusLabel(value, this.i18n);
+  readonly isPaymentComplete = (value: string | number) => statusCode(value) === PaymentStatus.Completed;
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
   private readonly invoicePrintModal = inject(InvoicePrintModalService, { optional: true });
@@ -4729,7 +4736,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           this.isSubmittingPayment.set(false);
           this.currentPaymentIdempotencyKey = null;
           this.lastPaymentFingerprint = null;
-          this.alertService.toastSuccess(`Thu tiền thành công: ${this.vndPipe.transform(payment.amount)} (${payment.methodName}).`);
+          this.alertService.toastSuccess(`Thu tiền thành công: ${this.vndPipe.transform(payment.amount)} (${this.paymentMethodLabel(payment.method)}).`);
 
           if (this.selectedReservationDetail()?.id === detail.id) {
             this.loadFolio(detail.id, propId);

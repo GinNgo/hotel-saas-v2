@@ -1,3 +1,7 @@
+import { TranslatePipe } from '../../core/i18n';
+import { formatCalendarDate, getTodayVnDateString, parseCalendarDate } from '../../core/utils/date-time.util';
+import { I18nService } from '../../core/i18n/i18n.service';
+import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
 import type { QuoteBreakdownItemDto as SaleLine } from '../../core/models/reservation.model';
 import { finalize as finishAdjustment } from 'rxjs';
 import {
@@ -22,7 +26,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
-import { Subscription } from 'rxjs';
+import { EMPTY, Subscription, switchMap, take } from 'rxjs';
 import { FolioCatalog } from './folio-catalog';
 import type { ServiceCatalogItem } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -39,9 +43,7 @@ import {
   PaymentDto,
   PaymentSummaryDto,
   PaymentMethod,
-  PAYMENT_METHOD_LABELS,
   PaymentStatus,
-  PAYMENT_STATUS_LABELS,
   FolioDto,
   ShiftReportDto,
   ShiftType,
@@ -83,14 +85,7 @@ export type FolioItemCategory = 'Minibar' | 'FoodBeverage' | 'Laundry' | 'Surcha
  * Helper: Lấy chuỗi ngày YYYY-MM-DD theo múi giờ Việt Nam (UTC+7).
  * Sử dụng mốc thời gian thực quy đổi sang giờ Việt Nam, không phụ thuộc múi giờ trình duyệt máy khách.
  */
-export function getTodayVietnamDateString(baseDate: Date = new Date()): string {
-  const utcMs = baseDate.getTime() + (baseDate.getTimezoneOffset() * 60000);
-  const vnDate = new Date(utcMs + (7 * 3600000));
-  const y = vnDate.getFullYear();
-  const m = String(vnDate.getMonth() + 1).padStart(2, '0');
-  const d = String(vnDate.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
+export const getTodayVietnamDateString = getTodayVnDateString;
 
 /**
  * Helper: Định dạng timestamp ISO sang chuỗi Ngày Giờ theo múi giờ chuẩn UTC (dd/MM/yyyy HH:mm:ss UTC).
@@ -131,6 +126,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    TranslatePipe,
     CommonModule,
     A11yModule,
     FormsModule,
@@ -149,7 +145,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- Page Header -->
       <app-page-header
-        [title]="activeTab() === 'cashier' ? 'Thu ngân' : 'Hoàn tiền'"
+        [title]="activeTab() === 'cashier' ? (i18n?.t('payments.cashierTitle') ?? 'Thu ngân') : (i18n?.t('payments.refundTitle') ?? 'Hoàn tiền')"
       >
         <div class="flex items-center gap-2 flex-wrap">
           @if (activeTab() === 'refunds') {
@@ -190,7 +186,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           class="min-h-11 pb-2.5 pt-2 px-3.5 text-xs sm:text-sm rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <i class="pi pi-wallet text-sm" [class.text-emerald-600]="activeTab() === 'cashier'"></i>
-          <span>Thu ngân & Ca trực</span>
+          <span>{{ i18n?.t('payments.tab.cashier') ?? 'Thu ngân & Ca trực' }}</span>
         </button>
         <button
           type="button"
@@ -199,7 +195,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           class="min-h-11 pb-2.5 pt-2 px-3.5 text-xs sm:text-sm rounded-t-lg transition-colors flex items-center gap-2 cursor-pointer whitespace-nowrap"
         >
           <i class="pi pi-undo text-sm" [class.text-sky-600]="activeTab() === 'refunds'"></i>
-          <span>Yêu cầu hoàn tiền</span>
+          <span>{{ i18n?.t('payments.tab.refunds') ?? 'Yêu cầu hoàn tiền' }}</span>
         </button>
       </div>
 
@@ -229,7 +225,9 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           [history]="cashierShiftHistory()"
           [loading]="isLoadingCashierShift()"
           [submitting]="isSubmittingCashierShift()"
-          [canMutate]="canMutateCashierShift()"
+          [canMutate]="canMutateCashierShift() && !isSubmittingPayment()"
+          [unavailable]="cashierShiftUnavailable()"
+          (retryRequested)="loadCashierShiftData()"
           [prototypeMode]="false"
           [errorMessage]="cashierShiftError()"
           (openShiftRequested)="onOpenCashierShift($event)"
@@ -245,7 +243,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
               <div class="flex items-center gap-2">
                 <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
                 <h2 class="text-base sm:text-lg font-bold text-slate-800">
-                  Thu tiền tại quầy
+                  {{ 'payments.desk.heading' | t }}
                 </h2>
               </div>
             </div>
@@ -259,8 +257,8 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   [(ngModel)]="searchReservationId"
                   [disabled]="isSubmittingPayment() || isAddingFolioItem() || savingAdjustment()"
                   (keyup.enter)="loadFolio()"
-                  aria-label="Tìm Folio theo mã đặt phòng (RES-...), số phòng hoặc UUID"
-                placeholder="Mã đặt phòng hoặc số phòng"
+                  [attr.aria-label]="'payments.desk.label' | t"
+                  [placeholder]="'payments.desk.prompt' | t"
                   class="w-full min-h-11 pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono"
                 />
               </div>
@@ -275,7 +273,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 } @else {
                   <i class="pi pi-search text-xs"></i>
                 }
-                <span>Tra cứu</span>
+                <span>{{ 'payments.desk.find' | t }}</span>
               </button>
             </div>
           </div>
@@ -283,7 +281,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           <!-- Quick picks from loaded branch reservations -->
           @if (recentReservations().length > 0 && !folio()) {
             <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
-              <span class="text-slate-500 font-medium mr-1">Gợi ý nhanh:</span>
+              <span class="text-slate-500 font-medium mr-1">{{ 'payments.desk.suggestions' | t }}</span>
               @for (resItem of recentReservations().slice(0, 6); track resItem.id) {
                 <button
                   type="button"
@@ -640,7 +638,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       @for (p of f.payments; track p.id) {
                         <div class="flex items-center justify-between text-xs p-2 rounded-lg bg-white border border-slate-100 gap-2">
                           <div class="flex flex-wrap items-center gap-2">
-                            <span [class]="getMethodBadgeClass(p.method)">{{ p.methodName || getMethodLabel(p.method) }}</span>
+                            <span [class]="getMethodBadgeClass(p.method)">{{ getMethodLabel(p.method) }}</span>
                             @if (isRefundTransaction(p)) {
                               <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                 Hoàn tiền
@@ -877,7 +875,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                   <button
                     type="button"
                     (click)="submitPayment(f.reservationId)"
-                    [disabled]="savingAdjustment() || isAddingFolioItem() || paymentAmount <= 0 || paymentAmount > f.remainingBalance || isSubmittingPayment() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
+                    [disabled]="savingAdjustment() || isAddingFolioItem() || paymentAmount <= 0 || paymentAmount > f.remainingBalance || isSubmittingPayment() || isSubmittingCashierShift() || (paymentMethod() === PaymentMethod.BankTransfer && !isBankTransferConfirmed())"
                     class="w-full min-h-11 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs transition-colors shadow-2xs disabled:opacity-50 flex items-center justify-center gap-2 mt-2 cursor-pointer disabled:cursor-not-allowed tabular-nums"
                   >
                     @if (isSubmittingPayment()) {
@@ -1235,7 +1233,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       @for (p of sr.payments; track p.id) {
                         <div class="p-3 text-xs flex flex-wrap items-center justify-between gap-2 hover:bg-slate-50/60 transition-colors">
                           <div class="flex items-center gap-2 flex-wrap">
-                            <span [class]="getMethodBadgeClass(p.method)">{{ p.methodName || getMethodLabel(p.method) }}</span>
+                            <span [class]="getMethodBadgeClass(p.method)">{{ getMethodLabel(p.method) }}</span>
                             @if (isRefundTransaction(p)) {
                               <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">
                                 Hoàn tiền
@@ -1248,8 +1246,8 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                             }
                           </div>
                           <div class="flex items-center gap-3">
-                            @if (p.transactionRef) {
-                              <span class="text-[11px] text-slate-500 font-mono">Ref: {{ p.transactionRef }}</span>
+                            @if (businessReference(p.transactionRef); as ref) {
+                              <span class="text-[11px] text-slate-500 font-mono break-all">Ref: {{ ref }}</span>
                             }
                             @if (isRefundTransaction(p)) {
                               <span data-testid="shift-payment-amount" class="font-bold text-rose-600 tabular-nums">-{{ absAmount(p.amount) | vndCurrency }}</span>
@@ -1338,32 +1336,31 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                 (ngModelChange)="onFilterChange()"
                 class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
-                <option [ngValue]="null">Tất cả phương thức</option>
-                <option [ngValue]="PaymentMethod.Cash">Tiền mặt</option>
-                <option [ngValue]="PaymentMethod.BankTransfer">VietQR / Chuyển khoản (SePay)</option>
+                <option [ngValue]="null">{{ i18n?.t('payments.filter.anyMethod') ?? 'Tất cả phương thức' }}</option>
+                <option [ngValue]="PaymentMethod.Cash">{{ getMethodLabel(PaymentMethod.Cash) }}</option>
+                <option [ngValue]="PaymentMethod.BankTransfer">{{ i18n?.t('payments.filter.transfer') ?? 'VietQR / Chuyển khoản (SePay)' }}</option>
                 @if (showVnpay) {
-                  <option [ngValue]="PaymentMethod.CreditCard">Thẻ tín dụng</option>
-                  <option [ngValue]="PaymentMethod.VNPay">VNPay</option>
+                  <option [ngValue]="PaymentMethod.CreditCard">{{ getMethodLabel(PaymentMethod.CreditCard) }}</option>
+                  <option [ngValue]="PaymentMethod.VNPay">{{ getMethodLabel(PaymentMethod.VNPay) }}</option>
                 }
               </select>
             </div>
 
             <!-- Filter: Payment Status -->
             <div>
-              <label for="filterStatusSelect" class="block text-[11px] font-medium text-slate-500 mb-1">Trạng thái:</label>
+              <label for="filterStatusSelect" class="block text-[11px] font-medium text-slate-500 mb-1">{{ i18n?.t('payments.filter.status') ?? 'Trạng thái' }}:</label>
               <select
                 id="filterStatusSelect"
                 [(ngModel)]="filterStatus"
                 (ngModelChange)="onFilterChange()"
                 class="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 text-xs bg-white text-slate-700 focus:outline-none focus:ring-1 focus:ring-emerald-500"
               >
-                <option [ngValue]="null">Tất cả trạng thái</option>
-                <option [ngValue]="PaymentStatus.Completed">Thành công</option>
-                <option [ngValue]="PaymentStatus.Processing">Đang xử lý</option>
-                <option [ngValue]="PaymentStatus.Pending">Chờ xử lý</option>
-                <option [ngValue]="PaymentStatus.Failed">Thất bại</option>
-                <option [ngValue]="PaymentStatus.Cancelled">Đã hủy</option>
-                <option [ngValue]="PaymentStatus.Refunded">Đã hoàn tiền</option>
+                <option [ngValue]="null">{{ i18n?.t('payments.filter.anyStatus') ?? 'Tất cả trạng thái' }}</option>
+                <option [ngValue]="PaymentStatus.Completed">{{ getStatusLabel(PaymentStatus.Completed) }}</option>
+                <option [ngValue]="PaymentStatus.Pending">{{ getStatusLabel(PaymentStatus.Pending) }}</option>
+                <option [ngValue]="PaymentStatus.Expired">{{ getStatusLabel(PaymentStatus.Expired) }}</option>
+                <option [ngValue]="PaymentStatus.Failed">{{ getStatusLabel(PaymentStatus.Failed) }}</option>
+                <option [ngValue]="PaymentStatus.Refunded">{{ getStatusLabel(PaymentStatus.Refunded) }}</option>
               </select>
             </div>
 
@@ -1434,12 +1431,12 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       }
                     </div>
                     <span [class]="getStatusBadgeClass(p.status)">
-                      {{ p.statusName || getStatusLabel(p.status) }}
+                      {{ getStatusLabel(p.status) }}
                     </span>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
                     <span [class]="getMethodBadgeClass(p.method)">
-                      {{ p.methodName || getMethodLabel(p.method) }}
+                      {{ getMethodLabel(p.method) }}
                     </span>
                     <div class="text-[11px] font-mono tabular-nums">
                       <span class="text-slate-600">{{ formatUtc(p.createdAtUtc) }}</span>
@@ -1457,8 +1454,8 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                         Xem Folio
                       </button>
                     }
-                    @if (p.transactionRef) {
-                      <span class="font-mono">Ref: {{ p.transactionRef }}</span>
+                    @if (businessReference(p.transactionRef); as ref) {
+                      <span class="font-mono break-all">Ref: {{ ref }}</span>
                     }
                   </div>
                   @if (p.notes) {
@@ -1529,20 +1526,20 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
                       <!-- Method Badge -->
                       <td class="py-3 px-3.5">
                         <span [class]="getMethodBadgeClass(p.method)">
-                          {{ p.methodName || getMethodLabel(p.method) }}
+                          {{ getMethodLabel(p.method) }}
                         </span>
                       </td>
 
                       <!-- Status Badge -->
                       <td class="py-3 px-3.5">
                         <span [class]="getStatusBadgeClass(p.status)">
-                          {{ p.statusName || getStatusLabel(p.status) }}
+                          {{ getStatusLabel(p.status) }}
                         </span>
                       </td>
 
                       <!-- Transaction Ref -->
                       <td class="py-3 px-3.5 text-slate-600 font-mono text-[11px]">
-                        {{ p.transactionRef || '—' }}
+                        {{ businessReference(p.transactionRef) || '—' }}
                       </td>
 
                       <!-- CreatedAt UTC + Business Time (VN) -->
@@ -1576,6 +1573,7 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
           <app-refund-approval
             [initialSearchCode]="refundSearchCode()"
             [autoOpenTrigger]="refundAutoOpenTrigger()"
+            (payoutConfirmed)="onRefundPaid($event)"
           ></app-refund-approval>
         }
       }
@@ -1705,6 +1703,8 @@ export function formatUtcDateTimeString(isoString: string | null | undefined): s
   `
 })
 export class PaymentsPage implements OnInit, OnDestroy {
+  readonly i18n = inject(I18nService, { optional: true });
+  readonly businessReference = businessReference;
   readonly authService = inject(AuthService);
   private readonly paymentService = inject(PaymentService);
   private readonly notificationService = inject(NotificationService, { optional: true });
@@ -1754,6 +1754,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   readonly isLoadingCashierShift = signal<boolean>(false);
   readonly isSubmittingCashierShift = signal<boolean>(false);
   readonly cashierShiftError = signal<string | null>(null);
+  readonly cashierShiftUnavailable = signal(true);
   private cashierShiftRequestId = 0;
   private cashierShiftCurrentSub?: Subscription;
   private cashierShiftHistorySub?: Subscription;
@@ -1765,7 +1766,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   // Stream 1: Summary State (Daily Revenue)
   summaryDate = getTodayVietnamDateString();
-  summaryDateObj: Date = new Date();
+  summaryDateObj: Date = parseCalendarDate(getTodayVnDateString()) ?? new Date();
   readonly todayDate: Date = new Date();
   readonly summary = signal<PaymentSummaryViewDto | null>(null);
   readonly isLoadingSummary = signal<boolean>(false);
@@ -1785,7 +1786,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   // Stream 1B: Shift Report State (Cashier Shift Audit)
   shiftDate = getTodayVietnamDateString();
-  shiftDateObj: Date = new Date();
+  shiftDateObj: Date = parseCalendarDate(getTodayVnDateString()) ?? new Date();
   readonly selectedShiftType = signal<ShiftType>(ShiftType.Morning);
   readonly ShiftType = ShiftType;
   readonly SHIFT_TYPE_LABELS = SHIFT_TYPE_LABELS;
@@ -1944,9 +1945,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
         this.lastProcessedPaymentNotifId = latest.id;
         untracked(() => {
           this.loadFolio(activeFolio.reservationId);
-          this.loadSummary();
-          this.loadPayments();
-          this.loadShiftReport();
+          this.refreshCashierTotals();
         });
       }
     });
@@ -2106,6 +2105,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.isLoadingCashierShift.set(false);
     this.isSubmittingCashierShift.set(false);
     this.cashierShiftError.set(message);
+    this.cashierShiftUnavailable.set(true);
   }
 
   /**
@@ -2131,6 +2131,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       return;
     }
     this.loadPayments();
+    this.loadCashierShiftData();
   }
 
   handlePropertyContextChange(propId: string | null, canRead: boolean = this.canReadPayments()): void {
@@ -2177,6 +2178,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.cashierShiftRequestId++;
     this.activeCashierShift.set(null);
     this.cashierShiftHistory.set([]);
+    this.cashierShiftUnavailable.set(true);
     this.cashierShiftError.set(null);
     this.isLoadingCashierShift.set(false);
     this.isSubmittingCashierShift.set(false);
@@ -2202,96 +2204,146 @@ export class PaymentsPage implements OnInit, OnDestroy {
     this.loadCashierShiftData();
   }
 
+  private refreshCashierTotals(): void {
+    this.loadSummary();
+    this.loadPayments();
+    this.loadShiftReport();
+    this.loadCashierShiftData();
+  }
+
+  onRefundPaid(propertyId: string): void {
+    if (!this.isCurrentCashierProperty(propertyId)) return;
+    const reservationId = this.folio()?.reservationId;
+    if (reservationId && !this.isSubmittingPayment()) this.loadFolio(reservationId);
+    this.refreshCashierTotals();
+  }
+
+  private isCurrentCashierProperty(propertyId: string): boolean {
+    return this.activePropertyId() === propertyId && this.canReadPayments() && !this.isAccessDenied();
+  }
+
+  private invalidateCashierShift(message: string): void {
+    this.cashierShiftRequestId++;
+    this.activeCashierShift.set(null);
+    this.cashierShiftHistory.set([]);
+    this.isLoadingCashierShift.set(false);
+    this.isSubmittingCashierShift.set(false);
+    this.cashierShiftUnavailable.set(true);
+    this.cashierShiftError.set(message);
+  }
+
   loadCashierShiftData(): void {
     const shiftService = this.resolveCashierShiftService();
     const propId = this.activePropertyId();
-    if (!shiftService || !propId || !this.canReadPayments() || this.isAccessDenied()) {
+    if (!propId || !this.isCurrentCashierProperty(propId) || this.isSubmittingCashierShift()) return;
+    if (!shiftService) {
+      this.invalidateCashierShift('Không thể kết nối dịch vụ ca thu ngân.');
       return;
     }
 
     const reqId = ++this.cashierShiftRequestId;
+    const isCurrent = () => reqId === this.cashierShiftRequestId && this.isCurrentCashierProperty(propId);
     this.isLoadingCashierShift.set(true);
     this.cashierShiftError.set(null);
-
-    if (this.cashierShiftCurrentSub && !this.cashierShiftCurrentSub.closed) {
-      this.cashierShiftCurrentSub.unsubscribe();
-    }
-    if (this.cashierShiftHistorySub && !this.cashierShiftHistorySub.closed) {
-      this.cashierShiftHistorySub.unsubscribe();
-    }
+    this.cashierShiftHistory.set([]);
+    this.cashierShiftCurrentSub?.unsubscribe();
+    this.cashierShiftHistorySub?.unsubscribe();
 
     this.cashierShiftCurrentSub = shiftService.getCurrentShift().subscribe({
       next: (res) => {
-        if (reqId !== this.cashierShiftRequestId) return;
+        if (!isCurrent()) return;
+        if (res.hasActiveShift && (!res.shift || res.shift.propertyId !== propId ||
+            res.shift.status !== 'Open' || !Number.isFinite(res.shift.expectedCashVnd))) {
+          this.invalidateCashierShift('Thông tin ca không khớp với chi nhánh hiện tại. Vui lòng tải lại.');
+          return;
+        }
         this.activeCashierShift.set(res.hasActiveShift ? res.shift : null);
+        this.cashierShiftUnavailable.set(false);
         this.isLoadingCashierShift.set(false);
-        this.cdr?.markForCheck();
       },
       error: (err: HttpErrorResponse) => {
-        if (reqId !== this.cashierShiftRequestId) return;
-        this.isLoadingCashierShift.set(false);
-        this.cashierShiftError.set(err.error?.message || 'Không thể tải thông tin ca thu ngân hiện tại.');
-        this.cdr?.markForCheck();
+        if (!isCurrent()) return;
+        if (err.status === 403) {
+          this.handleAccessDenied();
+          return;
+        }
+        this.invalidateCashierShift(err.error?.message || 'Không thể tải thông tin ca thu ngân hiện tại.');
       }
     });
 
+    if (!isCurrent()) return;
     this.cashierShiftHistorySub = shiftService.getHistory(1, 20).subscribe({
       next: (res) => {
-        if (reqId !== this.cashierShiftRequestId) return;
-        this.cashierShiftHistory.set(res.items ?? []);
-        this.cdr?.markForCheck();
+        if (isCurrent()) this.cashierShiftHistory.set((res.items ?? []).filter(item => item.propertyId === propId));
       },
       error: () => {
-        // Non-blocking: history failure doesn't wipe current shift card
+        // History is supplementary. Its failure never invalidates the current drawer.
       }
     });
   }
 
+  private canSubmitShift(propertyId: string): boolean {
+    return this.isCurrentCashierProperty(propertyId) && this.canMutateCashierShift() &&
+      !this.isSubmittingPayment() && !this.isSubmittingCashierShift() &&
+      !this.isLoadingCashierShift() && !this.cashierShiftUnavailable();
+  }
+
   onOpenCashierShift(request: OpenCashierShiftRequest): void {
     const shiftService = this.resolveCashierShiftService();
-    if (!shiftService || !this.canMutateCashierShift() || this.isSubmittingCashierShift()) {
-      return;
-    }
+    const propId = this.activePropertyId();
+    if (!shiftService || !propId || !this.canSubmitShift(propId) || this.activeCashierShift()) return;
 
     this.isSubmittingCashierShift.set(true);
     this.cashierShiftError.set(null);
-
     this.cashierShiftMutateSub = shiftService.openShift(request).subscribe({
       next: (openedShift) => {
+        if (!this.isCurrentCashierProperty(propId)) return;
         this.activeCashierShift.set(openedShift);
         this.isSubmittingCashierShift.set(false);
         this.loadCashierShiftData();
-        this.cdr?.markForCheck();
       },
       error: (err: HttpErrorResponse) => {
-        this.isSubmittingCashierShift.set(false);
-        this.cashierShiftError.set(err.error?.message || 'Không thể mở ca thu ngân mới.');
-        this.cdr?.markForCheck();
+        if (!this.isCurrentCashierProperty(propId)) return;
+        this.invalidateCashierShift(err.error?.message || 'Không thể xác nhận mở ca. Tải lại ca trước khi thử lại.');
       }
     });
   }
 
   onCloseCashierShift(request: CloseCashierShiftRequest): void {
     const shiftService = this.resolveCashierShiftService();
+    const propId = this.activePropertyId();
     const current = this.activeCashierShift();
-    if (!shiftService || !current || !this.canMutateCashierShift() || this.isSubmittingCashierShift()) {
-      return;
-    }
+    if (!shiftService || !propId || !current || current.propertyId !== propId || !this.canSubmitShift(propId)) return;
 
     this.isSubmittingCashierShift.set(true);
     this.cashierShiftError.set(null);
-
-    this.cashierShiftMutateSub = shiftService.closeShift(current.id, request).subscribe({
+    // Confirm the counted balance still belongs to the current drawer before writing.
+    this.cashierShiftMutateSub = shiftService.getCurrentShift().pipe(
+      take(1),
+      switchMap(({ hasActiveShift, shift }) => {
+        if (!this.isCurrentCashierProperty(propId)) return EMPTY;
+        if (!hasActiveShift || !shift || shift.id !== current.id || shift.propertyId !== propId || shift.status !== 'Open') {
+          this.invalidateCashierShift('Ca thu ngân đã thay đổi. Vui lòng tải lại trước khi chốt két.');
+          return EMPTY;
+        }
+        if (shift.expectedCashVnd !== current.expectedCashVnd) {
+          this.activeCashierShift.set(shift);
+          this.isSubmittingCashierShift.set(false);
+          this.cashierShiftError.set('Số tiền dự kiến đã thay đổi. Vui lòng kiểm đếm lại trước khi đóng ca.');
+          return EMPTY;
+        }
+        return shiftService.closeShift(current.id, request);
+      })
+    ).subscribe({
       next: () => {
+        if (!this.isCurrentCashierProperty(propId)) return;
         this.activeCashierShift.set(null);
         this.isSubmittingCashierShift.set(false);
         this.loadCashierShiftData();
-        this.cdr?.markForCheck();
       },
       error: (err: HttpErrorResponse) => {
-        this.isSubmittingCashierShift.set(false);
-        this.cashierShiftError.set(err.error?.message || 'Không thể đóng ca thu ngân.');
-        this.cdr?.markForCheck();
+        if (!this.isCurrentCashierProperty(propId)) return;
+        this.invalidateCashierShift(err.error?.message || 'Không thể xác nhận đóng ca. Tải lại ca trước khi thử lại.');
       }
     });
   }
@@ -2339,7 +2391,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   onShiftDateObjChange(newDate: Date): void {
     if (!newDate) return;
-    this.shiftDate = getTodayVietnamDateString(newDate);
+    this.shiftDate = formatCalendarDate(newDate) || getTodayVietnamDateString();
     this.loadShiftReport();
   }
 
@@ -2366,7 +2418,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   isRefundTransaction(p: PaymentDto): boolean {
     if (p.amount < 0) return true;
-    if (p.status === PaymentStatus.Refunded) return true;
+    if (statusCode(p.status) === PaymentStatus.Refunded) return true;
     const statusName = (p.statusName || '').toLowerCase();
     if (statusName.includes('refund') || statusName.includes('hoàn')) return true;
     const txRef = (p.transactionRef || '').toUpperCase();
@@ -2602,39 +2654,18 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
   /** P-1: Convert PrimeNG DatePicker Date object to YYYY-MM-DD string for summary API */
   onSummaryDateObjChange(date: Date | null): void {
-    if (date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      this.summaryDate = `${y}-${m}-${d}`;
-    } else {
-      this.summaryDate = getTodayVietnamDateString();
-    }
+    this.summaryDate = formatCalendarDate(date) || getTodayVietnamDateString();
     this.onSummaryDateChange();
   }
 
   /** P-2: Convert filter DatePicker dates to YYYY-MM-DD strings */
   onFilterDateFromChange(date: Date | null): void {
-    if (date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      this.filterDateFrom = `${y}-${m}-${d}`;
-    } else {
-      this.filterDateFrom = '';
-    }
+    this.filterDateFrom = formatCalendarDate(date);
     this.onFilterChange();
   }
 
   onFilterDateToChange(date: Date | null): void {
-    if (date) {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, '0');
-      const d = String(date.getDate()).padStart(2, '0');
-      this.filterDateTo = `${y}-${m}-${d}`;
-    } else {
-      this.filterDateTo = '';
-    }
+    this.filterDateTo = formatCalendarDate(date);
     this.onFilterChange();
   }
 
@@ -2643,15 +2674,15 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   getMethodLabel(method: number): string {
-    return PAYMENT_METHOD_LABELS[method] || 'Khác';
+    return methodLabel(method, this.i18n);
   }
 
   getStatusLabel(status: number): string {
-    return PAYMENT_STATUS_LABELS[status] || 'Không xác định';
+    return statusLabel(status, this.i18n);
   }
 
   getMethodBadgeClass(method: number): string {
-    switch (method) {
+    switch (methodCode(method)) {
       case PaymentMethod.Cash:
         return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800';
       case PaymentMethod.BankTransfer:
@@ -2666,15 +2697,14 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   getStatusBadgeClass(status: number): string {
-    switch (status) {
+    switch (statusCode(status)) {
       case PaymentStatus.Completed:
         return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-100 text-emerald-800';
-      case PaymentStatus.Processing:
-        return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-100 text-blue-800';
       case PaymentStatus.Pending:
         return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-100 text-amber-800';
       case PaymentStatus.Failed:
         return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-100 text-rose-800';
+      case PaymentStatus.Expired:
       case PaymentStatus.Cancelled:
         return 'inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-700';
       case PaymentStatus.Refunded:
@@ -2729,7 +2759,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       (p) =>
         p.reservationId &&
         (p.reservationId.toLowerCase() === lower ||
-          (p.transactionRef && p.transactionRef.toLowerCase() === lower))
+          (businessReference(p.transactionRef)?.toLowerCase() === lower))
     );
     if (fromPayments?.reservationId) {
       return fromPayments.reservationId;
@@ -2739,7 +2769,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
       (p) =>
         p.reservationId &&
         (p.reservationId.toLowerCase() === lower ||
-          (p.transactionRef && p.transactionRef.toLowerCase() === lower))
+          (businessReference(p.transactionRef)?.toLowerCase() === lower))
     );
     return fromShift?.reservationId || null;
   }
@@ -3013,7 +3043,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
   }
 
   submitPayment(reservationId: string): void {
-    if (this.savingAdjustment() || this.isAccessDenied() || this.isSubmittingPayment()) return;
+    if (this.savingAdjustment() || this.isAccessDenied() || this.isSubmittingPayment() || this.isSubmittingCashierShift()) return;
     const propId = this.activePropertyId();
     if (!propId) return;
 
@@ -3095,7 +3125,11 @@ export class PaymentsPage implements OnInit, OnDestroy {
         next: (payment) => {
           this.isSubmittingPayment.set(false);
           this.activePaymentIntent = null;
-          if (this.folio()?.reservationId !== reservationId || this.activePropertyId() !== propId) return;
+          if (!this.isCurrentCashierProperty(propId)) return;
+          if (this.folio()?.reservationId !== reservationId) {
+            this.refreshCashierTotals();
+            return;
+          }
 
           const activeFolio = this.folio();
           const guestName = activeFolio?.guestName || 'Khách hàng';
@@ -3106,8 +3140,8 @@ export class PaymentsPage implements OnInit, OnDestroy {
             reservationId: payment.reservationId || reservationId,
             guestName,
             amount: payment.amount,
-            methodName: payment.methodName || this.getMethodLabel(payment.method),
-            transactionRef: payment.transactionRef,
+            methodName: this.getMethodLabel(payment.method),
+            transactionRef: businessReference(payment.transactionRef) ?? undefined,
             createdAtUtc: payment.createdAtUtc
           });
 
@@ -3119,9 +3153,7 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
           // Refresh Folio and all data streams independently (preserving shiftDate and shiftType)
           this.loadFolio(reservationId);
-          this.loadSummary();
-          this.loadPayments();
-          this.loadShiftReport();
+          this.refreshCashierTotals();
           this.cdr?.markForCheck();
         },
         error: (err: HttpErrorResponse) => {
@@ -3134,6 +3166,9 @@ export class PaymentsPage implements OnInit, OnDestroy {
 
           if (isDefinitiveBusinessError) {
             this.activePaymentIntent = null;
+          } else if (this.isCurrentCashierProperty(propId)) {
+            // An interrupted response does not say whether the payment was committed.
+            this.loadCashierShiftData();
           }
 
           this.folioError.set(err?.error?.message || 'Giao dịch thu tiền thất bại. Vui lòng kiểm tra lại thông tin.');
