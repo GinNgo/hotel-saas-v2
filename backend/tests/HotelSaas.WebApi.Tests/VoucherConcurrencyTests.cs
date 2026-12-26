@@ -61,7 +61,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
                     var property = new Property
                     {
                         Id = Guid.NewGuid(), TenantId = tenant, Name = code, Slug = code,
-                        Code = code, Address = code, City = "Da Nang", IsPublished = true,
+                        Code = code, Address = code, City = "Da Nang", ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true,
                         Status = PropertyStatus.Active, CheckInTime = new(14, 0), CheckOutTime = new(12, 0)
                     };
                     var type = new RoomType

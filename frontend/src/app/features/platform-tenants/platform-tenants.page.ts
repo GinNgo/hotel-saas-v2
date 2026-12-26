@@ -25,6 +25,7 @@ import {
   SupportDiagnosticSnapshotDto
 } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
+import { publicationLabel } from '../../core/models/property-publication.model';
 import { TranslatePipe } from '../../core/i18n';
 
 type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
@@ -169,8 +170,8 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                     </span>
                     <h2 class="text-lg font-bold text-slate-900 dark:text-slate-100">{{ t.name }}</h2>
                     <app-status-badge
-                      [status]="t.statusName"
-                      [customLabel]="t.statusName === 'Active' ? 'Đang hoạt động' : t.statusName === 'Suspended' ? 'Tạm đình chỉ' : t.statusName"
+                      [status]="t.statusName || 'Unknown'"
+                      [customLabel]="t.statusName === 'Active' ? 'Đang hoạt động' : t.statusName === 'Suspended' ? 'Tạm đình chỉ' : (t.statusName || 'Chưa có trạng thái')"
                       [color]="t.statusName === 'Active' ? 'emerald' : t.statusName === 'Suspended' ? 'rose' : 'amber'"
                     />
                   </div>
@@ -179,28 +180,28 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                     @if (t.email) {
                       <span><i class="pi pi-envelope mr-1" aria-hidden="true"></i>{{ t.email }}</span>
                     }
-                    <span><i class="pi pi-box mr-1 text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i><strong>{{ t.subscriptionTierName }}</strong> ({{ t.subscriptionStatus }})</span>
-                    <span class="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">Đã thu SaaS: {{ t.totalSaasPaid | vndCurrency }}</span>
+                    <span><i class="pi pi-box mr-1 text-indigo-600 dark:text-indigo-400" aria-hidden="true"></i><strong>{{ t.subscriptionTierName || 'Chưa có gói' }}</strong> @if (t.subscriptionStatus) { <span>({{ t.subscriptionStatus === 'Active' ? 'Đang hoạt động' : t.subscriptionStatus }})</span> }</span>
+                    <span class="font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">Tiền gói đã thu: {{ t.totalSaasPaid | vndCurrency }}</span>
                   </div>
                 </div>
 
                 <div class="flex items-center gap-3 flex-wrap">
                   <div class="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl border border-slate-200/70 dark:border-slate-700 tabular-nums">
-                    <div>Phòng: <strong>{{ t.roomCount }}</strong> / {{ t.maxRoomsAllowed >= 999 ? 'Không giới hạn' : t.maxRoomsAllowed }}</div>
-                    <div>Nhân sự: <strong>{{ t.staffCount }}</strong> / {{ t.maxStaffAllowed >= 999 ? 'Không giới hạn' : t.maxStaffAllowed }}</div>
+                    <div>Phòng: <strong>{{ t.roomCount ?? '—' }}</strong> / {{ t.maxRoomsAllowed >= 999 ? 'Không giới hạn' : (t.maxRoomsAllowed ?? '—') }}</div>
+                    <div>Nhân sự: <strong>{{ t.staffCount ?? '—' }}</strong> / {{ t.maxStaffAllowed >= 999 ? 'Không giới hạn' : (t.maxStaffAllowed ?? '—') }}</div>
                   </div>
 
                   <button
                     type="button"
                     (click)="toggleTenantStatus(t)"
-                    [disabled]="busyId() !== null"
+                    [disabled]="busyId() !== null || (t.statusName !== 'Active' && t.statusName !== 'Suspended')"
                     class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-50"
                     [ngClass]="t.statusName === 'Active'
                       ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100'
                       : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100'"
                   >
                     <i [class]="t.statusName === 'Active' ? 'pi pi-ban' : 'pi pi-check'" aria-hidden="true"></i>
-                    <span>{{ t.statusName === 'Active' ? 'Tạm đình chỉ' : 'Kích hoạt lại' }}</span>
+                    <span>{{ t.statusName === 'Active' ? 'Tạm đình chỉ' : t.statusName === 'Suspended' ? 'Kích hoạt lại' : 'Chưa rõ trạng thái' }}</span>
                   </button>
                 </div>
               </div>
@@ -208,8 +209,8 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
               <!-- Branches / Publish Approval -->
               <div class="p-4 bg-slate-50/50 dark:bg-slate-800/40">
                 <div class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-2.5 flex flex-wrap gap-x-4 gap-y-1 items-center justify-between tabular-nums">
-                  <span>Chi nhánh ({{ t.branches.length }})</span>
-                  <span>{{ t.publishedBranchesCount }} đã xuất bản · {{ t.activeBranchesCount }} hoạt động</span>
+                  <span>{{ onlyPendingPublish() ? 'Chờ duyệt' : 'Chi nhánh' }} ({{ t.branches.length }})</span>
+                  <span>Toàn chuỗi · {{ t.publishedBranchesCount ?? '—' }} mở bán · {{ t.activeBranchesCount ?? '—' }} hoạt động</span>
                 </div>
 
                 @if (t.branches.length === 0) {
@@ -220,36 +221,43 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                       <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5 flex flex-wrap items-center justify-between gap-3">
                         <div class="min-w-0">
                           <div class="flex items-center gap-2 flex-wrap">
-                            <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{{ b.code }}</span>
+                            <span class="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">{{ b.code === 'MAIN' ? 'Cơ sở chính' : b.code }}</span>
                             <span class="text-sm font-semibold text-slate-900 dark:text-slate-100">{{ b.name }}</span>
                           </div>
                           <div class="text-xs text-slate-500 dark:text-slate-400 mt-1 flex items-center gap-2 flex-wrap tabular-nums">
                             <span>{{ b.city || '—' }}</span>
                             <span aria-hidden="true">&bull;</span>
-                            <span>{{ b.roomCount }} phòng</span>
+                            <span>{{ b.roomCount ?? '—' }} phòng</span>
                             <span aria-hidden="true">&bull;</span>
                             <app-status-badge
-                              [status]="b.isPublished"
-                              [customLabel]="b.isPublished ? 'Đã xuất bản' : 'Chờ duyệt B2C'"
+                              [status]="publicationLabel(b)" type="custom"
+                              [customLabel]="publicationLabel(b)"
                               [color]="b.isPublished ? 'emerald' : 'amber'"
                             />
                           </div>
+                          @if (b.reviewNote) {
+                            <p class="mt-1 wrap-anywhere text-xs text-amber-800 dark:text-amber-200">{{ b.reviewNote }}</p>
+                          }
                         </div>
 
-                        <button
-                          type="button"
-                          (click)="toggleBranchPublish(b)"
-                          [attr.aria-label]="(b.isPublished ? 'Gỡ xuất bản ' : 'Duyệt xuất bản ') + b.name + ' · ' + t.name"
-                          [disabled]="busyId() !== null"
-                          class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3.5 py-2 rounded-xl text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50"
-                          [ngClass]="b.isPublished
-                            ? 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600'
-                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'"
-                        >
-                          <i [class]="b.isPublished ? 'pi pi-eye-slash' : 'pi pi-globe'" aria-hidden="true"></i>
-                          @if (busyId() === b.id) { <i class="pi pi-spin pi-spinner" aria-hidden="true"></i> }
-                          <span>{{ b.isPublished ? 'Gỡ xuất bản' : 'Duyệt xuất bản' }}</span>
-                        </button>
+                        @if (b.reviewStatus === 'Pending' || b.reviewStatus === 'Approved') {
+                          <div class="flex flex-wrap gap-2">
+                            @if (b.reviewStatus === 'Pending') {
+                              <button type="button" (click)="reviewBranch(b, true)"
+                                [attr.aria-label]="'Duyệt hồ sơ ' + b.name + ' · ' + t.name"
+                                [disabled]="busyId() !== null"
+                                class="min-h-11 rounded-xl px-3 text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white disabled:opacity-50">
+                                Duyệt hồ sơ
+                              </button>
+                            }
+                            <button type="button" (click)="requestReviewNote(b)"
+                              [attr.aria-label]="(b.reviewStatus === 'Pending' ? 'Yêu cầu bổ sung ' : 'Thu hồi duyệt ') + b.name + ' · ' + t.name"
+                              [disabled]="busyId() !== null"
+                              class="min-h-11 rounded-xl px-3 text-xs font-bold border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 disabled:opacity-50">
+                              {{ b.reviewStatus === 'Pending' ? 'Yêu cầu bổ sung' : 'Thu hồi duyệt' }}
+                            </button>
+                          </div>
+                        }
                       </div>
                     }
                   </div>
@@ -264,9 +272,9 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-5 shadow-2xs space-y-4">
         <div class="flex items-center justify-between gap-3 flex-wrap">
           <div>
-            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Quyền Hỗ trợ Kỹ thuật Tạm thời (Support Access Grants)</h2>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Quyền hỗ trợ kỹ thuật tạm thời</h2>
             <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-              Chỉ truy cập chẩn đoán được khi Tenant Owner cấp phép còn hiệu lực; mọi lượt truy cập được ghi SupportAuditLog.
+              Chủ cơ sở quyết định thời hạn hỗ trợ. Hệ thống ghi lại mỗi lần nhân viên truy cập để chẩn đoán.
             </p>
           </div>
           @if (!loadingGrants() && !grantsLoadFailed()) {
@@ -284,7 +292,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             <button type="button" class="min-h-11 px-3 font-semibold text-[var(--brand-primary)]" (click)="loadGrants()">Thử lại</button>
           </div>
         } @else if (sortedPlatformGrants().length === 0) {
-          <p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Chưa có Support Access Grant nào được Tenant cấp.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Hiện chưa có đối tác nào cấp quyền hỗ trợ.</p>
         } @else {
           <!-- Mobile Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
@@ -323,7 +331,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 <tr>
                   <th scope="col" class="py-3 px-3" [attr.aria-sort]="getGrantAriaSort('tenantName')">
                     <button type="button" (click)="toggleGrantSort('tenantName')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
-                      <span>Tenant</span>
+                      <span>Đối tác</span>
                       <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
                     </button>
                   </th>
@@ -385,6 +393,31 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
       </section>
     </div>
 
+    @if (returningBranch(); as branch) {
+      <div class="fixed inset-0 z-[65] flex items-center justify-center p-4 bg-slate-900/60"
+        role="dialog" aria-modal="true" aria-labelledby="review-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+        <form class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl p-5 space-y-4 shadow-xl"
+          (ngSubmit)="reviewBranch(branch, false)">
+          <h3 id="review-title" class="font-bold break-words">
+            {{ branch.reviewStatus === 'Pending' ? 'Yêu cầu bổ sung' : 'Thu hồi duyệt' }} · {{ branch.name }}
+          </h3>
+          @if (branch.isPublished) {
+            <p class="text-sm">Cơ sở sẽ ngừng nhận đặt phòng trực tuyến. Các đơn đã xác nhận vẫn được giữ.</p>
+          }
+          <label class="block text-sm">
+            Lý do gửi cho đối tác
+            <textarea name="reason" required maxlength="500" rows="4" [ngModel]="reviewNote()" (ngModelChange)="reviewNote.set($event)"
+              class="mt-2 block w-full p-3 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)]"></textarea>
+          </label>
+          <div class="flex gap-2 justify-end">
+            <button type="button" class="min-h-11 px-4 rounded-xl text-sm" [disabled]="busyId() !== null" (click)="returningBranch.set(null)">Hủy</button>
+            <button type="submit" class="min-h-11 px-4 rounded-xl text-sm font-bold bg-indigo-600 text-white disabled:opacity-50"
+              [disabled]="!reviewNote().trim() || busyId() !== null">{{ branch.reviewStatus === 'Pending' ? 'Gửi yêu cầu' : 'Thu hồi duyệt' }}</button>
+          </div>
+        </form>
+      </div>
+    }
+
     <!-- Diagnostic Snapshot Modal -->
     @if (diagnosticSnapshot(); as snap) {
       <div
@@ -404,7 +437,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
           <div class="px-6 py-4 bg-slate-900 text-white flex items-center justify-between">
             <div>
               <h3 id="diag-modal-title" class="text-base font-bold">
-                Diagnostic Snapshot — {{ snap.tenantName }} ({{ snap.tenantCode }})
+                Thông tin chẩn đoán · {{ snap.tenantName }} ({{ snap.tenantCode }})
               </h3>
               <p class="text-xs text-slate-300 mt-0.5 tabular-nums">
                 Phạm vi: {{ snap.scope }} &bull; Hết hạn: {{ snap.expiresAtUtc | businessDateTime }}
@@ -445,7 +478,7 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
                 <div class="p-3 rounded-xl border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
                   <div>
                     <div class="font-bold text-slate-900 dark:text-slate-100">{{ br.name }} ({{ br.code }})</div>
-                    <div class="text-slate-500 dark:text-slate-400">{{ br.isPublished ? 'Đã xuất bản' : 'Chưa xuất bản' }}</div>
+                    <div class="text-slate-500 dark:text-slate-400">{{ br.isPublished ? 'Đang mở bán' : 'Chưa mở bán' }}</div>
                   </div>
                   <div class="text-right font-mono tabular-nums">
                     <div>{{ br.roomCount }} phòng</div>
@@ -502,7 +535,7 @@ export class PlatformTenantsPage implements OnInit {
 
   readonly pendingPublishCount = computed(() =>
     this.tenants().reduce(
-      (sum, t) => sum + t.branches.filter(b => !b.isPublished).length,
+      (sum, t) => sum + t.branches.filter(b => b.reviewStatus === 'Pending').length,
       0
     )
   );
@@ -521,20 +554,23 @@ export class PlatformTenantsPage implements OnInit {
     const status = this.statusFilter();
     const pendingOnly = this.onlyPendingPublish();
 
-    const matches = this.tenants().filter(t => {
+    const candidates = pendingOnly
+      ? this.tenants().map(t => ({ ...t, branches: t.branches.filter(b => b.reviewStatus === 'Pending') }))
+      : this.tenants();
+    const matches = candidates.filter(t => {
       if (status !== 'ALL' && t.statusName !== status) return false;
-      if (pendingOnly && !t.branches.some(b => !b.isPublished)) return false;
+      if (pendingOnly && !t.branches.length) return false;
       if (kw) {
         const fields = [t.name, t.code, t.city, t.email, t.slug];
         if (!fields.some(field => field && normalize(field).includes(kw)) &&
-            !t.branches.some(b => (!pendingOnly || !b.isPublished) &&
+            !t.branches.some(b =>
               [b.name, b.code, b.city].some(field => field && normalize(field).includes(kw)))) return false;
       }
       return true;
     });
     if (this.tenantOrder() === 'name') return matches.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
     if (this.tenantOrder() === 'pending') {
-      const counts = new Map(matches.map(t => [t.id, t.branches.filter(b => !b.isPublished).length]));
+      const counts = new Map(matches.map(t => [t.id, t.branches.filter(b => b.reviewStatus === 'Pending').length]));
       return matches.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
     }
     return matches;
@@ -554,6 +590,7 @@ export class PlatformTenantsPage implements OnInit {
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
+    if (this.busyId() === null) this.returningBranch.set(null);
     if (this.diagnosticSnapshot()) {
       this.diagnosticSnapshot.set(null);
     }
@@ -663,38 +700,37 @@ export class PlatformTenantsPage implements OnInit {
       });
   }
 
-  toggleBranchPublish(branch: PlatformTenantBranchDto): void {
+  readonly publicationLabel = publicationLabel;
+  readonly returningBranch = signal<PlatformTenantBranchDto | null>(null);
+  readonly reviewNote = signal('');
+
+  requestReviewNote(branch: PlatformTenantBranchDto): void {
     if (this.busyId() !== null) return;
-    const targetPublished = !branch.isPublished;
+    this.reviewNote.set('');
+    this.returningBranch.set(branch);
+  }
+
+  reviewBranch(branch: PlatformTenantBranchDto, approve: boolean): void {
+    if (this.busyId() !== null || this.isLoading()) return;
+    if (branch.reviewStatus !== 'Pending' && (approve || branch.reviewStatus !== 'Approved')) return;
+    const note = approve ? undefined : this.reviewNote().trim();
+    if (!approve && (!note || note.length > 500 || this.returningBranch()?.id !== branch.id)) return;
     this.busyId.set(branch.id);
     this.governanceService
-      .approvePropertyPublish(branch.id, targetPublished)
+      .approvePropertyPublish(branch.id, approve, note)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: res => {
-          this.tenants.update(list =>
-            list.map(t => {
-              if (!t.branches.some(b => b.id === branch.id)) return t;
-              const nextBranches = t.branches.map(b =>
-                b.id === branch.id ? { ...b, isPublished: res.isPublished } : b
-              );
-              return {
-                ...t,
-                branches: nextBranches,
-                publishedBranchesCount: nextBranches.filter(b => b.isPublished).length
-              };
-            })
-          );
+        next: () => {
+          this.returningBranch.set(null);
           this.busyId.set(null);
-          this.alertService.success(
-            res.isPublished
-              ? `Đã phê duyệt xuất bản chi nhánh "${branch.name}".`
-              : `Đã gỡ xuất bản chi nhánh "${branch.name}".`
-          );
+          this.loadTenants();
+          this.alertService.success(approve
+            ? 'Đã duyệt hồ sơ. Đối tác có thể chủ động mở bán.'
+            : 'Đã gửi lý do cho đối tác. Cơ sở cần được duyệt lại.');
         },
         error: err => {
           this.busyId.set(null);
-          this.alertService.error(err?.error?.message || 'Không thể cập nhật trạng thái xuất bản chi nhánh.');
+          this.alertService.error(err?.error?.detail || err?.error?.message || 'Không thể cập nhật hồ sơ chi nhánh.');
         }
       });
   }

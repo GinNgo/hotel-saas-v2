@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Domain.Entities;
@@ -64,13 +65,7 @@ public sealed class GetPublicBrandsQueryHandler : IRequestHandler<GetPublicBrand
             return Array.Empty<PublicBrandDto>();
         }
 
-        var activeTenantIds = activeTenants.Keys.ToList();
-        var properties = await _context.Properties
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(p => p.Status == PropertyStatus.Active &&
-                        activeTenantIds.Contains(p.TenantId) &&
-                        p.IsPublished)
+        var properties = await PublicInventory.ForSale(_context)
             .OrderBy(p => p.Name)
             .ThenBy(p => p.Id)
             .ToListAsync(cancellationToken);

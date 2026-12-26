@@ -14,7 +14,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Subscriptions.Common;
 
-public static class SubscriptionCatalogHelper
+public static partial class SubscriptionCatalogHelper
 {
     public static List<SubscriptionPlanCatalogDto> BuildFallbackCatalog() => new()
     {
@@ -103,9 +103,9 @@ public static class SubscriptionCatalogHelper
         try
         {
             subscription = await context.Subscriptions.IgnoreQueryFilters().AsNoTracking()
-                .Where(s => s.TenantId == tenantId &&
-                    (s.Status == SubscriptionStatus.Active || s.Status == SubscriptionStatus.Trial))
+                .Where(s => s.TenantId == tenantId)
                 .OrderByDescending(s => s.CreatedAtUtc)
+                .ThenByDescending(s => s.Id)
                 .FirstOrDefaultAsync(cancellationToken);
         }
         catch (NotImplementedException)
@@ -113,7 +113,9 @@ public static class SubscriptionCatalogHelper
             return ResolvePlanForTier([], SubscriptionTier.Basic);
         }
 
-        var tier = subscription?.Tier ?? SubscriptionTier.Basic;
+        var tier = subscription == null || IsBlocked(subscription, DateTime.UtcNow)
+            ? SubscriptionTier.Basic
+            : subscription.Tier;
         return ResolvePlanForTier(await LoadCatalogAsync(context, false, cancellationToken), tier);
     }
 

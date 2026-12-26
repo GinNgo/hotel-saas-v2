@@ -965,7 +965,8 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.Contains(policies, p => p.SurchargeType == SurchargeType.LateCheckOut && p.FromTime == new TimeOnly(18, 0, 0) && p.ToTime == new TimeOnly(23, 59, 59) && p.Percentage == 100m);
 
         // UpdatePropertyCommand with IsPublished = null MUST NOT auto-publish
-        var updateHandler = new UpdatePropertyCommandHandler(db, tenantSvc, LocationService);
+        var updateHandler = new UpdatePropertyCommandHandler(db, tenantSvc, LocationService,
+            new CurrentPropertyService { IsTenantWide = true });
         var updatedNullPublish = await updateHandler.Handle(new UpdatePropertyCommand(
             PropertyId: createdEntity.Id,
             Name: "Da Nang Ocean Updated",
@@ -974,15 +975,17 @@ public sealed partial class ReportsAndAiSecurityTests
         Assert.False(updatedNullPublish.IsPublished);
         Assert.False(createdEntity.IsPublished);
 
-        // Explicit IsPublished = true toggles publish state
-        var updatedPublished = await updateHandler.Handle(new UpdatePropertyCommand(
+        // Editing the profile cannot stand in for the protected publication endpoint.
+        await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.BadRequestException>(() => updateHandler.Handle(new UpdatePropertyCommand(
             PropertyId: createdEntity.Id,
             Name: "Da Nang Ocean Updated",
             Address: "50 Vo Nguyen Giap",
             City: "Đà Nẵng",
-            IsPublished: true), CancellationToken.None);
-        Assert.True(updatedPublished.IsPublished);
-        Assert.True(createdEntity.IsPublished);
+            IsPublished: true), CancellationToken.None));
+        Assert.False(createdEntity.IsPublished);
+        var method = typeof(PropertiesController).GetMethod(nameof(PropertiesController.ChangePublication))!;
+        Assert.Contains(method.GetCustomAttributes<RequirePermissionAttribute>(true),
+            a => a.FunctionCode == "PROPERTIES" && a.RequiredAction == PermissionAction.Approve);
     }
 
     [Fact]

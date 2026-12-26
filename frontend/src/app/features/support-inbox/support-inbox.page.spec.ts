@@ -1,3 +1,4 @@
+import { ActivatedRoute, convertToParamMap } from '@angular/router';
 import { signal } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -87,7 +88,9 @@ describe('SupportInboxPage', () => {
   let fixture: ComponentFixture<SupportInboxPage>;
   let page: SupportInboxPage;
 
+  let topic: string | null = null;
   beforeEach(() => {
+    topic = null;
     vi.clearAllMocks();
     auth.currentUser$.next(staff);
     auth.activePropertyId.set('prop');
@@ -98,6 +101,7 @@ describe('SupportInboxPage', () => {
     TestBed.configureTestingModule({
       imports: [SupportInboxPage],
       providers: [
+        { provide: ActivatedRoute, useValue: { snapshot: { get queryParamMap() { return convertToParamMap({ topic }); } } } },
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthService, useValue: auth },
@@ -119,6 +123,40 @@ describe('SupportInboxPage', () => {
     fixture = TestBed.createComponent(SupportInboxPage);
     page = fixture.componentInstance;
   });
+  it('opens a draft only for the selected branch and clears it on branch change', () => {
+    fixture.destroy();
+    // jsdom may expose the dialog element without its native methods.
+    const dialogProto = HTMLDialogElement.prototype;
+    const nativeShow = Object.getOwnPropertyDescriptor(dialogProto, 'showModal');
+    const nativeClose = Object.getOwnPropertyDescriptor(dialogProto, 'close');
+    if (!nativeShow) Object.defineProperty(dialogProto, 'showModal', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = true; },
+    });
+    if (!nativeClose) Object.defineProperty(dialogProto, 'close', {
+      configurable: true, value(this: HTMLDialogElement) { this.open = false; },
+    });
+    try {
+      topic = 'custom-plan';
+      fixture = TestBed.createComponent(SupportInboxPage);
+      page = fixture.componentInstance;
+      fixture.detectChanges();
+      http.expectOne(url).flush(ok([]));
+      fixture.detectChanges();
+      expect(page.panel()).toBe('create');
+      expect(page.content()).toContain('…');
+      http.expectNone(req => req.method === 'POST');
+      auth.activePropertyId.set('another');
+      fixture.detectChanges();
+      expect(page.panel()).toBeNull();
+      expect(page.content()).toBe('');
+      http.expectOne(url).flush(ok([]));
+      http.expectNone(req => req.method === 'POST');
+    } finally {
+      if (!nativeShow) Reflect.deleteProperty(dialogProto, 'showModal');
+      if (!nativeClose) Reflect.deleteProperty(dialogProto, 'close');
+    }
+  });
+
   function open(t = ticket) {
     fixture.detectChanges();
     http.expectOne(url).flush(ok([t]));

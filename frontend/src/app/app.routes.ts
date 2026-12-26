@@ -329,7 +329,7 @@ export const routes: Routes = [
       },
       {
         path: 'subscriptions',
-        title: 'Gói cước SaaS — LuxeStay',
+        title: 'Gói dịch vụ — LuxeStay',
         canActivate: [permissionGuard],
         data: { permission: 'SUBSCRIPTIONS', action: 1 },
         loadComponent: () => import('./features/subscriptions/subscriptions.page').then(m => m.SubscriptionsPage)

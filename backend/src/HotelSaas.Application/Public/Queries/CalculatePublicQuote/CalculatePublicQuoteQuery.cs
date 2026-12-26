@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Promotions.Services;
 using HotelSaas.Application.Quotes.DTOs;
@@ -47,11 +48,13 @@ public sealed class CalculatePublicQuoteQueryHandler : IRequestHandler<Calculate
 
         var (property, _) = await PublicPropertyMappingHelper.LoadPublicPropertyAsync(
             _context, request.PropertySlug, cancellationToken);
+        PublicInventory.RequireRental(property, request.RentalType);
 
         var roomType = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(rt => rt.Id == request.RoomTypeId && rt.PropertyId == property.Id, cancellationToken);
+            .FirstOrDefaultAsync(rt => rt.Id == request.RoomTypeId && rt.PropertyId == property.Id &&
+                                       rt.TenantId == property.TenantId, cancellationToken);
 
         if (roomType == null)
         {

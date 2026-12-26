@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Properties.Commands.CreateProperty;
+using HotelSaas.Application.Properties.Commands.ChangePublication;
 using HotelSaas.Application.Properties.Commands.UpdateProperty;
 using HotelSaas.Application.Properties.Commands.UpdatePropertyPolicies;
 using HotelSaas.Application.Properties.DTOs;
@@ -80,6 +81,18 @@ public sealed class PropertiesController : ControllerBase
         var result = await _mediator.Send(finalCommand, cancellationToken);
         return Ok(ApiResponse.Ok(result, "Cập nhật thông tin chi nhánh thành công."));
     }
+
+    [HttpPost("{id:guid}/publication")]
+    [RequirePermission("PROPERTIES", PermissionAction.Approve)]
+    [ProducesResponseType(typeof(ApiResponse<PublicationResult>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> ChangePublication(
+        [FromRoute] Guid id, [FromBody] PublicationRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _mediator.Send(new ChangePublicationCommand(id, request.Action), cancellationToken);
+        return Ok(ApiResponse.Ok(result));
+    }
+
+    public sealed record PublicationRequest(string Action);
 
     /// <summary>
     /// Retrieves operational policies, turnover buffer, and surcharges for a property branch.

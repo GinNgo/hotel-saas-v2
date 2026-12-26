@@ -3,6 +3,7 @@ using FluentValidation;
 using HotelSaas.Application.Auth.Commands.ForgotPassword;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Application.Staff.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -79,6 +80,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
             : null;
         var now = DateTime.UtcNow;
 
+        await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         // Find or create user
         var user = await _context.Users
             .IgnoreQueryFilters()
@@ -236,6 +238,7 @@ public sealed class CreateStaffMemberCommandHandler : IRequestHandler<CreateStaf
 
         _context.TenantStaffMembers.Add(staff);
         await _context.SaveChangesAsync(cancellationToken);
+        if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);
 
         var invitedViaEmail = false;
         if (shouldSendInvite && !string.IsNullOrEmpty(inviteSetupToken) && _emailService != null)

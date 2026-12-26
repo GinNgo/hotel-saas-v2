@@ -1,3 +1,4 @@
+import type { PropertyPublication } from './property-publication.model';
 import type { PromotionLimits } from './promotion.model';
 import { QuoteBreakdownItemDto, QuoteDto } from './reservation.model';
 
@@ -327,7 +328,10 @@ export interface PublicPropertiesFilter {
   pageSize?: number;
 }
 
-export interface TenantPropertySummaryDto {
+export interface TenantPropertySummaryDto extends PropertyPublication {
+  status?: string | number;
+  checkInTime?: string | null;
+  checkOutTime?: string | null;
   id: string;
   name: string;
   code: string;

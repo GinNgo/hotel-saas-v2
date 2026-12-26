@@ -94,9 +94,20 @@ public class PropertyConfiguration : IEntityTypeConfiguration<Property>
             .HasDefaultValue(true);
 
         builder.Property(p => p.IsPublished)
+            .IsConcurrencyToken()
             .HasDefaultValue(false);
 
+        builder.Property(p => p.ReviewStatus)
+            .HasMaxLength(32)
+            .IsConcurrencyToken()
+            .HasDefaultValue("Draft")
+            .IsRequired();
+
+        builder.Property(p => p.ReviewNote)
+            .HasMaxLength(2000);
+
         builder.Property(p => p.Status)
+            .IsConcurrencyToken()
             .HasConversion<int>()
             .HasDefaultValue(PropertyStatus.Active)
             .HasSentinel((PropertyStatus)(-1));

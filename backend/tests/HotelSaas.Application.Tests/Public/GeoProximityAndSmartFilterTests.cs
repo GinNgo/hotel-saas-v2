@@ -61,6 +61,7 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "Vũng Tàu",
             Latitude = 10.3345,
             Longitude = 107.0895,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -93,6 +94,7 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "Đà Lạt",
             Latitude = null,
             Longitude = null,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -115,6 +117,7 @@ public sealed class GeoProximityAndSmartFilterTests
             City = "",
             Latitude = null,
             Longitude = null,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -212,6 +215,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = code,
             Address = "Hồ Chí Minh",
             City = "Hồ Chí Minh",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
@@ -264,6 +268,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Longitude = 107.0895,
             TouristZoneSlug = "vung-tau",
             TouristZoneName = "Vũng Tàu",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -280,6 +285,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Longitude = 107.0750,
             TouristZoneSlug = "vung-tau",
             TouristZoneName = "Vũng Tàu",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -321,6 +327,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.7745,
             Longitude = 106.7036,
             TouristZoneSlug = "quan-1-tphcm",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -336,6 +343,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 11.9404,
             Longitude = 108.4452,
             TouristZoneSlug = "da-lat",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -373,6 +381,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = $"hotel-{metres}",
             Address = "Thùy Vân",
             City = "Vũng Tàu",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = landmark.Latitude + metres * 180 / (Math.PI * 6_371_000),
@@ -416,6 +425,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Slug = code,
             Address = "Cà Mau",
             City = "Cà Mau",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             Latitude = latitude + metres * 180 / (Math.PI * 6_371_000),
@@ -450,6 +460,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = null,
             Longitude = null,
             TouristZoneSlug = "quan-1-tphcm",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -487,6 +498,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.3350,
             Longitude = 107.0895,
             TouristZoneSlug = "vung-tau",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -501,6 +513,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.3550,
             Longitude = 107.0750,
             TouristZoneSlug = "vung-tau",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -542,6 +555,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = null,
             Longitude = null,
             TouristZoneSlug = "quan-1-tphcm",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -558,6 +572,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.77365,
             Longitude = 106.7024,
             TouristZoneSlug = "quan-1-tphcm",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };
@@ -574,6 +589,7 @@ public sealed class GeoProximityAndSmartFilterTests
             Latitude = 10.87455,
             Longitude = 106.7009,
             TouristZoneSlug = null,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         };

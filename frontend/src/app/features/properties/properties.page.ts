@@ -13,6 +13,8 @@ import { AbstractControl, FormBuilder, FormGroup, ReactiveFormsModule, FormsModu
 import { Router } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { ArchivePropertyComponent } from './archive-property.component';
+import { publicationLabel, PublicationAction } from '../../core/models/property-publication.model';
 import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
@@ -44,25 +46,18 @@ type BranchSummaryWithMeta = TenantPropertySummaryDto & {
   touristZoneSlug?: string | null;
   latitude?: number | null;
   longitude?: number | null;
-  isPublished?: boolean;
-  status?: number | string;
-  checkInTime?: string | null;
-  checkOutTime?: string | null;
 };
 
 type CreatePropertyPayload = CreatePropertyRequest & {
   phoneNumber?: string;
   email?: string;
   starRating?: number;
-  isPublished?: boolean;
 };
 
 type UpdatePropertyPayload = UpdatePropertyRequest & {
   phoneNumber?: string;
   email?: string;
   starRating?: number;
-  isPublished?: boolean;
-  status?: number;
 };
 
 const LEGACY_PROVINCE_CODE_TO_34: Readonly<Record<string, string>> = {
@@ -103,6 +98,7 @@ interface HttpErrorPayload {
     detail?: string;
     title?: string;
     message?: string;
+    errors?: Record<string, string[]>;
   };
 }
 
@@ -111,6 +107,7 @@ interface HttpErrorPayload {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ArchivePropertyComponent,
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
@@ -250,9 +247,11 @@ interface HttpErrorPayload {
                 <div class="flex items-start justify-between gap-3">
                   <div>
                     <div class="flex items-center gap-2 flex-wrap mb-1">
-                      <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-bold">
-                        {{ prop.code }}
-                      </span>
+                      @if (prop.code.toUpperCase() !== 'MAIN') {
+                        <span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-mono text-xs font-bold">
+                          {{ prop.code }}
+                        </span>
+                      }
                       <app-status-badge
                         [status]="prop.propertyTypeName || getPropertyTypeLabel(prop.propertyType)"
                         type="custom"
@@ -262,7 +261,7 @@ interface HttpErrorPayload {
                       <app-status-badge
                         [status]="isPropertyPublished(prop)"
                         type="custom"
-                        [customLabel]="isPropertyPublished(prop) ? 'Đang công khai' : 'Chưa công khai'"
+                        [customLabel]="publicationLabel(prop)"
                         [color]="isPropertyPublished(prop) ? 'emerald' : 'amber'"
                       />
                       @if (prop.code.toUpperCase() === 'MAIN') {
@@ -282,7 +281,7 @@ interface HttpErrorPayload {
                     </h3>
                   </div>
 
-                  @if (canUpdateProperty()) {
+                  @if (canUpdateProperty() && isOperational(prop)) {
                     <button
                       type="button"
                       (click)="openEditModal(prop)"
@@ -351,6 +350,36 @@ interface HttpErrorPayload {
                   }
                 </div>
 
+                @if (prop.reviewNote) {
+                  <p class="text-xs text-amber-800 dark:text-amber-200 break-words">{{ prop.reviewNote }}</p>
+                }
+                @if (publicationError(); as failure) {
+                  @if (failure.id === prop.id) {
+                    <p role="alert" class="text-xs text-rose-700 dark:text-rose-300">{{ failure.message }}</p>
+                  }
+                }
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <details class="text-xs text-slate-700 dark:text-slate-200">
+                    <summary class="cursor-pointer font-semibold text-emerald-700 dark:text-emerald-300 py-2">Xem trước thông tin</summary>
+                    <div class="space-y-1 break-words py-2">
+                      <strong>{{ prop.name }}</strong>
+                      <p>{{ prop.address }}, {{ prop.city }}</p>
+                      <p>{{ getPropertyTypeLabel(prop.propertyType) }} @if (prop.starRating) { · {{ prop.starRating }} sao }</p>
+                      @if (prop.checkInTime && prop.checkOutTime) {
+                        <p>Nhận phòng từ {{ prop.checkInTime.slice(0, 5) }} · Trả phòng trước {{ prop.checkOutTime.slice(0, 5) }}</p>
+                      }
+                      @if (prop.allowHourlyBooking) { <span>Theo giờ </span> }
+                      @if (prop.allowDailyBooking) { <span>Theo ngày </span> }
+                      @if (prop.allowOvernightBooking) { <span>Qua đêm</span> }
+                    </div>
+                  </details>
+                  <app-archive-property [property]="prop" (archived)="onArchived()" />
+                </div>
+
+                @if (isOperational(prop) && authService.activePropertyId() && authService.activePropertyId() !== prop.id &&
+                    authService.hasPermission('PROPERTIES', 16) && prop.reviewStatus !== 'Pending') {
+                  <p class="text-xs text-slate-600 dark:text-slate-300">Chọn cơ sở này để quản lý mở bán.</p>
+                }
                 <!-- Metrics Strip -->
                 <div class="grid grid-cols-3 gap-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-center tabular-nums">
                   <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2">
@@ -369,13 +398,13 @@ interface HttpErrorPayload {
               </div>
 
               <!-- Card Action Footer -->
-              <div class="p-3 bg-slate-50/70 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                @if (canUpdateProperty()) {
+              <div class="p-3 bg-slate-50/70 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap">
+                @if (publicationAction(prop); as action) {
                   <button
                     type="button"
                     (click)="togglePublishStatus(prop)"
-                    [disabled]="togglingPublishId() === prop.id"
-                    [attr.aria-label]="(isPropertyPublished(prop) ? 'Ẩn khỏi trang công khai: ' : 'Công khai chi nhánh: ') + prop.name"
+                    [disabled]="togglingPublishId() !== null"
+                    [attr.aria-label]="actionLabels[action] + ' · ' + prop.name"
                     [ngClass]="isPropertyPublished(prop)
                       ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
                       : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'"
@@ -383,12 +412,12 @@ interface HttpErrorPayload {
                   >
                     @if (togglingPublishId() === prop.id) {
                       Đang lưu...
-                    } @else if (isPropertyPublished(prop)) {
-                      Ẩn công khai
                     } @else {
-                      Công khai
+                      {{ actionLabels[action] }}
                     }
                   </button>
+                }
+                @if (canUpdateProperty() && isOperational(prop)) {
                   <button
                     type="button"
                     (click)="openEditModal(prop)"
@@ -488,7 +517,7 @@ interface HttpErrorPayload {
                   <input
                     [appFormControl]="codeField"
                     type="text"
-                    formControlName="code"
+                    formControlName="code" [readOnly]="isEditing()"
                     placeholder="KS01, NN02..."
                     class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm uppercase font-mono font-bold focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 shadow-2xs focus:outline-hidden bg-white"
                   />
@@ -529,7 +558,7 @@ interface HttpErrorPayload {
                   <input
                     [appFormControl]="slugField"
                     type="text"
-                    formControlName="slug"
+                    formControlName="slug" [readOnly]="isEditing()"
                     placeholder="khach-san-sai-gon-pho-co"
                     class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono text-slate-700 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 shadow-2xs focus:outline-hidden bg-white"
                   />
@@ -668,12 +697,13 @@ interface HttpErrorPayload {
                 </app-form-field>
               </div>
 
-              <div class="pt-6">
-                <label class="min-h-11 flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 transition-colors">
-                  <input type="checkbox" formControlName="isPublished" class="rounded text-emerald-600 focus:ring-emerald-500" />
-                  <span>Công khai trên trang đặt phòng</span>
-                </label>
-              </div>
+              <p class="sm:pt-6 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                @if (isEditing()) {
+                  Thay đổi thông tin định danh có thể yêu cầu duyệt lại. Tạm ngừng bán trước khi sửa thông tin này.
+                } @else {
+                  Chi nhánh mới là bản nháp. Hệ thống tạo sẵn hạng phòng Tiêu chuẩn và bảng giá mẫu. Hãy kiểm tra giá, thêm phòng thực tế và ảnh trước khi gửi duyệt.
+                }
+              </p>
             </div>
 
             <!-- Row 4: Tourist Zone & Province Code -->
@@ -840,8 +870,6 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
     allowHourlyBooking: [true],
     allowOvernightBooking: [true],
     allowDailyBooking: [true],
-    isPublished: [false],
-    isActive: [true]
   });
 
   // KPI Computeds
@@ -862,7 +890,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   isOperational(prop: TenantPropertySummaryDto): boolean {
-    return prop.isActive !== false && this.resolvePropertyStatusValue((prop as BranchSummaryWithMeta).status, prop.isActive) === 1;
+    return prop.isActive !== false && this.resolvePropertyStatusValue(prop.status, prop.isActive) === 1;
   }
   totalRooms = computed(() => this.properties().reduce((acc, p) => acc + (p.totalRooms || 0), 0));
   occupiedRooms = computed(() => this.properties().reduce((acc, p) => acc + (p.occupiedRooms || 0), 0));
@@ -920,6 +948,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   loadProperties(): void {
+    this.publicationError.set(null);
     this.isLoading.set(true);
     this.propertyService.getTenantProperties().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (data) => {
@@ -960,7 +989,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   isPropertyPublished(prop: TenantPropertySummaryDto): boolean {
-    return (prop as BranchSummaryWithMeta).isPublished === true;
+    return prop.reviewStatus === 'Approved' && prop.isPublished === true;
   }
 
   private resolvePropertyStatusValue(status: number | string | undefined, isActive: boolean | undefined): number {
@@ -1030,50 +1059,48 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
     });
   }
 
+  readonly publicationLabel = publicationLabel;
+  readonly publicationError = signal<{ id: string; message: string } | null>(null);
+  readonly actionLabels: Record<PublicationAction, string> = {
+    submit: 'Gửi duyệt', open: 'Mở bán', pause: 'Tạm ngừng bán'
+  };
+
+  onArchived(): void {
+    this.loadProperties();
+    this.authService.fetchMyMemberships().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
+  }
+
+  publicationAction(prop: TenantPropertySummaryDto): PublicationAction | null {
+    if (!this.isOperational(prop) || !this.authService.hasPermission('PROPERTIES', 16)) return null;
+    const selected = this.authService.activePropertyId();
+    if (selected ? selected !== prop.id : !this.authService.isTenantWide) return null;
+    switch (prop.reviewStatus) {
+      case 'Draft':
+      case 'ChangesRequested': return 'submit';
+      case 'Approved': return prop.isPublished ? 'pause' : 'open';
+      default: return null;
+    }
+  }
+
   togglePublishStatus(prop: TenantPropertySummaryDto): void {
-    if (!this.canUpdateProperty() || this.togglingPublishId() !== null) return;
-
-    const propWithMeta = prop as BranchSummaryWithMeta;
-    const nextPublished = !this.isPropertyPublished(prop);
+    const action = this.publicationAction(prop);
+    if (!action || this.togglingPublishId() !== null || this.isLoading()) return;
     this.togglingPublishId.set(prop.id);
-
-    const req: UpdatePropertyPayload = {
-      name: prop.name,
-      code: prop.code,
-      slug: prop.slug,
-      address: prop.address,
-      city: prop.city,
-      provinceCode: this.resolveProvinceCodeForProperty(propWithMeta),
-      propertyType: this.normalizePropertyType(prop.propertyType),
-      starRating: prop.starRating ?? 0,
-      phoneNumber: prop.phoneNumber || undefined,
-      email: prop.email || undefined,
-      touristZoneSlug: propWithMeta.touristZoneSlug || undefined,
-      ...(typeof propWithMeta.latitude === 'number' && Number.isFinite(propWithMeta.latitude) ? { latitude: propWithMeta.latitude } : {}),
-      ...(typeof propWithMeta.longitude === 'number' && Number.isFinite(propWithMeta.longitude) ? { longitude: propWithMeta.longitude } : {}),
-      allowHourlyBooking: prop.allowHourlyBooking,
-      allowOvernightBooking: prop.allowOvernightBooking,
-      allowDailyBooking: prop.allowDailyBooking,
-      isPublished: nextPublished,
-      status: this.resolvePropertyStatusValue(propWithMeta.status, prop.isActive),
-      isActive: prop.isActive !== false,
-    };
-
-    this.propertyService.updateProperty(prop.id, req).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.publicationError.set(null);
+    this.propertyService.changePublication(prop.id, action).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.togglingPublishId.set(null);
-        this.properties.update(list =>
-          list.map(item =>
-            item.id === prop.id
-              ? ({ ...item, isPublished: nextPublished } as BranchSummaryWithMeta)
-              : item
-          )
-        );
-        this.alertService.toastSuccess(prop.name, nextPublished ? 'Đã công khai' : 'Đã ẩn khỏi trang đặt phòng');
+        this.loadProperties();
+        const success = { submit: 'Đã gửi duyệt', open: 'Đã mở bán', pause: 'Đã tạm ngừng bán' };
+        this.alertService.toastSuccess(prop.name, success[action]);
       },
       error: (err: HttpErrorPayload) => {
         this.togglingPublishId.set(null);
-        const detail = err?.error?.message || err?.error?.detail || err?.error?.title || 'Không thể cập nhật trạng thái công khai chi nhánh.';
+        const errors = err?.error?.errors;
+        const detail = (Array.isArray(errors) ? errors : Object.values(errors ?? {}).flat())
+          .filter((message) => typeof message === 'string').join(' ') ||
+          err?.error?.detail || err?.error?.message || err?.error?.title || 'Không thể cập nhật trạng thái mở bán.';
+        this.publicationError.set({ id: prop.id, message: detail });
         this.alertService.toastError(detail, 'Lỗi cập nhật');
       }
     });
@@ -1102,15 +1129,13 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
       allowHourlyBooking: true,
       allowOvernightBooking: true,
       allowDailyBooking: true,
-      isPublished: false,
-      isActive: true
     });
     this.propertyForm.markAsPristine();
     this.isModalOpen.set(true);
   }
 
   openEditModal(prop: TenantPropertySummaryDto): void {
-    if (!this.canUpdateProperty()) return;
+    if (!this.canUpdateProperty() || !this.isOperational(prop)) return;
     const propWithGeo = prop as BranchSummaryWithMeta;
     this.isEditing.set(true);
     this.editingPropertyId.set(prop.id);
@@ -1133,8 +1158,6 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
       allowHourlyBooking: prop.allowHourlyBooking,
       allowOvernightBooking: prop.allowOvernightBooking,
       allowDailyBooking: prop.allowDailyBooking,
-      isPublished: propWithGeo.isPublished === true,
-      isActive: this.resolvePropertyStatusValue(propWithGeo.status, prop.isActive) === 1
     });
     this.propertyForm.markAsPristine();
     this.isModalOpen.set(true);
@@ -1262,7 +1285,6 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
     const starRating = Number(formVal.starRating ?? 0);
     const checkInTime = this.formatTimeToBackend(formVal.checkInTime, '14:00:00');
     const checkOutTime = this.formatTimeToBackend(formVal.checkOutTime, '12:00:00');
-    const isPublished = !!formVal.isPublished;
 
     if (this.isEditing()) {
       const id = this.editingPropertyId();
@@ -1290,9 +1312,6 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
         allowHourlyBooking: !!formVal.allowHourlyBooking,
         allowOvernightBooking: !!formVal.allowOvernightBooking,
         allowDailyBooking: !!formVal.allowDailyBooking,
-        isPublished,
-        status: formVal.isActive === false ? 0 : 1,
-        isActive: formVal.isActive !== false
       };
 
       this.propertyService.updateProperty(id, updateReq).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
@@ -1330,7 +1349,6 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
         allowHourlyBooking: !!formVal.allowHourlyBooking,
         allowOvernightBooking: !!formVal.allowOvernightBooking,
         allowDailyBooking: !!formVal.allowDailyBooking,
-        isPublished
       };
 
       this.propertyService.createProperty(createReq).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

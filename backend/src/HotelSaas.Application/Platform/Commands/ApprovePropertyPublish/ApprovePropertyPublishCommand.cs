@@ -27,6 +27,9 @@ public sealed class ApprovePropertyPublishCommandValidator : AbstractValidator<A
 
         RuleFor(x => x.Note)
             .MaximumLength(500).WithMessage("Ghi chú phê duyệt không được vượt quá 500 ký tự.");
+        RuleFor(x => x.Note)
+            .NotEmpty().When(x => !x.IsPublished)
+            .WithMessage("Vui lòng nhập lý do yêu cầu bổ sung hoặc đình chỉ mở bán.");
     }
 }
 
@@ -71,12 +74,23 @@ public sealed class ApprovePropertyPublishCommandHandler
             throw new NotFoundException(nameof(Property), request.PropertyId);
         }
 
-        var previousPublished = property.IsPublished;
+        if (!request.IsPublished && string.IsNullOrWhiteSpace(request.Note))
+            throw new BadRequestException("ERR_REVIEW_NOTE_REQUIRED", "Vui lòng nhập lý do yêu cầu bổ sung hoặc đình chỉ mở bán.");
+
+        // The legacy request field IsPublished carries the review decision, not the sales switch.
+        var pending = property.ReviewStatus == PropertyReviewStatus.Pending;
+        var revoke = !request.IsPublished && property.ReviewStatus == PropertyReviewStatus.Approved;
+        if (property.Status != PropertyStatus.Active || (!pending && !revoke))
+            throw new ConflictException("ERR_REVIEW_STATE", "Trạng thái hồ sơ không cho phép thao tác này. Vui lòng tải lại danh sách.");
+
+        var previous = new { property.IsPublished, property.ReviewStatus, property.ReviewNote };
         var now = DateTime.UtcNow;
         try
         {
             _tenantService.TenantId = property.TenantId;
-            property.IsPublished = request.IsPublished;
+            property.IsPublished = false;
+            property.ReviewStatus = request.IsPublished ? PropertyReviewStatus.Approved : PropertyReviewStatus.ChangesRequested;
+            property.ReviewNote = request.Note?.Trim();
             property.UpdatedAtUtc = now;
 
             // AuditLogService saves the tracked change and its audit entry together.
@@ -87,10 +101,14 @@ public sealed class ApprovePropertyPublishCommandHandler
                 AuditActions.PublishApproval,
                 "PropertyPublishApproval",
                 property.Id,
-                new { IsPublished = previousPublished },
-                new { IsPublished = request.IsPublished, Note = request.Note?.Trim() },
+                previous,
+                new { property.IsPublished, property.ReviewStatus, property.ReviewNote },
                 _currentUser.IpAddress,
                 cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("ERR_REVIEW_STATE", "Trạng thái hồ sơ đã thay đổi. Vui lòng tải lại danh sách.");
         }
         finally
         {
@@ -102,6 +120,8 @@ public sealed class ApprovePropertyPublishCommandHandler
             property.TenantId,
             property.Name,
             property.IsPublished,
-            now);
+            now,
+            property.ReviewStatus,
+            property.ReviewNote);
     }
 }

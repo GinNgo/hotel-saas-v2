@@ -1,5 +1,6 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Application.Staff.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -22,12 +23,16 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
 
+    private readonly ISubscriptionQuotaGuard? _quotaGuard;
+
     public UpdateStaffMemberCommandHandler(
         IApplicationDbContext context,
-        ICurrentTenantService currentTenantService)
+        ICurrentTenantService currentTenantService,
+        ISubscriptionQuotaGuard? quotaGuard = null)
     {
         _context = context;
         _currentTenantService = currentTenantService;
+        _quotaGuard = quotaGuard;
     }
 
     public async Task<StaffMemberDto> Handle(
@@ -40,6 +45,7 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
             throw new UnauthorizedAccessException("Không xác định được tổ chức lưu trú (Tenant).");
         }
 
+        await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         var staff = await _context.TenantStaffMembers
             .Include(s => s.User)
             .Include(s => s.Property)
@@ -49,6 +55,13 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         if (staff == null)
         {
             throw new NotFoundException(nameof(TenantStaff), request.Id);
+        }
+
+        if (_quotaGuard != null && request.IsActive == true && !staff.IsActive &&
+            !await _context.TenantStaffMembers.IgnoreQueryFilters()
+                .AnyAsync(s => s.TenantId == tenantId.Value && s.UserId == staff.UserId && s.IsActive, cancellationToken))
+        {
+            await _quotaGuard.EnsureCanCreateStaffAsync(tenantId.Value, cancellationToken);
         }
 
         if (request.StaffRole is { } occupation)
@@ -109,6 +122,7 @@ public sealed class UpdateStaffMemberCommandHandler : IRequestHandler<UpdateStaf
         }
 
         await _context.SaveChangesAsync(cancellationToken);
+        if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);
 
         // Reload fresh property and role
         var property = staff.PropertyId.HasValue

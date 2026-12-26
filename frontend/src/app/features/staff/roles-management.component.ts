@@ -1120,7 +1120,9 @@ export class RolesManagementComponent implements OnInit {
         canRead: existing ? (existing.canRead ?? (existing.actionMask & 1) !== 0) : !role,
         canCreate: existing ? (existing.canCreate ?? (existing.actionMask & 2) !== 0) : false,
         canUpdate: existing ? (existing.canUpdate ?? (existing.actionMask & 4) !== 0) : false,
-        canDelete: existing ? (existing.canDelete ?? (existing.actionMask & 8) !== 0) : false
+        canDelete: existing ? (existing.canDelete ?? (existing.actionMask & 8) !== 0) : false,
+        canApprove: existing ? (existing.canApprove ?? (existing.actionMask & 16) !== 0) : false,
+        canExport: existing ? (existing.canExport ?? (existing.actionMask & 32) !== 0) : false
       };
     });
   }
@@ -1150,7 +1152,9 @@ export class RolesManagementComponent implements OnInit {
       canRead: r.canRead,
       canCreate: r.canCreate,
       canUpdate: r.canUpdate,
-      canDelete: r.canDelete
+      canDelete: r.canDelete,
+      canApprove: r.canApprove,
+      canExport: r.canExport
     }));
 
     this.submittingRole.set(true);
@@ -1225,7 +1229,9 @@ export class RolesManagementComponent implements OnInit {
       canRead: p.canRead !== undefined ? p.canRead : (p.actionMask & 1) !== 0,
       canCreate: p.canCreate !== undefined ? p.canCreate : (p.actionMask & 2) !== 0,
       canUpdate: p.canUpdate !== undefined ? p.canUpdate : (p.actionMask & 4) !== 0,
-      canDelete: p.canDelete !== undefined ? p.canDelete : (p.actionMask & 8) !== 0
+      canDelete: p.canDelete !== undefined ? p.canDelete : (p.actionMask & 8) !== 0,
+      canApprove: p.canApprove ?? (p.actionMask & 16) !== 0,
+      canExport: p.canExport ?? (p.actionMask & 32) !== 0
     }));
 
     const req: UpdateRoleRequest = {
@@ -1327,7 +1333,9 @@ export class RolesManagementComponent implements OnInit {
       canRead: r.canRead,
       canCreate: r.canCreate,
       canUpdate: r.canUpdate,
-      canDelete: r.canDelete
+      canDelete: r.canDelete,
+      canApprove: r.canApprove,
+      canExport: r.canExport
     }));
 
     this.submittingRole.set(true);

@@ -67,8 +67,7 @@ internal sealed class ConciergeInventory
         var properties = _context.Properties.AsNoTracking().Where(property => property.Status == PropertyStatus.Active);
         if (isPublic)
         {
-            properties = properties.IgnoreQueryFilters().Where(property =>
-                property.IsPublished && property.Tenant != null && property.Tenant.Status == TenantStatus.Active);
+            properties = PublicInventory.ForSale(_context);
         }
         else
         {

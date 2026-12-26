@@ -13,7 +13,9 @@ public sealed record PlatformTenantBranchDto(
     PropertyStatus Status,
     bool IsPublished,
     int RoomCount,
-    DateTime CreatedAtUtc
+    DateTime CreatedAtUtc,
+    string ReviewStatus = PropertyReviewStatus.Draft,
+    string? ReviewNote = null
 );
 
 public sealed record PlatformTenantDto(
@@ -54,7 +56,9 @@ public sealed record ApprovePropertyPublishResultDto(
     Guid TenantId,
     string PropertyName,
     bool IsPublished,
-    DateTime UpdatedAtUtc
+    DateTime UpdatedAtUtc,
+    string ReviewStatus = PropertyReviewStatus.Draft,
+    string? ReviewNote = null
 );
 
 public sealed record PlatformPlanBreakdownDto(

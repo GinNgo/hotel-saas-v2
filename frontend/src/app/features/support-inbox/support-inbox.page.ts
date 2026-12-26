@@ -10,6 +10,8 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
+import { ActivatedRoute } from '@angular/router';
+import { customPlanTemplate } from '../../core/models/subscription.model';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription, finalize, takeUntil } from 'rxjs';
@@ -121,10 +123,20 @@ export class SupportInboxPage {
   });
 
   constructor() {
+    const route = inject(ActivatedRoute, { optional: true });
+    // The store resets on the first render as well as every later branch change.
+    let consultationScope = route?.snapshot.queryParamMap.get('topic') === 'custom-plan'
+      ? this.s.scope() : null;
     this.s.changedContext.pipe(takeUntilDestroyed()).subscribe(() => {
       this.close();
       this.query.set('');
       this.filter.set('all');
+      const initialScope = consultationScope;
+      consultationScope = null;
+      if (!initialScope || initialScope !== this.s.scope() || this.s.admin()) return;
+      this.subject.set(this.i.pick('Tư vấn gói riêng cho toàn chuỗi', 'Custom plan for the entire chain'));
+      this.content.set(this.i.pick(customPlanTemplate, 'Please quote a custom plan for our chain.\nProperties: …\nRooms: …\nStaff: …\nFeatures and timeline: …'));
+      this.open('create');
     });
     effect(() => {
       if (this.panel() && this.panel() !== 'create' && this.snapshot()?.id !== this.s.active()?.id)

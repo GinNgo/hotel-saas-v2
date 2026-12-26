@@ -4,6 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Promotions.DTOs;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
@@ -60,70 +61,33 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
 
         var promoTenantIds = activePromotions.Select(item => item.Promotion.TenantId).Distinct().ToList();
 
-        Dictionary<Guid, Tenant> activeTenantsById = new();
-        bool tenantsAvailable = false;
-        try
-        {
-            var tenantsQuery = _context.Tenants
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(t => promoTenantIds.Contains(t.Id) && t.Status == TenantStatus.Active);
+        var tenants = _context.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(t => promoTenantIds.Contains(t.Id) && t.Status == TenantStatus.Active);
 
-            if (!string.IsNullOrWhiteSpace(request.TenantSlug))
-            {
-                var slugNorm = request.TenantSlug.Trim().ToLowerInvariant();
-                tenantsQuery = tenantsQuery.Where(t => t.Slug.ToLower() == slugNorm);
-            }
-
-            var tenants = await tenantsQuery.ToListAsync(cancellationToken);
-            activeTenantsById = tenants.ToDictionary(t => t.Id);
-            tenantsAvailable = true;
-        }
-        catch (NotImplementedException)
+        if (!string.IsNullOrWhiteSpace(request.TenantSlug))
         {
-            tenantsAvailable = false;
+            var slugNorm = request.TenantSlug.Trim().ToLowerInvariant();
+            tenants = tenants.Where(t => t.Slug.ToLower() == slugNorm);
         }
 
-        ILookup<Guid, Property>? publishedPropsByTenant = null;
-        bool propertiesAvailable = false;
-        try
-        {
-            var props = await _context.Properties
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(p => promoTenantIds.Contains(p.TenantId) &&
-                            p.Status == PropertyStatus.Active &&
-                            p.IsPublished)
-                .OrderBy(p => p.Name)
-                .ToListAsync(cancellationToken);
-
-            publishedPropsByTenant = props.ToLookup(p => p.TenantId);
-            propertiesAvailable = true;
-        }
-        catch (NotImplementedException)
-        {
-            propertiesAvailable = false;
-        }
+        var activeTenantsById = await tenants.ToDictionaryAsync(t => t.Id, cancellationToken);
+        var props = await PublicInventory.ForSale(_context)
+            .Where(p => promoTenantIds.Contains(p.TenantId))
+            .OrderBy(p => p.Name)
+            .ToListAsync(cancellationToken);
+        var publishedPropsByTenant = props.ToLookup(p => p.TenantId);
 
         var result = new List<PublicPromotionDealDto>();
         foreach (var item in activePromotions)
         {
             var promo = item.Promotion;
-            if (tenantsAvailable && !activeTenantsById.ContainsKey(promo.TenantId))
-            {
+            if (!activeTenantsById.TryGetValue(promo.TenantId, out var tenant))
                 continue;
-            }
 
-            if (propertiesAvailable && (publishedPropsByTenant == null || !publishedPropsByTenant[promo.TenantId].Any()))
-            {
+            var tenantProps = publishedPropsByTenant[promo.TenantId];
+            if (!tenantProps.Any())
                 continue;
-            }
 
-            var tenantName = activeTenantsById.TryGetValue(promo.TenantId, out var tenant)
-                ? tenant.Name
-                : string.Empty;
-
-            var tenantProps = publishedPropsByTenant?[promo.TenantId].ToList() ?? new List<Property>();
             var firstSlug = tenantProps.FirstOrDefault()?.Slug;
             var destinations = tenantProps
                 .Select(p => p.City?.Trim())
@@ -133,7 +97,7 @@ public sealed class GetPublicPromotionsQueryHandler : IRequestHandler<GetPublicP
                 .ToList();
 
             result.Add(PromotionMapper.ToPublicDealDto(
-                promo, tenantName, firstSlug, destinations, item.HeldUsage, item.UsageForUser));
+                promo, tenant.Name, firstSlug, destinations, item.HeldUsage, item.UsageForUser));
         }
 
         return result;

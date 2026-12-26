@@ -321,7 +321,7 @@ public sealed partial class RegisterPartnerCommandTests
     }
 
     [Fact]
-    public async Task Handle_ExtendedPartnerOnboarding_SeedsBrandPropertyStarterRoomsAndReturnsSlugs()
+    public async Task Handle_ExtendedPartnerOnboarding_SeedsDraftAndRatesWithoutPhysicalRoomsAndReturnsSlugs()
     {
         var ctx = new PartnerDbContextStub(includeInventoryDbSets: true);
         var handler = CreateHandler(ctx);
@@ -371,7 +371,8 @@ public sealed partial class RegisterPartnerCommandTests
         Assert.True(property.AllowHourlyBooking);
         Assert.True(property.AllowOvernightBooking);
         Assert.False(property.AllowDailyBooking);
-        Assert.True(property.IsPublished);
+        Assert.False(property.IsPublished);
+        Assert.Equal("Draft", property.ReviewStatus);
         Assert.Equal(PropertyStatus.Active, property.Status);
 
         Assert.Equal(9, ctx.ServiceCatalogItems.Count(x => x.TenantId == tenant.Id && x.PropertyId == property.Id));
@@ -383,14 +384,7 @@ public sealed partial class RegisterPartnerCommandTests
         Assert.Equal("Queen", roomType.BedType);
         Assert.Equal(24m, roomType.SquareMeters);
 
-        Assert.Equal(3, ctx.RoomsSet!.Items.Count);
-        Assert.Equal(new[] { "101", "102", "103" }, ctx.RoomsSet.Items.Select(r => r.RoomNumber).ToArray());
-        Assert.All(ctx.RoomsSet.Items, r =>
-        {
-            Assert.Equal(RoomStatus.Clean, r.Status);
-            Assert.True(r.IsActive);
-            Assert.Equal(1, r.Floor);
-        });
+        Assert.Empty(ctx.RoomsSet!.Items);
 
         var rate = Assert.Single(ctx.RoomTypeRatesSet!.Items);
         Assert.Equal(2, rate.FirstHours);
@@ -427,7 +421,8 @@ public sealed partial class RegisterPartnerCommandTests
         var property = Assert.Single(ctx.PropertiesSet.Items);
         Assert.Equal(PropertyType.Hotel, property.PropertyType);
         Assert.Equal(3, property.StarRating);
-        Assert.True(property.IsPublished);
+        Assert.False(property.IsPublished);
+        Assert.Equal("Draft", property.ReviewStatus);
     }
 
     [Fact]

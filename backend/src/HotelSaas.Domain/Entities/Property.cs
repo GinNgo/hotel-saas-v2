@@ -147,11 +147,19 @@ public class Property : BaseEntity, ITenantScopedEntity
     /// Indicates whether the branch has been reviewed and published for public bookings.
     /// Default is false (safety guard: no auto-publishing).
     /// </summary>
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public bool IsPublished { get; set; } = false;
+
+    /// <summary>Platform decision, independent of the operator's sales switch.</summary>
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
+    public string ReviewStatus { get; set; } = PropertyReviewStatus.Draft;
+
+    public string? ReviewNote { get; set; }
 
     /// <summary>
     /// Current operational status of the property (Active, Inactive, Suspended).
     /// </summary>
+    [System.ComponentModel.DataAnnotations.ConcurrencyCheck]
     public PropertyStatus Status { get; set; } = PropertyStatus.Active;
 
     // ── Navigation Collections ──────────────────────────────────────────

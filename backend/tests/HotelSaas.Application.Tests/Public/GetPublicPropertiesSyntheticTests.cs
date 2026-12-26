@@ -40,6 +40,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-bien-dong-da-nang",
             Address = "200 Võ Nguyên Giáp, Quận Sơn Trà",
             City = "Đà Nẵng",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -55,6 +56,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-central-da-nang",
             Address = "50 Nguyễn Văn Linh, Quận Hải Châu",
             City = "Đà Nẵng",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -70,6 +72,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-sai-gon-central",
             Address = "123 Lê Lợi, Phường Bến Thành, Quận 1",
             City = "TP. Hồ Chí Minh",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -85,6 +88,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-ha-noi-horizon",
             Address = "40 Cát Linh, Quận Đống Đa",
             City = "Hà Nội",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -100,6 +104,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-ha-long-bay",
             Address = "88 Hạ Long, Bãi Cháy",
             City = "Quảng Ninh",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -129,6 +134,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-nha-trang-pearl",
             Address = "12 Trần Phú, Phường Lộc Thọ",
             City = "Nha Trang",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -144,6 +150,7 @@ public sealed class GetPublicPropertiesSyntheticTests
             Slug = "khach-san-central-da-nang-tie",
             Address = "100 Bạch Đằng, Quận Hải Châu",
             City = "Đà Nẵng",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active,
             CheckInTime = new TimeOnly(14, 0),
@@ -157,6 +164,36 @@ public sealed class GetPublicPropertiesSyntheticTests
     {
         var context = new TestApplicationDbContext(properties ?? CatalogWithInactive);
         return new GetPublicPropertiesQueryHandler(context);
+    }
+
+    [Theory]
+    [InlineData(PropertyReviewStatus.Draft, true, 14, false)]
+    [InlineData(PropertyReviewStatus.Pending, true, 14, false)]
+    [InlineData(PropertyReviewStatus.ChangesRequested, true, 14, false)]
+    [InlineData(PropertyReviewStatus.Approved, false, 14, false)]
+    [InlineData(PropertyReviewStatus.Approved, true, -8, false)]
+    [InlineData(PropertyReviewStatus.Approved, true, -2, true)]
+    [InlineData(PropertyReviewStatus.Approved, true, 14, true)]
+    public async Task Discovery_EnforcesReviewSaleAndSubscriptionTogether(
+        string review, bool published, int daysRemaining, bool visible)
+    {
+        var property = new Property
+        {
+            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), Name = "Riverside", Code = "RVR",
+            Slug = "riverside", Status = PropertyStatus.Active, ReviewStatus = review, IsPublished = published
+        };
+        var context = new TestApplicationDbContext([property])
+        {
+            Subscriptions = new TestAsyncDbSet<Subscription>([new Subscription
+            {
+                TenantId = property.TenantId, Status = SubscriptionStatus.Active,
+                CurrentPeriodEndUtc = DateTime.UtcNow.AddDays(daysRemaining)
+            }])
+        };
+
+        var handler = new GetPublicPropertiesQueryHandler(context);
+        var results = await handler.Handle(new GetPublicPropertiesQuery("Riverside"), CancellationToken.None);
+        Assert.Equal(visible, results.Any(p => p.Id == property.Id));
     }
 
     [Fact]
@@ -370,6 +407,7 @@ public sealed class GetPublicPropertiesSyntheticTests
         public TestApplicationDbContext(IEnumerable<Property> properties)
         {
             Properties = new TestAsyncDbSet<Property>(properties);
+            Tenants = new TestAsyncDbSet<Tenant>(properties.Select(p => p.TenantId).Distinct().Select(id => new Tenant { Id = id }));
             RoomTypeRates = new TestAsyncDbSet<RoomTypeRate>(Enumerable.Empty<RoomTypeRate>());
         }
 
@@ -378,7 +416,7 @@ public sealed class GetPublicPropertiesSyntheticTests
 
         public DbSet<User> Users => throw new NotImplementedException();
         public DbSet<RefreshToken> RefreshTokens => throw new NotImplementedException();
-        public DbSet<Tenant> Tenants => throw new NotImplementedException();
+        public DbSet<Tenant> Tenants { get; }
         public DbSet<AccessRole> AccessRoles => throw new NotImplementedException();
         public DbSet<PermissionFunction> PermissionFunctions => throw new NotImplementedException();
         public DbSet<RolePermission> RolePermissions => throw new NotImplementedException();
@@ -387,7 +425,7 @@ public sealed class GetPublicPropertiesSyntheticTests
         public DbSet<Room> Rooms => throw new NotImplementedException();
         public DbSet<Reservation> Reservations => throw new NotImplementedException();
         public DbSet<Payment> Payments => throw new NotImplementedException();
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; set; } = new TestAsyncDbSet<Subscription>([]);
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => throw new NotImplementedException();

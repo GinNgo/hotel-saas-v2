@@ -38,6 +38,7 @@ public sealed class ConciergeTelemetryTests
             Tenant = tenant,
             Name = "Fixture Hotel",
             Slug = "fixture-hotel",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true
         };
         var roomType = new RoomType

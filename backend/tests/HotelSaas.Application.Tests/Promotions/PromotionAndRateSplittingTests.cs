@@ -571,6 +571,7 @@ public sealed class PromotionAndRateSplittingTests
             Slug = "sunset-da-nang",
             City = "Đà Nẵng",
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             CheckInTime = new TimeOnly(14, 0),
             CheckOutTime = new TimeOnly(12, 0),
@@ -1285,6 +1286,7 @@ public sealed class PromotionAndRateSplittingTests
             TenantId = tenantId,
             Name = "Other Branch",
             Slug = "other-branch",
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Status = PropertyStatus.Active
         });

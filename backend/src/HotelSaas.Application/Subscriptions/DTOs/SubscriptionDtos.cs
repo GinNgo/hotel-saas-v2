@@ -39,6 +39,11 @@ public sealed class TenantSubscriptionCurrentDto
     public double RoomUsagePercentage { get; set; }
     public List<string> Features { get; set; } = new();
     public bool IsNearQuota { get; set; }
+    public bool IsOverQuota { get; set; }
+    public bool IsExpiringSoon { get; set; }
+    public bool IsInGracePeriod { get; set; }
+    public bool IsBlocked { get; set; }
+    public DateTime? GraceEndsAtUtc { get; set; }
     public SubscriptionPaymentHistoryDto? PendingPayment { get; set; }
     public List<SubscriptionPaymentHistoryDto> RecentPayments { get; set; } = new();
 }

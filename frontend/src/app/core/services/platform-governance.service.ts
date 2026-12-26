@@ -4,7 +4,9 @@ import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
-export interface PlatformTenantBranchDto {
+import type { PropertyPublication } from '../models/property-publication.model';
+
+export interface PlatformTenantBranchDto extends PropertyPublication {
   id: string;
   name: string;
   code: string;
@@ -49,7 +51,7 @@ export interface ToggleTenantStatusResultDto {
   updatedAtUtc: string;
 }
 
-export interface ApprovePropertyPublishResultDto {
+export interface ApprovePropertyPublishResultDto extends PropertyPublication {
   propertyId: string;
   tenantId: string;
   propertyName: string;
