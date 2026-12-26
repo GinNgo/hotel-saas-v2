@@ -54,6 +54,20 @@ describe('ChartCardComponent', () => {
     expect(el.querySelector('[data-testid="chart-view-toggle"]')).toBeNull();
   });
 
+  it.each([
+    'Doanh thu định kỳ hằng tháng (MRR) theo gói dịch vụ',
+    'Monthly recurring revenue (MRR) by subscription plan',
+  ])('keeps the full chart title visible for wrapping: %s', title => {
+    const fixture = TestBed.createComponent(ChartCardComponent);
+    fixture.componentRef.setInput('title', title);
+    fixture.detectChanges();
+
+    const heading: HTMLElement = fixture.nativeElement.querySelector('h2');
+    expect(heading.textContent?.trim()).toBe(title);
+    expect(heading.classList.contains('truncate')).toBe(false);
+    expect(heading.classList.contains('whitespace-normal')).toBe(true);
+  });
+
   it('renders error alert and emits retry event when Retry button is clicked', () => {
     const fixture = TestBed.createComponent(ChartCardComponent);
     fixture.componentRef.setInput('title', 'Công suất phòng');

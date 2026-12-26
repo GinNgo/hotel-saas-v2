@@ -75,7 +75,7 @@ const DEFAULT_LINE_FILL_COLORS: readonly string[] = [
       <!-- Header -->
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div class="min-w-0">
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 truncate">
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100 whitespace-normal [overflow-wrap:anywhere]">
             {{ title() }}
           </h2>
           @if (subtitle()) {

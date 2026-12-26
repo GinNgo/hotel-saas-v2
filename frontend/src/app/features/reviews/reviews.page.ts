@@ -16,6 +16,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 import { PmsReviewPhotosComponent } from './pms-review-photos.component';
 import { ReviewService } from '../../core/services/review.service';
+import { I18nService } from '../../core/i18n';
 import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
@@ -66,58 +67,64 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
     <div class="max-w-7xl mx-auto space-y-6 pb-12">
       <!-- 1. PAGE HEADER -->
       <app-page-header
-        title="Quản lý Đánh giá Khách hàng"
-        subtitle="Theo dõi mức độ hài lòng của khách lưu trú, phản hồi chính thức từ khách sạn và kiểm duyệt hiển thị công khai"
+        [title]="i18n.pick('Quản lý Đánh giá Khách hàng', 'Guest reviews')"
+        [subtitle]="i18n.pick('Theo dõi mức độ hài lòng của khách lưu trú, phản hồi chính thức từ khách sạn và kiểm duyệt hiển thị công khai', 'Track guest satisfaction, respond to reviews and manage public visibility.')"
       >
         <button
           type="button"
           (click)="loadReviews()"
           [disabled]="loading()"
-          aria-label="Làm mới danh sách đánh giá"
+          [attr.aria-label]="i18n.pick('Làm mới danh sách đánh giá', 'Refresh reviews')"
           class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <i class="pi pi-refresh text-xs text-emerald-600" [class.pi-spin]="loading()"></i>
-          <span>Làm mới</span>
+          <span>{{ i18n.pick('Làm mới', 'Refresh') }}</span>
         </button>
       </app-page-header>
 
+      <!-- The summary counts reviews in the property scope before list filters. -->
+      @if (summary().totalCount > 0 && !errorMessage()) {
       <!-- 2. SUMMARY KPI CARDS -->
-      <section aria-label="Tổng quan chỉ số đánh giá" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <section [attr.aria-label]="i18n.pick('Tổng quan chỉ số đánh giá', 'Review summary')" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <app-stat-card
-          title="Điểm trung bình"
+          class="adaptive"
+          [title]="i18n.pick('Điểm trung bình', 'Average rating')"
           [value]="summary().averageRating.toFixed(1)"
-          unit="/ 5.0 sao"
-          [subtitle]="summary().totalCount > 0 ? 'Trên ' + summary().totalCount + ' đánh giá' : 'Chưa có đánh giá'"
+          unit="/ 5"
+          [subtitle]="i18n.pick('Trên ' + summary().totalCount + ' đánh giá', 'Reviews: ' + summary().totalCount)"
           variant="amber"
         >
           <i icon class="pi pi-star-fill text-lg"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Tổng đánh giá"
+          class="adaptive"
+          [title]="i18n.pick('Tổng đánh giá', 'Total reviews')"
           [value]="summary().totalCount"
-          unit="lượt"
-          [subtitle]="'Đang hiển thị công khai: ' + summary().publishedCount"
+          [unit]="i18n.pick('lượt', '')"
+          [subtitle]="i18n.pick('Đang hiển thị công khai: ', 'Published: ') + summary().publishedCount"
           variant="emerald"
         >
           <i icon class="pi pi-comments text-lg"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Chưa phản hồi"
+          class="adaptive"
+          [title]="i18n.pick('Chưa phản hồi', 'Awaiting reply')"
           [value]="summary().unansweredCount"
-          unit="đánh giá"
-          [subtitle]="'Đã phản hồi: ' + summary().repliedCount"
+          [unit]="i18n.pick('đánh giá', '')"
+          [subtitle]="i18n.pick('Đã phản hồi: ', 'Replied: ') + summary().repliedCount"
           variant="indigo"
         >
           <i icon class="pi pi-reply text-lg"></i>
         </app-stat-card>
 
         <app-stat-card
-          title="Đang tạm ẩn"
+          class="adaptive"
+          [title]="i18n.pick('Đang tạm ẩn', 'Hidden reviews')"
           [value]="summary().hiddenCount"
-          unit="đánh giá"
-          subtitle="Ẩn khỏi trang công khai B2C"
+          [unit]="i18n.pick('đánh giá', '')"
+          [subtitle]="i18n.pick('Ẩn khỏi trang công khai B2C', 'Hidden from the public site')"
           variant="rose"
         >
           <i icon class="pi pi-eye-slash text-lg"></i>
@@ -126,23 +133,23 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
 
       <!-- 3. RATING HISTOGRAM & SUB-CRITERIA -->
       <section
-        aria-label="Phân bố điểm sao và tiêu chí phụ"
+        [attr.aria-label]="i18n.pick('Phân bố điểm sao và tiêu chí phụ', 'Rating distribution and categories')"
         class="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-2xs grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
       >
         <div class="lg:col-span-7 space-y-2">
           <div class="flex items-center justify-between mb-2">
             <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">
-              Phân bố số sao (Nhấn để lọc nhanh)
+              {{ i18n.pick('Phân bố số sao (Nhấn để lọc nhanh)', 'Ratings by star (select to filter)') }}
             </h2>
             @if (selectedRating(); as activeStar) {
               <button
                 type="button"
                 (click)="toggleRatingQuickFilter(activeStar)"
-                aria-label="Bỏ lọc theo số sao"
+                [attr.aria-label]="i18n.pick('Bỏ lọc theo số sao', 'Clear star filter')"
                 class="inline-flex items-center gap-1.5 min-h-11 px-3 py-2 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 cursor-pointer transition-colors"
               >
                 <i class="pi pi-times text-[10px]"></i>
-                <span>Bỏ lọc {{ activeStar }} sao</span>
+                <span>{{ i18n.pick('Bỏ lọc ' + activeStar + ' sao', 'Clear ' + activeStar + '-star filter') }}</span>
               </button>
             }
           </div>
@@ -152,7 +159,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
               type="button"
               (click)="toggleRatingQuickFilter(star)"
               [attr.aria-pressed]="selectedRating() === star"
-              [attr.aria-label]="'Lọc đánh giá ' + star + ' sao (' + getStarCount(star) + ' đánh giá)'"
+              [attr.aria-label]="i18n.pick('Lọc đánh giá ' + star + ' sao (' + getStarCount(star) + ' đánh giá)', 'Filter by ' + star + '-star rating (' + getStarCount(star) + ')')"
               class="w-full min-h-[44px] px-3 py-1.5 rounded-xl flex items-center gap-3 text-xs transition-colors cursor-pointer border"
               [ngClass]="selectedRating() === star
                 ? 'bg-amber-50/90 border-amber-300 text-amber-950 font-semibold'
@@ -178,25 +185,25 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
 
         <div class="lg:col-span-5 grid grid-cols-2 gap-3">
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-            <div class="text-xs font-medium text-slate-500">Vệ sinh &amp; Sạch sẽ</div>
+            <div class="text-xs font-medium text-slate-500">{{ i18n.pick('Vệ sinh & Sạch sẽ', 'Cleanliness') }}</div>
             <div class="text-xl font-extrabold text-slate-900 font-mono tabular-nums">
               {{ summary().cleanlinessAverage.toFixed(1) }} <span class="text-xs font-medium text-slate-600">/ 5</span>
             </div>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-            <div class="text-xs font-medium text-slate-500">Vị trí &amp; Di chuyển</div>
+            <div class="text-xs font-medium text-slate-500">{{ i18n.pick('Vị trí & Di chuyển', 'Location') }}</div>
             <div class="text-xl font-extrabold text-slate-900 font-mono tabular-nums">
               {{ summary().locationAverage.toFixed(1) }} <span class="text-xs font-medium text-slate-600">/ 5</span>
             </div>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-            <div class="text-xs font-medium text-slate-500">Thái độ dịch vụ</div>
+            <div class="text-xs font-medium text-slate-500">{{ i18n.pick('Thái độ dịch vụ', 'Service') }}</div>
             <div class="text-xl font-extrabold text-slate-900 font-mono tabular-nums">
               {{ summary().serviceAverage.toFixed(1) }} <span class="text-xs font-medium text-slate-600">/ 5</span>
             </div>
           </div>
           <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/80 space-y-1">
-            <div class="text-xs font-medium text-slate-500">Đáng giá tiền</div>
+            <div class="text-xs font-medium text-slate-500">{{ i18n.pick('Đáng giá tiền', 'Value for money') }}</div>
             <div class="text-xl font-extrabold text-slate-900 font-mono tabular-nums">
               {{ summary().valueAverage.toFixed(1) }} <span class="text-xs font-medium text-slate-600">/ 5</span>
             </div>
@@ -204,13 +211,15 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
         </div>
       </section>
 
+      }
+
       <!-- 4. FILTER BAR -->
-      <section aria-label="Bộ lọc danh sách đánh giá" class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
+      <section [attr.aria-label]="i18n.pick('Bộ lọc danh sách đánh giá', 'Review filters')" class="bg-white rounded-2xl border border-slate-200/90 p-4 sm:p-5 shadow-2xs space-y-4">
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3">
           <!-- Search -->
           <div [ngClass]="showBranchSelector() ? 'lg:col-span-4' : 'lg:col-span-6'">
             <label for="reviews-search-input" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Tìm kiếm đánh giá
+              {{ i18n.pick('Tìm kiếm đánh giá', 'Search reviews') }}
             </label>
             <div class="relative">
               <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
@@ -220,7 +229,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
                 [ngModel]="searchKeyword()"
                 (ngModelChange)="searchKeyword.set($event)"
                 (keyup.enter)="applyFilters()"
-                placeholder="Tên khách, mã đặt phòng, số phòng, nội dung..."
+                [placeholder]="i18n.pick('Tên khách, mã đặt phòng, số phòng, nội dung...', 'Guest, booking code, room, review...')"
                 class="w-full min-h-[44px] pl-9 pr-3.5 rounded-xl border border-slate-200 bg-slate-50/70 text-xs sm:text-sm text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               />
             </div>
@@ -230,16 +239,16 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
           @if (showBranchSelector()) {
             <div class="lg:col-span-2">
               <label for="reviews-branch-select" class="block text-xs font-bold text-slate-700 mb-1.5">
-                Chi nhánh
+                {{ i18n.pick('Chi nhánh', 'Property') }}
               </label>
               <select
                 id="reviews-branch-select"
                 [ngModel]="selectedPropertyId()"
                 (ngModelChange)="onPropertyFilterChange($event)"
-                aria-label="Lọc theo chi nhánh"
+                [attr.aria-label]="i18n.pick('Lọc theo chi nhánh', 'Filter by property')"
                 class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
               >
-                <option value="">Tất cả chi nhánh</option>
+                <option value="">{{ i18n.pick('Tất cả chi nhánh', 'All properties') }}</option>
                 @for (prop of branches(); track prop.id) {
                   <option [value]="prop.id">{{ prop.name }}</option>
                 }
@@ -250,57 +259,57 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
           <!-- Rating select -->
           <div class="lg:col-span-2">
             <label for="reviews-rating-select" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Số sao
+              {{ i18n.pick('Số sao', 'Rating') }}
             </label>
             <select
               id="reviews-rating-select"
               [ngModel]="selectedRatingValue()"
               (ngModelChange)="onRatingSelectChange($event)"
-              aria-label="Lọc theo số sao"
+              [attr.aria-label]="i18n.pick('Lọc theo số sao', 'Filter by rating')"
               class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             >
-              <option value="">Tất cả mức sao</option>
-              <option value="5">5 sao</option>
-              <option value="4">4 sao</option>
-              <option value="3">3 sao</option>
-              <option value="2">2 sao</option>
-              <option value="1">1 sao</option>
+              <option value="">{{ i18n.pick('Tất cả mức sao', 'All ratings') }}</option>
+              <option value="5">5 {{ i18n.pick('sao', 'stars') }}</option>
+              <option value="4">4 {{ i18n.pick('sao', 'stars') }}</option>
+              <option value="3">3 {{ i18n.pick('sao', 'stars') }}</option>
+              <option value="2">2 {{ i18n.pick('sao', 'stars') }}</option>
+              <option value="1">1 {{ i18n.pick('sao', 'star') }}</option>
             </select>
           </div>
 
           <!-- Reply status select -->
           <div class="lg:col-span-2">
             <label for="reviews-reply-select" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Phản hồi
+              {{ i18n.pick('Phản hồi', 'Replies') }}
             </label>
             <select
               id="reviews-reply-select"
               [ngModel]="selectedReplyFilter()"
               (ngModelChange)="onReplyFilterChange($event)"
-              aria-label="Lọc theo trạng thái phản hồi"
+              [attr.aria-label]="i18n.pick('Lọc theo trạng thái phản hồi', 'Filter by reply status')"
               class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             >
-              <option value="">Tất cả</option>
-              <option value="unanswered">Chưa phản hồi</option>
-              <option value="replied">Đã phản hồi</option>
+              <option value="">{{ i18n.pick('Tất cả', 'All') }}</option>
+              <option value="unanswered">{{ i18n.pick('Chưa phản hồi', 'Awaiting reply') }}</option>
+              <option value="replied">{{ i18n.pick('Đã phản hồi', 'Replied') }}</option>
             </select>
           </div>
 
           <!-- Visibility select -->
           <div class="lg:col-span-2">
             <label for="reviews-visibility-select" class="block text-xs font-bold text-slate-700 mb-1.5">
-              Hiển thị B2C
+              {{ i18n.pick('Hiển thị B2C', 'Visibility') }}
             </label>
             <select
               id="reviews-visibility-select"
               [ngModel]="selectedVisibilityFilter()"
               (ngModelChange)="onVisibilityFilterChange($event)"
-              aria-label="Lọc theo trạng thái hiển thị"
+              [attr.aria-label]="i18n.pick('Lọc theo trạng thái hiển thị', 'Filter by visibility')"
               class="w-full min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-xs sm:text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             >
-              <option value="">Tất cả</option>
-              <option value="published">Đang hiển thị</option>
-              <option value="hidden">Đang ẩn</option>
+              <option value="">{{ i18n.pick('Tất cả', 'All') }}</option>
+              <option value="published">{{ i18n.pick('Đang hiển thị', 'Published') }}</option>
+              <option value="hidden">{{ i18n.pick('Đang ẩn', 'Hidden') }}</option>
             </select>
           </div>
         </div>
@@ -308,9 +317,9 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
         <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
           <div class="text-xs text-slate-500">
             @if (activeBranchLabel()) {
-              <span>Phạm vi hiện tại: <strong class="text-slate-800">{{ activeBranchLabel() }}</strong></span>
+              <span>{{ i18n.pick('Phạm vi hiện tại:', 'Current scope:') }} <strong class="text-slate-800">{{ activeBranchLabel() }}</strong></span>
             } @else {
-              <span>Phạm vi: <strong class="text-slate-800">Toàn chuỗi chi nhánh hoạt động</strong></span>
+              <span>{{ i18n.pick('Phạm vi:', 'Scope:') }} <strong class="text-slate-800">{{ i18n.pick('Toàn chuỗi chi nhánh hoạt động', 'All active properties') }}</strong></span>
             }
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -320,7 +329,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
               class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-800 text-white text-xs sm:text-sm font-semibold shadow-2xs transition-colors cursor-pointer"
             >
               <i class="pi pi-filter text-xs"></i>
-              <span>Áp dụng lọc</span>
+              <span>{{ i18n.pick('Áp dụng lọc', 'Apply filters') }}</span>
             </button>
             <button
               type="button"
@@ -328,7 +337,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
               class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
             >
               <i class="pi pi-times text-xs"></i>
-              <span>Đặt lại</span>
+              <span>{{ i18n.pick('Đặt lại', 'Reset') }}</span>
             </button>
           </div>
         </div>
@@ -336,7 +345,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
 
       <!-- 5. ERROR BANNER -->
       @if (errorMessage()) {
-        <div role="alert" class="p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div role="alert" class="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-900 dark:text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-start gap-2.5 text-xs sm:text-sm">
             <i class="pi pi-exclamation-triangle text-rose-600 mt-0.5 shrink-0"></i>
             <span>{{ errorMessage() }}</span>
@@ -347,24 +356,27 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
             class="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer shrink-0"
           >
             <i class="pi pi-refresh text-xs"></i>
-            <span>Thử lại</span>
+            <span>{{ i18n.pick('Thử lại', 'Retry') }}</span>
           </button>
         </div>
-      }
-
+      } @else {
       <!-- 6. REVIEWS LIST -->
-      <section aria-label="Danh sách đánh giá khách hàng" class="bg-white rounded-2xl border border-slate-200/90 shadow-xs overflow-hidden">
+      <section [attr.aria-label]="i18n.pick('Danh sách đánh giá khách hàng', 'Guest reviews')" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-xs overflow-hidden">
         @if (loading()) {
-          <div role="status" class="p-12 text-center space-y-3 text-slate-500">
+          <div role="status" class="p-12 text-center space-y-3 text-[var(--text-secondary)]">
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600"></i>
-            <p class="text-xs sm:text-sm font-medium">Đang tải danh sách đánh giá khách hàng...</p>
+            <p class="text-xs sm:text-sm font-medium">{{ i18n.pick('Đang tải đánh giá…', 'Loading reviews…') }}</p>
           </div>
         } @else if (reviews().length === 0) {
           <app-empty-state
             iconClass="pi pi-star"
-            title="Chưa có đánh giá phù hợp"
-            description="Chưa có đánh giá nào từ khách lưu trú hoặc không có đánh giá khớp với điều kiện lọc hiện tại."
-            [actionLabel]="hasActiveFilters() ? 'Xóa bộ lọc' : undefined"
+            [title]="summary().totalCount > 0
+              ? i18n.pick('Không có đánh giá phù hợp', 'No matching reviews')
+              : i18n.pick('Chưa có đánh giá', 'No reviews yet')"
+            [description]="summary().totalCount > 0
+              ? i18n.pick('Thử đổi từ khóa hoặc xóa bộ lọc để xem tất cả đánh giá.', 'Try another keyword or clear the filters to see all reviews.')
+              : i18n.pick('Điểm trung bình sẽ hiển thị khi khách gửi đánh giá đầu tiên.', 'The average rating will appear after the first guest review.')"
+            [actionLabel]="hasActiveFilters() ? i18n.pick('Xóa bộ lọc', 'Clear filters') : undefined"
             actionIcon="pi pi-filter-slash"
             (actionClick)="resetFilters()"
           />
@@ -546,6 +558,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
           />
         }
       </section>
+      }
     </div>
 
     <!-- REPLY MODAL DIALOG -->
@@ -647,6 +660,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
   `
 })
 export class ReviewsPage implements OnInit {
+  protected readonly i18n = inject(I18nService);
   private readonly reviewService = inject(ReviewService);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
@@ -775,7 +789,7 @@ export class ReviewsPage implements OnInit {
           this.totalCount.set(0);
           this.summary.set(INITIAL_SUMMARY);
           this.errorMessage.set(
-            this.extractErrorMessage(err, 'Không thể tải danh sách đánh giá. Vui lòng thử lại.')
+            this.extractErrorMessage(err, this.i18n.pick('Không thể tải danh sách đánh giá. Vui lòng thử lại.', 'Could not load reviews. Please try again.'))
           );
         }
       });
@@ -788,6 +802,7 @@ export class ReviewsPage implements OnInit {
 
   resetFilters(): void {
     this.searchKeyword.set('');
+    if (this.selectedPropertyId()) this.summary.set(INITIAL_SUMMARY);
     this.selectedPropertyId.set('');
     this.selectedRating.set(null);
     this.selectedReplyFilter.set('');
@@ -797,6 +812,7 @@ export class ReviewsPage implements OnInit {
   }
 
   onPropertyFilterChange(propertyId: string): void {
+    this.summary.set(INITIAL_SUMMARY);
     this.selectedPropertyId.set(propertyId);
     this.page.set(1);
     this.loadReviews();
