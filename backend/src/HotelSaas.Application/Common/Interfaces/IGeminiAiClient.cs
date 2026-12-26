@@ -38,7 +38,12 @@ public sealed record GeminiStructuredRequest(string SystemInstruction, string Pr
 /// <summary>Describes a request to compose a reply from verified data.</summary>
 /// <param name="SystemInstruction">The instructions that constrain the model to the supplied facts.</param>
 /// <param name="GroundingSummary">The database facts approved for disclosure to the model.</param>
-public sealed record GeminiReplyRequest(string SystemInstruction, string GroundingSummary);
+public sealed record GeminiReplyRequest(string SystemInstruction, string GroundingSummary)
+{
+    /// <summary>Receives public text parts as the provider generates them.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public System.Func<string, System.Threading.Tasks.Task>? OnDelta { get; init; }
+}
 
 /// <summary>Describes the result and recorded metadata of one Gemini call.</summary>
 public record GeminiCallResult

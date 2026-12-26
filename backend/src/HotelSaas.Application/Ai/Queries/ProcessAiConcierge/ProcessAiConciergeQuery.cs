@@ -14,4 +14,9 @@ public sealed record ProcessAiConciergeQuery(
     string? PropertySlug = null,
     IReadOnlyList<AiChatHistoryMessage>? History = null,
     AiChatLocation? Location = null
-) : IRequest<AiConciergeResponse>;
+) : IRequest<AiConciergeResponse>
+{
+    /// <summary>Optional sink for incremental reply text.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public System.Func<string, System.Threading.Tasks.Task>? OnDelta { get; init; }
+}

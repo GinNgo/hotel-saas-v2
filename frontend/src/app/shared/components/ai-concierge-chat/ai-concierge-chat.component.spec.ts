@@ -274,6 +274,8 @@ describe('AiConciergeChatComponent', () => {
     const response = new Subject<AiChatResponse>();
     sendChatMessage.mockReturnValue(response);
     expect(mascot().getAttribute('aria-hidden')).toBe('true');
+    expect(mascot().querySelectorAll('.lid')).toHaveLength(2);
+    expect(root.querySelector('[role="log"] .lid')).toBeNull();
     expect(mascot().getAttribute('data-mood')).toBe('welcome');
     expect(root.querySelectorAll('[role="log"]')).toHaveLength(1);
     enterMessage('Đà Lạt');
@@ -281,10 +283,25 @@ describe('AiConciergeChatComponent', () => {
     getElement<HTMLButtonElement>('button[aria-label="Gửi tin nhắn"]').click();
     fixture.detectChanges();
     expect(mascot().getAttribute('data-mood')).toBe('thinking');
-    expect(getElement('[role="log"]').textContent).toContain('Trợ lý AI đang tra cứu');
+    const log = getElement('[role="log"]');
+    expect(log.textContent).toContain('Mình đang xem');
+    const partial = sendChatMessage.mock.calls.at(-1)?.[3];
+    partial?.('Đang viết');
+    fixture.detectChanges();
+    expect(log.textContent).toContain('Đang viết');
+    expect(log.textContent).not.toContain('Mình đang xem');
+    expect(log.getAttribute('aria-busy')).toBe('true');
+    expect(mascot().getAttribute('data-mood')).toBe('listening');
+    partial?.('Đang viết thêm');
+    fixture.detectChanges();
+    expect(log.textContent?.split('Đang viết')).toHaveLength(2);
+    expect(log.querySelector('article')).toBeNull();
     response.next(reply);
     response.complete();
     fixture.detectChanges();
+    expect(log.textContent).not.toContain('Đang viết');
+    expect(log.textContent).toContain(reply.text);
+    expect(log.getAttribute('aria-busy')).toBe('false');
     expect(mascot().getAttribute('data-mood')).toBe('delighted');
     getElement<HTMLButtonElement>('[data-testid="ai-chat-new"]').click();
     fixture.detectChanges();
@@ -302,7 +319,7 @@ describe('AiConciergeChatComponent', () => {
     retry?.click();
     fixture.detectChanges();
 
-    expect(sendChatMessage.mock.calls).toEqual([[guestMessage, [], undefined], [guestMessage, [], undefined]]);
+    expect(sendChatMessage.mock.calls).toEqual([[guestMessage, [], undefined, expect.any(Function)], [guestMessage, [], undefined, expect.any(Function)]]);
     const thread = getElement('[role="log"]').textContent ?? '';
     expect(thread.split(guestMessage)).toHaveLength(2);
     expect(thread).toContain(reply.text);
@@ -369,6 +386,7 @@ describe('AiConciergeChatComponent', () => {
     expect(fab.className).toContain('text-[var(--brand-primary-fg)]');
     expect(fab.className).not.toContain('bg-slate-900');
     expect(fab.querySelector('app-ai-lantern')?.getAttribute('data-mood')).toBe('welcome');
+    expect(fab.querySelectorAll('.lid')).toHaveLength(2);
     expect(fab.querySelector('i.pi')).toBeNull();
 
     const label = getElement('[data-testid="ai-fab-label"]');

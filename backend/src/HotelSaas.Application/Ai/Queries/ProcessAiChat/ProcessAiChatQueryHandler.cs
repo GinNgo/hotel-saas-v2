@@ -72,7 +72,7 @@ public sealed class ProcessAiChatQueryHandler : IRequestHandler<ProcessAiChatQue
             : null;
 
         var result = await _mediator.Send(
-            new ProcessAiConciergeQuery(message, History: history, Location: location),
+            new ProcessAiConciergeQuery(message, History: history, Location: location) { OnDelta = request.OnDelta },
             cancellationToken);
 
         var label = location is null || result.Intent is "Greeting" or "DestinationAdvice" or "Clarification"

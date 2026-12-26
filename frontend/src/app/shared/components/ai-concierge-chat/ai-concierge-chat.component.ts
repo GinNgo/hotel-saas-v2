@@ -88,7 +88,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             [title]="i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant')"
             aria-haspopup="dialog"
           >
-            <app-ai-lantern class="size-14 xl:size-12" [mood]="loading() ? 'thinking' : 'welcome'" />
+            <app-ai-lantern class="size-14 xl:size-12" [live]="true" [mood]="loading() ? 'thinking' : 'welcome'" />
             <span class="hidden xl:inline text-xs font-bold tracking-wide whitespace-nowrap pr-0.5" data-testid="ai-fab-label">
               {{ i18n.pick('Trợ lý AI', 'AI assistant') }}
             </span>
@@ -114,7 +114,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
           <!-- Chat Header -->
           <div data-testid="ai-chat-header" class="shrink-0 px-2.5 py-1.5 sm:px-3 bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] flex items-center justify-between gap-1.5 shadow-xs">
             <div class="flex items-center gap-2 min-w-0">
-              <app-ai-lantern class="size-10 sm:size-12" [mood]="lanternMood()" />
+              <app-ai-lantern class="size-10 sm:size-12" [live]="true" [mood]="lanternMood()" />
               <div class="min-w-0">
                 <div class="flex items-center gap-1.5 font-bold text-sm leading-tight">
                   <span class="truncate">{{ i18n.pick('Trợ lý AI LuxeStay', 'LuxeStay AI assistant') }}</span>
@@ -211,6 +211,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             #scrollContainer
             class="overflow-y-auto overscroll-contain bg-[var(--surface-canvas)] text-sm flex-auto min-h-0 p-3 space-y-3"
             role="log"
+            [attr.aria-busy]="loading()"
             aria-live="polite"
             [attr.aria-label]="i18n.pick('Tin nhắn với Trợ lý AI', 'AI assistant messages')"
           >
@@ -221,7 +222,7 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
               >
                 <div class="flex items-end gap-1.5 max-w-[88%] min-w-0">
                   @if (msg.role === 'assistant') {
-                    <app-ai-lantern class="size-7 mb-0.5" mood="rest" />
+                    <app-ai-lantern class="size-8 mb-0.5" [mood]="msg.id === 0 && !msg.restored && !msg.retry ? 'welcome' : msg.id === streamingId() ? 'listening' : msg.retry ? 'concerned' : 'rest'" />
                   }
 
                   <div
@@ -477,14 +478,14 @@ const RENTAL_TYPE_BY_ID: Partial<Record<number, RentalType>> = { 1: 'Hourly', 2:
             @if (saveHistory && accountKey && messages().length === 1 && messages()[0]?.id === 0) {
               <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Tin nhắn được lưu trong tài khoản và tự xóa sau 90 ngày kể từ tin cuối.', 'Chats are saved to your account and expire 90 days after the last message.') }}</p>
             }
-            @if (loading()) {
+            @if (loading() && streamingId() === null) {
               <div class="flex items-end gap-1.5 max-w-[85%] items-start">
-                <app-ai-lantern class="size-7" mood="rest" />
+                <app-ai-lantern class="size-7" mood="thinking" />
                 <div class="p-3 rounded-2xl rounded-bl-2xs bg-[var(--surface-card)] text-[var(--text-secondary)] border border-[var(--border-subtle)] flex items-center gap-2">
                   <svg class="w-3.5 h-3.5 text-[var(--brand-primary)] shrink-0 animate-spin motion-reduce:animate-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M21 12a9 9 0 1 1-6.219-8.56"/>
                   </svg>
-                  <span>{{ i18n.pick('Trợ lý AI đang tra cứu và soạn câu trả lời…', 'The AI assistant is looking up your request…') }}</span>
+                  <span>{{ i18n.pick('Mình đang xem nhé…', 'Let me check…') }}</span>
                 </div>
               </div>
             }
@@ -820,6 +821,7 @@ export class AiConciergeChatComponent implements OnChanges {
 
   readonly isOpen = signal(false);
   protected readonly loading = signal(false);
+  protected readonly streamingId = signal<number | null>(null);
   protected readonly userLocation = signal<AiChatLocation | null>(null);
   protected readonly locatingGps = signal(false);
   protected readonly locationStatus = signal<readonly [string, string] | null>(null);
@@ -839,6 +841,7 @@ export class AiConciergeChatComponent implements OnChanges {
       if (this.historyBusy()) return 'thinking';
       return this.historyError() ? 'concerned' : 'rest';
     }
+    if (this.streamingId() !== null) return 'listening';
     if (this.loading() || this.locatingGps()) return 'thinking';
     if (this.userInput().trim()) return 'listening';
     const latest = this.messages().at(-1);
@@ -849,8 +852,8 @@ export class AiConciergeChatComponent implements OnChanges {
   private greeting(): ChatThreadMessage {
     return {
       id: 0, role: 'assistant', timestamp: new Date(),
-      content: 'Chào bạn! Bạn muốn khám phá nơi nào hay tìm phòng cho chuyến đi?',
-      localEnglishText: 'Hi! Would you like to explore a destination or find a room?',
+      content: 'Chào bạn! Mình là trợ lý AI của LuxeStay. Bạn muốn hỏi gì hôm nay?',
+      localEnglishText: 'Hi! I’m LuxeStay’s AI assistant. How can I help today?',
     };
   }
 
@@ -919,6 +922,7 @@ export class AiConciergeChatComponent implements OnChanges {
   private resetThread(): void {
     this.clearBooking();
     this.cancelTurn.next();
+    this.streamingId.set(null);
     clearTimeout(this.expiryTimer);
     this.generation++;
     this.loading.set(false);
@@ -1027,16 +1031,17 @@ export class AiConciergeChatComponent implements OnChanges {
   protected requestReply(submission: ChatSubmission, replyId: number): void {
     if (this.loading()) return;
     this.loading.set(true);
+    this.pendingReplyId = replyId;
     this.scrollAfterRender();
     const privateChat = !!this.accountKey && this.saveHistory;
     const result = privateChat
       ? (this.conversationId ? of({ id: this.conversationId }) : this.api.create(this.createKey ??= crypto.randomUUID())).pipe(
           switchMap(({ id }) => {
             this.conversationId = id;
-            return this.api.send(id, submission.clientMessageId, submission.message, submission.location);
+            return this.api.send(id, submission.clientMessageId, submission.message, submission.location, this.showPartial);
           }),
         )
-      : this.aiService.sendChatMessage(submission.message, submission.history, submission.location);
+      : this.aiService.sendChatMessage(submission.message, submission.history, submission.location, this.showPartial);
     result.pipe(takeUntil(this.cancelTurn), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: response => {
@@ -1076,11 +1081,25 @@ export class AiConciergeChatComponent implements OnChanges {
       });
   }
 
-  private finishReply(reply: ChatThreadMessage): void {
+  private pendingReplyId = 0;
+  private readonly showPartial = (content: string): void => {
+    const id = this.pendingReplyId;
+    this.streamingId.set(id);
+    this.updateReply({ id, role: 'assistant', content, timestamp: new Date() });
+    const thread = this.scrollContainer()?.nativeElement;
+    if (thread && thread.scrollHeight - thread.scrollTop - thread.clientHeight < 64) this.scrollAfterRender();
+  };
+
+  private updateReply(reply: ChatThreadMessage): void {
     this.savedScroll = undefined;
     this.messages.update(messages => messages.some(message => message.id === reply.id)
       ? messages.map(message => message.id === reply.id ? reply : message)
       : [...messages, reply]);
+  }
+
+  private finishReply(reply: ChatThreadMessage): void {
+    this.updateReply(reply);
+    this.streamingId.set(null);
     this.loading.set(false);
     this.scrollAfterRender();
   }

@@ -18,6 +18,7 @@ const SILENT_URL_PATTERNS: readonly string[] = [
   '/hubs/support',
   '/api/support/',
   '/api/guest/conversations',
+  '/api/ai/chat',
   '/health',
   '/metrics',
   '/api/notifications/unread-count',

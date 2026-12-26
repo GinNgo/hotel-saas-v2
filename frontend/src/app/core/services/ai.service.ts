@@ -1,3 +1,4 @@
+import { streamChat } from './chat-stream';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -79,12 +80,14 @@ export class AiService {
    * @param message The guest's latest message.
    * @param history Prior turns in chronological order.
    * @param location Optional guest coordinates.
+   * @param onText Receives the reply so far while streaming.
    * @returns The grounded reply. HTTP errors propagate so the caller can retry.
    */
   sendChatMessage(
     message: string,
     history: readonly AiChatMessage[] = [],
-    location?: AiChatLocation
+    location?: AiChatLocation,
+    onText?: (text: string) => void
   ): Observable<AiChatResponse> {
     const body: AiChatRequest = {
       message: limitChatContent(message),
@@ -94,6 +97,7 @@ export class AiService {
       })),
       location
     };
+    if (onText) return streamChat(this.http, this.apiUrl + '/chat', body, onText);
     return this.http.post<AiChatResponse | { data: AiChatResponse }>(`${this.apiUrl}/chat`, body).pipe(
       map(res => ('data' in res ? res.data : res))
     );

@@ -67,6 +67,34 @@ public sealed class GeminiAiClientTests
         Assert.Null(result.ErrorCode);
     }
 
+    [Fact]
+    public async Task StreamedReplyForwardsOnlyPublicTextAndReadsFinalUsage()
+    {
+        using var http = new HttpClient(new StubHandler((request, _) =>
+        {
+            Assert.EndsWith(":streamGenerateContent?alt=sse", request.RequestUri!.AbsoluteUri);
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""
+                    data: {"candidates":[{"content":{"parts":[{"text":"hidden","thought":true},{"text":"Chào "}]}}]}
+
+                    data: {"candidates":[{"content":{"parts":[{"text":"bạn!"}]},"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":12,"candidatesTokenCount":4}}
+
+                    """ + "\n", Encoding.UTF8, "text/event-stream")
+            });
+        }));
+        var client = new GeminiAiClient(Options.Create(new GeminiOptions { ApiKey = "synthetic-test-key" }), http);
+        var parts = new List<string>();
+        var result = await client.GenerateGroundedReplyAsync(new GeminiReplyRequest("Reply", "Facts")
+        {
+            OnDelta = part => { parts.Add(part); return Task.CompletedTask; }
+        });
+        Assert.True(result.Success);
+        Assert.Equal(["Chào ", "bạn!"], parts);
+        Assert.Equal("Chào bạn!", result.Text);
+        Assert.Equal(4, result.OutputTokens);
+    }
+
     /// <summary>Verifies legacy Gemini 2.5 models retain zero thinkingBudget in generationConfig.</summary>
     [Fact]
     public async Task GenerateStructuredJsonAsync_Gemini25ModelIncludesZeroThinkingBudget()

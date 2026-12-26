@@ -1,5 +1,9 @@
 using System;
 using System.Collections;
+using System.IO;
+using System.Net.ServerSentEvents;
+using System.Text.Json;
+using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Generic;
 using System.Linq;
 using System.Linq.Expressions;
@@ -465,6 +469,33 @@ public sealed class LocationsAndAiChatTests
         var controller = new LocationsController(LocationService);
         var result = controller.ReverseGeocode(lat, lng);
         Assert.IsType<BadRequestObjectResult>(result);
+    }
+
+    [Fact]
+    public async Task ChatStreamsTheIntroductionThenCompletesWithoutRecommendations()
+    {
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        var controller = CreateAiController(new AiFakeDbContext([], []), CreateAnonymousUserContext(),
+            new CapturingSender(), LocationService);
+        var context = new DefaultHttpContext { RequestServices = services };
+        controller.ControllerContext = new ControllerContext { HttpContext = context };
+        context.Request.Headers.Accept = "text/event-stream, application/json";
+        using var body = new MemoryStream();
+        context.Response.Body = body;
+        var result = await controller.ProcessChatQuery(new AiChatRequest { Message = "Bạn là ai?" }, default);
+        Assert.IsType<EmptyResult>(result);
+        Assert.Equal("text/event-stream", context.Response.ContentType);
+        Assert.Equal("no", context.Response.Headers["X-Accel-Buffering"]);
+        body.Position = 0;
+        var frames = SseParser.Create(body).Enumerate().ToList();
+        Assert.True(frames.Count > 2);
+        Assert.Equal("done", frames[^1].EventType);
+        var reply = JsonSerializer.Deserialize<AiChatResponse>(frames[^1].Data, JsonSerializerOptions.Web)!;
+        Assert.All(frames[..^1], frame => Assert.Equal("delta", frame.EventType));
+        Assert.Equal(reply.Text, string.Concat(frames[..^1].Select(frame => JsonSerializer.Deserialize<string>(frame.Data))));
+        Assert.Contains("trợ lý AI của LuxeStay", reply.Text);
+        Assert.Empty(reply.RecommendedRooms);
+        Assert.Empty(reply.GroundingChunks);
     }
 
     [Fact]
