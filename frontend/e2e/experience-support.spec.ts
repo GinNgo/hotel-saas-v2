@@ -45,6 +45,57 @@ function ticketFixture() {
   };
 }
 
+test('shows a pending request in the bell outside the inbox and clears it after reading', async ({ page }) => {
+  await mockExperience(page);
+  await asUser(page, 'SuperAdmin', minh, 'Minh');
+  const ticket = ticketFixture();
+  let claimed = false;
+  let read = false;
+  let lists = 0;
+  let messageLoads = 0;
+  await page.route('**/api/support/tickets**', (route) => {
+    const action = new URL(route.request().url()).pathname.split('/api/support/tickets')[1];
+    if (action === '/attention-count') return ok(route, read ? 0 : 1);
+    if (!action) {
+      lists++;
+      return ok(route, [claimed ? ticket : { ...ticket, adminId: null, adminName: null }]);
+    }
+    if (action === '/' + id + '/claim') {
+      claimed = true;
+      ticket.unreadCount = 1;
+      return ok(route, ticket);
+    }
+    if (action === '/' + id + '/messages') {
+      messageLoads++;
+      return ok(route, [{
+        id: callbackId, ticketId: id, senderId: lan, senderName: 'Lan',
+        content: sent, createdAt: ticket.createdAt, kind: 'Text',
+      }]);
+    }
+    if (action === '/' + id + '/read') {
+      ticket.unreadCount = 0;
+      read = true;
+      return ok(route, ticket);
+    }
+    return route.fulfill({ status: 404 });
+  });
+  await page.goto('/dashboard');
+  await expect(page.getByTestId('support-inbox-badge')).toHaveText('1');
+  await expect(page.getByTestId('notification-unread-badge')).toHaveText('1');
+  await page.getByTestId('notification-bell-trigger').click();
+  await expect(page.getByTestId('notification-support-summary')).not.toContainText(subject);
+  expect(lists).toBe(0);
+  await page.getByTestId('notification-support-summary').click();
+  await expect(page).toHaveURL(/\/support-inbox$/);
+  await page.getByRole('button', { name: new RegExp(subject) }).click();
+  expect(messageLoads).toBe(0);
+  await page.getByRole('button', { name: /Nhận yêu cầu|Claim ticket/ }).click();
+  await expect(page.getByText(sent, { exact: true })).toBeVisible();
+  await expect(page.getByTestId('support-inbox-badge')).toHaveCount(0);
+  await expect(page.getByTestId('notification-unread-badge')).toHaveCount(0);
+  expect(read).toBe(true);
+});
+
 function supportFixture() {
   const ticket = ticketFixture();
   const requests: { action: string; body: Record<string, unknown> }[] = [];
@@ -74,6 +125,7 @@ function supportFixture() {
       const action = url.pathname.split('/api/support/tickets')[1];
       if (userId !== minh) expect(req.headers()['x-property-id']).toBe(propertyId);
       if (req.method() === 'GET') {
+        if (action === '/attention-count') return ok(route, ticket.unreadCount ? 1 : 0);
         if (!action) return ok(route, [ticket]); // Includes the prior owner's stale queue item.
         if (action === '/' + id) return ok(route, ticket);
         if (action === '/' + id + '/staff') return ok(route, [{ id: huy, name: 'Huy' }]);

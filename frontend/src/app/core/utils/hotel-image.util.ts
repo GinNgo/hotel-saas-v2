@@ -164,6 +164,33 @@ export function hotelImageSrcset(url?: string | null): string | null {
   return widths ? `${url} ${widths[0]}w, /images/${name}.png ${widths[1]}w` : null;
 }
 
+/** Keep assigned gallery order and prefer uploads over explicitly labelled demo images. */
+export function assignedGalleryPhotos(
+  candidates: ReadonlyArray<string | null | undefined>,
+  failed?: ReadonlySet<string>
+): string[] {
+  const photos = new Set<string>();
+  for (const raw of candidates) {
+    if (!isVerifiedImageUrl(raw)) continue;
+    const url = toWebpLocalImageUrl(raw);
+    if (failed?.has(url) || /^\/images\/.*banner/i.test(url)) continue;
+    photos.add(url);
+  }
+  const urls = [...photos];
+  const uploads = urls.filter(url => !isSystemFallbackImageUrl(url));
+  return uploads.length ? uploads : urls;
+}
+
+/** A missing high-resolution PNG must not hide a working WebP preview. */
+export function retryHotelImagePreview(event: Event): boolean {
+  const img = event.target;
+  if (!(img instanceof HTMLImageElement) || !img.srcset || !img.currentSrc || img.currentSrc === img.src) {
+    return false;
+  }
+  img.removeAttribute('srcset');
+  return true;
+}
+
 function matchesContext(pattern: RegExp, name?: string | null, address?: string | null): boolean {
   const context = `${name ?? ''} ${address ?? ''}`.trim();
   return context.length > 0 && pattern.test(context);

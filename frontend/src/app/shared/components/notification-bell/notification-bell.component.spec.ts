@@ -153,6 +153,69 @@ describe('NotificationBellComponent & NotificationService (T01-A & T01-B)', () =
     });
   });
 
+  describe('Thông báo hỗ trợ', () => {
+    it('cho phép mở hộp thư khi không có ngữ cảnh PMS và không gửi xác nhận đã đọc', () => {
+      const fixture = createBellFixture();
+      const bell = fixture.componentInstance;
+      const open = vi.fn();
+      const read = vi.fn();
+      bell.supportSelect.subscribe(open);
+      bell.markAsReadRequest.subscribe(read);
+      bell.markAllAsReadRequest.subscribe(read);
+      fixture.componentRef.setInput('activeTenantId', '');
+      fixture.componentRef.setInput('notifications', [createFixtureItem({ id: 'hidden' })]);
+      fixture.componentRef.setInput('canMarkAsRead', true);
+      fixture.componentRef.setInput('supportCount', 2);
+      bell.openDropdown();
+      fixture.detectChanges();
+
+      const el: HTMLElement = fixture.nativeElement;
+      expect(el.querySelector('[data-testid="notification-unread-badge"]')?.textContent?.trim()).toBe('2');
+      expect(el.querySelector('[data-testid="notification-empty-state"]')).toBeNull();
+      expect(el.querySelector('[data-testid="notification-mark-all-read-btn"]')).toBeNull();
+      expect(el.textContent).not.toContain('hidden');
+      const summary = el.querySelector<HTMLButtonElement>('[data-testid="notification-support-summary"]')!;
+      expect(summary.textContent).toContain('2 yêu cầu hỗ trợ');
+      expect(bell.triggerAriaLabel()).toContain('2 yêu cầu hỗ trợ');
+      summary.click();
+      expect(open).toHaveBeenCalledTimes(1);
+      expect(bell.isOpen()).toBe(false);
+      expect(read).not.toHaveBeenCalled();
+      expect(bell.attentionCount()).toBe(2);
+    });
+
+    it('giữ yêu cầu trong tab chưa đọc khi PMS đang tải, gặp lỗi hoặc đã đọc hết', () => {
+      const fixture = createBellFixture();
+      const bell = fixture.componentInstance;
+      fixture.componentRef.setInput('notifications', [createFixtureItem({ id: 'pms' })]);
+      fixture.componentRef.setInput('supportCount', 1);
+      fixture.componentRef.setInput('loading', true);
+      bell.openDropdown();
+      bell.setActiveTab('unread');
+      fixture.detectChanges();
+      const el: HTMLElement = fixture.nativeElement;
+      const summary = () => el.querySelector('[data-testid="notification-support-summary"]');
+      expect(bell.unreadBadgeText()).toBe('2');
+      expect(summary()).not.toBeNull();
+      fixture.componentRef.setInput('loading', false);
+      fixture.componentRef.setInput('errorMessage', 'PMS unavailable');
+      fixture.detectChanges();
+      expect(summary()).not.toBeNull();
+      fixture.componentRef.setInput('errorMessage', null);
+      fixture.componentRef.setInput('notifications', [createFixtureItem({ id: 'pms', isRead: true })]);
+      fixture.detectChanges();
+      expect(summary()).not.toBeNull();
+      expect(bell.unreadBadgeText()).toBe('1');
+      expect(el.textContent).not.toContain('đã đọc hết');
+      expect(el.querySelector('[data-testid="notification-header-all-read-pill"]')).toBeNull();
+      expect(el.querySelector('[data-testid="notification-mark-all-read-btn"]')).toBeNull();
+      fixture.componentRef.setInput('supportCount', 0);
+      fixture.detectChanges();
+      expect(summary()).toBeNull();
+      expect(el.querySelector('[data-testid="notification-unread-badge"]')).toBeNull();
+    });
+  });
+
   describe('2. Danh sách 1–10 thông báo, Phân loại sự kiện & Định dạng thời gian', () => {
     it('hiển thị đầy đủ 4 loại thông báo dự kiến và phân biệt rõ chưa đọc / đã đọc', () => {
       const items: NotificationItem[] = [

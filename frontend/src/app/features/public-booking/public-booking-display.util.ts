@@ -1,4 +1,3 @@
-import { toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
 import { VIETNAM_34_PROVINCES } from '../../core/data/vietnam-provinces.data';
 import {
   DestinationSuggestionDto,
@@ -10,7 +9,7 @@ import {
 import {
   DeterministicPropertyImageInput,
   isSystemFallbackImageUrl,
-  normalizeImageForPropertyType,
+  assignedGalleryPhotos,
   resolveDeterministicPropertyImage,
 } from '../../core/utils/hotel-image.util';
 import { isValidMapCoordinate } from '../../shared/components/google-map-picker/osm-tile-map.component';
@@ -1100,12 +1099,7 @@ export interface InvariantPropertyCardMedia {
   isIllustration: boolean;
 }
 
-/**
- * Strict 1-to-1 flagship mapping for bundled `/images/*.webp` assets across the seeded live catalog.
- * Each bundled `.webp` asset is assigned to at most ONE canonical flagship slug globally so property
- * card media is 100% route-invariant across `/booking`, `/booking/explore`, `/booking/destinations/:slug`,
- * and `/booking/brands/:slug` with zero duplicate stock photos.
- */
+/** Legacy covers for properties without an assigned gallery, also used by the homepage banner. */
 const CANONICAL_FLAGSHIP_PROPERTY_WEBP: Readonly<Record<string, string>> = {
   'an-lam-retreats-saigon-river': '/images/riverside-garden-retreat.webp',
   'anantara-hoi-an-resort': '/images/standard-twin-heritage.webp',
@@ -1120,11 +1114,7 @@ const CANONICAL_FLAGSHIP_PROPERTY_WEBP: Readonly<Record<string, string>> = {
   'urban-express-suites-quan-1-aparthotel': '/images/presidential-penthouse.webp',
 };
 
-/**
- * All remaining seeded live catalog slugs that do not have a verified non-system photo upload.
- * Invariably render the Warm Linen architectural monogram (`{ imageUrl: '', isIllustration: false }`)
- * on every route rather than shifting based on page slice or sort order.
- */
+/** Legacy demo entries without a gallery or upload retain their monogram. */
 const LIVE_CATALOG_NON_FLAGSHIP_SLUGS = new Set<string>([
   'azerai-can-tho-resort',
   'azerai-la-residence-hue',
@@ -1179,67 +1169,28 @@ export function isLiveSeededCatalogPropertySlug(slug?: string | null): boolean {
   return Boolean(CANONICAL_FLAGSHIP_PROPERTY_WEBP[clean]) || LIVE_CATALOG_NON_FLAGSHIP_SLUGS.has(clean);
 }
 
-/**
- * Resolves 100% route-invariant card media for any property across `/booking`, `/booking/explore`,
- * `/booking/destinations/:slug`, and `/booking/brands/:slug`:
- * - Verified non-system uploads (`!isSystemFallbackImageUrl`) return `{ imageUrl, isIllustration: false }`.
- * - Canonical flagship live slugs return their exclusive 1-to-1 `.webp` with `{ imageUrl, isIllustration: true }`.
- * - Non-flagship live slugs without custom uploads invariably return `{ imageUrl: '', isIllustration: false }`.
- * - Synthetic unit-test mock slugs with explicit `/images/*` fixtures preserve `resolveDeterministicPropertyImage`
- *   with `isIllustration: true`.
- */
-export function resolveInvariantPropertyCardMedia(
-  property: PropertyCardMediaInput
-): InvariantPropertyCardMedia {
-  const roomImages: Array<string | null | undefined> = [];
-  for (const room of property.availableRoomTypes ?? []) {
-    if (room.imageUrl) roomImages.push(room.imageUrl);
-    if (Array.isArray(room.images)) roomImages.push(...room.images);
-  }
-
-  const rawCandidates = [
+function propertyPhotoCandidates(property: PropertyCardMediaInput) {
+  return [
     property.thumbnailUrl,
     property.imageUrl,
     ...(property.galleryUrls ?? []),
-    ...roomImages,
-  ].filter((u): u is string => typeof u === 'string' && u.trim().length > 0);
+    ...(property.availableRoomTypes ?? []).flatMap(room => [room.imageUrl, ...(room.images ?? [])]),
+  ];
+}
 
+export function assignedPropertyPhotos(property: PropertyCardMediaInput, failed?: ReadonlySet<string>): string[] {
+  return assignedGalleryPhotos(propertyPhotoCandidates(property), failed);
+}
+
+/** Explicit galleries share the same cover across cards, full-screen previews and the detail page. */
+export function resolveInvariantPropertyCardMedia(
+  property: PropertyCardMediaInput
+): InvariantPropertyCardMedia {
   const slug = (property.slug ?? '').trim().toLowerCase();
-  const slugHint = slug.replace(/-/g, ' ').trim();
-  const contextName = [property.name, slugHint].filter(Boolean).join(' ').trim();
-  const locationContext = [
-    property.addressLine,
-    property.address,
-    property.city,
-    property.provinceName,
-    property.touristZoneName,
-  ]
-    .filter(Boolean)
-    .join(' ')
-    .trim();
-
-  for (const raw of rawCandidates) {
-    const trimmed = raw.trim();
-    const lower = trimmed.toLowerCase();
-    if (!trimmed || lower.includes('placeholder') || lower.includes('images.unsplash.com')) {
-      continue;
-    }
-    if (!isSystemFallbackImageUrl(trimmed)) {
-      const sanitized = normalizeImageForPropertyType(
-        trimmed,
-        property.propertyType,
-        contextName || undefined,
-        locationContext || undefined
-      );
-      if (sanitized && !isSystemFallbackImageUrl(sanitized)) {
-        return { imageUrl: sanitized, isIllustration: false };
-      }
-    }
-  }
-
-  if (property.hasRoomGallery && !isLiveSeededCatalogPropertySlug(slug)) {
-    const bundled = rawCandidates.find(u => isSystemFallbackImageUrl(u) && !u.includes('banner'));
-    if (bundled) return { imageUrl: toWebpLocalImageUrl(bundled.trim()), isIllustration: true };
+  const photos = assignedPropertyPhotos(property);
+  if (property.hasRoomGallery || (photos.length && !isSystemFallbackImageUrl(photos[0]))) {
+    const imageUrl = photos[0] ?? '';
+    return { imageUrl, isIllustration: isSystemFallbackImageUrl(imageUrl) };
   }
 
   const illustration = getPropertyIllustration(slug);
@@ -1251,13 +1202,13 @@ export function resolveInvariantPropertyCardMedia(
     return { imageUrl: '', isIllustration: false };
   }
 
-  if (rawCandidates.length === 0) {
+  if (!photos.length) {
     return { imageUrl: '', isIllustration: false };
   }
 
   const resolved = resolveDeterministicPropertyImage({
     ...property,
-    galleryUrls: [...(property.galleryUrls ?? []), ...roomImages],
+    galleryUrls: photos,
   });
   if (!resolved || resolved.includes('member-loyalty-banner')) {
     return { imageUrl: '', isIllustration: false };

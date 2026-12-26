@@ -16,7 +16,7 @@ import { hasQuoteTotal } from './public-quote.util';
 import { BookingDatePickerComponent, BreadcrumbComponent, GalleryPhotoItem, PhotoGalleryModalComponent, PaginationComponent, EmptyStateComponent } from '../../shared';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { hotelImageSrcset, isSystemFallbackImageUrl, resolvePropertyGallery, resolveRoomThumbnail } from '../../core/utils';
-import { getPropertyMonogram, toWebpLocalImageUrl } from '../../core/utils/hotel-image.util';
+import { assignedGalleryPhotos, getPropertyMonogram, retryHotelImagePreview } from '../../core/utils/hotel-image.util';
 import { environment } from '../../../environments/environment';
 import {
   MapMarker,
@@ -28,6 +28,7 @@ import {
   formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
   formatPropertyLocationBadge,
+  assignedPropertyPhotos,
   isLiveSeededCatalogPropertySlug,
   normalizePublicDisplayName,
   resolveInvariantPropertyCardMedia,
@@ -322,7 +323,7 @@ const PROPERTY_LABELS_EN: Readonly<Record<string, string>> = {
                       [attr.srcset]="hotelImageSrcset(url)"
                       [src]="url"
                       [alt]="hotel.name + i18n.pick(' - Ảnh ', ' - Photo ') + (i + 1)"
-                      (error)="onImageError(url)"
+                      (error)="onImageError(url, $event)"
                       [attr.loading]="i === 0 ? 'eager' : 'lazy'"
                       [attr.decoding]="i === 0 ? 'sync' : 'async'"
                       [attr.fetchpriority]="i === 0 ? 'high' : 'auto'"
@@ -1648,7 +1649,8 @@ export class PropertyDetailPageComponent implements OnInit {
   readonly showVnpay = environment.enableVnpay;
   readonly failedImageUrls = signal<ReadonlySet<string>>(new Set());
 
-  onImageError(url?: string | null): void {
+  onImageError(url?: string | null, event?: Event): void {
+    if (event && retryHotelImagePreview(event)) return;
     const trimmed = (url ?? '').trim();
     if (!trimmed) return;
     this.failedImageUrls.update(prev => {
@@ -1693,25 +1695,6 @@ export class PropertyDetailPageComponent implements OnInit {
     return '';
   }
 
-  private resolveCanonicalPropertyMedia(hotel: PublicPropertyDto) {
-    return resolveInvariantPropertyCardMedia({
-      slug: hotel.slug,
-      propertyId: hotel.propertyId,
-      id: hotel.id,
-      name: hotel.name,
-      address: hotel.address,
-      addressLine: hotel.addressLine,
-      city: hotel.city,
-      provinceName: hotel.provinceName,
-      touristZoneName: hotel.touristZoneName,
-      propertyType: hotel.propertyType,
-      thumbnailUrl: hotel.thumbnailUrl,
-      imageUrl: hotel.imageUrl,
-      galleryUrls: hotel.galleryUrls,
-      availableRoomTypes: hotel.availableRoomTypes,
-    });
-  }
-
   getRoomPhoto(room: PublicRoomTypeAvailabilityDto, index: number = 0): string {
     const p = this.property();
     const failed = this.failedImageUrls();
@@ -1724,7 +1707,7 @@ export class PropertyDetailPageComponent implements OnInit {
       return resolved;
     }
     if (p && isLiveSeededCatalogPropertySlug(p.slug)) {
-      const canonical = this.resolveCanonicalPropertyMedia(p);
+      const canonical = resolveInvariantPropertyCardMedia(p);
       if (!canonical.imageUrl || resolved !== canonical.imageUrl) {
         return '';
       }
@@ -2221,10 +2204,8 @@ export class PropertyDetailPageComponent implements OnInit {
 
   propertyGalleryUrls(hotel: PublicPropertyDto): string[] {
     const failed = this.failedImageUrls();
-    if (hotel.hasRoomGallery && !isLiveSeededCatalogPropertySlug(hotel.slug)) {
-      const urls = this.validPhotos([hotel.thumbnailUrl, ...(hotel.galleryUrls ?? [])]);
-      const real = urls.filter(url => !isSystemFallbackImageUrl(url));
-      return real.length ? real : urls;
+    if (hotel.hasRoomGallery) {
+      return assignedPropertyPhotos(hotel, failed);
     }
     const normalized = resolvePropertyGallery(
       hotel.name,
@@ -2239,25 +2220,15 @@ export class PropertyDetailPageComponent implements OnInit {
       if (uploadedUrls.length > 0) {
         return uploadedUrls;
       }
-      const canonical = this.resolveCanonicalPropertyMedia(hotel);
+      const canonical = resolveInvariantPropertyCardMedia(hotel);
       return canonical.imageUrl && !failed.has(canonical.imageUrl) ? [canonical.imageUrl] : [];
     }
 
     return normalized;
   }
 
-  private validPhotos(candidates: (string | null | undefined)[]): string[] {
-    const failed = this.failedImageUrls();
-    const urls = candidates.map(u => toWebpLocalImageUrl(u?.trim())).filter(url =>
-      !!url && !failed.has(url) && !/placeholder|images\.unsplash\.com/i.test(url));
-    return [...new Set(urls)];
-  }
-
   roomImages(room: PublicRoomTypeAvailabilityDto): string[] {
-    const photos = this.validPhotos([room.imageUrl, ...(room.images ?? [])]);
-    const property = this.property();
-    if (!property || !isLiveSeededCatalogPropertySlug(property.slug)) return photos;
-    return photos.filter(url => !isSystemFallbackImageUrl(url));
+    return assignedGalleryPhotos([room.imageUrl, ...(room.images ?? [])], this.failedImageUrls());
   }
 
   private photoTitle(title: string, url: string): string {
@@ -2274,6 +2245,7 @@ export class PropertyDetailPageComponent implements OnInit {
   openRoomGallery(room: PublicRoomTypeAvailabilityDto, url: string): void {
     const title = room.name || room.roomTypeName || this.i18n.pick('Ảnh phòng', 'Room photos');
     const urls = room.images?.length ? this.roomImages(room) : [url];
+    if (!urls.length) return;
     this.roomGallery.set(urls.map(src => ({ url: src, title: this.photoTitle(title, src), category: 'room' })));
     this.galleryActiveIndex.set(Math.max(0, urls.indexOf(url)));
     this.galleryOpen.set(true);

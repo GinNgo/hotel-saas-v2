@@ -9,6 +9,8 @@ import { environment } from '../../../environments/environment';
 import { AuthService } from '../../core/services/auth.service';
 import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { SupportTicket } from '../../core/services/support-inbox.service';
+import { SupportNotificationsService } from '../../core/services/support-notifications.service';
+import { NotificationService } from '../../core/services/notification.service';
 import { SupportRealtimeService } from '../../core/services/support-realtime.service';
 import { SupportVoiceService } from '../../core/services/support-voice.service';
 import { SupportInboxStore } from './support-inbox.store';
@@ -110,6 +112,8 @@ describe('SupportInboxPage', () => {
         providers: [
           SupportInboxStore,
           SupportCallStore,
+          SupportNotificationsService,
+          { provide: NotificationService, useValue: { info: vi.fn(), playNotificationSound: vi.fn() } },
           { provide: SupportRealtimeService, useValue: socket },
           { provide: SupportVoiceService, useValue: voice },
         ],
@@ -199,12 +203,19 @@ describe('SupportInboxPage', () => {
     const unclaimed = { ...ticket, adminId: null };
     fixture.detectChanges();
     http.expectOne(url).flush(ok([unclaimed]));
+    fixture.detectChanges();
+    const support = fixture.debugElement.injector.get(SupportNotificationsService);
+    expect(support.count()).toBe(1);
+    http.expectNone(url + '/attention-count');
+    expect(socket.connect).toHaveBeenCalledTimes(1);
     page.select(unclaimed);
     http.expectNone(thread + '/messages');
     page.s.mutate(page.api.claim(unclaimed));
     const claim = http.expectOne(thread + '/claim');
     expect(claim.request.body).toEqual({ expectedVersion: 4 });
     claim.flush(ok({ ...ticket, version: 5 }));
+    fixture.detectChanges();
+    expect(support.count()).toBe(0);
     http.expectOne(thread + '/messages').flush(ok([msg]));
     expect(page.s.canRead(page.s.active()!)).toBe(true);
   });
@@ -213,9 +224,13 @@ describe('SupportInboxPage', () => {
     Object.defineProperty(document, 'hidden', { value: false, configurable: true });
     try {
       open({ ...ticket, unreadCount: 1 });
+      const support = fixture.debugElement.injector.get(SupportNotificationsService);
+      expect(support.count()).toBe(1);
       const read = http.expectOne(thread + '/read');
       expect(read.request.body).toEqual({ messageId: 'm' });
       read.flush(ok(ticket));
+      fixture.detectChanges();
+      expect(support.count()).toBe(0);
       expect(page.s.active()?.unreadCount).toBe(0);
     } finally {
       Reflect.deleteProperty(document, 'hidden');

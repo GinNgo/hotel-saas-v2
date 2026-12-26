@@ -21,7 +21,6 @@ import {
   SupportStaff,
   SupportTicket,
 } from '../../core/services/support-inbox.service';
-import { SupportRealtimeService } from '../../core/services/support-realtime.service';
 import { SupportVoiceService } from '../../core/services/support-voice.service';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
@@ -43,7 +42,7 @@ type Panel = 'create' | 'handover' | 'schedule' | 'cancel';
   selector: 'app-support-inbox',
   standalone: true,
   imports: [FormsModule, BusinessDateTimePipe, PageHeaderComponent, EmptyStateComponent],
-  providers: [SupportInboxStore, SupportCallStore, SupportVoiceService, SupportRealtimeService],
+  providers: [SupportInboxStore, SupportCallStore, SupportVoiceService],
   templateUrl: './support-inbox.page.html',
   styleUrl: './support-inbox.page.css',
   changeDetection: ChangeDetectionStrategy.OnPush,

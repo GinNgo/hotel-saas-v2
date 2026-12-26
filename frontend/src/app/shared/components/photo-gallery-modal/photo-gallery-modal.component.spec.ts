@@ -68,6 +68,24 @@ describe('Photo gallery modal', () => {
     expect(closed).toHaveBeenCalledOnce();
   });
 
+  it('retries the WebP source when the higher resolution PNG fails', () => {
+    const fixture = TestBed.createComponent(PhotoGalleryModalComponent);
+    const url = '/images/dalat-pine-resort.webp';
+    fixture.componentRef.setInput('photos', [{ url, title: 'Đà Lạt' }]);
+    fixture.componentRef.setInput('isOpen', true);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const img = el.querySelector<HTMLImageElement>('img[loading="eager"]')!;
+    Object.defineProperty(img, 'currentSrc', { value: img.src.replace('.webp', '.png') });
+    img.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(img.hasAttribute('srcset')).toBe(false);
+    expect(el.querySelector('img[loading="eager"]')?.getAttribute('src')).toBe(url);
+    img.dispatchEvent(new Event('error'));
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Không tải được ảnh');
+  });
+
   it('shows a failed-image state without replacing it with a stock photo', () => {
     const fixture = TestBed.createComponent(PhotoGalleryModalComponent);
     fixture.componentRef.setInput('photos', photos);
