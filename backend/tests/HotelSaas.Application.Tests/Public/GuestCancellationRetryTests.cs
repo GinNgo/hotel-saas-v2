@@ -65,6 +65,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
 
         var handler = new CancelGuestBookingCommandHandler(context, user);
         var first = await handler.Handle(new CancelGuestBookingCommand(token), default);
+        Assert.Equal(0m, first.RemainingBalance);
+        Assert.False(first.IsFullyPaid);
         Assert.Equal((decimal)fee, first.CancellationFee);
         Assert.Equal((decimal)amount, first.RefundableAmount);
         Assert.Equal(stage == null ? "None" : "PendingApproval", first.RefundStatus);
@@ -83,6 +85,8 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
 
         foreach (var detail in new[] { retry, lookup })
         {
+            Assert.Equal(0m, detail.RemainingBalance);
+            Assert.False(detail.IsFullyPaid);
             Assert.Equal((decimal)paid, detail.PaidAmount);
             Assert.Equal(first.CancellationFee, detail.CancellationFee);
             Assert.Equal(first.RefundableAmount, detail.RefundableAmount);

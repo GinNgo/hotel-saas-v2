@@ -124,8 +124,6 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
         // The background sweep owns expiry notifications and retries.
         var statusDisplay = isHoldExpired ? "Expired" : reservation.Status.ToString();
         var depositRequired = snapshot?.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
-        var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
-        var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
 
         // Authoritative Domain & Security Policy:
         // Public B2C booking/status pages ONLY provide Booking Confirmation Codes and Lookup Tokens.
@@ -203,8 +201,8 @@ public sealed class GetGuestBookingByTokenQueryHandler : IRequestHandler<GetGues
             TotalAmount = reservation.TotalAmount,
             DepositRequired = depositRequired,
             PaidAmount = paidAmount,
-            RemainingBalance = remainingBalance,
-            IsFullyPaid = isFullyPaid,
+            RemainingBalance = cancellation?.RemainingBalance(paidAmount) ?? Math.Max(0m, reservation.TotalAmount - paidAmount),
+            IsFullyPaid = cancellation is null && reservation.TotalAmount > 0m && paidAmount >= reservation.TotalAmount,
             PreferFullPayment = snapshot?.PreferFullPayment ?? false,
             Status = statusDisplay,
             MaskedGuestName = PiiMaskingHelper.MaskName(reservation.GuestName),
