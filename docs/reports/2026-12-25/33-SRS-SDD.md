@@ -140,7 +140,7 @@ Khách chưa có số điện thoại được xác thực phải xác thực qu
 - Đơn chuyển Confirmed khi đáp ứng điều kiện xác nhận theo quy tắc nghiệp vụ.
 - Kiểm tra hai yêu cầu độc lập đồng thời đối với phòng cuối cùng và kiểm tra gửi lặp cùng Idempotency-Key là hai trường hợp riêng.
 
-Minh chứng: [AD-44 – Sơ đồ hoạt động](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/33B-So-do.md#ad-44), [SD-44 – Sơ đồ tuần tự](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/33B-So-do.md#sd-44), [TC-44 – Test Case](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35A-Ca-nghiep-vu.md#tc-44). Mã nguồn được liên kết trong ma trận truy vết.
+Minh chứng: [AD-44 – Sơ đồ hoạt động](33B-So-do.md#ad-44), [SD-44 – Sơ đồ tuần tự](33B-So-do.md#sd-44), [TC-44 – Test Case](35A-Ca-nghiep-vu.md#tc-44). Mã nguồn được liên kết trong ma trận truy vết.
 
 ## 5. Ma trận truy vết yêu cầu và kiểm thử
 
@@ -156,10 +156,10 @@ Ma trận truy vết liên kết User Story, Use Case, mã nguồn, sơ đồ ho
 
 Các Test Case ở trạng thái thiết kế, không đồng nghĩa với toàn bộ ca đã được thực thi hoặc đạt. Kết quả kiểm thử được trình bày riêng.
 
-- [33A – Ma trận truy vết yêu cầu](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/33A-Truy-vet.md).
-- [33B – Bộ sơ đồ thiết kế](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/33B-So-do.md).
-- [35A – Bộ Test Case nghiệp vụ](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35A-Ca-nghiep-vu.md).
-- [35 – Báo cáo kiểm thử](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md).
+- [33A – Ma trận truy vết yêu cầu](33A-Truy-vet.md).
+- [33B – Bộ sơ đồ thiết kế](33B-So-do.md).
+- [35A – Bộ Test Case nghiệp vụ](35A-Ca-nghiep-vu.md).
+- [35 – Báo cáo kiểm thử](35-Kiem-thu.md).
 
 ## 6. Cập nhật sau mốc thiết kế
 
@@ -170,7 +170,7 @@ Danh mục 73 Use Case và 198 sơ đồ mô tả bản thiết kế tại mốc
 ### 6.1. Tìm kiếm và đặt phòng
 
 - UC-40: cơ sở đầu tiên được giữ đúng vị trí trong bộ ảnh; tên cơ sở mở đúng chi tiết; có ảnh dự phòng cùng cơ sở, ẩn điều hướng ảnh khi chỉ có một ảnh.
-- Minh chứng: [kiểm thử giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) và [phiếu quan sát](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/37A-Phieu-thu.md).
+- Minh chứng: [kiểm thử giao diện](https://github.com/GinNgo/hotel-saas-v2/blob/644f454ecff20f0572b20b04726fcfc0464a0b18/frontend/src/app/features/public-booking/public-booking.page.spec.ts) và [phiếu quan sát](37A-Phieu-thu.md).
 
 | Commit | Nội dung cập nhật |
 | --- | --- |
@@ -181,7 +181,7 @@ Danh mục 73 Use Case và 198 sơ đồ mô tả bản thiết kế tại mốc
 
 ### 6.2. Trợ lý AI
 
-Bổ sung tư vấn giá thuê theo giờ, theo đêm, kiểm tra điều kiện trước khi đề xuất giữ phòng và hỗ trợ phân tích doanh thu, công suất, ADR, RevPAR. Kết quả 6/6 tiêu chí chức năng ngày 24/12 thuộc phạm vi kiểm thử cục bộ, không đại diện cho chất lượng phản hồi trên toàn hệ thống. Xem [biên bản đánh giá trợ lý AI](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/AI-ASSIST-READINESS-2026-12-24.md).
+Bổ sung tư vấn giá thuê theo giờ, theo đêm, kiểm tra điều kiện trước khi đề xuất giữ phòng và hỗ trợ phân tích doanh thu, công suất, ADR, RevPAR. Kết quả 6/6 tiêu chí chức năng ngày 24/12 thuộc phạm vi kiểm thử cục bộ, không đại diện cho chất lượng phản hồi trên toàn hệ thống. Xem [biên bản đánh giá trợ lý AI](../AI-ASSIST-READINESS-2026-12-24.md).
 
 ### 6.3. Thuê bao, thanh toán và giải phóng phòng
 
@@ -206,5 +206,5 @@ Minh chứng: [SubscriptionPricing.cs](https://github.com/GinNgo/hotel-saas-v2/b
 Bộ tài liệu liên kết yêu cầu, thiết kế, mã nguồn và kiểm thử.
 
 - [Mục tiêu đề tài](https://github.com/GinNgo/hotel-saas-v2/blob/main/docs/reports/MUC-TIEU-DE-TAI-578-HCMUTE.md).
-- [Báo cáo CI/CD](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36-CI-CD.md).
-- [Minh chứng kiểm thử trình duyệt](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35B-Playwright.md).
+- [Báo cáo CI/CD](36-CI-CD.md).
+- [Minh chứng kiểm thử trình duyệt](35B-Playwright.md).

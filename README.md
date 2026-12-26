@@ -2,6 +2,10 @@
 
 > Hệ thống quản lý khách sạn / nhà nghỉ dạng SaaS với phân quyền RBAC
 
+## Hồ sơ đề tài 578
+
+[Danh mục hồ sơ](docs/reports/2026-12-25/README.md) · [Báo cáo cuối kỳ](docs/reports/2026-12-25/55-Bao-cao-cuoi.md) · [18 tài liệu tham khảo](docs/reports/2026-12-25/38-Tai-lieu-tham-khao.md)
+
 ## Tech Stack
 
 | Layer | Technology |
@@ -33,7 +37,7 @@ hotel-saas-v2/
 
 ## Product Roadmap
 
-The implementation roadmap is tracked in [docs/implementation-phases.md](docs/implementation-phases.md), with the MVP commitment in [docs/srs/08-kpi-commitment.md](docs/srs/08-kpi-commitment.md). It prioritizes internal hotel operations, hourly and overnight stays, tenant organizations with one or multiple properties, and branch-scoped permissions. Minimal online booking shares inventory and holds with internal bookings. Vietnamese AI-assisted room search is part of the academic MVP, using validated backend search results rather than inventing prices or availability. Platform-wide catalog/maps and automated subscription billing are deferred unless required by the course rubric. Phase status is planned, not verified completion.
+The implementation roadmap is tracked in [the 15-week team plan](docs/team/ROADMAP-CHI-TIET-3-THANH-VIEN.md), with the MVP commitment in [docs/srs/08-kpi-commitment.md](docs/srs/08-kpi-commitment.md). It prioritizes internal hotel operations, hourly and overnight stays, tenant organizations with one or multiple properties, and branch-scoped permissions. Minimal online booking shares inventory and holds with internal bookings. Vietnamese AI-assisted room search is part of the academic MVP, using validated backend search results rather than inventing prices or availability. Platform-wide catalog/maps and automated subscription billing are deferred unless required by the course rubric. Phase status is planned, not verified completion.
 
 ## Quick Start
 
@@ -69,7 +73,7 @@ docker compose up -d
 - Branch strategy: `main` → `develop` → `feature/*`
 - Commit convention: [Conventional Commits](https://www.conventionalcommits.org/)
 - All changes via Pull Request with review
-- See [docs/coding-convention.md](docs/coding-convention.md) for details
+- See [docs/guidelines/coding-convention.md](docs/guidelines/coding-convention.md) for details
 
 ## License
 

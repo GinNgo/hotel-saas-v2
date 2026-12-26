@@ -21,7 +21,7 @@
 
 **Bản đối chiếu ngày 25/12/2026**
 
-Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36-CI-CD.md) và [kết quả trình duyệt](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35B-Playwright.md).
+Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33 ngày 25/12, tệp `main-DHYURTMA.js` trên [Staging](https://luxustay.duckdns.org/booking) có cùng mã SHA-256 với bản dựng cục bộ. Bốn ca Playwright công khai đều đạt trên Chromium. Xem [nhật ký triển khai](36-CI-CD.md) và [kết quả trình duyệt](35B-Playwright.md).
 
 ### Kiểm tra mã K7
 
@@ -325,7 +325,7 @@ Phép phân tích tĩnh ngày 23/12 dùng bộ nhớ đệm NuGet và tắt NuGe
 
 ## 7. Kết luận
 
-Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệp JavaScript chính trên Staging](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36-CI-CD.md) có cùng mã SHA-256 với bản dựng cục bộ. [Mục 35](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md) ghi nhận 1.423/1.423 ca Vitest đạt ở lần chạy lại.
+Bản 644f454e biên dịch Frontend thành công. Lúc 02:04 ngày 25/12, [tệp JavaScript chính trên Staging](36-CI-CD.md) có cùng mã SHA-256 với bản dựng cục bộ. [Mục 35](35-Kiem-thu.md) ghi nhận 1.423/1.423 ca Vitest đạt ở lần chạy lại.
 
 CI #597 tại 1f0ba35 không ghi nhận lỗ hổng thư viện .NET hoặc npm. Các lượt CI #625 và #627 cũng hoàn tất kiểm tra thư viện .NET và npm với kết quả không ghi nhận lỗ hổng trong phạm vi kiểm tra. Chỉ số Critical npm đạt ngưỡng cam kết M15.
 
@@ -333,4 +333,4 @@ S01 cần xác minh thêm; S02 và S03 đã được bổ sung ngoại lệ có 
 
 ---
 
-[Danh mục báo cáo ngày 25/12/2026](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/README.md)
+[Danh mục báo cáo ngày 25/12/2026](README.md)

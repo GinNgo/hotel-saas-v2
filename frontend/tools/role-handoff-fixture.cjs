@@ -115,6 +115,7 @@ const users = {},
     E2E_ALLOW_MUTATIONS: 'true',
     E2E_START_LOCAL_SERVER: 'false',
     E2E_UI_REHEARSAL: 'true',
+    E2E_SIMULATE_REC07: 'true',
     E2E_OWNER_OPERATIONS: 'false',
     E2E_UI_SCREENSHOTS: 'true',
     PLAYWRIGHT_OUTPUT_DIR: path.join(dir, 'browser'),
@@ -292,7 +293,7 @@ const server = http.createServer(async (req, res) => {
         checkOutDate: b.checkOutDate || b.endAtUtc.slice(0, 10),
       };
       guest = {
-        guestKey,
+        guestKey: 'email:' + b.guestEmail,
         id: guestKey,
         guestProfileId: guestKey,
         fullName: b.guestName,
@@ -315,6 +316,12 @@ const server = http.createServer(async (req, res) => {
       booking.status = 'CheckedIn';
       room.status = room.housekeepingStatus = 'Occupied';
       return json(booking);
+    }
+    if (p === '/api/guests/notes' && req.method === 'PUT') {
+      if (!guest || b.guestKey !== guest.guestKey || typeof b.isBlacklisted !== 'boolean')
+        return json({}, 400);
+      guest.isBlacklisted = booking.isBlacklisted = b.isBlacklisted;
+      return json(ok(true));
     }
     if (p === '/api/guests') return json(ok(paged(guest)));
     if (p === '/api/guests/history')

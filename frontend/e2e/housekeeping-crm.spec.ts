@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { allowMutation, expectMutation, fixture, login } from './support';
+import { allowMutation, expectMutation, finishTestCheckout, fixture, login } from './support';
 
 test('11 housekeeping realtime updates across two browser sessions without reload', async ({ browser }) => {
   allowMutation();
@@ -38,9 +38,7 @@ test('11 housekeeping realtime updates across two browser sessions without reloa
     );
 
     await resRow.getByRole('button', { name: /Trả phòng/i }).first().click();
-    await expectMutation(receptionistPage, '/check-out', () =>
-      receptionistPage.locator('button:not([disabled])').filter({ hasText: /Thu đủ.*Trả phòng|Hoàn tất trả phòng/i }).first().click()
-    );
+    await finishTestCheckout(receptionistPage);
 
     await hkRefreshPromise;
     await expect(housekeeperPage.getByText(new RegExp(`Phòng\\s*${roomNumber}|${roomNumber}`)).first()).toBeVisible();

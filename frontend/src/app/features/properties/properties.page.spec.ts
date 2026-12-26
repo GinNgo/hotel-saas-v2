@@ -88,6 +88,8 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
     };
 
     mockAuthService = {
+      isTenantWide: true,
+      hasPermission: vi.fn(() => true),
       activePropertyId: vi.fn(() => 'prop-01'),
       activePropertyName: vi.fn(() => 'Khách sạn Sài Gòn Phố Cổ'),
       setActivePropertyContext: vi.fn(),
@@ -133,6 +135,39 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
 
   afterEach(() => {
     TestBed.resetTestingModule();
+  });
+
+  it('requires both chain scope and Create for branch registration', () => {
+    mockAuthService.isTenantWide = false;
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Thêm chi nhánh');
+    component.openCreateModal();
+    expect(component.isModalOpen()).toBe(false);
+    mockAuthService.isTenantWide = true;
+    mockAuthService.hasPermission.mockImplementation((code: string, action: number) => code === 'PROPERTIES' && action === 1);
+    component.openCreateModal();
+    component.openEditModal(sampleProperties[0]);
+    component.togglePublishStatus(sampleProperties[0]);
+    expect(component.isModalOpen()).toBe(false);
+    expect(mockPropertyService.updateProperty).not.toHaveBeenCalled();
+  });
+
+  it('distinguishes MAIN from current context and blocks suspended branches', () => {
+    const closed = { ...sampleProperties[1], code: 'MAIN', status: 'Suspended' };
+    component.properties.set([sampleProperties[0], closed]);
+    fixture.detectChanges();
+    expect(component.activeCount()).toBe(1);
+    expect(component.summaryScope()).toBe('2 cơ sở được phép xem');
+    expect(fixture.nativeElement.textContent).not.toContain('Đang xem');
+    expect(fixture.nativeElement.textContent).toContain('Cơ sở chính');
+    expect(fixture.nativeElement.textContent).toContain('Đã ngừng hoạt động');
+    component.switchToProperty(closed);
+    expect(mockRouter.navigate).not.toHaveBeenCalled();
+    component.switchToProperty(sampleProperties[0]);
+    expect(mockRouter.navigate).toHaveBeenCalledWith(['/rooms']);
+    expect(mockAuthService.switchContext).not.toHaveBeenCalled();
+    component.properties.set([sampleProperties[0]]);
+    expect(component.summaryScope()).toBe(sampleProperties[0].name);
   });
 
   it('1. should mount and load properties list with accurate KPIs', () => {
@@ -258,7 +293,7 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
     expect(component.switchingPropertyId()).toBeNull();
     expect(mockAlertService.toastError).toHaveBeenCalledWith(
       'Không có quyền truy cập chi nhánh.',
-      'Lỗi chuyển ngữ cảnh'
+      'Lỗi đổi chi nhánh'
     );
     expect(mockRouter.navigate).not.toHaveBeenCalled();
 

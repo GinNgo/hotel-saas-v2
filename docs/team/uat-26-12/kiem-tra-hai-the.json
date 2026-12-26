@@ -1,0 +1,774 @@
+{
+  "baseCommit": "f2cfb1cb",
+  "branch": "feature/578-uat-2612",
+  "application": "main-7FPWR7PK.js",
+  "scope": "Angular production trên máy, Chrome và Chromium, API mô phỏng, dữ liệu giả. Không có giao dịch thật.",
+  "twoTabs": {
+    "before": {
+      "ui": "MAIN",
+      "otherTab": "CN-Q3",
+      "request": "GET /api/properties",
+      "requestBranch": "CN-Q3",
+      "confirmedWrongWrite": false
+    },
+    "after": {
+      "otherTab": "CN-Q3",
+      "warningDisplayed": true,
+      "escapeDismissed": false,
+      "oldTabRequestsToQ3BeforeReload": 0,
+      "afterReload": "CN-Q3",
+      "unsavedChangesRetained": false
+    },
+    "verifiedUtc": "2026-12-25T18:14:32.084914Z",
+    "excluded": "Chưa thử ghi giao dịch thật, thu hồi quyền hoặc kết nối lại SignalR. Phép thử này không đánh giá đăng xuất qua API."
+  },
+  "branchSessions": 4,
+  "branchObservations": [
+    {
+      "event": "owner-Q3-first",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "memberships",
+          "scope": null
+        },
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "owner-list",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "owner-inactive-attempt",
+      "branch": "MAIN",
+      "calls": []
+    },
+    {
+      "event": "owner-choices",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "owner-switch-HQ",
+      "branch": "Khách",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "properties",
+          "scope": "HQ"
+        }
+      ]
+    },
+    {
+      "event": "owner-reload-HQ",
+      "branch": "Khách",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "HQ"
+        }
+      ]
+    },
+    {
+      "event": "owner-switch-MAIN",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "owner-reload-MAIN",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "active-button",
+      "branch": "MAIN",
+      "calls": []
+    },
+    {
+      "event": "owner-MAIN-first",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "memberships",
+          "scope": null
+        },
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "two-explicit-before-choice",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "two-explicit-selected-Q3",
+      "branch": "CN-Q3",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "event": "two-explicit-selector",
+      "branch": "CN-Q3",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "event": "two-explicit-switched",
+      "branch": "MAIN",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "event": "manager-Q3-only",
+      "branch": "CN-Q3",
+      "calls": [
+        {
+          "api": "switch",
+          "scope": null
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "event": "manager-properties",
+      "branch": "CN-Q3",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "event": "manager-add-form",
+      "branch": "CN-Q3",
+      "calls": []
+    },
+    {
+      "event": "manager-switcher",
+      "branch": "CN-Q3",
+      "calls": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    }
+  ],
+  "widths": [
+    {
+      "width": 320,
+      "scrollWidth": 320,
+      "label": "4.200.000 ₫",
+      "amountClientWidth": 137,
+      "amountScrollWidth": 137,
+      "amountHeight": 32
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360,
+      "label": "4.200.000 ₫",
+      "amountClientWidth": 103,
+      "amountScrollWidth": 103,
+      "amountHeight": 24
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390,
+      "label": "4.200.000 ₫",
+      "amountClientWidth": 103,
+      "amountScrollWidth": 103,
+      "amountHeight": 24
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "width": 1024,
+      "scrollWidth": 1024,
+      "label": "4.200.000 ₫",
+      "amountClientWidth": 137,
+      "amountScrollWidth": 137,
+      "amountHeight": 32
+    },
+    {
+      "width": 1366,
+      "scrollWidth": 1366,
+      "label": "4.200.000 ₫",
+      "amountClientWidth": 137,
+      "amountScrollWidth": 137,
+      "amountHeight": 32
+    }
+  ],
+  "branchSelectorDismissedByEscape": [
+    390,
+    768,
+    1366
+  ],
+  "rehearsal": {
+    "run1": {
+      "error": "UAT-CS-03 · Chờ bấm Tiền mặt quá 15 giây.",
+      "steps": [
+        {
+          "timeUtc": "2026-12-25T18:18:06.912Z",
+          "id": "UAT-REC-01",
+          "result": "PASS",
+          "durationMs": 11723
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:11.034Z",
+          "id": "UAT-CS-01",
+          "result": "PASS",
+          "durationMs": 4092
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:13.807Z",
+          "id": "UAT-HK-01",
+          "result": "PASS",
+          "durationMs": 2771
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:18.487Z",
+          "id": "UAT-REC-02",
+          "result": "PASS",
+          "durationMs": 4677
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:20.066Z",
+          "id": "UAT-REC-03",
+          "result": "PASS",
+          "durationMs": 1577
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:24.432Z",
+          "id": "UAT-REC-07",
+          "result": "PASS",
+          "durationMs": 4341
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:25.706Z",
+          "id": "UAT-REC-05",
+          "result": "PASS",
+          "durationMs": 1269
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:29.066Z",
+          "id": "UAT-REC-04",
+          "result": "PASS",
+          "durationMs": 3357
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:29.711Z",
+          "id": "UAT-CS-02",
+          "result": "PASS",
+          "durationMs": 641
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.05Z",
+          "id": "UAT-CS-03",
+          "result": "FAIL",
+          "durationMs": 15337
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.272Z",
+          "id": "UAT-REC-08",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.273Z",
+          "id": "UAT-REC-09",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.274Z",
+          "id": "UAT-CS-06",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.275Z",
+          "id": "UAT-CS-07",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.276Z",
+          "id": "UAT-CS-08",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.277Z",
+          "id": "UAT-CS-09",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.277Z",
+          "id": "UAT-CS-10",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.278Z",
+          "id": "UAT-HK-02",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.279Z",
+          "id": "UAT-HK-03",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.28Z",
+          "id": "UAT-HK-04",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.281Z",
+          "id": "UAT-HK-05",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.282Z",
+          "id": "UAT-HK-08",
+          "result": "BLOCKED",
+          "durationMs": null
+        },
+        {
+          "timeUtc": "2026-12-25T18:18:45.282Z",
+          "id": "UAT-HK-09",
+          "result": "BLOCKED",
+          "durationMs": null
+        }
+      ]
+    },
+    "run2": {
+      "passedSteps": 23,
+      "steps": [
+        {
+          "timeUtc": "2026-12-25T18:22:23.448Z",
+          "id": "UAT-REC-01",
+          "result": "PASS",
+          "durationMs": 3528
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:26.63Z",
+          "id": "UAT-CS-01",
+          "result": "PASS",
+          "durationMs": 3154
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:28.872Z",
+          "id": "UAT-HK-01",
+          "result": "PASS",
+          "durationMs": 2240
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:32.231Z",
+          "id": "UAT-REC-02",
+          "result": "PASS",
+          "durationMs": 3357
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:33.807Z",
+          "id": "UAT-REC-03",
+          "result": "PASS",
+          "durationMs": 1574
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:37.841Z",
+          "id": "UAT-REC-07",
+          "result": "PASS",
+          "durationMs": 4008
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:39.166Z",
+          "id": "UAT-REC-05",
+          "result": "PASS",
+          "durationMs": 1323
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:41.196Z",
+          "id": "UAT-REC-04",
+          "result": "PASS",
+          "durationMs": 2028
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:41.794Z",
+          "id": "UAT-CS-02",
+          "result": "PASS",
+          "durationMs": 595
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:43.73Z",
+          "id": "UAT-CS-03",
+          "result": "PASS",
+          "durationMs": 1934
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:44.081Z",
+          "id": "UAT-CS-06",
+          "result": "PASS",
+          "durationMs": 349
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:44.321Z",
+          "id": "UAT-CS-07",
+          "result": "PASS",
+          "durationMs": 238
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:44.535Z",
+          "id": "UAT-CS-08",
+          "result": "PASS",
+          "durationMs": 212
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:44.745Z",
+          "id": "UAT-CS-09",
+          "result": "PASS",
+          "durationMs": 208
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:45.899Z",
+          "id": "UAT-CS-10",
+          "result": "PASS",
+          "durationMs": 1152
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:49.356Z",
+          "id": "UAT-REC-08",
+          "result": "PASS",
+          "durationMs": 3284
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:49.505Z",
+          "id": "UAT-HK-02",
+          "result": "PASS",
+          "durationMs": 3603
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:49.815Z",
+          "id": "UAT-HK-03",
+          "result": "PASS",
+          "durationMs": 308
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:50.121Z",
+          "id": "UAT-HK-04",
+          "result": "PASS",
+          "durationMs": 304
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:50.416Z",
+          "id": "UAT-HK-05",
+          "result": "PASS",
+          "durationMs": 292
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:50.646Z",
+          "id": "UAT-HK-08",
+          "result": "PASS",
+          "durationMs": 228
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:50.761Z",
+          "id": "UAT-HK-09",
+          "result": "PASS",
+          "durationMs": 113
+        },
+        {
+          "timeUtc": "2026-12-25T18:22:51.404Z",
+          "id": "UAT-REC-09",
+          "result": "PASS",
+          "durationMs": 640
+        }
+      ]
+    },
+    "run3": {
+      "application": "main-UXDKJL5P.js",
+      "passedSteps": 23,
+      "steps": [
+        {
+          "timeUtc": "2026-12-25T18:34:57.806Z",
+          "id": "UAT-REC-01",
+          "result": "PASS",
+          "durationMs": 9126
+        },
+        {
+          "timeUtc": "2026-12-25T18:34:59.273Z",
+          "id": "UAT-CS-01",
+          "result": "PASS",
+          "durationMs": 1461
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:00.464Z",
+          "id": "UAT-HK-01",
+          "result": "PASS",
+          "durationMs": 1189
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:01.758Z",
+          "id": "UAT-REC-02",
+          "result": "PASS",
+          "durationMs": 1292
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:02.386Z",
+          "id": "UAT-REC-03",
+          "result": "PASS",
+          "durationMs": 627
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:04.223Z",
+          "id": "UAT-REC-07",
+          "result": "PASS",
+          "durationMs": 1831
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:04.641Z",
+          "id": "UAT-REC-05",
+          "result": "PASS",
+          "durationMs": 417
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:05.688Z",
+          "id": "UAT-REC-04",
+          "result": "PASS",
+          "durationMs": 1045
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:05.906Z",
+          "id": "UAT-CS-02",
+          "result": "PASS",
+          "durationMs": 216
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:06.957Z",
+          "id": "UAT-CS-03",
+          "result": "PASS",
+          "durationMs": 1049
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:07.064Z",
+          "id": "UAT-CS-06",
+          "result": "PASS",
+          "durationMs": 106
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:07.24Z",
+          "id": "UAT-CS-07",
+          "result": "PASS",
+          "durationMs": 174
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:07.379Z",
+          "id": "UAT-CS-08",
+          "result": "PASS",
+          "durationMs": 137
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:07.537Z",
+          "id": "UAT-CS-09",
+          "result": "PASS",
+          "durationMs": 156
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:08.361Z",
+          "id": "UAT-CS-10",
+          "result": "PASS",
+          "durationMs": 822
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:09.621Z",
+          "id": "UAT-REC-08",
+          "result": "PASS",
+          "durationMs": 1106
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:09.73Z",
+          "id": "UAT-HK-02",
+          "result": "PASS",
+          "durationMs": 1366
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:09.968Z",
+          "id": "UAT-HK-03",
+          "result": "PASS",
+          "durationMs": 236
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:10.169Z",
+          "id": "UAT-HK-04",
+          "result": "PASS",
+          "durationMs": 199
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:10.386Z",
+          "id": "UAT-HK-05",
+          "result": "PASS",
+          "durationMs": 215
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:10.538Z",
+          "id": "UAT-HK-08",
+          "result": "PASS",
+          "durationMs": 151
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:10.598Z",
+          "id": "UAT-HK-09",
+          "result": "PASS",
+          "durationMs": 59
+        },
+        {
+          "timeUtc": "2026-12-25T18:35:10.857Z",
+          "id": "UAT-REC-09",
+          "result": "PASS",
+          "durationMs": 257
+        }
+      ]
+    }
+  },
+  "draft": {
+    "application": "main-UXDKJL5P.js",
+    "method": "Chrome với API cục bộ mô phỏng. Nhập tên khách giả tại MAIN, đổi ở thẻ khác, nhấn Escape, thử khả năng tương tác với ô đang bị khóa, tải lại và mở mẫu mới. Không bấm xác nhận tạo đơn.",
+    "views": [
+      {
+        "width": 1366,
+        "verifiedUtc": "2026-12-25T18:32:48.7191853Z",
+        "initialBranch": "MAIN",
+        "escapePreservesFormUntilReload": true,
+        "focusRemainsInWarning": true,
+        "backgroundClickBlocked": true,
+        "requestsBeforeReload": 0,
+        "afterReload": "CN-Q3",
+        "newGuestNameEmpty": true,
+        "reservationPosts": 0
+      },
+      {
+        "width": 390,
+        "verifiedUtc": "2026-12-25T18:33:21.5009558Z",
+        "initialBranch": "MAIN",
+        "escapePreservesFormUntilReload": true,
+        "focusRemainsInWarning": true,
+        "backgroundClickBlocked": true,
+        "requestsBeforeReload": 0,
+        "afterReload": "CN-Q3",
+        "newGuestNameEmpty": true,
+        "reservationPosts": 0
+      }
+    ]
+  },
+  "staging": {
+    "atUtc": "2026-12-25T18:08:09.415Z",
+    "scope": "Chỉ kiểm tra công khai trước đăng nhập.",
+    "results": [
+      {
+        "width": 1366,
+        "status": 200,
+        "afterEmail": "password",
+        "overflow": false,
+        "main": "main-CL2RTSWH.js",
+        "protectedUrl": "/auth/login",
+        "hasPwd": true
+      },
+      {
+        "width": 390,
+        "status": 200,
+        "afterEmail": "password",
+        "overflow": false,
+        "main": "main-CL2RTSWH.js",
+        "protectedUrl": null,
+        "hasPwd": null
+      }
+    ]
+  }
+}

@@ -125,6 +125,7 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             throw new NotFoundException("Không tìm thấy đơn đặt phòng.");
         }
 
+        var flags = await Guests.ReservationGuestFlags.LoadAsync(_context, tenantId.Value, [r], cancellationToken);
         var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
         var (startUtc, endUtc) = ReservationTimeHelper.GetEffectiveStayUtcInterval(r, property);
         var rentalType = snapshot?.RentalType ?? RentalType.Overnight;
@@ -194,6 +195,8 @@ public sealed class GetReservationByIdQueryHandler : IRequestHandler<GetReservat
             CheckInDate = r.CheckInDate,
             CheckOutDate = r.CheckOutDate,
             GuestName = r.GuestName,
+            IsBlacklisted = flags.GetValueOrDefault(r.Id, snapshot?.IsBlacklisted ?? false),
+            CheckInNotes = snapshot?.CheckInNotes,
             GuestEmail = r.GuestEmail,
             GuestPhone = r.GuestPhone,
             NumberOfGuests = r.NumberOfGuests,

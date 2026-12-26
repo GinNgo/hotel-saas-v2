@@ -87,6 +87,7 @@ export interface ReservationDto {
   checkInDate: string;
   checkOutDate: string;
   guestName: string;
+  isBlacklisted?: boolean;
   guestEmail: string;
   guestPhone?: string;
   numberOfGuests: number;
@@ -108,6 +109,7 @@ export interface ReservationDto {
 }
 
 export interface ReservationDetailDto extends ReservationDto {
+  checkInNotes?: string | null;
   breakdown: QuoteBreakdownItemDto[];
   appliedPolicies: AppliedPoliciesDto;
   cancelledAtUtc?: string;

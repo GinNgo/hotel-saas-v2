@@ -1376,14 +1376,14 @@ public sealed class LocationsAndAiChatTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propUnconfigured,
-            ConfirmationCode = "RES-NOBANK"
+            TotalAmount = 500_000m, ConfirmationCode = "RES-NOBANK"
         };
         var resConfigured = new Reservation
         {
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propConfigured,
-            ConfirmationCode = "RES-HASBANK"
+            TotalAmount = 500_000m, ConfirmationCode = "RES-HASBANK"
         };
 
         var bankConfig = new PrintTemplateConfig

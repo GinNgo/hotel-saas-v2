@@ -20,6 +20,7 @@ public record ReservationDto
     public DateTime EndAtUtc { get; init; }
     public DateOnly CheckInDate { get; init; }
     public DateOnly CheckOutDate { get; init; }
+    public bool IsBlacklisted { get; init; }
     public string GuestName { get; init; } = string.Empty;
     public string GuestEmail { get; init; } = string.Empty;
     public string? GuestPhone { get; init; }

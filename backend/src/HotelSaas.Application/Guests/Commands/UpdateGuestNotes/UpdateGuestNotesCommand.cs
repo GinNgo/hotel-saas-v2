@@ -55,7 +55,7 @@ public sealed class UpdateGuestNotesCommandHandler : IRequestHandler<UpdateGuest
         }
 
         var phone = request.PhoneNumber?.Trim() ?? string.Empty;
-        var trimmedNotes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+        var trimmedNotes = string.IsNullOrWhiteSpace(request.Notes) ? null : Common.IdentityNoteRedactor.Redact(request.Notes.Trim());
 
         var recentBookings = await GuestIdentity.ForGuest(_context.Reservations
             .Include(r => r.Property)

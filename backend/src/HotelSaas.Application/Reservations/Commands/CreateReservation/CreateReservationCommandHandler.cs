@@ -54,6 +54,7 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
 
     public async Task<ReservationDetailDto> Handle(CreateReservationCommand request, CancellationToken cancellationToken)
     {
+        request = request with { CustomerNotes = Common.IdentityNoteRedactor.Redact(request.CustomerNotes) };
         var tenantId = _tenantService.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
@@ -495,7 +496,7 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
         if (!string.Equals(ex.GuestEmail.Trim(), request.GuestEmail?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase)) return false;
         if (!string.Equals(ex.GuestPhone?.Trim() ?? string.Empty, request.GuestPhone?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase)) return false;
         if (ex.NumberOfGuests != request.NumberOfGuests) return false;
-        if (!string.Equals(snap.CustomerNotes?.Trim() ?? string.Empty, request.CustomerNotes?.Trim() ?? string.Empty, StringComparison.Ordinal)) return false;
+        if (!string.Equals(Common.IdentityNoteRedactor.Redact(snap.CustomerNotes)?.Trim() ?? string.Empty, request.CustomerNotes?.Trim() ?? string.Empty, StringComparison.Ordinal)) return false;
         if (request.ExpectedTotalAmount.HasValue && ex.TotalAmount != request.ExpectedTotalAmount.Value) return false;
         return true;
     }
@@ -529,7 +530,7 @@ public sealed class CreateReservationCommandHandler : IRequestHandler<CreateRese
             Currency = snapshot.Currency,
             Status = reservation.Status,
             ConfirmationCode = reservation.ConfirmationCode,
-            Notes = snapshot.CustomerNotes,
+            Notes = Common.IdentityNoteRedactor.Redact(snapshot.CustomerNotes),
             HasSmartLock = pmsSmartLock.HasSmartLock,
             SmartLockDeviceCode = pmsSmartLock.SmartLockDeviceCode,
             SmartLockPin = pmsSmartLock.SmartLockPin,

@@ -45,7 +45,7 @@ export async function login(page: Page, role: string, returnUrl?: string, rememb
   if ((auth.memberships?.filter(m => m.propertyId).length ?? 0) > 1) {
     const dialog = page.locator('app-context-selector-dialog');
     const targetBtn = role === 'OWNER'
-      ? dialog.getByRole('button', { name: /Tổng quan Cơ sở tổng/ }).first()
+      ? dialog.getByRole('button', { name: /Tổng quan toàn chuỗi/ }).first()
       : dialog.getByRole('button').filter({ hasText: fixture(`E2E_${role}_BRANCH_NAME`) }).first();
     for (let attempt = 0; attempt < 3; attempt++) {
       const switchRespPromise = page.waitForResponse(
@@ -94,6 +94,23 @@ export async function expectMutation(page: Page, endpoint: string, action: () =>
   const response = page.waitForResponse(r => r.url().includes(endpoint) && ['POST', 'PUT', 'PATCH'].includes(r.request().method()));
   await action();
   expect((await response).ok(), `Mutation ${endpoint} must succeed`).toBeTruthy();
+}
+
+export async function finishTestCheckout(page: Page): Promise<void> {
+  allowMutation();
+  const dialog = page.getByRole('dialog', { name: 'Trả phòng', exact: true });
+  const cash = dialog.getByRole('radio', { name: 'Tiền mặt' });
+  await expect(cash.or(dialog.getByText('Đã thanh toán đủ'))).toBeVisible();
+  if (await cash.isVisible()) {
+    await cash.check();
+    await expectMutation(page, '/settle-and-check-out', () =>
+      dialog.getByRole('button', { name: 'Thu tiền và trả phòng' }).click()
+    );
+  } else {
+    await expectMutation(page, '/check-out', () =>
+      dialog.getByRole('button', { name: 'Hoàn tất trả phòng' }).click()
+    );
+  }
 }
 
 export const BUSINESS_TIMEZONE = 'Asia/Ho_Chi_Minh';

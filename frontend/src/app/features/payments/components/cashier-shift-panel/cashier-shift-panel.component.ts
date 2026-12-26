@@ -7,6 +7,7 @@ import {
   OpenCashierShiftRequest
 } from '../../../../core/models/cashier-shift.model';
 import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
+import { BusinessDateTimePipe } from '../../../../shared/pipes/business-date.pipe';
 
 /**
  * Reusable presentational Cashier Shift panel (Open Shift, Active Shift summary,
@@ -18,10 +19,10 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
   selector: 'app-cashier-shift-panel',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, VndCurrencyPipe],
+  imports: [CommonModule, FormsModule, VndCurrencyPipe, BusinessDateTimePipe],
   template: `
     <section
-      class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-4 sm:p-5 space-y-5 shadow-2xs"
+      class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 px-4 pt-4 pb-1 sm:px-5 space-y-3 shadow-2xs"
       aria-label="Quản lý Ca Thu ngân và Đối soát Két tiền"
     >
       @if (prototypeMode()) {
@@ -36,10 +37,10 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
 
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
-          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Ca Thu ngân &amp; Đối soát Két tiền</h2>
+          <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Ca thu ngân</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">
-            Thu ngân: <strong class="text-slate-700 dark:text-slate-200">{{ cashierName() }}</strong> ·
-            Chi nhánh: <strong class="text-slate-700 dark:text-slate-200">{{ propertyName() }}</strong>
+            <strong class="text-slate-700 dark:text-slate-200">{{ cashierName() }}</strong> ·
+            <strong class="text-slate-700 dark:text-slate-200">{{ propertyName() }}</strong>
           </p>
         </div>
 
@@ -49,7 +50,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
             class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
           >
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            Đang mở ca ({{ shift.shiftCode }})
+            Đang mở ca{{ shift.shiftCode ? ' (' + shift.shiftCode + ')' : '' }}
           </span>
         } @else {
           <span
@@ -136,10 +137,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
 
       <!-- ACTIVE SHIFT SUMMARY -->
       @if (activeShift(); as shift) {
-        <div class="space-y-4">
-          <p class="text-xs text-slate-600 dark:text-slate-300">
-            Két tính theo người thực thu và thực chi. Chứng từ thiếu người thực hiện chỉ được tính khi có một ca mở tại thời điểm giao dịch.
-          </p>
+        <div class="space-y-2">
           @if (shift.unattributedCashExcludedCount) {
             <p role="status" data-testid="ambiguous-cash" class="text-sm font-medium text-amber-800 dark:text-amber-300">
               Có {{ shift.unattributedCashExcludedCount }} chứng từ tiền mặt trùng giờ nhiều ca, chưa xác định được người thực hiện.
@@ -184,7 +182,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
           </div>
 
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <span>Mở ca lúc: <strong>{{ shift.openedAtUtc }}</strong></span>
+            <span>Mở lúc <strong>{{ shift.openedAtUtc | businessDateTime }}</strong></span>
             <button
               type="button"
               data-testid="open-close-modal-btn"
@@ -192,7 +190,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
               [disabled]="submitting() || !canMutate()"
               class="min-h-11 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-emerald-700 dark:hover:bg-emerald-600 text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-50"
             >
-              Đóng ca &amp; Chốt két tiền
+              Chốt két và đóng ca
             </button>
           </div>
         </div>
@@ -300,8 +298,9 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
       }
 
       <!-- SHIFT HISTORY -->
-      <div class="space-y-2">
-        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-500">Lịch sử Ca Thu ngân</h3>
+      <details class="space-y-2 pb-2">
+        <summary class="min-h-11 py-3 cursor-pointer font-semibold text-sm text-slate-700 dark:text-slate-200">Lịch sử ca và cách tính két</summary>
+        <p class="text-sm text-slate-600 dark:text-slate-300">Két tính theo người thực thu và thực chi. Chứng từ thiếu người thực hiện chỉ được tính khi có một ca mở tại thời điểm giao dịch.</p>
         @if (history().length === 0) {
           <p class="text-xs text-slate-500 py-3">Chưa có lịch sử ca thu ngân.</p>
         } @else {
@@ -322,7 +321,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
                   <tr>
                     <td class="px-3 py-2 font-semibold text-slate-900 dark:text-slate-100">{{ item.shiftCode }}</td>
                     <td class="px-3 py-2 text-slate-700 dark:text-slate-300">{{ item.cashierName }}</td>
-                    <td class="px-3 py-2">{{ item.status }}</td>
+                    <td class="px-3 py-2">{{ item.status === 'Closed' ? 'Đã đóng' : 'Đang mở' }}</td>
                     <td class="px-3 py-2 text-right tabular-nums">{{ item.expectedCashVnd | vndCurrency }}</td>
                     <td class="px-3 py-2 text-right tabular-nums">
                       {{ item.actualCountedCashVnd !== null && item.actualCountedCashVnd !== undefined ? (item.actualCountedCashVnd | vndCurrency) : '—' }}
@@ -341,7 +340,7 @@ import { VndCurrencyPipe } from '../../../../shared/pipes/vnd-currency.pipe';
             </table>
           </div>
         }
-      </div>
+      </details>
       }
     </section>
   `

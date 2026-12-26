@@ -21,6 +21,8 @@ describe('Guest session initialization', () => {
     const tokens = {
       getDecodedToken: () => ({ sub: 'guest', email: 'guest@example.test', fullName: 'Guest', globalRole: role }),
       isTokenExpired: () => false,
+      getAccessToken: () => 'original', setActiveProperty: vi.fn(),
+      sessionChangedInAnotherTab: vi.fn().mockReturnValue(false),
       getMemberships: () => [], getActivePropertyId: () => 'old-staff-property',
       getActivePropertyName: () => 'Old property', getActivePropertyCode: () => 'OLD',
       setTokens: vi.fn(), setMemberships: vi.fn(), clearActiveProperty: vi.fn(),
@@ -54,6 +56,15 @@ describe('Guest session initialization', () => {
     expect(http.get).not.toHaveBeenCalled();
   });
 
+  it('leaves the newer session intact when a stale tab tries to sign out', () => {
+    const { service, tokens, http, router } = create('TenantStaff');
+    tokens.sessionChangedInAnotherTab.mockReturnValue(true);
+    service.logout();
+    expect(tokens.clearTokens).not.toHaveBeenCalled();
+    expect(http.post).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
+
   it('does not request staff memberships after customer password login', () => {
     const { service, http, tokens } = create('Customer');
     http.get.mockClear();
@@ -64,9 +75,23 @@ describe('Guest session initialization', () => {
     expect(tokens.clearActiveProperty).toHaveBeenCalled();
   });
 
-  it('preserves staff context initialization', () => {
+  it('does not restore an unverified branch from another session', () => {
     const { service } = create('TenantStaff');
-    expect(service.activePropertyId()).toBe('old-staff-property');
+    expect(service.activePropertyId()).toBeNull();
+  });
+
+  it('restores the branch selected in the scoped token even when MAIN appears first', () => {
+    const { service, tokens } = create('TenantStaff');
+    tokens.getDecodedToken = () => ({ ...{ sub: 'staff', globalRole: 'TenantStaff', email: '', fullName: '' }, tenantId: 't1', propertyId: 'p2' });
+    Object.assign(tokens, { getMemberships: () => [
+      { tenantId: 't1', propertyId: 'p1', propertyCode: 'MAIN' },
+      { tenantId: 't1', propertyId: 'p2', propertyCode: 'Q3' },
+      { tenantId: 't2', propertyId: null, isTenantWide: true }
+    ] });
+    service.initializeUser();
+    expect(service.activePropertyId()).toBe('p2');
+    expect(service.activePropertyCode()).toBe('Q3');
+    expect(service.isTenantWide).toBe(false);
   });
 
   it('switchToChainHq sends { propertyId: null }, stores new tokens, clears activePropertyId, and updates roleName', () => {

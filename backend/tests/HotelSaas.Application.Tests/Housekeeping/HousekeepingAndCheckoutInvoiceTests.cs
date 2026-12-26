@@ -728,6 +728,73 @@ public sealed class HousekeepingAndCheckoutInvoiceTests
         Assert.Single(invoice.InvoiceItems);
     }
 
+    [Theory]
+    [InlineData(0, 600000)]
+    [InlineData(500000, 100000)]
+    [InlineData(200000, 400000)]
+    [InlineData(0, 500000)]
+    [InlineData(0, 600_000, true)]
+    public async Task Checkout_CapturesOnlyConfirmedBalanceWithSurcharge(int paid, int amount, bool unsupportedCard = false)
+    {
+        var (db, tenantSvc, propSvc, userCtx, memberSvc, tenantId, propId, _, roomId) = CreateBaseFixture();
+        var room = db.RoomList.Single();
+        room.Status = RoomStatus.Occupied;
+        var id = Guid.NewGuid();
+        var yesterday = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+        db.ReservationList.Add(new Reservation
+        {
+            Id = id, TenantId = tenantId, PropertyId = propId, RoomId = roomId, Room = room,
+            GuestName = "UAT", ConfirmationCode = "RES-T10", CheckInDate = yesterday.AddDays(-1),
+            CheckOutDate = yesterday, TotalAmount = 500_000m, Status = ReservationStatus.CheckedIn
+        });
+        db.SurchargePolicyList.Add(new PropertySurchargePolicy
+        {
+            Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = propId, SurchargeType = SurchargeType.LateCheckOut,
+            FromTime = TimeOnly.MinValue, ToTime = TimeOnly.MaxValue, IsActive = true,
+            CalculationMethod = SurchargeCalculationMethod.FlatAmount, FlatAmount = 100_000m
+        });
+        if (paid > 0)
+            db.PaymentList.Add(new Payment
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId, PropertyId = propId, ReservationId = id,
+                Amount = paid, Status = PaymentStatus.Completed, Method = PaymentMethod.Cash
+            });
+
+        var handler = new CheckOutReservationCommandHandler(db, tenantSvc, userCtx, memberSvc, propSvc);
+        var command = new CheckOutReservationCommand(id, propId, ApplyLateSurcharge: true,
+            Settlement: new CheckoutSettlement(paid + amount, amount, PaymentMethod.BankTransfer));
+        if (unsupportedCard)
+        {
+            var card = command with { Settlement = new CheckoutSettlement(paid + amount, amount, PaymentMethod.CreditCard) };
+            var rejected = await Assert.ThrowsAsync<BadRequestException>(() => handler.Handle(card, CancellationToken.None));
+            Assert.Equal("ERR_PAYMENT_METHOD", rejected.ErrorCode);
+            Assert.Empty(db.PaymentList);
+            Assert.Empty(db.InvoiceList);
+            Assert.Empty(db.HousekeepingTaskList);
+            return;
+        }
+
+        if (paid + amount != 600000)
+        {
+            var error = await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(command, CancellationToken.None));
+            Assert.Equal("ERR_CHECKOUT_CHANGED", error.ErrorCode);
+            Assert.Empty(db.PaymentList);
+            Assert.Empty(db.InvoiceList);
+            Assert.Empty(db.HousekeepingTaskList);
+            return;
+        }
+
+        var result = await handler.Handle(command, CancellationToken.None);
+        Assert.Equal(ReservationStatus.CheckedOut, result.Status);
+        Assert.Equal(600_000m, result.TotalAmount);
+        Assert.Equal(600_000m, db.InvoiceList.Single().PaidAmount);
+        Assert.Equal(600_000m, db.InvoiceList.Single().GrandTotal);
+        Assert.Equal(amount, db.PaymentList.Single(p => p.Method == PaymentMethod.BankTransfer).Amount);
+        await Assert.ThrowsAsync<ConflictException>(() => handler.Handle(command, CancellationToken.None));
+        Assert.Equal(600_000m, db.PaymentList.Sum(p => p.Amount));
+        Assert.Single(db.HousekeepingTaskList);
+    }
+
     [Fact]
     public async Task CheckOutReservation_LateSurchargeOverride_RequiresManagerOrOwner_AndAuditsChange()
     {

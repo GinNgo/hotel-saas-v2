@@ -10,6 +10,7 @@ namespace HotelSaas.Application.Reservations.DTOs;
 /// </summary>
 public sealed record ReservationDetailDto : ReservationDto
 {
+    public string? CheckInNotes { get; init; }
     public IReadOnlyList<QuoteBreakdownItemDto> Breakdown { get; init; } = Array.Empty<QuoteBreakdownItemDto>();
     public AppliedPoliciesDto AppliedPolicies { get; init; } = null!;
     public DateTime? CancelledAtUtc { get; init; }

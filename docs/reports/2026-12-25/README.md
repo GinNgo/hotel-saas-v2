@@ -37,7 +37,7 @@ Cả 11 mục đều có bản thảo. Mười mục đầu có hạn ngày 25/1
 | 35 | 22:34 | [Kế hoạch và kết quả kiểm thử hệ thống](35-Kiem-thu.md) | 73 ca nghiệp vụ, 175 tiêu chí. [Độ phủ nhánh Backend](../uat/COVERAGE-WEEK11-ROLE-TESTS.md) đạt 74,78% cục bộ. Staging còn lỗi REC-07. |
 | 36 | 22:35 | [Tích hợp và triển khai liên tục (CI/CD)](36-CI-CD.md) | Phụ lục chốt 885 lượt, 49 lần cập nhật VPS thành công. CD #259 cập nhật VPS sau mốc chốt. |
 | 37 | 22:35 | [Thực nghiệm người dùng](37-Thuc-nghiem.md) | [PDF](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.pdf) · [Word](578_24TX810001_24TX810011_24TX810025_ThucNghiemNguoiDung.docx). Mô phỏng 10 hồ sơ, 28/29 ca vận hành đạt. Chưa có phiếu SUS của người tham gia. |
-| 38 | 22:36 | [Danh mục tài liệu tham khảo](38-Tai-lieu-tham-khao.md) | 18 tài liệu tham khảo. Nguồn kỹ thuật dùng để đối chiếu phiên bản được ghi riêng. |
+| 38 | 22:36 | [Danh mục tài liệu tham khảo](38-Tai-lieu-tham-khao.md) | 18 nguồn đã đối chiếu với các trích dẫn trong khóa luận. Danh mục ở trang in 76–77, tương ứng trang 91–92 của tệp PDF. |
 | 39 | 22:36 | [Minh chứng kết quả nổi bật của đề tài](39-Minh-chung.md) | Ba kết quả kỹ thuật. Minh chứng thành tích bên ngoài cần được xác nhận. |
 | 55 | 26/12 lúc 09:54 | [Báo cáo cuối kỳ](55-Bao-cao-cuoi.md) · [PDF](578_24TX810001_24TX810011_24TX810025_BaoCao.pdf) · [Word](578_24TX810001_24TX810011_24TX810025_BaoCao.docx) | 98 trang tính cả bìa và phụ lục A–L. Chờ giảng viên hướng dẫn xác nhận. |
 

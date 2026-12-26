@@ -1,0 +1,149 @@
+{
+  "baseCommit": "f2cfb1cb",
+  "branch": "feature/578-uat-2612",
+  "description": "Angular cục bộ sau sửa. API và SignalR mô phỏng, dữ liệu giả.",
+  "command": "cd frontend && node tools/role-handoff-fixture.cjs",
+  "extended": false,
+  "scenarios": 1,
+  "passedSteps": 23,
+  "steps": [
+    {
+      "timeUtc": "2026-12-25T17:33:35.461Z",
+      "id": "UAT-REC-01",
+      "result": "PASS",
+      "durationMs": 11345
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:38.291Z",
+      "id": "UAT-CS-01",
+      "result": "PASS",
+      "durationMs": 2823
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:40.638Z",
+      "id": "UAT-HK-01",
+      "result": "PASS",
+      "durationMs": 2344
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:43.438Z",
+      "id": "UAT-REC-02",
+      "result": "PASS",
+      "durationMs": 2798
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:44.706Z",
+      "id": "UAT-REC-03",
+      "result": "PASS",
+      "durationMs": 1266
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:48.541Z",
+      "id": "UAT-REC-07",
+      "result": "PASS",
+      "durationMs": 3826
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:49.543Z",
+      "id": "UAT-REC-05",
+      "result": "PASS",
+      "durationMs": 999
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:51.621Z",
+      "id": "UAT-REC-04",
+      "result": "PASS",
+      "durationMs": 2075
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:51.974Z",
+      "id": "UAT-CS-02",
+      "result": "PASS",
+      "durationMs": 350
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:53.923Z",
+      "id": "UAT-CS-03",
+      "result": "PASS",
+      "durationMs": 1947
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:54.131Z",
+      "id": "UAT-CS-06",
+      "result": "PASS",
+      "durationMs": 206
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:54.432Z",
+      "id": "UAT-CS-07",
+      "result": "PASS",
+      "durationMs": 299
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:54.645Z",
+      "id": "UAT-CS-08",
+      "result": "PASS",
+      "durationMs": 211
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:54.863Z",
+      "id": "UAT-CS-09",
+      "result": "PASS",
+      "durationMs": 216
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:56.11Z",
+      "id": "UAT-CS-10",
+      "result": "PASS",
+      "durationMs": 1245
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:58.2Z",
+      "id": "UAT-REC-08",
+      "result": "PASS",
+      "durationMs": 1902
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:58.353Z",
+      "id": "UAT-HK-02",
+      "result": "PASS",
+      "durationMs": 2239
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:58.662Z",
+      "id": "UAT-HK-03",
+      "result": "PASS",
+      "durationMs": 307
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:58.924Z",
+      "id": "UAT-HK-04",
+      "result": "PASS",
+      "durationMs": 260
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:59.194Z",
+      "id": "UAT-HK-05",
+      "result": "PASS",
+      "durationMs": 267
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:59.396Z",
+      "id": "UAT-HK-08",
+      "result": "PASS",
+      "durationMs": 200
+    },
+    {
+      "timeUtc": "2026-12-25T17:33:59.506Z",
+      "id": "UAT-HK-09",
+      "result": "PASS",
+      "durationMs": 108
+    },
+    {
+      "timeUtc": "2026-12-25T17:34:00.082Z",
+      "id": "UAT-REC-09",
+      "result": "PASS",
+      "durationMs": 574
+    }
+  ]
+}

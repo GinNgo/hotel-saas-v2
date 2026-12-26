@@ -6,7 +6,7 @@
 **Đề tài 578:** Nền tảng Quản lý Khách sạn Đa chi nhánh theo Mô hình SaaS (Hotel SaaS Platform v2)\
 **Tên sản phẩm:** LuxeStay Cloud\
 **GVHD:** Huỳnh Xuân Phụng\
-**Ngày cập nhật:** 25/12/2026\
+**Ngày cập nhật:** 26/12/2026\
 **Hạn nộp:** 22:36 ngày 25/12/2026\
 **Kho mã nguồn:** [GinNgo/hotel-saas-v2](https://github.com/GinNgo/hotel-saas-v2)\
 **Môi trường thử nghiệm:** [luxustay.duckdns.org](https://luxustay.duckdns.org)
@@ -31,7 +31,7 @@ Trong quá trình thực hiện đề tài, nhóm tham khảo các công trình 
 
 ## 2. Danh mục tài liệu tham khảo
 
-Ký hiệu EN chỉ tài liệu ngoại ngữ (tiếng Anh), VI chỉ tài liệu tiếng Việt. Danh mục và số trang trích dẫn được đối chiếu với [báo cáo khóa luận (PDF)](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/578_24TX810001_24TX810011_24TX810025_BaoCao.pdf) ngày 25/12/2026. Danh mục tài liệu tham khảo trong khóa luận nằm ở trang 76–77.
+Ký hiệu EN chỉ tài liệu ngoại ngữ (tiếng Anh), VI chỉ tài liệu tiếng Việt. Danh mục và số trang trích dẫn được đối chiếu với [báo cáo khóa luận (PDF)](578_24TX810001_24TX810011_24TX810025_BaoCao.pdf) ngày 25/12/2026. Danh mục nằm ở trang in 76–77 (trang 91–92 trong tệp PDF). Cột cuối ghi số trang in có trích dẫn từng nguồn.
 
 | STT | Tài liệu tham khảo | Ngôn ngữ | Trang trích dẫn trong khóa luận |
 | :-: | - | :-: | :-: |
@@ -54,6 +54,8 @@ Ký hiệu EN chỉ tài liệu ngoại ngữ (tiếng Anh), VI chỉ tài liệ
 | 17 | SePay. [Hướng dẫn tích hợp Webhook](https://docs.sepay.vn/tich-hop-webhooks.html). Tài liệu kỹ thuật SePay. | VI | 10 |
 | 18 | WebRezPro. [Hospitality Property Management System (PMS) for Hotels & Lodging](https://webrezpro.com/). | EN | 3 |
 
+Ngày 26/12/2026, cả 18 liên kết đều mở được trang tài liệu hoặc trang giới thiệu của nhà xuất bản. Với tài liệu [3], [DOI 10.1201/9781498710411-35](https://doi.org/10.1201/9781498710411-35) dẫn tới Taylor & Francis. Quyền đọc toàn văn phụ thuộc vào nhà xuất bản.
+
 ## 3. Nội dung sử dụng tài liệu tham khảo
 
 | Nội dung | Tài liệu tham khảo | Phạm vi sử dụng |
@@ -73,4 +75,4 @@ Các tài liệu giới thiệu sản phẩm được sử dụng để khảo s
 
 ---
 
-[Danh mục báo cáo ngày 25/12/2026](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/README.md)
+[Danh mục hồ sơ](README.md) · [Báo cáo cuối kỳ](55-Bao-cao-cuoi.md)

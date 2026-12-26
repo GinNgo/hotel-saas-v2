@@ -258,6 +258,27 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
             .SumAsync(p => (decimal?)p.Amount, cancellationToken) ?? 0m;
 
         var remainingBalance = reservation.TotalAmount - paidAmount;
+        if (request.Settlement is { } settlement)
+        {
+            // A retry cannot charge twice. A committed checkout is rejected at the
+            // status check above, under the same room and reservation row locks.
+            if (settlement.Method is not (PaymentMethod.Cash or PaymentMethod.BankTransfer))
+                throw new BadRequestException("ERR_PAYMENT_METHOD", "Chọn phương thức đã nhận tiền tại quầy.");
+            if (settlement.Amount <= 0m || settlement.Amount != remainingBalance || settlement.Total != reservation.TotalAmount)
+                throw new ConflictException("ERR_CHECKOUT_CHANGED",
+                    "Tổng tiền hoặc số đã thu thay đổi. Tải lại bảng kê và kiểm tra trước khi thu.");
+
+            _context.Payments.Add(new Payment
+            {
+                Id = Guid.NewGuid(), TenantId = tenantId.Value, PropertyId = request.PropertyId,
+                ReservationId = reservation.Id, Amount = settlement.Amount, Method = settlement.Method,
+                Status = PaymentStatus.Completed, TransactionRef = $"[BY:{userId}] CHECKOUT-SETTLEMENT",
+                PaidAtUtc = utcNow, CreatedAtUtc = utcNow, UpdatedAtUtc = utcNow
+            });
+            paidAmount += settlement.Amount;
+            remainingBalance = 0m;
+        }
+
         if (remainingBalance > 0m)
         {
             await transaction.RollbackAsync(cancellationToken);
@@ -575,6 +596,13 @@ public sealed class CheckOutReservationCommandHandler : IRequestHandler<CheckOut
                     ReservationStatus.CheckedIn.ToString(),
                     ReservationStatus.CheckedOut.ToString(),
                     cancellationToken);
+
+                if (request.Settlement is { } payment)
+                {
+                    await _notificationDispatcher.NotifyBookingPaymentConfirmedAsync(
+                        reservation.PropertyId.ToString(), reservation.Id.ToString(), reservation.ConfirmationCode,
+                        reservation.GuestName, reservation.TotalAmount, payment.Amount, payment.Method.ToString(), cancellationToken);
+                }
 
                 await _notificationDispatcher.NotifyHousekeepingAlertAsync(
                     reservation.PropertyId.ToString(),

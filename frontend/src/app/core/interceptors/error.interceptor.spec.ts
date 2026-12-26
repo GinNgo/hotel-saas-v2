@@ -10,6 +10,7 @@ import { NotificationService } from '../services/notification.service';
 import { errorInterceptor } from './error.interceptor';
 
 interface RequestErrorOptions {
+  stale?: boolean;
   body?: unknown;
   headers?: Record<string, string>;
   method?: 'GET' | 'HEAD' | 'DELETE' | 'OPTIONS' | 'PATCH';
@@ -29,7 +30,10 @@ describe('Public portal & CorrelationId HTTP errors', () => {
     const injector = Injector.create({ providers: [
       { provide: AuthService, useValue: auth },
       { provide: Router, useValue: router },
-      { provide: TokenStorageService, useValue: { getRefreshToken: () => null } },
+      { provide: TokenStorageService, useValue: {
+        getRefreshToken: () => null,
+        sessionChangedInAnotherTab: () => options.stale
+      } },
       { provide: NotificationService, useValue: notification }
     ] });
     const next: HttpHandlerFn = () => throwError(() => error);
@@ -75,6 +79,14 @@ describe('Public portal & CorrelationId HTTP errors', () => {
   it('does not bypass protected errors just because query text contains a public path', async () => {
     const { auth } = await request('/api/payments?next=/api/public/properties', 401);
     expect(auth.logout).toHaveBeenCalledOnce();
+  });
+
+  it.each([401, 403])('ignores late HTTP %s side effects after switching branches', async status => {
+    const { auth, router, notification } = await request('/api/payments', status, { stale: true });
+    expect(auth.logout).not.toHaveBeenCalled();
+    expect(auth.refreshToken).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
+    expect(notification.error).not.toHaveBeenCalled();
   });
 
   it('retains the management forbidden redirect', async () => {

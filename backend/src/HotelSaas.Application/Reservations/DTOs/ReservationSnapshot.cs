@@ -29,6 +29,7 @@ public sealed class ReservationSnapshot
     public Dictionary<Guid, ServiceAdjustment> ServiceAdjustments { get; set; } = new();
     public AppliedPoliciesDto AppliedPolicies { get; set; } = null!;
     public string? CustomerNotes { get; set; }
+    public string? CheckInNotes { get; set; }
     public bool? IsVip { get; set; }
     public bool IsBlacklisted { get; set; }
     public string? IdempotencyKey { get; set; }

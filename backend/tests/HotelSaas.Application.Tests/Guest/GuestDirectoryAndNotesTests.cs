@@ -286,6 +286,25 @@ public sealed class GuestDirectoryAndNotesTests
     };
 
     [Fact]
+    public async Task CurrentFlags_MatchNewStayByPhoneOrEmail_AndIgnoreOtherTenants()
+    {
+        var tenant = Guid.NewGuid();
+        var returning = Booking(tenant, "0901 234 567");
+        var byMail = Booking(tenant, email: " GUEST@example.test ");
+        var other = Booking(tenant, email: "other@example.test");
+        var differentPhone = Booking(tenant, "0902222222", "guest@example.test");
+        var (db, _, profiles) = ContextWithProfiles([], tenant);
+        profiles.Add(new GuestProfile { TenantId = tenant, NormalizedPhone = "0901234567", IsBlacklisted = true });
+        profiles.Add(new GuestProfile { TenantId = tenant, NormalizedEmail = "guest@example.test", IsBlacklisted = false });
+        profiles.Add(new GuestProfile { TenantId = Guid.NewGuid(), NormalizedEmail = "other@example.test", IsBlacklisted = true });
+        var flags = await ReservationGuestFlags.LoadAsync(db, tenant, [returning, byMail, other, differentPhone], default);
+        Assert.True(flags[returning.Id]);
+        Assert.False(flags[byMail.Id]);
+        Assert.DoesNotContain(other.Id, flags.Keys);
+        Assert.DoesNotContain(differentPhone.Id, flags.Keys);
+    }
+
+    [Fact]
     public async Task Directory_IncludesPhoneLessGuests_NormalizesEmail_AndNeverMergesAnonymousNames()
     {
         var tenant = Guid.NewGuid();

@@ -34,6 +34,12 @@ paths = ['''^frontend/src/app/core/services/system-banner\.service\.ts$''']
 regexes = ['''^hotelsaas_dismissed_banners_v1$''']
 
 [[rules.allowlists]]
+description = "Public localStorage name and export version for the 26 Dec UAT checklist"
+condition = "AND"
+paths = ['''^docs/team/uat-26-12/index\.html$''']
+regexes = ['''^luxestay\.578\.2612\.v1$''']
+
+[[rules.allowlists]]
 description = "Historical localhost image proxy key removed in commit 3efac2c"
 condition = "AND"
 commits = ["4acf37263e15025b43ae894deea337980f18b8e1"]

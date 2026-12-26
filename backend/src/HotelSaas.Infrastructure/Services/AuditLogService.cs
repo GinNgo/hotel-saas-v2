@@ -273,6 +273,7 @@ public sealed class AuditLogService : IAuditLogService
             return value;
         }
 
+        value = HotelSaas.Application.Common.IdentityNoteRedactor.Redact(value);
         if (SensitiveValuePatternRegex.IsMatch(value))
         {
             return SensitiveValuePatternRegex.Replace(value, "[REDACTED]");

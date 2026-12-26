@@ -33,6 +33,33 @@ describe('Destination picker dismissal', () => {
     return fixture;
   }
 
+  it('keeps hourly edits through change detection until the next parent search (KH03)', () => {
+    const fixture = setup();
+    const bar = fixture.componentInstance;
+    const searches: PublicBookingSearchFilter[] = [];
+    bar.filterChange.subscribe(filter => searches.push(filter));
+    const initial = {
+      rentalType: 'Hourly', checkInDate: '2099-01-01', checkOutDate: '2099-01-01',
+      checkInTime: '12:00', durationHours: 2,
+    };
+    fixture.componentRef.setInput('initialFilter', initial);
+    fixture.detectChanges();
+    for (const date of ['2099-01-13', '2099-01-16']) {
+      bar.onCheckInDateChange(date);
+      fixture.detectChanges();
+      bar.checkInTime.set('14:00');
+      fixture.detectChanges();
+      bar.emitSearch();
+      expect(searches.at(-1)).toMatchObject({
+        ...initial, checkInDate: date, checkOutDate: date, checkInTime: '14:00',
+      });
+    }
+    fixture.componentRef.setInput('initialFilter', { ...initial });
+    fixture.detectChanges();
+    expect(bar.checkInDate()).toBe(initial.checkInDate);
+    expect(bar.checkInTime()).toBe(initial.checkInTime);
+  });
+
   it('updates labels and existing errors in place without changing the booking search', () => {
     const fixture = setup();
     const component = fixture.componentInstance;

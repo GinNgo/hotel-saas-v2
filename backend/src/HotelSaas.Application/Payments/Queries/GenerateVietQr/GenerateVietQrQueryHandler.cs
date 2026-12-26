@@ -7,6 +7,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Reservations.DTOs;
 using HotelSaas.Domain.Entities;
+using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
@@ -70,6 +71,7 @@ public sealed class GenerateVietQrQueryHandler : IRequestHandler<GenerateVietQrQ
         {
             reservation = await _context.Reservations
                 .IgnoreQueryFilters()
+                .Include(r => r.Payments)
                 .AsNoTracking()
                 .FirstOrDefaultAsync(r => r.Id == request.ReservationId.Value, cancellationToken);
 
@@ -86,6 +88,7 @@ public sealed class GenerateVietQrQueryHandler : IRequestHandler<GenerateVietQrQ
             var codeOrToken = request.ConfirmationCode.Trim();
             var candidates = await _context.Reservations
                 .IgnoreQueryFilters()
+                .Include(r => r.Payments)
                 .AsNoTracking()
                 .Where(r =>
                     (r.ConfirmationCode != null && r.ConfirmationCode.ToUpper() == codeOrToken.ToUpper()) ||
@@ -103,11 +106,28 @@ public sealed class GenerateVietQrQueryHandler : IRequestHandler<GenerateVietQrQ
                        string.Equals(snap.LookupToken, codeOrToken, StringComparison.OrdinalIgnoreCase);
             });
 
-            if (reservation != null)
-            {
-                targetTenantId = reservation.TenantId;
-                targetPropertyId = reservation.PropertyId;
-            }
+            if (reservation == null)
+                throw new NotFoundException("Không tìm thấy hồ sơ đặt phòng.");
+
+            targetTenantId = reservation.TenantId;
+            targetPropertyId = reservation.PropertyId;
+        }
+
+        if (reservation != null)
+        {
+            if ((request.PropertyId is Guid propertyId && propertyId != Guid.Empty && propertyId != reservation.PropertyId) ||
+                (request.ReservationId.HasValue && !string.IsNullOrWhiteSpace(request.ConfirmationCode) &&
+                 !string.Equals(request.ConfirmationCode.Trim(), reservation.ConfirmationCode, StringComparison.OrdinalIgnoreCase) &&
+                 !string.Equals(request.ConfirmationCode.Trim(), ReservationSnapshotHelper.TryDeserialize(reservation.Notes)?.LookupToken, StringComparison.OrdinalIgnoreCase)))
+                throw new BadRequestException("ERR_RESERVATION_MISMATCH", "Thông tin đơn đặt phòng không khớp.");
+
+            // Match the active folio calculation. Refunds must not reopen a settled order.
+            var paid = reservation.Payments
+                .Where(p => p.Status == PaymentStatus.Completed &&
+                            p.TransactionRef?.Contains("REFUND", StringComparison.OrdinalIgnoreCase) != true)
+                .Sum(p => p.Amount);
+            if (reservation.Status == ReservationStatus.Cancelled || request.Amount > reservation.TotalAmount - paid)
+                throw new BadRequestException("ERR_INVALID_AMOUNT", "Đơn đã hủy hoặc số tiền vượt dư nợ còn lại.");
         }
 
         if (targetTenantId == Guid.Empty && request.PropertyId.HasValue && request.PropertyId.Value != Guid.Empty)

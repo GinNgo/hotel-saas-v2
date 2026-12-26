@@ -1435,6 +1435,7 @@ export type ExploreSmartChip =
 
                   <div class="hidden sm:block mt-4 rounded-2xl overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface-card)] shadow-2xs">
                     <app-pagination
+                      [english]="i18n.isEnglish()"
                       [page]="currentPage()"
                       [pageSize]="pageSize()"
                       [totalCount]="totalResultCount()"

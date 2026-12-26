@@ -130,9 +130,6 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               </span>
             }
           </div>
-          <p class="hidden sm:block sm:text-sm text-slate-500 mt-1">
-            Kiểm tra phòng trống, xem báo giá và tạo đặt phòng cho khách.
-          </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
@@ -319,6 +316,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <div>
                     <div class="font-mono font-bold text-sm text-emerald-700">{{ res.confirmationCode }}</div>
                     <div class="font-semibold text-xs text-slate-800 mt-0.5">{{ res.guestName }}</div>
+                    @if (res.isBlacklisted) { <span class="block text-xs font-semibold text-red-800">Cảnh báo lễ tân · Danh sách đen</span> }
                     <div class="text-[11px] text-slate-500">{{ res.guestPhone || res.guestEmail }}</div>
                   </div>
                   <span
@@ -455,6 +453,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       <!-- Guest -->
                       <td class="py-3 px-4">
                         <div class="font-semibold text-slate-800">{{ res.guestName }}</div>
+                        @if (res.isBlacklisted) { <span class="block text-xs font-semibold text-red-800">Cảnh báo lễ tân · Danh sách đen</span> }
                         <div class="text-[11px] text-slate-500">{{ res.guestPhone || res.guestEmail }}</div>
                       </td>
 
@@ -615,6 +614,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <div class="col-span-2 font-mono font-bold text-emerald-700 truncate">{{ res.confirmationCode }}</div>
                   <div class="col-span-2 truncate">
                     <div class="font-semibold text-slate-800 truncate">{{ res.guestName }}</div>
+                    @if (res.isBlacklisted) { <span class="block text-xs font-semibold text-red-800">Cảnh báo lễ tân · Danh sách đen</span> }
                     <div class="text-[11px] text-slate-500 truncate">{{ res.guestPhone || res.guestEmail }}</div>
                   </div>
                   <div class="col-span-2 truncate">
@@ -990,6 +990,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 <div class="bg-slate-50/70 p-3.5 rounded-xl border border-slate-200/80 space-y-1.5">
                   <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Thông tin khách hàng</div>
                   <div class="text-sm font-bold text-slate-800">{{ detail.guestName }}</div>
+                  @if (detail.isBlacklisted) { <span class="block text-xs font-semibold text-red-800">Cảnh báo lễ tân · Danh sách đen</span> }
                   <div class="text-slate-600"><i class="pi pi-envelope mr-1.5 text-slate-400"></i>{{ detail.guestEmail }}</div>
                   @if (detail.guestPhone) {
                     <div class="text-slate-600"><i class="pi pi-phone mr-1.5 text-slate-400"></i>{{ detail.guestPhone }}</div>
@@ -1025,15 +1026,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               </div>
 
               <!-- Immutable Pricing Breakdown -->
-              <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                  <span class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
-                    <i class="pi pi-receipt text-emerald-600"></i>
-                    Bảng kê giá snapshot (Không đổi khi bảng giá cập nhật)
-                  </span>
-                  <span class="text-[11px] text-slate-400 font-medium">Đơn vị: VND</span>
-                </div>
-
+                <details class="text-sm text-slate-700">
+                  <summary class="min-h-11 cursor-pointer py-3 font-semibold">Chi tiết giá khi đặt</summary>
                 <div class="border border-slate-200 rounded-xl overflow-x-auto">
                   <table class="w-full text-left border-collapse text-xs">
                     <thead>
@@ -1060,7 +1054,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     </tbody>
                   </table>
                 </div>
-              </div>
+                </details>
 
               <!-- Financial Folio Statement & Payment Collection -->
               @if (canReadFolio()) {
@@ -1068,7 +1062,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <div class="flex items-center justify-between">
                     <span class="font-bold text-slate-800 text-xs flex items-center gap-1.5">
                       <i class="pi" [ngClass]="detail.status === ReservationStatus.Cancelled ? 'pi-file-check text-indigo-600' : 'pi-credit-card text-emerald-600'"></i>
-                      {{ detail.status === ReservationStatus.Cancelled ? 'Đối soát tài chính sau hủy' : 'Bảng kê công nợ & Thanh toán (Folio)' }}
+                      {{ detail.status === ReservationStatus.Cancelled ? 'Đối soát tài chính sau hủy' : 'Thanh toán' }}
                     </span>
                     @if (folio(); as f) {
                       @if (f.reservationId === detail.id) {
@@ -1088,7 +1082,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   @if (isLoadingFolio()) {
                     <div class="py-4 flex items-center justify-center gap-2 text-slate-500 text-xs bg-slate-50 rounded-xl border border-slate-200">
                       <i class="pi pi-spinner animate-spin text-emerald-600 text-sm"></i>
-                      <span>Đang tải số liệu công nợ folio...</span>
+                      <span>Đang tải bảng kê…</span>
                     </div>
                   } @else if (folio(); as f) {
                     @if (f.reservationId === detail.id) {
@@ -1173,7 +1167,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     }
                   } @else {
                     <div class="py-3 px-4 bg-rose-50 rounded-xl border border-rose-200 text-xs text-rose-800 text-center flex items-center justify-between gap-2">
-                      <span>Không thể tải thông tin công nợ Folio.</span>
+                      <span>Không thể tải bảng kê.</span>
                       <button
                         type="button"
                         (click)="loadFolio(detail.id, detail.propertyId)"
@@ -1237,14 +1231,14 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         <div class="flex items-center justify-between">
                           <span class="font-bold text-slate-700 text-xs flex items-center gap-1.5">
                             <i class="pi pi-plus-circle text-emerald-600"></i>
-                            Ghi nhận thu tiền / cọc thủ công
+                            Thu tiền hoặc cọc
                           </span>
                           <button
                             type="button"
                             (click)="fillFullRemaining()"
                             class="min-h-11 px-2 text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 hover:underline cursor-pointer tabular-nums"
                           >
-                            Thu đủ dư nợ ({{ f.remainingBalance | vndCurrency }})
+                            Thu đủ dư nợ
                           </button>
                         </div>
 
@@ -1302,7 +1296,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       <div class="flex items-center justify-between">
                         <span class="font-bold text-indigo-900 text-xs flex items-center gap-1.5">
                           <i class="pi pi-bolt text-indigo-600"></i>
-                          <span>Thêm nhanh Minibar & Dịch vụ vào Folio</span>
+                          <span>Thêm dịch vụ</span>
                         </span>
                         @if (isAddingQuickMinibar()) {
                           <span class="text-[11px] text-indigo-700 font-medium">Đang ghi nhận...</span>
@@ -1329,15 +1323,15 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
 
               <!-- Applied Operational Policies -->
               @if (detail.appliedPolicies; as pol) {
-                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 text-[11px] text-slate-600 space-y-1">
-                  <div class="font-bold text-slate-700">Chính sách vận hành áp dụng:</div>
+                  <details class="text-sm text-slate-700">
+                    <summary class="min-h-11 cursor-pointer py-3 font-semibold">Chính sách lưu trú</summary>
                   <div class="grid grid-cols-2 gap-2">
                     <div>• Đệm dọn phòng tối thiểu: <b>{{ pol.bufferMinutes }} phút</b></div>
                     <div>• Giới hạn thuê giờ: <b>{{ pol.maxHourlyHours }} giờ</b></div>
                     <div>• Giờ nhận phòng đêm: <b>{{ pol.checkInTime }}</b></div>
                     <div>• Giờ trả phòng đêm: <b>{{ pol.checkOutTime }}</b></div>
                   </div>
-                </div>
+                  </details>
               }
 
               @if (detail.cancelledAtUtc) {
@@ -1359,7 +1353,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   class="bg-[var(--surface-subtle)] border border-[var(--border-subtle)] text-[var(--text-secondary)] p-3.5 rounded-xl flex items-center gap-2.5 text-xs"
                 >
                   <i class="pi pi-key text-[var(--text-muted)] text-xs shrink-0" aria-hidden="true"></i>
-                  <span>Phòng sử dụng chìa khóa cơ / thẻ từ tiêu chuẩn (chưa gắn thiết bị SmartLock)</span>
+                  <span>Chìa khóa cơ hoặc thẻ từ</span>
                 </div>
               } @else if (canCancelReservation(detail)) {
                 <div
@@ -1368,7 +1362,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 >
                   <i class="pi pi-info-circle text-[var(--status-info-fg)] text-sm mt-0.5 shrink-0" aria-hidden="true"></i>
                   <span class="leading-relaxed">
-                    Phòng gắn khóa thông minh ({{ detail.smartLockDeviceCode || 'SmartLock' }}) — Mã PIN sẽ được cấp tự động khi Lễ tân bấm Nhận phòng (Check-in) để bàn giao cho khách tại quầy.
+                    Khóa {{ detail.smartLockDeviceCode || 'SmartLock' }} · Cấp PIN khi nhận phòng
                   </span>
                 </div>
               } @else if (detail.status === ReservationStatus.CheckedIn) {
@@ -1497,6 +1491,12 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 </div>
               }
 
+              @if (detail.checkInNotes) {
+                <div class="p-3 text-sm text-slate-800">
+                  <b>Ghi chú nhận phòng</b>
+                  <p class="whitespace-pre-wrap break-words">{{ detail.checkInNotes }}</p>
+                </div>
+              }
               @if (detail.notes && !isSystemNote(detail.notes)) {
                 <div class="bg-amber-50/70 p-3 rounded-xl border border-amber-200 text-xs">
                   <span class="font-semibold text-amber-900">Ghi chú của khách:</span>
@@ -1536,7 +1536,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         class="min-h-11 px-3.5 py-2 text-xs font-semibold text-purple-700 bg-purple-50 border border-purple-200 hover:bg-purple-100 disabled:opacity-50 rounded-lg transition shadow-xs flex items-center gap-1.5 cursor-pointer"
                       >
                         <i class="pi pi-user-minus"></i>
-                        <span>Vắng mặt (No-Show)</span>
+                        <span>Vắng mặt</span>
                       </button>
                     }
                     @if (detail.status === ReservationStatus.CheckedIn) {
@@ -1550,11 +1550,6 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         <i class="pi pi-sign-out" [class.animate-spin]="isActionLoading()"></i>
                         <span>Trả phòng</span>
                       </button>
-                      @if (folio()?.reservationId === detail.id && (folio()?.remainingBalance ?? 0) > 0) {
-                        <span class="text-[11px] text-amber-700 font-medium tabular-nums">
-                          <i class="pi pi-exclamation-triangle mr-1"></i>Còn nợ {{ folio()?.remainingBalance | vndCurrency }} (thu đủ trước khi trả phòng)
-                        </span>
-                      }
                     }
                   }
                   <button
@@ -1613,16 +1608,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             <!-- Modal Header -->
             <div class="px-6 py-4 bg-slate-50 border-b border-slate-200/80 flex items-center justify-between shrink-0">
               <div>
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <div class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                    <i class="pi pi-calendar-plus text-sm"></i>
-                  </div>
-                  <span>Tạo đặt phòng mới (Nội bộ)</span>
-                </h3>
-                <p class="text-xs text-slate-500 mt-1">
-                  Chi nhánh: <b class="text-slate-700">{{ activeProperty()?.name }}</b>.
-                  Chọn thời gian, tính giá thật và phân phòng vật lý.
-                </p>
+                <h3 class="text-lg font-bold text-slate-900">Tạo đặt phòng</h3>
+                <p class="text-sm text-slate-600">{{ activeProperty()?.name }}</p>
               </div>
               <button
                 type="button"
@@ -1635,14 +1622,13 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             </div>
 
             <!-- Modal Form -->
-            <form [formGroup]="createForm" (ngSubmit)="onSubmitCreate()" class="p-6 space-y-5 flex-1 min-h-0 overflow-y-auto text-xs">
+            <form [formGroup]="createForm" (ngSubmit)="onSubmitCreate()" class="px-4 py-3 sm:px-6 space-y-3 flex-1 min-h-0 overflow-y-auto text-xs">
               <!-- Section 1: Rental Type & Schedule -->
               <div class="space-y-3">
-                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">1. Hình thức & Thời gian lưu trú</div>
 
                 <!-- Rental Type Radios -->
                 <div class="flex flex-wrap items-center gap-4">
-                  <label class="flex items-center gap-2 cursor-pointer">
+                  <label class="flex items-center min-h-11 gap-2 cursor-pointer">
                     <input
                       type="radio"
                       formControlName="rentalType"
@@ -1650,10 +1636,10 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       (change)="onRentalTypeChanged()"
                       class="text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span class="font-semibold text-slate-800">Qua đêm (Overnight)</span>
+                    <span class="font-semibold text-slate-800">Qua đêm</span>
                   </label>
 
-                  <label class="flex items-center gap-2 cursor-pointer">
+                  <label class="flex items-center min-h-11 gap-2 cursor-pointer">
                     <input
                       type="radio"
                       formControlName="rentalType"
@@ -1661,10 +1647,10 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       (change)="onRentalTypeChanged()"
                       class="text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span class="font-semibold text-slate-800">Theo ngày (Daily)</span>
+                    <span class="font-semibold text-slate-800">Theo ngày</span>
                   </label>
 
-                  <label class="flex items-center gap-2 cursor-pointer">
+                  <label class="flex items-center min-h-11 gap-2 cursor-pointer">
                     <input
                       type="radio"
                       formControlName="rentalType"
@@ -1672,7 +1658,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       (change)="onRentalTypeChanged()"
                       class="text-emerald-600 focus:ring-emerald-500"
                     />
-                    <span class="font-semibold text-slate-800">Theo giờ (Hourly)</span>
+                    <span class="font-semibold text-slate-800">Theo giờ</span>
                   </label>
 
                   <button
@@ -1685,10 +1671,10 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     [class.bg-slate-100]="!isDayUsePresetActive()"
                     [class.border-slate-200]="!isDayUsePresetActive()"
                     [class.text-slate-600]="!isDayUsePresetActive()"
-                    title="Cài đặt nhanh thuê theo giờ trong ngày (08:00 đến 18:00)"
+                    title="Chọn giờ trong ngày theo giới hạn của chi nhánh"
                   >
                     <i class="pi pi-sun text-amber-500"></i>
-                    <span>Trong ngày (Day-use: 08:00 - 18:00)</span>
+                    <span>Trong ngày (08:00 – {{ dayUseEnd() }})</span>
                   </button>
                 </div>
 
@@ -1710,7 +1696,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         placeholder="dd/mm/yyyy"
                         ariaLabel="Ngày nhận phòng"
                         styleClass="w-full"
-                        inputStyleClass="w-full h-10 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        inputStyleClass="w-full h-11 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                     <div>
@@ -1726,7 +1712,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         type="time"
                         formControlName="checkInTime"
                         (change)="onScheduleInputsChanged()"
-                        class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                     <div>
@@ -1744,7 +1730,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         placeholder="dd/mm/yyyy"
                         ariaLabel="Ngày trả phòng"
                         styleClass="w-full"
-                        inputStyleClass="w-full h-10 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        inputStyleClass="w-full h-11 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                     <div>
@@ -1760,7 +1746,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         type="time"
                         formControlName="checkOutTime"
                         (change)="onScheduleInputsChanged()"
-                        class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                   </div>
@@ -1782,41 +1768,43 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                         placeholder="dd/mm/yyyy"
                         ariaLabel="Ngày thuê"
                         styleClass="w-full"
-                        inputStyleClass="w-full h-10 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        inputStyleClass="w-full h-11 px-3.5 pr-10 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">Giờ bắt đầu *</label>
+                      <label for="reservation-hourlyStartTime" class="block text-xs font-bold text-slate-700 mb-1">Giờ bắt đầu *</label>
                       <input
                         type="time"
-                        formControlName="hourlyStartTime"
+                        id="reservation-hourlyStartTime" formControlName="hourlyStartTime"
                         (change)="onScheduleInputsChanged()"
-                        class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                     <div>
-                      <label class="block text-xs font-bold text-slate-700 mb-1">Giờ kết thúc *</label>
+                      <label for="reservation-hourlyEndTime" class="block text-xs font-bold text-slate-700 mb-1">Giờ kết thúc *</label>
                       <input
                         type="time"
-                        formControlName="hourlyEndTime"
+                        id="reservation-hourlyEndTime" formControlName="hourlyEndTime"
                         (change)="onScheduleInputsChanged()"
-                        class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                       />
                     </div>
                   </div>
                 }
               </div>
 
+              @if (exceedsHourlyLimit()) {
+                <p role="alert" class="text-sm text-red-800">Chi nhánh cho thuê tối đa {{ branchPolicies()?.maxHourlyHours }} giờ. Hãy rút ngắn thời gian thuê.</p>
+              }
               <!-- Section 2: Room Type & Verification Button -->
-              <div class="space-y-3 pt-2 border-t border-slate-100">
-                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">2. Loại phòng & Kiểm tra phòng trống</div>
+              <div class="space-y-3 pt-4 border-t border-slate-200">
                 <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
                   <div class="sm:col-span-2">
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Loại phòng *</label>
+                    <label for="reservation-roomTypeId" class="block text-xs font-bold text-slate-700 mb-1">Loại phòng *</label>
                     <select
-                      formControlName="roomTypeId"
+                      id="reservation-roomTypeId" formControlName="roomTypeId"
                       (change)="onRoomTypeSelected()"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-semibold"
+                      class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-semibold"
                     >
                       <option value="">-- Chọn loại phòng --</option>
                       @for (rt of roomTypes(); track rt.id) {
@@ -1830,7 +1818,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                       type="button"
                       [disabled]="isCalculatingQuote() || !canCheckAvailability()"
                       (click)="onCalculateQuoteAndAvailability()"
-                      class="w-full px-3 py-2 rounded-lg text-xs font-semibold text-white bg-slate-800 hover:bg-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                      class="w-full px-3 min-h-11 rounded-lg text-sm font-semibold text-white bg-slate-800 hover:bg-slate-900 disabled:opacity-40 disabled:cursor-not-allowed transition flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                     >
                       <i class="pi pi-calculator" [class.animate-spin]="isCalculatingQuote()"></i>
                       <span>Kiểm tra & Tính giá</span>
@@ -1850,26 +1838,24 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                     <div class="flex items-center justify-between">
                       <span class="font-bold text-emerald-950 text-xs flex items-center gap-1.5">
                         <i class="pi pi-check-circle text-emerald-600"></i>
-                        Báo giá chính thức từ Quote Engine (TTL 5 phút)
+                        Giá trong 5 phút
                       </span>
                       <span class="text-sm font-bold text-emerald-800 tabular-nums">{{ quote.totalAmount | vndCurrency }}</span>
                     </div>
 
-                    <div class="divide-y divide-emerald-200/50 bg-white/80 rounded-lg p-2.5 border border-emerald-200/60">
+                    <div class="flex justify-between gap-2 text-sm text-emerald-900">
+                      <span>Cọc 30%</span>
+                      <span class="font-semibold tabular-nums">{{ estimatedDeposit() | vndCurrency }}</span>
+                    </div>
+                    <details class="text-sm text-emerald-950">
+                      <summary class="min-h-11 cursor-pointer py-3 font-medium">Chi tiết giá</summary>
                       @for (item of quote.breakdown; track $index) {
                         <div class="flex justify-between py-1 text-[11px] text-slate-700">
                           <span>{{ item.description }} (x{{ item.quantity }})</span>
                           <span class="font-medium tabular-nums">{{ item.amount | vndCurrency }}</span>
                         </div>
                       }
-                      <div class="pt-2 mt-1 flex justify-between items-center text-xs text-amber-900 font-bold border-t border-emerald-200">
-                        <span class="flex items-center gap-1.5">
-                          <i class="pi pi-shield text-amber-600"></i>
-                          <span>Tiền cọc yêu cầu giữ chỗ (30%):</span>
-                        </span>
-                        <span class="text-emerald-700 font-extrabold tabular-nums">{{ estimatedDeposit() | vndCurrency }}</span>
-                      </div>
-                    </div>
+                    </details>
                   </div>
                 }
 
@@ -1878,10 +1864,9 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                   <div class="space-y-3">
                     <div class="flex items-center justify-between">
                       <label class="block text-xs font-medium text-slate-700">
-                        Chọn phòng vật lý cụ thể *
-                        <span class="text-[11px] font-normal text-slate-500">({{ availableCount() }} phòng khả dụng)</span>
+                        Chọn phòng *
+                        <span class="text-[11px] font-normal text-slate-500">({{ availableCount() }} phòng trống)</span>
                       </label>
-                      <span class="text-[10px] text-slate-600">Gom nhóm theo tầng lầu</span>
                     </div>
 
                     <div class="space-y-2.5">
@@ -1939,128 +1924,120 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
               </div>
 
               <!-- Section 3: Guest Information -->
-              <div class="space-y-3 pt-2 border-t border-slate-100">
-                <div class="text-[11px] font-bold text-slate-400 uppercase tracking-wider">3. Thông tin khách hàng & Ghi chú</div>
+              <div class="space-y-3 pt-4 border-t border-slate-200">
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-[2fr_2fr_1.5fr_1fr] gap-3">
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Họ và tên khách hàng *</label>
+                    <label for="reservation-guestName" class="block text-xs font-bold text-slate-700 mb-1.5">Tên khách *</label>
                     <input
                       type="text"
-                      formControlName="guestName"
+                      id="reservation-guestName" formControlName="guestName"
                       placeholder="Ví dụ: Nguyễn Văn A"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Email *</label>
+                    <label for="reservation-guestEmail" class="block text-xs font-bold text-slate-700 mb-1.5">Email *</label>
                     <input
                       type="email"
-                      formControlName="guestEmail"
+                      id="reservation-guestEmail" formControlName="guestEmail"
                       placeholder="khachhang@example.com"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại</label>
+                    <label for="reservation-guestPhone" class="block text-xs font-bold text-slate-700 mb-1.5">Số điện thoại</label>
                     <input
                       type="tel"
-                      formControlName="guestPhone"
+                      id="reservation-guestPhone" formControlName="guestPhone"
                       placeholder="0912 345 678"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
                     />
                   </div>
 
                   <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">CCCD / Hộ chiếu</label>
-                    <input
-                      type="text"
-                      formControlName="identityNumber"
-                      placeholder="079... hoặc số Passport"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Quốc tịch</label>
-                    <input
-                      type="text"
-                      formControlName="nationality"
-                      placeholder="Việt Nam"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
-                    />
-                  </div>
-
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Số lượng khách *</label>
+                    <label for="reservation-numberOfGuests" class="block text-xs font-bold text-slate-700 mb-1.5">Số khách *</label>
                     <input
                       type="number"
                       min="1"
                       max="10"
-                      formControlName="numberOfGuests"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-bold"
+                      id="reservation-numberOfGuests" formControlName="numberOfGuests"
+                      class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-bold"
                     />
                   </div>
-
-                  <!-- 2-level Administrative Hierarchy: Province -> Ward -->
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                      <span>Tỉnh / Thành phố</span>
-                      @if (isLoadingProvinces()) {
-                        <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
-                      }
-                    </label>
-                    <select
-                      formControlName="provinceCode"
-                      (change)="onProvinceChange($event)"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
-                    >
-                      <option value="">-- Chọn Tỉnh / Thành phố --</option>
-                      @for (prov of provinces(); track prov.code) {
-                        <option [value]="prov.code">{{ prov.name }}</option>
-                      }
-                    </select>
                   </div>
+                  <details class="text-sm text-slate-700">
+                    <summary class="min-h-11 py-3 font-medium cursor-pointer">Quốc tịch và địa chỉ</summary>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label for="reservation-nationality" class="block text-xs font-bold text-slate-700 mb-1.5">Quốc tịch</label>
+                      <input
+                        type="text"
+                        id="reservation-nationality" formControlName="nationality"
+                        placeholder="Việt Nam"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      />
+                    </div>
+                    <!-- 2-level Administrative Hierarchy: Province -> Ward -->
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                        <span>Tỉnh / Thành phố</span>
+                        @if (isLoadingProvinces()) {
+                          <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
+                        }
+                      </label>
+                      <select
+                        formControlName="provinceCode"
+                        (change)="onProvinceChange($event)"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      >
+                        <option value="">-- Chọn Tỉnh / Thành phố --</option>
+                        @for (prov of provinces(); track prov.code) {
+                          <option [value]="prov.code">{{ prov.name }}</option>
+                        }
+                      </select>
+                    </div>
 
-                  <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
-                      <span>Phường / Xã</span>
-                      @if (isLoadingWards()) {
-                        <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
-                      }
-                    </label>
-                    <select
-                      formControlName="wardCode"
-                      (change)="onWardChange($event)"
-                      [disabled]="!createForm.get('provinceCode')?.value || isLoadingWards()"
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs disabled:bg-slate-100 disabled:opacity-60 font-medium"
-                    >
-                      <option value="">-- Chọn Phường / Xã --</option>
-                      @for (w of wards(); track w.code) {
-                        <option [value]="w.code">{{ w.name }}</option>
-                      }
-                    </select>
-                  </div>
+                    <div>
+                      <label class="block text-xs font-bold text-slate-700 mb-1.5 flex items-center justify-between">
+                        <span>Phường / Xã</span>
+                        @if (isLoadingWards()) {
+                          <i class="pi pi-spin pi-spinner text-slate-600 text-[10px]"></i>
+                        }
+                      </label>
+                      <select
+                        formControlName="wardCode"
+                        (change)="onWardChange($event)"
+                        [disabled]="!createForm.get('provinceCode')?.value || isLoadingWards()"
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs disabled:bg-slate-100 disabled:opacity-60 font-medium"
+                      >
+                        <option value="">-- Chọn Phường / Xã --</option>
+                        @for (w of wards(); track w.code) {
+                          <option [value]="w.code">{{ w.name }}</option>
+                        }
+                      </select>
+                    </div>
 
-                  <div class="sm:col-span-2 lg:col-span-1">
-                    <label class="block text-xs font-bold text-slate-700 mb-1.5">Địa chỉ chi tiết</label>
-                    <input
-                      type="text"
-                      formControlName="addressDetail"
-                      placeholder="Số nhà, tên đường..."
-                      class="w-full h-10 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
-                    />
-                  </div>
-                </div>
+                    <div >
+                      <label for="reservation-addressDetail" class="block text-xs font-bold text-slate-700 mb-1.5">Địa chỉ chi tiết</label>
+                      <input
+                        type="text"
+                        id="reservation-addressDetail" formControlName="addressDetail"
+                        placeholder="Số nhà, tên đường..."
+                        class="w-full h-11 px-3.5 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs font-medium"
+                      />
+                    </div>
+                    </div>
+                  </details>
 
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú đặt phòng</label>
+                  <label for="reservation-customerNotes" class="block text-xs font-bold text-slate-700 mb-1.5">Ghi chú</label>
                   <textarea
                     rows="2"
-                    formControlName="customerNotes"
-                    placeholder="Yêu cầu riêng của khách (ví dụ: tầng cao, check-in muộn)..."
+                    id="reservation-customerNotes" formControlName="customerNotes"
+                      placeholder="Không ghi số giấy tờ tùy thân"
                     class="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs"
                   ></textarea>
                 </div>
@@ -2079,7 +2056,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 <button
                   type="submit"
                   [disabled]="isSubmitting() || !canSubmitCreate()"
-                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
+                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 active:bg-emerald-800 disabled:opacity-40 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center min-h-11 gap-2 cursor-pointer"
                 >
                   <i class="pi pi-check" [class.animate-spin]="isSubmitting()"></i>
                   <span>Xác nhận tạo đặt phòng</span>
@@ -2125,7 +2102,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
 
             <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
               <p class="text-slate-600 leading-relaxed">
-                Bạn có chắc chắn muốn hủy đơn đặt phòng <span class="font-bold text-slate-900 font-mono">{{ targetRes.confirmationCode }}</span> của khách <span class="font-bold text-slate-900">{{ targetRes.guestName }}</span>?
+                  <strong>{{ targetRes.confirmationCode }}</strong> · {{ targetRes.guestName }}
               </p>
               <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200/80 text-slate-700 space-y-1.5">
                 <div>Phòng: <span class="font-bold text-slate-800">Phòng {{ targetRes.roomNumber }}</span> ({{ targetRes.roomTypeName }})</div>
@@ -2183,14 +2160,14 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
         </div>
       }
 
-      <!-- MODAL: CHECK-IN (XÁC NHẬN NHẬN PHÒNG & ĐỐI CHIẾU CCCD) -->
+      <!-- Check-in -->
       @if (isCheckInModalOpen()) {
         @if (checkInModalReservation(); as res) {
           <div
             class="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[100] !m-0 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto"
             role="dialog"
             aria-modal="true"
-            aria-label="Thủ tục nhận phòng Check-in"
+            aria-label="Nhận phòng"
             cdkTrapFocus
             [cdkTrapFocusAutoCapture]="true"
             (keydown.escape)="closeCheckInModal()"
@@ -2198,140 +2175,66 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
           >
             <div
               (click)="$event.stopPropagation()"
-              class="bg-white rounded-2xl border border-slate-200/80 w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+              class="bg-white rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150"
             >
-              <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
-                    <i class="pi pi-sign-in text-sm"></i>
-                  </div>
-                  <div>
-                    <h3 class="text-base font-bold text-slate-900">Thủ tục nhận phòng (Check-in)</h3>
-                    <span class="font-mono text-xs font-bold text-emerald-700">Mã: {{ res.confirmationCode }}</span>
-                  </div>
+              <header class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-200">
+                <div class="min-w-0 break-words">
+                  <h3 class="text-lg font-bold text-slate-900">Nhận phòng {{ res.roomNumber }}</h3>
+                  <span class="text-sm text-slate-600">{{ res.confirmationCode }} · {{ res.roomTypeName }}</span>
                 </div>
-                <button
-                  type="button"
-                  (click)="closeCheckInModal()"
-                  aria-label="Đóng hộp thoại nhận phòng"
-                  class="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <i class="pi pi-times text-sm"></i>
+                <button type="button" (click)="closeCheckInModal()" aria-label="Đóng hộp thoại nhận phòng"
+                  class="min-h-11 min-w-11 rounded-lg text-slate-600 hover:bg-slate-100">
+                  <i class="pi pi-times" aria-hidden="true"></i>
                 </button>
-              </div>
+              </header>
 
-              <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
-                <!-- Room & Guest Info Card -->
-                <div class="grid grid-cols-2 gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Khách hàng</span>
-                    <span class="font-bold text-slate-900 text-sm">{{ res.guestName }}</span>
-                    <span class="text-slate-500 text-[11px] block mt-0.5">{{ res.guestPhone || 'Không có SĐT' }}</span>
-                  </div>
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Phòng được giao</span>
-                    <span class="font-bold text-emerald-800 text-sm">Phòng {{ res.roomNumber }}</span>
-                    <span class="text-slate-500 text-[11px] block mt-0.5">{{ res.roomTypeName }}</span>
-                  </div>
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Thời gian nhận</span>
-                    <span class="font-semibold text-slate-800">{{ res.checkInDate }} ({{ formatUtcTime(res.startAtUtc) }})</span>
-                  </div>
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Thời gian trả</span>
-                    <span class="font-semibold text-slate-800">{{ res.checkOutDate }} ({{ formatUtcTime(res.endAtUtc) }})</span>
+              <div class="px-4 sm:px-6 py-4 text-sm text-slate-800 overflow-y-auto space-y-3">
+                <div class="break-words">
+                  <strong>{{ res.guestName }}</strong>
+                  @if (res.guestPhone) { <span class="text-slate-600"> · {{ res.guestPhone }}</span> }
+                  <div class="mt-1 flex flex-wrap gap-x-2 text-slate-600 tabular-nums">
+                    <span>{{ res.checkInDate | businessDate }} {{ formatUtcTime(res.startAtUtc) }}</span>
+                    <span>đến {{ res.checkOutDate | businessDate }} {{ formatUtcTime(res.endAtUtc) }}</span>
                   </div>
                 </div>
-
-                <!-- Deposit Warning Banner (T017 - 30% minimum deposit check) -->
+                @if (res.isBlacklisted) {
+                  <p role="alert" class="rounded-lg bg-red-50 p-3 text-red-900">
+                    <strong>Khách thuộc danh sách đen.</strong> Kiểm tra hồ sơ trước khi giao phòng.
+                  </p>
+                }
                 @if (checkInFolio(); as ciFolio) {
                   @if (ciFolio.paidAmount < getMinimumDeposit30(res.totalAmount)) {
-                    <div class="p-3.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs flex items-start gap-2.5">
-                      <i class="pi pi-exclamation-triangle text-amber-600 mt-0.5 shrink-0"></i>
-                      <div class="space-y-0.5">
-                        <div class="font-bold">Cảnh báo thu cọc Check-in (chưa đủ 30%)</div>
-                        <div>
-                          Khách mới thanh toán <b>{{ ciFolio.paidAmount | vndCurrency }}</b> trên mức cọc khuyến nghị 30% (<b>{{ getMinimumDeposit30(res.totalAmount) | vndCurrency }}</b>). Lễ tân vui lòng nhắc thu cọc hoặc xác nhận tiếp tục nhận phòng.
-                        </div>
-                      </div>
-                    </div>
+                    <p role="status" class="rounded-lg bg-amber-50 p-3 text-amber-950 tabular-nums">
+                      <strong>Cọc chưa đủ 30%.</strong> Đã thu <span class="whitespace-nowrap">{{ ciFolio.paidAmount | vndCurrency }}</span> / <span class="whitespace-nowrap">{{ getMinimumDeposit30(res.totalAmount) | vndCurrency }}</span> đề xuất.
+                    </p>
                   }
                 }
-
-                <!-- Identity Document Verification Step (Desk Verification) -->
-                <div class="space-y-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div class="flex items-center justify-between">
-                    <label class="block font-bold text-slate-800">
-                      <i class="pi pi-id-card text-emerald-600 mr-1"></i>
-                      Xác minh giấy tờ tùy thân (Kiểm tra tại quầy)
-                    </label>
-                    <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                      Đối chiếu trực quan
-                    </span>
-                  </div>
-                  <label class="flex items-start gap-2.5 p-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-800 cursor-pointer hover:bg-slate-50 transition-colors shadow-2xs">
-                    <input
-                      type="checkbox"
-                      [checked]="isIdentityVerified()"
-                      (change)="toggleIdentityVerified()"
-                      class="mt-0.5 rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                    />
-                    <span class="leading-relaxed">
-                      Lễ tân xác nhận đã <b>đối chiếu trực tiếp giấy tờ tùy thân gốc</b> (CCCD / Hộ chiếu) của khách tại quầy. Hệ thống không lưu trữ hoặc truyền tải số giấy tờ qua API để tuân thủ quy định bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP).
-                    </span>
+                <div class="border-y border-slate-200 py-1">
+                  <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+                    <input type="checkbox" [checked]="isIdentityVerified()" (change)="toggleIdentityVerified()"
+                      class="size-4 shrink-0 accent-emerald-700" />
+                    <span class="font-semibold">Đã đối chiếu trực tiếp giấy tờ tùy thân gốc</span>
+                  </label>
+                  <label class="flex items-center gap-3 min-h-11 cursor-pointer">
+                    <input type="checkbox" [checked]="checkInApplyEarlySurcharge()" (change)="toggleCheckInEarlySurcharge()"
+                      class="size-4 shrink-0 accent-emerald-700" />
+                    <span>Tính phụ thu nhận sớm</span>
                   </label>
                 </div>
-
-                <!-- Early Check-in Surcharge Option -->
-                <label class="flex items-center gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-800 cursor-pointer hover:bg-slate-100/70 transition-colors">
-                  <input
-                    type="checkbox"
-                    [checked]="checkInApplyEarlySurcharge()"
-                    (change)="toggleCheckInEarlySurcharge()"
-                    class="rounded text-emerald-600 focus:ring-emerald-500 cursor-pointer"
-                  />
-                  <span>Kiểm tra &amp; cộng phụ thu nhận phòng sớm (nếu nhận trước giờ chuẩn chi nhánh)</span>
-                </label>
-
-                <!-- Notes -->
-                <div class="space-y-1.5">
-                  <label class="block font-bold text-slate-700">Ghi chú nhận phòng</label>
-                  <textarea
-                    [value]="checkInNotesInput()"
-                    (input)="onCheckInNotesInput($event)"
-                    rows="2"
-                    placeholder="Ghi chú thêm (vd: khách yêu cầu thẻ phòng phụ, lưu ý chìa khóa)..."
-                    class="w-full p-3 text-xs sm:text-sm rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-600 bg-white shadow-2xs"
-                  ></textarea>
-                </div>
-
-                <!-- Operational Notice -->
-                <div class="p-3.5 rounded-xl bg-emerald-50/70 border border-emerald-200 text-emerald-900 text-xs flex items-start gap-2.5">
-                  <i class="pi pi-info-circle text-emerald-600 mt-0.5 shrink-0"></i>
-                  <div>
-                    Khi xác nhận, trạng thái phòng vật lý <b>Phòng {{ res.roomNumber }}</b> sẽ tự động chuyển sang màu đỏ <b>Occupied (Đang có khách)</b>.
-                  </div>
-                </div>
+                <label for="check-in-notes" class="block font-medium">Ghi chú nội bộ</label>
+                <textarea id="check-in-notes" maxlength="500" rows="2"
+                  [value]="checkInNotesInput()" (input)="onCheckInNotesInput($event)"
+                  class="block w-full rounded-lg border border-slate-300 p-2.5 focus:border-emerald-700 focus:ring-1 focus:ring-emerald-700"></textarea>
               </div>
 
-              <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 shrink-0">
-                <button
-                  type="button"
-                  (click)="closeCheckInModal()"
-                  class="min-h-11 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer"
-                >
-                  Hủy bỏ
-                </button>
-                <button
-                  type="button"
-                  [disabled]="isActionLoading() || !isIdentityVerified() || !isCheckInEligible(res)"
+              <footer class="px-4 sm:px-6 py-3 border-t border-slate-200 flex items-center justify-end gap-3 shrink-0">
+                <button type="button" (click)="closeCheckInModal()" class="min-h-11 px-3 text-sm font-semibold text-slate-700 rounded-lg hover:bg-slate-100">Hủy</button>
+                <button type="button" [disabled]="isActionLoading() || !isIdentityVerified() || !isCheckInEligible(res)"
                   (click)="confirmCheckInModal()"
-                  class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer"
-                >
-                  <i class="pi pi-check" [class.animate-spin]="isActionLoading()"></i>
-                  <span>Xác nhận nhận phòng</span>
+                  class="min-h-11 px-4 py-2 text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:bg-slate-200 disabled:text-slate-600 disabled:cursor-not-allowed rounded-lg">
+                  {{ isActionLoading() ? 'Đang nhận phòng…' : 'Xác nhận nhận phòng' }}
                 </button>
-              </div>
+              </footer>
             </div>
           </div>
         }
@@ -2344,7 +2247,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             class="fixed inset-0 top-0 left-0 right-0 bottom-0 z-[100] !m-0 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-md overflow-y-auto"
             role="dialog"
             aria-modal="true"
-            aria-label="Thủ tục trả phòng Check-out"
+            aria-label="Trả phòng"
             cdkTrapFocus
             [cdkTrapFocusAutoCapture]="true"
             (keydown.escape)="closeCheckOutModal()"
@@ -2352,191 +2255,126 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
           >
             <div
               (click)="$event.stopPropagation()"
-              class="bg-white rounded-2xl border border-slate-200/80 w-[min(42rem,calc(100vw-2rem))] max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150"
+              class="bg-white rounded-2xl w-full max-w-lg max-h-[92dvh] flex flex-col shadow-2xl overflow-hidden my-auto animate-in zoom-in-95 duration-150"
             >
-              <div class="px-6 py-4 bg-slate-50 border-b border-slate-100 flex items-center justify-between shrink-0">
-                <div class="flex items-center gap-2.5">
-                  <div class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
-                    <i class="pi pi-sign-out text-sm"></i>
-                  </div>
-                  <div>
-                    <h3 class="text-base font-bold text-slate-900">Thủ tục trả phòng (Check-out)</h3>
-                    <span class="font-mono text-xs font-bold text-amber-700">Mã: {{ res.confirmationCode }}</span>
-                  </div>
+              <header class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 border-b border-slate-200">
+                <div class="min-w-0 break-words">
+                  <h3 class="text-lg font-bold text-slate-900">Trả phòng {{ res.roomNumber }}</h3>
+                  <p class="text-sm text-slate-600">{{ res.guestName }} · {{ res.confirmationCode }}</p>
                 </div>
-                <button
-                  type="button"
-                  (click)="closeCheckOutModal()"
-                  aria-label="Đóng hộp thoại trả phòng"
-                  class="min-h-11 min-w-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition cursor-pointer"
-                >
-                  <i class="pi pi-times text-sm"></i>
+                <button type="button" (click)="closeCheckOutModal()" aria-label="Đóng hộp thoại trả phòng"
+                  class="min-h-11 min-w-11 rounded-lg text-slate-600 hover:bg-slate-100">
+                  <i class="pi pi-times" aria-hidden="true"></i>
                 </button>
-              </div>
+              </header>
 
-              <div class="p-6 space-y-4 text-xs overflow-y-auto flex-1 min-h-0">
-                <!-- Room & Guest Info Card -->
-                <div class="grid grid-cols-2 gap-3.5 p-4 rounded-xl bg-slate-50 border border-slate-200/80">
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Khách hàng</span>
-                    <span class="font-bold text-slate-900 text-sm">{{ res.guestName }}</span>
+              <div class="px-4 sm:px-6 py-4 text-sm text-slate-800 overflow-y-auto space-y-3">
+                @if (isLoadingCheckOutFolio()) {
+                  <p role="status">Đang tải bảng kê…</p>
+                } @else if (checkOutFolioError(); as errorMsg) {
+                  <div role="alert" class="flex gap-3 items-center justify-between rounded-lg bg-rose-50 px-3 py-2 text-rose-900">
+                    <span>{{ errorMsg }}</span>
+                    <button type="button" (click)="retryCheckOutFolio()" class="min-h-11 shrink-0 px-2 font-semibold underline">Thử lại</button>
                   </div>
-                  <div>
-                    <span class="text-slate-400 text-[11px] block font-medium">Phòng trả</span>
-                    <span class="font-bold text-amber-800 text-sm">Phòng {{ res.roomNumber }}</span>
-                    <span class="text-slate-500 text-[11px] block mt-0.5">{{ res.roomTypeName }}</span>
-                  </div>
-                </div>
-
-                <!-- Folio Financial Audit Card -->
-                <div class="space-y-2">
-                  <span class="font-bold text-slate-800 flex items-center gap-1.5">
-                    <i class="pi pi-wallet text-amber-600"></i>
-                    Bảng kê công nợ & Quyết toán (Folio)
-                  </span>
-
-                  @if (isLoadingCheckOutFolio()) {
-                    <div class="py-4 flex items-center justify-center gap-2 text-slate-500 text-xs bg-slate-50 rounded-xl border border-slate-200">
-                      <i class="pi pi-spinner animate-spin text-amber-600 text-sm"></i>
-                      <span>Đang tải số liệu công nợ folio...</span>
+                } @else if (checkOutFolio(); as f) {
+                  <div class="tabular-nums">
+                    <div class="flex flex-wrap items-baseline justify-between gap-x-3 py-1">
+                      <span>Tiền phòng và dịch vụ</span>
+                      <span class="ml-auto font-medium">{{ f.totalAmount | vndCurrency }}</span>
                     </div>
-                  } @else if (checkOutFolioError(); as errorMsg) {
-                    <div role="alert" class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center justify-between gap-3">
-                      <div class="flex items-center gap-2">
-                        <i class="pi pi-exclamation-triangle text-rose-600 text-sm shrink-0"></i>
-                        <span>{{ errorMsg }}</span>
-                      </div>
-                      <button
-                        type="button"
-                        (click)="retryCheckOutFolio()"
-                        class="min-h-11 px-3 py-1.5 text-xs font-semibold text-rose-700 bg-white border border-rose-300 hover:bg-rose-100 rounded-xl transition shrink-0 cursor-pointer"
-                      >
-                        Thử lại
-                      </button>
-                    </div>
-                  } @else if (checkOutFolio(); as f) {
-                    <div class="grid grid-cols-3 gap-2 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-                      <div>
-                        <span class="text-[10px] text-slate-600 font-medium block">Tổng tiền phòng</span>
-                        <span class="text-xs font-bold text-slate-800 font-mono tabular-nums">{{ f.totalAmount | vndCurrency }}</span>
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-emerald-600 font-medium block">Đã thanh toán</span>
-                        <span class="text-xs font-bold text-emerald-700 font-mono tabular-nums">{{ f.paidAmount | vndCurrency }}</span>
-                      </div>
-                      <div>
-                        <span class="text-[10px] text-amber-600 font-medium block">Số dư còn nợ</span>
-                        <span class="text-xs font-bold text-amber-800 font-mono tabular-nums">{{ f.remainingBalance | vndCurrency }}</span>
-                      </div>
-                    </div>
-
-                    @if (f.remainingBalance > 0) {
-                      <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs space-y-1">
-                        <div class="flex items-center gap-1.5 font-bold">
-                          <i class="pi pi-exclamation-triangle text-rose-600"></i>
-                          <span>Chưa thể trả phòng: Còn dư nợ {{ f.remainingBalance | vndCurrency }}</span>
-                        </div>
-                        <p class="text-[11px] text-rose-700">
-                          Quy định POL-IO03 yêu cầu thanh toán đủ 100% công nợ trước khi hoàn tất trả phòng.
-                        </p>
-                      </div>
-                    } @else {
-                      <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-                        <i class="pi pi-check-circle text-emerald-600 text-base"></i>
-                        <div>
-                          <b>Đã thanh toán đủ (100%)</b>. Hóa đơn hợp lệ, sẵn sàng bàn giao phòng.
-                        </div>
+                    @if (f.paidAmount > 0) {
+                      <div class="flex flex-wrap items-baseline justify-between gap-x-3 py-1">
+                        <span>Đã thu</span>
+                        <span class="ml-auto font-medium">{{ f.paidAmount | vndCurrency }}</span>
                       </div>
                     }
-                  }
-                </div>
-
-                <!-- Late Check-out Surcharge & Override Controls -->
-                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-                  <label class="flex items-center gap-2.5 text-xs font-semibold text-slate-800 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      [checked]="checkOutApplyLateSurcharge()"
-                      (change)="toggleCheckOutLateSurcharge()"
-                      class="rounded text-amber-600 focus:ring-amber-500 cursor-pointer"
-                    />
-                    <span>Kiểm tra &amp; tính phụ thu trả phòng muộn (theo cấu hình chi nhánh)</span>
-                  </label>
-                  @if (canOverrideLateSurcharge()) {
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1 border-t border-slate-200/70">
-                      <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Điều chỉnh phụ thu (Quản lý/Chủ - VND)</label>
-                        <input
-                          type="number"
-                          min="0"
-                          [value]="checkOutOverrideLateSurcharge() ?? ''"
-                          (input)="onCheckOutOverrideAmountInput($event)"
-                          placeholder="Để trống để dùng mức tự động"
-                          class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white font-mono"
-                        />
-                      </div>
-                      <div>
-                        <label class="block text-[11px] font-medium text-slate-600 mb-1">Lý do điều chỉnh</label>
-                        <input
-                          type="text"
-                          [value]="checkOutOverrideReason()"
-                          (input)="onCheckOutOverrideReasonInput($event)"
-                          placeholder="VD: Khách VIP miễn phụ thu..."
-                          class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs bg-white"
-                        />
-                      </div>
+                    <label class="flex flex-wrap gap-x-3 items-center justify-between min-h-11 cursor-pointer">
+                      <span class="flex items-center gap-2">
+                        <input type="checkbox" [checked]="checkOutApplyLateSurcharge()" [disabled]="isActionLoading()"
+                          (change)="toggleCheckOutLateSurcharge()" class="size-4 accent-emerald-700" />
+                        Phụ thu trả muộn
+                      </span>
+                      @if (checkOutApplyLateSurcharge() && checkoutFee() !== null) {
+                        <span class="ml-auto font-medium">{{ checkoutFee() | vndCurrency }}</span>
+                      }
+                    </label>
+                    @if (canOverrideLateSurcharge() && checkOutApplyLateSurcharge()) {
+                      <details class="text-slate-700">
+                        <summary class="min-h-11 py-3 cursor-pointer font-medium text-emerald-800">Điều chỉnh phụ thu</summary>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pb-3">
+                          <label>Số tiền (₫)
+                            <input type="number" min="0" [disabled]="isActionLoading()" [value]="checkOutOverrideLateSurcharge() ?? ''"
+                              aria-label="Điều chỉnh phụ thu trả muộn" (input)="onCheckOutOverrideAmountInput($event)"
+                              placeholder="Theo chính sách" class="w-full min-h-11 mt-1 px-2.5 rounded-lg border border-slate-300" />
+                          </label>
+                          <label>Lý do điều chỉnh
+                            <input type="text" [disabled]="isActionLoading()" [value]="checkOutOverrideReason()"
+                              aria-label="Lý do điều chỉnh phụ thu" (input)="onCheckOutOverrideReasonInput($event)"
+                              class="w-full min-h-11 mt-1 px-2.5 rounded-lg border border-slate-300" />
+                          </label>
+                        </div>
+                      </details>
+                    }
+                    <div class="pt-3 border-t border-slate-200" aria-live="polite">
+                      @if (checkoutFee() === null) {
+                        <p class="text-rose-900">Chưa xác định được phụ thu.</p>
+                        <button type="button" class="min-h-11 font-semibold underline" (click)="retryCheckOutFolio()">Tải lại bảng kê</button>
+                      } @else if ((checkoutDue() ?? 0) > 0) {
+                        <div class="flex flex-wrap items-baseline justify-between gap-x-3 font-bold">
+                          <span class="text-base">Cần thu</span>
+                          <span class="ml-auto text-xl text-emerald-800">{{ checkoutDue() | vndCurrency }}</span>
+                        </div>
+                      } @else {
+                        <p class="font-semibold text-emerald-800"><i class="pi pi-check-circle mr-2" aria-hidden="true"></i>Đã thanh toán đủ</p>
+                      }
                     </div>
-                  }
-                </div>
-
-                <!-- Housekeeping Notification Info -->
-                <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 text-amber-900 text-xs flex items-start gap-2">
-                  <i class="pi pi-sparkles text-amber-600 mt-0.5 shrink-0"></i>
-                  <div>
-                    Khi hoàn tất, phòng <b>Phòng {{ res.roomNumber }}</b> sẽ tự động chuyển sang màu cam <b>Dirty (Cần dọn dẹp)</b>, tạo nhiệm vụ Buồng phòng và tự động xuất hóa đơn thanh toán.
                   </div>
-                </div>
+                  @if ((checkoutDue() ?? 0) > 0) {
+                    @if (canCreatePayment()) {
+                      <fieldset [disabled]="isActionLoading() || isSubmittingPayment()">
+                        <legend class="font-medium">Đã nhận tiền bằng</legend>
+                        <div class="flex flex-wrap items-center gap-x-5">
+                          <label class="flex min-h-11 gap-2 items-center cursor-pointer">
+                            <input type="radio" name="settle-method" class="size-4 accent-emerald-700" [value]="PaymentMethod.Cash"
+                              [checked]="checkoutMethod() === PaymentMethod.Cash" (change)="chooseSettlementMethod($event)" />
+                            Tiền mặt
+                          </label>
+                          <label class="flex min-h-11 gap-2 items-center cursor-pointer">
+                            <input type="radio" name="settle-method" class="size-4 accent-emerald-700" [value]="PaymentMethod.BankTransfer"
+                              [checked]="checkoutMethod() === PaymentMethod.BankTransfer" (change)="chooseSettlementMethod($event)" />
+                            Chuyển khoản đã đối soát
+                          </label>
+                        </div>
+                      </fieldset>
+                    } @else {
+                      <p role="status" class="text-amber-900">Cần thu ngân xác nhận thanh toán trước khi trả phòng.</p>
+                    }
+                  }
+                }
               </div>
 
-              <div class="px-6 py-4 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 shrink-0">
-                <button
-                  type="button"
-                  (click)="openPrintInvoice(res.id)"
-                  class="min-h-11 px-3.5 py-2 text-xs sm:text-sm font-semibold text-indigo-700 bg-indigo-50 border border-indigo-200 hover:bg-indigo-100 rounded-xl transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  <i class="pi pi-print"></i>
-                  <span>In hóa đơn</span>
+              <footer class="px-3 sm:px-6 py-3 border-t border-slate-200 flex flex-wrap items-center gap-2 shrink-0 text-sm font-semibold">
+                <button type="button" (click)="openPrintInvoice(res.id)" aria-label="In hóa đơn" title="In hóa đơn"
+                  class="min-h-11 min-w-11 rounded-lg px-2 text-slate-700 hover:bg-slate-100 mr-auto">
+                  <i class="pi pi-print" aria-hidden="true"></i><span class="hidden sm:inline ml-2">In hóa đơn</span>
                 </button>
-                <div class="flex flex-wrap items-center gap-3">
-                  <button
-                    type="button"
-                    (click)="closeCheckOutModal()"
-                    class="min-h-11 px-4 py-2.5 text-xs sm:text-sm font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-100 rounded-xl transition cursor-pointer"
-                  >
-                    Hủy bỏ
+                <button type="button" (click)="closeCheckOutModal()" class="min-h-11 px-2 text-slate-700 rounded-lg hover:bg-slate-100">Hủy</button>
+                @if (canCreatePayment() && checkOutFolio() && (checkoutDue() ?? 0) > 0) {
+                  <button type="button"
+                    [disabled]="!checkoutMethod() || isActionLoading() || isSubmittingPayment() || isLoadingCheckOutFolio()"
+                    (click)="payAndCheckOut(res, checkOutFolio()!)"
+                    class="min-h-11 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-slate-200 disabled:text-slate-600 disabled:cursor-not-allowed">
+                    {{ isActionLoading() ? 'Đang xử lý…' : 'Thu tiền và trả phòng' }}
                   </button>
-                  @if (canCreatePayment() && checkOutFolio() && checkOutFolio()!.remainingBalance > 0) {
-                    <button
-                      type="button"
-                      [disabled]="isActionLoading() || isSubmittingPayment() || isLoadingCheckOutFolio()"
-                      (click)="payAndCheckOut(res, checkOutFolio()!)"
-                      class="min-h-11 px-4 py-2.5 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-emerald-600/30 flex items-center gap-2 cursor-pointer tabular-nums"
-                    >
-                      <i class="pi pi-wallet" [class.animate-spin]="isSubmittingPayment()"></i>
-                      <span>Thu đủ ({{ checkOutFolio()!.remainingBalance | vndCurrency }}) & Trả phòng</span>
-                    </button>
-                  }
-                  <button
-                    type="button"
-                    [disabled]="isActionLoading() || isLoadingCheckOutFolio() || !!checkOutFolioError() || !checkOutFolio() || checkOutFolio()!.remainingBalance > 0"
+                } @else {
+                  <button type="button"
+                    [disabled]="isActionLoading() || isLoadingCheckOutFolio() || !!checkOutFolioError() || !checkOutFolio() || checkoutDue() !== 0"
                     (click)="confirmCheckOutModal()"
-                    class="min-h-11 px-5 py-2.5 text-xs sm:text-sm font-semibold text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition shadow-sm shadow-amber-600/30 flex items-center gap-2 cursor-pointer"
-                  >
-                    <i class="pi pi-check" [class.animate-spin]="isActionLoading()"></i>
-                    <span>Hoàn tất trả phòng</span>
+                    class="min-h-11 px-3 py-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white disabled:bg-slate-200 disabled:text-slate-600 disabled:cursor-not-allowed">
+                    {{ isActionLoading() ? 'Đang xử lý…' : 'Hoàn tất trả phòng' }}
                   </button>
-                </div>
-              </div>
+                }
+              </footer>
             </div>
           </div>
         }
@@ -2560,7 +2398,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
           >
             <div class="px-6 py-4 bg-purple-50 border-b border-purple-100 flex items-center justify-between shrink-0">
               <div>
-                <h3 class="text-base font-bold text-slate-900">Xác nhận Vắng mặt (No-Show)</h3>
+                <h3 class="text-base font-bold text-slate-900">Xác nhận vắng mặt</h3>
                 <p class="text-xs text-slate-500 mt-0.5">Mã đơn: <strong class="font-mono">{{ targetRes.confirmationCode }}</strong></p>
               </div>
               <button
@@ -2574,7 +2412,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             </div>
             <div class="p-6 space-y-4 text-xs">
               <p class="text-slate-600 leading-relaxed">
-                Đơn đặt phòng của khách <b>{{ targetRes.guestName }}</b> (Phòng {{ targetRes.roomNumber }}) sẽ chuyển sang trạng thái <b>No-Show</b> và thu hồi mã khóa phòng.
+                  <b>{{ targetRes.guestName }}</b> · Phòng {{ targetRes.roomNumber }}. Khi xác nhận, mã khóa phòng sẽ bị thu hồi.
               </p>
               <div class="space-y-1.5">
                 <label class="block font-semibold text-slate-700">Ghi chú / Lý do (tùy chọn)</label>
@@ -2601,7 +2439,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
                 (click)="confirmNoShowModal()"
                 class="min-h-11 px-4 py-2 text-xs font-semibold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 rounded-xl transition cursor-pointer"
               >
-                Xác nhận Vắng mặt (No-Show)
+                Xác nhận vắng mặt
               </button>
             </div>
           </div>
@@ -2893,6 +2731,14 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly checkOutApplyLateSurcharge = signal<boolean>(false);
   readonly checkOutOverrideLateSurcharge = signal<number | null>(null);
   readonly checkOutOverrideReason = signal<string>('');
+  readonly checkoutMethod = signal<PaymentMethod | null>(null);
+  readonly checkoutFee = computed(() => this.checkOutOverrideLateSurcharge() ??
+    (this.checkOutApplyLateSurcharge() ? this.checkOutFolio()?.lateCheckoutSurcharge ?? null : 0));
+  readonly checkoutDue = computed(() => {
+    const f = this.checkOutFolio();
+    const fee = this.checkoutFee();
+    return f && fee !== null ? Math.max(0, f.remainingBalance + fee) : null;
+  });
 
   // No-Show Modal State
   readonly noShowModalReservation = signal<ReservationDto | ReservationDetailDto | null>(null);
@@ -3040,6 +2886,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private submitSub?: Subscription;
   private lifecycleSub?: Subscription;
   private folioSub?: Subscription;
+  private checkoutFolioSub?: Subscription;
   private paymentSub?: Subscription;
   private minibarSub?: Subscription;
   private summarySub?: Subscription;
@@ -3264,9 +3111,11 @@ export class ReservationsPage implements OnInit, OnDestroy {
       this.closeCreateModal();
     }
 
+    this.closeCheckInModal();
     this.closeCancelModal();
     this.actionReservationId.set(null);
     this.isActionLoading.set(false);
+    this.closeCheckOutModal();
 
     this.timelineRooms.set([]);
     this.timelineReservations.set([]);
@@ -3356,7 +3205,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
       guestName: ['', [Validators.required, Validators.maxLength(200)]],
       guestEmail: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
       guestPhone: [''],
-      identityNumber: [''],
       nationality: ['Việt Nam'],
       provinceCode: [''],
       provinceName: [''],
@@ -3688,6 +3536,20 @@ export class ReservationsPage implements OnInit, OnDestroy {
     }
   }
 
+  dayUseEnd(): string {
+    const limit = this.branchPolicies()?.maxHourlyHours;
+    const minutes = Math.round(60 * (8 + (limit && limit > 0 ? Math.min(10, limit) : 10)));
+    return String(Math.floor(minutes / 60)).padStart(2, '0') + ':' + String(minutes % 60).padStart(2, '0');
+  }
+
+  exceedsHourlyLimit(): boolean {
+    const limit = this.branchPolicies()?.maxHourlyHours;
+    const { rentalType, hourlyStartTime, hourlyEndTime } = this.createForm.value;
+    if (rentalType !== RentalType.Hourly || !limit || !hourlyStartTime || !hourlyEndTime) return false;
+    const minutes = (value: string) => Number(value.slice(0, 2)) * 60 + Number(value.slice(3, 5));
+    return minutes(hourlyEndTime) - minutes(hourlyStartTime) > limit * 60;
+  }
+
   canCheckAvailability(): boolean {
     const roomTypeId = this.createForm.get('roomTypeId')?.value;
     if (!roomTypeId) return false;
@@ -3703,7 +3565,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       const hDate = this.createForm.get('hourlyDate')?.value;
       const startT = this.createForm.get('hourlyStartTime')?.value;
       const endT = this.createForm.get('hourlyEndTime')?.value;
-      return !!hDate && !!startT && !!endT && endT > startT;
+      return !!hDate && !!startT && !!endT && endT > startT && !this.exceedsHourlyLimit();
     }
   }
 
@@ -3882,9 +3744,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
     let notes = form.customerNotes?.trim() || '';
     const guestDetails: string[] = [];
-    if (form.identityNumber?.trim()) {
-      guestDetails.push(`CCCD/Passport: ${form.identityNumber.trim()}`);
-    }
     if (form.nationality?.trim()) {
       guestDetails.push(`Quốc tịch: ${form.nationality.trim()}`);
     }
@@ -3899,7 +3758,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       notes = notes ? `${guestHeader} ${notes}` : guestHeader;
     }
 
-    const currentFingerprint = `${propId}_${roomId}_${rentalType}_${startAtUtc}_${endAtUtc}_${form.guestName.trim()}_${form.guestEmail.trim()}_${form.guestPhone?.trim() || ''}_${form.identityNumber?.trim() || ''}_${form.provinceCode || ''}_${form.wardCode || ''}_${form.numberOfGuests}_${notes}_${quote.totalAmount}`;
+    const currentFingerprint = `${propId}_${roomId}_${rentalType}_${startAtUtc}_${endAtUtc}_${form.guestName.trim()}_${form.guestEmail.trim()}_${form.guestPhone?.trim() || ''}_${form.provinceCode || ''}_${form.wardCode || ''}_${form.numberOfGuests}_${notes}_${quote.totalAmount}`;
     if (!this.currentSubmissionKey || this.lastSubmittedFingerprint !== currentFingerprint) {
       this.currentSubmissionKey = 'IDEMP-' + Date.now() + '-' + Math.random().toString(36).substring(2, 9);
       this.lastSubmittedFingerprint = currentFingerprint;
@@ -3940,7 +3799,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           this.lastSubmittedFingerprint = null;
           this.isSubmitting.set(false);
           this.closeCreateModal();
-          this.alertService.toastSuccess(`Tạo đặt phòng thành công! Mã xác nhận: ${created.confirmationCode}`);
+          this.alertService.toastSuccess(`Đã đặt phòng · ${created.confirmationCode}`);
           this.loadReservations();
           if (this.viewMode() === 'timeline') {
             this.loadTimelineData();
@@ -4002,8 +3861,11 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.isActionLoading.set(true);
 
     this.lifecycleSub?.unsubscribe();
-    const checkInCall = this.checkInApplyEarlySurcharge()
-      ? this.reservationService.checkIn(res.id, propId, { applyEarlySurcharge: true })
+    const modal = this.checkInModalReservation()?.id === res.id;
+    const checkInNotes = modal ? this.checkInNotesInput().trim() : '';
+    const applyEarlySurcharge = modal && this.checkInApplyEarlySurcharge();
+    const checkInCall = applyEarlySurcharge || checkInNotes
+      ? this.reservationService.checkIn(res.id, propId, { applyEarlySurcharge, ...(checkInNotes && { checkInNotes }) })
       : this.reservationService.checkIn(res.id, propId);
     this.lifecycleSub = checkInCall
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -4014,7 +3876,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
-          this.alertService.toastSuccess(`Nhận phòng thành công cho đơn ${updated.confirmationCode}!`);
+          if (this.checkInModalReservation()?.id === res.id) this.closeCheckInModal();
+          this.alertService.toastSuccess(`Đã nhận phòng ${res.roomNumber}`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.selectedReservationDetail.set(updated);
             if (updated.status === ReservationStatus.CheckedIn && this.canCheckInOut()) this.catalog.load();
@@ -4037,7 +3900,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       });
   }
 
-  onCheckOut(res: ReservationDto | ReservationDetailDto): void {
+  onCheckOut(res: ReservationDto | ReservationDetailDto, settlement?: { total: number; amount: number; method: PaymentMethod }): void {
     if (!this.canCheckInOut() || this.isActionLoading() || this.actionReservationId() !== null) {
       return;
     }
@@ -4047,8 +3910,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
     }
 
     // Enforce POL-IO03: Settle outstanding balance before checkout
-    const currentFolio = this.folio();
-    if (currentFolio && currentFolio.reservationId === res.id && currentFolio.remainingBalance > 0) {
+    const currentFolio = this.checkOutFolio() ?? this.folio();
+    if (!settlement && currentFolio && currentFolio.reservationId === res.id && currentFolio.remainingBalance > 0) {
       this.alertService.toastError(`Đơn đặt phòng còn dư nợ ${this.vndPipe.transform(currentFolio.remainingBalance)}. Vui lòng thu đủ tiền trước khi trả phòng.`);
       return;
     }
@@ -4061,13 +3924,16 @@ export class ReservationsPage implements OnInit, OnDestroy {
     const applyLate = this.checkOutApplyLateSurcharge();
     const overrideAmt = this.checkOutOverrideLateSurcharge();
     const overrideReason = this.checkOutOverrideReason().trim();
-    const checkOutCall = applyLate || overrideAmt !== null
-      ? this.reservationService.checkOut(res.id, propId, {
-          applyLateSurcharge: applyLate,
-          overrideLateSurchargeAmount: overrideAmt,
-          lateSurchargeOverrideReason: overrideReason || null
-        })
-      : this.reservationService.checkOut(res.id, propId);
+    const options = {
+      applyLateSurcharge: applyLate,
+      overrideLateSurchargeAmount: overrideAmt,
+      lateSurchargeOverrideReason: overrideReason || null
+    };
+    const checkOutCall = settlement
+      ? this.reservationService.settleAndCheckOut(res.id, propId, { ...options, ...settlement })
+      : applyLate || overrideAmt !== null
+        ? this.reservationService.checkOut(res.id, propId, options)
+        : this.reservationService.checkOut(res.id, propId);
     this.lifecycleSub = checkOutCall
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -4077,10 +3943,9 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
-          this.checkOutApplyLateSurcharge.set(false);
-          this.checkOutOverrideLateSurcharge.set(null);
-          this.checkOutOverrideReason.set('');
-          this.alertService.toastSuccess(`Trả phòng thành công cho đơn ${updated.confirmationCode}! Phòng đã chuyển sang trạng thái Cần dọn dẹp (Dirty).`);
+          this.closeCheckOutModal();
+          if (this.folio()?.reservationId === res.id) this.folio.set(null);
+          this.alertService.toastSuccess(`Đã trả phòng ${res.roomNumber}`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.resetPmsPinReveal();
             this.selectedReservationDetail.set(updated);
@@ -4096,8 +3961,15 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
-          const errMsg = err?.error?.message || 'Trả phòng thất bại.';
-          this.alertService.toastError(errMsg);
+          const errMsg = err?.error?.message || 'Chưa xác nhận được kết quả. Tải lại bảng kê và kiểm tra khoản đã thu trước khi tiếp tục.';
+          if (this.checkOutModalReservation()?.id === res.id) {
+            this.checkOutFolio.set(null);
+            this.checkoutMethod.set(null);
+            this.checkOutFolioError.set(errMsg);
+            this.loadReservations();
+          } else {
+            this.alertService.toastError(errMsg);
+          }
           this.cdr?.markForCheck();
         }
       });
@@ -4164,7 +4036,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
           }
           this.actionReservationId.set(null);
           this.isActionLoading.set(false);
-          this.alertService.toastSuccess(`Đã đánh dấu vắng mặt (No-Show) cho đơn ${updated.confirmationCode}.`);
+          this.alertService.toastSuccess(`Đã ghi nhận vắng mặt · ${updated.confirmationCode}.`);
           if (this.selectedReservationDetail()?.id === res.id) {
             this.selectedReservationDetail.set(updated);
           }
@@ -4417,7 +4289,6 @@ export class ReservationsPage implements OnInit, OnDestroy {
   confirmCheckInModal(): void {
     const res = this.checkInModalReservation();
     if (!res || !this.isIdentityVerified() || !this.isCheckInEligible(res)) return;
-    this.closeCheckInModal();
     this.onCheckIn(res);
   }
 
@@ -4428,6 +4299,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
     if (!propId || res.propertyId !== propId) return;
     if (this.selectedReservationDetail()?.id === res.id) this.closeDetailModal();
 
+    this.checkoutMethod.set(null);
     this.checkOutModalReservation.set(res);
     this.isCheckOutModalOpen.set(true);
     this.isLoadingCheckOutFolio.set(true);
@@ -4437,59 +4309,45 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.checkOutOverrideLateSurcharge.set(null);
     this.checkOutOverrideReason.set('');
 
-    this.paymentService
-      .getFolio(res.id, propId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: (folio) => {
-          if (this.checkOutModalReservation()?.id === res.id) {
-            this.checkOutFolio.set(folio);
-            this.checkOutFolioError.set(null);
-            this.isLoadingCheckOutFolio.set(false);
-            this.cdr?.markForCheck();
-          }
-        },
-        error: (err) => {
-          if (this.checkOutModalReservation()?.id === res.id) {
-            this.isLoadingCheckOutFolio.set(false);
-            this.checkOutFolioError.set(err?.error?.message || 'Không thể tải bảng kê công nợ Folio. Vui lòng kiểm tra lại kết nối mạng.');
-            this.cdr?.markForCheck();
-          }
-        }
-      });
+    this.retryCheckOutFolio();
   }
 
   retryCheckOutFolio(): void {
     const res = this.checkOutModalReservation();
     const propId = this.activeProperty()?.id;
-    if (!res || !propId) return;
-
+    if (!res || !propId || propId !== res.propertyId || this.isActionLoading()) return;
+    this.checkoutFolioSub?.unsubscribe();
     this.isLoadingCheckOutFolio.set(true);
+    this.checkOutFolio.set(null);
+    this.checkoutMethod.set(null);
     this.checkOutFolioError.set(null);
-
-    this.paymentService
-      .getFolio(res.id, propId)
+    this.checkoutFolioSub = this.paymentService.getFolio(res.id, propId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (folio) => {
-          if (this.checkOutModalReservation()?.id === res.id) {
+          if (this.checkOutModalReservation() !== res || this.activeProperty()?.id !== propId) return;
+          this.isLoadingCheckOutFolio.set(false);
+          if (folio.reservationId !== res.id) {
+            this.checkOutFolioError.set('Bảng kê không khớp với đơn đang mở. Hãy tải lại.');
+          } else {
             this.checkOutFolio.set(folio);
-            this.checkOutFolioError.set(null);
-            this.isLoadingCheckOutFolio.set(false);
-            this.cdr?.markForCheck();
           }
+          this.cdr?.markForCheck();
         },
         error: (err) => {
-          if (this.checkOutModalReservation()?.id === res.id) {
-            this.isLoadingCheckOutFolio.set(false);
-            this.checkOutFolioError.set(err?.error?.message || 'Không thể tải bảng kê công nợ Folio. Vui lòng kiểm tra lại kết nối mạng.');
-            this.cdr?.markForCheck();
-          }
+          if (this.checkOutModalReservation() !== res || this.activeProperty()?.id !== propId) return;
+          this.isLoadingCheckOutFolio.set(false);
+          this.checkOutFolioError.set(err?.error?.message || 'Không thể tải bảng kê. Kiểm tra kết nối.');
+          this.cdr?.markForCheck();
         }
       });
   }
 
   closeCheckOutModal(): void {
+    if (this.isActionLoading() || this.isSubmittingPayment()) return;
+    this.checkoutFolioSub?.unsubscribe();
+    this.checkoutMethod.set(null);
+    this.isLoadingCheckOutFolio.set(false);
     this.isCheckOutModalOpen.set(false);
     this.checkOutModalReservation.set(null);
     this.checkOutFolio.set(null);
@@ -4501,9 +4359,15 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   toggleCheckOutLateSurcharge(): void {
     this.checkOutApplyLateSurcharge.update(v => !v);
+    this.checkoutMethod.set(null);
+    if (!this.checkOutApplyLateSurcharge()) {
+      this.checkOutOverrideLateSurcharge.set(null);
+      this.checkOutOverrideReason.set('');
+    }
   }
 
   onCheckOutOverrideAmountInput(event: Event): void {
+    this.checkoutMethod.set(null);
     const raw = (event.target as HTMLInputElement).value.trim();
     if (!raw) {
       this.checkOutOverrideLateSurcharge.set(null);
@@ -4519,72 +4383,32 @@ export class ReservationsPage implements OnInit, OnDestroy {
 
   confirmCheckOutModal(): void {
     const res = this.checkOutModalReservation();
-    if (!res) return;
-    if (this.isLoadingCheckOutFolio()) return;
+    if (!res || this.isLoadingCheckOutFolio()) return;
     const folio = this.checkOutFolio();
-    if (!folio) {
+    if (!folio || folio.reservationId !== res.id || this.checkoutDue() === null) {
       this.alertService.toastError('Chưa xác thực được công nợ Folio từ máy chủ. Vui lòng tải lại trước khi hoàn tất.');
       return;
     }
-    if (folio.remainingBalance > 0) {
-      this.alertService.toastError(`Đơn đặt phòng còn dư nợ ${this.vndPipe.transform(folio.remainingBalance)}. Vui lòng thu đủ tiền trước khi trả phòng.`);
+    if (this.checkoutDue() !== 0) {
+      this.alertService.toastError(`Đơn đặt phòng còn dư nợ ${this.vndPipe.transform(this.checkoutDue())}. Vui lòng thu đủ tiền trước khi trả phòng.`);
       return;
     }
-    this.isCheckOutModalOpen.set(false);
-    this.checkOutModalReservation.set(null);
-    this.checkOutFolio.set(null);
-    this.checkOutFolioError.set(null);
     this.onCheckOut(res);
   }
 
+  chooseSettlementMethod(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+    this.checkoutMethod.set([PaymentMethod.Cash, PaymentMethod.BankTransfer].includes(value) ? value : null);
+  }
+
   payAndCheckOut(res: ReservationDto | ReservationDetailDto, folio: FolioDto): void {
-    if (!this.canCreatePayment() || !this.canCheckInOut() || this.isActionLoading() || this.isSubmittingPayment()) {
-      return;
-    }
-    const propId = this.activeProperty()?.id;
-    if (!propId || res.propertyId !== propId || folio.remainingBalance <= 0) {
-      return;
-    }
-
-    this.isSubmittingPayment.set(true);
-    const amount = folio.remainingBalance;
-    const idemKey = this.getOrCreatePaymentIdempotencyKey(res.id, amount, PaymentMethod.Cash);
-
-    this.paymentSub?.unsubscribe();
-    this.paymentSub = this.paymentService
-      .createPayment(
-        {
-          reservationId: res.id,
-          amount,
-          method: PaymentMethod.Cash,
-          transactionRef: 'CHECKOUT-SETTLEMENT',
-          idempotencyKey: idemKey
-        },
-        propId
-      )
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: () => {
-          if (this.activeProperty()?.id !== propId) return;
-          this.isSubmittingPayment.set(false);
-          this.currentPaymentIdempotencyKey = null;
-          this.lastPaymentFingerprint = null;
-          this.alertService.toastSuccess(`Đã thu đủ ${this.vndPipe.transform(amount)}. Đang hoàn tất trả phòng...`);
-          this.folio.set(null);
-          this.checkOutFolio.set(null);
-          this.isCheckOutModalOpen.set(false);
-          this.checkOutModalReservation.set(null);
-          this.checkOutFolioError.set(null);
-          this.onCheckOut(res);
-          this.cdr?.markForCheck();
-        },
-        error: (err) => {
-          if (this.activeProperty()?.id !== propId) return;
-          this.isSubmittingPayment.set(false);
-          this.alertService.toastError(err?.error?.message || 'Không thể thu tiền quyết toán trước khi trả phòng.');
-          this.cdr?.markForCheck();
-        }
-      });
+    if (!this.canCreatePayment() || !this.canCheckInOut() || this.isActionLoading() || this.isSubmittingPayment() ||
+        this.isLoadingCheckOutFolio() || this.checkOutModalReservation()?.id !== res.id ||
+        this.checkOutFolio() !== folio || folio.reservationId !== res.id || this.activeProperty()?.id !== res.propertyId) return;
+    const amount = this.checkoutDue();
+    const method = this.checkoutMethod();
+    if (!amount || !method) return;
+    this.onCheckOut(res, { total: folio.totalAmount + (this.checkoutFee() ?? 0), amount, method });
   }
 
   addQuickMinibarToReservation(
@@ -4614,6 +4438,12 @@ export class ReservationsPage implements OnInit, OnDestroy {
           if (this.activeProperty()?.id !== propId) return;
           if (this.selectedReservationDetail()?.id === detail.id) {
             this.catalog.load();
+            if (updatedFolio.reservationId !== detail.id) return;
+            const previous = this.folio();
+            const amount = Number(this.paymentForm.get('amount')?.value);
+            if (previous?.reservationId === detail.id && amount === previous.remainingBalance) {
+              this.paymentForm.patchValue({ amount: updatedFolio.remainingBalance });
+            }
             this.folio.set(updatedFolio);
           }
           this.alertService.toastSuccess(`Đã thêm "${item.name}" (${this.vndPipe.transform(item.unitPrice)}) vào Folio.`);
@@ -5192,7 +5022,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
     return (
       val?.rentalType === RentalType.Hourly &&
       val?.hourlyStartTime === '08:00' &&
-      val?.hourlyEndTime === '18:00'
+      val?.hourlyEndTime === this.dayUseEnd()
     );
   }
 
@@ -5201,7 +5031,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
       rentalType: RentalType.Hourly,
       hourlyDate: this.createForm.get('checkInDate')?.value || getTodayVnDateString(),
       hourlyStartTime: '08:00',
-      hourlyEndTime: '18:00'
+      hourlyEndTime: this.dayUseEnd()
     });
     this.onRentalTypeChanged();
   }
