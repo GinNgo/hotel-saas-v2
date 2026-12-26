@@ -408,8 +408,6 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
         CancellationToken cancellationToken)
     {
         var depositRequired = snapshot.DepositRequired ?? Math.Round(reservation.TotalAmount * 0.30m, 0, MidpointRounding.AwayFromZero);
-        var remainingBalance = Math.Max(0m, reservation.TotalAmount - paidAmount);
-        var isFullyPaid = paidAmount >= reservation.TotalAmount && reservation.TotalAmount > 0;
 
         string roomTypeName = snapshot.RoomTypeName;
         if (string.IsNullOrWhiteSpace(roomTypeName))
@@ -439,8 +437,8 @@ public sealed class CancelGuestBookingCommandHandler : IRequestHandler<CancelGue
             TotalAmount = reservation.TotalAmount,
             DepositRequired = depositRequired,
             PaidAmount = paidAmount,
-            RemainingBalance = remainingBalance,
-            IsFullyPaid = isFullyPaid,
+            RemainingBalance = summary.RemainingBalance(paidAmount),
+            IsFullyPaid = false,
             PreferFullPayment = snapshot.PreferFullPayment,
             Status = reservation.Status.ToString(),
             MaskedGuestName = PiiMaskingHelper.MaskName(reservation.GuestName),

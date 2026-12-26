@@ -8,6 +8,9 @@ namespace HotelSaas.Application.Public.Services;
 /// <summary>Read the original cancellation outcome without applying today's policy to an old booking.</summary>
 internal sealed record GuestCancellationSummary(decimal Fee, decimal RefundableAmount, string RefundStatus)
 {
+    // A cancelled stay can only owe an uncovered cancellation fee.
+    public decimal RemainingBalance(decimal paidAmount) => Math.Max(0m, Fee - paidAmount);
+
     public static async Task<GuestCancellationSummary> ReadAsync(
         IApplicationDbContext context, Reservation reservation, decimal paidAmount, CancellationToken cancellationToken)
     {
