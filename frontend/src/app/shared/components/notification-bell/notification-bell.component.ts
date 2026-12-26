@@ -11,6 +11,7 @@ import {
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { I18nService } from '../../../core/i18n/i18n.service';
 import { formatBusinessDateTime } from '../../../core/utils/date-time.util';
 import { NotificationService } from '../../../core/services/notification.service';
 import {
@@ -71,7 +72,7 @@ export * from './notification-bell.model';
         <i class="pi pi-bell text-base" aria-hidden="true"></i>
 
         <!-- Badge số lượng thông báo chưa đọc -->
-        @if (unreadCount() > 0) {
+        @if (attentionCount() > 0) {
           <span
             class="absolute -top-1 -right-1 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold leading-none border-2 border-white shadow-2xs"
             data-testid="notification-unread-badge"
@@ -108,11 +109,11 @@ export * from './notification-bell.model';
                 </h2>
 
                 <!-- Badge số lượng chưa đọc ngay cạnh tiêu đề -->
-                @if (unreadCount() > 0) {
+                @if (attentionCount() > 0) {
                   <span
                     class="inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-700 text-white text-[10px] font-bold leading-none shrink-0 shadow-2xs"
                     data-testid="notification-header-unread-pill"
-                    title="{{ unreadCount() }} thông báo chưa đọc"
+                    [title]="triggerAriaLabel()"
                   >
                     {{ unreadBadgeText() }}
                   </span>
@@ -134,7 +135,7 @@ export * from './notification-bell.model';
             </div>
 
             <div class="flex items-center gap-1.5 shrink-0 ml-auto">
-              @if (unreadCount() === 0 && visibleNotifications().length > 0) {
+              @if (attentionCount() === 0 && visibleNotifications().length > 0) {
                 <span
                   class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-100 text-slate-600 border border-slate-200/60 whitespace-nowrap shrink-0"
                   data-testid="notification-header-all-read-pill"
@@ -198,7 +199,7 @@ export * from './notification-bell.model';
 
           <!-- Tabs lọc thông báo (Tất cả / Chưa đọc) khi có dữ liệu -->
           @if (visibleNotifications().length > 0) {
-            <div class="flex items-center justify-between px-3.5 py-1.5 bg-slate-50/60 border-b border-slate-100">
+            <div class="flex flex-wrap gap-1 items-center justify-between px-3.5 py-1.5 bg-slate-50/60 border-b border-slate-100">
               <div class="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/60">
                 <button
                   type="button"
@@ -211,7 +212,7 @@ export * from './notification-bell.model';
                   [class.text-slate-500]="activeTab() !== 'all'"
                   [class.hover:text-slate-700]="activeTab() !== 'all'"
                 >
-                  Tất cả ({{ visibleNotifications().length }})
+                  Tất cả ({{ visibleNotifications().length + supportCount() }})
                 </button>
                 <button
                   type="button"
@@ -225,9 +226,9 @@ export * from './notification-bell.model';
                   [class.hover:text-slate-700]="activeTab() !== 'unread'"
                 >
                   <span>Chưa đọc</span>
-                  @if (unreadCount() > 0) {
+                  @if (attentionCount() > 0) {
                     <span class="inline-flex items-center px-1 rounded-full text-[9px] font-bold bg-emerald-700 text-white">
-                      {{ unreadCount() }}
+                      {{ attentionCount() }}
                     </span>
                   }
                 </button>
@@ -241,7 +242,7 @@ export * from './notification-bell.model';
                   class="text-[11px] font-semibold text-emerald-700 hover:text-emerald-800 transition-colors focus:outline-none focus-visible:underline cursor-pointer"
                   data-testid="notification-mark-all-read-btn"
                 >
-                  Đánh dấu đã đọc
+                  {{ markAllText() }}
                 </button>
               }
             </div>
@@ -249,6 +250,24 @@ export * from './notification-bell.model';
 
           <!-- Body: Loading / Error / Empty / Danh sách tối đa 10 thông báo -->
           <div class="max-h-96 overflow-y-auto divide-y divide-slate-100">
+            @if (supportCount() > 0) {
+              <button
+                type="button"
+                data-testid="notification-support-summary"
+                data-notification-item-btn="support"
+                (click)="closeDropdown(true); supportSelect.emit()"
+                class="w-full flex items-center gap-3 px-3.5 py-3 text-left bg-emerald-50/30 hover:bg-emerald-50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-600"
+              >
+                <span class="w-9 h-9 rounded-xl border border-emerald-200/80 bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
+                  <i class="pi pi-comments text-sm" aria-hidden="true"></i>
+                </span>
+                <span class="flex-1 text-xs font-semibold text-slate-900">
+                  {{ supportSummary() }}
+                  <span class="block mt-1 font-medium text-emerald-700">{{ i18n.pick('Mở hộp thư hỗ trợ', 'Open support inbox') }}</span>
+                </span>
+                <i class="pi pi-chevron-right text-xs text-slate-500" aria-hidden="true"></i>
+              </button>
+            }
             @if (loading()) {
               <!-- Trạng thái Đang tải -->
               <div
@@ -281,7 +300,7 @@ export * from './notification-bell.model';
                   <span>Thử lại</span>
                 </button>
               </div>
-            } @else if (visibleNotifications().length === 0) {
+            } @else if (visibleNotifications().length === 0 && !supportCount()) {
               <!-- Trạng thái Rỗng Hoàn Toàn -->
               <div
                 class="py-8 px-5 text-center"
@@ -298,7 +317,7 @@ export * from './notification-bell.model';
                   Các thông báo về đơn đặt phòng và trạng thái buồng phòng của chi nhánh sẽ hiển thị tại đây.
                 </p>
               </div>
-            } @else if (displayedNotifications().length === 0 && activeTab() === 'unread') {
+            } @else if (displayedNotifications().length === 0 && activeTab() === 'unread' && !supportCount()) {
               <!-- Trạng thái không có thông báo chưa đọc khi chọn tab Chưa đọc -->
               <div class="py-8 px-5 text-center">
                 <div class="w-10 h-10 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center mx-auto mb-2 border border-emerald-100 shadow-2xs">
@@ -313,7 +332,7 @@ export * from './notification-bell.model';
                   Xem toàn bộ {{ visibleNotifications().length }} thông báo gần nhất
                 </button>
               </div>
-            } @else {
+            } @else if (displayedNotifications().length > 0) {
               <!-- Danh sách thông báo -->
               <div role="list" aria-label="Danh sách thông báo gần nhất" data-testid="notification-list">
                 @for (item of displayedNotifications(); track item.id; let idx = $index) {
@@ -430,7 +449,7 @@ export * from './notification-bell.model';
                   [class.cursor-not-allowed]="!canMarkAsRead()"
                   data-testid="notification-mark-all-read-btn"
                 >
-                  Đánh dấu đã đọc
+                  {{ markAllText() }}
                 </button>
               }
             </div>
@@ -441,7 +460,12 @@ export * from './notification-bell.model';
   `
 })
 export class NotificationBellComponent {
+  protected readonly i18n = inject(I18nService);
   readonly notificationService = inject(NotificationService, { optional: true });
+
+  /** Only a scoped count enters the bell. Support read receipts belong to the inbox. */
+  readonly supportCount = input<number>(0);
+  readonly supportSelect = output<void>();
 
   /** Danh sách thông báo truyền vào từ nguồn dữ liệu (mặc định rỗng, không hardcode dữ liệu giả) */
   readonly notifications = input<readonly NotificationItem[]>([]);
@@ -580,11 +604,24 @@ export class NotificationBellComponent {
     return this.scopedNotifications().reduce((count, item) => count + (item.isRead ? 0 : 1), 0);
   });
 
+  readonly attentionCount = computed(() => this.unreadCount() + this.supportCount());
+  readonly supportSummary = computed(() => {
+    const count = this.supportCount();
+    return this.i18n.pick(
+      `${count} yêu cầu hỗ trợ cần xử lý`,
+      count === 1 ? '1 support request needs attention' : `${count} support requests need attention`
+    );
+  });
+  readonly markAllText = computed(() => this.supportCount()
+    ? this.i18n.pick('Đánh dấu đã đọc cho PMS', 'Mark PMS notifications as read')
+    : this.i18n.pick('Đánh dấu đã đọc', 'Mark as read')
+  );
+
   /**
    * Chuỗi hiển thị trên badge (tối đa 99+).
    */
   readonly unreadBadgeText = computed<string>(() => {
-    const count = this.unreadCount();
+    const count = this.attentionCount();
     if (count <= 0) return '';
     return count > 99 ? '99+' : String(count);
   });
@@ -594,6 +631,11 @@ export class NotificationBellComponent {
    */
   readonly triggerAriaLabel = computed<string>(() => {
     const count = this.unreadCount();
+    if (this.supportCount() > 0) {
+      const title = this.i18n.pick('Trung tâm thông báo', 'Notifications');
+      const pms = count ? this.i18n.pick(`, ${count} thông báo PMS chưa đọc`, `, ${count} unread PMS`) : '';
+      return `${title}${pms}, ${this.supportSummary()}`;
+    }
     return count > 0
       ? `Trung tâm thông báo, có ${count} thông báo chưa đọc`
       : 'Trung tâm thông báo, không có thông báo chưa đọc';

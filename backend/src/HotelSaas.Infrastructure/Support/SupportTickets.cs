@@ -15,6 +15,7 @@ internal sealed partial class SupportTickets(
     ApplicationDbContext db, SupportAccess access, IServiceScopeFactory scopes,
     IOptions<ExperienceOptions> features, ISupportNotifier notifier, ILogger<SupportTickets> logger) :
     IRequestHandler<ListSupportTickets, SupportTicketDto[]>,
+    IRequestHandler<GetSupportAttentionCount, int>,
     IRequestHandler<GetSupportTicket, SupportTicketDto>,
     IRequestHandler<GetSupportStaff, SupportAgent[]>,
     IRequestHandler<GetSupportMessages, SupportMessageDto[]>,
@@ -82,6 +83,18 @@ internal sealed partial class SupportTickets(
 
     public async Task<SupportTicketDto[]> Handle(ListSupportTickets request, CancellationToken ct)
         => await TicketsAsync(await access.ActorAsync(ct), null, ct);
+
+    public async Task<int> Handle(GetSupportAttentionCount request, CancellationToken ct)
+    {
+        var actor = await access.ActorAsync(ct);
+        var visible = SupportAccess.Visible(db, actor, queue: true).AsNoTracking();
+        var messages = db.Set<SupportMessage>().IgnoreQueryFilters();
+        // A waiting ticket needs attention before its content can be read. Count each
+        // visible conversation once regardless of how many messages are unread.
+        return await visible.CountAsync(t => (actor.IsAdmin && t.AdminId == null) ||
+            messages.Any(m => m.TicketId == t.Id && m.TenantId == t.TenantId && m.PropertyId == t.PropertyId &&
+                m.SenderId != actor.Id && m.Sequence > (actor.IsAdmin ? t.AdminReadThrough : t.OwnerReadThrough)), ct);
+    }
 
     public async Task<SupportTicketDto> Handle(GetSupportTicket request, CancellationToken ct)
         => (await TicketsAsync(await access.ActorAsync(ct), request.Id, ct)).SingleOrDefault() ?? throw new NotFoundException();
