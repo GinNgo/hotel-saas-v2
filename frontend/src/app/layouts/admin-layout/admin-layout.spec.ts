@@ -462,6 +462,14 @@ describe('Admin sidebar permission boundaries', () => {
     expect(layout.querySelector('[data-testid="admin-branch-switcher-btn"]')?.textContent).toContain('Toàn chuỗi');
   });
 
+  it('allows switching between branches of the same tenant only', () => {
+    const fixture = renderMenu({ propertyId: 'a', permissions: '["PROPERTIES:1"]' }, [
+      membership('a', 'Manager'), membership('b', 'Manager'),
+    ]);
+    expect(fixture.componentInstance.canSwitchContext()).toBe(true);
+    expect(fixture.nativeElement.querySelector('a[href="/properties"]').textContent).not.toContain('Toàn chuỗi');
+  });
+
   /** @returns Nothing. Verifies BUG-W10-03 mobile topbar containment, AA emerald-700 badge contrast, and WCAG 2.5.3 label parity. */
   it('keeps mobile topbar branch switcher non-overlapping with AA contrast and accessible name parity (BUG-W10-03)', () => {
     const fixture = renderMenu({
@@ -476,7 +484,10 @@ describe('Admin sidebar permission boundaries', () => {
     expect(branchBtn?.className).toContain('overflow-hidden');
     expect(branchBtn?.getAttribute('aria-label')).toBeNull();
     expect(branchBtn?.textContent).toContain('CN-Q1');
-    expect(branchBtn?.textContent).toContain('Đổi chi nhánh làm việc hoặc chuyển sang HQ');
+    expect(branchBtn?.disabled).toBe(true);
+    expect(branchBtn?.textContent).not.toContain('Đổi chi nhánh làm việc hoặc chuyển sang HQ');
+    fixture.componentInstance.openBranchSwitcher();
+    expect(fixture.componentInstance.showBranchDialog()).toBe(false);
 
     const codeBadge = branchBtn?.querySelector('div.bg-emerald-700');
     expect(codeBadge).not.toBeNull();

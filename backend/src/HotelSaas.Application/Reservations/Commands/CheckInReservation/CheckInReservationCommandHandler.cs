@@ -259,6 +259,32 @@ public sealed class CheckInReservationCommandHandler : IRequestHandler<CheckInRe
             }
         }
 
+        if (!string.IsNullOrWhiteSpace(request.CheckInNotes))
+        {
+            var notes = request.CheckInNotes.Trim();
+            if (notes.Length > 500)
+                throw new BadRequestException("ERR_CHECK_IN_NOTES", "Ghi chú nhận phòng tối đa 500 ký tự.");
+
+            // Read after the surcharge has updated the price and breakdown.
+            var current = ReservationSnapshotHelper.TryDeserialize(reservation.Notes);
+            if (current == null)
+            {
+                var interval = ReservationTimeHelper.GetEffectiveStayUtcInterval(reservation, property);
+                current = new ReservationSnapshot
+                {
+                    StartAtUtc = interval.StartAtUtc,
+                    EndAtUtc = interval.EndAtUtc,
+                    RentalType = RentalType.Overnight,
+                    CustomerNotes = reservation.Notes,
+                    TotalAmount = reservation.TotalAmount,
+                    BufferMinutes = property.BufferMinutes,
+                    Breakdown = ReservationSnapshotHelper.MapToDetailDto(reservation, property).Breakdown
+                };
+            }
+            current.CheckInNotes = Common.IdentityNoteRedactor.Redact(notes);
+            reservation.Notes = ReservationSnapshotHelper.Serialize(current);
+        }
+
         var paidAmount = await _context.Payments
             .Where(p => p.ReservationId == reservation.Id &&
                         p.PropertyId == request.PropertyId &&

@@ -1,0 +1,251 @@
+{
+  "baseCommit": "f2cfb1cb",
+  "branch": "feature/578-uat-2612",
+  "environment": "Chrome, Angular production trên máy, API mô phỏng, 4 phiên đăng nhập với dữ liệu giả. Các dòng là các mốc quan sát trong cùng một lượt chạy.",
+  "steps": [
+    {
+      "step": "owner-Q3-first",
+      "top": "MAIN",
+      "requests": [
+        {
+          "api": "memberships",
+          "order": [
+            "CN-Q3",
+            "MAIN"
+          ]
+        },
+        {
+          "api": "switch",
+          "target": "MAIN"
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "owner-list",
+      "top": "MAIN",
+      "canChooseHQ": false,
+      "hasMain": true,
+      "hasOther": true,
+      "hasAdd": true,
+      "inactiveCanOpen": false,
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "owner-inactive-attempt",
+      "top": "MAIN",
+      "before": "MAIN\nKhách sạn 578\nChi nhánh · Quận 1\nNhấn để đổi chi nhánh\n— Đổi chi nhánh làm việc hoặc chuyển sang HQ",
+      "error": false,
+      "requests": []
+    },
+    {
+      "step": "owner-choices",
+      "top": "MAIN",
+      "canChooseHQ": true,
+      "hasMain": true,
+      "hasOther": true,
+      "hasAdd": true,
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "owner-switch-HQ",
+      "top": "Khách sạn 578 Toàn chuỗi",
+      "requests": [
+        {
+          "api": "switch",
+          "target": "HQ"
+        },
+        {
+          "api": "properties",
+          "scope": "HQ"
+        }
+      ]
+    },
+    {
+      "step": "owner-reload-HQ",
+      "top": "Khách sạn 578 Toàn chuỗi",
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "HQ"
+        }
+      ]
+    },
+    {
+      "step": "owner-switch-MAIN",
+      "top": "MAIN",
+      "requests": [
+        {
+          "api": "switch",
+          "target": "MAIN"
+        },
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "owner-reload-MAIN",
+      "top": "MAIN",
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "active-button",
+      "top": "MAIN",
+      "path": "/properties",
+      "requests": []
+    },
+    {
+      "step": "owner-MAIN-first",
+      "top": "MAIN",
+      "requests": [
+        {
+          "api": "memberships",
+          "order": [
+            "MAIN",
+            "CN-Q3"
+          ]
+        },
+        {
+          "api": "switch",
+          "target": "MAIN"
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "two-explicit-before-choice",
+      "top": "MAIN",
+      "canChooseHQ": false,
+      "hasMain": true,
+      "hasOther": true,
+      "hasAdd": false,
+      "requests": [
+        {
+          "api": "switch",
+          "target": "MAIN"
+        },
+        {
+          "api": "dashboard",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "two-explicit-selected-Q3",
+      "top": "CN-Q3",
+      "requests": [
+        {
+          "api": "switch",
+          "target": "CN-Q3"
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "step": "two-explicit-selector",
+      "top": "CN-Q3",
+      "canChooseHQ": false,
+      "hasMain": true,
+      "hasOther": true,
+      "hasAdd": false,
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "step": "two-explicit-switched",
+      "top": "MAIN",
+      "requests": [
+        {
+          "api": "switch",
+          "target": "MAIN"
+        },
+        {
+          "api": "properties",
+          "scope": "MAIN"
+        }
+      ]
+    },
+    {
+      "step": "manager-Q3-only",
+      "top": "CN-Q3",
+      "requests": [
+        {
+          "api": "switch",
+          "target": "CN-Q3"
+        },
+        {
+          "api": "dashboard",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "step": "manager-properties",
+      "top": "CN-Q3",
+      "canChooseHQ": false,
+      "hasMain": false,
+      "hasOther": true,
+      "hasAdd": false,
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    },
+    {
+      "step": "manager-add-form",
+      "top": "CN-Q3",
+      "addForm": false,
+      "requests": []
+    },
+    {
+      "step": "manager-switcher",
+      "top": "CN-Q3 Chi nhánh · Quận 3",
+      "canChooseHQ": false,
+      "hasMain": false,
+      "hasOther": true,
+      "hasAdd": false,
+      "requests": [
+        {
+          "api": "properties",
+          "scope": "CN-Q3"
+        }
+      ]
+    }
+  ]
+}

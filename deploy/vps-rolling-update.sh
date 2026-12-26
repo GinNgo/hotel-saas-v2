@@ -503,18 +503,19 @@ fi
 
 FIRST_PROP_ID="$(curl -sk "https://luxustay.duckdns.org/api/public/properties?pageSize=1" | grep -oE '"id":"[0-9a-f-]{36}"' | head -n 1 | cut -d'"' -f4 || true)"
 if [ -n "${FIRST_PROP_ID}" ]; then
-  VIETQR_RESP="$(curl -sk -w "\n%{http_code}" -X POST "https://luxustay.duckdns.org/api/public/payments/vietqr/generate" \
+  # A confirmation code must identify a real reservation. Probe only the public
+  # property configuration, without creating a booking or initiating a payment.
+  VIETQR_RESP="$(curl -sS --max-time 20 -w "\n%{http_code}" -X POST "https://luxustay.duckdns.org/api/public/payments/vietqr/generate" \
     -H "Content-Type: application/json" \
-    -d "{\"propertyId\":\"${FIRST_PROP_ID}\",\"amount\":500000,\"confirmationCode\":\"RES-SMOKE1\"}" || true)"
-  VIETQR_CODE="$(printf '%s\n' "${VIETQR_RESP}" | tail -n 1)"
-  VIETQR_BODY="$(printf '%s\n' "${VIETQR_RESP}" | sed '$d')"
-  echo "✔ Live VietQR smoke HTTP status: ${VIETQR_CODE}"
-  if [ "${VIETQR_CODE}" != "200" ] && [ "${VIETQR_CODE}" != "422" ]; then
-    echo "❌ Live VietQR smoke test failed (HTTP ${VIETQR_CODE}): ${VIETQR_BODY}" >&2
-    echo "--- Safe Backend Env Flags ---" >&2
-    docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' hotelsaas-backend-api | grep -E '^(ASPNETCORE_ENVIRONMENT|AllowCloudStartupDatabaseInit|SkipStartupDatabaseInit|Payment__Sepay__UseSepayQrImage)=' >&2 || true
-    echo "--- Backend Tail Logs ---" >&2
-    docker logs --tail 80 hotelsaas-backend-api >&2 || true
+    -d "{\"propertyId\":\"${FIRST_PROP_ID}\",\"amount\":500000}")"
+  VIETQR_CODE="${VIETQR_RESP##*$'\n'}"
+  VIETQR_BODY="${VIETQR_RESP%$'\n'*}"
+  if [ "${VIETQR_CODE}" = "200" ] && grep -Eq '"qrImageUrl"[[:space:]]*:[[:space:]]*"[^"]+"' <<<"${VIETQR_BODY}"; then
+    echo "✔ Live VietQR property probe returned a QR image URL (HTTP 200)."
+  elif [ "${VIETQR_CODE}" = "422" ] && grep -Eq '"errorCode"[[:space:]]*:[[:space:]]*"ERR_BANK_ACCOUNT_NOT_CONFIGURED"' <<<"${VIETQR_BODY}"; then
+    echo "⚠️ Live VietQR endpoint available, selected property has no bank account configured (HTTP 422)."
+  else
+    echo "❌ Live VietQR property probe failed (HTTP ${VIETQR_CODE})." >&2
     exit 1
   fi
 else
@@ -533,4 +534,4 @@ if [ "${METRICS_ROOT_CODE}" != "403" ] || [ "${SWAGGER_ROOT_CODE}" != "403" ]; t
   exit 1
 fi
 
-echo "✅ Hotel SaaS Platform deployment verified (/health & /health/ready == 200, /metrics & /swagger == 403, VietQR & geolocation verified)!"
+echo "✅ Hotel SaaS Platform deployment verified (/health & /health/ready == 200, /metrics & /swagger == 403, public probes finished)!"

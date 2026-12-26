@@ -72,6 +72,35 @@ describe('LoginPage security & accessibility', () => {
     expect(TestBed.inject(NotificationService).success).toHaveBeenCalledExactlyOnceWith('Đăng nhập thành công!');
   });
 
+  it.each(['owner', 'explicit', 'reversed', 'only-q3', 'revoked', 'two-tenants'])('chooses authorized branch for %s', mode => {
+    const fixture = TestBed.createComponent(LoginPage);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    page.setPortal('admin');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const q3 = { tenantId: 't1', propertyId: 'q3', propertyCode: 'CN-Q3' };
+    const main = { tenantId: mode === 'two-tenants' ? 't2' : 't1', propertyId: 'q1', propertyCode: 'MAIN' };
+    const owner = { tenantId: 't1', propertyId: null, isTenantWide: true };
+    const branches = mode === 'reversed' ? [main, q3] : mode === 'only-q3' ? [q3] : [q3, main];
+    const switchContext = vi.fn().mockReturnValue(mode === 'revoked' ? throwError(() => new Error('403')) : of({}));
+    const logout = vi.fn();
+    Object.assign(TestBed.inject(AuthService), { switchContext, logout, fetchMyMemberships: () => of([owner, ...branches]) });
+    googleLogin.mockReturnValue(of({ user: { globalRole: 'TenantStaff' }, memberships: mode === 'owner' ? [owner] : branches }));
+    page.handleGoogleCredential('staff');
+    if (mode === 'two-tenants') {
+      expect(switchContext).not.toHaveBeenCalled();
+      expect(page.showBranchSelector()).toBe(true);
+      return;
+    }
+    expect(switchContext).toHaveBeenCalledExactlyOnceWith(mode === 'only-q3' ? 'q3' : 'q1');
+    if (mode === 'revoked') {
+      expect(logout).toHaveBeenCalledOnce();
+      expect(navigate).not.toHaveBeenCalled();
+    } else {
+      expect(navigate).toHaveBeenCalledWith(['/dashboard']);
+    }
+  });
+
   it('signs an owner into management via Google with the selected session duration', () => {
     const fixture = TestBed.createComponent(LoginPage);
     fixture.detectChanges();
@@ -81,7 +110,7 @@ describe('LoginPage security & accessibility', () => {
     page.loginForm.controls.rememberMe.setValue(true);
     googleLogin.mockReturnValue(of({
       user: { globalRole: 'TenantStaff', fullName: 'An' },
-      memberships: [{ propertyId: null, staffRole: 'Owner' }]
+      memberships: [{ propertyId: null, staffRole: 'Owner', isTenantWide: true }]
     }));
     page.handleGoogleCredential('owner-gis');
     expect(googleLogin).toHaveBeenCalledWith('owner-gis', true, true);
@@ -837,7 +866,7 @@ describe('ContextSelectorDialogComponent semantic tokens, >=12px floor & wrong-a
       (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('[data-testid="context-selector-switch-account-btn"]');
     expect(escapeBtn).not.toBeNull();
     expect(escapeBtn?.className).toContain('min-h-11');
-    expect(escapeBtn?.textContent).toContain('Đăng nhập bằng tài khoản khác');
+    expect(escapeBtn?.textContent).toContain('Dùng tài khoản khác');
 
     let cancelCount = 0;
     cmp.cancel.subscribe(() => cancelCount++);

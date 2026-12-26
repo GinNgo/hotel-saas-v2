@@ -130,55 +130,52 @@ interface HttpErrorPayload {
       <!-- Page Header -->
       <app-page-header
         title="Cơ sở và chi nhánh"
-        subtitle="Quản lý thông tin và tình trạng hoạt động của từng cơ sở."
       >
-        <button
-          type="button"
-          (click)="openCreateModal()"
-          class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
-        >
-          <i class="pi pi-plus text-xs" aria-hidden="true"></i>
-          <span>Thêm chi nhánh</span>
-        </button>
+        @if (canCreateProperty()) {
+          <button
+            type="button"
+            (click)="openCreateModal()"
+            class="min-h-11 inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer"
+          >
+            <i class="pi pi-plus text-xs" aria-hidden="true"></i>
+            <span>Thêm chi nhánh</span>
+          </button>
+        }
       </app-page-header>
 
       <!-- KPI Stat Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
-        <app-stat-card
+      <div class="grid grid-cols-1 min-[360px]:grid-cols-2 xl:grid-cols-4 gap-2 sm:gap-4">
+        <app-stat-card class="adaptive"
           title="Số chi nhánh"
           [value]="totalProperties()"
-          unit="cơ sở"
           variant="indigo"
-          subtitle="Đang vận hành trong chuỗi"
+          [subtitle]="activeCount() + ' đang hoạt động'"
         >
           <i icon class="pi pi-building text-lg"></i>
         </app-stat-card>
 
-        <app-stat-card
+        <app-stat-card class="adaptive"
           title="Tổng số phòng"
           [value]="totalRooms()"
-          unit="phòng"
           variant="emerald"
-          subtitle="Tại các chi nhánh"
         >
           <i icon class="pi pi-th-large text-lg"></i>
         </app-stat-card>
 
-        <app-stat-card
-          title="Phòng đang có khách"
+        <app-stat-card class="adaptive"
+          title="Phòng có khách"
           [value]="occupiedRooms()"
-          unit="phòng"
           variant="amber"
           [subtitle]="occupancyRateLabel()"
         >
           <i icon class="pi pi-users text-lg"></i>
         </app-stat-card>
 
-        <app-stat-card
+        <app-stat-card class="adaptive"
           title="Doanh thu hôm nay"
           [value]="formattedTodayRevenue()"
           variant="rose"
-          subtitle="Tính trên toàn chuỗi"
+          [subtitle]="summaryScope()"
         >
           <i icon class="pi pi-dollar text-lg"></i>
         </app-stat-card>
@@ -188,23 +185,16 @@ interface HttpErrorPayload {
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 p-4 shadow-2xs space-y-3">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <!-- Search input -->
-          <div class="relative flex-1 max-w-md">
+          <div class="relative flex-1">
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
             <input
               type="text"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
               aria-label="Tìm theo tên chi nhánh, mã, địa chỉ, thành phố"
-              placeholder="Tìm theo tên chi nhánh, mã, địa chỉ, thành phố..."
+              placeholder="Tìm tên, mã hoặc địa chỉ"
               class="min-h-11 w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
             />
-          </div>
-
-          <!-- Active branch switch reminder badge -->
-          <div class="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 self-end sm:self-center">
-            <span class="w-2 h-2 rounded-full bg-emerald-500" aria-hidden="true"></span>
-            <span>Chi nhánh đang chọn: </span>
-            <strong class="text-slate-800 dark:text-slate-100">{{ authService.activePropertyName() || 'Chưa chọn' }}</strong>
           </div>
         </div>
 
@@ -238,13 +228,13 @@ interface HttpErrorPayload {
       <!-- Loading State -->
       @if (isLoading()) {
         <div class="py-16 flex flex-col items-center justify-center gap-3">
-          <app-loading-spinner size="lg" message="Đang tải dữ liệu chi nhánh thuộc chuỗi..." />
+          <app-loading-spinner size="lg" message="Đang tải chi nhánh…" />
         </div>
       } @else if (filteredProperties().length === 0) {
         <app-empty-state
           iconClass="pi pi-building"
-          title="Không tìm thấy chi nhánh nào"
-          description="Chưa có cơ sở lưu trú nào phù hợp với bộ lọc tìm kiếm hiện tại."
+          title="Không tìm thấy chi nhánh"
+          description="Thử đổi từ khóa hoặc bộ lọc."
         />
       } @else {
         <!-- Properties Grid -->
@@ -275,7 +265,12 @@ interface HttpErrorPayload {
                         [customLabel]="isPropertyPublished(prop) ? 'Đang công khai' : 'Chưa công khai'"
                         [color]="isPropertyPublished(prop) ? 'emerald' : 'amber'"
                       />
-                      @if (authService.activePropertyId() === prop.id) {
+                      @if (prop.code.toUpperCase() === 'MAIN') {
+                        <span class="text-xs font-semibold text-indigo-800 dark:text-indigo-200">Cơ sở chính</span>
+                      }
+                      @if (!isOperational(prop)) {
+                        <span class="text-xs font-semibold text-rose-800 dark:text-rose-200">Ngừng hoạt động</span>
+                      } @else if (authService.activePropertyId() === prop.id) {
                         <span class="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
                           <span class="w-1.5 h-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
                           Đang làm việc
@@ -287,15 +282,17 @@ interface HttpErrorPayload {
                     </h3>
                   </div>
 
-                  <button
-                    type="button"
-                    (click)="openEditModal(prop)"
-                    [attr.aria-label]="'Chỉnh sửa thông tin chi nhánh ' + prop.name"
-                    class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                    title="Chỉnh sửa thông tin chi nhánh"
-                  >
-                    <i class="pi pi-pencil text-sm" aria-hidden="true"></i>
-                  </button>
+                  @if (canUpdateProperty()) {
+                    <button
+                      type="button"
+                      (click)="openEditModal(prop)"
+                      [attr.aria-label]="'Chỉnh sửa thông tin chi nhánh ' + prop.name"
+                      class="min-w-11 min-h-11 inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                      title="Chỉnh sửa thông tin chi nhánh"
+                    >
+                      <i class="pi pi-pencil text-sm" aria-hidden="true"></i>
+                    </button>
+                  }
                 </div>
 
                 <!-- Location & Contact Info -->
@@ -373,42 +370,46 @@ interface HttpErrorPayload {
 
               <!-- Card Action Footer -->
               <div class="p-3 bg-slate-50/70 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  (click)="togglePublishStatus(prop)"
-                  [disabled]="togglingPublishId() === prop.id"
-                  [attr.aria-label]="(isPropertyPublished(prop) ? 'Ẩn khỏi trang công khai: ' : 'Công khai chi nhánh: ') + prop.name"
-                  [ngClass]="isPropertyPublished(prop)
-                    ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
-                    : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'"
-                  class="min-h-11 py-2 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
-                >
-                  @if (togglingPublishId() === prop.id) {
-                    Đang lưu...
-                  } @else if (isPropertyPublished(prop)) {
-                    Ẩn public
-                  } @else {
-                    Công khai
-                  }
-                </button>
-                <button
-                  type="button"
-                  (click)="openEditModal(prop)"
-                  class="min-h-11 flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer text-center"
-                >
-                  Cấu hình
-                </button>
+                @if (canUpdateProperty()) {
+                  <button
+                    type="button"
+                    (click)="togglePublishStatus(prop)"
+                    [disabled]="togglingPublishId() === prop.id"
+                    [attr.aria-label]="(isPropertyPublished(prop) ? 'Ẩn khỏi trang công khai: ' : 'Công khai chi nhánh: ') + prop.name"
+                    [ngClass]="isPropertyPublished(prop)
+                      ? 'border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800'
+                      : 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'"
+                    class="min-h-11 py-2 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    @if (togglingPublishId() === prop.id) {
+                      Đang lưu...
+                    } @else if (isPropertyPublished(prop)) {
+                      Ẩn công khai
+                    } @else {
+                      Công khai
+                    }
+                  </button>
+                  <button
+                    type="button"
+                    (click)="openEditModal(prop)"
+                    class="min-h-11 flex-1 py-2 px-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold transition-colors cursor-pointer text-center"
+                  >
+                    Cấu hình
+                  </button>
+                }
                 <button
                   type="button"
                   (click)="switchToProperty(prop)"
-                  [disabled]="switchingPropertyId() === prop.id"
-                  [ngClass]="authService.activePropertyId() === prop.id ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-400 cursor-default' : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-60'"
+                  [disabled]="!isOperational(prop) || switchingPropertyId() !== null"
+                  [ngClass]="!isOperational(prop) ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 cursor-not-allowed' : 'bg-emerald-700 hover:bg-emerald-800 text-white cursor-pointer disabled:opacity-60'"
                   class="min-h-11 flex-1 py-2 px-3 rounded-xl text-xs font-semibold shadow-2xs transition-colors text-center"
                 >
-                  @if (switchingPropertyId() === prop.id) {
+                  @if (!isOperational(prop)) {
+                    Đã ngừng hoạt động
+                  } @else if (switchingPropertyId() === prop.id) {
                     Đang chuyển...
                   } @else if (authService.activePropertyId() === prop.id) {
-                    Đang chọn
+                    Mở sơ đồ phòng
                   } @else {
                     Vào quản lý
                   }
@@ -443,9 +444,6 @@ interface HttpErrorPayload {
                 </div>
                 <span>{{ isEditing() ? 'Cập nhật chi nhánh' : 'Thêm chi nhánh mới' }}</span>
               </h2>
-              <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                Thiết lập thông tin nhận diện, địa chỉ hành chính, khu vực du lịch và hình thức cho thuê.
-              </p>
             </div>
             <button
               type="button"
@@ -464,7 +462,7 @@ interface HttpErrorPayload {
                 <app-form-field
                   #nameField
                   controlId="prop-name"
-                  label="Tên Chi nhánh / Khách sạn"
+                  label="Tên chi nhánh"
                   [required]="true"
                   [error]="getFieldError('name')"
                 >
@@ -473,7 +471,7 @@ interface HttpErrorPayload {
                     type="text"
                     formControlName="name"
                     (input)="onNameChanged()"
-                    placeholder="Ví dụ: Khách sạn Sài Gòn Phổ Cổ"
+                    placeholder="Ví dụ: Khách sạn Sài Gòn Phố Cổ"
                     class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-medium focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 shadow-2xs focus:outline-hidden bg-white"
                   />
                 </app-form-field>
@@ -673,7 +671,7 @@ interface HttpErrorPayload {
               <div class="pt-6">
                 <label class="min-h-11 flex items-center gap-2.5 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-white dark:hover:bg-slate-700 transition-colors">
                   <input type="checkbox" formControlName="isPublished" class="rounded text-emerald-600 focus:ring-emerald-500" />
-                  <span>Công khai mở bán (Public)</span>
+                  <span>Công khai trên trang đặt phòng</span>
                 </label>
               </div>
             </div>
@@ -684,14 +682,14 @@ interface HttpErrorPayload {
                 <app-form-field
                   #zoneField
                   controlId="prop-zone"
-                  label="Khu vực du lịch liên kết"
+                  label="Khu du lịch"
                 >
                   <select
                     [appFormControl]="zoneField"
                     formControlName="touristZoneSlug"
                     class="w-full h-11 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:ring-2 focus:ring-emerald-500/20 shadow-2xs focus:outline-hidden bg-white"
                   >
-                    <option [ngValue]="null">-- Không thuộc khu du lịch đặc thù --</option>
+                    <option [ngValue]="null">Không thuộc khu du lịch</option>
                     @for (zone of touristZones(); track zone.slug) {
                       <option [value]="zone.slug">{{ zone.name }} ({{ zone.provinceName }})</option>
                     }
@@ -703,7 +701,7 @@ interface HttpErrorPayload {
                 <app-form-field
                   #provinceField
                   controlId="prop-province"
-                  label="Mã Tỉnh/Thành hành chính"
+                  label="Mã tỉnh/thành"
                 >
                   <input
                     [appFormControl]="provinceField"
@@ -721,7 +719,7 @@ interface HttpErrorPayload {
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs font-bold text-slate-800 flex items-center gap-1.5">
                   <i class="pi pi-map text-emerald-600"></i>
-                  <span>Định vị Chi nhánh trên Bản đồ (GPS &amp; Google Maps)</span>
+                  <span>Vị trí trên bản đồ</span>
                 </span>
                 @if (propertyForm.get('latitude')?.value != null && propertyForm.get('longitude')?.value != null) {
                   <span class="text-[11px] font-mono text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
@@ -739,19 +737,19 @@ interface HttpErrorPayload {
 
             <!-- Row 5: Booking Models Options Checkboxes -->
             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 space-y-2">
-              <span class="block text-xs font-bold text-slate-800 dark:text-slate-100">Hình thức kinh doanh được phép mở bán Online:</span>
+              <span class="block text-xs font-bold text-slate-800 dark:text-slate-100">Hình thức đặt phòng trực tuyến</span>
               <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <label class="min-h-11 flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-colors">
                   <input type="checkbox" formControlName="allowDailyBooking" class="rounded text-emerald-600 focus:ring-emerald-500" />
-                  <span>Theo Ngày (Daily)</span>
+                  <span>Theo ngày</span>
                 </label>
                 <label class="min-h-11 flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-colors">
                   <input type="checkbox" formControlName="allowHourlyBooking" class="rounded text-emerald-600 focus:ring-emerald-500" />
-                  <span>Theo Giờ (Hourly)</span>
+                  <span>Theo giờ</span>
                 </label>
                 <label class="min-h-11 flex items-center gap-2 cursor-pointer text-xs font-semibold text-slate-700 dark:text-slate-200 select-none p-2 rounded-lg hover:bg-white dark:hover:bg-slate-700 transition-colors">
                   <input type="checkbox" formControlName="allowOvernightBooking" class="rounded text-emerald-600 focus:ring-emerald-500" />
-                  <span>Qua Đêm (Overnight)</span>
+                  <span>Qua đêm</span>
                 </label>
               </div>
             </div>
@@ -763,7 +761,7 @@ interface HttpErrorPayload {
                 (click)="closeModal()"
                 class="min-h-11 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
-                Hủy bỏ
+                Hủy
               </button>
               <button
                 type="submit"
@@ -773,7 +771,7 @@ interface HttpErrorPayload {
                 @if (isSubmitting()) {
                   <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
                 }
-                <span>{{ isEditing() ? 'Lưu cập nhật' : 'Tạo mới chi nhánh' }}</span>
+                <span>{{ isEditing() ? 'Lưu' : 'Tạo chi nhánh' }}</span>
               </button>
             </div>
           </form>
@@ -848,6 +846,24 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
 
   // KPI Computeds
   totalProperties = computed(() => this.properties().length);
+  readonly activeCount = computed(() => this.properties().filter(p => this.isOperational(p)).length);
+  readonly summaryScope = computed(() => {
+    const list = this.properties();
+    if (!list.length) return 'Chưa có dữ liệu';
+    return list.length === 1 ? list[0].name : `${list.length} cơ sở được phép xem`;
+  });
+
+  canCreateProperty(): boolean {
+    return this.authService.isTenantWide && this.authService.hasPermission('PROPERTIES', 2);
+  }
+
+  canUpdateProperty(): boolean {
+    return this.authService.hasPermission('PROPERTIES', 4);
+  }
+
+  isOperational(prop: TenantPropertySummaryDto): boolean {
+    return prop.isActive !== false && this.resolvePropertyStatusValue((prop as BranchSummaryWithMeta).status, prop.isActive) === 1;
+  }
   totalRooms = computed(() => this.properties().reduce((acc, p) => acc + (p.totalRooms || 0), 0));
   occupiedRooms = computed(() => this.properties().reduce((acc, p) => acc + (p.occupiedRooms || 0), 0));
   todayRevenue = computed(() => this.properties().reduce((acc, p) => acc + (p.todayRevenue || 0), 0));
@@ -993,25 +1009,29 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   switchToProperty(prop: TenantPropertySummaryDto): void {
-    if (this.switchingPropertyId() !== null) return;
+    if (!this.isOperational(prop) || this.switchingPropertyId() !== null) return;
+    if (this.authService.activePropertyId() === prop.id) {
+      void this.router.navigate(['/rooms']);
+      return;
+    }
 
     this.switchingPropertyId.set(prop.id);
     this.authService.switchContext(prop.id).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.switchingPropertyId.set(null);
-        this.alertService.toastSuccess(`Bạn đang làm việc tại: ${prop.name} (${prop.code})`, 'Đã đổi chi nhánh');
+        this.alertService.toastSuccess(`${prop.name} (${prop.code})`, 'Đã đổi chi nhánh');
         void this.router.navigate(['/rooms']);
       },
       error: (err: HttpErrorPayload) => {
         this.switchingPropertyId.set(null);
         const detail = err?.error?.detail || err?.error?.title || err?.error?.message || 'Không thể chuyển sang chi nhánh này.';
-        this.alertService.toastError(detail, 'Lỗi chuyển ngữ cảnh');
+        this.alertService.toastError(detail, 'Lỗi đổi chi nhánh');
       },
     });
   }
 
   togglePublishStatus(prop: TenantPropertySummaryDto): void {
-    if (this.togglingPublishId() !== null) return;
+    if (!this.canUpdateProperty() || this.togglingPublishId() !== null) return;
 
     const propWithMeta = prop as BranchSummaryWithMeta;
     const nextPublished = !this.isPropertyPublished(prop);
@@ -1049,12 +1069,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
               : item
           )
         );
-        this.alertService.toastSuccess(
-          nextPublished
-            ? `Chi nhánh ${prop.name} đã được công khai trên trang đặt phòng.`
-            : `Chi nhánh ${prop.name} đã chuyển về trạng thái nháp (chưa công khai).`,
-          'Cập nhật trạng thái công khai'
-        );
+        this.alertService.toastSuccess(prop.name, nextPublished ? 'Đã công khai' : 'Đã ẩn khỏi trang đặt phòng');
       },
       error: (err: HttpErrorPayload) => {
         this.togglingPublishId.set(null);
@@ -1065,6 +1080,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   openCreateModal(): void {
+    if (!this.canCreateProperty()) return;
     this.isEditing.set(false);
     this.editingPropertyId.set(null);
     this.propertyForm.reset({
@@ -1094,6 +1110,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   openEditModal(prop: TenantPropertySummaryDto): void {
+    if (!this.canUpdateProperty()) return;
     const propWithGeo = prop as BranchSummaryWithMeta;
     this.isEditing.set(true);
     this.editingPropertyId.set(prop.id);
@@ -1228,6 +1245,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   }
 
   saveProperty(): void {
+    if (this.isEditing() ? !this.canUpdateProperty() : !this.canCreateProperty()) return;
     if (this.propertyForm.invalid) {
       this.propertyForm.markAllAsTouched();
       return;
@@ -1282,7 +1300,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
           this.isSubmitting.set(false);
           this.propertyForm.markAsPristine();
           this.isModalOpen.set(false);
-          this.alertService.toastSuccess(`Chi nhánh ${formVal.name} đã được cập nhật.`, 'Cập nhật thành công');
+          this.alertService.toastSuccess(formVal.name ?? '', 'Đã cập nhật chi nhánh');
           this.loadProperties();
           this.authService.fetchMyMemberships().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
         },
@@ -1320,7 +1338,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
           this.isSubmitting.set(false);
           this.propertyForm.markAsPristine();
           this.isModalOpen.set(false);
-          this.alertService.toastSuccess(`Chi nhánh ${formVal.name} đã được khởi tạo.`, 'Thêm mới thành công');
+          this.alertService.toastSuccess(formVal.name ?? '', 'Đã thêm chi nhánh');
           this.loadProperties();
           this.authService.fetchMyMemberships().pipe(takeUntilDestroyed(this.destroyRef)).subscribe({ error: () => {} });
         },

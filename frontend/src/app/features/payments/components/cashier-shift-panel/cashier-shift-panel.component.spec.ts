@@ -82,6 +82,11 @@ describe('CashierShiftPanelComponent (UI Prototype — Presentational)', () => {
 
     expect(fixture.nativeElement.querySelector('[data-testid="shift-status-badge"]').textContent).toContain('CS-20261205-01');
 
+    const history = fixture.nativeElement.querySelector('details') as HTMLDetailsElement;
+    expect(history.open).toBe(false);
+    history.querySelector('summary')!.click();
+    expect(history.open).toBe(true);
+    expect(history.textContent).toContain('Đã đóng');
     fixture.componentInstance.openCloseModal();
     fixture.componentInstance.onActualCashChange(3000000);
     fixture.detectChanges();

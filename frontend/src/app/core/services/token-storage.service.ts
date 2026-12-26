@@ -27,6 +27,12 @@ export class TokenStorageService {
   private readonly MEMBERSHIPS_KEY = 'hotel_saas_memberships';
   private readonly CONTEXT_MODE_KEY = 'hotelsaas_context_mode';
   private readonly tokenRevision = signal(0);
+  // Persistent credentials are shared across tabs. A form rendered for A must never submit as B.
+  private tabToken = this.getAccessToken();
+
+  sessionChangedInAnotherTab(): boolean {
+    return this.tabToken !== this.getAccessToken();
+  }
 
   private readonly ALL_KEYS = [
     this.ACCESS_TOKEN_KEY,
@@ -109,6 +115,7 @@ export class TokenStorageService {
 
     target?.setItem(this.ACCESS_TOKEN_KEY, accessToken);
     target?.setItem(this.REFRESH_TOKEN_KEY, refreshToken);
+    this.tabToken = this.getAccessToken();
     this.tokenRevision.set(untracked(this.tokenRevision) + 1);
   }
 
@@ -120,6 +127,7 @@ export class TokenStorageService {
   clearTokens(): void {
     this.clearStorageKeys(this.getStorageSafe('local'));
     this.clearStorageKeys(this.getStorageSafe('session'));
+    this.tabToken = null;
     this.tokenRevision.set(untracked(this.tokenRevision) + 1);
   }
 

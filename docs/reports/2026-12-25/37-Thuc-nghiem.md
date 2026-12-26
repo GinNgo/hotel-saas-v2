@@ -43,7 +43,7 @@ Tôi vừa xem xong phòng 102, chuyển sang gõ mã của phòng 101. Nhìn xu
 
 Hai tình huống này có cùng rủi ro. Người sử dụng đã sửa thông tin ở phía trên nhưng kết quả bên dưới vẫn thuộc lần tra trước. Với khách, cần giữ đúng ngày giờ từ lúc tìm đến lúc xác nhận giá. Với thu ngân, cần tạm khóa nút thu và in khi mã vừa nhập khác mã của bảng kê.
 
-[Xem đủ 10 bài đánh giá theo từng người sử dụng](../uat/HUMAN-UAT-KPI-SUS-WEEK11.md#9-mo-phong-tren-staging) · [Kết quả chi tiết 29 ca và hai ảnh REC-07](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md) · [Các vấn đề trên điện thoại và máy tính](../uat/RESPONSIVE-WEEK11-578.md)
+[Xem đánh giá theo 10 hồ sơ mô phỏng](../uat/HUMAN-UAT-KPI-SUS-WEEK11.md#10-đánh-giá-theo-hồ-sơ-mô-phỏng-trên-staging-ngày-2512) · [Kết quả chi tiết 29 ca và hai ảnh REC-07](../uat/STAGING-ROLE-HANDOFF-WEEK11-578.md) · [Các vấn đề trên điện thoại và máy tính](../uat/RESPONSIVE-WEEK11-578.md)
 
 ### Cách đọc kết quả
 

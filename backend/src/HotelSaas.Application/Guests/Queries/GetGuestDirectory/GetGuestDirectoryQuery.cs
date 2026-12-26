@@ -183,7 +183,7 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
 
             var autoVip = r.TotalSpent >= 5_000_000 || r.CompletedStays >= 3 || tier != "Standard";
             var snapshot = ReservationSnapshotHelper.TryDeserialize(r.Notes);
-            var cleanNotes = matchedProfile?.Notes ?? ReservationSnapshotHelper.CleanCustomerNotes(r.Notes, snapshot);
+            var cleanNotes = Common.IdentityNoteRedactor.Redact(matchedProfile?.Notes) ?? ReservationSnapshotHelper.CleanCustomerNotes(r.Notes, snapshot);
             var effectiveVip = matchedProfile is not null
                 ? matchedProfile.IsVip
                 : (snapshot?.IsVip ?? autoVip);

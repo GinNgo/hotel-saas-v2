@@ -283,14 +283,14 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     const text = element.textContent || '';
 
     // Summary block rendered text
-    expect(text).toContain('Tổng kết Thực thu trong ngày');
+    expect(text).toContain('Thu trong ngày (UTC+7)');
     expect(text).toContain('2.500.000');
     expect(text).toContain('1.500.000');
     expect(text).toContain('1.000.000');
     expect(text).toContain('3');
 
     // Payments list table rendered text
-    expect(text).toContain('Nhật ký Giao dịch (Thời gian ghi nhận - Giờ UTC)');
+    expect(text).toContain('Nhật ký giao dịch (UTC)');
     expect(text).toContain('REC-001');
     expect(text).toContain('TX-BANK-999');
     expect(text).toContain('Tiền mặt');
@@ -299,9 +299,9 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     expect(text).toContain('UTC');
 
     // Disclaimer banner rendered text
-    expect(text).toContain('Lưu ý phân định dữ liệu thu ngân');
-    expect(text).toContain('múi giờ Việt Nam UTC+7');
-    expect(text).toContain('múi giờ chuẩn UTC');
+    expect(text).toContain('Số liệu có thể khác nhau');
+    expect(text).toContain('giờ thanh toán (UTC+7)');
+    expect(text).toContain('giờ tạo (UTC)');
   }, 15000);
 
   // =========================================================================
@@ -442,8 +442,8 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     const text = fixture.nativeElement.textContent || '';
     expect(text).toContain('Không có quyền truy cập');
     expect(text).toContain('PAYMENTS:Read');
-    expect(text).not.toContain('Thực thu tiền mặt tại quầy');
-    expect(text).not.toContain('Thời gian ghi nhận - Giờ UTC');
+    expect(text).not.toContain('Thu trong ngày (UTC+7)');
+    expect(text).not.toContain('Nhật ký giao dịch (UTC)');
   });
 
   it('BAC 4b: should clear both streams, cancel pending requests, and show empty state on mounted allowed -> denied same-property transition', () => {
@@ -490,7 +490,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
     const text = fixture.nativeElement.textContent || '';
     expect(text).toContain('Không có quyền truy cập');
     expect(text).toContain('PAYMENTS:Read');
-    expect(text).not.toContain('Thực thu tiền mặt tại quầy');
+    expect(text).not.toContain('Thu trong ngày (UTC+7)');
   });
 
   it('BAC 4c: populated summary + list 403 should clear BOTH streams, cancel pending summary requests, and reject late responses', () => {
@@ -872,6 +872,45 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
   // BAC 7: FOLIO STATEMENT & CASHIER COLLECTION (CASH, VIETQR, RECEIPT VOUCHER)
   // =========================================================================
   describe('BAC 7: Folio Statement & Cashier Payment Collection', () => {
+    it('clears the old order immediately, even if the previous request completes late', () => {
+      fixture = TestBed.createComponent(PaymentsPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      component.loadFolio(sampleFolio.reservationId);
+      component.isBankTransferConfirmed.set(true);
+      component.searchReservationId = 'CONF-999';
+      expect(component.folio()).toBeNull();
+      expect(component.isBankTransferConfirmed()).toBe(false);
+      component.paymentAmount = 200000;
+      component.submitPayment(sampleFolio.reservationId);
+      expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+      const late = new Subject<FolioDto>();
+      mockPaymentService.getFolio.mockReturnValueOnce(late);
+      component.loadFolio(sampleFolio.reservationId);
+      component.searchReservationId = '';
+      late.next(sampleFolio);
+      expect(component.folio()).toBeNull();
+      expect(component.isLoadingFolio()).toBe(false);
+    });
+
+    it('rejects a mismatched folio and never asks for a QR above the outstanding balance', () => {
+      fixture = TestBed.createComponent(PaymentsPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      mockPaymentService.generateVietQr = vi.fn();
+      component.loadFolio('res-other');
+      expect(component.folio()).toBeNull();
+      component.loadFolio(sampleFolio.reservationId);
+      component.paymentAmount = sampleFolio.remainingBalance + 1;
+      component.loadCashierVietQr();
+      mockPaymentService.getFolio.mockReturnValueOnce(of({ ...sampleFolio, remainingBalance: 0, isFullyPaid: true }));
+      component.loadFolio(sampleFolio.reservationId);
+      component.paymentMethod.set(PaymentMethod.BankTransfer);
+      fixture.detectChanges();
+      expect(mockPaymentService.generateVietQr).not.toHaveBeenCalled();
+      expect(component.cashierVietQr()).toBeNull();
+    });
+
     it('should load Folio statement for a reservation and populate financial breakdown', () => {
       fixture = TestBed.createComponent(PaymentsPage);
       component = fixture.componentInstance;
@@ -1125,7 +1164,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       expect(text).toContain('Cọc yêu cầu: 500.000 ₫');
       expect(text).toContain('Cọc đã thực thu: 500.000 ₫');
       expect(text).toContain('Tiền phòng 2 đêm');
-      expect(text).toContain('Đã thanh toán (Chỉ trừ các giao dịch hoàn tất)');
+      expect(text).toContain('Đã thanh toán');
     });
 
     it('should display "Chưa xác định" when depositPaid or baseRoomAmount is null (no structured breakdown or deposit tag)', () => {
@@ -1151,7 +1190,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       expect(text).toContain('Cọc yêu cầu: 500.000 ₫');
       expect(text).toContain('Cọc đã thực thu: Chưa xác định');
       expect(text).toContain('Phân bổ chi tiết:');
-      expect(text).toContain('Chưa xác định (Không có dữ liệu breakdown cấu trúc)');
+      expect(text).toContain('Chưa có chi tiết tiền phòng');
     });
 
     it('should submit payment with isDeposit: true when deposit tag checkbox is checked', () => {
@@ -1299,7 +1338,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
 
       const text = fixture.nativeElement.textContent || '';
       expect(text).toContain('Báo cáo thu theo ca');
-      expect(text).toContain('quy ước cho bản demo');
+      expect(text).toContain('khung giờ cố định (UTC+7)');
       expect(text).not.toContain('chốt ca');
       expect(text).not.toContain('bàn giao ca');
 
@@ -1464,6 +1503,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         component = fixture.componentInstance;
         fixture.detectChanges();
 
+        component.loadFolio(sampleFolio.reservationId);
         // User selects a specific shift type (e.g. Afternoon) and custom date
         component.selectShiftType(ShiftType.Afternoon);
         component.shiftDate = '2026-10-15';
@@ -1760,6 +1800,8 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         });
         expect(component.folio()?.totalAmount).toBe(2030000);
         expect(component.folio()?.servicesAmount).toBe(30000);
+        expect(component.paymentAmount).toBe(updatedMinibarFolio.remainingBalance);
+        component.paymentAmount = 100000;
         expect(component.showAddFolioItemForm()).toBe(false);
         expect(mockAlertService.toastSuccess).toHaveBeenCalled();
 
@@ -1784,6 +1826,7 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
           category: 'Surcharge'
         });
         expect(component.folio()?.surchargesAmount).toBe(200000);
+        expect(component.paymentAmount).toBe(100000);
 
         // Verify double-submit guard while request is in flight
         const pendingSubject = new Subject<FolioDto>();

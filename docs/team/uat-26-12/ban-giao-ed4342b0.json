@@ -1,0 +1,140 @@
+[
+  {
+    "timeUtc": "2026-12-25T23:43:24.421Z",
+    "id": "UAT-REC-01",
+    "result": "PASS",
+    "durationMs": 1716
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:26.583Z",
+    "id": "UAT-CS-01",
+    "result": "PASS",
+    "durationMs": 2154
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:28.501Z",
+    "id": "UAT-HK-01",
+    "result": "PASS",
+    "durationMs": 1916
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:30.505Z",
+    "id": "UAT-REC-02",
+    "result": "PASS",
+    "durationMs": 2001
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:31.537Z",
+    "id": "UAT-REC-03",
+    "result": "PASS",
+    "durationMs": 1029
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:34.302Z",
+    "id": "UAT-REC-07",
+    "result": "PASS",
+    "durationMs": 2758
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:34.933Z",
+    "id": "UAT-REC-05",
+    "result": "PASS",
+    "durationMs": 628
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:36.298Z",
+    "id": "UAT-REC-04",
+    "result": "PASS",
+    "durationMs": 1363
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:36.574Z",
+    "id": "UAT-CS-02",
+    "result": "PASS",
+    "durationMs": 274
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:37.789Z",
+    "id": "UAT-CS-03",
+    "result": "PASS",
+    "durationMs": 1212
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:37.901Z",
+    "id": "UAT-CS-06",
+    "result": "PASS",
+    "durationMs": 110
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:38.112Z",
+    "id": "UAT-CS-07",
+    "result": "PASS",
+    "durationMs": 210
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:38.247Z",
+    "id": "UAT-CS-08",
+    "result": "PASS",
+    "durationMs": 134
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:38.374Z",
+    "id": "UAT-CS-09",
+    "result": "PASS",
+    "durationMs": 126
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:39.263Z",
+    "id": "UAT-CS-10",
+    "result": "PASS",
+    "durationMs": 887
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:40.755Z",
+    "id": "UAT-REC-08",
+    "result": "PASS",
+    "durationMs": 1312
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:40.889Z",
+    "id": "UAT-HK-02",
+    "result": "PASS",
+    "durationMs": 1622
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:41.13Z",
+    "id": "UAT-HK-03",
+    "result": "PASS",
+    "durationMs": 239
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:41.367Z",
+    "id": "UAT-HK-04",
+    "result": "PASS",
+    "durationMs": 236
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:41.617Z",
+    "id": "UAT-HK-05",
+    "result": "PASS",
+    "durationMs": 248
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:41.805Z",
+    "id": "UAT-HK-08",
+    "result": "PASS",
+    "durationMs": 185
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:41.917Z",
+    "id": "UAT-HK-09",
+    "result": "PASS",
+    "durationMs": 110
+  },
+  {
+    "timeUtc": "2026-12-25T23:43:42.386Z",
+    "id": "UAT-REC-09",
+    "result": "PASS",
+    "durationMs": 466
+  }
+]

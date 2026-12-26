@@ -109,7 +109,7 @@ export async function admitGuest(
     expect(quote.totalAmount).toBeGreaterThan(0);
     expect(quote.breakdown.reduce((sum, line) => sum + line.amount, 0)).toBe(quote.totalAmount);
     const amount = quote.totalAmount.toLocaleString('vi-VN') + ' ₫';
-    await expect(dialog.getByText(/Báo giá chính thức/).locator('..')).toContainText(amount);
+    await expect(dialog.getByText(/Giá trong 5 phút/).locator('..')).toContainText(amount);
 
     const rooms = (await availability.json()) as RoomAvailabilityDto[];
     const selected = rooms.filter((r) => r.roomNumber === room);
@@ -212,9 +212,9 @@ export async function checkOut(page: Page, code: string): Promise<void> {
     const row = await reservationRow(page, code);
     await expect(row).toContainText('Đang lưu trú');
     await row.getByRole('button', { name: /Trả phòng/i }).click();
-    const dialog = page.getByRole('dialog', { name: /Thủ tục trả phòng/ });
+    const dialog = page.getByRole('dialog', { name: /^Trả phòng$/ });
     // The cashier has already settled this folio. A second charge must never be needed.
-    await expect(dialog.getByText('Đã thanh toán đủ (100%)')).toBeVisible();
+    await expect(dialog.getByText('Đã thanh toán đủ')).toBeVisible();
     const stay = await submitBooking(
       page,
       dialog.getByRole('button', { name: 'Hoàn tất trả phòng' }),

@@ -1,0 +1,243 @@
+{
+  "environment": "https://luxustay.duckdns.org",
+  "verifiedAtUtc": "2026-12-25T23:58:16.5752911Z",
+  "workflow": {
+    "url": "https://github.com/GinNgo/hotel-saas-v2/actions/runs/51866865832",
+    "status": "completed",
+    "conclusion": "success",
+    "headSha": "2dfaad011be61c7745074d5e07b18284f5318a7f",
+    "endUtc": "2026-12-25T23:57:32Z",
+    "stages": [
+      {
+        "name": "1. Multi-Tenant & Branch Isolation Gate",
+        "conclusion": "success"
+      },
+      {
+        "name": "2. Build & Push Images (GHCR)",
+        "conclusion": "success"
+      },
+      {
+        "name": "3. Rolling Deploy to VPS (Chỉ kích hoạt khi vào main)",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "http": [
+    {
+      "path": "/health",
+      "http": 200,
+      "observed": "healthy"
+    },
+    {
+      "path": "/health/ready",
+      "http": 200,
+      "observed": "ready"
+    },
+    {
+      "path": "/auth/login?portal=admin",
+      "http": 200,
+      "observed": "main-CJI7FQEE.js"
+    },
+    {
+      "path": "/booking",
+      "http": 200,
+      "observed": "main-CJI7FQEE.js"
+    },
+    {
+      "path": "/booking/explore?provinceCode=79",
+      "http": 200,
+      "observed": "main-CJI7FQEE.js"
+    },
+    {
+      "path": "/api/locations/provinces",
+      "http": 200,
+      "observed": "count 34"
+    },
+    {
+      "path": "/api/public/properties?pageSize=1",
+      "http": 200,
+      "observed": "public listing returned"
+    },
+    {
+      "path": "/metrics",
+      "http": 403,
+      "observed": ""
+    },
+    {
+      "path": "/swagger",
+      "http": 403,
+      "observed": ""
+    }
+  ],
+  "assetsSha256": [
+    {
+      "filename": "chunk-0DXSAgzd.js",
+      "hashMatches": true,
+      "http": 200,
+      "bytes": 194279
+    },
+    {
+      "filename": "chunk-CdLIxd90.js",
+      "hashMatches": true,
+      "http": 200,
+      "bytes": 207813
+    },
+    {
+      "filename": "main-CJI7FQEE.js",
+      "hashMatches": true,
+      "http": 200,
+      "bytes": 1163841
+    }
+  ],
+  "qr": [
+    {
+      "probe": "property",
+      "http": 200,
+      "errorCode": null,
+      "success": true
+    },
+    {
+      "probe": "missing-order",
+      "http": 404,
+      "errorCode": "ERR_RESERVATION_NOT_FOUND",
+      "success": false
+    }
+  ],
+  "login": {
+    "timestamp": "2026-12-25T23:57:55.978Z",
+    "results": [
+      {
+        "width": 1366,
+        "height": 810,
+        "status": 200,
+        "afterEmail": "password",
+        "errors": [],
+        "title": "Đăng nhập Quản trị — LuxeStay Cloud",
+        "outer": 1366,
+        "inner": 1366,
+        "main": "main-CJI7FQEE.js",
+        "labels": [
+          {
+            "t": "text",
+            "n": 1,
+            "height": 44
+          },
+          {
+            "t": "password",
+            "n": 1,
+            "height": 44
+          },
+          {
+            "t": "checkbox",
+            "n": 1,
+            "height": 18
+          }
+        ],
+        "btn": [
+          [
+            "VI",
+            44
+          ],
+          [
+            "Chuyển sang giao diện tối",
+            44
+          ],
+          [
+            "Tiếp tục với Google",
+            44
+          ],
+          [
+            "Hiện mật khẩu",
+            44
+          ],
+          [
+            "Quên mật khẩu?",
+            44
+          ],
+          [
+            "Đăng nhập",
+            44
+          ]
+        ],
+        "overflow": false,
+        "protectedUrl": "/auth/login",
+        "hasPwd": true
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "status": 200,
+        "afterEmail": "password",
+        "errors": [],
+        "title": "Đăng nhập Quản trị — LuxeStay Cloud",
+        "outer": 390,
+        "inner": 390,
+        "main": "main-CJI7FQEE.js",
+        "labels": [
+          {
+            "t": "text",
+            "n": 1,
+            "height": 44
+          },
+          {
+            "t": "password",
+            "n": 1,
+            "height": 44
+          },
+          {
+            "t": "checkbox",
+            "n": 1,
+            "height": 18
+          }
+        ],
+        "btn": [
+          [
+            "VI",
+            44
+          ],
+          [
+            "Chuyển sang giao diện tối",
+            44
+          ],
+          [
+            "Tiếp tục với Google",
+            44
+          ],
+          [
+            "Hiện mật khẩu",
+            44
+          ],
+          [
+            "Quên mật khẩu?",
+            44
+          ],
+          [
+            "Đăng nhập",
+            44
+          ]
+        ],
+        "overflow": false
+      }
+    ]
+  },
+  "publicTests": {
+    "passed": 3,
+    "cases": [
+      "01",
+      "02",
+      "04"
+    ],
+    "scope": "Public discovery, property detail, return page and rejected unauthorized callbacks. No real payment."
+  },
+  "local": {
+    "revision": "ed4342b0",
+    "angularPassed": 1555,
+    "angularFiles": 113,
+    "dotnetPassed": 1897,
+    "dotnetSkipped": 1,
+    "audioSeparatePassed": 1,
+    "handoff": "ban-giao-ed4342b0.json",
+    "handoffSteps": 23,
+    "api": "mocked for browser handoff"
+  }
+}

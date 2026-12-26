@@ -24,6 +24,34 @@ namespace HotelSaas.Application.Tests.Payments;
 public sealed class GenerateVietQrQueryHandlerTests
 {
     [Fact]
+    public async Task Handle_UnknownBookingCodeCannotFallBackToPropertyOnlyQr()
+    {
+        var handler = new GenerateVietQrQueryHandler(new FakeVietQrDbContext(), new VietQrService());
+        var query = new GenerateVietQrQuery(100_000m, ConfirmationCode: "RES-UNKNOWN", PropertyId: Guid.NewGuid());
+        await Assert.ThrowsAsync<NotFoundException>(() => handler.Handle(query, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(500000, 1000)]
+    [InlineData(300000, 200001)]
+    [InlineData(0, 500001)]
+    public async Task Handle_RejectsAmountBeyondRemainingBalance(int paid, int requested)
+    {
+        var db = new FakeVietQrDbContext();
+        var reservation = new Reservation
+        {
+            Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), PropertyId = Guid.NewGuid(),
+            TotalAmount = 500_000m, ConfirmationCode = "RES-BALANCE"
+        };
+        reservation.Payments.Add(new Payment { Status = PaymentStatus.Completed, Amount = paid });
+        db.ReservationList.Add(reservation);
+        var handler = new GenerateVietQrQueryHandler(db, new VietQrService());
+        var error = await Assert.ThrowsAsync<BadRequestException>(() => handler.Handle(
+            new GenerateVietQrQuery(requested, ReservationId: reservation.Id), CancellationToken.None));
+        Assert.Equal("ERR_INVALID_AMOUNT", error.ErrorCode);
+    }
+
+    [Fact]
     public async Task Handle_WhenPropertyAndTenantPrintConfigsExist_PrefersPropertyLevelConfig()
     {
         // Arrange
@@ -35,6 +63,7 @@ public sealed class GenerateVietQrQueryHandlerTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propertyId,
+            TotalAmount = 900_000m,
             ConfirmationCode = "RES-PROP01"
         };
         db.ReservationList.Add(reservation);
@@ -86,6 +115,7 @@ public sealed class GenerateVietQrQueryHandlerTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propertyId,
+            TotalAmount = 900_000m,
             ConfirmationCode = "RES-TNT01"
         };
         db.ReservationList.Add(reservation);
@@ -131,6 +161,7 @@ public sealed class GenerateVietQrQueryHandlerTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propertyId,
+            TotalAmount = 900_000m,
             ConfirmationCode = "RES-NOCFG"
         };
         db.ReservationList.Add(reservation);
@@ -296,6 +327,7 @@ public sealed class GenerateVietQrQueryHandlerTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propertyId,
+            TotalAmount = 900_000m,
             ConfirmationCode = "RES-CODE88"
         });
         db.PrintTemplateConfigList.Add(new PrintTemplateConfig
@@ -342,6 +374,7 @@ public sealed class GenerateVietQrQueryHandlerTests
             Id = Guid.NewGuid(),
             TenantId = tenantId,
             PropertyId = propertyId,
+            TotalAmount = 900_000m,
             ConfirmationCode = "RES-SNAP77",
             Notes = ReservationSnapshotHelper.Serialize(snapshot)
         });

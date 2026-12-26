@@ -47,6 +47,7 @@ export interface PaymentDto {
 import { QuoteBreakdownItemDto } from './reservation.model';
 
 export interface FolioDto {
+  lateCheckoutSurcharge?: number | null;
   reservationId: string;
   confirmationCode: string;
   guestName: string;

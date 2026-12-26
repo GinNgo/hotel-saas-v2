@@ -43,5 +43,6 @@ public sealed record FolioDto(
     decimal? NetCollectibleAmount = null,
     string? FinancialSettlementStatus = null,
     decimal TotalRefunded = 0m,
-    decimal NetCollected = 0m
+    decimal NetCollected = 0m,
+    decimal? LateCheckoutSurcharge = null
 );

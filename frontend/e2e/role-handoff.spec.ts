@@ -5,7 +5,7 @@ import { prepareDrawer, cashierShift, previewInvoice } from './roles/cashier';
 import { prepareHousekeeping, turnover, confirmCleanRoom } from './roles/housekeeping';
 import { prepareSimulatedLock, checkSimulatedLock, checkBlacklist } from './roles/extra-reception';
 import { verifyTurnoverBuffer } from './roles/extra-buffer';
-import { roleEvidence, extended } from './roles/evidence';
+import { roleEvidence, extended, simulatedGuestWarning } from './roles/evidence';
 
 test.use({ trace: 'off', video: 'off', screenshot: 'off' });
 
@@ -105,7 +105,7 @@ test.describe('Week 11 role rehearsal', () => {
             if (extended) await prepareSimulatedLock(cashierPage);
             cleaner = await prepareHousekeeping(housekeepingPage);
           },
-          extended
+          extended || simulatedGuestWarning
             ? async (key, stayId) => {
                 try {
                   await checkBlacklist(page, key, stayId);

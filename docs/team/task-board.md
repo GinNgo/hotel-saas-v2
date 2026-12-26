@@ -1,6 +1,12 @@
 # 📋 Bảng Quản Lý Công Việc & Nhiệm Vụ Full-Stack (Full-Stack Task Board & Issue Drafts)
 ## Dự Án: Hotel SaaS Platform v2 (.NET 10 + PostgreSQL 17 + Angular 22)
 
+### Rà soát và sửa theo giao diện ngày 26/12/2026
+
+[25 việc theo thứ tự](uat-26-12/README.md) · [Bảng lọc và ghi tiến độ](uat-26-12/index.html) · [53 đường dẫn hiển thị và 43 chuyển hướng](uat-26-12/giao-dien.md) · [175 tiêu chí](uat-26-12/tieu-chi.csv) · [Đối chiếu báo cáo](uat-26-12/bao-cao.md) · [Kết quả và phần cần xác nhận](uat-26-12/ket-qua.md)
+
+Ưu tiên phạm vi chi nhánh, dữ liệu khách, thu tiền và trả phòng. Trạng thái chạy thử trong bảng riêng không thay thế phê duyệt của PO.
+
 > **Mã tài liệu:** `TEAM-DOC-TASK-BOARD` | **Phiên bản:** 1.1 (Đồng bộ trạng thái Backlog & phân công đề xuất)  
 > **Áp dụng cho:** Kỹ sư Nguyên (FE/BE), Kỹ sư Tân (FE/BE), Technical Reviewer, Product Owner (PO).  
 > **Nguyên tắc quản lý:**  

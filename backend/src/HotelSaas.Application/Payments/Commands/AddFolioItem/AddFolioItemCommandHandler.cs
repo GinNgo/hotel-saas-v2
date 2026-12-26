@@ -148,9 +148,9 @@ public sealed class AddFolioItemCommandHandler : IRequestHandler<AddFolioItemCom
         var breakdownList = snapshot.Breakdown.ToList();
         if (item?.UnitCost is decimal cost)
             snapshot.ServiceUnitCosts[breakdownList.Count] = cost;
-        Guid? lineId = item == null ? null : Guid.NewGuid();
+        var lineId = Guid.NewGuid();
         if (item?.TrackStock == true)
-            snapshot.StockDebitedLines.Add(lineId!.Value);
+            snapshot.StockDebitedLines.Add(lineId);
         breakdownList.Add(new QuoteBreakdownItemDto
         {
             FolioLineId = lineId,
@@ -170,7 +170,7 @@ public sealed class AddFolioItemCommandHandler : IRequestHandler<AddFolioItemCom
         {
             var invoiceItem = new InvoiceItem
             {
-                Id = lineId ?? Guid.NewGuid(),
+                Id = lineId,
                 InvoiceId = invoice.Id,
                 ItemCode = code,
                 Description = description,

@@ -102,7 +102,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
 
         var trimmedSpecialRequests = string.IsNullOrWhiteSpace(request.SpecialRequests)
             ? null
-            : request.SpecialRequests.Trim();
+            : Common.IdentityNoteRedactor.Redact(request.SpecialRequests.Trim());
 
         if (trimmedSpecialRequests != null && trimmedSpecialRequests.Length > 500)
         {
@@ -300,7 +300,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                         string.Equals(ex.GuestPhone?.Trim() ?? string.Empty, request.GuestPhone?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
                         ex.NumberOfGuests == request.NumberOfGuests &&
                         string.Equals(snap.PromoCode ?? string.Empty, request.PromoCode?.Trim() ?? string.Empty, StringComparison.OrdinalIgnoreCase) &&
-                        string.Equals(snap.CustomerNotes ?? string.Empty, trimmedSpecialRequests ?? string.Empty, StringComparison.Ordinal) &&
+                        string.Equals(Common.IdentityNoteRedactor.Redact(snap.CustomerNotes) ?? string.Empty, trimmedSpecialRequests ?? string.Empty, StringComparison.Ordinal) &&
                         (!request.ExpectedTotalAmount.HasValue || ex.TotalAmount + ex.PointsDiscountAmount == request.ExpectedTotalAmount.Value);
 
                     if (isMatch)

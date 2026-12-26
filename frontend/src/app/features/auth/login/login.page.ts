@@ -770,33 +770,60 @@ export class LoginPage implements OnInit {
 
     // PHÂN HỆ 3: Nhân sự & Quản lý Khách sạn / Chuỗi (TenantStaff)
     const memberships = response.memberships || [];
-    const branchMemberships = memberships.filter(m => !!m.propertyId);
+    // Expand an owner's available branches before deciding which one to activate.
+    if (memberships.some(m => m.isTenantWide && !m.propertyId)) {
+      this.loading.set(true);
+      this.authService.fetchMyMemberships()
+        .pipe(takeUntil(this.portalChanged), takeUntilDestroyed(this.destroyRef))
+        .subscribe({
+          next: list => this.enterStaffContext(list, true),
+          error: () => this.branchLoginFailed()
+        });
+      return;
+    }
+    this.enterStaffContext(memberships, false);
+  }
 
-    // Trường hợp 3a: Quản lý từ 2 chi nhánh trở lên -> BẮT BUỘC hiện modal chọn chi nhánh làm việc
-    if (branchMemberships.length > 1) {
+  private enterStaffContext(list: UserMembershipDto[], tenantWide: boolean): void {
+    const branches = list.filter(m => !!m.propertyId);
+    if (!branches.length) {
+      this.loading.set(false);
+      if (tenantWide) {
+        this.notification.info('Không có chi nhánh đang hoạt động. Đang mở tổng quan toàn chuỗi.');
+        void this.router.navigate(['/dashboard']);
+      } else {
+        this.branchLoginFailed();
+      }
+      return;
+    }
+
+    const primary = branches.filter(m => m.propertyCode?.trim().toUpperCase() === 'MAIN');
+    const branch = branches.length === 1 ? branches[0] :
+      new Set(list.map(m => m.tenantId)).size === 1 && primary.length === 1 ? primary[0] : null;
+    if (!branch?.propertyId) {
+      this.loading.set(false);
       this.notification.info('Vui lòng chọn chi nhánh làm việc.');
       this.showBranchSelector.set(true);
       return;
     }
 
-    // Trường hợp 3b: Nhân viên có duy nhất 1 chi nhánh -> Tự động kích hoạt ngữ cảnh chi nhánh đó
-    if (branchMemberships.length === 1) {
-      const soleBranch = branchMemberships[0];
-      this.authService.switchContext(soleBranch.propertyId!).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+    this.loading.set(true);
+    this.authService.switchContext(branch.propertyId)
+      .pipe(takeUntil(this.portalChanged), takeUntilDestroyed(this.destroyRef))
+      .subscribe({
         next: () => {
-          this.notification.success(`Đăng nhập thành công chi nhánh: ${soleBranch.propertyName || soleBranch.propertyCode}`);
+          this.loading.set(false);
+          this.notification.success('Đã vào chi nhánh ' + (branch.propertyName || branch.propertyCode));
           void this.router.navigate(['/dashboard']);
         },
-        error: () => {
-          void this.router.navigate(['/dashboard']);
-        }
+        error: () => this.branchLoginFailed()
       });
-      return;
-    }
+  }
 
-    // Trường hợp 3c: Chủ sở hữu cấp Chuỗi (Tenant-wide Owner)
-    this.notification.success('Đăng nhập thành công!');
-    void this.router.navigate(['/dashboard']);
+  private branchLoginFailed(): void {
+    this.loading.set(false);
+    this.errorMessage.set('Không thể xác nhận quyền tại chi nhánh. Vui lòng đăng nhập lại.');
+    this.authService.logout();
   }
 
   onBranchSelected(_membership: UserMembershipDto): void {

@@ -194,11 +194,12 @@ export async function cashierShift(
     await expect(modal).toBeHidden();
     await page.reload();
     await expect(open).toBeEnabled();
+    await panel.getByText('Lịch sử ca và cách tính két').click();
     const row = panel.getByRole('row').filter({ hasText: shift.shiftCode });
     await expect(row.getByRole('cell')).toHaveText([
       shift.shiftCode,
       shift.cashierName,
-      'Closed',
+      'Đã đóng',
       vnd(expected),
       vnd(expected),
       vnd(0),

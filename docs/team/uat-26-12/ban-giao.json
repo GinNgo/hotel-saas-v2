@@ -1,0 +1,42 @@
+{
+  "commit": "f2cfb1cb",
+  "environment": "Chromium, local Angular build, synthetic REST and SignalR",
+  "command": "cd frontend && node tools/role-handoff-fixture.cjs",
+  "extended": false,
+  "title": "Reception → cashier → checkout → housekeeping @role-handoff",
+  "status": "passed",
+  "durationMs": 23362,
+  "when": "2026-12-25T17:07:44.52Z",
+  "stats": {
+    "startTime": "2026-12-25T17:07:42.411Z",
+    "duration": 25871.014,
+    "expected": 1,
+    "skipped": 0,
+    "unexpected": 0,
+    "flaky": 0
+  },
+  "steps": [
+    "UAT-REC-01",
+    "UAT-CS-01",
+    "UAT-HK-01",
+    "UAT-REC-02",
+    "UAT-REC-03",
+    "UAT-REC-05",
+    "UAT-REC-04",
+    "UAT-CS-02",
+    "UAT-CS-03",
+    "UAT-CS-06",
+    "UAT-CS-07",
+    "UAT-CS-08",
+    "UAT-CS-09",
+    "UAT-CS-10",
+    "UAT-REC-08",
+    "UAT-HK-02",
+    "UAT-HK-03",
+    "UAT-HK-04",
+    "UAT-HK-05",
+    "UAT-HK-08",
+    "UAT-HK-09",
+    "UAT-REC-09"
+  ]
+}

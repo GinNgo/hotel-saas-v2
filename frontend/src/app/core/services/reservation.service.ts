@@ -13,7 +13,7 @@ import {
   RentalType,
   ReservationStatus
 } from '../models/reservation.model';
-import { FolioDto, AdjustFolioItemRequest, AddFolioItemRequest } from '../models/payment.model';
+import { FolioDto, AdjustFolioItemRequest, AddFolioItemRequest, PaymentMethod } from '../models/payment.model';
 
 function normalizeReservation<T extends ReservationDto>(reservation: T): T {
   const status = typeof reservation.status === 'string'
@@ -42,6 +42,7 @@ export interface GetReservationsFilter {
 
 export interface CheckInOptionsRequest {
   applyEarlySurcharge?: boolean;
+  checkInNotes?: string;
 }
 
 export interface CheckOutOptionsRequest {
@@ -173,7 +174,7 @@ export class ReservationService {
    */
   checkIn(id: string, propertyId: string, options?: CheckInOptionsRequest): Observable<ReservationDetailDto> {
     const params = new HttpParams().set('propertyId', propertyId);
-    const body = options?.applyEarlySurcharge ? options : null;
+    const body = options?.applyEarlySurcharge || options?.checkInNotes ? options : null;
     return this.http
       .post<ApiEnvelope<ReservationDetailDto> | ReservationDetailDto>(`${this.apiUrl}/${id}/check-in`, body, { params })
       .pipe(map(res => normalizeReservation(unwrapApiEnvelope(res))));
@@ -182,6 +183,18 @@ export class ReservationService {
   /**
    * Check out a checked-in reservation. Transitions room to Dirty, generates HousekeepingTask and Invoice.
    */
+  settleAndCheckOut(id: string, propertyId: string,
+    body: CheckOutOptionsRequest & { total: number; amount: number; method: PaymentMethod }
+  ): Observable<ReservationDetailDto> {
+    const params = new HttpParams().set('propertyId', propertyId);
+    return this.http
+      .post<ApiEnvelope<ReservationDetailDto> | ReservationDetailDto>(`${this.apiUrl}/${id}/settle-and-check-out`, body, { params })
+      .pipe(
+        map(res => normalizeReservation(unwrapApiEnvelope(res))),
+        tap(() => this.broadcastLiveReservationPing('check-out', id, propertyId))
+      );
+  }
+
   checkOut(id: string, propertyId: string, options?: CheckOutOptionsRequest): Observable<ReservationDetailDto> {
     const params = new HttpParams().set('propertyId', propertyId);
     const body = options && (options.applyLateSurcharge !== undefined || options.overrideLateSurchargeAmount !== undefined)

@@ -282,7 +282,7 @@ public static class AuditPayloadSanitizer
             result = SensitiveValuePatternRegex.Replace(result, "[REDACTED]");
         }
 
-        return result;
+        return Common.IdentityNoteRedactor.Redact(result);
     }
 
     private static Dictionary<string, object?> SanitizeJsonObjectElement(JsonElement obj)

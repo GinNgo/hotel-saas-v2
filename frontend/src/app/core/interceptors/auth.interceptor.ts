@@ -1,5 +1,6 @@
 import { HttpContextToken, HttpInterceptorFn, HttpRequest, HttpHandlerFn } from '@angular/common/http';
 import { inject } from '@angular/core';
+import { throwError } from 'rxjs';
 import { TokenStorageService } from '../services/token-storage.service';
 
 // Chỉ bỏ qua việc tự gắn chi nhánh đang chọn. Quyền truy cập vẫn do API kiểm tra.
@@ -7,7 +8,7 @@ export const SKIP_ACTIVE_PROPERTY_HEADER = new HttpContextToken<boolean>(() => f
 
 /**
  * Tự động gắn:
- * 1. Authorization: Bearer <accessToken> vào mọi request nếu có token.
+ * 1. Authorization: Bearer <accessToken> cho yêu cầu ngoài nhóm xác thực công khai.
  * 2. X-Property-Id: <activePropertyId> nếu người dùng đã chọn chi nhánh làm việc,
  *    giúp bảo đảm nhất quán giữa header và token claims theo TenantPropertyContextMiddleware.
  */
@@ -17,10 +18,6 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
   const activePropertyId = tokenStorage.getActivePropertyId();
 
   const headers: Record<string, string> = {};
-
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
 
   // Không gắn X-Property-Id cho các endpoint auth công khai
   const publicAuthPaths = [
@@ -37,7 +34,16 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
     '/auth/confirm-email',
     '/auth/resend-confirmation'
   ];
-  const isAuthPublic = publicAuthPaths.some(path => req.url.includes(path));
+  const isAuthPublic = publicAuthPaths.some(path => req.url.split(/[?#]/)[0].endsWith(path));
+  // A background read or refresh must not adopt the newer tab's account or branch either.
+  const isRefresh = req.url.split(/[?#]/)[0].endsWith('/auth/refresh-token');
+  if ((!isAuthPublic || isRefresh) && tokenStorage.sessionChangedInAnotherTab()) {
+    return throwError(() => new Error('Phiên đã thay đổi ở thẻ khác. Hãy tải lại trang trước khi tiếp tục.'));
+  }
+
+  if (token && !isAuthPublic) {
+    headers['Authorization'] = `Bearer ${token}`;
+  }
 
   if (activePropertyId && !isAuthPublic && !req.context.get(SKIP_ACTIVE_PROPERTY_HEADER)) {
     headers['X-Property-Id'] = activePropertyId;

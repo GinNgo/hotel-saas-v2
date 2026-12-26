@@ -17,6 +17,7 @@ describe('PropertyManagementService branch context', () => {
         {
           provide: TokenStorageService,
           useValue: {
+            sessionChangedInAnotherTab: () => false,
             getAccessToken: () => 'test-access',
             getActivePropertyId: () => activeId
           }
