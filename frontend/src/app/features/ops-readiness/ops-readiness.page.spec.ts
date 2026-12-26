@@ -162,7 +162,7 @@ describe('OpsReadinessPage — Live Health & Grafana Shortcuts', () => {
         timestamp: '2026-11-23T07:35:00.000Z',
         latencyMs: 52,
         httpStatus: 503,
-        errorMessage: 'Cơ sở dữ liệu hiện không thể kết nối.'
+        issue: 'database'
       })
     );
 
@@ -173,6 +173,21 @@ describe('OpsReadinessPage — Live Health & Grafana Shortcuts', () => {
     expect(el.querySelector('[data-testid="live-health-status-badge"]')?.textContent).toContain('Degraded');
     expect(el.querySelector('[data-testid="live-health-db-status"]')?.textContent).toContain('Không thể kết nối');
     expect(el.textContent).toContain('Cơ sở dữ liệu hiện không thể kết nối.');
+  });
+
+  it('distinguishes a bad probe response from PostgreSQL downtime and recovers on refresh', () => {
+    mockHealthService.checkReadiness.mockReturnValueOnce(of<SystemReadinessResult>({
+      ...healthyResult, status: 'unknown', database: 'unknown', issue: 'invalid-response'
+    }));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('[data-testid="live-health-status-badge"]')?.textContent).toContain('Chưa xác định');
+    expect(el.querySelector('[data-testid="live-health-db-status"]')?.textContent).toContain('Chưa xác định');
+    expect(el.querySelector('[role="alert"]')?.textContent).toContain('/health/ready');
+    component.refreshLiveHealth();
+    fixture.detectChanges();
+    expect(el.querySelector('[data-testid="live-health-status-badge"]')?.textContent).toContain('Ready');
+    expect(el.querySelector('[data-testid="live-health-db-status"]')?.textContent).toContain('Đã kết nối');
   });
 
   it('applies dark mode surface classes on Tabs 3 and 4', () => {

@@ -56,7 +56,7 @@ const MIME_TYPES = {
 };
 
 /**
- * Reverse proxy for /api/* and /hubs/* to the upstream backend API
+ * Reverse proxy for API, SignalR and the single backend readiness probe
  */
 function proxyToBackend(req, res) {
   const targetUrl = new URL(req.url, BACKEND_TARGET);
@@ -90,7 +90,7 @@ function proxyToBackend(req, res) {
         JSON.stringify({
           succeeded: false,
           message: 'Upstream API temporarily unavailable',
-          detail: err.message
+          detail: targetUrl.pathname === '/health/ready' ? undefined : err.message
         })
       );
     }
@@ -110,8 +110,8 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  // 2. Proxy /api/* and /hubs/* to upstream Hotel SaaS backend
-  if (pathname.startsWith('/api/') || pathname.startsWith('/hubs/')) {
+  // 2. Forward backend readiness without changing local startup/liveness checks.
+  if (pathname === '/health/ready' || pathname.startsWith('/api/') || pathname.startsWith('/hubs/')) {
     proxyToBackend(req, res);
     return;
   }
@@ -267,6 +267,10 @@ server.on('upgrade', (req, socket, head) => {
   socket.on('close', cleanup);
 });
 
-server.listen(PORT, HOST, () => {
-  console.log(`Hotel SaaS production server listening on http://${HOST}:${PORT}`);
-});
+if (require.main === module) {
+  server.listen(PORT, HOST, () => {
+    console.log(`Hotel SaaS production server listening on http://${HOST}:${PORT}`);
+  });
+}
+
+module.exports = server;
