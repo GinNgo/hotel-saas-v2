@@ -23,7 +23,7 @@ export const ROUTE_SEGMENT_MAP: Record<string, { label: string; icon?: string }>
   reservations: { label: 'Đặt phòng', icon: 'pi pi-calendar' },
   payments: { label: 'Thu ngân & Giao dịch', icon: 'pi pi-wallet' },
   reports: { label: 'Báo cáo & Thống kê', icon: 'pi pi-chart-bar' },
-  subscriptions: { label: 'Gói cước SaaS', icon: 'pi pi-box' },
+  subscriptions: { label: 'Gói dịch vụ', icon: 'pi pi-box' },
   guests: { label: 'Khách hàng (CRM)', icon: 'pi pi-id-card' },
   staff: { label: 'Nhân sự và phân quyền', icon: 'pi pi-users' },
   roles: { label: 'Quản lý Vai trò', icon: 'pi pi-shield' },

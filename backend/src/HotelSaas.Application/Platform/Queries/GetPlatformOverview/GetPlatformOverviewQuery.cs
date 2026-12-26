@@ -47,7 +47,7 @@ public sealed class GetPlatformOverviewQueryHandler
         var properties = await _context.Properties
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Select(p => new { p.Id, p.TenantId, p.Status, p.IsPublished })
+            .Select(p => new { p.Id, p.TenantId, p.Status, p.IsPublished, p.ReviewStatus })
             .ToListAsync(cancellationToken);
 
         var totalRooms = await _context.Rooms
@@ -167,8 +167,8 @@ public sealed class GetPlatformOverviewQueryHandler
             PendingTenants: tenants.Count(t => t.Status == TenantStatus.PendingApproval),
             TotalBranches: properties.Count,
             ActiveBranches: properties.Count(p => p.Status == PropertyStatus.Active),
-            PublishedBranches: properties.Count(p => p.Status == PropertyStatus.Active && p.IsPublished),
-            PublishPendingBranches: properties.Count(p => p.Status == PropertyStatus.Active && !p.IsPublished),
+            PublishedBranches: properties.Count(p => p.Status == PropertyStatus.Active && p.ReviewStatus == PropertyReviewStatus.Approved && p.IsPublished),
+            PublishPendingBranches: properties.Count(p => p.Status == PropertyStatus.Active && p.ReviewStatus == PropertyReviewStatus.Pending),
             TotalRooms: totalRooms,
             TotalStaff: totalStaff,
             MrrVnd: mrr,

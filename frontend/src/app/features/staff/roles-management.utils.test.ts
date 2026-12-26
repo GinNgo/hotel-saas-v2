@@ -175,3 +175,12 @@ test('countActivePermissions and filterRoles work properly', () => {
   assert.equal(filterRoles(sampleRoles, 'đối soát', 'CUSTOM', 'ACTIVE')[0]?.code, 'ACCOUNTANT_PRO');
   assert.equal(normalizeRoleCode('  night auditor #1 '), 'NIGHT_AUDITOR_1');
 });
+
+test('Editing CRUD preserves explicit publication and export grants until access is revoked', () => {
+  const row = { canRead: true, canCreate: false, canUpdate: false, canDelete: false, canApprove: true, canExport: true };
+  assert.isTrue(toggleCrudCellWithCascade(row, 'canUpdate').canApprove);
+  assert.isTrue(applyScoreMaskToRow(row, 15).canExport);
+  assert.isFalse(toggleCrudCellWithCascade(row, 'canRead').canApprove);
+  assert.isFalse(applyScoreMaskToRow(row, 0).canExport);
+  assert.isFalse(applyScoreMaskToRow({ ...row, canApprove: false }, 15).canApprove);
+});

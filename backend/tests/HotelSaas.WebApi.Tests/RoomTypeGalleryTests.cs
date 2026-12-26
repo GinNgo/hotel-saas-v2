@@ -36,7 +36,7 @@ public sealed partial class P5_GuestBookingHttpPipelineTests
             var hotel = new Property
             {
                 Id = branch, TenantId = tenant, Name = "Hotel", Code = "RV", Slug = slug,
-                Status = PropertyStatus.Active, IsPublished = true
+                Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true
             };
             ctx.Tenants.Add(new Tenant { Id = tenant, Name = "Hotel", Code = "GHG", Slug = slug, Status = TenantStatus.Active });
             ctx.Properties.Add(hotel);

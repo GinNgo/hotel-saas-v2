@@ -162,11 +162,16 @@ public class TenantPropertyManagementTests
                 Assert.Empty(ctx.ChangeTracker.Entries());
 
                 scope.IsTenantWide = true;
+                await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.BadRequestException>(
+                    () => createHandler.Handle(createCmd with { IsPublished = true }, CancellationToken.None));
+                Assert.Empty(ctx.ChangeTracker.Entries());
                 var created = await createHandler.Handle(createCmd, CancellationToken.None);
                 Assert.NotNull(created);
                 Assert.Equal(selected, scope.PropertyId);
                 Assert.Equal(selected, scope.HeaderPropertyId);
-                Assert.Equal(3, await ctx.Rooms.IgnoreQueryFilters().CountAsync(room =>
+                Assert.False(created.IsPublished);
+                Assert.Equal(0, created.TotalRooms);
+                Assert.Equal(0, await ctx.Rooms.IgnoreQueryFilters().CountAsync(room =>
                     room.PropertyId == created.Id && room.TenantId == tenantId));
                 Assert.False(await ctx.Rooms.IgnoreQueryFilters().AnyAsync(room => room.PropertyId == selected));
                 Assert.Equal("Mây Homestay Đà Lạt", created.Name);
@@ -240,7 +245,7 @@ public class TenantPropertyManagementTests
 
             await using (var ctx = CreateDbContext(conn.ConnectionString, testSchema, tenantSvc))
             {
-                var updateHandler = new UpdatePropertyCommandHandler(ctx, tenantSvc, locationSvc);
+                var updateHandler = new UpdatePropertyCommandHandler(ctx, tenantSvc, locationSvc, new MockPropertyService());
                 var updateCmd = new UpdatePropertyCommand(
                     PropertyId: propId,
                     Name: "Sunset Vũng Tàu Motel",
@@ -256,13 +261,16 @@ public class TenantPropertyManagementTests
                     AllowHourlyBooking: true,
                     AllowOvernightBooking: true,
                     AllowDailyBooking: false,
-                    IsPublished: true,
+                    IsPublished: false,
                     Status: PropertyStatus.Active,
                     Latitude: 10.3350,
                     Longitude: 107.0900
                 );
 
+                await Assert.ThrowsAsync<HotelSaas.Application.Common.Exceptions.BadRequestException>(
+                    () => updateHandler.Handle(updateCmd with { IsPublished = true }, CancellationToken.None));
                 var updated = await updateHandler.Handle(updateCmd, CancellationToken.None);
+                Assert.False(updated.IsPublished);
                 Assert.Equal("Sunset Vũng Tàu Motel", updated.Name);
                 Assert.Equal("vung-tau", updated.TouristZoneSlug);
                 Assert.Equal("Vũng Tàu", updated.TouristZoneName);

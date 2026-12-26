@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Public.DTOs;
 using HotelSaas.Application.Quotes.Services;
@@ -48,6 +49,7 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
 
         var (property, _) = await PublicPropertyMappingHelper.LoadPublicPropertyAsync(
             _context, request.PropertySlug, cancellationToken);
+        PublicInventory.RequireRental(property, request.RentalType);
 
         DateTime effectiveStartUtc;
         DateTime effectiveEndUtc;
@@ -93,13 +95,13 @@ public sealed class GetPublicAvailabilityQueryHandler : IRequestHandler<GetPubli
         var physicalRooms = await _context.Rooms
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(r => r.PropertyId == property.Id && r.IsActive)
+            .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId && r.IsActive && r.Status != RoomStatus.OutOfService)
             .ToListAsync(cancellationToken);
 
         var activeReservations = await _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(r => r.PropertyId == property.Id &&
+            .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId &&
                         (r.Status == ReservationStatus.PendingPayment ||
                          r.Status == ReservationStatus.Confirmed ||
                          r.Status == ReservationStatus.CheckedIn))

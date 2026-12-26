@@ -140,10 +140,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             !hasPropertyTypeFilter || allowedTypes!.Contains(p.PropertyType);
 
         // 2. Query active properties
-        var query = _context.Properties
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(p => p.Status == PropertyStatus.Active && p.IsPublished);
+        var query = PublicInventory.ForSale(_context);
 
         if (!useDisjunctiveFacetPool && matchingTenantIds != null)
         {
@@ -191,10 +188,7 @@ public sealed class GetPublicPropertiesQueryHandler : IRequestHandler<GetPublicP
             !string.IsNullOrWhiteSpace(effectiveZoneSlug) &&
             ((request.UserLatitude.HasValue && request.UserLongitude.HasValue) || targetLandmark != null))
         {
-            var fallbackQuery = _context.Properties
-                .IgnoreQueryFilters()
-                .AsNoTracking()
-                .Where(p => p.Status == PropertyStatus.Active && p.IsPublished);
+            var fallbackQuery = PublicInventory.ForSale(_context);
 
             if (!useDisjunctiveFacetPool && matchingTenantIds != null)
             {
@@ -763,10 +757,9 @@ internal static class PublicPropertyMappingHelper
     {
         var key = slugOrId.Trim().ToLowerInvariant();
         var matches = await (
-            from property in context.Properties.IgnoreQueryFilters().AsNoTracking()
+            from property in PublicInventory.ForSale(context)
             join tenant in context.Tenants.IgnoreQueryFilters().AsNoTracking() on property.TenantId equals tenant.Id
-            where tenant.Status == TenantStatus.Active && property.Status == PropertyStatus.Active &&
-                  property.IsPublished && (property.Slug.ToLower() == key || property.Id.ToString() == key)
+            where property.Slug.ToLower() == key || property.Id.ToString() == key
             select new { Property = property, Tenant = tenant })
             .Take(1)
             .ToListAsync(cancellationToken);
@@ -860,7 +853,7 @@ internal static class PublicPropertyMappingHelper
             var rooms = await roomsSet
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(r => r.IsActive && propertyIds.Contains(r.PropertyId))
+                .Where(r => r.IsActive && r.Status != RoomStatus.OutOfService && propertyIds.Contains(r.PropertyId))
                 .ToListAsync(cancellationToken);
 
             return (rooms, true);

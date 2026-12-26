@@ -291,6 +291,13 @@ export type CrudColumnKey = 'canRead' | 'canCreate' | 'canUpdate' | 'canDelete';
                         <p class="text-[11px] text-slate-500 mt-0.5 line-clamp-1">
                           {{ getDescription(row) }}
                         </p>
+                        @if (row.code === "PROPERTIES") {
+                          <label class="mt-1 flex min-h-11 items-center gap-2 text-xs font-medium text-slate-800 dark:text-slate-100">
+                            <input type="checkbox" class="size-4 accent-indigo-600" [disabled]="readonly()" [checked]="!!row.canApprove"
+                              (change)="togglePublication(row)" />
+                            Gửi duyệt, mở và tạm ngừng bán
+                          </label>
+                        }
                       </div>
                     </div>
                   </td>
@@ -579,6 +586,13 @@ export class PermissionsMatrixComponent {
     return 'bg-white border-slate-300 text-transparent group-hover:border-indigo-500';
   }
 
+  togglePublication(row: PermissionMatrixRow): void {
+    if (this.readonly() || row.code !== "PROPERTIES") return;
+    this.rowsChange.emit(this.rows().map(r => r.functionId === row.functionId
+      ? { ...r, canRead: true, canApprove: !r.canApprove }
+      : r));
+  }
+
   toggleCell(row: PermissionMatrixRow, col: CrudColumnKey): void {
     if (this.readonly()) return;
     const updated = this.rows().map(r =>
@@ -603,7 +617,7 @@ export class PermissionsMatrixComponent {
     const nextVal = state !== 'all';
     const updated = this.rows().map(r => {
       if (col === 'canRead' && !nextVal) {
-        return { ...r, canRead: false, canCreate: false, canUpdate: false, canDelete: false };
+        return applyScoreMaskToRow(r, 0);
       }
       return {
         ...r,

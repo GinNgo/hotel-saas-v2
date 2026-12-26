@@ -95,6 +95,7 @@ interface HttpErrorPayload {
             <button
               type="button"
               (click)="selectBranch(m)"
+              [attr.aria-current]="isActive(m.propertyId) ? 'true' : null"
               [disabled]="switchingPropertyId() !== null"
               class="w-full min-h-11 text-left group relative flex items-center justify-between p-3.5 rounded-xl border transition-all duration-200 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
               [ngClass]="{
@@ -105,7 +106,7 @@ interface HttpErrorPayload {
               <div class="flex items-center gap-3.5 min-w-0">
                 <!-- Icon / Code Badge -->
                 <div
-                  class="flex items-center justify-center w-11 h-11 rounded-lg text-xs font-bold shrink-0 transition-colors"
+                  class="flex items-center justify-center w-12 min-h-11 py-1 wrap-anywhere text-center rounded-lg text-xs font-bold shrink-0 transition-colors"
                   [ngClass]="{
                     'bg-[var(--brand-primary)] text-[var(--brand-primary-fg)] shadow-xs': isActive(m.propertyId),
                     'bg-[var(--surface-subtle)] text-[var(--text-secondary)] group-hover:bg-[var(--brand-primary-50)] group-hover:text-[var(--brand-primary)]': !isActive(m.propertyId)
@@ -117,19 +118,24 @@ interface HttpErrorPayload {
                 <!-- Text Info -->
                 <div class="min-w-0">
                   <div class="flex items-center gap-2 flex-wrap">
-                    <span class="text-sm font-semibold text-[var(--text-primary)] truncate group-hover:text-[var(--brand-primary)] transition-colors">
+                    <span class="text-sm font-semibold text-[var(--text-primary)] wrap-anywhere group-hover:text-[var(--brand-primary)] transition-colors">
                       {{ m.propertyName || ('Chi nhánh ' + m.propertyCode) }}
                     </span>
+                    @if (m.propertyCode?.trim()?.toUpperCase() === 'MAIN') {
+                      <span class="text-xs font-semibold text-[var(--brand-primary)]">Cơ sở chính</span>
+                    }
                     @if (isActive(m.propertyId)) {
                       <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-[var(--status-success-bg)] text-[var(--status-success-fg)]">
-                        Đang chọn
+                        Đang làm việc
                       </span>
                     }
                   </div>
                   <div class="text-xs text-[var(--text-muted)] mt-0.5 flex items-center gap-2 flex-wrap">
-                    <span>Vai trò: <strong class="text-[var(--text-secondary)] font-medium">{{ m.roleName || m.staffRole }}</strong></span>
-                    <span aria-hidden="true">&bull;</span>
-                    <span>{{ m.tenantName }}</span>
+                    <span>Vai trò: <strong class="text-[var(--text-secondary)] font-medium">{{ (m.roleName || m.staffRole) === 'Owner' ? 'Chủ cơ sở' : (m.roleName || m.staffRole) }}</strong></span>
+                    @if (m.tenantName) {
+                      <span aria-hidden="true">&bull;</span>
+                      <span class="wrap-anywhere">{{ m.tenantName }}</span>
+                    }
                   </div>
                 </div>
               </div>

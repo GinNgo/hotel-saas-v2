@@ -5,6 +5,7 @@ using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Properties.DTOs;
 using HotelSaas.Application.Public.Services;
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -65,6 +66,10 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
         if (_propertyService is { IsTenantWide: false })
             throw new ForbiddenException("ERR_PROPERTY_FORBIDDEN", "Chỉ tài khoản có quyền toàn chuỗi mới được tạo chi nhánh.");
 
+        if (request.IsPublished)
+            throw new BadRequestException("ERR_PROPERTY_REVIEW_REQUIRED", "Hãy tạo hồ sơ, gửi duyệt rồi mở bán tại mục Cơ sở.");
+
+        await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId, cancellationToken);
         if (_quotaGuard != null)
         {
             await _quotaGuard.EnsureCanCreatePropertyAsync(tenantId, cancellationToken);
@@ -121,7 +126,7 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
             AllowDailyBooking = request.AllowDailyBooking,
             Latitude = request.Latitude,
             Longitude = request.Longitude,
-            IsPublished = request.IsPublished,
+            IsPublished = false,
             Status = PropertyStatus.Active,
             CreatedAtUtc = DateTime.UtcNow,
             UpdatedAtUtc = DateTime.UtcNow
@@ -131,14 +136,14 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
         GeoProximityHelper.AutoMatchNearbyLandmarks(property, _locationService);
 
         _context.Properties.Add(property);
-        var starterRoomsCount = TrySeedStarterInventory(
+        SeedPropertyDefaults(
             _context,
             tenantId,
             property.Id,
             Guid.Empty,
             changeReason: "Khởi tạo bảng giá chi nhánh mới");
 
-        // The selected branch is navigation context, never the owner of the starter rooms.
+        // Write the default rates, services and policies to the new branch only.
         // Restrict the write to the server-generated branch, keeping both interceptors active.
         var previousProperty = _propertyService?.PropertyId;
         var previousHeader = _propertyService?.HeaderPropertyId;
@@ -160,6 +165,8 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
                 _propertyService.HeaderPropertyId = previousHeader;
             }
         }
+
+        if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);
 
         return new TenantPropertySummaryDto
         {
@@ -184,14 +191,14 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
             Latitude = property.Latitude,
             Longitude = property.Longitude,
             NearbyLandmarksJson = property.NearbyLandmarksJson,
-            TotalRooms = starterRoomsCount,
+            TotalRooms = 0,
             OccupiedRooms = 0,
-            AvailableRooms = starterRoomsCount,
+            AvailableRooms = 0,
             TodayRevenue = 0m
         };
     }
 
-    internal static int TrySeedStarterInventory(
+    internal static void SeedPropertyDefaults(
         IApplicationDbContext context,
         Guid tenantId,
         Guid propertyId,
@@ -212,9 +219,9 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
                 // Older test contexts omit optional catalog sets.
             }
 
-            if (context.RoomTypes == null || context.Rooms == null || context.RoomTypeRates == null)
+            if (context.RoomTypes == null || context.RoomTypeRates == null)
             {
-                return 0;
+                return;
             }
 
             var roomTypeId = Guid.NewGuid();
@@ -233,22 +240,7 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
                 SquareMeters = 24m
             });
 
-            string[] starterRoomNumbers = ["101", "102", "103"];
-            foreach (var roomNumber in starterRoomNumbers)
-            {
-                context.Rooms.Add(new Room
-                {
-                    Id = Guid.NewGuid(),
-                    TenantId = tenantId,
-                    PropertyId = propertyId,
-                    RoomTypeId = roomTypeId,
-                    RoomNumber = roomNumber,
-                    Floor = 1,
-                    Status = RoomStatus.Clean,
-                    IsActive = true
-                });
-            }
-
+            // Only an operator can add physical rooms. Default rates alone never consume inventory.
             context.RoomTypeRates.Add(new RoomTypeRate
             {
                 Id = Guid.NewGuid(),
@@ -363,13 +355,11 @@ public sealed class CreatePropertyCommandHandler : IRequestHandler<CreatePropert
             {
                 // Optional DbSet in isolated unit test stubs.
             }
-
-            return starterRoomNumbers.Length;
         }
         catch (NotImplementedException)
         {
             // Optional DbSets may throw NotImplementedException in isolated unit test stubs.
-            return 0;
+            return;
         }
     }
 

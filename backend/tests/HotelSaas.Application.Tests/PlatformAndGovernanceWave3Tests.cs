@@ -523,7 +523,8 @@ public sealed partial class PlatformAndGovernanceWave3Tests
     public async Task PublishApproval_SavesOnceWithTargetTenantAndAudit_ThenRestoresScope(bool publish)
     {
         var h = new TestHarness();
-        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = !publish };
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = !publish,
+            ReviewStatus = publish ? PropertyReviewStatus.Pending : PropertyReviewStatus.Approved };
         var other = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), IsPublished = !publish };
         h.Db.PropertyList.AddRange([target, other]);
         var saves = 0;
@@ -531,7 +532,8 @@ public sealed partial class PlatformAndGovernanceWave3Tests
         {
             saves++;
             Assert.Equal(target.TenantId, tenantId);
-            Assert.Equal(publish, target.IsPublished);
+            Assert.False(target.IsPublished);
+            Assert.Equal(publish ? PropertyReviewStatus.Approved : PropertyReviewStatus.ChangesRequested, target.ReviewStatus);
             Assert.Equal(!publish, other.IsPublished);
             var audit = Assert.Single(h.Db.AuditLogList);
             Assert.Equal(target.TenantId, audit.TenantId);
@@ -541,9 +543,11 @@ public sealed partial class PlatformAndGovernanceWave3Tests
             Assert.Equal(AuditActions.PublishApproval, audit.Action);
         };
 
-        var result = await h.Mediator.Send(new ApprovePropertyPublishCommand(target.Id, publish));
+        var result = await h.Mediator.Send(new ApprovePropertyPublishCommand(target.Id, publish, " Kiểm tra hồ sơ "));
 
-        Assert.Equal(publish, result.IsPublished);
+        Assert.False(result.IsPublished);
+        Assert.Equal(target.ReviewStatus, result.ReviewStatus);
+        Assert.Equal("Kiểm tra hồ sơ", result.ReviewNote);
         Assert.Equal(1, saves);
         Assert.Null(h.TenantService.TenantId);
     }
@@ -591,7 +595,7 @@ public sealed partial class PlatformAndGovernanceWave3Tests
     public async Task PublishApproval_RestoresScopeOnMissingTargetAndSaveFailure()
     {
         var h = new TestHarness();
-        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid() };
+        var target = new Property { Id = Guid.NewGuid(), TenantId = Guid.NewGuid(), ReviewStatus = PropertyReviewStatus.Pending };
         h.Db.PropertyList.Add(target);
 
         await Assert.ThrowsAsync<NotFoundException>(
@@ -637,6 +641,7 @@ public sealed partial class PlatformAndGovernanceWave3Tests
             Slug = "aurora-beachfront",
             City = "Đà Nẵng",
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Pending,
             IsPublished = false,
             CreatedAtUtc = DateTime.UtcNow
         });
@@ -683,8 +688,10 @@ public sealed partial class PlatformAndGovernanceWave3Tests
         Assert.False(pendingTenants[0].Branches[0].IsPublished);
 
         var publishResult = await h.Mediator.Send(new ApprovePropertyPublishCommand(propId, true, "Đã kiểm duyệt hồ sơ pháp lý"));
-        Assert.True(publishResult.IsPublished);
-        Assert.True(h.Db.PropertyList.Single(p => p.Id == propId).IsPublished);
+        Assert.False(publishResult.IsPublished);
+        Assert.Equal(PropertyReviewStatus.Approved, publishResult.ReviewStatus);
+        Assert.False(h.Db.PropertyList.Single(p => p.Id == propId).IsPublished);
+        Assert.Empty(await h.Mediator.Send(new GetPlatformTenantsQuery(OnlyPendingPublish: true)));
 
         var toggleResult = await h.Mediator.Send(new ToggleTenantStatusCommand(tenantId, TenantStatus.Suspended, "Quá hạn thanh toán"));
         Assert.Equal(TenantStatus.Suspended, toggleResult.Status);
@@ -705,8 +712,8 @@ public sealed partial class PlatformAndGovernanceWave3Tests
             new Tenant { Id = t2, Name = "Tenant Annual", Code = "TA2", Slug = "ta2", Status = TenantStatus.Active });
 
         h.Db.Properties.AddRange(
-            new Property { Id = Guid.NewGuid(), TenantId = t1, Name = "B1", Status = PropertyStatus.Active, IsPublished = true },
-            new Property { Id = Guid.NewGuid(), TenantId = t2, Name = "B2", Status = PropertyStatus.Active, IsPublished = false });
+            new Property { Id = Guid.NewGuid(), TenantId = t1, Name = "B1", Status = PropertyStatus.Active, IsPublished = true, ReviewStatus = PropertyReviewStatus.Approved },
+            new Property { Id = Guid.NewGuid(), TenantId = t2, Name = "B2", Status = PropertyStatus.Active, IsPublished = false, ReviewStatus = PropertyReviewStatus.Pending });
 
         var s1 = Guid.NewGuid();
         var s2 = Guid.NewGuid();

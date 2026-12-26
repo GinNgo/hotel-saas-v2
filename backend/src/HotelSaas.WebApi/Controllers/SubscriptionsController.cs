@@ -96,7 +96,7 @@ public sealed class SubscriptionsController : ControllerBase
     /// Generates a dynamic SePay/VietQR bank transfer instruction for a pending SaaS subscription upgrade payment.
     /// </summary>
     [HttpGet("payments/{paymentId:guid}/vietqr")]
-    [RequirePermission("SUBSCRIPTIONS", PermissionAction.Read)]
+    [RequirePermission("SUBSCRIPTIONS", PermissionAction.Update)]
     [ProducesResponseType(typeof(ApiResponse<SubscriptionVietQrDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status404NotFound)]

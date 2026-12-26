@@ -21,6 +21,8 @@ public sealed record TenantPropertySummaryDto
     public int StarRating { get; init; }
     public PropertyStatus Status { get; init; }
     public bool IsPublished { get; init; }
+    public string ReviewStatus { get; init; } = PropertyReviewStatus.Draft;
+    public string? ReviewNote { get; init; }
     public string? TouristZoneSlug { get; init; }
     public string? TouristZoneName { get; init; }
     public bool AllowHourlyBooking { get; init; }

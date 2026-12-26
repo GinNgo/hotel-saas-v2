@@ -197,6 +197,7 @@ public sealed partial class AiGroundingAndSmartSearchTests
             Id = Guid.NewGuid(),
             TenantId = tenant.Id,
             Tenant = tenant,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             Name = slug,
             Slug = slug

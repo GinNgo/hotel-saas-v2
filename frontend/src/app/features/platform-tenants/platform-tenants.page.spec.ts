@@ -8,8 +8,8 @@ import { PlatformTenantsPage } from './platform-tenants.page';
 
 describe('PlatformTenantsPage', () => {
   const tenants = [
-    { id: '1', name: 'Biển', branches: [{ id: 'b1', name: 'Đà Nẵng', isPublished: true }] },
-    { id: '2', name: 'An', branches: [{ id: 'b2', name: 'Đà Lạt', isPublished: false }] },
+    { id: '1', name: 'Biển', branches: [{ id: 'b1', name: 'Đà Nẵng', reviewStatus: 'Approved', isPublished: true }] },
+    { id: '2', name: 'An', branches: [{ id: 'b2', name: 'Đà Lạt', reviewStatus: 'Pending', isPublished: false }] },
   ] as PlatformTenantDto[];
   const api = {
     getPlatformTenants: vi.fn(() => of(tenants)),
@@ -61,20 +61,53 @@ describe('PlatformTenantsPage', () => {
     expect(page.grantsLoadFailed()).toBe(false);
   });
 
-  it('prevents a duplicate approval and waits for the confirmed publication flag', () => {
+  it('counts only submitted branches and keeps hidden, approved, and returned branches out of the queue', () => {
+    const b = tenants[1].branches[0];
+    page.tenants.set([{ ...tenants[1], branches: [
+      b,
+      { ...b, id: 'b3', reviewStatus: 'Draft' },
+      { ...b, id: 'b4', reviewStatus: 'Approved' },
+      { ...b, id: 'b5', reviewStatus: 'ChangesRequested' }
+    ] }]);
+    expect(page.pendingPublishCount()).toBe(1);
+    page.onlyPendingPublish.set(true);
+    expect(page.filteredTenants()[0].branches).toEqual([b]);
+    page.reviewBranch({ ...b, reviewStatus: 'Draft' }, true);
+    expect(api.approvePropertyPublish).not.toHaveBeenCalled();
+  });
+
+  it('prevents a duplicate approval and reloads approved branches still closed for sale', () => {
     const response = new Subject<{ isPublished: boolean }>();
     api.approvePropertyPublish.mockReturnValue(response);
     const branch = tenants[1].branches[0];
+    api.getPlatformTenants.mockReturnValueOnce(of([{ ...tenants[1], branches: [{ ...branch, reviewStatus: 'Approved' }] }]));
     page.onlyPendingPublish.set(true);
-    page.toggleBranchPublish(branch);
-    page.toggleBranchPublish(branch);
+    page.reviewBranch(branch, true);
+    page.reviewBranch(branch, true);
     expect(api.approvePropertyPublish).toHaveBeenCalledTimes(1);
-    expect(api.approvePropertyPublish).toHaveBeenCalledWith('b2', true);
+    expect(api.approvePropertyPublish).toHaveBeenCalledWith('b2', true, undefined);
     expect(page.pendingPublishCount()).toBe(1);
-    response.next({ isPublished: true });
+    response.next({ isPublished: false });
     response.complete();
     expect(page.filteredTenants()).toHaveLength(0);
     expect(page.pendingPublishCount()).toBe(0);
+    expect(page.tenants()[0].branches[0].isPublished).toBe(false);
     expect(page.busyId()).toBeNull();
+  });
+
+  it('requires a reason to return a pending file or revoke approval', () => {
+    api.approvePropertyPublish.mockReturnValue(of({ isPublished: false }));
+    for (const tenant of tenants) {
+      const branch = tenant.branches[0];
+      page.requestReviewNote(branch);
+      page.reviewNote.set('  ');
+      page.reviewBranch(branch, false);
+      expect(page.returningBranch()).toBe(branch);
+      page.reviewNote.set('  Cần ảnh  ');
+      page.reviewBranch(branch, false);
+      expect(api.approvePropertyPublish).toHaveBeenCalledWith(branch.id, false, 'Cần ảnh');
+      expect(page.returningBranch()).toBeNull();
+    }
+    expect(api.approvePropertyPublish).toHaveBeenCalledTimes(2);
   });
 });

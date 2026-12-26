@@ -1,5 +1,6 @@
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Subscriptions.Common;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Rooms.DTOs;
 using HotelSaas.Domain.Entities;
@@ -146,6 +147,7 @@ public sealed class CreateRoomCommandHandler : IRequestHandler<CreateRoomCommand
                     membership.ErrorMessage ?? "Không có quyền thực hiện thao tác trên chi nhánh này.");
         }
 
+        await using var quotaTx = await SubscriptionCatalogHelper.BeginMutationAsync(_context, tenantId.Value, cancellationToken);
         var property = await _context.Properties
             .IgnoreQueryFilters()
             .FirstOrDefaultAsync(p => p.Id == targetPropertyId, cancellationToken);
@@ -195,6 +197,7 @@ public sealed class CreateRoomCommandHandler : IRequestHandler<CreateRoomCommand
 
         _context.Rooms.Add(room);
         await _context.SaveChangesAsync(cancellationToken);
+        if (quotaTx != null) await quotaTx.CommitAsync(cancellationToken);
 
         return new RoomDto(
             room.Id,

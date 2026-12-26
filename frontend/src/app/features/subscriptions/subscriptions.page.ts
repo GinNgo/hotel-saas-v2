@@ -13,7 +13,10 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BillingCycleId, billingCycles, billingCycleLabel } from '../../core/utils/billing-cycle';
+import { customPlanTemplate } from '../../core/models/subscription.model';
 import { SubscriptionService } from '../../core/services/subscription.service';
+import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
+import { AuthService } from '../../core/services/auth.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
   SubscriptionPackageDto,
@@ -26,7 +29,7 @@ import { environment } from '../../../environments/environment';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { ChartCardComponent, ChartCardDataset } from '../../shared/components/chart-card/chart-card.component';
-import { BusinessDatePipe, BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
+import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
 @Component({
@@ -38,7 +41,6 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
     PageHeaderComponent,
     StatusBadgeComponent,
     ChartCardComponent,
-    BusinessDatePipe,
     BusinessDateTimePipe,
     VndCurrencyPipe
   ],
@@ -47,17 +49,15 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
     <div class="space-y-8 max-w-7xl mx-auto pb-12">
 
       <app-page-header
-        title="Gói cước & Hạn ngạch tài nguyên (SaaS Billing)"
-        [subtitle]="showVnpay
-          ? 'Quản trị dung lượng phòng, chi nhánh, nhân sự, gia hạn và nâng cấp qua VietQR / VNPay và quản lý quyền hỗ trợ kỹ thuật.'
-          : 'Quản trị dung lượng phòng, chi nhánh, nhân sự, gia hạn và nâng cấp tự động qua VietQR (SePay) và quản lý quyền hỗ trợ kỹ thuật.'"
+        title="Gói dịch vụ và thanh toán"
+        subtitle="Theo dõi hạn mức toàn chuỗi, gia hạn hoặc thay đổi gói. Gói có hiệu lực khi hệ thống xác nhận thanh toán."
       >
         <a
           routerLink="/support-grants"
           class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-700/70 rounded-xl hover:bg-indigo-100 dark:hover:bg-indigo-900/60 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <i class="pi pi-shield" aria-hidden="true"></i>
-          <span>Ủy quyền Hỗ trợ (D24)</span>
+          <span>Ủy quyền hỗ trợ kỹ thuật</span>
         </a>
         <button
           type="button"
@@ -70,7 +70,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
       </app-page-header>
 
       <!-- Pending Subscription Upgrade Payment Banner + SePay VietQR -->
-      @if (activePendingPayment(); as pending) {
+      @if (canPay() && !isStopped() && activePendingPayment(); as pending) {
         <div
           role="region"
           aria-label="Hóa đơn gói cước đang chờ thanh toán"
@@ -214,8 +214,8 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                 </span>
                 <app-status-badge
                   [status]="sub.status"
-                  [customLabel]="'Đang kích hoạt (' + sub.status + ')'"
-                  color="emerald"
+                  [customLabel]="subscriptionState().label"
+                  [color]="subscriptionState().color"
                 />
               </div>
 
@@ -227,9 +227,19 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                   </span>
                 </div>
                 <div class="text-xs text-slate-600 dark:text-slate-400 mt-1 tabular-nums">
-                  Chu kỳ hiện tại đến hết: <strong>{{ sub.currentPeriodEndUtc | businessDate }}</strong>
+                  Hết hạn lúc <strong>{{ sub.currentPeriodEndUtc | businessDateTime }}</strong>
                   (Tự động gia hạn: {{ sub.autoRenew ? 'Bật' : 'Tắt' }})
                 </div>
+                @if (subscriptionState().notice || quotaNotices().length) {
+                  <div role="status" class="mt-2 space-y-1 text-xs font-medium text-amber-800 dark:text-amber-200">
+                    @if (subscriptionState().notice) {
+                      <p>{{ subscriptionState().notice }}</p>
+                    }
+                    @for (notice of quotaNotices(); track notice) {
+                      <p>{{ notice }}</p>
+                    }
+                  </div>
+                }
               </div>
             </div>
 
@@ -253,7 +263,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
               <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 flex items-center justify-between gap-2">
                 <div>
-                  <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Chi nhánh</span>
+                  <span class="font-semibold text-xs text-slate-700 dark:text-slate-300 block">Cơ sở (gồm cơ sở chính)</span>
                   <span class="text-xs text-slate-500 dark:text-slate-400">
                     @let propertyPct = computeQuotaUtilizationPercent(sub.currentPropertyCount, sub.maxPropertiesAllowed);
                     @if (propertyPct !== null) {
@@ -289,7 +299,7 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 
           <div class="lg:col-span-7 min-w-0">
             <app-chart-card
-              title="Mức tiêu thụ hạn ngạch tài nguyên SaaS"
+              title="Hạn mức toàn chuỗi"
               [subtitle]="quotaChartSubtitle()"
               chartType="bar"
               [labels]="quotaChartLabels()"
@@ -306,8 +316,8 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
         </div>
       } @else if (isLoading() || loadError()) {
         <app-chart-card
-          title="Mức tiêu thụ hạn ngạch tài nguyên SaaS"
-          subtitle="Theo dõi dung lượng phòng, chi nhánh và nhân sự theo gói cước"
+          title="Hạn mức toàn chuỗi"
+          subtitle="Tổng số phòng, cơ sở và nhân viên đang tính vào gói"
           chartType="bar"
           [labels]="[]"
           [datasets]="[]"
@@ -339,7 +349,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
           </div>
         </div>
 
-        @if (activePendingPayment()) {
+        @if (!canPay()) {
+          <p role="status" class="text-sm">Bạn chỉ có quyền xem. Hãy liên hệ người phụ trách thanh toán để thay đổi gói.</p>
+        } @else if (!isStopped() && activePendingPayment()) {
           <p role="status" class="text-sm">Bạn đang có hóa đơn chờ thanh toán. Vui lòng kiểm tra hóa đơn phía trên trước khi đăng ký tiếp.</p>
         }
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
@@ -390,9 +402,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                     </span>
                   </div>
                   <div class="flex justify-between">
-                    <span class="text-slate-600 dark:text-slate-400">Số chi nhánh</span>
+                    <span class="text-slate-600 dark:text-slate-400">Cơ sở (gồm cơ sở chính)</span>
                     <span class="font-bold text-slate-900 dark:text-slate-100 tabular-nums">
-                      {{ isUnlimitedQuota(plan.maxProperties) ? 'Không giới hạn' : plan.maxProperties + ' chi nhánh' }}
+                      {{ isUnlimitedQuota(plan.maxProperties) ? 'Không giới hạn' : plan.maxProperties + ' cơ sở' }}
                     </span>
                   </div>
                   <div class="flex justify-between">
@@ -413,15 +425,15 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
                 </div>
               </div>
 
-              @if (isDowngrade(plan)) {
+              @if (canPay() && blockedReason(plan); as reason) {
                 <button
                   type="button"
                   disabled
                   class="w-full min-h-11 py-2.5 px-4 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700 cursor-not-allowed"
                 >
-                  <i class="pi pi-check-circle mr-1.5" aria-hidden="true"></i> Chỉ có thể hạ gói khi hết hạn
+                  {{ reason }}
                 </button>
-              } @else {
+              } @else if (canPay()) {
                 <button
                   type="button"
                   (click)="upgradeTo(plan)"
@@ -442,11 +454,30 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
         </div>
       </div>
 
+      <section aria-labelledby="custom-plan" class="flex flex-wrap items-center justify-between gap-4 border-y border-slate-200 py-5 dark:border-slate-700">
+        <div class="min-w-0 max-w-2xl space-y-1">
+          <h2 id="custom-plan" class="text-base font-semibold text-slate-900 dark:text-slate-100">Cần gói riêng cho chuỗi của bạn?</h2>
+          <p class="text-sm text-slate-600 dark:text-slate-300">Cho LuxeStay biết số cơ sở, phòng, nhân viên và tính năng cần thêm để được tư vấn và báo giá. Yêu cầu này không tạo hóa đơn hay thay đổi gói hiện tại.</p>
+          @if (!supportEnabled()) {
+            <p class="text-sm">Hộp thư hỗ trợ chưa được bật. Bạn có thể sao chép mẫu yêu cầu để gửi cho người phụ trách hợp đồng.</p>
+          } @else if (!auth.activePropertyId()) {
+            <p class="text-sm">Chọn một cơ sở ở thanh trên để gửi yêu cầu cho chuỗi.</p>
+          }
+        </div>
+        @if (supportEnabled() && auth.activePropertyId()) {
+          <a routerLink="/support-inbox" [queryParams]="{ topic: 'custom-plan' }" class="inline-flex min-h-11 items-center rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 focus-visible:ring-2 focus-visible:ring-emerald-500">Yêu cầu tư vấn</a>
+        } @else {
+          <details class="min-w-0 text-sm"><summary class="min-h-11 cursor-pointer py-3 font-semibold text-emerald-800 dark:text-emerald-300">Xem mẫu yêu cầu</summary>
+            <textarea readonly class="w-full min-w-0 rounded-lg border p-3" rows="5" aria-label="Mẫu yêu cầu tư vấn" [value]="planTemplate" (focus)="$any($event.target).select()"></textarea>
+          </details>
+        }
+      </section>
+
       <!-- Recent Payments History -->
       @if ((currentSub()?.recentPayments?.length ?? 0) > 0) {
         <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
           <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
-            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Lịch sử thanh toán gói cước SaaS</h2>
+            <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Lịch sử thanh toán gói dịch vụ</h2>
           </div>
 
           <!-- Mobile Stacked Cards (<768px) -->
@@ -519,6 +550,14 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
   `
 })
 export class SubscriptionsPage implements OnInit {
+  readonly auth = inject(AuthService);
+  readonly supportEnabled = inject(ExperienceFlagsService).support;
+  readonly planTemplate = customPlanTemplate;
+  readonly canPay = computed(() => this.auth.hasPermission('SUBSCRIPTIONS', 4));
+  readonly isStopped = computed(() => {
+    const status = this.currentSub()?.status;
+    return status === 'Suspended' || status === 'Cancelled';
+  });
   private readonly subscriptionService = inject(SubscriptionService);
   private readonly alertService = inject(AlertService);
   private readonly route = inject(ActivatedRoute);
@@ -538,6 +577,54 @@ export class SubscriptionsPage implements OnInit {
   );
   readonly currentSub = signal<TenantSubscriptionDto | null>(null);
   readonly plans = signal<SubscriptionPackageDto[]>([]);
+
+  readonly subscriptionState = computed(() => {
+    const sub = this.currentSub();
+    if (!sub) return { label: 'Chưa có dữ liệu', color: 'slate', notice: '' } as const;
+    if (sub.status === 'Suspended' || sub.status === 'Cancelled') {
+      return {
+        label: sub.status === 'Suspended' ? 'Tạm ngừng' : 'Đã hủy',
+        color: 'rose',
+        notice: 'Gói hiện không hoạt động. Liên hệ bộ phận hỗ trợ nếu cần.'
+      } as const;
+    }
+    const day = 86_400_000;
+    const remaining = Date.parse(sub.currentPeriodEndUtc) - Date.now();
+    // The API determines the grace window. The date fallback supports older deployments.
+    const graceEnd = sub.graceEndsAtUtc ? Date.parse(sub.graceEndsAtUtc) : Date.parse(sub.currentPeriodEndUtc) + 7 * day;
+    if (sub.isBlocked ?? (graceEnd <= Date.now())) {
+      return { label: 'Hết hạn', color: 'rose', notice: 'Hãy gia hạn để tiếp tục mở bán trực tuyến.' } as const;
+    }
+    if (sub.isInGracePeriod ?? (remaining <= 0)) {
+      const days = Math.max(0, Math.ceil((graceEnd - Date.now()) / day));
+      return { label: 'Quá hạn', color: 'amber', notice: `Còn ${days} ngày ân hạn. Hãy gia hạn để duy trì mở bán trực tuyến.` } as const;
+    }
+    if (sub.status === 'PastDue') {
+      return { label: 'Quá hạn', color: 'amber', notice: 'Kiểm tra hóa đơn và thời hạn thanh toán của gói.' } as const;
+    }
+    const soon = sub.isExpiringSoon ?? (remaining <= 7 * day);
+    return {
+      label: sub.status === 'Trial' ? 'Dùng thử' : 'Đang hoạt động',
+      color: soon ? 'amber' : 'emerald',
+      notice: soon ? 'Gói sắp hết hạn. Hãy kiểm tra cài đặt gia hạn.' : ''
+    } as const;
+  });
+
+  readonly quotaNotices = computed(() => {
+    const sub = this.currentSub();
+    if (!sub) return [];
+    const quotas: [string, number, number | undefined][] = [
+      ['phòng', sub.currentRoomCount, sub.maxRoomsAllowed],
+      ['cơ sở', sub.currentPropertyCount, sub.maxPropertiesAllowed],
+      ['nhân viên', sub.currentStaffCount ?? 0, sub.maxStaffAllowed]
+    ];
+    return quotas.flatMap(([name, used, max]) => {
+      if (max == null || used < max * 0.8) return [];
+      if (used > max) return [`Đã vượt hạn mức ${name} (${used}/${max}).`];
+      if (used === max) return [`Đã dùng hết hạn mức ${name} (${used}/${max}).`];
+      return [`Sắp hết hạn mức ${name} (${used}/${max}).`];
+    });
+  });
   readonly lastInitiation = signal<SubscriptionUpgradeInitiationDto | null>(null);
   readonly subscriptionVietQr = signal<SubscriptionVietQrDto | null>(null);
   readonly isLoadingVietQr = signal(false);
@@ -558,7 +645,7 @@ export class SubscriptionsPage implements OnInit {
     });
 
     effect(() => {
-      const pending = this.activePendingPayment();
+      const pending = this.canPay() && !this.isStopped() ? this.activePendingPayment() : null;
       untracked(() => {
         if (pending?.id) {
           if (this.loadedVietQrPaymentId !== pending.id) {
@@ -581,7 +668,7 @@ export class SubscriptionsPage implements OnInit {
     if (!sub) return [];
     return [
       `Phòng (${this.formatQuotaLimit(sub.maxRoomsAllowed)})`,
-      `Chi nhánh (${this.formatQuotaLimit(sub.maxPropertiesAllowed)})`,
+      `Cơ sở (${this.formatQuotaLimit(sub.maxPropertiesAllowed)})`,
       `Nhân sự (${this.formatQuotaLimit(sub.maxStaffAllowed)})`
     ];
   });
@@ -687,7 +774,7 @@ export class SubscriptionsPage implements OnInit {
       }
     }
 
-    if (vnpQuery['vnp_TxnRef'] && vnpQuery['vnp_SecureHash']) {
+    if (this.canPay() && vnpQuery['vnp_TxnRef'] && vnpQuery['vnp_SecureHash']) {
       this.isConfirming.set(true);
       this.subscriptionService
         .verifyVnpayReturn(vnpQuery)
@@ -752,7 +839,7 @@ export class SubscriptionsPage implements OnInit {
   }
 
   loadSubscriptionVietQr(paymentId: string, force: boolean = false): void {
-    if (!paymentId) return;
+    if (!this.canPay() || this.isStopped() || !paymentId) return;
     if (!force && this.loadedVietQrPaymentId === paymentId && this.subscriptionVietQr()) return;
 
     this.loadedVietQrPaymentId = paymentId;
@@ -871,12 +958,25 @@ export class SubscriptionsPage implements OnInit {
 
   private activeTier(): number | null {
     const sub = this.currentSub();
-    return sub?.status === 'Active' && Date.parse(sub.currentPeriodEndUtc) > Date.now() ? sub.tier : null;
+    return sub?.status === 'Active' && !sub.isBlocked && !sub.isInGracePeriod &&
+      Date.parse(sub.currentPeriodEndUtc) > Date.now() ? sub.tier : null;
   }
 
   isDowngrade(plan: SubscriptionPackageDto): boolean {
     const active = this.activeTier();
     return active !== null && plan.tier < active;
+  }
+
+  blockedReason(plan: SubscriptionPackageDto): string | null {
+    const sub = this.currentSub();
+    if (!sub) return null;
+    if (this.isStopped()) return 'Liên hệ hỗ trợ để xử lý gói';
+    if (plan.tier >= sub.tier) return null;
+    if (this.isDowngrade(plan)) return 'Chỉ có thể hạ gói khi hết hạn';
+    if (sub.currentPropertyCount > plan.maxProperties) return 'Số cơ sở hiện tại vượt hạn mức gói này';
+    if (sub.currentRoomCount > plan.maxRooms) return 'Số phòng hiện tại vượt hạn mức gói này';
+    if ((sub.currentStaffCount ?? 0) > plan.maxStaff) return 'Số nhân viên hiện tại vượt hạn mức gói này';
+    return null;
   }
 
   actionLabel(plan: SubscriptionPackageDto): string {
@@ -889,7 +989,7 @@ export class SubscriptionsPage implements OnInit {
     const cycle = this.billingCycle();
     const price = this.quote(plan, cycle);
     const sub = this.currentSub();
-    if (!price || !sub || this.isLoading() || this.loadError() || this.isDowngrade(plan)
+    if (!this.canPay() || !price || !sub || this.isLoading() || this.loadError() || this.blockedReason(plan)
         || this.activePendingPayment() || this.isUpgrading()) return;
 
     const active = this.activeTier();
@@ -905,7 +1005,7 @@ export class SubscriptionsPage implements OnInit {
       cancelButtonText: 'Hủy',
       icon: active !== null && active < plan.tier ? 'warning' : 'question'
     });
-    if (!confirmed || this.destroyRef.destroyed || this.activePendingPayment() || this.currentSub() !== sub
+    if (!confirmed || this.destroyRef.destroyed || !this.canPay() || this.activePendingPayment() || this.currentSub() !== sub
         || this.billingCycle() !== cycle || active !== this.activeTier()) {
       this.isUpgrading.set(false);
       return;

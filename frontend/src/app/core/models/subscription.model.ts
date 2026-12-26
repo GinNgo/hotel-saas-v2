@@ -34,6 +34,11 @@ export interface TenantSubscriptionDto {
   roomUsagePercentage: number;
   features: string[];
   isNearQuota: boolean;
+  isOverQuota?: boolean;
+  isExpiringSoon?: boolean;
+  isInGracePeriod?: boolean;
+  isBlocked?: boolean;
+  graceEndsAtUtc?: string | null;
   pendingPayment?: SubscriptionPaymentHistoryDto | null;
   recentPayments?: SubscriptionPaymentHistoryDto[];
 }
@@ -117,3 +122,5 @@ export interface SubscriptionVietQrDto {
   bankAccountHolder: string;
   qrImageUrl: string;
 }
+
+export const customPlanTemplate = 'Tôi muốn nhận báo giá gói riêng cho toàn chuỗi.\nSố cơ sở dự kiến: …\nTổng số phòng: …\nSố nhân viên: …\nTính năng và thời gian triển khai mong muốn: …';

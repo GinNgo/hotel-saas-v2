@@ -181,6 +181,7 @@ public static class RealData34ProvincesSeeder
                         AllowHourlyBooking = true,
                         AllowOvernightBooking = true,
                         AllowDailyBooking = true,
+                        ReviewStatus = "Approved",
                         IsPublished = true,
                         Status = PropertyStatus.Active,
                         CreatedAtUtc = DateTime.UtcNow,
@@ -196,8 +197,7 @@ public static class RealData34ProvincesSeeder
                     property.Address = def.Address;
                     property.City = def.City;
                     property.PropertyType = def.PropertyType;
-                    property.IsPublished = true;
-                    property.Status = PropertyStatus.Active;
+                    // Rerunning demo imports must preserve moderation and operator decisions.
                     property.Latitude = def.Latitude;
                     property.Longitude = def.Longitude;
                     property.TouristZoneSlug = def.TouristZoneSlug;

@@ -39,10 +39,8 @@ public sealed class GetPropertyReviewsQueryHandler : IRequestHandler<GetProperty
         }
 
         var key = request.PropertySlugOrId.Trim().ToLowerInvariant();
-        var properties = await _context.Properties.IgnoreQueryFilters().AsNoTracking()
-            .Where(p => p.IsPublished && p.Status == PropertyStatus.Active &&
-                        p.Tenant != null && p.Tenant.Status == TenantStatus.Active &&
-                        (p.Slug.ToLower() == key || p.Id.ToString() == key))
+        var properties = await PublicInventory.ForSale(_context)
+            .Where(p => p.Slug.ToLower() == key || p.Id.ToString() == key)
             .Select(p => new { p.Id, p.TenantId, p.Name, p.Slug })
             .Take(1)
             .ToListAsync(cancellationToken);

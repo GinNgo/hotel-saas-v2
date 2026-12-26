@@ -47,26 +47,15 @@ public sealed class GetCurrentSubscriptionQueryHandler
             .IgnoreQueryFilters()
             .AsNoTracking()
             .Where(s => s.TenantId == tenantId.Value)
-            .OrderByDescending(s => s.CreatedAtUtc)
+            .OrderByDescending(s => s.CreatedAtUtc).ThenByDescending(s => s.Id)
             .FirstOrDefaultAsync(cancellationToken);
 
-        var currentRoomCount = await _context.Rooms
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .CountAsync(r => r.TenantId == tenantId.Value, cancellationToken);
-
-        var currentPropertyCount = await _context.Properties
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .CountAsync(p => p.TenantId == tenantId.Value, cancellationToken);
-
-        var currentStaffCount = await _context.TenantStaffMembers
-            .IgnoreQueryFilters()
-            .AsNoTracking()
-            .Where(s => s.TenantId == tenantId.Value && s.IsActive)
-            .Select(s => s.UserId)
-            .Distinct()
-            .CountAsync(cancellationToken);
+        var usage = await SubscriptionUsage.LoadAsync(_context, tenantId.Value, cancellationToken);
+        var now = DateTime.UtcNow;
+        DateTime? end = subscription == null ? null : SubscriptionCatalogHelper.EndUtc(subscription);
+        var blocked = subscription != null && SubscriptionCatalogHelper.IsBlocked(subscription, now);
+        var stopped = subscription?.Status is SubscriptionStatus.Suspended or SubscriptionStatus.Cancelled;
+        var status = end <= now && !stopped ? SubscriptionStatus.PastDue : subscription?.Status ?? SubscriptionStatus.Active;
 
         List<SubscriptionPayment> payments;
         try
@@ -98,9 +87,7 @@ public sealed class GetCurrentSubscriptionQueryHandler
             .ToList();
 
         var cycle = subscription?.BillingCycle ?? BillingCycle.Monthly;
-        var price = subscription?.PricePerCycle > 0m
-            ? subscription.PricePerCycle
-            : plan.Prices.Single(p => p.BillingCycle == (int)cycle).Amount;
+        var price = subscription?.PricePerCycle ?? 0m;
 
         var maxRooms = Math.Max(1, plan.MaxRooms);
 
@@ -110,22 +97,28 @@ public sealed class GetCurrentSubscriptionQueryHandler
             TenantId = tenantId.Value,
             Tier = (int)tier,
             TierName = plan.Name,
-            Status = subscription?.Status.ToString() ?? SubscriptionStatus.Active.ToString(),
+            Status = status.ToString(),
             BillingCycle = cycle.ToString(),
             PricePerCycle = price,
             Currency = subscription?.Currency ?? "VND",
-            CurrentPeriodStartUtc = subscription?.CurrentPeriodStartUtc ?? DateTime.UtcNow.AddDays(-30),
-            CurrentPeriodEndUtc = subscription?.CurrentPeriodEndUtc ?? DateTime.UtcNow.AddDays(30),
-            AutoRenew = subscription?.AutoRenew ?? true,
-            CurrentRoomCount = currentRoomCount,
+            CurrentPeriodStartUtc = subscription?.CurrentPeriodStartUtc ?? DateTime.MinValue,
+            CurrentPeriodEndUtc = end ?? DateTime.MaxValue,
+            AutoRenew = subscription?.AutoRenew ?? false,
+            CurrentRoomCount = usage.Rooms,
             MaxRoomsAllowed = maxRooms,
-            CurrentPropertyCount = currentPropertyCount,
+            CurrentPropertyCount = usage.Properties,
             MaxPropertiesAllowed = Math.Max(1, plan.MaxProperties),
-            CurrentStaffCount = currentStaffCount,
+            CurrentStaffCount = usage.Staff,
             MaxStaffAllowed = Math.Max(1, plan.MaxStaff),
-            RoomUsagePercentage = Math.Min(100, Math.Round((double)currentRoomCount / maxRooms * 100, 1)),
+            RoomUsagePercentage = Math.Round((double)usage.Rooms / maxRooms * 100, 1),
             Features = plan.Features,
-            IsNearQuota = currentRoomCount >= (maxRooms * 0.8),
+            IsNearQuota = usage.IsNearQuota(plan),
+            IsOverQuota = usage.IsOverQuota(plan),
+            IsExpiringSoon = !blocked && end > now && end <= now.AddDays(SubscriptionCatalogHelper.ExpiryWarningDays),
+            IsInGracePeriod = !blocked && end <= now,
+            IsBlocked = blocked,
+            GraceEndsAtUtc = stopped || end > DateTime.MaxValue.AddDays(-SubscriptionCatalogHelper.GraceDays)
+                ? null : end?.AddDays(SubscriptionCatalogHelper.GraceDays),
             PendingPayment = pending,
             RecentPayments = recentPayments
         };

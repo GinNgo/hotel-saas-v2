@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using FluentValidation;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Public.Services;
 using HotelSaas.Application.Public.Queries.GetPublicProperties;
 using HotelSaas.Application.Common.Utils;
 using HotelSaas.Application.Guests;
@@ -184,11 +185,13 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
 
         var (property, _) = await PublicPropertyMappingHelper.LoadPublicPropertyAsync(
             _context, request.PropertySlug, cancellationToken);
+        PublicInventory.RequireRental(property, request.RentalType);
 
         var roomType = await _context.RoomTypes
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .FirstOrDefaultAsync(rt => rt.Id == request.RoomTypeId && rt.PropertyId == property.Id, cancellationToken);
+            .FirstOrDefaultAsync(rt => rt.Id == request.RoomTypeId && rt.PropertyId == property.Id &&
+                                       rt.TenantId == property.TenantId, cancellationToken);
 
         if (roomType == null)
             throw new NotFoundException("Loại phòng không tồn tại trong cơ sở này.");
@@ -274,7 +277,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
             var existingWithKey = await _context.Reservations
                 .IgnoreQueryFilters()
                 .AsNoTracking()
-                .Where(r => r.PropertyId == property.Id &&
+                .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId &&
                             r.Notes != null &&
                             r.Notes.Contains(normalizedKey))
                 .ToListAsync(cancellationToken);
@@ -360,7 +363,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         // 4. Find physical rooms for room type ordered by floor and room number
         var rooms = await _context.Rooms
             .IgnoreQueryFilters()
-            .Where(r => r.PropertyId == property.Id && r.RoomTypeId == roomType.Id && r.IsActive)
+            .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId && r.RoomTypeId == roomType.Id && r.IsActive && r.Status != RoomStatus.OutOfService)
             .OrderBy(r => r.Floor)
             .ThenBy(r => r.RoomNumber)
             .ToListAsync(cancellationToken);
@@ -377,7 +380,7 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
         var activeReservations = await _context.Reservations
             .IgnoreQueryFilters()
             .AsNoTracking()
-            .Where(r => r.PropertyId == property.Id &&
+            .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId &&
                         roomIds.Contains(r.RoomId) &&
                         (r.Status == ReservationStatus.PendingPayment ||
                          r.Status == ReservationStatus.Confirmed ||
@@ -415,11 +418,22 @@ public sealed class CreateGuestHoldCommandHandler : IRequestHandler<CreateGuestH
                 // Lock this specific room to serialize against concurrent online & internal booking attempts
                 await _context.LockRoomRowAsync(candidate.Id, property.TenantId, property.Id, cancellationToken);
 
+                // A room may have been withdrawn or a branch paused while waiting for its lock.
+                if (!await _context.Rooms.IgnoreQueryFilters().AsNoTracking().AnyAsync(r =>
+                        r.Id == candidate.Id && r.TenantId == property.TenantId && r.PropertyId == property.Id &&
+                        r.RoomTypeId == roomType.Id && r.IsActive && r.Status != RoomStatus.OutOfService, cancellationToken))
+                    continue;
+
+                var current = await PublicInventory.ForSale(_context)
+                    .FirstOrDefaultAsync(p => p.Id == property.Id && p.TenantId == property.TenantId, cancellationToken)
+                    ?? throw new NotFoundException("Không tìm thấy cơ sở lưu trú.");
+                PublicInventory.RequireRental(current, request.RentalType);
+
                 // Re-verify under lock
                 var freshRes = await _context.Reservations
                     .IgnoreQueryFilters()
                     .AsNoTracking()
-                    .Where(r => r.PropertyId == property.Id &&
+                    .Where(r => r.PropertyId == property.Id && r.TenantId == property.TenantId &&
                                 r.RoomId == candidate.Id &&
                                 (r.Status == ReservationStatus.PendingPayment ||
                                  r.Status == ReservationStatus.Confirmed ||

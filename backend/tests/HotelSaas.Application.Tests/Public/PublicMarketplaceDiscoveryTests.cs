@@ -80,7 +80,7 @@ public sealed class PublicMarketplaceDiscoveryTests
         public DbSet<Room> Rooms => _rooms ?? throw new NotImplementedException();
         public DbSet<Reservation> Reservations => _reservations ?? throw new NotImplementedException();
         public DbSet<Payment> Payments => throw new NotImplementedException();
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; } = new HotelSaas.Application.Tests.Public.GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]);
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<PropertySurchargePolicy> PropertySurchargePolicies => throw new NotImplementedException();
@@ -171,6 +171,7 @@ public sealed class PublicMarketplaceDiscoveryTests
                 TouristZoneSlug = "ha-noi-pho-co",
                 TouristZoneName = "Hà Nội - Phố Cổ",
                 Status = PropertyStatus.Active,
+                ReviewStatus = PropertyReviewStatus.Approved,
                 IsPublished = true
             },
             new Property
@@ -187,6 +188,7 @@ public sealed class PublicMarketplaceDiscoveryTests
                 TouristZoneSlug = "da-lat",
                 TouristZoneName = "Đà Lạt",
                 Status = PropertyStatus.Active,
+                ReviewStatus = PropertyReviewStatus.Approved,
                 IsPublished = true
             },
             new Property
@@ -201,6 +203,7 @@ public sealed class PublicMarketplaceDiscoveryTests
                 PropertyType = PropertyType.Hotel,
                 StarRating = 3,
                 Status = PropertyStatus.Active,
+                ReviewStatus = PropertyReviewStatus.Approved,
                 IsPublished = true
             }
         };
@@ -319,6 +322,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             AllowOvernightBooking = true,
             AllowDailyBooking = false,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true
         };
         var rate = new RoomTypeRate
@@ -408,9 +412,9 @@ public sealed class PublicMarketplaceDiscoveryTests
 
         var properties = new[]
         {
-            new Property { Id = p1Id, TenantId = tenantId, Name = "Alpha Budget", Code = "P1", Slug = "alpha", Address = "1 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, IsPublished = true },
-            new Property { Id = p2Id, TenantId = tenantId, Name = "Beta Family", Code = "P2", Slug = "beta", Address = "2 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, IsPublished = true },
-            new Property { Id = p3Id, TenantId = tenantId, Name = "Gamma Luxury", Code = "P3", Slug = "gamma", Address = "3 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, IsPublished = true },
+            new Property { Id = p1Id, TenantId = tenantId, Name = "Alpha Budget", Code = "P1", Slug = "alpha", Address = "1 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true },
+            new Property { Id = p2Id, TenantId = tenantId, Name = "Beta Family", Code = "P2", Slug = "beta", Address = "2 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true },
+            new Property { Id = p3Id, TenantId = tenantId, Name = "Gamma Luxury", Code = "P3", Slug = "gamma", Address = "3 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true },
             new Property { Id = pDraftId, TenantId = tenantId, Name = "Delta Draft", Code = "P4", Slug = "delta", Address = "4 Lê Lợi", City = "Hà Nội", Status = PropertyStatus.Active, IsPublished = false }
         };
 
@@ -512,10 +516,10 @@ public sealed class PublicMarketplaceDiscoveryTests
         var p2Id = Guid.NewGuid();
         var properties = new[]
         {
-            new Property { Id = p1Id, TenantId = activeBrand.Id, Name = "Grand Hà Nội", Code = "GH1", Slug = "grand-hn", Address = "15 Ngô Quyền", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true },
-            new Property { Id = p2Id, TenantId = activeBrand.Id, Name = "Grand Đà Nẵng", Code = "GH2", Slug = "grand-dn", Address = "200 Võ Nguyên Giáp", City = "Đà Nẵng", PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, IsPublished = true },
+            new Property { Id = p1Id, TenantId = activeBrand.Id, Name = "Grand Hà Nội", Code = "GH1", Slug = "grand-hn", Address = "15 Ngô Quyền", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true },
+            new Property { Id = p2Id, TenantId = activeBrand.Id, Name = "Grand Đà Nẵng", Code = "GH2", Slug = "grand-dn", Address = "200 Võ Nguyên Giáp", City = "Đà Nẵng", PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true },
             new Property { Id = Guid.NewGuid(), TenantId = activeBrand.Id, Name = "Draft", Code = "D1", Slug = "draft", Address = "1 ABC", City = "Hanoi", Status = PropertyStatus.Active, IsPublished = false },
-            new Property { Id = Guid.NewGuid(), TenantId = suspendedBrand.Id, Name = "Suspended Hotel", Code = "SH1", Slug = "susp-1", Address = "1 ABC", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true }
+            new Property { Id = Guid.NewGuid(), TenantId = suspendedBrand.Id, Name = "Suspended Hotel", Code = "SH1", Slug = "susp-1", Address = "1 ABC", City = "Hà Nội", PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true }
         };
         var rates = new[]
         {
@@ -665,6 +669,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             Address = "123 Lê Lợi, Quận 1",
             PropertyType = PropertyType.Hotel,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             AllowDailyBooking = true
         };
@@ -679,6 +684,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             Address = "1 Test",
             PropertyType = PropertyType.Hotel,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             AllowDailyBooking = true
         };
@@ -693,6 +699,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             Address = "1 Test",
             PropertyType = PropertyType.Hotel,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             AllowDailyBooking = true
         };
@@ -737,6 +744,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             City = "TP. Hồ Chí Minh",
             Address = "10 Đồng Khởi, Quận 1",
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             MaxHourlyHours = 8,
             BufferMinutes = 30,
@@ -878,7 +886,7 @@ public sealed class PublicMarketplaceDiscoveryTests
         public DbSet<Room> Rooms => throw new NotImplementedException();
         public DbSet<Reservation> Reservations => throw new NotImplementedException();
         public DbSet<Payment> Payments => throw new NotImplementedException();
-        public DbSet<Subscription> Subscriptions => throw new NotImplementedException();
+        public DbSet<Subscription> Subscriptions { get; } = new HotelSaas.Application.Tests.Public.GetPublicPropertiesSyntheticTests.TestAsyncDbSet<Subscription>([]);
         public DbSet<SubscriptionPlan> SubscriptionPlans => throw new NotImplementedException();
         public DbSet<SystemBanner> SystemBanners => throw new NotImplementedException();
         public DbSet<RoomTypeRateAudit> RoomTypeRateAudits => throw new NotImplementedException();
@@ -1007,21 +1015,21 @@ public sealed class PublicMarketplaceDiscoveryTests
             {
                 Id = Guid.NewGuid(), TenantId = brandA.Id, Name = "Alpha Hotel", Code = "ALP-HTL", Slug = "alpha-hotel",
                 Address = "10 Lê Lợi, TP. Hồ Chí Minh", City = "TP. Hồ Chí Minh",
-                PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, IsPublished = true,
+                PropertyType = PropertyType.Hotel, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true,
                 AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
             },
             new Property
             {
                 Id = Guid.NewGuid(), TenantId = brandB.Id, Name = "Beta Resort", Code = "BET-RST", Slug = "beta-resort",
                 Address = "20 Trần Phú, Nha Trang, Khánh Hòa", City = "Nha Trang",
-                PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, IsPublished = true,
+                PropertyType = PropertyType.Resort, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true,
                 AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
             },
             new Property
             {
                 Id = Guid.NewGuid(), TenantId = brandB.Id, Name = "Gamma Homestay", Code = "GAM-HMS", Slug = "gamma-homestay",
                 Address = "30 Phan Chu Trinh, Đà Lạt, Lâm Đồng", City = "Đà Lạt",
-                PropertyType = PropertyType.Homestay, Status = PropertyStatus.Active, IsPublished = true,
+                PropertyType = PropertyType.Homestay, Status = PropertyStatus.Active, ReviewStatus = PropertyReviewStatus.Approved, IsPublished = true,
                 AllowDailyBooking = true, CheckInTime = new TimeOnly(14, 0), CheckOutTime = new TimeOnly(12, 0), MaxHourlyHours = 6
             }
         };
@@ -1074,6 +1082,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             City = "TP. Hồ Chí Minh",
             PropertyType = type,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             AllowDailyBooking = true,
             CheckInTime = new TimeOnly(14, 0),
@@ -1176,6 +1185,7 @@ public sealed class PublicMarketplaceDiscoveryTests
             Longitude = lon,
             PropertyType = type,
             Status = PropertyStatus.Active,
+            ReviewStatus = PropertyReviewStatus.Approved,
             IsPublished = true,
             AllowDailyBooking = true,
             CheckInTime = new TimeOnly(14, 0),
@@ -1254,6 +1264,7 @@ public sealed class PublicMarketplaceDiscoveryTests
                 City = "TP. Hồ Chí Minh",
                 PropertyType = PropertyType.Hotel,
                 Status = PropertyStatus.Active,
+                ReviewStatus = PropertyReviewStatus.Approved,
                 IsPublished = true,
                 AllowDailyBooking = true,
                 CheckInTime = new TimeOnly(14, 0),
@@ -1272,6 +1283,7 @@ public sealed class PublicMarketplaceDiscoveryTests
                 City = "TP. Hồ Chí Minh",
                 PropertyType = PropertyType.Hotel,
                 Status = PropertyStatus.Active,
+                ReviewStatus = PropertyReviewStatus.Approved,
                 IsPublished = true,
                 AllowDailyBooking = true,
                 CheckInTime = new TimeOnly(14, 0),

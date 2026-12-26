@@ -76,6 +76,7 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
 
   beforeEach(async () => {
     mockPropertyService = {
+      changePublication: vi.fn(() => of(undefined)),
       getTenantProperties: vi.fn(() => of(sampleProperties)),
       createProperty: vi.fn(() => of({ id: 'prop-new', name: 'New Property' })),
       updateProperty: vi.fn(() => of({ id: 'prop-01', name: 'Updated' })),
@@ -91,6 +92,7 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
       isTenantWide: true,
       hasPermission: vi.fn(() => true),
       activePropertyId: vi.fn(() => 'prop-01'),
+      activeRoleName: vi.fn(() => 'Owner'),
       activePropertyName: vi.fn(() => 'Khách sạn Sài Gòn Phố Cổ'),
       setActivePropertyContext: vi.fn(),
       fetchMyMemberships: vi.fn(() => of([])),
@@ -374,11 +376,11 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
     expect(component.propertyForm.get('provinceCode')?.value).toBe('79');
   });
 
-  it('11. should wire phoneNumber, email, starRating, checkInTime/checkOutTime, and isPublished in create/edit and togglePublishStatus', () => {
+  it('11. should wire phoneNumber, email, starRating, checkInTime/checkOutTime, without allowing publication through profile edits', () => {
     component.openCreateModal();
     expect(component.propertyForm.get('checkInTime')?.value).toBe('14:00');
     expect(component.propertyForm.get('checkOutTime')?.value).toBe('12:00');
-    expect(component.propertyForm.get('isPublished')?.value).toBe(false);
+    expect(component.propertyForm.get('isPublished')).toBeNull();
 
     component.propertyForm.patchValue({
       name: 'Khách sạn Biển Ngọc',
@@ -392,7 +394,6 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
       city: 'Khánh Hòa',
       checkInTime: '14:30',
       checkOutTime: '11:30',
-      isPublished: true,
     });
 
     component.saveProperty();
@@ -403,41 +404,85 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
         starRating: 4,
         checkInTime: '14:30:00',
         checkOutTime: '11:30:00',
-        isPublished: true,
       })
     );
 
+    expect(mockPropertyService.createProperty.mock.calls[0][0]).not.toHaveProperty('isPublished');
     const unpublishedProp = {
       ...sampleProperties[0],
       phoneNumber: '0901234567',
       email: 'sg@hotel.vn',
       starRating: 5,
+      reviewStatus: 'Draft',
       isPublished: false,
       checkInTime: '14:00:00',
       checkOutTime: '12:00:00',
-    } as TenantPropertySummaryDto & { isPublished?: boolean; checkInTime?: string; checkOutTime?: string };
+    } satisfies TenantPropertySummaryDto;
 
     component.properties.set([unpublishedProp]);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Chưa công khai');
+    expect(fixture.nativeElement.textContent).toContain('Bản nháp');
     expect(fixture.nativeElement.textContent).toContain('0901234567');
     expect(fixture.nativeElement.textContent).toContain('sg@hotel.vn');
     expect(fixture.nativeElement.textContent).toContain('5 sao');
 
-    component.togglePublishStatus(unpublishedProp);
-    expect(mockPropertyService.updateProperty).toHaveBeenCalledWith(
-      unpublishedProp.id,
-      expect.objectContaining({
-        name: unpublishedProp.name,
-        phoneNumber: '0901234567',
-        email: 'sg@hotel.vn',
-        starRating: 5,
-        isPublished: true,
-      })
+    component.openEditModal(unpublishedProp);
+    component.saveProperty();
+    expect(mockPropertyService.updateProperty.mock.calls[0][1]).not.toHaveProperty('isPublished');
+    expect(mockPropertyService.updateProperty.mock.calls[0][1]).not.toHaveProperty('status');
+    expect(mockPropertyService.changePublication).not.toHaveBeenCalled();
+  });
+
+  it('submits a draft, opens after approval and pauses using separate actions, reloading server state', () => {
+    const draft = { ...sampleProperties[0], reviewStatus: 'Draft' as const, isPublished: false };
+    const pending = { ...draft, reviewStatus: 'Pending' as const };
+    const approved = { ...draft, reviewStatus: 'Approved' as const };
+    const live = { ...approved, isPublished: true };
+    mockPropertyService.getTenantProperties.mockReturnValueOnce(of([pending]))
+      .mockReturnValueOnce(of([live])).mockReturnValueOnce(of([approved]));
+    component.togglePublishStatus(draft);
+    expect(component.properties()[0]).toEqual(pending);
+    expect(component.publicationAction(pending)).toBeNull();
+    component.togglePublishStatus(pending);
+    component.togglePublishStatus(approved);
+    expect(component.properties()[0]).toEqual(live);
+    component.togglePublishStatus(live);
+    expect(component.properties()[0]).toEqual(approved);
+    expect(mockPropertyService.changePublication.mock.calls).toEqual([
+      [draft.id, 'submit'], [draft.id, 'open'], [draft.id, 'pause']
+    ]);
+    expect(mockPropertyService.updateProperty).not.toHaveBeenCalled();
+  });
+
+  it('requires publication permission in the correct scope, independent of update permission', () => {
+    const draft = { ...sampleProperties[0], reviewStatus: 'ChangesRequested' as const };
+    mockAuthService.isTenantWide = false;
+    mockAuthService.hasPermission.mockImplementation((code: string, bit: number) => code === 'PROPERTIES' && bit === 4);
+    expect(component.publicationAction(draft)).toBeNull();
+    mockAuthService.hasPermission.mockImplementation((code: string, bit: number) => code === 'PROPERTIES' && bit === 16);
+    expect(component.publicationAction(draft)).toBe('submit');
+    expect(component.publicationAction({ ...draft, id: 'another-branch' })).toBeNull();
+    expect(component.publicationAction({ ...draft, status: 'Inactive' })).toBeNull();
+    expect(component.publicationAction(sampleProperties[0])).toBeNull();
+    mockAuthService.isTenantWide = true;
+    expect(component.publicationAction({ ...draft, id: 'another-branch' })).toBeNull();
+    mockAuthService.activePropertyId.mockReturnValue(null);
+    expect(component.publicationAction({ ...draft, id: 'another-branch' })).toBe('submit');
+  });
+
+  it('shows the reason for revision and missing data without exposing a draft publicly', () => {
+    const draft = { ...sampleProperties[0], reviewStatus: 'ChangesRequested' as const, reviewNote: 'Bổ sung địa chỉ' };
+    component.properties.set([draft]);
+    mockPropertyService.changePublication.mockReturnValueOnce(
+      throwError(() => ({ error: { errors: { rooms: ['Thiếu giá phòng', 'Thiếu ảnh'] } } }))
     );
-    expect(component.isPropertyPublished(component.properties()[0])).toBe(true);
+    component.togglePublishStatus(draft);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Đang công khai');
+    expect(fixture.nativeElement.textContent).toContain('Bổ sung địa chỉ');
+    expect(fixture.nativeElement.textContent).toContain('Thiếu giá phòng Thiếu ảnh');
+    expect(fixture.nativeElement.querySelector('details')?.textContent).toContain(draft.name);
+    expect(component.togglingPublishId()).toBeNull();
+    expect(component.properties()[0]).toEqual(draft);
   });
 
   it('12. should surface backend 409 conflict message and normalize string PropertyType enums', () => {

@@ -40,15 +40,18 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
     private readonly IApplicationDbContext _context;
     private readonly ICurrentTenantService _currentTenantService;
     private readonly ILocationLookupService _locationService;
+    private readonly ICurrentPropertyService _scope;
 
     public UpdatePropertyCommandHandler(
         IApplicationDbContext context,
         ICurrentTenantService currentTenantService,
-        ILocationLookupService locationService)
+        ILocationLookupService locationService,
+        ICurrentPropertyService scope)
     {
         _context = context ?? throw new ArgumentNullException(nameof(context));
         _currentTenantService = currentTenantService ?? throw new ArgumentNullException(nameof(currentTenantService));
         _locationService = locationService ?? throw new ArgumentNullException(nameof(locationService));
+        _scope = scope ?? throw new ArgumentNullException(nameof(scope));
     }
 
     public async Task<TenantPropertySummaryDto> Handle(UpdatePropertyCommand request, CancellationToken cancellationToken)
@@ -56,10 +59,30 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
         var tenantId = _currentTenantService.TenantId
             ?? throw new UnauthorizedAccessException("Yêu cầu thông tin Tenant hợp lệ để cập nhật chi nhánh.");
 
+        if (_scope.ExcludedPropertyIds.Contains(request.PropertyId) ||
+            (!_scope.IsTenantWide && _scope.PropertyId != request.PropertyId) ||
+            (_scope.HeaderPropertyId is Guid selected && selected != request.PropertyId))
+            throw new ForbiddenException("ERR_PROPERTY_FORBIDDEN", "Không có quyền sửa hồ sơ cơ sở này.");
+
         var property = await _context.Properties
             .Include(p => p.Rooms)
             .FirstOrDefaultAsync(p => p.Id == request.PropertyId && p.TenantId == tenantId, cancellationToken)
             ?? throw new NotFoundException($"Không tìm thấy chi nhánh với mã '{request.PropertyId}'.");
+
+        if (request.IsPublished.HasValue && request.IsPublished != property.IsPublished)
+            throw new BadRequestException("ERR_PUBLICATION_ACTION_REQUIRED", "Dùng thao tác mở bán hoặc tạm ngừng trên danh sách cơ sở.");
+        if (request.Status != property.Status || property.Status != PropertyStatus.Active)
+            throw new ConflictException("ERR_PROPERTY_STATUS", "Không thể thay đổi trạng thái hoạt động bằng cách sửa hồ sơ.");
+
+        var identityChanged = property.Name != request.Name.Trim() || property.Address != request.Address.Trim() ||
+            property.City != request.City.Trim();
+        if (identityChanged && property.IsPublished)
+            throw new ConflictException("ERR_PUBLICATION_PAUSE_REQUIRED", "Hãy tạm ngừng mở bán trước khi đổi tên hoặc địa chỉ cơ sở.");
+        if (identityChanged && property.ReviewStatus is PropertyReviewStatus.Approved or PropertyReviewStatus.Pending)
+        {
+            property.ReviewStatus = PropertyReviewStatus.Draft;
+            property.ReviewNote = null;
+        }
 
         var touristZoneName = request.TouristZoneName;
         if (!string.IsNullOrWhiteSpace(request.TouristZoneSlug) && string.IsNullOrWhiteSpace(touristZoneName))
@@ -81,10 +104,6 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
         property.AllowHourlyBooking = request.AllowHourlyBooking;
         property.AllowOvernightBooking = request.AllowOvernightBooking;
         property.AllowDailyBooking = request.AllowDailyBooking;
-        if (request.IsPublished.HasValue)
-        {
-            property.IsPublished = request.IsPublished.Value;
-        }
         if (request.CheckInTime.HasValue)
         {
             property.CheckInTime = request.CheckInTime.Value;
@@ -93,7 +112,6 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
         {
             property.CheckOutTime = request.CheckOutTime.Value;
         }
-        property.Status = request.Status;
         property.Latitude = request.Latitude;
         property.Longitude = request.Longitude;
         property.UpdatedAtUtc = DateTime.UtcNow;
@@ -103,7 +121,14 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
             GeoProximityHelper.AutoMatchNearbyLandmarks(property, _locationService);
         }
 
-        await _context.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await _context.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConflictException("ERR_PUBLICATION_STATE", "Trạng thái cơ sở đã thay đổi. Vui lòng tải lại danh sách.");
+        }
 
         var total = property.Rooms?.Count ?? 0;
 
@@ -122,6 +147,8 @@ public sealed class UpdatePropertyCommandHandler : IRequestHandler<UpdatePropert
             StarRating = property.StarRating,
             Status = property.Status,
             IsPublished = property.IsPublished,
+            ReviewStatus = property.ReviewStatus,
+            ReviewNote = property.ReviewNote,
             TouristZoneSlug = property.TouristZoneSlug,
             TouristZoneName = property.TouristZoneName,
             AllowHourlyBooking = property.AllowHourlyBooking,
