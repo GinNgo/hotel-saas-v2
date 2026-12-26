@@ -25,9 +25,7 @@ public sealed class ExportReportExcelQueryHandler : IRequestHandler<ExportReport
         ReportScopeHelper.EnsureTenantId(_currentUser);
         var effectivePropertyId = ReportScopeHelper.ResolveScopedPropertyId(_currentUser, request.PropertyId);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var effectiveFrom = request.FromDate ?? today.AddDays(-29);
-        var effectiveTo = request.ToDate ?? today;
+        var (effectiveFrom, effectiveTo) = ReportExportFormat.Period(request.FromDate, request.ToDate, DateTime.UtcNow);
 
         if (effectiveFrom > effectiveTo)
         {
@@ -40,6 +38,6 @@ public sealed class ExportReportExcelQueryHandler : IRequestHandler<ExportReport
         return new ExportedReportFileDto(
             bytes,
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            $"BaoCao_DoanhThu_{effectiveFrom:yyyyMMdd}_{effectiveTo:yyyyMMdd}.xlsx");
+            FormattableString.Invariant($"BaoCao_DoanhThu_{effectiveFrom:yyyyMMdd}_{effectiveTo:yyyyMMdd}.xlsx"));
     }
 }

@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using HotelSaas.Application.Common.Exceptions;
@@ -81,7 +82,7 @@ public sealed class ReportExportService(
                         (payment.TransactionRef == null ||
                          !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase)))
                     .Sum(payment => payment.Amount),
-                reservation.Status.ToString(),
+                ReportExportFormat.StatusLabel(reservation.Status),
                 reservation.TotalAmount);
         }).ToArray();
         return CreateRevenueWorkbook(fromDate, toDate, rows, propertyInfo.Count == 0 ? "Toàn bộ cơ sở" : string.Join(" | ", propertyInfo), roomTypeLabel);
@@ -100,7 +101,8 @@ public sealed class ReportExportService(
         sheet.Range(1, 1, 1, 11).Merge();
         sheet.Cell(2, 1).Value = $"Cơ sở: {propertyInfo}";
         sheet.Range(2, 1, 2, 11).Merge();
-        sheet.Cell(3, 1).Value = $"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}    |    Hạng phòng: {roomTypeLabel}    |    Ngày xuất: {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC";
+        sheet.Cell(3, 1).Value = FormattableString.Invariant(
+            $"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}    |    Hạng phòng: {roomTypeLabel}    |    Ngày xuất: {ReportExportFormat.Timestamp(DateTime.UtcNow)} {ReportExportFormat.ZoneLabel}");
         sheet.Range(3, 1, 3, 11).Merge();
         var headers = new[] { "Mã đặt phòng", "Khách hàng", "Cơ sở", "Ngày nhận", "Ngày trả", "Tiền phòng", "Phụ thu", "VAT", "Thực thu", "Trạng thái", "Giá trị đơn" };
         for (var column = 0; column < headers.Length; column++)
@@ -166,6 +168,7 @@ public sealed class ReportExportService(
                 reservation.CheckInDate,
                 reservation.CheckOutDate,
                 reservation.TotalAmount,
+                reservation.Status,
                 CompletedPayments = reservation.Payments
                     .Where(payment => payment.Status == PaymentStatus.Completed)
                     .Select(payment => new { payment.Amount, payment.TransactionRef })
@@ -180,6 +183,7 @@ public sealed class ReportExportService(
             reservation.CheckInDate,
             reservation.CheckOutDate,
             reservation.TotalAmount,
+            reservation.Status,
             PaidAmount = reservation.CompletedPayments
                 .Where(payment => payment.TransactionRef == null ||
                     !payment.TransactionRef.Contains("REFUND", StringComparison.OrdinalIgnoreCase))
@@ -195,9 +199,9 @@ public sealed class ReportExportService(
             page.Header().Column(header =>
             {
                 header.Item().Text("BÁO CÁO DOANH THU & SỔ CÁI").FontSize(18).Bold();
-                header.Item().Text($"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}");
+                header.Item().Text(FormattableString.Invariant($"Kỳ báo cáo: {fromDate:dd/MM/yyyy} - {toDate:dd/MM/yyyy}"));
                 header.Item().Text($"Hạng phòng: {roomTypeLabel}");
-                header.Item().Text($"Ngày xuất: {DateTime.UtcNow:dd/MM/yyyy HH:mm} UTC");
+                header.Item().Text($"Ngày xuất: {ReportExportFormat.Timestamp(DateTime.UtcNow)} {ReportExportFormat.ZoneLabel}");
             });
             page.Content().PaddingVertical(16).Table(table =>
             {
@@ -206,6 +210,7 @@ public sealed class ReportExportService(
                     columns.RelativeColumn(1.3f);
                     columns.RelativeColumn(1.3f);
                     columns.RelativeColumn(1.7f);
+                    columns.RelativeColumn(1.1f);
                     columns.RelativeColumn(1.1f);
                     columns.RelativeColumn(1f);
                     columns.RelativeColumn(1f);
@@ -218,6 +223,7 @@ public sealed class ReportExportService(
                     header.Cell().Text("Cơ sở").Bold();
                     header.Cell().Text("Nhận phòng").Bold();
                     header.Cell().Text("Trả phòng").Bold();
+                    header.Cell().Text("Trạng thái").Bold();
                     header.Cell().AlignRight().Text("Giá trị đơn").Bold();
                     header.Cell().AlignRight().Text("Thực thu").Bold();
                 });
@@ -226,8 +232,9 @@ public sealed class ReportExportService(
                     table.Cell().Text(row.ConfirmationCode);
                     table.Cell().Text(row.GuestName);
                     table.Cell().Text(row.PropertyName);
-                    table.Cell().Text(row.CheckInDate.ToString("dd/MM/yyyy"));
-                    table.Cell().Text(row.CheckOutDate.ToString("dd/MM/yyyy"));
+                    table.Cell().Text(row.CheckInDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                    table.Cell().Text(row.CheckOutDate.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture));
+                    table.Cell().Text(ReportExportFormat.StatusLabel(row.Status));
                     table.Cell().AlignRight().Text(row.TotalAmount.ToString("N0") + " ₫");
                     table.Cell().AlignRight().Text(row.PaidAmount.ToString("N0") + " ₫");
                 }
@@ -339,7 +346,7 @@ public sealed class ReportExportService(
             {
                 content.Spacing(8);
                 content.Item().AlignCenter().Text("HÓA ĐƠN THANH TOÁN").FontSize(20).Bold();
-                content.Item().Text($"Số hóa đơn: {invoice.InvoiceNumber}    Ngày xuất: {invoice.IssuedAtUtc:dd/MM/yyyy}");
+                content.Item().Text($"Số hóa đơn: {invoice.InvoiceNumber}    Ngày xuất: {ReportExportFormat.Timestamp(invoice.IssuedAtUtc)} {ReportExportFormat.ZoneLabel}");
                 content.Item().Text($"Khách hàng: {invoice.GuestName}");
                 content.Item().Text($"Mã đặt phòng tra cứu: {invoice.Reservation?.ConfirmationCode ?? invoice.ReservationId.ToString()}");
                 content.Item().Table(table =>

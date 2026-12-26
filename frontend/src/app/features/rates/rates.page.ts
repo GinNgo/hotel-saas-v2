@@ -8,7 +8,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DatePicker } from 'primeng/datepicker';
-import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
+import { parseCalendarDate, formatCalendarDate, getTodayVnDateString, addDaysToDateString } from '../../core/utils/date-time.util';
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { RateService } from '../../core/services/rate.service';
@@ -31,28 +31,7 @@ interface ApiErrorShape {
   message?: string;
 }
 
-/** Helper to get today's date formatted as YYYY-MM-DD in Vietnam timezone (UTC+7) */
-export function getTodayVnDateString(): string {
-  const now = new Date();
-  const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
-  const vnDate = new Date(utc + (7 * 3600000));
-  const y = vnDate.getFullYear();
-  const m = String(vnDate.getMonth() + 1).padStart(2, '0');
-  const d = String(vnDate.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
-/** Helper to add days to a YYYY-MM-DD string */
-export function addDaysToDateString(dateStr: string, days: number): string {
-  const parts = dateStr.split('-');
-  if (parts.length !== 3) return dateStr;
-  const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10));
-  d.setDate(d.getDate() + days);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
+export { getTodayVnDateString, addDaysToDateString };
 
 @Component({
   selector: 'app-rates',
@@ -1209,26 +1188,27 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
 
   readonly minEffectiveFromDate = getTodayVnDateString();
 
-  readonly effectiveFromDateValue = computed(() => parseCalendarDate(this.rateForm?.get('effectiveFrom')?.value));
-  readonly effectiveToDateValue = computed(() => parseCalendarDate(this.rateForm?.get('effectiveTo')?.value));
+  readonly rateForm = this.createForm();
+  private readonly fromControl = this.rateForm.get('effectiveFrom')!;
+  private readonly toControl = this.rateForm.get('effectiveTo')!;
+  private readonly effectiveFrom = toSignal(this.fromControl.valueChanges, { initialValue: this.fromControl.value });
+  private readonly effectiveTo = toSignal(this.toControl.valueChanges, { initialValue: this.toControl.value });
+  readonly effectiveFromDateValue = computed(() => parseCalendarDate(this.effectiveFrom()));
+  readonly effectiveToDateValue = computed(() => parseCalendarDate(this.effectiveTo()));
   readonly minEffectiveFromDateObj = computed(() => parseCalendarDate(this.minEffectiveFromDate) || new Date());
   readonly minEffectiveToDateObj = computed(() => {
-    const fromVal = this.rateForm?.get('effectiveFrom')?.value;
-    return parseCalendarDate(fromVal) || this.minEffectiveFromDateObj();
+    const start = this.effectiveFrom() || this.minEffectiveFromDate;
+    return parseCalendarDate(addDaysToDateString(start, 1)) || this.minEffectiveFromDateObj();
   });
 
   onEffectiveFromChange(val: Date | null): void {
-    if (val) {
-      this.rateForm.patchValue({ effectiveFrom: formatCalendarDate(val) });
-      this.rateForm.get('effectiveFrom')?.markAsDirty();
-    }
+    this.fromControl.setValue(formatCalendarDate(val));
+    this.fromControl.markAsDirty();
   }
 
   onEffectiveToChange(val: Date | null): void {
-    if (val) {
-      this.rateForm.patchValue({ effectiveTo: formatCalendarDate(val) });
-      this.rateForm.get('effectiveTo')?.markAsDirty();
-    }
+    this.toControl.setValue(formatCalendarDate(val));
+    this.toControl.markAsDirty();
   }
 
   readonly propertyId = computed(() => this.authService.activePropertyId());
@@ -1255,8 +1235,6 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
     return this.roomTypes().find(rt => rt.id === id) || null;
   });
 
-  rateForm!: FormGroup;
-
   private loadSub?: Subscription;
   private historySub?: Subscription;
   private roomTypesSub?: Subscription;
@@ -1264,8 +1242,6 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
   private routeQuerySub?: Subscription;
 
   constructor() {
-    this.initForm();
-
     try {
       effect(() => {
         const propId = this.propertyId();
@@ -1366,11 +1342,11 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
     return fallback;
   }
 
-  private initForm(): void {
+  private createForm(): FormGroup {
     const today = getTodayVnDateString();
     const oneYearLater = addDaysToDateString(today, 365);
 
-    this.rateForm = this.fb.group({
+    return this.fb.group({
       effectiveFrom: [today, [Validators.required]],
       effectiveTo: [oneYearLater, [Validators.required]],
       firstHours: [2, [Validators.required, Validators.min(1)]],

@@ -2,7 +2,9 @@ import { Component, ChangeDetectionStrategy, DestroyRef, computed, effect, injec
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { forkJoin } from 'rxjs';
+import { finalize, forkJoin, tap } from 'rxjs';
+import { downloadBlob } from '../../../../core/utils/download-blob';
+import { getTodayVnDateString, parseDateParts } from '../../../../core/utils/date-time.util';
 import { AlertService } from '../../../../core/services/alert.service';
 import { InvoicePrintModalService } from '../../../../core/services/invoice-print-modal.service';
 import { InvoiceService } from '../../../../core/services/invoice.service';
@@ -559,8 +561,9 @@ export class InvoiceLedgerComponent {
   readonly searchTerm = signal('');
   readonly statusFilter = signal<InvoiceStatus | ''>('');
 
-  readonly selectedYear = signal(new Date().getFullYear());
-  readonly selectedMonth = signal(new Date().getMonth() + 1);
+  private readonly initialPeriod = parseDateParts(getTodayVnDateString())!;
+  readonly selectedYear = signal(this.initialPeriod.year);
+  readonly selectedMonth = signal(this.initialPeriod.month);
 
   readonly invoices = signal<InvoiceListItemDto[]>([]);
   readonly arSummary = signal<MonthlyArSummaryDto | null>(null);
@@ -814,22 +817,16 @@ export class InvoiceLedgerComponent {
     this.downloadingReservationId.set(reservationId);
     this.invoiceService
       .downloadInvoicePdf(reservationId)
-      .pipe(takeUntilDestroyed(this.destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        tap(blob => downloadBlob(blob, `${invoiceNumber || 'HoaDon'}.pdf`)),
+        finalize(() => this.downloadingReservationId.set(null))
+      )
       .subscribe({
-        next: blob => {
-          this.downloadingReservationId.set(null);
-          const url = window.URL.createObjectURL(blob);
-          const anchor = document.createElement('a');
-          anchor.href = url;
-          anchor.download = `${invoiceNumber || 'HoaDon'}.pdf`;
-          document.body.appendChild(anchor);
-          anchor.click();
-          document.body.removeChild(anchor);
-          window.URL.revokeObjectURL(url);
+        next: () => {
           this.alertService.toastSuccess(`Đã tải xuống hóa đơn ${invoiceNumber}.`, 'Xuất PDF thành công');
         },
         error: () => {
-          this.downloadingReservationId.set(null);
           this.alertService.toastError('Không thể tải file PDF hóa đơn lúc này.', 'Lỗi tải PDF');
         }
       });

@@ -21,6 +21,7 @@ import {
 import {
   BusinessDatePipe,
   BusinessDateTimePipe,
+  DialogActionsComponent,
   EmptyStateComponent,
   LoadingSpinnerComponent,
   PageHeaderComponent,
@@ -100,6 +101,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
     PageHeaderComponent,
     StatCardComponent,
     StatusBadgeComponent,
+    DialogActionsComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
     BusinessDatePipe,
@@ -519,6 +521,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
               <button
                 type="button"
                 (click)="closeModal()"
+                [disabled]="saving()"
                 aria-label="Đóng hộp thoại khuyến mãi"
                 class="min-h-[44px] min-w-[44px] inline-flex items-center justify-center rounded-xl text-slate-500 hover:text-slate-800 hover:bg-slate-200/70 transition-colors cursor-pointer"
               >
@@ -723,26 +726,11 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                 <span class="text-sm font-medium text-slate-800">Kích hoạt mã khuyến mãi ngay sau khi lưu</span>
               </label>
 
-              <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-3">
-                <button
-                  type="button"
-                  (click)="closeModal()"
-                  [disabled]="saving()"
-                  class="min-h-[44px] px-4 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 font-semibold text-sm transition-colors cursor-pointer"
-                >
-                  Hủy
-                </button>
-                <button
-                  type="submit"
-                  [disabled]="saving()"
-                  class="min-h-[44px] inline-flex items-center gap-2 px-5 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-sm shadow-sm transition-colors cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 focus-visible:ring-offset-2"
-                >
-                  @if (saving()) {
-                    <i class="pi pi-spin pi-spinner text-xs" aria-hidden="true"></i>
-                  }
-                  <span>{{ editingPromo() ? 'Lưu thay đổi' : 'Tạo mã khuyến mãi' }}</span>
-                </button>
-              </div>
+              <app-dialog-actions
+                [submitLabel]="(editingPromo() ? 'common.saveChanges' : 'promotions.createButton') | t"
+                [saving]="saving()"
+                (cancelled)="closeModal()"
+              />
             </form>
           </div>
         </div>
@@ -961,6 +949,7 @@ export class PromotionsPageComponent implements OnInit {
   }
 
   closeModal(): void {
+    if (this.saving()) return;
     this.showModal.set(false);
     this.editingPromo.set(null);
     this.modalError.set(null);
