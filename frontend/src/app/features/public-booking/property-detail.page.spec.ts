@@ -6,6 +6,7 @@ import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-
 import { ActivatedRoute, convertToParamMap, Router } from '@angular/router';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resolveInvariantPropertyCardMedia } from './public-booking-display.util';
 import { PropertyDetailPageComponent } from './property-detail.page';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { PublicPropertyDto, PublicRoomTypeAvailabilityDto } from '../../core/models/public-booking.model';
@@ -258,6 +259,56 @@ describe('Authoritative property availability and quote', () => {
       Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalWidth });
       Object.defineProperty(window, 'matchMedia', { configurable: true, value: originalMatchMedia });
     }
+  });
+
+  it('shows assigned illustrated galleries on seeded listings and opens each room separately', () => {
+    const cover = '/images/presidential-penthouse.png';
+    const first = '/images/presidential-penthouse.webp';
+    const second = '/images/deluxe-double-pine.webp';
+    const third = '/images/executive-suite-river.webp';
+    const other = '/images/standard-twin-heritage.webp';
+    const hotel = { ...property, slug: 'anantara-hoi-an-resort', hasRoomGallery: true,
+      thumbnailUrl: cover, galleryUrls: [cover, second, first, third, other] };
+    const garden = { ...room, name: 'Garden View', imageUrl: cover, images: [cover, second, third] };
+    service.getPropertyBySlug.mockReturnValue(of(hotel));
+    service.getAvailability.mockReturnValue(of([garden, { ...suite, imageUrl: other, images: [other] }]));
+    const fixture = TestBed.createComponent(PropertyDetailPageComponent);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const page = fixture.componentInstance;
+    expect(resolveInvariantPropertyCardMedia(hotel)).toEqual({ imageUrl: first, isIllustration: true });
+    expect(page.propertyGalleryUrls(hotel)).toEqual([first, second, third, other]);
+    const zoom = el.querySelectorAll<HTMLButtonElement>('[data-testid="room-photo-zoom"]');
+    expect(zoom).toHaveLength(2);
+    expect(zoom[0].textContent).toContain('Ảnh minh họa');
+    expect(zoom[0].textContent).toContain('3 ảnh');
+    expect(zoom[1].querySelector('img')?.getAttribute('src')).toBe(other);
+    zoom[0].click();
+    expect(page.galleryPhotos().map(item => item.url)).toEqual([first, second, third]);
+    expect(page.galleryPhotos().every(item => item.title.includes('Ảnh minh họa'))).toBe(true);
+    page.openGallery(2);
+    expect(page.galleryActiveIndex()).toBe(2);
+    expect(page.galleryPhotos().map(item => item.url)).toEqual([first, second, third, other]);
+    page.onImageError(first);
+    expect(page.getRoomPhoto(garden)).toBe(second);
+    expect(page.propertyGalleryUrls(hotel)).toEqual([second, third, other]);
+    page.onImageError(second);
+    page.onImageError(third);
+    expect(page.getRoomPhoto(garden)).toBe('');
+  });
+
+  it('uses only photos assigned to a non-flagship stay, preferring uploads and skipping banners', () => {
+    const page = setup();
+    const thumb = '/images/standard-twin-heritage.webp';
+    const hotel = { ...property, slug: 'azerai-can-tho-resort', hasRoomGallery: true,
+      thumbnailUrl: '/images/member-loyalty-banner.png', galleryUrls: [' ', thumb, '/placeholder.jpg'] };
+    expect(resolveInvariantPropertyCardMedia(hotel).imageUrl).toBe(thumb);
+    expect(page.propertyGalleryUrls(hotel)).toEqual([thumb]);
+    const uploaded = { ...hotel, galleryUrls: [thumb, '/uploads/river.jpg', '/uploads/river.jpg'] };
+    expect(resolveInvariantPropertyCardMedia(uploaded)).toEqual({ imageUrl: '/uploads/river.jpg', isIllustration: false });
+    expect(page.propertyGalleryUrls(uploaded)).toEqual(['/uploads/river.jpg']);
+    expect(page.propertyGalleryUrls({ ...hotel, galleryUrls: [] })).toEqual([]);
+    expect(page.roomImages({ ...room, images: [] })).toEqual([]);
   });
 
   it('keeps uploaded room photos and omits unrelated bundled illustrations in seeded galleries', () => {

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, Input, Output, EventEmitter, signal, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
-import { hotelImageSrcset } from '../../../core/utils/hotel-image.util';
+import { hotelImageSrcset, retryHotelImagePreview } from '../../../core/utils/hotel-image.util';
 
 export interface GalleryPhotoItem {
   readonly url: string;
@@ -202,6 +202,7 @@ export class PhotoGalleryModalComponent {
   }
 
   onImageError(event: Event): void {
+    if (retryHotelImagePreview(event)) return;
     const url = (event.target as HTMLImageElement).getAttribute('src');
     if (url && !this.failedUrls().includes(url)) this.failedUrls.update(urls => [...urls, url]);
   }

@@ -4,12 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Params, Router, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { of, switchMap } from 'rxjs';
+import { defer, of, switchMap } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { LIVE_CHANNEL_SENDER_ID, PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
 import { CalculatePublicQuoteRequest, CreateGuestHoldRequest, GuestBookingDetailDto, GuestHoldDto, PublicPropertyDto, PublicQuoteDto } from '../../core/models/public-booking.model';
 import { PublicStayContext, publicStayInterval, readPublicStay } from '../../core/models/public-stay-context';
+import { assignedGalleryPhotos, isSystemFallbackImageUrl, resolvePropertyGallery } from '../../core/utils/hotel-image.util';
+import type { PromotionDealDto, PublicRoomTypeDto } from '../../core/models/public-booking.model';
 import { hasQuoteTotal } from './public-quote.util';
 import { FormFieldComponent, FormControlDirective } from '../../shared/components/form-field/form-field.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -51,7 +53,8 @@ const HOLD_MESSAGES_EN = new Map<string, string>([
   ['Lựa chọn không hợp lệ.', 'Invalid selection.'],
   ['Vui lòng nhập mã khuyến mãi trước khi áp dụng.', 'Enter a promo code first.'],
   ['Chưa có đủ thông tin phòng để kiểm tra mã khuyến mãi.', 'Select a room before applying a promo code.'],
-  ['Đã áp dụng mã khuyến mãi', 'Promo code applied'],
+  ['Không thể cập nhật ưu đãi. Báo giá trước vẫn được giữ nguyên.', 'Unable to update the discount. Your previous quote is unchanged.'],
+  ['Chưa có tổng tiền mới. Báo giá trước vẫn được giữ nguyên.', 'No new total is available. Your previous quote is unchanged.'],
   ['Mã khuyến mãi không hợp lệ, đã hết hạn hoặc không đủ điều kiện áp dụng.', 'This promo code is invalid, expired or ineligible for this stay.'],
   ['Không tìm thấy giữ phòng hoặc không thể tải dữ liệu.', 'We could not find or load your room hold.'],
   ['Không thể gia hạn thời gian giữ phòng lúc này. Vui lòng hoàn tất đặt phòng hoặc thử lại.', 'We cannot extend your hold right now. Finish booking or try again.'],
@@ -185,7 +188,7 @@ type QuoteWithPromo = PublicQuoteDto;
         }
       }
 
-      <main class="max-w-5xl mx-auto space-y-4 lg:space-y-6">
+      <main class="max-w-6xl mx-auto space-y-4">
         <!-- Navigation Breadcrumb -->
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <a
@@ -201,7 +204,7 @@ type QuoteWithPromo = PublicQuoteDto;
 
         <div>
           <h1 class="font-display text-2xl sm:text-3xl font-bold text-[var(--text-primary)] tracking-tight">
-            {{ booking() ? i18n.pick('Thông tin đặt phòng', 'Booking details') : i18n.pick('Kiểm tra và xác nhận giữ chỗ', 'Review and confirm your hold') }}
+            {{ booking() ? i18n.pick('Thông tin đặt phòng', 'Booking details') : i18n.pick('Xác nhận đặt phòng', 'Review and confirm your hold') }}
           </h1>
           <p [class.hidden]="!booking() && !!quote()" class="lg:block text-xs sm:text-sm text-[var(--text-muted)] mt-1 text-pretty">
             {{ booking() ? i18n.pick('Lưu mã tra cứu để kiểm tra trạng thái đơn và khoản tiền đã nhận.', 'Keep your booking code to check your booking and payments.')
@@ -486,37 +489,39 @@ type QuoteWithPromo = PublicQuoteDto;
         } @else {
           @if (quote(); as price) {
             @if (stay(); as trip) {
-              <section data-testid="hold-mobile-summary" [attr.aria-label]="i18n.pick('Lịch ở và tổng tiền', 'Stay dates and total')"
-                       class="lg:hidden border-l-2 border-[var(--brand-primary)] pl-3 text-sm space-y-1 [overflow-wrap:anywhere]">
-                <p class="font-semibold">{{ property()?.name }} · {{ price.roomTypeName }}</p>
-                <p class="text-[var(--text-secondary)] tabular-nums">
-                  {{ formatDisplayDate(trip.checkInDate) }}
-                  @if (trip.rentalType === 'Hourly') {
-                    {{ i18n.pick('từ', 'from') }} {{ trip.checkInTime }} · {{ trip.durationHours }} {{ i18n.pick('giờ', trip.durationHours === 1 ? 'hour' : 'hours') }}
-                  } @else {
-                    – {{ formatDisplayDate(trip.checkOutDate) }} · {{ numberOfNights() }} {{ i18n.pick('đêm', numberOfNights() === 1 ? 'night' : 'nights') }}
-                  }
-                  · {{ trip.guests ?? 1 }} {{ i18n.pick('khách', (trip.guests ?? 1) === 1 ? 'guest' : 'guests') }}
-                </p>
-                <div class="flex flex-wrap gap-x-2 justify-between font-semibold" role="status">
-                  @if (isQuoteExpired()) {
-                    <span class="text-[var(--status-danger-fg)]">{{ i18n.pick('Báo giá đã hết hạn', 'Quote expired') }}</span>
-                  } @else {
-                    <span>{{ i18n.pick('Tổng tiền lưu trú', 'Stay total') }}</span>
-                    <strong class="text-[var(--brand-primary)] tabular-nums">{{ quoteTotal() | vndCurrency }}</strong>
+            <section data-testid="hold-mobile-summary" class="flex gap-3 sm:gap-5 items-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-3 sm:p-4 text-sm [overflow-wrap:anywhere]">
+              @if (stayImage(); as image) {
+                <div class="relative w-24 h-24 sm:w-36 shrink-0">
+                  <img [src]="image" alt="" (error)="skipImage(image)" class="w-full h-full object-cover rounded-xl" />
+                  @if (isIllustration(image)) {
+                    <span class="absolute bottom-1 inset-x-1 text-center text-xs text-white bg-black/70 py-0.5 rounded-md">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
                   }
                 </div>
-              </section>
+              }
+              <div class="min-w-0 flex-1 space-y-1">
+                <h2 class="font-display text-lg sm:text-xl font-bold">{{ property()?.name }}</h2>
+                <p class="text-[var(--text-secondary)]"><i class="pi pi-home text-xs" aria-hidden="true"></i> {{ price.roomTypeName }} · {{ trip.guests }} {{ i18n.pick('khách', trip.guests === 1 ? 'guest' : 'guests') }}</p>
+                <div data-testid="hold-stay-date-summary" class="flex items-center flex-wrap gap-x-2 tabular-nums font-semibold">
+                  {{ formatDisplayDate(trip.checkInDate) }}
+                  @if (trip.rentalType === 'Hourly') {
+                    {{ trip.checkInTime }} · {{ trip.durationHours }} {{ i18n.pick('giờ', 'h') }}
+                  } @else {
+                    <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i> {{ formatDisplayDate(trip.checkOutDate) }}
+                    <span class="font-normal text-[var(--text-secondary)]">{{ numberOfNights() }} {{ i18n.pick('đêm', numberOfNights() === 1 ? 'night' : 'nights') }}</span>
+                  }
+                </div>
+              </div>
+              <div class="hidden lg:block text-right">
+                <span>{{ i18n.pick('Tổng tiền lưu trú', 'Stay total') }}</span>
+                <strong class="block text-lg tabular-nums">{{ quoteTotal() | vndCurrency }}</strong>
+              </div>
+            </section>
             }
           }
           <!-- FORM CHECKOUT & TÓM TẮT ĐƠN ĐẶT PHÒNG -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            <!-- Cột Trái: Thông tin Người nhận phòng (7 cột) -->
-            <form
-              (ngSubmit)="confirmBooking()"
-              [attr.aria-busy]="isSubmitting()"
-              class="lg:col-span-7 min-w-0 bg-[var(--surface-card)] rounded-3xl p-4 sm:p-8 border border-[var(--border-strong)] shadow-md space-y-4 sm:space-y-6"
-            >
+          <form (ngSubmit)="confirmBooking()" [attr.aria-busy]="isSubmitting()" class="grid grid-cols-1 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] gap-4 lg:gap-6 items-start text-sm [overflow-wrap:anywhere]">
+            <div class="min-w-0 space-y-4">
+            <section class="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 border border-[var(--border-subtle)] space-y-4">
               <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
                 <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
                   <i class="pi pi-user" aria-hidden="true"></i>
@@ -659,7 +664,7 @@ type QuoteWithPromo = PublicQuoteDto;
                       <select
                         [ngModel]="selectedCountryCode()"
                         (ngModelChange)="onCountryCodeChange($event)"
-                        name="countryCode"
+                        name="countryCode" [disabled]="isSubmitting()"
                         [attr.aria-label]="i18n.pick('Chọn mã quốc gia', 'Select country calling code')"
                         class="w-28 sm:w-32 min-h-11 bg-[var(--control-bg)] border-r border-[var(--border-subtle)] px-2.5 py-2 text-xs font-bold text-[var(--text-primary)] outline-none cursor-pointer transition-colors shrink-0"
                       >
@@ -689,7 +694,7 @@ type QuoteWithPromo = PublicQuoteDto;
                         maxlength="20"
                         autocomplete="tel"
                         [placeholder]="phonePlaceholder()"
-                        class="w-full min-h-11 px-3 py-2 text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 outline-none !border-0 !rounded-none !bg-transparent !shadow-none focus:!ring-0 focus:!shadow-none focus-visible:!outline-none"
+                        class="min-w-0 w-full min-h-11 px-3 py-2 text-base sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] placeholder:opacity-100 outline-none !border-0 !rounded-none !bg-transparent !shadow-none focus:!ring-0 focus:!shadow-none focus-visible:!outline-none"
                       />
                     </div>
                     @if (isPhoneOtpVerified() || isAccountPhoneVerified()) {
@@ -769,6 +774,114 @@ type QuoteWithPromo = PublicQuoteDto;
                 </details>
               </div>
 
+            </section>
+            <div class="bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 border border-[var(--border-subtle)] space-y-4">
+              @if (quote(); as offer) {
+                <section data-testid="hold-promo-details" class="space-y-3 min-w-0" aria-labelledby="promo-title">
+                  <h2 id="promo-title" class="font-display text-lg font-bold">
+                    <i class="pi pi-ticket text-[var(--brand-primary)]" aria-hidden="true"></i>
+                    {{ i18n.pick('Ưu đãi', 'Discounts') }}
+                  </h2>
+                  @if (appliedPromoCode(); as code) {
+                    <div class="flex flex-wrap items-center gap-x-3 bg-[var(--status-success-bg)] text-[var(--status-success-fg)] rounded-xl px-3 py-1">
+                      <div class="flex-1 min-w-24 [overflow-wrap:anywhere]" role="status">
+                        <strong>{{ code }}</strong>
+                        <span class="block text-xs">{{ i18n.pick('Đã áp dụng', 'Applied') }}
+                          @if (offer.promoDiscountAmount) { · −{{ offer.promoDiscountAmount | vndCurrency }} }
+                        </span>
+                      </div>
+                      <button type="button" class="min-h-11 font-semibold text-sm underline" (click)="editPromo()" [disabled]="isApplyingPromo() || isSubmitting()">{{ i18n.pick('Đổi mã', 'Change code') }}</button>
+                      <button type="button" data-testid="hold-remove-promo" class="min-h-11 font-semibold text-sm underline" (click)="clearPromoCode()" [disabled]="isApplyingPromo() || isSubmitting()">{{ i18n.pick('Bỏ mã', 'Remove code') }}</button>
+                    </div>
+                  }
+                  @if (!appliedPromoCode() || editingPromo()) {
+                    <div class="flex items-center gap-2">
+                      <label for="hold-promo-input" class="sr-only">{{ i18n.pick('Mã khuyến mãi', 'Promo code') }}</label>
+                      <input id="hold-promo-input" name="promoCode" type="text" [ngModel]="promoCodeInput()"
+                        (ngModelChange)="promoCodeInput.set($event); promoError.set('')"
+                        (keydown.enter)="$event.preventDefault(); applyPromoCode()" [disabled]="isApplyingPromo() || isSubmitting()"
+                        [placeholder]="i18n.pick('Nhập mã ưu đãi', 'Enter promo code')" autocomplete="off" autocapitalize="characters" spellcheck="false"
+                        [attr.aria-describedby]="promoError() ? 'promo-error' : null"
+                        class="min-h-11 min-w-0 flex-1 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-base placeholder:text-sm placeholder:normal-case uppercase focus:ring-2 focus:ring-[var(--focus-ring)]" />
+                      <button type="button" (click)="applyPromoCode()" [disabled]="isApplyingPromo() || isSubmitting()"
+                        class="min-h-11 px-4 rounded-xl border border-[var(--brand-primary)] text-[var(--brand-primary)] font-semibold text-sm disabled:opacity-50 hover:bg-[var(--surface-subtle)]">{{ i18n.pick('Áp dụng', 'Apply') }}</button>
+                    </div>
+                    @if (appliedPromoCode()) {
+                      <button type="button" class="min-h-11 text-sm underline" (click)="cancelPromoEdit()" [disabled]="isApplyingPromo()">{{ i18n.pick('Giữ mã hiện tại', 'Keep current code') }}</button>
+                    }
+                    @if (deals().length) {
+                      <details>
+                        <summary class="min-h-11 py-3 text-sm font-semibold cursor-pointer text-[var(--brand-primary)]">{{ i18n.pick('Xem mã ưu đãi', 'View promo codes') }} ({{ deals().length }})</summary>
+                        @for (deal of deals(); track deal.id) {
+                          <button type="button" (click)="promoCodeInput.set(deal.code); applyPromoCode()" [disabled]="isApplyingPromo() || isSubmitting()"
+                            class="block w-full min-h-11 text-left border-t border-[var(--border-subtle)] py-2 text-sm [overflow-wrap:anywhere] hover:bg-[var(--surface-subtle)]">
+                            <strong>{{ deal.code }}</strong> · {{ deal.title }}
+                            @if (deal.description) { <span class="block text-xs text-[var(--text-secondary)]">{{ deal.description }}</span> }
+                          </button>
+                        }
+                      </details>
+                    }
+                  }
+                  @if (isApplyingPromo()) {
+                    <p role="status" class="text-sm">{{ i18n.pick('Đang cập nhật giá…', 'Updating quote…') }}</p>
+                  } @else if (promoError()) {
+                    <p id="promo-error" role="alert" class="text-sm text-[var(--status-danger-fg)]">{{ holdMessage(promoError(), 'Unable to update the quote. Please try again.') }}</p>
+                  }
+                <!-- Điểm thưởng thành viên (Loyalty Points Redemption) -->
+                @if (activeMembershipForProperty(); as membership) {
+                  @if (availableLoyaltyPoints() > 0 && maxRedeemablePoints() > 0) {
+                    <div class="p-3 rounded-2xl bg-[var(--surface-subtle)] space-y-2.5">
+                      <div class="flex items-center justify-between gap-2">
+                        <label for="hold-use-points" class="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer">
+                          <input
+                            id="hold-use-points" name="redeemPoints"
+                            type="checkbox"
+                            [ngModel]="useLoyaltyPoints()"
+                            (ngModelChange)="toggleUseLoyaltyPoints($event)"
+                            [disabled]="isSubmitting() || loading()"
+                            class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
+                          />
+                          <span>{{ i18n.pick('Dùng điểm thưởng thành viên', 'Use loyalty points') }}</span>
+                        </label>
+                        <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--text-primary)] tabular-nums">
+                          {{ membership.tier }} • {{ availableLoyaltyPoints() | number }} {{ i18n.pick('điểm', 'points') }}
+                        </span>
+                      </div>
+
+                      @if (useLoyaltyPoints()) {
+                        <div class="space-y-2 pt-1">
+                          <div class="flex items-center gap-2">
+                            <input
+                              type="range" name="pointRange"
+                              [attr.aria-label]="i18n.pick('Chọn số điểm thưởng quy đổi', 'Choose how many points to redeem')"
+                              [min]="0"
+                              [max]="maxRedeemablePoints()"
+                              [ngModel]="effectivePointsToRedeem()"
+                              (ngModelChange)="onPointsToRedeemChange($event)"
+                              [disabled]="isSubmitting()" class="min-w-0 flex-1 accent-[var(--brand-primary)] cursor-pointer"
+                            />
+                            <input
+                              id="hold-points-input" [disabled]="isSubmitting()"
+                              type="number" name="pointCount"
+                              [attr.aria-label]="i18n.pick('Số điểm thưởng quy đổi', 'Points to redeem')"
+                              [min]="0"
+                              [max]="maxRedeemablePoints()"
+                              [ngModel]="effectivePointsToRedeem()"
+                              (ngModelChange)="onPointsToRedeemChange($event)"
+                              class="w-24 min-h-11 px-2.5 py-1 rounded-lg border border-[var(--status-warning-border)] bg-[var(--surface-card)] text-xs font-mono font-bold text-[var(--text-primary)] text-right tabular-nums"
+                            />
+                          </div>
+                          <div class="flex items-center justify-between text-xs text-[var(--text-primary)] tabular-nums">
+                            <span>{{ i18n.pick('Tối đa', 'Up to') }} {{ maxRedeemablePoints() | number }} {{ i18n.pick('điểm (50% đơn)', 'points (50% of the total)') }}</span>
+                            <span class="font-bold text-[var(--status-success-fg)] tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
+                          </div>
+                        </div>
+                      }
+                    </div>
+                  }
+                }
+                </section>
+              }
               @if (showVnpay) {
                 <section class="space-y-3" aria-labelledby="payment-method-label">
                   <div>
@@ -803,7 +916,7 @@ type QuoteWithPromo = PublicQuoteDto;
                   <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <label
                       data-testid="hold-payment-scope-deposit"
-                      (click)="selectPaymentScope('deposit')"
+                      [class.opacity-70]="isSubmitting()"
                       class="min-h-11 rounded-2xl border p-3.5 cursor-pointer transition-all flex items-start gap-3 select-none"
                       [ngClass]="paymentScope() === 'deposit'
                         ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
@@ -835,7 +948,7 @@ type QuoteWithPromo = PublicQuoteDto;
 
                     <label
                       data-testid="hold-payment-scope-full"
-                      (click)="selectPaymentScope('full')"
+                      [class.opacity-70]="isSubmitting()"
                       class="min-h-11 rounded-2xl border p-3.5 cursor-pointer transition-all flex items-start gap-3 select-none"
                       [ngClass]="paymentScope() === 'full'
                         ? 'bg-[var(--brand-primary-50)] border-[var(--brand-primary)] ring-1 ring-[var(--brand-primary)]'
@@ -868,152 +981,13 @@ type QuoteWithPromo = PublicQuoteDto;
                 </fieldset>
               }
 
-              <!-- Compact mobile-only policy reminder above Submit CTA -->
-              @if (quote()) {
-                <div
-                  data-testid="mobile-hold-policy-reminder"
-                  class="lg:hidden p-3.5 rounded-2xl bg-[var(--surface-subtle)] text-xs text-[var(--text-secondary)] space-y-1"
-                >
-                  <div class="flex flex-wrap justify-between gap-x-2 text-sm font-semibold text-[var(--text-primary)] tabular-nums">
-                    <span>{{ i18n.pick('Tổng tiền lưu trú', 'Stay total') }}</span>
-                    <span>{{ quoteTotal() | vndCurrency }}</span>
-                  </div>
-                  <div class="flex items-center justify-between gap-2 font-bold text-[var(--text-primary)]">
-                    <span>{{ paymentScope() === 'full' ? i18n.pick('Thanh toán trước 100%:', 'Pay in full now:') : i18n.pick('Đặt cọc giữ chỗ (', 'Room deposit (') + effectiveDepositRatePercent() + '%):' }}</span>
-                    <span class="font-sans text-sm text-[var(--brand-primary)] tabular-nums whitespace-nowrap">{{ (paymentScope() === 'full' ? quoteTotal() : effectiveDepositRequired()) | vndCurrency }}</span>
-                  </div>
-                  <p class="leading-relaxed text-pretty">
-                    {{ i18n.pick('Miễn phí hủy trước', 'Free cancellation before') }} <strong class="text-[var(--text-primary)]">{{ effectiveFreeCancellationHours() }} {{ i18n.pick('giờ', 'hours') }}</strong> &bull; {{ i18n.pick('Hủy lượt giữ phòng chưa thanh toán', 'Cancel an unpaid hold') }} <strong class="text-[var(--status-success-fg)]">0đ</strong>.
-                  </p>
-                </div>
-              }
+            </div>
+            </div>
 
-              @if (isQuoteExpired()) {
-                <button
-                  type="button"
-                  data-testid="hold-refresh-expired-quote-btn"
-                  (click)="loadPreview()"
-                  [disabled]="loading() || isSubmitting()"
-                  class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
-                >
-                  <i class="pi pi-refresh text-base" [class.animate-spin]="loading()" aria-hidden="true"></i>
-                  <span>{{ i18n.pick('Làm mới báo giá phòng', 'Refresh room quote') }}</span>
-                </button>
-              } @else {
-                <button
-                  type="submit"
-                  [disabled]="loading() || isSubmitting() || isApplyingPromo() || !quote()"
-                  class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
-                >
-                  @if (isSubmitting()) {
-                    <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
-                    <span>{{ i18n.pick('Đang xử lý giữ phòng…', 'Placing your room on hold…') }}</span>
-                  } @else if (!isPhoneOtpVerified() && !isAccountPhoneVerified()) {
-                    <i class="pi pi-shield text-base" aria-hidden="true"></i>
-                    <span>{{ i18n.pick('Nhận mã SMS để giữ phòng', 'Get an SMS code to hold the room') }}</span>
-                  } @else {
-                    <i class="pi pi-check text-base" aria-hidden="true"></i>
-                    <span>{{ i18n.pick('Xác nhận giữ phòng ngay', 'Confirm room hold') }}</span>
-                  }
-                </button>
-              }
-
-              <!-- INLINE ERROR PANEL DƯỚI NÚT XÁC NHẬN GIỮ PHÒNG (KHÔNG TRÙNG TOAST, KHÔNG CHE GIAO DIỆN) -->
-              @if (holdError(); as err) {
-                <div
-                  role="alert"
-                  aria-live="assertive"
-                  class="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] shadow-2xs space-y-2 transition-all animate-in fade-in"
-                >
-                  <div class="flex items-start justify-between gap-3">
-                    <div class="flex items-start gap-3 min-w-0">
-                      <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
-                        <i class="pi" [ngClass]="err.type === 'network' ? 'pi-wifi text-xs' : 'pi-exclamation-triangle text-sm'" aria-hidden="true"></i>
-                      </div>
-                      <div class="min-w-0">
-                        <h4 class="text-xs font-bold uppercase tracking-wider">
-                          {{ holdMessage(err.title) }}
-                        </h4>
-                        <p class="text-xs mt-0.5 leading-relaxed">
-                          {{ holdMessage(err.message) }}
-                        </p>
-                        @if (err.note || err.isRetryable) {
-                          <div class="flex items-center gap-1.5 text-xs font-medium mt-1.5 pt-1.5 border-t border-[var(--status-danger-border)]">
-                            <i class="pi pi-shield text-xs" aria-hidden="true"></i>
-                            <span>{{ holdMessage(err.note) || i18n.pick('Thông tin đã nhập vẫn được giữ lại.', 'Your details have been saved.') }}</span>
-                          </div>
-                        }
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      (click)="clearHoldError()"
-                      class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
-                      [title]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
-                      [attr.aria-label]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
-                    >
-                      <i class="pi pi-times text-xs" aria-hidden="true"></i>
-                    </button>
-                  </div>
-                </div>
-              }
-            </form>
-
-            <!-- Cột Phải: Báo giá & Chi tiết chỗ nghỉ (5 cột) -->
-            <section class="lg:col-span-5 bg-[var(--surface-card)] rounded-3xl p-6 sm:p-7 border border-[var(--border-strong)] shadow-md space-y-5 lg:sticky lg:top-24">
-              <div class="flex items-center gap-2.5 pb-3 border-b border-[var(--border-subtle)]">
-                <div class="w-8 h-8 rounded-xl bg-[var(--status-success-bg)] text-[var(--status-success-fg)] flex items-center justify-center font-bold text-sm">
-                  <i class="pi pi-receipt" aria-hidden="true"></i>
-                </div>
-                <div>
-                  <h2 class="font-display text-lg font-bold text-[var(--text-primary)]">{{ i18n.pick('Tóm tắt Đơn Đặt', 'Booking summary') }}</h2>
-                  <p class="text-xs text-[var(--text-muted)]">{{ i18n.pick('Báo giá chính thức từ hệ thống', 'Current price quote') }}</p>
-                </div>
-              </div>
-
+            <section class="min-w-0 bg-[var(--surface-card)] rounded-2xl p-4 sm:p-6 border border-[var(--border-subtle)] space-y-4 lg:sticky lg:top-24">
+              <h2 class="font-display text-xl font-bold">{{ i18n.pick('Chi tiết thanh toán', 'Payment details') }}</h2>
               @if (quote(); as price) {
                 <div data-testid="hold-summary-groups" class="space-y-4">
-                  <!-- Nhóm 1: Cơ sở, Hạng phòng & Lịch lưu trú -->
-                  <div data-testid="hold-summary-stay-group" class="p-4 rounded-2xl bg-[var(--surface-subtle)] space-y-2.5 text-xs">
-                    <div class="pb-2.5 border-b border-[var(--border-subtle)] space-y-1">
-                      <div class="font-bold text-sm text-[var(--text-primary)]">{{ property()?.name }}</div>
-                      <div class="text-xs text-[var(--brand-primary)] font-semibold flex items-center gap-1.5">
-                        <i class="pi pi-home" aria-hidden="true"></i> {{ price.roomTypeName }}
-                      </div>
-                    </div>
-
-                    <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>{{ i18n.pick('Hình thức thuê:', 'Stay type:') }}</span>
-                      <span class="font-bold text-[var(--text-primary)]">
-                        {{ stay()?.rentalType === 'Hourly' ? i18n.pick('Thuê theo giờ', 'Hourly') : (stay()?.rentalType === 'Overnight' ? i18n.pick('Thuê qua đêm', 'Overnight') : i18n.pick('Thuê theo ngày', 'Daily')) }}
-                      </span>
-                    </div>
-
-                    @if (stay()?.rentalType === 'Hourly') {
-                      <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                        <span>{{ i18n.pick('Thời gian:', 'Time:') }}</span>
-                        <span data-testid="hold-stay-date-summary" class="font-bold text-[var(--text-primary)] tabular-nums">
-                          {{ formatDisplayDate(stay()?.checkInDate) }} ({{ i18n.pick('từ', 'from') }} {{ stay()?.checkInTime }}, {{ stay()?.durationHours }}h)
-                        </span>
-                      </div>
-                    } @else {
-                      <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                        <span>{{ i18n.pick('Lịch lưu trú:', 'Stay dates:') }}</span>
-                        <span data-testid="hold-stay-date-summary" class="font-bold text-[var(--text-primary)] tabular-nums inline-flex items-center gap-1">
-                          <span>{{ formatDisplayDate(stay()?.checkInDate) }}</span>
-                          <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
-                          <span>{{ formatDisplayDate(stay()?.checkOutDate) }} ({{ numberOfNights() }} {{ i18n.pick('đêm', numberOfNights() === 1 ? 'night' : 'nights') }})</span>
-                        </span>
-                      </div>
-                    }
-
-                    <div class="flex items-center justify-between text-[var(--text-secondary)]">
-                      <span>{{ i18n.pick('Số lượng khách:', 'Guests:') }}</span>
-                      <span class="font-bold text-[var(--text-primary)] tabular-nums">{{ stay()?.guests ?? 1 }} {{ i18n.pick('khách', (stay()?.guests ?? 1) === 1 ? 'guest' : 'guests') }}</span>
-                    </div>
-                  </div>
-
                   <!-- Nhóm 2: Chi tiết giá, Ưu đãi, Tổng tiền & Hiệu lực báo giá -->
                   <div data-testid="hold-summary-pricing-group" class="pt-3.5 border-t border-[var(--border-subtle)] space-y-3">
                     <div class="space-y-1.5 text-xs">
@@ -1036,126 +1010,6 @@ type QuoteWithPromo = PublicQuoteDto;
                       }
                     </div>
 
-                    <!-- Mã khuyến mãi (Promo Code) -->
-                    <details
-                      data-testid="hold-promo-details"
-                      [open]="!!(appliedPromoCode() || promoError() || promoCodeInput().trim())"
-                      class="p-3 rounded-2xl bg-[var(--surface-subtle)] group"
-                    >
-                      <summary class="min-h-11 flex items-center justify-between gap-2 text-xs font-bold text-[var(--text-primary)] cursor-pointer select-none list-none">
-                        <span class="inline-flex items-center gap-1.5">
-                          <i class="pi pi-ticket text-[var(--brand-primary)] text-xs" aria-hidden="true"></i>
-                          <span>{{ i18n.pick('Mã khuyến mãi', 'Promo code') }} <span class="text-[var(--text-muted)] font-normal">{{ i18n.pick('(tùy chọn)', '(optional)') }}</span></span>
-                        </span>
-                        <span class="inline-flex items-center gap-2">
-                          @if (appliedPromoCode(); as applied) {
-                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[var(--status-success-bg)] text-[var(--status-success-fg)] border border-[var(--status-success-border)] font-mono font-bold text-xs">
-                              {{ applied }}
-                            </span>
-                          }
-                          <i class="pi pi-chevron-down text-xs text-[var(--text-muted)] transition-transform group-open:rotate-180" aria-hidden="true"></i>
-                        </span>
-                      </summary>
-
-                      <div class="pt-2.5 space-y-2.5">
-                        <label for="hold-promo-input" class="sr-only">{{ i18n.pick('Mã khuyến mãi', 'Promo code') }}</label>
-                        <div class="flex items-center gap-2">
-                          <input
-                            id="hold-promo-input"
-                            type="text"
-                            [ngModel]="promoCodeInput()"
-                            (ngModelChange)="promoCodeInput.set($event)"
-                            (keyup.enter)="applyPromoCode()"
-                            name="promoCode"
-                            [placeholder]="i18n.pick('Nhập mã ưu đãi (VD: SUMMER20)', 'Enter a promo code (e.g. SUMMER20)')"
-                            class="min-h-11 flex-1 min-w-0 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] font-mono uppercase focus:outline-hidden focus:border-[var(--focus-ring)]"
-                          />
-                          @if (appliedPromoCode()) {
-                            <button
-                              type="button"
-                              (click)="clearPromoCode()"
-                              [disabled]="isApplyingPromo() || isSubmitting()"
-                              class="min-h-11 px-3 py-2 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] hover:bg-[var(--surface-canvas)] text-[var(--text-primary)] font-semibold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-                            >
-                              {{ i18n.pick('Bỏ mã', 'Remove code') }}
-                            </button>
-                          }
-                          <button
-                            type="button"
-                            (click)="applyPromoCode()"
-                            [disabled]="isApplyingPromo() || isSubmitting()"
-                            class="min-h-11 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-xs transition-colors cursor-pointer shrink-0 disabled:opacity-50"
-                          >
-                            {{ isApplyingPromo() ? i18n.pick('Đang kiểm tra...', 'Checking…') : i18n.pick('Áp dụng', 'Apply') }}
-                          </button>
-                        </div>
-
-                        @if (promoError()) {
-                          <p role="alert" class="text-xs font-medium text-[var(--status-danger-fg)]">
-                            {{ holdMessage(promoError(), 'This promo code cannot be applied to this stay.') }}
-                          </p>
-                        } @else if (quoteWithPromo()?.promoDiscountAmount) {
-                          <p class="text-xs font-semibold text-[var(--status-success-fg)] tabular-nums">
-                            {{ i18n.pick('Đã giảm', 'You saved') }} {{ quoteWithPromo()?.promoDiscountAmount | vndCurrency }} {{ i18n.pick('từ mã', 'with code') }} {{ quoteWithPromo()?.promoCode }}.
-                          </p>
-                        }
-                      </div>
-                    </details>
-
-                    <!-- Điểm thưởng thành viên (Loyalty Points Redemption) -->
-                    @if (activeMembershipForProperty(); as membership) {
-                      @if (availableLoyaltyPoints() > 0 && maxRedeemablePoints() > 0) {
-                        <div class="p-3 rounded-2xl bg-[var(--status-warning-bg)] space-y-2.5">
-                          <div class="flex items-center justify-between gap-2">
-                            <label for="hold-use-points" class="flex items-center gap-2 text-xs font-bold text-[var(--status-warning-fg)] cursor-pointer">
-                              <input
-                                id="hold-use-points"
-                                type="checkbox"
-                                [ngModel]="useLoyaltyPoints()"
-                                (ngModelChange)="toggleUseLoyaltyPoints($event)"
-                                [disabled]="isSubmitting() || loading()"
-                                class="w-4 h-4 rounded border-[var(--border-strong)] text-[var(--brand-primary)] focus:ring-[var(--focus-ring)] cursor-pointer"
-                              />
-                              <span>{{ i18n.pick('Dùng điểm thưởng thành viên', 'Use loyalty points') }}</span>
-                            </label>
-                            <span class="px-2 py-0.5 rounded-full text-xs font-bold bg-[var(--surface-card)] text-[var(--status-warning-fg)] tabular-nums">
-                              {{ membership.tier }} • {{ availableLoyaltyPoints() | number }} {{ i18n.pick('điểm', 'points') }}
-                            </span>
-                          </div>
-
-                          @if (useLoyaltyPoints()) {
-                            <div class="space-y-2 pt-1">
-                              <div class="flex items-center gap-2">
-                                <input
-                                  type="range"
-                                  [attr.aria-label]="i18n.pick('Chọn số điểm thưởng quy đổi', 'Choose how many points to redeem')"
-                                  [min]="0"
-                                  [max]="maxRedeemablePoints()"
-                                  [ngModel]="effectivePointsToRedeem()"
-                                  (ngModelChange)="onPointsToRedeemChange($event)"
-                                  class="flex-1 accent-[var(--brand-primary)] cursor-pointer"
-                                />
-                                <input
-                                  id="hold-points-input"
-                                  type="number"
-                                  [attr.aria-label]="i18n.pick('Số điểm thưởng quy đổi', 'Points to redeem')"
-                                  [min]="0"
-                                  [max]="maxRedeemablePoints()"
-                                  [ngModel]="effectivePointsToRedeem()"
-                                  (ngModelChange)="onPointsToRedeemChange($event)"
-                                  class="w-24 min-h-11 px-2.5 py-1 rounded-lg border border-[var(--status-warning-border)] bg-[var(--surface-card)] text-xs font-mono font-bold text-[var(--text-primary)] text-right tabular-nums"
-                                />
-                              </div>
-                              <div class="flex items-center justify-between text-xs text-[var(--status-warning-fg)] tabular-nums">
-                                <span>{{ i18n.pick('Tối đa', 'Up to') }} {{ maxRedeemablePoints() | number }} {{ i18n.pick('điểm (50% đơn)', 'points (50% of the total)') }}</span>
-                                <span class="font-bold text-[var(--status-success-fg)] tabular-nums">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
-                              </div>
-                            </div>
-                          }
-                        </div>
-                      }
-                    }
-
                     <!-- Tổng tiền lưu trú & Hiệu lực báo giá -->
                     <div class="pt-3 border-t border-[var(--border-strong)] space-y-2">
                       @if (estimatedPointsDiscount() > 0) {
@@ -1168,7 +1022,7 @@ type QuoteWithPromo = PublicQuoteDto;
                           <span class="font-sans tabular-nums whitespace-nowrap">-{{ estimatedPointsDiscount() | vndCurrency }}</span>
                         </div>
                       }
-                      <div class="flex items-baseline justify-between gap-2">
+                      <div class="flex flex-wrap items-baseline justify-between gap-2">
                         <span class="text-xs font-semibold text-[var(--text-secondary)] uppercase tracking-wide">{{ i18n.pick('Tổng tiền lưu trú:', 'Stay total:') }}</span>
                         <strong class="text-2xl font-sans font-bold tracking-tight text-[var(--text-primary)] tabular-nums whitespace-nowrap">
                           {{ estimatedFinalTotal() | vndCurrency }}
@@ -1190,7 +1044,7 @@ type QuoteWithPromo = PublicQuoteDto;
                         <button
                           type="button"
                           (click)="loadPreview()"
-                          [disabled]="loading() || isSubmitting()"
+                          [disabled]="loading() || isSubmitting() || isApplyingPromo()"
                           class="min-h-11 px-3 py-1.5 rounded-xl bg-[var(--surface-subtle)] hover:bg-[var(--border-subtle)] text-[var(--brand-primary)] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
                         >
                           <i class="pi pi-refresh text-xs" [class.animate-spin]="loading()" aria-hidden="true"></i>
@@ -1240,6 +1094,18 @@ type QuoteWithPromo = PublicQuoteDto;
                     </div>
                   }
                 </div>
+                <div data-testid="hold-due" role="status" class="space-y-2 bg-[var(--surface-subtle)] rounded-xl p-4 tabular-nums">
+                  <div class="flex flex-wrap justify-between items-baseline gap-x-2 font-bold text-[var(--brand-primary)]">
+                    <span>{{ i18n.pick('Thanh toán sau khi giữ phòng', 'Pay after placing the hold') }}</span>
+                    <strong class="text-xl">{{ amountDue() | vndCurrency }}</strong>
+                  </div>
+                  @if (quoteTotal() > amountDue()) {
+                    <div class="flex flex-wrap justify-between gap-x-2">
+                      <span>{{ i18n.pick('Trả tại lễ tân', 'Pay at reception') }}</span>
+                      <strong>{{ (quoteTotal() - amountDue()) | vndCurrency }}</strong>
+                    </div>
+                  }
+                </div>
               } @else {
                 <div class="text-center py-6 text-[var(--text-muted)] text-xs space-y-3">
                   <div>
@@ -1257,8 +1123,84 @@ type QuoteWithPromo = PublicQuoteDto;
                   </button>
                 </div>
               }
+              @if (isQuoteExpired()) {
+                <button
+                  type="button"
+                  data-testid="hold-refresh-expired-quote-btn"
+                  (click)="loadPreview()"
+                  [disabled]="loading() || isSubmitting()"
+                  class="w-full min-h-12 px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-fg)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+                >
+                  <i class="pi pi-refresh text-base" [class.animate-spin]="loading()" aria-hidden="true"></i>
+                  <span>{{ i18n.pick('Làm mới báo giá phòng', 'Refresh room quote') }}</span>
+                </button>
+              } @else {
+                <div data-testid="mobile-sticky-quote-bar" class="fixed bottom-0 left-0 right-0 z-40 flex items-center gap-3 border-t border-[var(--border-subtle)] bg-[var(--surface-card)] px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:static lg:block lg:border-0 lg:p-0">
+                  <div class="lg:hidden text-xs shrink-0 whitespace-nowrap">
+                    <span>{{ paymentScope() === 'full' ? i18n.pick('Trả toàn bộ', 'Pay in full') : i18n.pick('Đặt cọc', 'Deposit') }}</span>
+                    <strong class="block tabular-nums text-sm">{{ amountDue() | vndCurrency }}</strong>
+                  </div>
+                <button
+                  type="submit"
+                  [disabled]="loading() || isSubmitting() || isApplyingPromo() || !quote()"
+                  class="flex-1 min-w-0 lg:w-full min-h-12 px-2 sm:px-4 py-2 rounded-xl bg-[var(--brand-cta)] hover:bg-[var(--brand-cta-hover)] text-[var(--brand-cta-fg,#FFFFFF)] font-bold text-sm sm:text-base shadow-md hover:shadow-lg transition-all flex items-center justify-center gap-2 cursor-pointer disabled:bg-[var(--surface-subtle)] disabled:text-[var(--text-muted)] disabled:border disabled:border-[var(--border-subtle)] disabled:opacity-100 disabled:shadow-none disabled:cursor-not-allowed"
+                >
+                  @if (isSubmitting()) {
+                    <i class="pi pi-spin pi-spinner text-base" aria-hidden="true"></i>
+                    <span>{{ i18n.pick('Đang xử lý giữ phòng…', 'Placing your room on hold…') }}</span>
+                  } @else if (!isPhoneOtpVerified() && !isAccountPhoneVerified()) {
+                    <i class="pi pi-shield text-base" aria-hidden="true"></i>
+                    <span>{{ i18n.pick('Nhận mã SMS để giữ phòng', 'Get an SMS code to hold the room') }}</span>
+                  } @else {
+                    <i class="pi pi-check text-base" aria-hidden="true"></i>
+                    <span>{{ i18n.pick('Xác nhận giữ phòng ngay', 'Confirm room hold') }}</span>
+                  }
+                </button>
+                </div>
+              }
+
+              <!-- INLINE ERROR PANEL DƯỚI NÚT XÁC NHẬN GIỮ PHÒNG (KHÔNG TRÙNG TOAST, KHÔNG CHE GIAO DIỆN) -->
+              @if (holdError(); as err) {
+                <div
+                  role="alert"
+                  aria-live="assertive"
+                  class="p-4 rounded-2xl bg-[var(--status-danger-bg)] border border-[var(--status-danger-border)] text-[var(--status-danger-fg)] shadow-2xs space-y-2 transition-all animate-in fade-in"
+                >
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="flex items-start gap-3 min-w-0">
+                      <div class="w-8 h-8 rounded-xl bg-[var(--surface-card)] flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                        <i class="pi" [ngClass]="err.type === 'network' ? 'pi-wifi text-xs' : 'pi-exclamation-triangle text-sm'" aria-hidden="true"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="text-xs font-bold uppercase tracking-wider">
+                          {{ holdMessage(err.title) }}
+                        </h4>
+                        <p class="text-xs mt-0.5 leading-relaxed">
+                          {{ holdMessage(err.message) }}
+                        </p>
+                        @if (err.note || err.isRetryable) {
+                          <div class="flex items-center gap-1.5 text-xs font-medium mt-1.5 pt-1.5 border-t border-[var(--status-danger-border)]">
+                            <i class="pi pi-shield text-xs" aria-hidden="true"></i>
+                            <span>{{ holdMessage(err.note) || i18n.pick('Thông tin đã nhập vẫn được giữ lại.', 'Your details have been saved.') }}</span>
+                          </div>
+                        }
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      (click)="clearHoldError()"
+                      class="min-h-11 min-w-11 flex items-center justify-center hover:opacity-80 p-1 -mr-1 -mt-1 rounded-lg transition-colors cursor-pointer shrink-0"
+                      [title]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
+                      [attr.aria-label]="i18n.pick('Đóng thông báo', 'Dismiss notification')"
+                    >
+                      <i class="pi pi-times text-xs" aria-hidden="true"></i>
+                    </button>
+                  </div>
+                </div>
+              }
             </section>
-          </div>
+          </form>
         }
         <!-- MODAL XAC THUC SO DIEN THOAI FIREBASE SMS OTP (DUAL VERIFICATION GATE) -->
         <app-phone-otp-modal
@@ -1348,6 +1290,31 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
   readonly promoCodeInput = signal<string>('');
   readonly appliedPromoCode = signal<string | null>(null);
   readonly isApplyingPromo = signal<boolean>(false);
+  readonly editingPromo = signal(false);
+  readonly isIllustration = isSystemFallbackImageUrl;
+  private readonly failedImages = signal<ReadonlySet<string>>(new Set());
+  skipImage(url: string): void {
+    this.failedImages.update(images => new Set(images).add(url));
+  }
+
+  private readonly selectedRoom = signal<PublicRoomTypeDto | null>(null);
+  readonly stayImage = computed(() => {
+    const hotel = this.property();
+    if (!hotel) return '';
+    const failed = this.failedImages();
+    const selected = this.selectedRoom();
+    const room = selected?.id === this.roomTypeId() ? selected
+      : hotel.availableRoomTypes?.find(item => item.roomTypeId === this.roomTypeId());
+    if (room) {
+      const photos = assignedGalleryPhotos([room.imageUrl, ...(room.images ?? [])], failed);
+      if (photos.length) return photos[0];
+    }
+    // A combined gallery can start with a photo from another room type.
+    if (hotel.hasRoomGallery) return '';
+    return resolvePropertyGallery(hotel.name, hotel.thumbnailUrl || hotel.imageUrl, hotel.galleryUrls,
+      hotel.propertyTypeName, hotel.addressLine).find(url => url && !failed.has(url)) ?? '';
+  });
+  readonly deals = signal<PromotionDealDto[]>([]);
   readonly promoError = signal<string>('');
   readonly specialRequests = signal<string>('');
   readonly guestMe = signal<GuestMeDto | null>(null);
@@ -1516,9 +1483,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       }
     }
 
-    const promo =
-      this.appliedPromoCode()?.trim() ||
-      (typeof raw['promoCode'] === 'string' ? raw['promoCode'].trim().toUpperCase() : '');
+    const promo = this.appliedPromoCode()?.trim();
     if (promo) {
       result['promoCode'] = promo;
     }
@@ -1735,6 +1700,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
 
   readonly quoteTotal = computed<number>(() => this.estimatedFinalTotal());
 
+  readonly amountDue = computed(() => this.paymentScope() === 'full' ? this.quoteTotal() : this.effectiveDepositRequired());
   readonly paymentScope = signal<'deposit' | 'full'>('deposit');
   private autoClampedToFull = false;
 
@@ -2070,13 +2036,6 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       const incomingPromo = typeof queryParams?.['promoCode'] === 'string'
         ? queryParams['promoCode'].trim().toUpperCase()
         : '';
-      if (incomingPromo) {
-        this.promoCodeInput.set(incomingPromo);
-        this.appliedPromoCode.set(incomingPromo);
-      } else if (wasTokenActive) {
-        this.promoCodeInput.set('');
-        this.appliedPromoCode.set(null);
-      }
 
       this.restoreDraftFromSessionStorage(queryParams);
 
@@ -2090,6 +2049,8 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         incomingPromo || null
       ]);
       if (wasTokenActive || (isFirstRun && previewSig) || (previewSig && previewSig !== this.lastPreviewParamsSig)) {
+        this.appliedPromoCode.set(incomingPromo || null);
+        this.promoCodeInput.set(incomingPromo);
         this.lastPreviewParamsSig = previewSig;
         this.loadPreview();
       }
@@ -2111,6 +2072,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.holdError.set(null);
     this.promoError.set('');
     this.isApplyingPromo.set(false);
+    this.editingPromo.set(false);
+    this.deals.set([]);
+    this.failedImages.set(new Set());
+    this.selectedRoom.set(null);
     this.quote.set(null);
     this.isQuoteExpired.set(false);
     this.quoteRemainingSeconds.set(0);
@@ -2151,6 +2116,31 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
         switchMap(property => {
           if (generation !== this.requestGeneration) throw new Error('Yêu cầu đã thay đổi.');
           this.property.set(property);
+          const roomId = params['roomTypeId'];
+          if (property.hasRoomGallery && !property.availableRoomTypes?.some(room =>
+            room.roomTypeId === roomId && (room.imageUrl || room.images?.length)
+          )) {
+            this.publicBookingService.getRoomTypes(property.slug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: rooms => {
+                if (generation !== this.requestGeneration) return;
+                this.selectedRoom.set(rooms.find(room => room.id === roomId) ?? null);
+              },
+              error: () => { /* An optional photo must never block the quote. */ }
+            });
+          }
+          if (property.tenantSlug?.trim()) {
+            this.publicBookingService.getPromotions(property.tenantSlug).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+              next: deals => {
+                if (generation !== this.requestGeneration) return;
+                this.deals.set(deals.filter(d => d.code?.trim() && d.remainingUsageForUser !== 0
+                  && (!d.rentalType || d.rentalType === stay.rentalType)
+                  && (!d.minNights || d.minNights <= this.numberOfNights())
+                  && (!d.stayStartsOn || d.stayStartsOn <= stay.checkInDate || d.stayStartsOn < stay.checkOutDate)
+                  && (!d.stayEndsOn || d.stayEndsOn >= stay.checkInDate)));
+              },
+              error: () => { /* Manual entry stays available when the catalog is offline. */ }
+            });
+          }
           const quotePayload: CalculatePublicQuoteRequest = {
             propertySlug: params['propertySlug'],
             roomTypeId: params['roomTypeId'],
@@ -2163,11 +2153,10 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       ).subscribe({
         next: price => {
           if (generation !== this.requestGeneration || !this.acceptPreviewPrice(price)) return;
-          const typedPrice = price as QuoteWithPromo;
-          if (typedPrice.promoCode) {
-            this.appliedPromoCode.set(typedPrice.promoCode);
-            this.promoCodeInput.set(typedPrice.promoCode);
-          }
+          const code = (price as PublicQuoteDto).promoCode?.trim().toUpperCase() || null;
+          this.appliedPromoCode.set(code);
+          this.promoCodeInput.set(code ?? activePromo ?? '');
+          if (activePromo && !code) this.promoError.set('Mã khuyến mãi không hợp lệ, đã hết hạn hoặc không đủ điều kiện áp dụng.');
           this.quote.set(price);
           this.loading.set(false);
           this.startQuoteCountdown(price.expiresAtUtc);
@@ -2220,10 +2209,20 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.requoteWithPromo(candidate);
   }
 
-  clearPromoCode(): void {
+  editPromo(): void {
+    this.editingPromo.set(true);
     this.promoCodeInput.set('');
-    this.appliedPromoCode.set(null);
     this.promoError.set('');
+  }
+
+  cancelPromoEdit(): void {
+    this.editingPromo.set(false);
+    this.promoCodeInput.set(this.appliedPromoCode() ?? '');
+    this.promoError.set('');
+  }
+
+  clearPromoCode(): void {
+    this.cancelPromoEdit();
     this.requoteWithPromo(null);
   }
 
@@ -2244,14 +2243,12 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
     this.isApplyingPromo.set(true);
     this.promoError.set('');
 
-    const payload: CalculatePublicQuoteRequest = {
+    defer(() => this.publicBookingService.calculateQuote({
       propertySlug: params['propertySlug'],
       roomTypeId: params['roomTypeId'],
       ...publicStayInterval(stay, property),
       ...(promoCode ? { promoCode } : {})
-    };
-
-    this.publicBookingService.calculateQuote(payload).pipe(
+    })).pipe(
       takeUntilDestroyed(this.destroyRef)
     ).subscribe({
       next: price => {
@@ -2261,28 +2258,23 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
           this.promoError.set('Chưa có tổng tiền mới. Báo giá trước vẫn được giữ nguyên.');
           return;
         }
-        const typedPrice = price as QuoteWithPromo;
-        const resolvedCode = promoCode ? (typedPrice.promoCode || promoCode) : null;
-        this.appliedPromoCode.set(resolvedCode);
-        if (resolvedCode) {
-          this.promoCodeInput.set(resolvedCode);
-        }
-        this.quote.set(price);
         this.isApplyingPromo.set(false);
-        this.isQuoteExpired.set(false);
-        this.startQuoteCountdown(price.expiresAtUtc);
-        if (resolvedCode) {
-          this.showToast(
-            'Đã áp dụng mã khuyến mãi',
-            `Mã ${resolvedCode} đã được áp dụng vào báo giá chính thức.`,
-            'info'
-          );
+        const resolvedCode = (price as PublicQuoteDto).promoCode?.trim().toUpperCase() || null;
+        if (resolvedCode !== promoCode || !(Date.parse(price.expiresAtUtc ?? '') > Date.now())) {
+          this.promoError.set('Không thể cập nhật ưu đãi. Báo giá trước vẫn được giữ nguyên.');
+          return;
         }
+        this.appliedPromoCode.set(resolvedCode);
+        this.cancelPromoEdit();
+        this.quote.set(price);
+        this.startQuoteCountdown(price.expiresAtUtc);
       },
       error: err => {
         if (generation !== this.requestGeneration) return;
         this.isApplyingPromo.set(false);
-        this.promoError.set(this.extractPromoErrorMessage(err));
+        this.promoError.set(promoCode && err instanceof HttpErrorResponse && err.status === 400
+          ? this.extractPromoErrorMessage(err)
+          : 'Không thể cập nhật ưu đãi. Báo giá trước vẫn được giữ nguyên.');
       }
     });
   }
@@ -2576,10 +2568,7 @@ export class BookingHoldPageComponent implements OnInit, OnDestroy, HasUnsavedCh
       this.verifiedE164Phone.set(verifiedE164 || null);
       this.verifiedFirebaseIdToken.set(event.firebaseIdToken);
       this.isPhoneOtpVerified.set(true);
-      if (!this.validateForm()) {
-        return;
-      }
-      this.executeCreateHold(event.firebaseIdToken);
+      this.confirmBooking();
     }
   }
 
