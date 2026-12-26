@@ -125,6 +125,32 @@ describe('InvoiceLedgerComponent', () => {
     component = fixture.componentInstance;
   });
 
+  it('defaults to the Vietnam accounting month across UTC year boundaries', () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-31T17:05:00Z'));
+      const ledger = TestBed.createComponent(InvoiceLedgerComponent);
+      expect(ledger.componentInstance.selectedMonthValue()).toBe('2027-01');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('uses the reservation ID for the PDF and clears loading when saving fails', () => {
+    vi.stubGlobal('URL', class extends URL {
+      static override createObjectURL(): never { throw new Error('blocked'); }
+    });
+    try {
+      component.downloadPdf('res-1', 'INV-20261110-LUX1');
+      expect(mockInvoiceService.downloadInvoicePdf).toHaveBeenCalledWith('res-1');
+      expect(component.downloadingReservationId()).toBeNull();
+      expect(mockAlertService.toastError).toHaveBeenCalled();
+      expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('loads monthly AR summary and ledger invoices on initialization', () => {
     fixture.detectChanges();
 

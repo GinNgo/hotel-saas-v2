@@ -24,6 +24,8 @@ import {
   getTodayVietnamDateString,
   formatUtcDateTimeString
 } from './payments.page';
+import { CashierShiftService } from '../../core/services/cashier-shift.service';
+import { CashierShiftDto, CurrentCashierShiftResponse } from '../../core/models/cashier-shift.model';
 import { PaymentService } from '../../core/services/payment.service';
 import { ServiceCatalogService } from '../../core/services/service-catalog.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -256,6 +258,118 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
         { provide: AlertService, useValue: mockAlertService }
       ]
     }).compileComponents();
+  });
+
+  describe('Live cashier reconciliation', () => {
+    const shift: CashierShiftDto = {
+      id: 'shift-01', tenantId: 'tenant-01', propertyId: 'prop-1111',
+      cashierUserId: 'u1', cashierName: 'Thu ngân', shiftCode: 'CS-01',
+      status: 'Open', openedAtUtc: '2026-12-26T01:00:00Z',
+      openingFloatVnd: 500000, cashRevenueVnd: 0, transferRevenueVnd: 0,
+      refundPayoutVnd: 0, expectedCashVnd: 500000
+    };
+    const opened = { hasActiveShift: true, shift };
+    const closed = { hasActiveShift: false, shift: null };
+    const close = { actualCountedCashVnd: 500000 };
+    const current = vi.fn();
+    const openShift = vi.fn();
+    const closeShift = vi.fn();
+    const history = vi.fn();
+
+    beforeEach(() => {
+      current.mockReset().mockReturnValue(of(opened));
+      openShift.mockReset().mockReturnValue(of(shift));
+      closeShift.mockReset().mockReturnValue(of({ ...shift, status: 'Closed' }));
+      history.mockReset().mockReturnValue(of({ items: [shift] }));
+      TestBed.overrideProvider(CashierShiftService, {
+        useValue: { getCurrentShift: current, getHistory: history, openShift, closeShift }
+      });
+      hasPermissionMock.mockReturnValue(true);
+      fixture = TestBed.createComponent(PaymentsPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+    });
+
+    it.each([PaymentMethod.Cash, PaymentMethod.BankTransfer])('refreshes the server balance after method %s', method => {
+      component.loadFolio(sampleFolio.reservationId);
+      component.paymentAmount = 500000;
+      component.paymentMethod.set(method);
+      component.isBankTransferConfirmed.set(true);
+      const expected = method === PaymentMethod.Cash ? 1000000 : 500000;
+      current.mockReturnValueOnce(of({ ...opened, shift: { ...shift, expectedCashVnd: expected } }));
+      mockPaymentService.createPayment.mockReturnValueOnce(of({ ...samplePaymentCreated, method, amount: 500000 }));
+      component.submitPayment(sampleFolio.reservationId);
+      expect(current).toHaveBeenCalledTimes(2);
+      expect(history).toHaveBeenCalledTimes(2);
+      expect(component.activeCashierShift()?.expectedCashVnd).toBe(expected);
+      expect(mockPaymentService.createPayment).toHaveBeenCalledTimes(1);
+    });
+
+    it('refreshes after payout in this property only, ignoring a superseded read', () => {
+      const pending = new Subject<CurrentCashierShiftResponse>();
+      current.mockReturnValueOnce(pending);
+      component.loadCashierShiftData();
+      component.onCloseCashierShift(close);
+      expect(closeShift).not.toHaveBeenCalled();
+      component.onRefundPaid('prop-2222');
+      expect(current).toHaveBeenCalledTimes(2);
+      current.mockReturnValueOnce(of({ ...opened, shift: { ...shift, expectedCashVnd: 400000 } }));
+      component.onRefundPaid('prop-1111');
+      pending.next(opened);
+      expect(component.activeCashierShift()?.expectedCashVnd).toBe(400000);
+      expect(mockPaymentService.getPaymentSummary).toHaveBeenCalledTimes(2);
+    });
+
+    it('never closes against stale cash after a failed read, and can retry without another payment', () => {
+      current.mockReturnValueOnce(throwError(() => ({ status: 503 })));
+      component.loadCashierShiftData();
+      fixture.detectChanges();
+      component.onCloseCashierShift(close);
+      component.onOpenCashierShift({ openingFloatVnd: 500000 });
+      expect(closeShift).not.toHaveBeenCalled();
+      expect(openShift).not.toHaveBeenCalled();
+      expect(fixture.nativeElement.querySelector('[data-testid="expected-cash-value"]')).toBeNull();
+      fixture.nativeElement.querySelector('[data-testid="retry-shift-btn"]').click();
+      expect(component.activeCashierShift()).toEqual(shift);
+      expect(component.cashierShiftError()).toBeNull();
+      expect(mockPaymentService.createPayment).not.toHaveBeenCalled();
+    });
+
+    it('cancels previous reads on branch changes and rejects a mismatched shift', () => {
+      const pending = new Subject<CurrentCashierShiftResponse>();
+      current.mockReturnValueOnce(pending);
+      component.loadCashierShiftData();
+      activePropertyIdSignal.set('prop-2222');
+      fixture.detectChanges();
+      pending.next(opened);
+      expect(component.activeCashierShift()).toBeNull();
+      expect(component.cashierShiftHistory()).toEqual([]);
+      component.onCloseCashierShift(close);
+      expect(closeShift).not.toHaveBeenCalled();
+    });
+
+    it('requires a new count if the expected balance changed before confirmation', () => {
+      current.mockReturnValueOnce(of({ ...opened, shift: { ...shift, expectedCashVnd: 1700000 } }));
+      component.onCloseCashierShift(close);
+      expect(closeShift).not.toHaveBeenCalled();
+      expect(component.activeCashierShift()?.expectedCashVnd).toBe(1700000);
+      expect(component.cashierShiftError()).toContain('kiểm đếm lại');
+    });
+
+    it('reloads after close and reopen, with no concurrent close during collection', () => {
+      component.isSubmittingPayment.set(true);
+      component.onCloseCashierShift(close);
+      expect(closeShift).not.toHaveBeenCalled();
+      component.isSubmittingPayment.set(false);
+      current.mockReturnValueOnce(of(opened)).mockReturnValueOnce(of(closed));
+      component.onCloseCashierShift(close);
+      expect(closeShift).toHaveBeenCalledWith(shift.id, close);
+      expect(component.activeCashierShift()).toBeNull();
+      component.onOpenCashierShift({ openingFloatVnd: 500000 });
+      expect(openShift).toHaveBeenCalledTimes(1);
+      expect(component.activeCashierShift()).toEqual(shift);
+      expect(current).toHaveBeenCalledTimes(4);
+    });
   });
 
   // =========================================================================
@@ -844,6 +958,22 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       const utcDate = new Date('2026-10-12T10:00:00.000Z');
       const vnDateString = getTodayVietnamDateString(utcDate);
       expect(vnDateString).toBe('2026-10-12');
+    });
+
+    it('keeps the selected calendar day unchanged for shift and transaction filters', () => {
+      fixture = TestBed.createComponent(PaymentsPage);
+      component = fixture.componentInstance;
+      fixture.detectChanges();
+      const picked = new Date(2028, 1, 29, 23, 59);
+      component.onShiftDateObjChange(picked);
+      component.onSummaryDateObjChange(picked);
+      component.onFilterDateFromChange(picked);
+      component.onFilterDateToChange(picked);
+      expect([component.shiftDate, component.summaryDate, component.filterDateFrom, component.filterDateTo])
+        .toEqual(Array(4).fill('2028-02-29'));
+      component.onFilterDateFromChange(null);
+      component.onFilterDateToChange(null);
+      expect([component.filterDateFrom, component.filterDateTo]).toEqual(['', '']);
     });
 
     it('should format UTC timestamp clearly with explicit UTC suffix', () => {

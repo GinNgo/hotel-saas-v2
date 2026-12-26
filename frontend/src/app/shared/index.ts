@@ -18,6 +18,7 @@ export * from './components/room-detail-modal/room-detail-modal.component';
 export * from './components/searchable-select/searchable-select.component';
 export * from './components/google-map-picker/google-map-picker.component';
 export * from './components/form-field/form-field.component';
+export * from './components/dialog-actions/dialog-actions.component';
 export * from './components/notification-bell/notification-bell.component';
 export * from './components/breadcrumb/breadcrumb.component';
 export * from './components/chart-card/chart-card.component';

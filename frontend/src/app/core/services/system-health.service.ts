@@ -10,12 +10,12 @@ export interface SystemReadinessResponse {
 }
 
 export interface SystemReadinessResult {
-  status: 'ready' | 'degraded';
-  database: 'connected' | 'unreachable';
+  status: 'ready' | 'degraded' | 'unknown';
+  database: 'connected' | 'unreachable' | 'unknown';
   timestamp: string;
   latencyMs: number;
   httpStatus: number;
-  errorMessage?: string;
+  issue?: 'database' | 'invalid-response' | 'unavailable';
 }
 
 export interface ObservabilitySettingsDto {
@@ -99,35 +99,34 @@ export class SystemHealthService {
   checkReadiness(): Observable<SystemReadinessResult> {
     const startedAt = nowMs();
 
-    return this.http.get<SystemReadinessResponse>(this.readinessUrl, { observe: 'response' }).pipe(
-      map(res => {
-        const latencyMs = Math.max(0, Math.round(nowMs() - startedAt));
-        const body = res.body;
-        const isReady = body?.status === 'ready' && res.status >= 200 && res.status < 300;
-        const dbConnected = body?.database === 'connected';
-        return {
-          status: isReady ? 'ready' : 'degraded',
-          database: dbConnected ? 'connected' : 'unreachable',
-          timestamp: body?.timestamp || new Date().toISOString(),
-          latencyMs,
-          httpStatus: res.status
-        } satisfies SystemReadinessResult;
-      }),
-      catchError((err: HttpErrorResponse) => {
-        const latencyMs = Math.max(0, Math.round(nowMs() - startedAt));
-        const body = err?.error && typeof err.error === 'object' ? (err.error as SystemReadinessResponse) : null;
-        return of<SystemReadinessResult>({
-          status: 'degraded',
-          database: body?.database === 'connected' ? 'connected' : 'unreachable',
-          timestamp: body?.timestamp || new Date().toISOString(),
-          latencyMs,
-          httpStatus: err?.status || 0,
-          errorMessage:
-            err?.status === 503
-              ? 'Cơ sở dữ liệu hiện không thể kết nối.'
-              : 'Không thể kết nối tới điểm kiểm tra /health/ready.'
-        });
-      })
+    // Match the two HTTP/body pairs returned by WebApi. A proxy page or a
+    // network error does not provide any evidence about database connectivity.
+    const result = (httpStatus: number, body: SystemReadinessResponse | null): SystemReadinessResult => {
+      const timing = {
+        httpStatus,
+        latencyMs: Math.max(0, Math.round(nowMs() - startedAt)),
+        timestamp: typeof body?.timestamp === 'string' && Number.isFinite(Date.parse(body.timestamp))
+          ? body.timestamp
+          : new Date().toISOString()
+      };
+      if (httpStatus === 200 && body?.status === 'ready' && body.database === 'connected') {
+        return { ...timing, status: 'ready', database: 'connected' };
+      }
+      if (httpStatus === 503 && body?.status === 'degraded' && body.database === 'unreachable') {
+        return { ...timing, status: 'degraded', database: 'unreachable', issue: 'database' };
+      }
+      return {
+        ...timing,
+        status: 'unknown',
+        database: 'unknown',
+        issue: httpStatus === 200 || httpStatus === 503 ? 'invalid-response' : 'unavailable'
+      };
+    };
+
+    return this.http.get<SystemReadinessResponse>(this.readinessUrl, { observe: 'response', timeout: 10000 }).pipe(
+      map(res => result(res.status, res.body)),
+      // Angular also reports invalid JSON on HTTP 200 through the error channel.
+      catchError((err: HttpErrorResponse) => of(result(err.status || 0, err.status === 503 ? err.error : null)))
     );
   }
 

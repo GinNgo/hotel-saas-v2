@@ -16,7 +16,7 @@ import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
 import { DatePicker } from 'primeng/datepicker';
-import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
+import { parseCalendarDate, formatCalendarDate, getTodayVnDateString, parseDateParts } from '../../core/utils/date-time.util';
 import { Router } from '@angular/router';
 import { HasUnsavedChanges } from '../../core/guards/unsaved-changes.guard';
 import { AdminContractsService } from '../../core/services/admin-contracts.service';
@@ -359,8 +359,7 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
         aria-labelledby="create-contract-modal-title"
         cdkTrapFocus
         [cdkTrapFocusAutoCapture]="true"
-        (keydown.escape)="showCreateModal.set(false)"
-        (click)="showCreateModal.set(false)"
+        (click)="closeCreateModal()"
       >
           <div
             (click)="$event.stopPropagation()"
@@ -373,7 +372,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
               </div>
               <button
                 type="button"
-                (click)="showCreateModal.set(false)"
+                (click)="closeCreateModal()"
+                [disabled]="isSaving()"
                 aria-label="Đóng cửa sổ tạo hợp đồng"
                 class="min-w-11 min-h-11 rounded-xl flex items-center justify-center text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
               >
@@ -414,8 +414,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
                   <label for="contract-cycle-select" class="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">Chu kỳ thanh toán</label>
                   <select
                     id="contract-cycle-select"
-                    [(ngModel)]="newBillingCycle"
-                    (ngModelChange)="onPlanSelected(); suggestEndDate()"
+                    [ngModel]="newBillingCycle"
+                    (ngModelChange)="onBillingCycleChange($event)"
                     class="w-full min-h-11 px-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                   >
                     @for (cycle of cycles; track cycle) {
@@ -501,7 +501,8 @@ type ContractSortField = 'contractNumber' | 'tenantName' | 'startDate' | 'contra
             <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/80 border-t border-slate-100 dark:border-slate-700 flex items-center justify-end gap-3">
               <button
                 type="button"
-                (click)="showCreateModal.set(false)"
+                (click)="closeCreateModal()"
+                [disabled]="isSaving()"
                 class="min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 Hủy bỏ
@@ -560,24 +561,27 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   newRepName = '';
   newRepEmail = '';
   newRepPhone = '';
-  newStartDate = '';
-  newEndDate = '';
+  // Keep the same Date reference across change detection passes. A fresh Date on each
+  // read causes NgModel to schedule a new write to PrimeNG, even for the same day.
+  private startDate: Date | null = null;
+  newEndDateValue: Date | null = null;
 
   private initialCreateSnapshot = '';
 
   get newStartDateValue(): Date | null {
-    return parseCalendarDate(this.newStartDate);
+    return this.startDate;
   }
   set newStartDateValue(val: Date | null) {
-    this.newStartDate = formatCalendarDate(val);
+    if (formatCalendarDate(val) === this.newStartDate) return;
+    this.startDate = val;
     this.suggestEndDate();
   }
 
-  get newEndDateValue(): Date | null {
-    return parseCalendarDate(this.newEndDate);
+  get newStartDate(): string {
+    return formatCalendarDate(this.startDate);
   }
-  set newEndDateValue(val: Date | null) {
-    this.newEndDate = formatCalendarDate(val);
+  get newEndDate(): string {
+    return formatCalendarDate(this.newEndDateValue);
   }
   newContractValue = 6990000;
   newTerms = 'Bên A cam kết cung cấp dịch vụ hạ tầng SaaS Hotel v2 với SLA 99.9%, hỗ trợ backup hàng ngày và bảo mật tuyệt đối.';
@@ -620,8 +624,12 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
     });
   });
 
-  @HostListener('document:keydown.escape')
-  onEscapeKey(): void {
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event?: Event): void {
+    if (!event?.defaultPrevented) this.closeCreateModal();
+  }
+
+  closeCreateModal(): void {
     if (this.showCreateModal() && !this.isSaving()) {
       this.showCreateModal.set(false);
     }
@@ -694,16 +702,26 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   private initDefaultDates(): void {
-    const today = new Date();
-    this.newStartDateValue = today;
+    this.startDate = parseCalendarDate(getTodayVnDateString());
+    this.suggestEndDate();
+  }
+
+  onBillingCycleChange(cycle: ContractBillingCycle): void {
+    if (cycle === this.newBillingCycle) return;
+    this.newBillingCycle = cycle;
+    this.onPlanSelected();
+    this.suggestEndDate();
   }
 
   suggestEndDate(): void {
     const start = this.newStartDateValue;
-    if (!start) return;
+    if (!start) {
+      this.newEndDateValue = null;
+      return;
+    }
     const month = start.getMonth() + contractMonths[this.newBillingCycle];
     const lastDay = new Date(start.getFullYear(), month + 1, 0).getDate();
-    this.newEndDateValue = new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay));
+    this.newEndDateValue = new Date(start.getFullYear(), month, Math.min(start.getDate(), lastDay), 12);
   }
 
   loadContracts(): void {
@@ -767,6 +785,7 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
   }
 
   submitCreateContract(): void {
+    if (this.isSaving()) return;
     if (!this.newTenantId.trim()) {
       this.alertService.error('Vui lòng nhập TenantId');
       return;
@@ -776,6 +795,14 @@ export class AdminContractsPage implements OnInit, HasUnsavedChanges {
       return;
     }
 
+    if (!parseDateParts(this.newStartDate) || !parseDateParts(this.newEndDate)) {
+      this.alertService.error('Vui lòng chọn ngày bắt đầu và ngày kết thúc hợp lệ.');
+      return;
+    }
+    if (this.newEndDate <= this.newStartDate) {
+      this.alertService.error('Ngày kết thúc hợp đồng phải sau ngày bắt đầu.');
+      return;
+    }
     this.isSaving.set(true);
     const req: CreateTenantContractRequest = {
       tenantId: this.newTenantId.trim(),

@@ -406,6 +406,21 @@ describe('ReportsPage (Multi-Property Group Analytics & Branch Reports)', () => 
     revokeUrlSpy.mockRestore();
   });
 
+  it('only downloads once during a pending export and restores the buttons on failure', () => {
+    const response = new Subject<Blob>();
+    mockReportService.exportPdf.mockReturnValueOnce(response);
+    component.exportPdf();
+    component.exportPdf();
+    expect(mockReportService.exportPdf).toHaveBeenCalledTimes(1);
+    expect(component.isExporting()).toBe(true);
+
+    response.error(new Error('offline'));
+
+    expect(component.isExporting()).toBe(false);
+    expect(mockAlertService.toastError).toHaveBeenCalled();
+    expect(mockAlertService.toastSuccess).not.toHaveBeenCalled();
+  });
+
   it('9. should default to "branch", hide "group" tab, and send propertyId when user is single-branch staff', () => {
     mockAuthService.isTenantWide = false;
     mockAuthService.activePropertyId.set('prop-branch-01');

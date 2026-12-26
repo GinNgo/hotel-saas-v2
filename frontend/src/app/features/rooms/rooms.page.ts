@@ -1,3 +1,4 @@
+import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListener, Injector, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -72,6 +73,7 @@ export interface TimelineDateCol {
     ReactiveFormsModule,
     FormsModule,
     PageHeaderComponent,
+    TranslatePipe,
     StatusBadgeComponent,
     EmptyStateComponent,
     LoadingSpinnerComponent,
@@ -83,7 +85,7 @@ export interface TimelineDateCol {
   template: `
     <div class="max-w-7xl mx-auto space-y-3 pb-12">
       <!-- Page Header -->
-      <app-page-header title="Sơ đồ phòng">
+      <app-page-header [title]="'rooms.mapTitle' | t">
         <div class="flex items-center gap-2 flex-wrap">
           <!-- View Mode Toggle Button -->
           <div class="inline-flex flex-wrap rounded-xl bg-slate-100 p-1 border border-slate-200">
@@ -95,7 +97,7 @@ export interface TimelineDateCol {
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-th-large text-xs"></i>
-              <span>Theo tầng</span>
+              <span>{{ 'rooms.byFloor' | t }}</span>
             </button>
             <button
               type="button"
@@ -105,7 +107,7 @@ export interface TimelineDateCol {
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-calendar text-xs"></i>
-              <span>Lịch phòng</span>
+              <span>{{ 'rooms.roomCalendar' | t }}</span>
             </button>
             <button
               type="button"
@@ -115,7 +117,7 @@ export interface TimelineDateCol {
               class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <i class="pi pi-list text-xs"></i>
-              <span>Danh sách</span>
+              <span>{{ 'rooms.tableView' | t }}</span>
             </button>
           </div>
 

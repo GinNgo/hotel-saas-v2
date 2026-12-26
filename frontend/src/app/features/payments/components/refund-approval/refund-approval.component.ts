@@ -1,3 +1,6 @@
+import { formatCalendarDate } from '../../../../core/utils/date-time.util';
+import { I18nService } from '../../../../core/i18n/i18n.service';
+import { methodCode, methodLabel, statusLabel, parseTransactionRef, type ParsedTransactionRef } from '../../../../core/utils/payment-display';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -10,6 +13,7 @@ import {
   effect,
   inject,
   input,
+  output,
   signal,
   untracked
 } from '@angular/core';
@@ -27,7 +31,6 @@ import {
   RefundRequestDetailDto,
   GetRefundRequestsFilter,
   ConfirmRefundPayoutRequest,
-  PAYMENT_METHOD_LABELS,
   PaymentMethod
 } from '../../../../core/models/payment.model';
 
@@ -35,42 +38,7 @@ import { PaginationComponent } from '../../../../shared/components/pagination/pa
 import { EmptyStateComponent } from '../../../../shared/components/empty-state/empty-state.component';
 import { BusinessDateTimePipe, VndCurrencyPipe } from '../../../../shared';
 
-export interface ParsedTransactionRef {
-  businessRef: string | null;
-  idempotencyKey: string | null;
-  actorUserId: string | null;
-  isDeposit: boolean;
-  raw: string;
-}
-
-export function parseTransactionRef(raw: string | null | undefined): ParsedTransactionRef {
-  if (!raw || !raw.trim()) {
-    return { businessRef: null, idempotencyKey: null, actorUserId: null, isDeposit: false, raw: '' };
-  }
-
-  const str = raw.trim();
-  const isDeposit = str.includes('[PURPOSE:DEPOSIT]');
-
-  const ikMatch = str.match(/\[IK:([^\]]+)\]/);
-  const idempotencyKey = ikMatch ? ikMatch[1] : null;
-
-  const byMatch = str.match(/\[BY:([^\]]+)\]/);
-  const actorUserId = byMatch ? byMatch[1] : null;
-
-  let cleaned = str
-    .replace(/\[PURPOSE:DEPOSIT\]/g, '')
-    .replace(/\[IK:[^\]]+\]/g, '')
-    .replace(/\[BY:[^\]]+\]/g, '')
-    .trim();
-
-  return {
-    businessRef: cleaned.length > 0 ? cleaned : null,
-    idempotencyKey,
-    actorUserId,
-    isDeposit,
-    raw: str
-  };
-}
+export { parseTransactionRef, type ParsedTransactionRef } from '../../../../core/utils/payment-display';
 
 export function cleanBankTransactionRef(raw: string | null | undefined): string | null {
   if (!raw || !raw.trim()) return null;
@@ -949,13 +917,13 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
                         <td class="py-2.5 px-3">
                           <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium"
                                 [class]="p.statusName === 'Completed' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-600'">
-                            {{ p.statusName }}
+                            {{ paymentStatusLabel(p.statusName) }}
                           </span>
                         </td>
                         <td class="py-2.5 px-3">
                           @if (parsed.businessRef) {
                             <span class="font-mono text-slate-900 font-medium text-xs">{{ parsed.businessRef }}</span>
-                          } @else if (p.methodName === 'Cash' || p.methodName === '1') {
+                          } @else if (methodCode(p.methodName) === PaymentMethod.Cash) {
                             <span class="text-slate-500 italic text-[11px] flex items-center gap-1">
                               <i class="pi pi-money-bill text-[10px] text-slate-400"></i>
                               <span>Thu tiền mặt tại quầy</span>
@@ -963,14 +931,9 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
                           } @else {
                             <span class="text-slate-400 italic text-[11px]">Thu thủ công — Chưa có mã tham chiếu</span>
                           }
-                          @if (parsed.idempotencyKey) {
-                            <div class="text-[10px] text-slate-400 mt-0.5 truncate max-w-[200px]" title="Mã chống trùng lặp: {{ parsed.idempotencyKey }}">
-                              Mã đối chiếu: {{ parsed.idempotencyKey }}
-                            </div>
-                          }
                         </td>
                         <td class="py-2.5 px-3 text-slate-500 tabular-nums whitespace-nowrap">
-                          {{ (p.paidAtUtc || p.createdAtUtc) | date:'dd/MM/yyyy HH:mm' }}
+                          {{ (p.paidAtUtc || p.createdAtUtc) | businessDateTime }}
                         </td>
                       </tr>
                     }
@@ -1319,6 +1282,9 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
 })
 export class RefundApprovalComponent implements OnInit, OnDestroy {
   private readonly paymentService = inject(PaymentService);
+  private readonly i18n = inject(I18nService, { optional: true });
+  readonly methodCode = methodCode;
+  readonly paymentStatusLabel = (value: string) => statusLabel(value, this.i18n);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
   private readonly cdr = inject(ChangeDetectorRef, { optional: true });
@@ -1333,6 +1299,7 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   /** Mã đặt phòng truyền từ thông báo để tự động lọc và mở chi tiết hoàn tiền */
   readonly initialSearchCode = input<string | null>(null);
   readonly autoOpenTrigger = input<number>(0);
+  readonly payoutConfirmed = output<string>();
 
   // Context Signals
   readonly isMobile = signal<boolean>(typeof window !== 'undefined' && window.innerWidth < 768);
@@ -1477,8 +1444,8 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
     const filter: GetRefundRequestsFilter = {
       propertyId: propId,
       status: this.statusFilter() !== 'all' ? this.statusFilter() : undefined,
-      dateFrom: this.dateFromObj ? this.formatDateOnly(this.dateFromObj) : undefined,
-      dateTo: this.dateToObj ? this.formatDateOnly(this.dateToObj) : undefined,
+      dateFrom: this.dateFromObj ? formatCalendarDate(this.dateFromObj) : undefined,
+      dateTo: this.dateToObj ? formatCalendarDate(this.dateToObj) : undefined,
       searchTerm: this.searchTerm.trim() || undefined,
       page: this.pageIndex,
       pageSize: this.pageSize
@@ -1709,6 +1676,8 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
           next: () => {
             this.isSubmitting.set(false);
             this.closeActionModal();
+            if (this.activePropertyId() !== propId) return;
+            this.payoutConfirmed.emit(propId);
             this.alertService.toastSuccess('Đã xác nhận chi trả hoàn tiền thành công.');
             this.refreshCurrentDetailAndList();
             this.cdr?.markForCheck();
@@ -1741,15 +1710,9 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
     this.loadRefundRequests();
   }
 
-  private formatDateOnly(d: Date): string {
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    return `${y}-${m}-${day}`;
-  }
 
   getMethodLabel(method: string | number): string {
-    return PAYMENT_METHOD_LABELS[method as PaymentMethod] || String(method);
+    return methodLabel(method, this.i18n);
   }
 
   parseTxRef(raw: string | null | undefined): ParsedTransactionRef {

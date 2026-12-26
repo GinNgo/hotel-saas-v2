@@ -216,6 +216,59 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     );
   });
 
+  it('keeps each DatePicker model stable between checks, even after editing other fields', () => {
+    component.ngOnInit();
+    component.openCreateModal();
+    const start = component.newStartDateValue;
+    const end = component.newEndDateValue;
+    expect(start).toBeInstanceOf(Date);
+    expect(end).toBeInstanceOf(Date);
+    component.newRepName = 'Nguyễn An';
+    expect(component.newStartDateValue).toBe(start);
+    expect(component.newEndDateValue).toBe(end);
+    component.newStartDateValue = new Date(2028, 1, 29);
+    expect(component.newStartDate).toBe('2028-02-29');
+    expect(component.newEndDate).toBe('2029-02-28');
+    expect(component.newEndDateValue).toBe(component.newEndDateValue);
+  });
+
+  it('recalculates only on a changed start or billing cycle and resets on reopening', () => {
+    component.ngOnInit();
+    component.openCreateModal();
+    component.newStartDateValue = new Date(2028, 0, 31);
+    component.newEndDateValue = new Date(2029, 1, 2);
+    component.newStartDateValue = new Date(2028, 0, 31, 17);
+    expect(component.newEndDate).toBe('2029-02-02');
+    component.onBillingCycleChange('Monthly');
+    expect(component.newEndDate).toBe('2028-02-29');
+    expect(component.newContractValue).toBe(699000);
+    component.onEscapeKey();
+    expect(component.showCreateModal()).toBe(false);
+    component.openCreateModal();
+    expect(component.newBillingCycle).toBe('Annual');
+    expect(component.hasUnsavedChanges()).toBe(false);
+    expect(component.newEndDateValue?.getFullYear()).toBe(component.newStartDateValue!.getFullYear() + 1);
+  });
+
+  it('rejects empty or reversed dates and sends date-only values after correction', () => {
+    component.ngOnInit();
+    component.openCreateModal();
+    component.newRepName = 'Nguyễn An';
+    component.newRepEmail = 'an@example.test';
+    component.newStartDateValue = null;
+    component.submitCreateContract();
+    expect(mockContractsService.createContract).not.toHaveBeenCalled();
+    component.newStartDateValue = new Date(2028, 2, 1);
+    component.newEndDateValue = new Date(2028, 1, 29);
+    component.submitCreateContract();
+    expect(mockContractsService.createContract).not.toHaveBeenCalled();
+    component.newEndDateValue = new Date(2029, 2, 1);
+    component.submitCreateContract();
+    expect(mockContractsService.createContract).toHaveBeenCalledWith(
+      expect.objectContaining({ startDate: '2028-03-01', endDate: '2029-03-01' })
+    );
+  });
+
   it('quotes each cycle and clamps month ends', () => {
     component.ngOnInit();
     component.openCreateModal();
