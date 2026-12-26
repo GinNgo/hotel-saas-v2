@@ -27,11 +27,11 @@ Nhóm sử dụng GitHub Actions để tích hợp, kiểm thử, đóng gói v�
 
 | Tệp cấu hình | Phạm vi kích hoạt | Nội dung thực hiện |
 | - | - | - |
-| [ci.yml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/ci.yml) | Push và Pull Request vào `main`, `develop` | Build Backend, Frontend, chạy kiểm thử tự động, thu thập độ phủ Backend và kiểm tra bảo mật. |
-| [cd-vps.yml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/cd-vps.yml) | Push vào `main`, `develop` hoặc kích hoạt thủ công | Kiểm tra cách ly dữ liệu, đóng gói Docker image, đẩy lên GHCR và triển khai VPS theo điều kiện cấu hình. |
-| [playwright-e2e.yml](https://github.com/GinNgo/hotel-saas-v2/blob/develop/.github/workflows/playwright-e2e.yml) | Kích hoạt thủ công | Chạy kiểm thử End-to-End bằng Playwright theo phạm vi lựa chọn, lưu báo cáo và minh chứng. |
+| [ci.yml](../../../.github/workflows/ci.yml) | Push và Pull Request vào `main`, `develop` | Build Backend, Frontend, chạy kiểm thử tự động, thu thập độ phủ Backend và kiểm tra bảo mật. |
+| [cd-vps.yml](../../../.github/workflows/cd-vps.yml) | Push vào `main`, `develop` hoặc kích hoạt thủ công | Kiểm tra cách ly dữ liệu, đóng gói Docker image, đẩy lên GHCR và triển khai VPS theo điều kiện cấu hình. |
+| [playwright-e2e.yml](../../../.github/workflows/playwright-e2e.yml) | Kích hoạt thủ công | Chạy kiểm thử End-to-End bằng Playwright theo phạm vi lựa chọn, lưu báo cáo và minh chứng. |
 
-Các tệp cấu hình được quản lý tại thư mục [.github/workflows](https://github.com/GinNgo/hotel-saas-v2/tree/develop/.github/workflows).
+Các tệp cấu hình được quản lý tại thư mục [.github/workflows](https://github.com/GinNgo/hotel-saas-v2/tree/main/.github/workflows).
 
 ## 3. Quy trình tích hợp và triển khai
 
@@ -63,7 +63,7 @@ Bước triển khai lên VPS được thực hiện tự động khi pipeline c
 
 Playwright được sử dụng để kiểm tra các luồng nghiệp vụ trên trình duyệt. Pipeline được kích hoạt thủ công, cho phép lựa chọn phạm vi kiểm thử và lưu báo cáo kết quả.
 
-Kế hoạch, kịch bản và kết quả kiểm thử được trình bày tại [Báo cáo kế hoạch và kết quả kiểm thử hệ thống](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md).
+Kế hoạch, kịch bản và kết quả kiểm thử được trình bày tại [Báo cáo kế hoạch và kết quả kiểm thử hệ thống](35-Kiem-thu.md).
 
 ## 4. Tổng hợp lịch sử chạy pipeline
 
@@ -91,7 +91,7 @@ Trong 56 tác vụ đã thực hiện và có kết quả, 49 tác vụ thành c
 
 ### 5.1. Các lượt chạy tại mốc thống kê
 
-[Phụ lục 36A](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36A-Lich-su.md) liệt kê toàn bộ 885 lượt theo tháng. Bảng dưới đây tập trung vào CI từ #617 và CD từ #250.
+[Phụ lục 36A](36A-Lich-su.md) liệt kê toàn bộ 885 lượt theo tháng. Bảng dưới đây tập trung vào CI từ #617 và CD từ #250.
 
 | Giờ VN | Lượt chạy | Mã Git | Kết quả | Bước VPS |
 | - | - | - | - | - |
@@ -148,7 +148,7 @@ Nhật ký triển khai ghi nhận HTTP 200 ở `/health` và `/health/ready`, H
 | [Trạng thái sẵn sàng](https://luxustay.duckdns.org/health/ready) | HTTP 200 · `ready` |
 | [Đặt phòng](https://luxustay.duckdns.org/booking) | HTTP 200 · `main-AJFKXHDQ.js` · 1.152.732 byte |
 
-Tệp JavaScript chính trên Staging và tệp dựng cục bộ từ `644f454e` có cùng SHA-256, `429451e49951f17200f62a596cec371d3d3af1d45e712d89e497e54ea0606290`. Phép so sánh xác nhận tệp giao diện. Nhật ký CD cung cấp căn cứ cho phiên bản máy chủ. [Mục 35](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md) ghi lại các ca đã chạy trực tiếp.
+Tệp JavaScript chính trên Staging và tệp dựng cục bộ từ `644f454e` có cùng SHA-256, `429451e49951f17200f62a596cec371d3d3af1d45e712d89e497e54ea0606290`. Phép so sánh xác nhận tệp giao diện. Nhật ký CD cung cấp căn cứ cho phiên bản máy chủ. [Mục 35](35-Kiem-thu.md) ghi lại các ca đã chạy trực tiếp.
 
 ### 6.2. Bản hợp nhất K7 lúc 02:33 ngày 25/12
 
@@ -158,7 +158,7 @@ Tệp JavaScript chính trên Staging và tệp dựng cục bộ từ `644f454e
 
 Ngày 25/12/2026 lúc 02:33:05, [CD #257](https://github.com/GinNgo/hotel-saas-v2/actions/runs/51652738778/job/159664753246) hoàn tất cập nhật VPS từ nhánh `main` tại [`f5653e52`](https://github.com/GinNgo/hotel-saas-v2/tree/f5653e525b3bf7eff302cb291cecebdb814178b3). Lúc 02:33, trang chủ, trang đặt phòng, `/health` và `/health/ready` trả HTTP 200. Hai phản hồi trạng thái lần lượt là `healthy` và `ready`.
 
-Nhóm so sánh `main-DHYURTMA.js` (1.160.637 byte) với tệp dựng cục bộ từ cây mã Frontend trùng với bản triển khai. Giá trị SHA-256 của hai tệp cùng là `f2a87c37fdd844f2b1d4c7a7f5a8c4834a91f56c14ab0f014acca4ebaa0e3e81`. [Bốn ca công khai](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35B-Playwright.md) đều đạt khi chạy lại sau triển khai.
+Nhóm so sánh `main-DHYURTMA.js` (1.160.637 byte) với tệp dựng cục bộ từ cây mã Frontend trùng với bản triển khai. Giá trị SHA-256 của hai tệp cùng là `f2a87c37fdd844f2b1d4c7a7f5a8c4834a91f56c14ab0f014acca4ebaa0e3e81`. [Bốn ca công khai](35B-Playwright.md) đều đạt khi chạy lại sau triển khai.
 
 ### 6.3. Phiên bản triển khai lúc 19:16 ngày 25/12
 
@@ -191,7 +191,7 @@ Ngày 17/12/2026, nhóm thực hiện diễn tập sao lưu, phục hồi cơ s�
 
 Kết quả được ghi nhận trong phạm vi dữ liệu và Docker image sử dụng tại buổi diễn tập.
 
-Minh chứng: [Báo cáo diễn tập sao lưu, phục hồi và rollback](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md).
+Minh chứng: [Báo cáo diễn tập sao lưu, phục hồi và rollback](../dr/DR-ROLLBACK-BACKUP-RESTORE-WEEK11.md).
 
 ## 8. Môi trường triển khai và tài liệu liên quan
 
@@ -200,12 +200,12 @@ Minh chứng: [Báo cáo diễn tập sao lưu, phục hồi và rollback](https
 | Kho mã nguồn | [GitHub Repository](https://github.com/GinNgo/hotel-saas-v2) |
 | Môi trường triển khai | [LuxeStay Cloud](https://luxustay.duckdns.org) |
 | Cổng đặt phòng khách hàng | [Booking Portal](https://luxustay.duckdns.org/booking) |
-| Tệp cấu hình pipeline | [.github/workflows](https://github.com/GinNgo/hotel-saas-v2/tree/develop/.github/workflows) |
+| Tệp cấu hình pipeline | [.github/workflows](https://github.com/GinNgo/hotel-saas-v2/tree/main/.github/workflows) |
 | Lịch sử CI/CD | [GitHub Actions](https://github.com/GinNgo/hotel-saas-v2/actions) |
 | Docker image | [Backend](https://github.com/GinNgo/hotel-saas-v2/pkgs/container/hotel-saas-backend), [Frontend](https://github.com/GinNgo/hotel-saas-v2/pkgs/container/hotel-saas-frontend) |
-| Phụ lục lịch sử pipeline | [36A-Lich-su.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/36A-Lich-su.md) |
-| Báo cáo chất lượng mã nguồn | [34-Chat-luong-ma.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/34-Chat-luong-ma.md) |
-| Báo cáo kiểm thử | [35-Kiem-thu.md](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/35-Kiem-thu.md) |
+| Phụ lục lịch sử pipeline | [36A-Lich-su.md](36A-Lich-su.md) |
+| Báo cáo chất lượng mã nguồn | [34-Chat-luong-ma.md](34-Chat-luong-ma.md) |
+| Báo cáo kiểm thử | [35-Kiem-thu.md](35-Kiem-thu.md) |
 
 ## 9. Kết luận
 
@@ -215,4 +215,4 @@ Kết quả kiểm thử và số liệu phục hồi được ghi nhận theo t
 
 ---
 
-[Danh mục báo cáo](https://github.com/GinNgo/hotel-saas-v2/blob/develop/docs/reports/2026-12-25/README.md)
+[Danh mục báo cáo](README.md)
