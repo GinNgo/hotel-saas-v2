@@ -2,6 +2,7 @@ import { HttpContextToken, HttpInterceptorFn, HttpRequest, HttpHandlerFn } from 
 import { inject } from '@angular/core';
 import { throwError } from 'rxjs';
 import { TokenStorageService } from '../services/token-storage.service';
+import { environment } from '../../../environments/environment';
 
 // Chỉ bỏ qua việc tự gắn chi nhánh đang chọn. Quyền truy cập vẫn do API kiểm tra.
 export const SKIP_ACTIVE_PROPERTY_HEADER = new HttpContextToken<boolean>(() => false);
@@ -41,11 +42,16 @@ export const authInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, ne
     return throwError(() => new Error('Phiên đã thay đổi ở thẻ khác. Hãy tải lại trang trước khi tiếp tục.'));
   }
 
-  if (token && !isAuthPublic) {
+  // The booking assistant has no platform-admin scope. Keep the tab check above,
+  // and leave staff membership checks and private customer history authenticated.
+  const publicAdminChat = req.method === 'POST' && req.url === `${environment.apiUrl}/ai/chat`
+    && tokenStorage.getDecodedToken()?.globalRole === 'SuperAdmin';
+
+  if (token && !isAuthPublic && !publicAdminChat) {
     headers['Authorization'] = `Bearer ${token}`;
   }
 
-  if (activePropertyId && !isAuthPublic && !req.context.get(SKIP_ACTIVE_PROPERTY_HEADER)) {
+  if (activePropertyId && !isAuthPublic && !publicAdminChat && !req.context.get(SKIP_ACTIVE_PROPERTY_HEADER)) {
     headers['X-Property-Id'] = activePropertyId;
   }
 

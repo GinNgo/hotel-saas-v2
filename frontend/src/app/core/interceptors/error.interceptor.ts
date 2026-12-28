@@ -59,6 +59,11 @@ export const errorInterceptor: HttpInterceptorFn = (req: HttpRequest<unknown>, n
     catchError((error: HttpErrorResponse) => {
       // Responses can arrive after a switch, including while another tab signs in.
       if (sessionChanged()) return throwError(() => error);
+      // A public chat failure must never replay the question with a refreshed admin token.
+      if (error.status === 401 && req.method === 'POST' && requestPath === `${apiPath}/ai/chat`
+        && !req.headers.has('Authorization')) {
+        return throwError(() => error);
+      }
       // Không xử lý lỗi từ refresh-token endpoint hoặc health probe (tránh loop / toast ngoài ý muốn)
       // Conversations handle expiry, stale versions and reconnects locally.
       // Keep the shared authentication refresh path for expired sessions.
