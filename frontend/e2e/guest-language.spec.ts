@@ -12,11 +12,11 @@ for (const width of [1440, 375]) {
       }
     };
     await page.goto('/booking');
-    await expect(page.getByText('Di Sản Việt Nam', { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Bạn muốn đi đâu?' })).toBeVisible();
     await switchLanguage();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Vietnamese heritage');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where to next?');
     await page.reload();
-    await expect(page.getByRole('heading', { level: 1 })).toContainText('Vietnamese heritage');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Where to next?');
     const link = page.locator('a[href*="/booking/properties/"]:visible').first();
     await expect(link).toBeVisible();
     await link.click();
