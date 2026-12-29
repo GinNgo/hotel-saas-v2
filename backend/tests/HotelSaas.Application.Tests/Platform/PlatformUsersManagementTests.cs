@@ -551,7 +551,7 @@ public sealed class PlatformUsersManagementTests
         h.Db.TenantStaffMembers.AddRange(
             new TenantStaff { Id = Guid.NewGuid(), TenantId = tenantA, UserId = ownerA.Id, StaffRole = StaffRole.Owner, IsActive = true },
             new TenantStaff { Id = Guid.NewGuid(), TenantId = tenantB, UserId = multiStaff.Id, StaffRole = StaffRole.Manager, IsActive = true },
-            new TenantStaff { Id = Guid.NewGuid(), TenantId = tenantA, UserId = multiStaff.Id, StaffRole = StaffRole.Receptionist, IsActive = true },
+            new TenantStaff { Id = Guid.NewGuid(), TenantId = tenantA, UserId = multiStaff.Id, StaffRole = StaffRole.Receptionist, IsActive = true, CreatedAtUtc = baseTime },
             new TenantStaff { Id = Guid.NewGuid(), TenantId = tenantB, UserId = multiStaff.Id, StaffRole = StaffRole.Housekeeper, IsActive = false });
 
         var response = await h.Mediator.Send(new GetPlatformUsersQuery());
@@ -591,8 +591,50 @@ public sealed class PlatformUsersManagementTests
         Assert.Single(filtered.Items);
         Assert.Equal(multiStaff.Id, filtered.Items[0].Id);
 
+        var normalized = await h.Mediator.Send(new GetPlatformUsersQuery(Search: "  NGUYEN CHU  "));
+        Assert.Equal(ownerA.Id, Assert.Single(normalized.Items).Id);
+        var literal = await h.Mediator.Send(new GetPlatformUsersQuery(Search: ".*"));
+        Assert.Empty(literal.Items);
+        var phone = await h.Mediator.Send(new GetPlatformUsersQuery(Search: "0912 345-678"));
+        Assert.Equal(multiStaff.Id, Assert.Single(phone.Items).Id);
+
         // Credential hygiene: DTO must never expose PasswordHash
         Assert.Null(typeof(PlatformUserDto).GetProperty("PasswordHash"));
+    }
+
+    [Fact]
+    public async Task GetPlatformUsers_SortsFilteredDirectoryBeforePaging_AndKeepsStableTies()
+    {
+        var h = new TestHarness();
+        h.CurrentUser.SetUser(Guid.NewGuid(), "root@example.invalid", GlobalUserRole.SuperAdmin);
+        var controller = new PlatformUsersController(h.Mediator);
+        var start = new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        var users = new[] { "Bao", "An", "An", "Cam", "Anh", "Bi" }.Select((name, i) => new User
+        {
+            Id = Guid.NewGuid(), FullName = name, CreatedAtUtc = start.AddDays(i),
+            Username = $"user{i}", Email = i == 5 ? "other@example.invalid" : $"team{i}@example.invalid",
+            GlobalRole = i == 3 ? GlobalUserRole.SuperAdmin : GlobalUserRole.Customer,
+            IsActive = i != 4
+        }).ToArray();
+        h.Db.Users.AddRange(users);
+        var first = await controller.GetUsers("team", GlobalUserRole.Customer, true, 1, 2,
+            PlatformUserSortBy.FullName, PlatformUserSortDirection.Asc);
+        var payload = Assert.IsType<PlatformUsersResponseDto>(Assert.IsType<OkObjectResult>(first).Value);
+        Assert.Equal(3, payload.TotalCount);
+        Assert.Equal(6, payload.Summary.TotalUsers);
+        Assert.Equal(users.Skip(1).Take(2).Select(u => u.Id).OrderBy(id => id), payload.Items.Select(u => u.Id));
+
+        var query = new GetPlatformUsersQuery("team", GlobalUserRole.Customer, true, 2, 2, PlatformUserSortBy.FullName);
+        var second = await h.Mediator.Send(query);
+        Assert.Equal(users[0].Id, Assert.Single(second.Items).Id);
+        var descending = await h.Mediator.Send(query with { Page = 1, SortDirection = PlatformUserSortDirection.Desc });
+        Assert.Equal(users[0].Id, descending.Items[0].Id);
+        var newest = await h.Mediator.Send(query with { Page = 1, SortBy = PlatformUserSortBy.CreatedAtUtc,
+            SortDirection = PlatformUserSortDirection.Desc });
+        Assert.Equal(users[2].Id, newest.Items[0].Id);
+        var last = await h.Mediator.Send(query with { Page = int.MaxValue });
+        Assert.Equal(2, last.Page);
+        Assert.Equal(users[0].Id, Assert.Single(last.Items).Id);
     }
 
     [Fact]

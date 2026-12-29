@@ -1,3 +1,4 @@
+import { listText } from '../../core/services/list-query.service';
 import {
   PermissionFunctionDto,
   RoleDetailDto,
@@ -446,7 +447,7 @@ export function filterRoles(
   statusFilter: RoleStatusFilter = 'ALL',
   permissionLevelFilter: RolePermissionLevelFilter = 'ALL'
 ): RoleDetailDto[] {
-  const q = (searchQuery || '').trim().toLowerCase();
+  const q = listText(searchQuery);
 
   return (roles || []).filter(role => {
     // 1. Scope / Type filter
@@ -470,9 +471,9 @@ export function filterRoles(
     // 4. Search keyword filter
     if (!q) return true;
 
-    const nameMatch = (role.name || '').toLowerCase().includes(q);
-    const codeMatch = (role.code || '').toLowerCase().includes(q);
-    const descMatch = (role.description || '').toLowerCase().includes(q);
+    const nameMatch = listText(role.name).includes(q);
+    const codeMatch = listText(role.code).includes(q);
+    const descMatch = listText(role.description).includes(q);
 
     return nameMatch || codeMatch || descMatch;
   });

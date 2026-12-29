@@ -37,18 +37,20 @@ public sealed class InvoicesController(ISender mediator) : ControllerBase
     [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetInvoices(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
         [FromQuery] Guid? propertyId = null,
         [FromQuery] InvoiceStatus? status = null,
         [FromQuery] DateOnly? fromDate = null,
         [FromQuery] DateOnly? toDate = null,
         [FromQuery] string? search = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         try
         {
             var result = await _mediator.Send(
-                new GetInvoicesQuery(page, pageSize, propertyId, status, fromDate, toDate, search),
+                new GetInvoicesQuery(page, pageSize, propertyId, status, fromDate, toDate, search, sortBy, sortDirection),
                 cancellationToken);
             return Ok(ApiResponse.Ok(result));
         }

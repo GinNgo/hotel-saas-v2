@@ -209,6 +209,31 @@ describe('RatesPage Logic, Interval Splitting, Modal Snapshot & Context Guards',
     return runInInjectionContext(injector, () => new RatesPage());
   }
 
+  it('filters rates by the same local dates and prices that are displayed on both layouts', () => {
+    const page = createComponent();
+    page.rates.set([
+      ...sampleRates,
+      { ...sampleRates[0], id: 'future', effectiveFrom: nextMonthStr, effectiveTo: nextYearStr },
+      { ...sampleRates[0], id: 'ended', effectiveFrom: addDaysToDateString(todayStr, -2), effectiveTo: todayStr },
+    ]);
+    page.rateStatus.set('active');
+    expect(page.rateList.rows().map(row => row.id)).toEqual(['rate-1']);
+    page.rateStatus.set('expired');
+    expect(page.rateList.rows().map(row => row.id)).toEqual(['ended']);
+    page.rateStatus.set('upcoming');
+    page.rateList.search.set(page.formatDate(nextYearStr));
+    expect(page.rateList.rows().map(row => row.id)).toEqual(['future']);
+    page.rateList.search.set('200.000');
+    expect(page.rateList.rows()).toHaveLength(1);
+    page.rateList.search.set('60000');
+    expect(page.rateList.rows()).toHaveLength(1);
+    page.rateHistory.set([{ ...sampleHistory[0], oldNightlyPrice: 456000 }]);
+    page.historyList.search.set('tao moi');
+    expect(page.historyList.rows()).toHaveLength(1);
+    page.historyList.search.set('456.000');
+    expect(page.historyList.rows()).toHaveLength(1);
+  });
+
   it('1. should initialize and load room types & active rates', () => {
     const comp = createComponent();
     comp.ngOnInit();

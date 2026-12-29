@@ -172,6 +172,19 @@ describe('SubscriptionsPage — SePay VietQR & VNPay Feature Flag', () => {
     component = fixture.componentInstance;
   });
 
+  it('searches recent payments by invoice or reference and sorts amounts numerically', () => {
+    const payment = samplePendingSub.pendingPayment!;
+    component.currentSub.set({ ...samplePendingSub, recentPayments: [
+      payment, { ...payment, id: 'second', amount: 90000, transactionRef: 'REF-2', invoiceNumber: 'INV-2' }
+    ] });
+    component.paymentList.sort('amount');
+    expect(component.paymentList.results()[0].id).toBe('second');
+    component.paymentList.search.set('ref-2');
+    expect(component.paymentList.count()).toBe(1);
+    component.paymentList.search.set('inv-sub');
+    expect(component.paymentList.results()).toEqual([payment]);
+  });
+
   it('offers a consultation without creating a payment or submitting a ticket', () => {
     vi.mocked(TestBed.inject(ExperienceFlagsService).support).mockReturnValue(true);
     fixture.detectChanges();

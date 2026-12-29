@@ -1,3 +1,5 @@
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -13,7 +15,6 @@ import { FormsModule } from '@angular/forms';
 import { HttpErrorResponse } from '@angular/common/http';
 import { A11yModule } from '@angular/cdk/a11y';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { Subscription } from 'rxjs';
 import { PmsReviewPhotosComponent } from './pms-review-photos.component';
 import { ReviewService } from '../../core/services/review.service';
 import { I18nService } from '../../core/i18n';
@@ -51,6 +52,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     A11yModule,
@@ -362,6 +364,7 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
       } @else {
       <!-- 6. REVIEWS LIST -->
       <section [attr.aria-label]="i18n.pick('Danh sách đánh giá khách hàng', 'Guest reviews')" class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] shadow-xs overflow-hidden">
+        <app-list-controls [list]="list" (changed)="loadReviews()" />
         @if (loading()) {
           <div role="status" class="p-12 text-center space-y-3 text-[var(--text-secondary)]">
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600"></i>
@@ -552,7 +555,6 @@ const INITIAL_SUMMARY: PmsReviewsSummaryDto = {
             [page]="page()"
             [pageSize]="pageSize()"
             [totalCount]="totalCount()"
-            [pageSizeOptions]="[10, 20, 50]"
             (pageChange)="onPageChange($event)"
             (pageSizeChange)="onPageSizeChange($event)"
           />
@@ -671,8 +673,14 @@ export class ReviewsPage implements OnInit {
   readonly summary = signal<PmsReviewsSummaryDto>(INITIAL_SUMMARY);
   readonly branches = signal<TenantPropertySummaryDto[]>([]);
   readonly totalCount = signal<number>(0);
-  readonly page = signal<number>(1);
-  readonly pageSize = signal<number>(20);
+  readonly list = new ListQueryService([
+    { key: 'createdAtUtc', label: 'Ngày đánh giá', labelEn: 'Review date' },
+    { key: 'rating', label: 'Điểm', labelEn: 'Rating' },
+    { key: 'guestName', label: 'Tên khách', labelEn: 'Guest name' },
+    { key: 'confirmationCode', label: 'Mã đặt phòng', labelEn: 'Booking code' },
+  ]);
+  readonly page = this.list.page;
+  readonly pageSize = this.list.pageSize;
   readonly loading = signal<boolean>(false);
   readonly errorMessage = signal<string>('');
   readonly togglingReviewId = signal<string | null>(null);
@@ -695,7 +703,7 @@ export class ReviewsPage implements OnInit {
   );
 
   readonly showBranchSelector = computed(() =>
-    this.authService.isTenantWide && !this.authService.activePropertyId()
+    this.authService.isTenantWide && !this.authService.activePropertyId() && this.authService.hasPermission('PROPERTIES', 1)
   );
 
   readonly activeBranchLabel = computed(() => {
@@ -738,10 +746,6 @@ export class ReviewsPage implements OnInit {
   }
 
   private loadBranches(): void {
-    if (!this.authService.hasPermission('PROPERTIES', 1)) {
-      this.branches.set([]);
-      return;
-    }
     this.propertyService
       .getTenantProperties()
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -753,33 +757,36 @@ export class ReviewsPage implements OnInit {
       });
   }
 
-  private listRequest?: Subscription;
-
   loadReviews(): void {
-    this.listRequest?.unsubscribe();
     this.loading.set(true);
     this.errorMessage.set('');
 
+    const keyword = this.searchKeyword().trim();
+    if (keyword !== this.list.search()) this.list.setSearch(keyword);
     const replyFilter = this.selectedReplyFilter();
     const visibilityFilter = this.selectedVisibilityFilter();
 
-    this.listRequest = this.reviewService
+    this.list.latest(this.reviewService
       .getReviews({
-        propertyId: this.selectedPropertyId() || null,
+        propertyId: this.showBranchSelector() ? this.selectedPropertyId() || null : null,
         rating: this.selectedRating(),
         hasReply: replyFilter === '' ? null : replyFilter === 'replied',
         isPublished: visibilityFilter === '' ? null : visibilityFilter === 'published',
-        search: this.searchKeyword().trim() || undefined,
-        page: this.page(),
-        pageSize: this.pageSize()
-      })
+        ...this.list.params()
+      }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
+          const lastPage = Math.max(1, Math.ceil(result.totalCount / result.pageSize));
+          if (result.totalCount > 0 && result.page > lastPage && this.page() > lastPage) {
+            this.page.set(lastPage);
+            this.loadReviews();
+            return;
+          }
           this.loading.set(false);
           this.reviews.set(result.items);
           this.totalCount.set(result.totalCount);
-          this.page.set(result.page);
+          this.page.set(result.totalCount ? result.page : 1);
           this.pageSize.set(result.pageSize);
           this.summary.set(result.summary ?? INITIAL_SUMMARY);
         },
@@ -820,7 +827,7 @@ export class ReviewsPage implements OnInit {
 
   onRatingSelectChange(value: string): void {
     const parsed = Number(value);
-    this.selectedRating.set(value && Number.isInteger(parsed) ? parsed : null);
+    this.selectedRating.set(Number.isInteger(parsed) && parsed >= 1 && parsed <= 5 ? parsed : null);
     this.page.set(1);
     this.loadReviews();
   }
@@ -853,8 +860,7 @@ export class ReviewsPage implements OnInit {
   }
 
   onPageSizeChange(nextSize: number): void {
-    this.pageSize.set(nextSize);
-    this.page.set(1);
+    this.list.resize(nextSize);
     this.loadReviews();
   }
 
@@ -995,7 +1001,7 @@ export class ReviewsPage implements OnInit {
     }
 
     // Re-sync with server if an active filter may exclude the updated row
-    if (this.selectedReplyFilter() || this.selectedVisibilityFilter()) {
+    if (this.list.search() || this.selectedReplyFilter() || this.selectedVisibilityFilter()) {
       this.loadReviews();
     }
   }

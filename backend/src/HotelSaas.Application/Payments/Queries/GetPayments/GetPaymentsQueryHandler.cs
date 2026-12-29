@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Linq;
 using System.Threading;
@@ -112,6 +113,11 @@ public sealed class GetPaymentsQueryHandler : IRequestHandler<GetPaymentsQuery, 
             query = query.Where(p => p.Status == request.Status.Value);
         }
 
+        if (request.DateFrom > request.DateTo)
+        {
+            throw new BadRequestException("ERR_INVALID_DATE_RANGE", "Ngày bắt đầu không được sau ngày kết thúc.");
+        }
+
         if (request.DateFrom.HasValue)
         {
             var startUtc = request.DateFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
@@ -124,14 +130,34 @@ public sealed class GetPaymentsQueryHandler : IRequestHandler<GetPaymentsQuery, 
             query = query.Where(p => p.CreatedAtUtc <= endUtc);
         }
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(term);
+            query = query.Where(p =>
+                (p.TransactionRef != null && p.TransactionRef.ToLower().Contains(term)) ||
+                (p.Reservation != null && ((p.Reservation.GuestName.ToLower().Contains(term) || (namePattern != null && Regex.IsMatch(p.Reservation.GuestName.ToLower(), namePattern))) ||
+                    p.Reservation.ConfirmationCode.ToLower().Contains(term))));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
         var page = request.Page > 0 ? request.Page : 1;
-        var pageSize = request.PageSize > 0 && request.PageSize <= 100 ? request.PageSize : 20;
+        var pageSize = ListQuery.Size(request.PageSize);
 
-        var items = await query
-            .OrderByDescending(p => p.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "amount" => query.OrderField(p => p.Amount, request.SortDirection),
+            "method" => query.OrderField(p => p.Method, request.SortDirection),
+            "status" => query.OrderField(p => p.Status, request.SortDirection),
+            "transactionref" => query.OrderField(p => p.TransactionRef, request.SortDirection),
+            "createdatutc" => query.OrderField(p => p.CreatedAtUtc, request.SortDirection),
+            _ => query.OrderByDescending(p => p.CreatedAtUtc)
+        };
+
+        var items = await ordered
+            .ThenBy(p => p.Id)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .Select(p => PaymentDto.FromEntity(p))
             .ToListAsync(cancellationToken);

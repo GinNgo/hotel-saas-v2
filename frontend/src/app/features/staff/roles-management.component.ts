@@ -1,3 +1,6 @@
+import { CompactSortComponent, ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -49,7 +52,10 @@ type RoleSortField = 'name' | 'staffCount';
   selector: 'app-roles-management',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, FormsModule, A11yModule, EmptyStateComponent, PermissionsMatrixComponent],
+  imports: [
+    CompactSortComponent,
+    ListControlsComponent,
+    PaginationComponent,CommonModule, FormsModule, A11yModule, EmptyStateComponent, PermissionsMatrixComponent],
   template: `
     <div class="space-y-5" data-testid="roles-management-root">
       <!-- Standalone Header -->
@@ -357,7 +363,8 @@ type RoleSortField = 'name' | 'staffCount';
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-xs overflow-hidden">
           <!-- Mobile Cards (< md) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (role of filteredRoles(); track role.id) {
+            <app-compact-sort [columns]="sortColumns" [field]="sortField()" [direction]="sortDirection()" (changed)="toggleSort($event)" />
+            @for (role of roleList.rows(); track role.id) {
               <div class="p-4 space-y-3">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -463,7 +470,7 @@ type RoleSortField = 'name' | 'staffCount';
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (role of filteredRoles(); track role.id) {
+                @for (role of roleList.rows(); track role.id) {
                   <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition-colors align-top">
                     <!-- Column 1: Role Name, Code & Classification Badge -->
                     <td class="px-5 py-4">
@@ -642,9 +649,7 @@ type RoleSortField = 'name' | 'staffCount';
 
           <!-- Table Footer Legend -->
           <div class="px-5 py-3 bg-slate-50/60 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-            <div class="tabular-nums">
-              Hiển thị <strong class="text-slate-800 dark:text-slate-100">{{ filteredRoles().length }}</strong> / {{ roles().length }} vai trò người dùng
-            </div>
+
             <div class="flex items-center flex-wrap gap-3">
               <span class="inline-flex items-center gap-1">
                 <span class="font-bold text-emerald-700">R</span>: Xem (Read)
@@ -660,6 +665,8 @@ type RoleSortField = 'name' | 'staffCount';
               </span>
             </div>
           </div>
+          <app-pagination [page]="roleList.current()" [pageSize]="roleList.pageSize()" [totalCount]="roleList.count()"
+            (pageChange)="roleList.page.set($event)" (pageSizeChange)="roleList.resize($event)" />
         </div>
       } @else if (viewMode() === 'matrix') {
         <!-- ═══════════════════════════════════════════════════════════════════ -->
@@ -671,8 +678,9 @@ type RoleSortField = 'name' | 'staffCount';
               <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                 Cấu hình Ma trận Phân quyền trực tiếp
               </div>
+              <app-list-controls [list]="roleList" />
               <div class="flex items-center flex-wrap gap-2 mt-1">
-                @for (r of roles(); track r.id) {
+                @for (r of roleList.rows(); track r.id) {
                   <button
                     type="button"
                     (click)="selectRoleForInlineMatrix(r)"
@@ -688,7 +696,7 @@ type RoleSortField = 'name' | 'staffCount';
               </div>
             </div>
 
-            @if (selectedInlineRole(); as activeRole) {
+            @if (visibleInlineRole(); as activeRole) {
               @if (activeRole.isSystemRole) {
                 <div class="flex items-center gap-2 shrink-0 self-start md:self-center flex-wrap">
                   <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold border border-slate-200 dark:border-slate-700">
@@ -726,18 +734,25 @@ type RoleSortField = 'name' | 'staffCount';
             }
           </div>
 
-          <app-permissions-matrix
-            [rows]="inlineMatrixRows()"
-            [readonly]="!canUpdate() || !!selectedInlineRole()?.isSystemRole"
-            (rowsChange)="inlineMatrixRows.set($event)"
-          ></app-permissions-matrix>
+          @if (visibleInlineRole(); as activeRole) {
+            <app-permissions-matrix
+              [rows]="inlineMatrixRows()"
+              [readonly]="!canUpdate() || activeRole.isSystemRole"
+              (rowsChange)="inlineMatrixRows.set($event)"
+            ></app-permissions-matrix>
+          } @else {
+            <p class="text-sm text-slate-600 dark:text-slate-300">Chọn một vai trò trên trang này để xem ma trận phân quyền.</p>
+          }
+          <app-pagination [page]="roleList.current()" [pageSize]="roleList.pageSize()" [totalCount]="roleList.count()"
+            (pageChange)="roleList.page.set($event)" (pageSizeChange)="roleList.resize($event)" />
         </div>
       } @else {
         <!-- ═══════════════════════════════════════════════════════════════════ -->
         <!-- ALTERNATIVE CARD GRID VIEW                                          -->
         <!-- ═══════════════════════════════════════════════════════════════════ -->
+        <app-list-controls [list]="roleList" />
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          @for (role of filteredRoles(); track role.id) {
+          @for (role of roleList.rows(); track role.id) {
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700 p-5 shadow-2xs hover:shadow-xs transition-shadow flex flex-col justify-between space-y-4">
               <div class="space-y-3">
                 <div class="flex items-start justify-between gap-2">
@@ -832,6 +847,8 @@ type RoleSortField = 'name' | 'staffCount';
             </div>
           }
         </div>
+        <app-pagination [page]="roleList.current()" [pageSize]="roleList.pageSize()" [totalCount]="roleList.count()"
+          (pageChange)="roleList.page.set($event)" (pageSizeChange)="roleList.resize($event)" />
       }
 
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
@@ -1012,8 +1029,7 @@ export class RolesManagementComponent implements OnInit {
   readonly scopeFilter = signal<RoleScopeFilter>('ALL');
   readonly permissionLevelFilter = signal<RolePermissionLevelFilter>('ALL');
   readonly viewMode = signal<'table' | 'matrix' | 'cards'>('table');
-  readonly sortField = signal<RoleSortField | null>(null);
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
+
 
   readonly showRoleModal = signal<boolean>(false);
   readonly isEditingRole = signal<boolean>(false);
@@ -1066,24 +1082,25 @@ export class RolesManagementComponent implements OnInit {
     this.permissionLevelFilter() !== 'ALL'
   );
 
-  readonly filteredRoles = computed(() => {
-    const base = filterRoles(
-      this.roles(),
-      this.searchQuery(),
-      this.scopeFilter(),
-      this.statusFilter(),
-      this.permissionLevelFilter()
-    );
-    const field = this.sortField();
-    if (!field) return base;
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-    return [...base].sort((a, b) => {
-      if (field === 'staffCount') {
-        return ((a.staffCount || 0) - (b.staffCount || 0)) * dir;
-      }
-      return a.name.localeCompare(b.name, 'vi') * dir;
-    });
+  readonly roleList = new LocalListService<RoleDetailDto, RoleSortField>(
+    computed(() => filterRoles(
+      this.roles(), this.searchQuery(), this.scopeFilter(), this.statusFilter(), this.permissionLevelFilter()
+    )),
+    [
+      { key: 'name', label: 'Tên vai trò', value: row => row.name },
+      { key: 'staffCount', label: 'Số nhân viên', value: row => row.staffCount ?? 0 },
+    ],
+    undefined, () => [this.searchQuery(), this.scopeFilter(), this.statusFilter(), this.permissionLevelFilter()],
+  );
+  readonly filteredRoles = this.roleList.results;
+  // Preserve a draft if filters temporarily hide the selected role, but never allow saving it out of view.
+  readonly visibleInlineRole = computed(() => {
+    const selected = this.selectedInlineRole();
+    return this.roleList.rows().find(role => role.id === selected?.id);
   });
+  readonly sortColumns = this.roleList.columns;
+  readonly sortField = this.roleList.sortBy;
+  readonly sortDirection = this.roleList.direction;
 
   ngOnInit(): void {
     this.loadRolesAndFunctions();
@@ -1097,17 +1114,11 @@ export class RolesManagementComponent implements OnInit {
   }
 
   toggleSort(field: RoleSortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'staffCount' ? 'desc' : 'asc');
-    }
+    this.roleList.sort(field, field === 'staffCount' ? 'desc' : 'asc');
   }
 
   getAriaSort(field: RoleSortField): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.roleList.ariaSort(field);
   }
 
   getSortIcon(field: RoleSortField): string {
@@ -1133,7 +1144,8 @@ export class RolesManagementComponent implements OnInit {
         this.permissionFunctions.set(functions);
         this.roles.set(roles);
         const selectedId = this.selectedInlineRole()?.id;
-        const target = roles.find(role => role.id === selectedId) ?? roles[0];
+        const visible = this.roleList.rows();
+        const target = visible.find(role => role.id === selectedId) ?? visible[0];
         if (target) {
           this.selectRoleForInlineMatrix(target);
         } else {
@@ -1181,8 +1193,8 @@ export class RolesManagementComponent implements OnInit {
   }
 
   switchToInlineMatrixView(): void {
-    if (!this.selectedInlineRole() && this.roles().length > 0) {
-      this.selectRoleForInlineMatrix(this.roles()[0]);
+    if (!this.selectedInlineRole() && this.roleList.rows().length > 0) {
+      this.selectRoleForInlineMatrix(this.roleList.rows()[0]);
     }
     this.viewMode.set('matrix');
   }
@@ -1194,7 +1206,7 @@ export class RolesManagementComponent implements OnInit {
 
   saveInlineMatrixRole(): void {
     if (!this.canUpdate() || this.loading() || this.submittingRole() || !this.inlineMatrixRows().length) return;
-    const role = this.selectedInlineRole();
+    const role = this.visibleInlineRole();
     if (!role) return;
     if (role.isSystemRole) {
       this.alertService.toastError('Vai trò hệ thống là chỉ đọc. Vui lòng nhân bản thành vai trò tùy biến để chỉnh sửa.');

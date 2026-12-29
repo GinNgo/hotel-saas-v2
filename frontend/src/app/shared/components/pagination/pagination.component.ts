@@ -1,4 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
+import { DEFAULT_PAGE_SIZE, PAGE_SIZES } from '../../../core/services/list-query.service';
+import { I18nService } from '../../../core/i18n';
+import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 
@@ -17,11 +19,11 @@ import { FormsModule } from '@angular/forms';
   template: `
     <nav
       [attr.aria-label]="english() ? 'Pagination' : 'Phân trang dữ liệu'"
-      class="flex flex-col sm:flex-row items-center justify-between gap-3 py-3 px-3 sm:px-4 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] text-xs"
+      class="flex flex-col sm:flex-row flex-wrap items-center justify-between gap-3 py-3 px-3 sm:px-4 bg-[var(--surface-card)] border-t border-[var(--border-subtle)] text-xs"
     >
       <!-- Records Count & Page Size Selector -->
       <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5 text-[var(--text-secondary)] text-center sm:text-left">
-        <div class="tabular-nums">
+        <div aria-live="polite" class="tabular-nums">
           {{ english() ? 'Showing' : 'Hiển thị' }}
           <strong class="text-[var(--text-primary)] tabular-nums">{{ fromRecord() }}</strong>
           -
@@ -125,13 +127,17 @@ export class PaginationComponent {
   private static nextInstanceId = 0;
   readonly selectId = `pageSizeSelect-${++PaginationComponent.nextInstanceId}`;
 
-  readonly english = input(false);
+  private readonly i18n = inject(I18nService);
+  readonly englishOverride = input<boolean | undefined>(undefined, { alias: 'english' });
+  readonly english = computed(() => this.englishOverride() ?? this.i18n.isEnglish());
   readonly page = input<number>(1);
-  readonly pageSize = input<number>(20);
+  readonly pageSize = input<number>(DEFAULT_PAGE_SIZE);
   readonly totalCount = input<number>(0);
-  readonly pageSizeOptions = input<number[]>([10, 20, 50]);
-  readonly unitLabel = input<string>('bản ghi');
-  readonly pageSizeLabel = input<string>('Số dòng:');
+  readonly pageSizeOptions = input<number[]>(PAGE_SIZES);
+  readonly unitOverride = input<string | undefined>(undefined, { alias: 'unitLabel' });
+  readonly sizeOverride = input<string | undefined>(undefined, { alias: 'pageSizeLabel' });
+  readonly unitLabel = computed(() => this.unitOverride() ?? (this.english() ? 'records' : 'bản ghi'));
+  readonly pageSizeLabel = computed(() => this.sizeOverride() ?? (this.english() ? 'Rows:' : 'Số dòng:'));
 
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();

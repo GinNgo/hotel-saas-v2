@@ -1,6 +1,8 @@
 import { formatCalendarDate } from '../../../../core/utils/date-time.util';
 import { I18nService } from '../../../../core/i18n/i18n.service';
 import { methodCode, methodLabel, statusLabel, parseTransactionRef, type ParsedTransactionRef } from '../../../../core/utils/payment-display';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -20,6 +22,7 @@ import {
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription } from 'rxjs';
 import { DatePicker } from 'primeng/datepicker';
 import { A11yModule } from '@angular/cdk/a11y';
 
@@ -59,6 +62,8 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
     class: 'block'
   },
   imports: [
+    ListSortHeaderComponent,
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     DatePicker,
@@ -88,7 +93,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
         </div>
       </div>
       <div class="text-xs text-slate-500 pt-3 mt-2 border-t border-slate-100 truncate">
-        Tổng giá trị: <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ totalRefundAmount() | vndCurrency }}</span>
+        Giá trị trang này: <span class="font-semibold text-slate-800 tabular-nums whitespace-nowrap">{{ totalRefundAmount() | vndCurrency }}</span>
       </div>
     </div>
 
@@ -108,7 +113,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
       </div>
       <div class="text-xs text-amber-700 pt-3 mt-2 border-t border-slate-100 flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0"></span>
-        <span class="truncate">Cần quản lý xét duyệt (D23)</span>
+        <span class="truncate">Trên trang này · Cần xét duyệt</span>
       </div>
     </div>
 
@@ -128,7 +133,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
       </div>
       <div class="text-xs text-sky-700 pt-3 mt-2 border-t border-slate-100 flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-sky-500 shrink-0"></span>
-        <span class="truncate">Chờ thực hiện chi trả</span>
+        <span class="truncate">Trên trang này · Chờ chi trả</span>
       </div>
     </div>
 
@@ -148,7 +153,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
       </div>
       <div class="text-xs text-emerald-700 pt-3 mt-2 border-t border-slate-100 flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0"></span>
-        <span class="truncate">Đã xác nhận chi trả</span>
+        <span class="truncate">Trên trang này · Đã chi trả</span>
       </div>
     </div>
   </div>
@@ -173,11 +178,6 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
           class="min-h-11 px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer whitespace-nowrap flex items-center gap-1.5"
         >
           <span>Chờ phê duyệt</span>
-          @if (totalPendingCount() > 0) {
-            <span class="px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums" [class]="statusFilter() === 'PendingApproval' ? 'bg-white text-amber-700' : 'bg-amber-200/80 text-amber-900'">
-              {{ totalPendingCount() }}
-            </span>
-          }
         </button>
         <button
           type="button"
@@ -250,7 +250,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
 
       <!-- Date From -->
       <div class="lg:col-span-3 space-y-1">
-        <label for="refundDateFrom" class="text-xs font-medium text-slate-600">Từ ngày</label>
+        <label for="refundDateFrom" class="text-xs font-medium text-slate-600">Từ ngày tạo (UTC)</label>
         <p-datepicker
           inputId="refundDateFrom"
           [(ngModel)]="dateFromObj"
@@ -262,7 +262,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
           appendTo="body"
           [firstDayOfWeek]="1"
           placeholder="dd/mm/yyyy"
-          ariaLabel="Từ ngày"
+          ariaLabel="Từ ngày tạo (UTC)"
           styleClass="w-full"
           inputStyleClass="w-full h-10 px-3 pr-10 text-xs rounded-lg border border-slate-200 bg-white font-medium focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-2xs"
         />
@@ -270,7 +270,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
 
       <!-- Date To -->
       <div class="lg:col-span-3 space-y-1">
-        <label for="refundDateTo" class="text-xs font-medium text-slate-600">Đến ngày</label>
+        <label for="refundDateTo" class="text-xs font-medium text-slate-600">Đến ngày tạo (UTC)</label>
         <p-datepicker
           inputId="refundDateTo"
           [(ngModel)]="dateToObj"
@@ -282,7 +282,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
           appendTo="body"
           [firstDayOfWeek]="1"
           placeholder="dd/mm/yyyy"
-          ariaLabel="Đến ngày"
+          ariaLabel="Đến ngày tạo (UTC)"
           styleClass="w-full"
           inputStyleClass="w-full h-10 px-3 pr-10 text-xs rounded-lg border border-slate-200 bg-white font-medium focus:border-sky-500 focus:ring-1 focus:ring-sky-500 shadow-2xs"
         />
@@ -305,6 +305,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
   </div>
 
   <!-- 3. INITIAL LOADING STATE ON THE LIST -->
+  <app-list-controls [list]="list" (changed)="loadRefundRequests()" />
   @if (isLoading() && items().length === 0) {
     <div class="bg-white rounded-xl border border-slate-200/90 p-12 flex flex-col items-center justify-center space-y-3 shadow-2xs min-h-[260px]">
       <div class="w-11 h-11 rounded-full bg-sky-50 border border-sky-100 flex items-center justify-center">
@@ -355,11 +356,11 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
         <table class="w-full text-left border-collapse text-xs">
           <thead>
             <tr class="bg-slate-50/90 border-b border-slate-200/90 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
-              <th scope="col" class="py-3 px-4">Mã Đặt Phòng & Khách Hàng</th>
-              <th scope="col" class="py-3 px-4">Chi Nhánh & Ngày Tạo</th>
+              <th [appListSort]="list" field="confirmationCode" (changed)="loadRefundRequests()" class="py-0 px-4">Mã Đặt Phòng & Khách Hàng</th>
+              <th [appListSort]="list" field="createdAtUtc" (changed)="loadRefundRequests()" class="py-0 px-4">Chi Nhánh & Ngày Tạo</th>
               <th scope="col" class="py-3 px-4 text-right">Đã Thanh Toán / Tổng Đơn</th>
               <th scope="col" class="py-3 px-4 text-right">Phí Hủy</th>
-              <th scope="col" class="py-3 px-4 text-right text-emerald-800">Được Hoàn</th>
+              <th [appListSort]="list" field="amount" (changed)="loadRefundRequests()" class="py-0 px-4 text-right text-emerald-800">Được Hoàn</th>
               <th scope="col" class="py-3 px-4 text-center">Trạng Thái (D23)</th>
               <th scope="col" class="py-3 px-4 text-center">Thao Tác</th>
             </tr>
@@ -381,7 +382,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
                   <div class="font-medium text-slate-800">{{ item.propertyName }}</div>
                   <div class="text-[11px] text-slate-500 mt-0.5 tabular-nums flex items-center gap-1">
                     <i class="pi pi-calendar text-[10px] text-slate-400"></i>
-                    <span>{{ item.createdAtUtc | businessDateTime }}</span>
+                    <span>{{ item.createdAtUtc | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC ({{ item.createdAtUtc | businessDateTime }} VN)</span>
                   </div>
                 </td>
 
@@ -491,7 +492,7 @@ export function cleanBankTransactionRef(raw: string | null | undefined): string 
             <!-- Card Footer: Date & Action Button -->
             <div class="flex items-center justify-between pt-1">
               <span class="text-xs text-slate-400 tabular-nums">
-                {{ item.createdAtUtc | businessDateTime }}
+                {{ item.createdAtUtc | date:'dd/MM/yyyy HH:mm':'UTC' }} UTC ({{ item.createdAtUtc | businessDateTime }} VN)
               </span>
               @if (item.status === 'PendingApproval' && canApproveRefund()) {
                 <button
@@ -1341,8 +1342,16 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   dateFromObj: Date | null = null;
   dateToObj: Date | null = null;
   searchTerm = '';
-  pageIndex = 1;
-  pageSize = 10;
+  readonly list = new ListQueryService([
+    { key: 'createdAtUtc', label: 'Ngày tạo' },
+    { key: 'guestName', label: 'Tên khách' },
+    { key: 'confirmationCode', label: 'Mã đặt phòng' },
+    { key: 'amount', label: 'Số tiền' },
+  ]);
+  get pageIndex(): number { return this.list.page(); }
+  set pageIndex(value: number) { this.list.page.set(value); }
+  get pageSize(): number { return this.list.pageSize(); }
+  set pageSize(value: number) { this.list.resize(value); }
 
   // Detail Modal State
   readonly isDetailOpen = signal<boolean>(false);
@@ -1359,8 +1368,25 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   bankTransactionRef = '';
   payoutMethod: PaymentMethod = PaymentMethod.BankTransfer;
 
+  private detailRequest?: Subscription;
+  private listRequest?: Subscription;
+  private loadedPropertyId?: string | null;
+
   constructor() {
     try {
+      effect(() => {
+        const propertyId = this.activePropertyId();
+        untracked(() => {
+          if (this.loadedPropertyId === undefined || this.loadedPropertyId === propertyId) return;
+          this.closeActionModal();
+          this.closeDetail();
+          this.pendingAutoOpenCode = null;
+          this.list.reset();
+          this.items.set([]);
+          this.totalCount.set(0);
+          this.resetFilters();
+        });
+      });
       effect(() => {
         const code = this.initialSearchCode();
         const trigger = this.autoOpenTrigger();
@@ -1383,6 +1409,7 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.loadedPropertyId = this.activePropertyId();
     const initCode = this.initialSearchCode()?.trim().replace(/^#/, '');
     if (initCode) {
       this.searchTerm = initCode;
@@ -1431,15 +1458,21 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   }
 
   loadRefundRequests(): void {
+    if (this.searchDebounceTimer) {
+      clearTimeout(this.searchDebounceTimer);
+      this.searchDebounceTimer = null;
+    }
     const propId = this.activePropertyId();
+    this.loadedPropertyId = propId;
+    this.listRequest?.unsubscribe();
+    this.errorMessage.set(null);
     if (!propId) {
+      this.list.reset();
+      this.isLoading.set(false);
       this.items.set([]);
       this.totalCount.set(0);
       return;
     }
-
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
 
     const filter: GetRefundRequestsFilter = {
       propertyId: propId,
@@ -1447,15 +1480,22 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
       dateFrom: this.dateFromObj ? formatCalendarDate(this.dateFromObj) : undefined,
       dateTo: this.dateToObj ? formatCalendarDate(this.dateToObj) : undefined,
       searchTerm: this.searchTerm.trim() || undefined,
-      page: this.pageIndex,
-      pageSize: this.pageSize
+      ...this.list.params()
     };
 
-    this.paymentService
-      .getRefundRequests(filter)
+    if (filter.dateFrom && filter.dateTo && filter.dateFrom > filter.dateTo) {
+      this.items.set([]);
+      this.totalCount.set(0);
+      this.isLoading.set(false);
+      this.errorMessage.set('Ngày bắt đầu không được sau ngày kết thúc.');
+      return;
+    }
+    this.isLoading.set(true);
+    this.listRequest = this.paymentService.getRefundRequests(filter)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (res) => {
+          if (propId !== this.activePropertyId()) return;
           const loadedItems = res.items || [];
           this.items.set(loadedItems);
           this.totalCount.set(res.totalCount || 0);
@@ -1475,6 +1515,9 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
           this.cdr?.markForCheck();
         },
         error: (err) => {
+          if (propId !== this.activePropertyId()) return;
+          this.items.set([]);
+          this.totalCount.set(0);
           this.isLoading.set(false);
           const msg = err?.error?.detail || err?.error?.message || 'Không thể tải danh sách yêu cầu hoàn tiền.';
           this.errorMessage.set(msg);
@@ -1526,7 +1569,7 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
     this.dateFromObj = null;
     this.dateToObj = null;
     this.searchTerm = '';
-    this.pageIndex = 1;
+    this.list.setSort(null);
     this.isLoading.set(true);
     this.loadRefundRequests();
   }
@@ -1549,11 +1592,13 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
     this.isLoadingDetail.set(true);
     this.isDetailOpen.set(true);
 
-    this.paymentService
+    this.detailRequest?.unsubscribe();
+    this.detailRequest = this.paymentService
       .getRefundRequestDetail(item.paymentId, propId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (detail) => {
+          if (this.activePropertyId() !== propId) return;
           this.selectedDetail.set(detail);
           this.isLoadingDetail.set(false);
           this.cdr?.markForCheck();
@@ -1568,6 +1613,8 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
   }
 
   closeDetail(): void {
+    this.detailRequest?.unsubscribe();
+    this.isLoadingDetail.set(false);
     this.isDetailOpen.set(false);
     this.selectedDetail.set(null);
   }
@@ -1696,11 +1743,13 @@ export class RefundApprovalComponent implements OnInit, OnDestroy {
     const detail = this.selectedDetail();
     const propId = this.activePropertyId();
     if (detail && propId) {
-      this.paymentService
+      this.detailRequest?.unsubscribe();
+      this.detailRequest = this.paymentService
         .getRefundRequestDetail(detail.paymentId, propId)
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (updatedDetail) => {
+            if (this.activePropertyId() !== propId) return;
             this.selectedDetail.set(updatedDetail);
             this.cdr?.markForCheck();
           },

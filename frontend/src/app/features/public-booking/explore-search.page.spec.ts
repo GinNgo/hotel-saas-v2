@@ -234,6 +234,9 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
   });
 
   it('adds Smart Search toggle beside the header strip and applies the emitted filters to the URL', () => {
+    Object.assign(mockBookingService, {
+      getPropertiesPaged: vi.fn().mockReturnValue(of({ items: [{ ...sampleProperties[0], tenantSlug: 'riverside' }], totalCount: 21 })),
+    });
     queryParamsSubject.next({ page: '3', tenantSlug: 'riverside', promoCode: 'SUMMER20' });
     const fixture = TestBed.createComponent(ExploreSearchPageComponent);
     fixture.detectChanges();
@@ -286,6 +289,26 @@ describe('ExploreSearchPageComponent (Geo-Search, Canonical Catalog & Split Map)
     expect(mockRouter.navigate).toHaveBeenCalledTimes(1);
     expect(host.querySelector('[role="alert"]')?.textContent).toContain('Ngày trả phòng phải sau ngày nhận phòng');
   }, 20_000);
+
+  it('filters an ID-only brand across the whole catalog before paging and repairs a stale page', () => {
+    const getPropertiesPaged = vi.fn();
+    Object.assign(mockBookingService, { getPropertiesPaged });
+    mockBookingService.getProperties.mockReturnValue(of([
+      ...Array.from({ length: 10 }, (_, i) => ({ ...sampleProperties[0], propertyId: 'other-' + i, tenantId: 'other' })),
+      { ...sampleProperties[0], tenantId: 'target', propertyId: 'brand-match' },
+    ]));
+    queryParamsSubject.next({ selectedTenantId: 'target', page: '3' });
+    const fixture = TestBed.createComponent(ExploreSearchPageComponent);
+    fixture.detectChanges();
+    const page = fixture.componentInstance;
+    expect(getPropertiesPaged).not.toHaveBeenCalled();
+    expect(page.totalResultCount()).toBe(1);
+    expect(page.currentPage()).toBe(1);
+    expect(page.paginatedProperties().map(property => property.propertyId)).toEqual(['brand-match']);
+    expect(mockRouter.navigate).toHaveBeenCalledWith([], expect.objectContaining({
+      queryParams: { page: 1 }, queryParamsHandling: 'merge', replaceUrl: true,
+    }));
+  });
 
   it('hydrates a suggested star rating from the URL and clears it on sidebar reset', () => {
     const getPropertiesPaged = vi.fn();

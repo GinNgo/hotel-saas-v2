@@ -1,3 +1,5 @@
+using System.Text.RegularExpressions;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.CashierShifts.DTOs;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
@@ -9,7 +11,10 @@ namespace HotelSaas.Application.CashierShifts.Queries.GetCashierShiftHistory;
 public sealed record GetCashierShiftHistoryQuery : IRequest<CashierShiftHistoryResponse>
 {
     public int PageNumber { get; init; } = 1;
-    public int PageSize { get; init; } = 20;
+    public int PageSize { get; init; } = ListQuery.DefaultSize;
+    public string? Search { get; init; }
+    public string? SortBy { get; init; }
+    public string? SortDirection { get; init; }
 }
 
 public sealed class GetCashierShiftHistoryQueryHandler : IRequestHandler<GetCashierShiftHistoryQuery, CashierShiftHistoryResponse>
@@ -46,19 +51,34 @@ public sealed class GetCashierShiftHistoryQueryHandler : IRequestHandler<GetCash
         }
 
         var pageNumber = Math.Max(1, request.PageNumber);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
 
         var query = _context.CashierShifts
             .AsNoTracking()
             .Include(s => s.Property)
             .Where(s => s.TenantId == tenantId.Value && s.PropertyId == propertyId.Value);
 
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var term = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(term);
+            query = query.Where(s => s.ShiftCode.ToLower().Contains(term) || (s.CashierName.ToLower().Contains(term) || (namePattern != null && Regex.IsMatch(s.CashierName.ToLower(), namePattern))));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var entities = await query
-            .OrderByDescending(s => s.OpenedAtUtc)
-            .ThenByDescending(s => s.CreatedAtUtc)
-            .Skip((pageNumber - 1) * pageSize)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "cashiername" => query.OrderField(s => s.CashierName, request.SortDirection),
+            "shiftcode" => query.OrderField(s => s.ShiftCode, request.SortDirection),
+            "openedatutc" => query.OrderField(s => s.OpenedAtUtc, request.SortDirection),
+            "variancevnd" => query.OrderField(s => s.VarianceVnd, request.SortDirection),
+            _ => query.OrderByDescending(s => s.OpenedAtUtc).ThenByDescending(s => s.CreatedAtUtc)
+        };
+
+        var entities = await ordered
+            .ThenBy(s => s.Id)
+            .Skip(ListQuery.Offset(pageNumber, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

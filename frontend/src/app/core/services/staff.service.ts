@@ -1,5 +1,6 @@
+import { ListQueryService, ListOptions, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
@@ -28,11 +29,10 @@ type StaffPage = PagedResult<StaffMemberDto> & { roleCounts?: StaffRoleCounts };
 
 export type StaffSortField = 'fullName' | 'roleName' | 'propertyName' | 'isActive';
 
-export interface GetStaffFilter {
-  search?: string;
+export interface GetStaffFilter extends ListOptions {
   sortBy?: StaffSortField;
-  sortDirection?: 'asc' | 'desc';
   propertyId?: string;
+  tenantWide?: boolean;
   staffRole?: StaffRole;
   isActive?: boolean;
   page?: number;
@@ -60,21 +60,17 @@ export class StaffService {
   }
 
   getStaffMembers(filter?: GetStaffFilter): Observable<StaffPage> {
-    let params = new HttpParams();
-    if (filter?.search) params = params.set('search', filter.search.trim());
+    let params = ListQueryService.params(filter);
     if (filter?.propertyId) params = params.set('propertyId', filter.propertyId);
+    if (filter?.tenantWide !== undefined) params = params.set('tenantWide', filter.tenantWide);
     if (filter?.staffRole !== undefined) params = params.set('staffRole', filter.staffRole.toString());
     if (filter?.isActive !== undefined) params = params.set('isActive', filter.isActive.toString());
-    if (filter?.sortBy) params = params.set('sortBy', filter.sortBy);
-    if (filter?.sortDirection) params = params.set('sortDirection', filter.sortDirection);
-    if (filter?.page) params = params.set('page', filter.page.toString());
-    if (filter?.pageSize) params = params.set('pageSize', filter.pageSize.toString());
 
     const emptyPage: StaffPage = {
       items: [],
       totalCount: 0,
       page: filter?.page || 1,
-      pageSize: filter?.pageSize || 20,
+      pageSize: filter?.pageSize || DEFAULT_PAGE_SIZE,
       totalPages: 0,
       hasPreviousPage: false,
       hasNextPage: false

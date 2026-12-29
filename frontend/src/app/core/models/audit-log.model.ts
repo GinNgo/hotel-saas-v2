@@ -35,7 +35,11 @@ export interface AuditLogDetail extends AuditLogListItem {
   changes: AuditFieldChange[];
 }
 
+export type AuditSortField = 'createdAtUtc' | 'propertyName' | 'userFullName' | 'action' | 'entityName';
+
 export interface AuditLogFilterParams {
+  sortBy?: AuditSortField;
+  sortDirection?: 'asc' | 'desc';
   tenantId?: string | null;
   tenantName?: string | null;
   propertyId?: string | null;

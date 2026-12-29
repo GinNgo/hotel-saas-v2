@@ -261,8 +261,22 @@ describe('AdminPlansPage — Platform Admin Subscription Plans Tests', () => {
 
   it('keeps all KPIs when displaying the last plan', () => {
     component.plans.set(Array.from({ length: 21 }, (_, i) => ({ ...samplePlans[0], id: String(i) })));
-    component.pagination.page.set(2);
-    expect(component.pagination.items().map(p => p.id)).toEqual(['20']);
+    component.list.paging.page.set(3);
+    expect(component.list.rows().map(p => p.id)).toEqual(['20']);
     expect(component.activePlansCount()).toBe(21);
+  });
+
+  it('searches displayed features, filters active plans and sorts by monthly price', () => {
+    component.plans.set([1200, 30, 500].map((monthlyPrice, i) => ({
+      ...samplePlans[0], id: String(i), monthlyPrice, isActive: i !== 2, features: ['Đặt trước']
+    })));
+    component.list.search.set('dat truoc');
+    component.list.status.set('active');
+    component.list.sortBy('monthlyPrice');
+    expect(component.list.rows().map(p => p.monthlyPrice)).toEqual([30, 1200]);
+    component.list.search.set('cong suat');
+    expect(component.list.paging.count()).toBe(2);
+    component.list.reset();
+    expect(component.list.rows().map(p => p.monthlyPrice)).toEqual([1200, 30, 500]);
   });
 });

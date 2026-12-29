@@ -1,3 +1,4 @@
+import { ListQueryService } from './list-query.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { map, Observable } from 'rxjs';
@@ -21,10 +22,9 @@ export class InvoiceService {
 
   /** Lists invoices matching the given filters and page. */
   getInvoices(filters: InvoiceFilters): Observable<PagedResult<InvoiceListItemDto>> {
-    let params = new HttpParams({ fromObject: { page: filters.page, pageSize: filters.pageSize } });
+    let params = ListQueryService.params(filters);
     if (filters.propertyId) params = params.set('propertyId', filters.propertyId);
     if (filters.status) params = params.set('status', filters.status);
-    if (filters.search) params = params.set('search', filters.search);
     if (filters.fromDate) params = params.set('fromDate', filters.fromDate);
     if (filters.toDate) params = params.set('toDate', filters.toDate);
 

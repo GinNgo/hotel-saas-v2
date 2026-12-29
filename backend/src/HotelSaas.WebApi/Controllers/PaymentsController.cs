@@ -101,8 +101,11 @@ public sealed class PaymentsController : ControllerBase
         [FromQuery] DateOnly? dateFrom,
         [FromQuery] DateOnly? dateTo,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         var targetPropertyId = ResolveTargetPropertyId(propertyId);
         if (!targetPropertyId.HasValue)
@@ -118,8 +121,7 @@ public sealed class PaymentsController : ControllerBase
             dateFrom,
             dateTo,
             page,
-            pageSize
-        );
+            pageSize, search, sortBy, sortDirection);
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
@@ -140,8 +142,10 @@ public sealed class PaymentsController : ControllerBase
         [FromQuery] DateOnly? dateTo,
         [FromQuery] string? searchTerm,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         var targetPropertyId = ResolveTargetPropertyId(propertyId);
         if (!targetPropertyId.HasValue)
@@ -149,7 +153,7 @@ public sealed class PaymentsController : ControllerBase
             return BadRequest(new { code = "ERR_PROPERTY_REQUIRED", message = "Property context (X-Property-Id header or query) is required." });
         }
 
-        var query = new GetRefundRequestsQuery(targetPropertyId.Value, status, dateFrom, dateTo, searchTerm, page, pageSize);
+        var query = new GetRefundRequestsQuery(targetPropertyId.Value, status, dateFrom, dateTo, searchTerm, page, pageSize, sortBy, sortDirection);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
     }

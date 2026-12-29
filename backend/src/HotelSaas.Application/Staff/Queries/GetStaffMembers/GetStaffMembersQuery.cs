@@ -1,4 +1,6 @@
+using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Staff.DTOs;
 using HotelSaas.Domain.Enums;
 using MediatR;
@@ -24,10 +26,11 @@ public sealed record GetStaffMembersQuery : IRequest<StaffPageResult>
     public string? SortBy { get; init; }
     public string? SortDirection { get; init; }
     public Guid? PropertyId { get; init; }
+    public bool? TenantWide { get; init; }
     public StaffRole? StaffRole { get; init; }
     public bool? IsActive { get; init; }
     public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 20;
+    public int PageSize { get; init; } = ListQuery.DefaultSize;
 }
 
 public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMembersQuery, StaffPageResult>
@@ -55,7 +58,7 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
 
         if (!isSuperAdmin && (!tenantId.HasValue || tenantId.Value == Guid.Empty))
         {
-            return new StaffPageResult(Array.Empty<StaffMemberDto>(), 0, Math.Max(1, request.Page), Math.Clamp(request.PageSize, 1, 100), new(0, 0, 0));
+            return new StaffPageResult(Array.Empty<StaffMemberDto>(), 0, Math.Max(1, request.Page), ListQuery.Size(request.PageSize), new(0, 0, 0));
         }
 
         var query = _context.TenantStaffMembers
@@ -75,6 +78,10 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
             query = query.Where(s => s.PropertyId == request.PropertyId.Value);
         }
 
+        if (request.TenantWide.HasValue)
+        {
+            query = query.Where(s => (s.PropertyId == null) == request.TenantWide.Value);
+        }
 
         if (request.IsActive.HasValue)
         {
@@ -83,10 +90,17 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.Trim().ToLower();
+            var search = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(search);
             query = query.Where(s =>
-                (s.User != null && (s.User.FullName.ToLower().Contains(search) || s.User.Email.ToLower().Contains(search) || (s.User.PhoneNumber != null && s.User.PhoneNumber.Contains(search)))) ||
-                (s.Role != null && s.Role.Name.ToLower().Contains(search)));
+                (s.User != null && (
+                    s.User.FullName.ToLower().Contains(search) ||
+                    (namePattern != null && Regex.IsMatch(s.User.FullName.ToLower(), namePattern)) ||
+                    s.User.Email.ToLower().Contains(search) ||
+                    (s.User.PhoneNumber != null && s.User.PhoneNumber.Contains(search)))) ||
+                (s.Role != null && (
+                    s.Role.Name.ToLower().Contains(search) ||
+                    (namePattern != null && Regex.IsMatch(s.Role.Name.ToLower(), namePattern)))));
         }
 
         // Keep the projection SQL-translatable so filtering, aggregation and paging agree.
@@ -113,7 +127,7 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
             counts.GetValueOrDefault(StaffRole.Housekeeper));
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
 
         var members = effective
             .Select(s => new StaffMemberDto
@@ -138,22 +152,21 @@ public sealed class GetStaffMembersQueryHandler : IRequestHandler<GetStaffMember
                 CreatedAtUtc = s.Member.CreatedAtUtc
             });
 
-        var descending = string.Equals(request.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
         var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
         {
-            "fullname" => descending ? members.OrderByDescending(x => x.FullName) : members.OrderBy(x => x.FullName),
-            "rolename" => descending ? members.OrderByDescending(x => x.RoleName) : members.OrderBy(x => x.RoleName),
-            "propertyname" => descending
-                ? members.OrderByDescending(x => x.PropertyName ?? (x.IsTenantWide ? "Toàn chuỗi (HQ)" : "Chi nhánh cụ thể"))
-                : members.OrderBy(x => x.PropertyName ?? (x.IsTenantWide ? "Toàn chuỗi (HQ)" : "Chi nhánh cụ thể")),
-            "isactive" => descending ? members.OrderByDescending(x => x.IsActive) : members.OrderBy(x => x.IsActive),
+            "fullname" => members.OrderField(x => x.FullName, request.SortDirection),
+            "email" => members.OrderField(x => x.Email, request.SortDirection),
+            "rolename" => members.OrderField(x => x.RoleName, request.SortDirection),
+            "propertyname" => members.OrderField(
+                x => x.PropertyName ?? (x.IsTenantWide ? "Toàn chuỗi (HQ)" : "Chi nhánh cụ thể"), request.SortDirection),
+            "isactive" => members.OrderField(x => x.IsActive, request.SortDirection),
             // Preserve the existing owner-first order for clients that omit sorting.
             _ => members.OrderByDescending(x => x.StaffRole == StaffRole.Owner)
                         .ThenByDescending(x => x.StaffRole == StaffRole.Manager)
                         .ThenBy(x => x.FullName)
         };
         var items = await ordered.ThenBy(x => x.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

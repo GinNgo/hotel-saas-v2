@@ -45,6 +45,8 @@ import { BreadcrumbComponent } from '../../../shared/components/breadcrumb/bread
 import { EmptyStateComponent } from '../../../shared/components/empty-state/empty-state.component';
 import { StatusBadgeColor, StatusBadgeComponent } from '../../../shared/components/status-badge/status-badge.component';
 import { BusinessDatePipe, BusinessDateTimePipe } from '../../../shared/pipes/business-date.pipe';
+import { ListQueryService, LocalListService } from '../../../core/services/list-query.service';
+import { ListControlsComponent } from '../../../shared/components/list-controls/list-controls.component';
 import { PaginationComponent } from '../../../shared/components/pagination/pagination.component';
 import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
 
@@ -65,6 +67,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
     BusinessDatePipe,
     BusinessDateTimePipe,
     PaginationComponent,
+    ListControlsComponent,
     VndCurrencyPipe,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -223,7 +226,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               </p>
               <button type="button" class="min-h-11 font-semibold text-[var(--brand-primary)] hover:underline" (click)="retryBookings()">{{ i18n.pick('Thử lại', 'Retry') }}</button>
             </div>
-          } @else if (bookingPage()?.totalCount === 0) {
+          } @else if (activeTab() === 'bookings' && bookingPage()?.totalCount === 0 && bookingList.search()) {
+            <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Không tìm thấy đặt phòng phù hợp.', 'No matching bookings.') }}</p>
+          } @else if (accountBookingCount() === 0 && !overviewStay()) {
             <app-empty-state illustration="stays" [title]="i18n.pick('Chưa có đơn liên kết với tài khoản', 'No linked bookings')"
               [description]="i18n.pick('Đơn bạn đặt khi đăng nhập sẽ hiển thị tại đây.', 'Bookings you make while signed in will appear here.')"
               [actionLabel]="i18n.pick('Tìm phòng ngay', 'Find a room')" (actionClick)="goToBooking()" />
@@ -284,9 +289,9 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     <h2 tabindex="-1" class="font-display font-bold text-lg sm:text-xl py-2">
                       {{ stayTitle() }}
                     </h2>
-                    @if (bookingPage(); as page) {
-                      <button type="button" (click)="selectTab('bookings')" class="min-h-11 inline-flex items-center gap-2 text-sm text-[var(--brand-primary)] font-semibold hover:underline">
-                        {{ i18n.pick('Xem tất cả', 'View all') }} ({{ page.totalCount }})
+                    @if (accountBookingCount() !== null) {
+                      <button type="button" (click)="viewAllBookings()" class="min-h-11 inline-flex items-center gap-2 text-sm text-[var(--brand-primary)] font-semibold hover:underline">
+                        {{ i18n.pick('Xem tất cả', 'View all') }} ({{ accountBookingCount() }})
                         <i class="pi pi-arrow-right text-xs" aria-hidden="true"></i>
                       </button>
                     }
@@ -535,9 +540,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
               </div>
               <p class="text-sm text-[var(--text-secondary)] max-w-prose">{{ i18n.pick('Chỉ hiển thị đơn đã liên kết với tài khoản. Nếu thiếu đơn tại quầy, hãy tra cứu bằng mã hoặc liên hệ lễ tân.', 'Only linked bookings appear here. For a missing front desk booking, look up its reference or contact reception.') }}</p>
 
+              <app-list-controls [list]="bookingList" [placeholder]="i18n.pick('Tìm mã đặt phòng hoặc cơ sở', 'Search by booking code or property')"
+                (changed)="loadBookings()" />
               @if (bookingPage(); as page) {
                 <p class="font-semibold text-sm tabular-nums">{{ page.totalCount }} {{ i18n.pick('đơn đặt phòng', page.totalCount === 1 ? 'booking' : 'bookings') }}
-                  @if (activeBookingsCount() !== null) {
+                  @if (!bookingList.search() && !isLoadingBookings() && !bookingsError() && activeBookingsCount() !== null) {
                     · {{ activeBookingsCount() }} {{ i18n.pick('đơn đang hiệu lực', 'active') }}
                   }
                 </p>
@@ -550,7 +557,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                   }
                 </div>
                 @if (page.totalCount > 10) {
-                  <app-pagination [page]="page.page" [pageSize]="page.pageSize" [totalCount]="page.totalCount"
+                  <app-pagination [pageSizeOptions]="[10, 20, 50]" [page]="page.page" [pageSize]="page.pageSize" [totalCount]="page.totalCount"
                     [english]="i18n.isEnglish()" [unitLabel]="i18n.pick('đơn', 'bookings')" [pageSizeLabel]="i18n.pick('Mỗi trang', 'Per page')"
                     (pageChange)="loadBookings($event, page.pageSize, true)" (pageSizeChange)="loadBookings(1, $event, true)" />
                 }
@@ -568,6 +575,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     {{ invoicesError() ? i18n.pick('Thử tải lại hóa đơn', 'Retry invoices') : i18n.pick('Tải lại hóa đơn', 'Refresh invoices') }}
                   </button>
                 </div>
+                @if ((accountBookingCount() ?? 0) > 50) {
+                  <p class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Hóa đơn của 50 đơn đặt phòng gần nhất.', 'Invoices from your 50 most recent bookings.') }}</p>
+                }
+                <app-list-controls [list]="invoiceList" [live]="true"
+                  [placeholder]="i18n.pick('Tìm hóa đơn, mã đặt phòng hoặc cơ sở', 'Search by invoice, booking code or property')" />
                 @if (isLoadingInvoices()) {
                   <p role="status" class="text-sm text-[var(--text-secondary)]">
                     {{ i18n.pick('Đang tải hóa đơn…', 'Loading invoices…') }}
@@ -585,9 +597,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     [description]="i18n.pick('Khi có hóa đơn, bạn có thể xem và in tại đây.', 'You can view and print invoices here when they are available.')"
                   />
                 }
-                @if (invoices().length) {
+                @if (invoices().length && !invoiceList.count()) {
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Không tìm thấy hóa đơn phù hợp.', 'No matching invoices.') }}</p>
+                }
+                @if (invoiceList.count()) {
                   <ul class="divide-y divide-[var(--border-subtle)]" [attr.aria-busy]="isLoadingInvoices()">
-                    @for (inv of invoices(); track inv.invoiceId) {
+                    @for (inv of invoiceList.rows(); track inv.invoiceId) {
                       <li class="py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 [overflow-wrap:anywhere]">
                         <div class="min-w-0 space-y-1">
                           <div class="flex items-center gap-2 flex-wrap">
@@ -627,6 +642,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       </li>
                     }
                   </ul>
+                  @if (invoiceList.count() > 10) {
+                    <app-pagination [page]="invoiceList.current()" [pageSize]="invoiceList.pageSize()" [totalCount]="invoiceList.count()"
+                      [english]="i18n.isEnglish()" [unitLabel]="i18n.pick('hóa đơn', 'invoices')" [pageSizeLabel]="i18n.pick('Mỗi trang', 'Per page')"
+                      (pageChange)="invoiceList.page.set($event)" (pageSizeChange)="invoiceList.resize($event)" />
+                  }
                 }
               </section>
 
@@ -794,6 +814,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                     }
                   </div>
                 </div>
+                @if (loyaltyLedger().length >= 100) {
+                  <p class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('100 giao dịch gần nhất thuộc nhóm đã chọn.', 'The latest 100 transactions in the selected category.') }}</p>
+                }
+                <app-list-controls [list]="ledgerList" [live]="true"
+                  [placeholder]="i18n.pick('Tìm cơ sở, mã đặt phòng hoặc nội dung', 'Search by property, booking code or description')" />
                 @if (isLoadingLedger()) {
                   <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Đang tải lịch sử điểm thưởng…', 'Loading rewards history…') }}</p>
                 } @else if (ledgerError()) {
@@ -816,9 +841,12 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       [description]="i18n.pick('Các lần cộng, đổi và hoàn điểm sẽ xuất hiện tại đây.', 'Points you earn, redeem or get back will appear here.')" />
                   }
                 }
-                @if (loyaltyLedger().length) {
+                @if (loyaltyLedger().length && !ledgerList.count()) {
+                  <p role="status" class="text-sm text-[var(--text-secondary)]">{{ i18n.pick('Không tìm thấy giao dịch phù hợp.', 'No matching transactions.') }}</p>
+                }
+                @if (ledgerList.count()) {
                   <ul class="divide-y divide-[var(--border-subtle)]" [attr.aria-busy]="isLoadingLedger()">
-                    @for (item of loyaltyLedger(); track item.id) {
+                    @for (item of ledgerList.rows(); track item.id) {
                       <li class="py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4 text-sm [overflow-wrap:anywhere]">
                         <div class="space-y-1 min-w-0">
                           <p class="font-semibold text-[var(--text-primary)]">{{ item.description || item.type }}</p>
@@ -840,6 +868,11 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
                       </li>
                     }
                   </ul>
+                  @if (ledgerList.count() > 10) {
+                    <app-pagination [page]="ledgerList.current()" [pageSize]="ledgerList.pageSize()" [totalCount]="ledgerList.count()"
+                      [english]="i18n.isEnglish()" [unitLabel]="i18n.pick('giao dịch', 'transactions')" [pageSizeLabel]="i18n.pick('Mỗi trang', 'Per page')"
+                      (pageChange)="ledgerList.page.set($event)" (pageSizeChange)="ledgerList.resize($event)" />
+                  }
                 }
               </section>
             }
@@ -991,7 +1024,7 @@ import { VndCurrencyPipe } from '../../../shared/pipes/vnd-currency.pipe';
           }
         </section>
 
-        @if (bookingPage() && !bookingsError() && !isLoadingBookings() && activeBookingsCount() === 0 && bookingPage()!.totalCount > 0) {
+        @if (bookingPage() && !bookingsError() && !isLoadingBookings() && activeBookingsCount() === 0 && (accountBookingCount() ?? 0) > 0) {
             <a routerLink="/booking" class="inline-flex min-h-11 items-center gap-1.5 text-[var(--brand-primary)] hover:underline font-semibold text-sm">
           <span>{{ i18n.pick('Tiếp tục khám phá chỗ nghỉ', 'Explore more places to stay') }}</span>
           <i class="pi pi-arrow-right text-xs"></i>
@@ -1188,6 +1221,16 @@ export class GuestProfilePageComponent implements OnInit {
   readonly isLoadingLedger = signal<boolean>(false);
   readonly ledgerFilter = signal<string>('');
   readonly invoices = signal<GuestInvoiceRecordDto[]>([]);
+  readonly invoiceList = new LocalListService(this.invoices, [
+    { key: 'issuedAt', label: this.i18n.pick('Ngày xuất', 'Issue date'), value: row => this.guestActivityTime(row.issuedAt) },
+    { key: 'invoiceNumber', label: this.i18n.pick('Số hóa đơn', 'Invoice number'), value: row => row.invoiceNumber },
+    { key: 'grandTotal', label: this.i18n.pick('Tổng tiền', 'Total'), value: row => row.grandTotal },
+  ], row => [row.invoiceNumber, row.reservationCode, row.propertyName, row.roomName, row.roomNumber].join(' '));
+  readonly ledgerList = new LocalListService(this.loyaltyLedger, [
+    { key: 'createdAt', label: this.i18n.pick('Ngày ghi nhận', 'Date'), value: row => this.guestActivityTime(row.createdAt) },
+    { key: 'pointsDelta', label: this.i18n.pick('Số điểm', 'Points'), value: row => row.pointsDelta },
+    { key: 'propertyName', label: this.i18n.pick('Cơ sở', 'Property'), value: row => row.propertyName },
+  ], row => [row.description || row.type, row.propertyName, row.reservationCode].join(' '), () => this.ledgerFilter());
   readonly isLoadingInvoices = signal<boolean>(false);
   readonly isSavingVat = signal<boolean>(false);
 
@@ -1229,9 +1272,14 @@ export class GuestProfilePageComponent implements OnInit {
 
   readonly bookingPage = signal<GuestPagedBookingsDto | null>(null);
   readonly bookingsError = signal(false);
-  private pendingBookings?: Subscription;
-  private requestedPage = 1;
-  private requestedSize = 20;
+  readonly accountBookingCount = signal<number | null>(null);
+  readonly bookingList = new ListQueryService([
+    { key: 'createdAtUtc', label: this.i18n.pick('Ngày tạo', 'Date booked') },
+    { key: 'propertyName', label: this.i18n.pick('Cơ sở', 'Property') },
+    { key: 'checkInDate', label: this.i18n.pick('Ngày nhận phòng', 'Check-in date') },
+    { key: 'confirmationCode', label: this.i18n.pick('Mã đặt phòng', 'Booking code') },
+    { key: 'totalAmount', label: this.i18n.pick('Tổng tiền', 'Total') },
+  ]);
   private readonly recentStay = signal<GuestBookingSummaryDto | null>(null);
   readonly activeBookingsCount = computed(() => this.bookingPage()?.activeCount ?? null);
   readonly totalSpentVnd = computed(() => this.bookingPage()?.netPaidVnd ?? null);
@@ -1479,15 +1527,23 @@ export class GuestProfilePageComponent implements OnInit {
       });
   }
 
-  loadBookings(page = this.bookingPage()?.page ?? 1, size = this.bookingPage()?.pageSize ?? 20, focus = false): void {
-    this.pendingBookings?.unsubscribe();
-    this.requestedPage = page;
-    this.requestedSize = size;
+  viewAllBookings(): void {
+    this.selectTab('bookings');
+    if (this.bookingsError() || this.bookingList.search() || this.bookingList.sortBy() || this.bookingList.page() !== 1) {
+      this.bookingList.setSearch('');
+      this.bookingList.setSort(null);
+      this.loadBookings();
+    }
+  }
+
+  loadBookings(page = this.bookingList.page(), size = this.bookingList.pageSize(), focus = false): void {
+    this.bookingList.page.set(page);
+    this.bookingList.pageSize.set(size);
+    const options = this.bookingList.options();
     this.isLoadingBookings.set(true);
     this.bookingsError.set(false);
     if (focus && this.activeTab() === 'bookings') this.focusPanel();
-    this.pendingBookings = this.guestAccountService
-      .getBookings(page, size)
+    this.bookingList.latest(this.guestAccountService.getBookings(page, size, options))
       .pipe(takeUntil(this.sessionEnded), takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -1501,7 +1557,12 @@ export class GuestProfilePageComponent implements OnInit {
             return;
           }
           this.bookingPage.set(result);
-          if (page === 1) this.recentStay.set(result.items[0] ?? null);
+          this.bookingList.page.set(result.page);
+          this.bookingList.pageSize.set(result.pageSize);
+          if (!options.search) {
+            this.accountBookingCount.set(result.totalCount);
+            if (page === 1 && !options.sortBy) this.recentStay.set(result.items[0] ?? null);
+          }
           if (this.invoicesSelected && this.activeTab() === 'bookings') this.focusPanel(true);
         },
         error: () => {
@@ -1512,7 +1573,7 @@ export class GuestProfilePageComponent implements OnInit {
   }
 
   retryBookings(): void {
-    this.loadBookings(this.requestedPage, this.requestedSize, true);
+    this.loadBookings(this.bookingList.page(), this.bookingList.pageSize(), true);
   }
 
   readonly isLoadingLoyalty = signal(false);
@@ -1528,6 +1589,11 @@ export class GuestProfilePageComponent implements OnInit {
     const legacy = /^(\d{2})\/(\d{2})\/(\d{4}) (\d{2}:\d{2})$/.exec(value);
     const iso = legacy ? legacy[3] + '-' + legacy[2] + '-' + legacy[1] + 'T' + legacy[4] + ':00Z' : value;
     return iso && /^\d{4}-\d{2}-\d{2}(?:T.*)?$/.test(iso) && Number.isFinite(Date.parse(iso)) ? iso : '';
+  }
+
+  private guestActivityTime(value: string): number | null {
+    const iso = this.guestActivityDate(value);
+    return iso ? Date.parse(iso) : null;
   }
 
   loadLoyalty(includeHistory = true): void {
@@ -2016,7 +2082,10 @@ export class GuestProfilePageComponent implements OnInit {
     this.isEmailVerified.set(false);
     this.profileLoaded.set(false);
     this.verificationFeedbackText.set(() => '');
-    this.pendingBookings = undefined;
+    this.bookingList.reset();
+    this.invoiceList.reset();
+    this.ledgerList.reset();
+    this.accountBookingCount.set(null);
     this.bookingPage.set(null);
     this.recentStay.set(null);
     this.loyaltyData.set(null);

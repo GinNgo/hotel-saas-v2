@@ -419,7 +419,7 @@ public sealed partial class GuestHoldRescheduleAndSmartLockTests
             Assert.Equal(expired, entry.IsHoldExpired);
             var other = await ListHandler.Handle(query with { Status = ReservationStatus.CheckedIn, PageSize = 0 }, default);
             Assert.Empty(other.Items);
-            Assert.Equal(20, other.PageSize);
+            Assert.Equal(10, other.PageSize);
             var availability = Assert.Single(await Availability(new(_property.Id, RentalType.Hourly, _start, _start.AddHours(1))));
             Assert.Equal(expired, availability.IsAvailable);
             Assert.Equal(code, (await Assert.ThrowsAsync<ConflictException>(Arrive)).ErrorCode);

@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Guests.DTOs;
@@ -17,7 +18,7 @@ public sealed record GetGuestDirectoryQuery : IRequest<PagedResult<GuestDirector
     public string? LoyaltyTier { get; init; }
     public bool? IsVip { get; init; }
     public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 20;
+    public int PageSize { get; init; } = ListQuery.DefaultSize;
 }
 
 public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDirectoryQuery, PagedResult<GuestDirectoryItemDto>>
@@ -40,7 +41,7 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
         var tenantId = _currentTenantService.TenantId;
         if (!tenantId.HasValue || tenantId.Value == Guid.Empty)
         {
-            return new PagedResult<GuestDirectoryItemDto>(Array.Empty<GuestDirectoryItemDto>(), 0, request.Page, request.PageSize);
+            return new PagedResult<GuestDirectoryItemDto>(Array.Empty<GuestDirectoryItemDto>(), 0, Math.Max(1, request.Page), ListQuery.Size(request.PageSize));
         }
 
         // Load persisted GuestProfiles for this tenant (graceful fallback if DbSet is unavailable in legacy mocks)
@@ -80,11 +81,13 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
         var groups = reservationsQuery.GroupBy(GuestIdentity.Key);
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.Trim().ToLower();
+            var search = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(search);
             var matchedProfiles = persistedProfiles
                 .Where(gp =>
                     (!string.IsNullOrWhiteSpace(gp.IdNumber) && gp.IdNumber.ToLower().Contains(search)) ||
                     gp.FullName.ToLower().Contains(search) ||
+                    (namePattern != null && Regex.IsMatch(gp.FullName.ToLower(), namePattern)) ||
                     (!string.IsNullOrWhiteSpace(gp.NormalizedPhone) && gp.NormalizedPhone.ToLower().Contains(search)) ||
                     (!string.IsNullOrWhiteSpace(gp.NormalizedEmail) && gp.NormalizedEmail.ToLower().Contains(search)))
                 .ToList();
@@ -99,6 +102,7 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
 
             groups = groups.Where(g => g.Any(r =>
                 r.GuestName.ToLower().Contains(search) ||
+                (namePattern != null && Regex.IsMatch(r.GuestName.ToLower(), namePattern)) ||
                 (r.GuestPhone != null && r.GuestPhone.Contains(search)) ||
                 (r.GuestEmail != null && r.GuestEmail.ToLower().Contains(search)) ||
                 (r.GuestEmail != null && matchedEmails.Contains(r.GuestEmail.Trim().ToLower())) ||
@@ -125,11 +129,11 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
             });
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
         var sortBy = request.SortBy?.Trim().ToLowerInvariant();
         var ascending = string.Equals(request.SortDirection, "asc", StringComparison.OrdinalIgnoreCase);
         // Display names and tiers can come from profiles or memberships, after aggregation.
-        var pageAfterEnrichment = sortBy is "fullname" or "loyaltytier"
+        var pageAfterEnrichment = sortBy is "fullname" or "loyaltytier" or "phonenumber"
             || !string.IsNullOrWhiteSpace(request.LoyaltyTier) || request.IsVip.HasValue;
 
         var orderedQuery = (sortBy switch
@@ -142,7 +146,7 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
         var candidateRows = pageAfterEnrichment
             ? await orderedQuery.ToListAsync(cancellationToken)
             : await orderedQuery
-                .Skip((page - 1) * pageSize)
+                .Skip(ListQuery.Offset(page, pageSize))
                 .Take(pageSize)
                 .ToListAsync(cancellationToken);
 
@@ -269,12 +273,14 @@ public sealed class GetGuestDirectoryQueryHandler : IRequestHandler<GetGuestDire
                 "fullname" => (string.Equals(request.SortDirection, "desc", StringComparison.OrdinalIgnoreCase)
                     ? items.OrderByDescending(i => i.FullName, names)
                     : items.OrderBy(i => i.FullName, names)).ThenBy(i => i.GuestKey, StringComparer.Ordinal),
+                "phonenumber" => items.OrderItems(i => i.PhoneNumber, request.SortDirection)
+                    .ThenBy(i => i.GuestKey, StringComparer.Ordinal),
                 "loyaltytier" => (ascending ? items.OrderBy(TierRank) : items.OrderByDescending(TierRank))
                     .ThenBy(i => i.GuestKey, StringComparer.Ordinal),
                 _ => items
             };
             items = sorted
-                .Skip((page - 1) * pageSize)
+                .Skip(ListQuery.Offset(page, pageSize))
                 .Take(pageSize)
                 .ToList();
         }

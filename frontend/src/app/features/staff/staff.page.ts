@@ -1,3 +1,5 @@
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,7 +10,6 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -38,6 +39,7 @@ import { RolesManagementComponent } from './roles-management.component';
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     A11yModule,
@@ -128,9 +130,9 @@ import { RolesManagementComponent } from './roles-management.component';
       <!-- ═══════════════════════════════════════════════════════════════════════ -->
       @if (activeTab() === 'staff') {
         <!-- Filters Toolbar -->
-        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between">
-          <div class="flex-1 flex flex-col sm:flex-row gap-2.5">
-            <div class="relative flex-1">
+        <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex flex-col xl:flex-row gap-3 items-stretch">
+          <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 xl:grid-cols-[minmax(16rem,1fr)_auto_minmax(11rem,14rem)_auto]">
+            <div class="relative min-w-0 flex-1">
               <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
               <label for="staff-search-input" class="sr-only">Tìm kiếm nhân sự theo tên, email, số điện thoại</label>
               <input
@@ -160,12 +162,24 @@ import { RolesManagementComponent } from './roles-management.component';
               [(ngModel)]="selectedPropertyFilter"
               (change)="onFilterChange()"
               aria-label="Lọc theo chi nhánh phân công"
-              class="min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 max-w-[220px]"
+              class="min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 min-w-0"
             >
-              <option [ngValue]="null">Tất cả chi nhánh</option>
+              <option [ngValue]="null">Tất cả phạm vi</option>
+              <option value="hq">Toàn chuỗi (HQ)</option>
               @for (p of properties(); track p.id) {
                 <option [ngValue]="p.id">{{ p.name }}</option>
               }
+            </select>
+
+            <select
+              [(ngModel)]="selectedActiveFilter"
+              (change)="onFilterChange()"
+              aria-label="Lọc theo trạng thái nhân sự"
+              class="min-h-11 min-w-0 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-emerald-500/20"
+            >
+              <option [ngValue]="null">Tất cả trạng thái</option>
+              <option [ngValue]="true">Đang hoạt động</option>
+              <option [ngValue]="false">Tạm khóa</option>
             </select>
           </div>
 
@@ -204,6 +218,7 @@ import { RolesManagementComponent } from './roles-management.component';
 
         <!-- Staff Directory -->
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-xs overflow-hidden">
+          <app-list-controls class="block md:hidden" [list]="list" (changed)="loadStaff()" />
           @if (loading()) {
             <div class="p-8 text-center text-slate-600 space-y-2">
               <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
@@ -421,7 +436,7 @@ import { RolesManagementComponent } from './roles-management.component';
             </div>
 
             <!-- Pagination -->
-            <div class="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+            <div>
               <app-pagination
                 [totalCount]="totalCount()"
                 [pageSize]="pageSize()"
@@ -710,15 +725,21 @@ export class StaffPage implements OnInit {
   submitting = signal<boolean>(false);
 
   totalCount = signal<number>(0);
-  currentPage = signal<number>(1);
-  pageSize = signal<number>(20);
-
-  sortField = signal<StaffSortField>('fullName');
-  sortDirection = signal<'asc' | 'desc'>('asc');
+  readonly list = new ListQueryService<StaffSortField>([
+    { key: 'fullName', label: 'Họ tên' },
+    { key: 'roleName', label: 'Vai trò' },
+    { key: 'propertyName', label: 'Cơ sở' },
+    { key: 'isActive', label: 'Trạng thái' },
+  ], 'fullName', 'asc');
+  readonly currentPage = this.list.page;
+  readonly pageSize = this.list.pageSize;
+  readonly sortField = this.list.sortBy;
+  readonly sortDirection = this.list.direction;
 
   searchKeyword = '';
   selectedRoleFilter: StaffRole | null = null;
   selectedPropertyFilter: string | null = null;
+  selectedActiveFilter: boolean | null = null;
 
   showCreateModal = signal<boolean>(false);
   showEditModal = signal<boolean>(false);
@@ -762,18 +783,12 @@ export class StaffPage implements OnInit {
   }
 
   toggleSort(field: StaffSortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'isActive' ? 'desc' : 'asc');
-    }
-    this.onPageChange(1);
+    this.list.sort(field, field === 'isActive' ? 'desc' : 'asc');
+    this.loadStaff();
   }
 
   getAriaSort(field: StaffSortField): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.list.ariaSort(field);
   }
 
   getSortIcon(field: StaffSortField): string {
@@ -799,21 +814,18 @@ export class StaffPage implements OnInit {
     });
   }
 
-  private listRequest?: Subscription;
-
   loadStaff(): void {
-    this.listRequest?.unsubscribe();
     this.loading.set(true);
-    this.listRequest = this.staffService
+    this.list.latest(this.staffService
       .getStaffMembers({
-        search: this.searchKeyword,
-        sortBy: this.sortField(),
-        sortDirection: this.sortDirection(),
-        propertyId: this.selectedPropertyFilter || undefined,
+        ...this.list.params(),
+        sortBy: this.sortField() ?? undefined,
+        search: this.searchKeyword.trim(),
+        propertyId: this.selectedPropertyFilter === 'hq' ? undefined : this.selectedPropertyFilter || undefined,
+        tenantWide: this.selectedPropertyFilter === 'hq' || undefined,
         staffRole: this.selectedRoleFilter ?? undefined,
-        page: this.currentPage(),
-        pageSize: this.pageSize()
-      })
+        isActive: this.selectedActiveFilter ?? undefined
+      }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
@@ -837,18 +849,16 @@ export class StaffPage implements OnInit {
   }
 
   onSearch(): void {
-    this.currentPage.set(1);
-    this.loadStaff();
+    this.onPageChange(1);
   }
 
   onFilterChange(): void {
-    this.currentPage.set(1);
-    this.loadStaff();
+    this.onPageChange(1);
   }
 
   onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.onPageChange(1);
+    this.list.resize(size);
+    this.loadStaff();
   }
 
   onPageChange(page: number): void {

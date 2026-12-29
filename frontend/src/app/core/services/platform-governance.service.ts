@@ -236,7 +236,11 @@ export interface CreatePlatformAdminRequest {
   phoneNumber?: string | null;
 }
 
+export type PlatformUserSortField = 'fullName' | 'email' | 'globalRole' | 'tenantName' | 'createdAtUtc' | 'isActive';
+
 export interface PlatformUsersQueryFilters {
+  sortBy?: PlatformUserSortField;
+  sortDirection?: 'asc' | 'desc';
   search?: string;
   role?: PlatformGlobalRole | 'ALL' | '';
   isActive?: boolean | null;
@@ -395,6 +399,9 @@ export class PlatformGovernanceService {
 
   getPlatformUsers(filters?: PlatformUsersQueryFilters): Observable<PlatformUsersResponseDto> {
     let params = new HttpParams();
+    if (filters?.sortBy) {
+      params = params.set('sortBy', filters.sortBy).set('sortDirection', filters.sortDirection ?? 'asc');
+    }
     if (filters?.search?.trim()) {
       params = params.set('search', filters.search.trim());
     }

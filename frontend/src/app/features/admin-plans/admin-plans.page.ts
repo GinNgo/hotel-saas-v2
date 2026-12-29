@@ -18,16 +18,15 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { AlertService } from '../../core/services/alert.service';
 import { AdminSubscriptionPlanDto, UpdateSubscriptionPlanRequest } from '../../core/models/admin-plan.model';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
-import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 
 @Component({
   selector: 'app-admin-plans-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, PaginationComponent, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
+  imports: [CommonModule, FormsModule, A11yModule, AdminListControlsComponent, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-8 max-w-7xl mx-auto pb-12">
@@ -98,9 +97,13 @@ import { TranslatePipe } from '../../core/i18n';
         </div>
       </div>
 
+      @if (plans().length) {
+        <app-admin-list-controls [controls]="list"
+          [placeholder]="vi() ? 'Tìm tên, mã gói, mô tả, tính năng' : 'Search name, code, description, features'" />
+      }
       <!-- Pricing Plans Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (plan of pagination.items(); track plan.id) {
+        @for (plan of list.rows(); track plan.id) {
           <div
             class="relative rounded-2xl border transition-all duration-200 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between"
             [class.border-indigo-500]="plan.isPopular"
@@ -217,14 +220,16 @@ import { TranslatePipe } from '../../core/i18n';
               </button>
             </div>
           </div>
+        } @empty {
+          @if (!isLoading() && plans().length) {
+            <div class="col-span-full py-8 text-center">
+              <p role="status">{{ 'common.noResults' | t }}</p>
+              <button type="button" class="min-h-11 font-semibold text-indigo-700 dark:text-indigo-300"
+                (click)="list.reset()">{{ 'common.clear' | t }}</button>
+            </div>
+          }
         }
       </div>
-      @if (pagination.total() > 10) {
-        <app-pagination
-          [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-          (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
-          unitLabel="gói dịch vụ" />
-      }
     </div>
 
     <!-- Plan Form Modal (Create / Edit) -->
@@ -464,7 +469,18 @@ export class AdminPlansPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly plans = signal<AdminSubscriptionPlanDto[]>([]);
-  readonly pagination = localPagination(this.plans);
+  readonly vi = inject(I18nService).isVietnamese;
+  readonly list = new AdminList<AdminSubscriptionPlanDto>(this.plans, [
+    { key: 'name', label: 'adminPlans.planName', value: p => p.name },
+    { key: 'code', label: 'adminPlans.planCode', value: p => p.code },
+    { key: 'monthlyPrice', label: 'adminPlans.monthlyPrice', value: p => p.monthlyPrice },
+    { key: 'yearlyPrice', label: 'adminPlans.yearlyPrice', value: p => p.yearlyPrice },
+    { key: 'maxProperties', label: 'adminPlans.maxProperties', value: p => p.maxProperties },
+    { key: 'maxRooms', label: 'adminPlans.maxRooms', value: p => p.maxRooms },
+    { key: 'maxStaff', label: 'adminPlans.maxUsers', value: p => p.maxStaff },
+    { key: 'isPopular', label: 'adminPlans.isPopular', value: p => p.isPopular ? 0 : 1 },
+    { key: 'isActive', label: 'common.status', value: p => p.isActive ? 0 : 1 },
+  ], p => [p.name, p.code, this.visibleDescription(p), ...this.visibleFeatures(p)].join(' '));
   readonly isLoading = signal(false);
   readonly isSaving = signal(false);
   readonly confirming = signal(false);

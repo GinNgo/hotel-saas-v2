@@ -1,3 +1,4 @@
+import type { ListOptions } from '../services/list-query.service';
 export interface PmsGuestReviewItemDto {
   id: string;
   reservationId: string;
@@ -51,7 +52,7 @@ export interface PmsReviewsPagedResultDto {
   summary: PmsReviewsSummaryDto;
 }
 
-export interface GetPmsReviewsFilter {
+export interface GetPmsReviewsFilter extends ListOptions {
   propertyId?: string | null;
   rating?: number | null;
   hasReply?: boolean | null;

@@ -1,4 +1,5 @@
 import { Injectable, inject, signal } from '@angular/core';
+import { ListQueryService, ListOptions, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { defer, finalize, Observable, shareReplay, tap } from 'rxjs';
 import { AuthService } from './auth.service';
@@ -92,10 +93,8 @@ export class GuestAccountService {
       .pipe(map((res) => requireGuestData(res)), tap(me => this.pending.delete(me.id + '/me')));
   }
 
-  getBookings(page = 1, pageSize = 10): Observable<GuestPagedBookingsDto> {
-    const params = new HttpParams()
-      .set('page', page.toString())
-      .set('pageSize', pageSize.toString());
+  getBookings(page = 1, pageSize = DEFAULT_PAGE_SIZE, options: ListOptions = {}): Observable<GuestPagedBookingsDto> {
+    const params = ListQueryService.params({ ...options, page, pageSize });
 
     return this.http
       .get<ApiResponse<GuestPagedBookingsDto>>(`${this.apiUrl}/bookings`, { params })

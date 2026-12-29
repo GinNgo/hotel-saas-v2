@@ -93,10 +93,12 @@ public sealed class ReservationsController : ControllerBase
         [FromQuery] DateOnly? to = null,
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
-        var query = new GetReservationsQuery(propertyId, status, from, to, search, page, pageSize);
+        var query = new GetReservationsQuery(propertyId, status, from, to, search, page, pageSize, sortBy, sortDirection);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
     }
