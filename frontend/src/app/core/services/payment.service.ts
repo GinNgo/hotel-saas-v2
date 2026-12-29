@@ -1,3 +1,4 @@
+import { ListQueryService, ListOptions } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -19,7 +20,7 @@ import {
   VietQrResultDto
 } from '../models/payment.model';
 
-export interface GetPaymentsFilter {
+export interface GetPaymentsFilter extends ListOptions {
   propertyId: string;
   reservationId?: string;
   method?: number;
@@ -72,10 +73,7 @@ export class PaymentService {
    * Retrieves a paginated list of payment records for a property.
    */
   getPayments(filter: GetPaymentsFilter): Observable<PagedResult<PaymentDto>> {
-    let params = new HttpParams()
-      .set('propertyId', filter.propertyId)
-      .set('page', (filter.page ?? 1).toString())
-      .set('pageSize', (filter.pageSize ?? 20).toString());
+    let params = ListQueryService.params(filter).set('propertyId', filter.propertyId);
 
     if (filter.reservationId) {
       params = params.set('reservationId', filter.reservationId);
@@ -137,10 +135,7 @@ export class PaymentService {
    * Retrieves a paginated list of refund requests for the active property.
    */
   getRefundRequests(filter: GetRefundRequestsFilter): Observable<PagedResult<RefundRequestDto>> {
-    let params = new HttpParams()
-      .set('propertyId', filter.propertyId)
-      .set('page', (filter.page ?? 1).toString())
-      .set('pageSize', (filter.pageSize ?? 20).toString());
+    let params = ListQueryService.params(filter).set('propertyId', filter.propertyId);
 
     if (filter.status && filter.status !== 'all') {
       params = params.set('status', filter.status);

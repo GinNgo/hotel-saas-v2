@@ -139,6 +139,24 @@ describe('PropertiesPage — PMS Properties & FormField Validation (Task T016)',
     TestBed.resetTestingModule();
   });
 
+  it('combines operating status with type and location across pages without filtering totals', () => {
+    const chain = Array.from({ length: 12 }, (_, i) => ({
+      ...sampleProperties[0], id: String(i), status: i === 11 ? 'Suspended' : 'Active',
+    }));
+    component.properties.set(chain);
+    component.branchList.page.set(2);
+    expect(component.branchList.rows()).toHaveLength(2);
+    component.operationFilter.set('inactive');
+    expect(component.branchList.current()).toBe(1);
+    component.searchQuery.set('  dong   khoi  ');
+    component.selectedType.set(1);
+    expect(component.branchList.rows().map(row => row.id)).toEqual(['11']);
+    component.selectedType.set(7);
+    expect(component.branchList.count()).toBe(0);
+    expect(component.activeCount()).toBe(11);
+    expect(component.totalProperties()).toBe(12);
+  });
+
   it('requires both chain scope and Create for branch registration', () => {
     mockAuthService.isTenantWide = false;
     fixture.detectChanges();

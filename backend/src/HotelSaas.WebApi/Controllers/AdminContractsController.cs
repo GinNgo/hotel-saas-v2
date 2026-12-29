@@ -56,6 +56,26 @@ public sealed class AdminContractsController : ControllerBase
     }
 
     /// <summary>
+    /// Sáu hợp đồng đầu tiên theo thứ tự đã chọn trên trang tổng quan.
+    /// </summary>
+    [HttpGet("preview")]
+    [ProducesResponseType(typeof(List<AdminContractPreviewDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetContractPreview(
+        [FromQuery] string? sortBy,
+        [FromQuery] string? sortDirection,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return Ok(await _mediator.Send(new GetAdminContractPreviewQuery(sortBy, sortDirection), cancellationToken));
+        }
+        catch (ForbiddenException)
+        {
+            return Forbid();
+        }
+    }
+
+    /// <summary>
     /// Xem chi tiết hợp đồng và các điều khoản cam kết pháp lý.
     /// </summary>
     [HttpGet("{id:guid}")]

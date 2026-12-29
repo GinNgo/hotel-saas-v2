@@ -2,13 +2,16 @@ import { GuestIconComponent } from '../../shared/components/guest-icon/guest-ico
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { SavePropertyComponent } from './save-property.component';
 import {
+  afterNextRender,
   ChangeDetectionStrategy,
   Component,
   computed,
   DestroyRef,
+  ElementRef,
   inject,
   OnInit,
   signal,
+  viewChild,
 } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { CommonModule } from '@angular/common';
@@ -25,21 +28,16 @@ import {
 } from '../../core/models/public-stay-context';
 import {
   getPropertyMonogram,
-  getRegionalPropertyImagePool,
-  hotelImageSrcset,
   isSystemFallbackImageUrl,
   resolvePropertyGallery,
   resolvePropertyThumbnail,
-  resolveRoomThumbnail,
 } from '../../core/utils/hotel-image.util';
 import {
   assignedPropertyPhotos,
   formatCanonicalPropertyTypeLabel,
   formatDedupedAddress,
   formatPropertyLocationBadge,
-  getPropertyIllustration,
   InvariantPropertyCardMedia,
-  isLiveSeededCatalogPropertySlug,
   isSyntheticLoadTestListing,
   mergeLiveDestinationCatalog,
   normalizePublicDisplayName,
@@ -138,91 +136,56 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
   template: `
     <div class="min-h-screen overflow-x-clip bg-[var(--surface-canvas)] pb-8 sm:pb-16 font-sans text-[var(--text-primary)]">
       <section class="relative z-20 bg-gradient-to-b from-[var(--surface-subtle)] to-[var(--surface-canvas)] dark:to-[var(--surface-canvas)]" [attr.aria-label]="i18n.pick('Tìm chỗ nghỉ', 'Find a stay')">
-        <div class="stay-hero relative isolate text-white" role="group" [attr.aria-label]="i18n.pick('Chỗ nghỉ gợi ý', 'Suggested stays')">
-          @if (activeHero(); as slide) {
-            @if (slide.image) {
-              <img
-                sizes="100vw"
-                [attr.srcset]="hotelImageSrcset(slide.image)"
-                [src]="slide.image"
-                alt=""
-                width="1600"
-                height="500"
-                decoding="sync"
-                fetchpriority="high"
-                (error)="onHeroImageError(slide.image)"
-                class="absolute inset-0 w-full h-full object-cover -z-20"
-              />
-            }
+        <div #hero class="stay-hero relative isolate text-white" role="group" [attr.aria-label]="i18n.pick('Phong cảnh Việt Nam', 'Vietnamese landscapes')"
+             (document:visibilitychange)="updateHeroVisibility()"
+             [class.stay-paused]="heroPaused() || heroHidden() || !heroInView()"
+             (touchstart)="startSwipe($event)" (touchend)="finishSwipe($event)">
+          @for (slide of heroSlides(); track slide.image) {
+            <img
+              [src]="slide.image" alt="" width="1254" height="412"
+              [attr.fetchpriority]="$first ? 'high' : 'low'"
+              [class.stay-active]="$index === heroPosition()"
+              (error)="onHeroImageError(slide.image)"
+              class="absolute inset-0 w-full h-full object-cover -z-20"
+            />
           }
           <div class="stay-scrim absolute inset-0 -z-10" aria-hidden="true"></div>
-          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-            <h1 class="stay-title font-display font-bold tracking-tight">{{ i18n.pick('Khám phá', 'Explore') }} <span class="block">{{ i18n.pick('Di Sản Việt Nam', 'Vietnamese heritage') }}</span></h1>
-            @if (activeHero(); as slide) {
-              @let heroProp = slide.property;
-              <div class="stay-caption">
-                <div class="stay-info min-w-0" aria-live="polite" aria-atomic="true">
-                  <div class="flex items-center gap-3 min-w-0">
-                    <a
-                      [routerLink]="['/booking/properties', heroProp.slug]"
-                      [queryParams]="detailQueryParams()"
-                      class="stay-link min-h-11 inline-flex items-center gap-2 min-w-0 font-semibold"
-                      [attr.aria-label]="i18n.pick('Xem phòng tại ', 'View rooms at ') + heroProp.name"
-                    >
-                      <span class="truncate">{{ heroProp.name }}</span>
-                      <i class="pi pi-arrow-right shrink-0 text-sm" aria-hidden="true"></i>
-                    </a>
-                    <span class="hidden lg:inline text-sm shrink-0">{{ getCardTypeBadgeLabel(heroProp) }}</span>
-                  </div>
-                  <div class="stay-meta flex flex-wrap items-center gap-2.5 text-xs sm:text-sm tabular-nums">
-                    <div data-testid="hero-showcase-province" class="flex items-center gap-1.5 min-w-0">
-                      <app-guest-icon name="pin" [size]="16" />
-                      <span class="truncate">{{ getDisplayProvinceName(heroProp) }}</span>
-                    </div>
-                    @if (heroProp.startingPriceForSelectedMode > 0) {
-                      <span>{{ i18n.pick('Từ', 'From') }} <strong>{{ heroProp.startingPriceForSelectedMode | vndCurrency }}</strong> / {{ getPriceUnitShort(searchFilter().rentalType) }}</span>
-                    } @else {
-                      <span>{{ i18n.pick('Liên hệ báo giá', 'Contact for rates') }}</span>
-                    }
-                    @if (heroProp.reviewCount > 0 && heroProp.ratingAverage > 0) {
-                      <span><i class="pi pi-star-fill text-xs text-amber-300" aria-hidden="true"></i>
-                        {{ heroProp.ratingAverage | number:'1.1-1' }}/5 ({{ heroProp.reviewCount }} {{ i18n.pick('đánh giá', 'reviews') }})</span>
-                    }
-                  </div>
-                </div>
-                <div class="stay-actions">
-                  @if (slide.image && isIllustration(slide.image)) {
-                    <span class="text-xs">{{ i18n.pick('Ảnh minh họa', 'Illustration') }}</span>
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <h1 class="stay-title font-display">{{ i18n.pick('Bạn muốn', 'Where to') }} <em>{{ i18n.pick('đi đâu?', 'next?') }}</em></h1>
+            <p class="stay-intro">{{ i18n.pick('Đặt phòng theo giờ, qua\u00a0đêm hoặc theo\u00a0ngày.', 'Book by the hour, overnight or by the day.') }}</p>
+            <div class="stay-caption flex items-center justify-between">
+              @if (heroSlides().length > 1) {
+                <div class="stay-pager flex items-center" role="group" [attr.aria-label]="i18n.pick('Chọn ảnh điểm đến', 'Choose a destination photo')">
+                  @if (!reducedMotion()) {
+                    <button type="button" class="stay-toggle" (click)="toggleHero()"
+                      [attr.aria-label]="heroPaused() ? i18n.pick('Tiếp tục chuyển ảnh', 'Resume slideshow') : i18n.pick('Tạm dừng chuyển ảnh', 'Pause slideshow')">
+                      <i class="pi text-xs" [class.pi-play]="heroPaused()" [class.pi-pause]="!heroPaused()" aria-hidden="true"></i>
+                    </button>
                   }
-                  @if (heroSlides().length > 1) {
-                    <div class="stay-controls">
-                      <button type="button" [attr.aria-label]="i18n.pick('Chỗ nghỉ trước', 'Previous stay')" (click)="moveHero(-1)">
-                        <i class="pi pi-arrow-left" aria-hidden="true"></i>
-                      </button>
-                      <span class="hidden sm:inline tabular-nums text-sm font-semibold" aria-hidden="true">
-                        {{ heroPosition() + 1 }} / {{ heroSlides().length }}
+                  @for (item of heroSlides(); track item.image) {
+                    <button type="button" class="stay-step" (click)="selectHero($index)"
+                      (focus)="heroPaused.set(true)" [attr.aria-pressed]="heroPosition() === $index"
+                      [attr.aria-label]="i18n.pick('Xem ảnh ', 'Show photo of ') + i18n.pick(item.name, item.en)" [title]="i18n.pick(item.name, item.en)">
+                      <span class="stay-track" aria-hidden="true">
+                        @if (heroPosition() === $index) {
+                          <span (animationend)="advanceHero()"></span>
+                        }
                       </span>
-                      <button type="button" [attr.aria-label]="i18n.pick('Chỗ nghỉ tiếp theo', 'Next stay')" (click)="moveHero(1)">
-                        <i class="pi pi-arrow-right" aria-hidden="true"></i>
-                      </button>
-                    </div>
+                    </button>
                   }
                 </div>
-              </div>
-            } @else if (isLoading()) {
-              <p data-testid="hero-showcase-skeleton" role="status" aria-live="polite" class="text-sm font-medium">
-                {{ i18n.pick('Đang tải dữ liệu chỗ nghỉ...', 'Loading stays...') }}
-              </p>
-            } @else {
-              <p class="text-sm font-semibold">{{ i18n.pick('Hệ Thống Đặt Phòng Trực Tuyến', 'Online booking') }}</p>
-              <a routerLink="/booking/destinations" class="stay-link inline-flex items-center gap-2 min-h-11 text-sm font-semibold">
-                {{ i18n.pick('Khám phá điểm đến', 'Explore destinations') }} <i class="pi pi-arrow-right" aria-hidden="true"></i>
-              </a>
-            }
+              }
+              @if (activeHero(); as slide) {
+                <p class="stay-location ml-auto inline-flex items-center gap-2"
+                   [attr.aria-live]="heroPaused() || reducedMotion() ? 'polite' : 'off'">
+                  <i class="pi pi-map-marker" aria-hidden="true"></i>{{ i18n.pick(slide.name, slide.en) }}
+                </p>
+              }
+            </div>
           </div>
         </div>
 
-        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-16">
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-14" (focusin)="heroPaused.set(true)">
           <!-- Keep a compact summary available after guests collapse the full form. -->
           @if (!mobileSearchExpanded()) {
             <div class="sm:hidden mb-1.5">
@@ -286,7 +249,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 
           <!-- Component Thanh Tìm Kiếm (always visible on sm+; toggled on < sm) -->
           <div [class]="mobileSearchExpanded() ? 'block space-y-2' : 'hidden sm:block'">
-            <app-booking-filter-bar
+            <app-booking-filter-bar role="search"
               [initialFilter]="searchFilter()"
               [suggestions]="destinationSuggestions()"
               [autoEmitOnToggle]="false"
@@ -432,6 +395,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 
           <!-- Grid các thẻ khách sạn nổi bật -->
           @if (isLoading()) {
+            <p role="status" class="sr-only">{{ i18n.pick('Đang tải dữ liệu chỗ nghỉ...', 'Loading stays...') }}</p>
             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 md:gap-6">
               @for (item of compactHome() ? [1, 2] : [1, 2, 3, 4, 5, 6]; track item) {
                 <div class="bg-[var(--surface-card)] rounded-2xl border border-[var(--border-subtle)] overflow-hidden shadow-xs animate-pulse motion-reduce:animate-none">
@@ -678,7 +642,6 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 })
 export class BookingPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
-  protected readonly hotelImageSrcset = hotelImageSrcset;
   protected readonly isIllustration = isSystemFallbackImageUrl;
   readonly stayTypes: readonly PropertyType[] = ALL_PROPERTY_TYPES;
   private readonly publicBookingService = inject(PublicBookingService);
@@ -764,16 +727,6 @@ export class BookingPageComponent implements OnInit {
     return formatPropertyLocationBadge(prop) || this.i18n.pick('Việt Nam', 'Vietnam');
   }
 
-  readonly featuredProperty = computed<PublicPropertyDto | null>(() => {
-    const props = this.filteredProperties();
-    if (!props.length) return null;
-    return (
-      props.find((p) => Boolean(this.resolveCandidateCardMedia(p).imageUrl)) ??
-      props.find((p) => Boolean(p.thumbnailUrl)) ??
-      props[0]
-    );
-  });
-
   private getPropertyImageKey(prop: PublicPropertyDto): string {
     return (prop.propertyId || prop.id || prop.slug || prop.name || '').trim();
   }
@@ -789,27 +742,8 @@ export class BookingPageComponent implements OnInit {
   }
 
   readonly displayedCardMedia = computed<InvariantPropertyCardMedia[]>(() => {
-    const props = this.displayedProperties();
-    if (props.length === 0) return [];
-
     const usedImages = new Set<string>();
-    const firstCardMedia = this.resolveCandidateCardMedia(props[0]);
-    if (firstCardMedia.imageUrl) {
-      usedImages.add(firstCardMedia.imageUrl);
-    }
-
-    const heroProp = this.featuredProperty();
-    if (heroProp) {
-      const heroImg = this.computeHeroShowcaseImage(heroProp, firstCardMedia.imageUrl);
-      if (heroImg && isSystemFallbackImageUrl(heroImg)) {
-        usedImages.add(heroImg);
-      }
-    }
-
-    return props.map((prop, index) => {
-      if (index === 0) {
-        return firstCardMedia;
-      }
+    return this.displayedProperties().map(prop => {
       const media = this.resolveCandidateCardMedia(prop);
       if (!media.imageUrl) {
         return { imageUrl: '', isIllustration: false };
@@ -845,144 +779,78 @@ export class BookingPageComponent implements OnInit {
       : typeLabel;
   }
 
-  heroShowcaseImageUrl(prop: PublicPropertyDto): string {
-    const firstCard = this.displayedProperties()[0];
-    const firstCardImage = firstCard
-      ? this.resolveCandidateCardMedia(firstCard).imageUrl
-      : this.resolveCandidateCardMedia(prop).imageUrl;
-    return this.computeHeroShowcaseImage(prop, firstCardImage);
-  }
-
-  private galleryHeroImages(prop: PublicPropertyDto): string[] {
-    const photos = assignedPropertyPhotos(prop);
-    const landscape = getPropertyIllustration(prop.slug);
-    if (landscape && !photos.some(url => !isSystemFallbackImageUrl(url))) {
-      return [...new Set([landscape, ...photos])];
-    }
-    return photos;
-  }
-
-  private computeHeroShowcaseImage(prop: PublicPropertyDto, firstCardImage: string): string {
-    if (prop.hasRoomGallery) {
-      const photos = this.galleryHeroImages(prop);
-      return photos.find(url => url !== firstCardImage) ?? photos[0] ?? '';
-    }
-    const locationContext = this.buildLocationContext(prop);
-    const detPrimary = this.resolveCandidateCardMedia(prop).imageUrl;
-    const isLiveCatalogProp = isLiveSeededCatalogPropertySlug(prop.slug);
-
-    // 1. When Hero Showcase property is excluded from the 6-card grid (> 6 catalog items),
-    // use its true canonical media directly (`An Lâm Retreats` -> `/images/riverside-garden-retreat.webp`)!
-    if (detPrimary && detPrimary !== firstCardImage) {
-      return detPrimary;
-    }
-
-    // 2. When <= 6 properties keep Card #0 in the grid (`detPrimary === firstCardImage`),
-    // prefer a distinct verified gallery/room photo without borrowing live flagship system .webp assets
-    for (const rawUrl of prop.galleryUrls ?? []) {
-      const candidate = resolvePropertyThumbnail(prop.name, locationContext, rawUrl, prop.propertyType);
-      if (
-        candidate &&
-        (!isLiveCatalogProp || !isSystemFallbackImageUrl(candidate)) &&
-        candidate !== firstCardImage &&
-        candidate !== detPrimary
-      ) {
-        return candidate;
-      }
-    }
-
-    for (let i = 0; i < (prop.availableRoomTypes ?? []).length; i++) {
-      const rt = prop.availableRoomTypes[i];
-      const roomImgs = rt.images?.length ? rt.images : rt.imageUrl ? [rt.imageUrl] : [];
-      for (const rawRoomImg of roomImgs) {
-        const candidate = resolveRoomThumbnail(rt.name, i, rawRoomImg, prop.propertyType, prop.name, locationContext);
-        if (
-          candidate &&
-          (!isLiveCatalogProp || !isSystemFallbackImageUrl(candidate)) &&
-          candidate !== firstCardImage &&
-          candidate !== detPrimary
-        ) {
-          return candidate;
-        }
-      }
-    }
-
-    if (isLiveCatalogProp) {
-      return '';
-    }
-
-    if (detPrimary && isSystemFallbackImageUrl(detPrimary)) {
-      const pool = getRegionalPropertyImagePool(prop);
-      const distinctRegional = pool.find((asset) => asset !== firstCardImage);
-      if (distinctRegional) {
-        return distinctRegional;
-      }
-      return '';
-    }
-
-    return '';
-  }
-
   readonly quickDestinations = ['Đà Nẵng', 'Đà Lạt', 'Hà Nội', 'Nha Trang', 'Phú Quốc', 'TP. Hồ Chí Minh'];
-  readonly brokenHeroImages = signal<ReadonlySet<string>>(new Set());
+  // Scenic illustrations are independent of partner listings and the guest's search.
+  readonly heroSlides = signal([
+    { name: 'Vịnh Hạ Long', en: 'Ha Long Bay', image: '/images/destination-ha-long.webp' },
+    { name: 'Mù Cang Chải', en: 'Mu Cang Chai', image: '/images/destination-mu-cang-chai.webp' },
+    { name: 'Hội An', en: 'Hoi An', image: '/images/destination-hoi-an.webp' },
+  ]);
   private readonly heroIndex = signal(0);
-
-  // Keep slide order and the card grid stable, even when a photo fails to load.
-  readonly heroSlides = computed(() => {
-    const slides: { property: PublicPropertyDto; image: string; alternatives: string[] }[] = [];
-    const first = this.featuredProperty();
-    if (!first || this.isLoading()) return slides;
-
-    const seen = new Set(this.displayedCardThumbnails());
-    const append = (property: PublicPropertyDto) => {
-      if (property.hasRoomGallery) {
-        const photos = this.galleryHeroImages(property);
-        const fresh = photos.filter(url => !seen.has(url));
-        // Reusing the only cover is preferable to hiding the featured stay.
-        const image = fresh[0] ?? (property === first ? photos[0] : '');
-        if (!image && property !== first) return;
-        const alternatives = [...fresh.slice(1), ...photos.filter(url => seen.has(url) && url !== image)];
-        slides.push({ property, image: image ?? '', alternatives });
-        if (image) seen.add(image);
-        return;
-      }
-
-      const thumbnail = this.resolveCandidateCardMedia(property).imageUrl;
-      const candidate = property === first
-        ? this.heroShowcaseImageUrl(property)
-        : thumbnail && !seen.has(thumbnail)
-          ? thumbnail
-          : this.computeHeroShowcaseImage(property, thumbnail);
-      const image = seen.has(candidate) ? '' : candidate;
-      if (image || property === first) {
-        slides.push({ property, image, alternatives: [] });
-        seen.add(image);
-      }
-    };
-    append(first);
-    for (const property of this.filteredProperties()) {
-      if (property !== first) append(property);
-      if (slides.length === 3) break;
-    }
-    return slides;
-  });
-
   readonly heroPosition = computed(() => this.heroIndex() % (this.heroSlides().length || 1));
-  readonly activeHero = computed(() => {
-    const slide = this.heroSlides()[this.heroPosition()];
-    const failed = this.brokenHeroImages();
-    if (!slide || !failed.has(slide.image)) return slide;
-    const image = slide.alternatives.find(url => !failed.has(url)) ?? '';
-    return { ...slide, image };
-  });
+  readonly activeHero = computed(() => this.heroSlides()[this.heroPosition()]);
 
-  moveHero(direction: 1 | -1): void {
+  private readonly hero = viewChild.required<ElementRef<HTMLElement>>('hero');
+  readonly heroPaused = signal(false);
+  readonly heroHidden = signal(false);
+  readonly heroInView = signal(false);
+  readonly reducedMotion = toSignal(
+    inject(BreakpointObserver).observe('(prefers-reduced-motion: reduce)').pipe(map(state => state.matches)),
+    { initialValue: false },
+  );
+  private swipeStart?: Touch;
+
+  constructor() {
+    afterNextRender(() => {
+      this.heroHidden.set(document.hidden);
+      if (typeof IntersectionObserver === 'undefined') return;
+      const observer = new IntersectionObserver(([entry]) => this.heroInView.set(entry.isIntersecting));
+      observer.observe(this.hero().nativeElement);
+      this.destroyRef.onDestroy(() => observer.disconnect());
+    });
+  }
+
+  updateHeroVisibility(): void {
+    this.heroHidden.set(document.hidden);
+  }
+
+  toggleHero(): void {
+    this.heroPaused.update(paused => !paused);
+  }
+
+  // The progress animation is the only clock. Pausing it preserves the remaining time.
+  advanceHero(): void {
+    if (this.heroPaused() || this.reducedMotion() || !this.heroInView() || this.heroHidden()) return;
+    this.heroIndex.set((this.heroPosition() + 1) % (this.heroSlides().length || 1));
+  }
+
+  selectHero(index: number): void {
+    this.heroPaused.set(true);
+    this.heroIndex.set(index);
+  }
+
+  startSwipe(event: TouchEvent): void {
+    this.swipeStart = event.touches.length === 1 ? event.touches[0] : undefined;
+  }
+
+  finishSwipe(event: TouchEvent): void {
+    const start = this.swipeStart;
+    this.swipeStart = undefined;
+    const end = event.changedTouches[0];
     const count = this.heroSlides().length;
-    if (count > 1) this.heroIndex.set((this.heroPosition() + direction + count) % count);
+    if (!start || !end || count < 2) return;
+    const dx = end.clientX - start.clientX;
+    if (Math.abs(dx) > 48 && Math.abs(dx) > 2 * Math.abs(end.clientY - start.clientY)) {
+      this.selectHero((this.heroPosition() + (dx < 0 ? 1 : -1) + count) % count);
+    }
   }
 
   onHeroImageError(image: string): void {
-    this.brokenHeroImages.update(images => new Set([...images, image]));
+    const active = this.activeHero();
+    this.heroSlides.update(slides => slides.filter(slide => slide.image !== image));
+    const index = this.heroSlides().indexOf(active);
+    if (index >= 0) this.heroIndex.set(index);
+    else this.heroIndex.set(this.heroPosition());
   }
 
   onPropertyImageError(_event: Event, prop: PublicPropertyDto): void {
@@ -992,10 +860,6 @@ export class BookingPageComponent implements OnInit {
     if (!prev.has(key)) {
       this.brokenCardImageKeys.set(new Set([...prev, key]));
     }
-  }
-
-  private buildLocationContext(prop: PublicPropertyDto): string {
-    return `${prop.addressLine || prop.address || ''} ${prop.provinceName || prop.city || ''} ${prop.touristZoneName || ''}`.trim();
   }
 
   selectMobileRentalType(type: RentalType): void {
@@ -1233,21 +1097,9 @@ export class BookingPageComponent implements OnInit {
     });
   });
 
-  /**
-   * Danh sách nổi bật giới hạn tối đa 6 cơ sở trên trang Home:
-   * - Khi danh mục > 6 cơ sở, loại trừ `featuredProperty()` (đã hiển thị ở Hero Showcase) để không lặp thẻ & ảnh.
-   * - Khi `sortBy() === 'recommended'`, ưu tiên phân vùng ổn định (stable partition) các cơ sở có ảnh thực tế /
-   *   ảnh đại diện hợp lệ lên trước các cơ sở chỉ có monogram để bộ sưu tập 6 thẻ nổi bật hiển thị trọn vẹn ảnh thật.
-   */
+  // Keep catalog order within each group and respect explicit guest sorting.
   readonly displayedProperties = computed<PublicPropertyDto[]>(() => {
-    const all = this.filteredProperties();
-    const hero = all.length > 6 ? this.featuredProperty() : null;
-    const heroKey = (hero?.slug || hero?.propertyId || hero?.id || '').trim();
-    const candidates =
-      all.length > 6 && heroKey
-        ? all.filter((p) => (p.slug || p.propertyId || p.id || '').trim() !== heroKey)
-        : all;
-
+    const candidates = this.filteredProperties();
     if (this.sortBy() !== 'recommended') {
       return candidates.slice(0, 6);
     }
@@ -1799,8 +1651,6 @@ export class BookingPageComponent implements OnInit {
     this.isLoading.set(true);
     this.loadError.set(false);
     this.brokenCardImageKeys.set(new Set());
-    this.heroIndex.set(0);
-    this.brokenHeroImages.set(new Set());
     const filter = this.searchFilter();
 
     const serviceFilter = {

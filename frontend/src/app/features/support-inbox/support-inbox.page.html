@@ -125,13 +125,8 @@
               : i.pick('Cập nhật mỗi 15 giây', 'Refreshing every 15 seconds')
           }}
         </div>
-        <input
-          type="search"
-          [ngModel]="query()"
-          (ngModelChange)="query.set($event)"
-          [placeholder]="i.pick('Tìm yêu cầu…', 'Find a ticket…')"
-          [attr.aria-label]="i.pick('Tìm yêu cầu', 'Find a ticket')"
-        />
+        <app-list-controls class="block -mx-4" [list]="tickets" [live]="true"
+          [placeholder]="i.pick('Tìm yêu cầu', 'Find a ticket')" />
         <div class="row text-xs">
           <button
             [attr.aria-pressed]="filter() === 'all'"
@@ -159,7 +154,7 @@
         </div>
       </div>
       <div class="overflow-y-auto min-h-0">
-        @for (t of results(); track t.id) {
+        @for (t of tickets.rows(); track t.id) {
           <button
             class="ticket"
             [attr.aria-current]="s.selectedId() === t.id"
@@ -194,6 +189,11 @@
                   : i.pick('Chưa có yêu cầu.', 'No tickets yet.')
             }}
           </p>
+        }
+        @if (tickets.count() > 10) {
+          <app-pagination [page]="tickets.current()" [totalCount]="tickets.count()" [pageSize]="tickets.pageSize()"
+            (pageChange)="tickets.page.set($event)" (pageSizeChange)="tickets.resize($event)"
+            [unitLabel]="i.pick('yêu cầu', 'tickets')" />
         }
       </div>
     </aside>

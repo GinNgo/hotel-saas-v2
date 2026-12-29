@@ -37,6 +37,49 @@ describe('Promotions management', () => {
     });
   });
 
+  it('separates the booking window from activation and stay dates', () => {
+    const page = TestBed.createComponent(PromotionsPageComponent).componentInstance;
+    page.promotions.set([
+      promo,
+      { ...promo, id: 'disabled', isActive: false },
+      { ...promo, id: 'ended', endsAtUtc: promo.startsAtUtc },
+      { ...promo, id: 'future', startsAtUtc: promo.endsAtUtc },
+    ]);
+    page.bookingFilter.set('current');
+    expect(page.promotionList.rows().map(p => p.id)).toEqual(['p1', 'disabled']);
+    page.setStatusFilter('active');
+    expect(page.promotionList.rows().map(p => p.id)).toEqual(['p1']);
+    page.bookingFilter.set('expired');
+    expect(page.promotionList.rows().map(p => p.id)).toEqual(['ended']);
+    page.bookingFilter.set('upcoming');
+    expect(page.promotionList.rows().map(p => p.id)).toEqual(['future']);
+    expect(page.activeCount()).toBe(3);
+  });
+
+  it('filters promotions across all pages and sorts by actual usage before slicing', () => {
+    const page = TestBed.createComponent(PromotionsPageComponent).componentInstance;
+    const entries = Array.from({ length: 23 }, (_, i) => ({
+      ...promo, id: String(i), code: 'KM' + (i + 1), name: i === 22 ? 'Đà Nẵng' : 'Mùa hè',
+      currentUsage: i + 1, heldUsage: i === 22 ? 20 : 0, isActive: i !== 22,
+    }));
+    page.promotions.set(entries);
+    expect(page.promotionList.rows()).toHaveLength(10);
+    page.promotionList.page.set(3);
+    expect(page.promotionList.rows()).toHaveLength(3);
+    page.toggleSort('usage');
+    expect(page.promotionList.current()).toBe(1);
+    expect(page.promotionList.rows()[0].code).toBe('KM22');
+    page.toggleSort('code');
+    expect(page.promotionList.rows().slice(0, 2).map(row => row.code)).toEqual(['KM1', 'KM2']);
+    page.promotionList.page.set(3);
+    page.searchQuery.set('da nang');
+    expect(page.promotionList.current()).toBe(1);
+    expect(page.promotionList.rows().map(row => row.code)).toEqual(['KM23']);
+    page.statusFilter.set('active');
+    expect(page.promotionList.count()).toBe(0);
+    expect(page.promotions()).toHaveLength(23);
+  });
+
   it('displays used, held, remaining and per-account limits separately', () => {
     const fixture = TestBed.createComponent(PromotionsPageComponent);
     fixture.detectChanges();

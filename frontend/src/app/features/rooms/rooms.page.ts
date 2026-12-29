@@ -1,3 +1,6 @@
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { LocalListService, listText } from '../../core/services/list-query.service';
 import { loadAllPages } from '../../core/utils/load-all-pages';
 import { TranslatePipe } from '../../core/i18n';
 import { Component, OnInit, OnDestroy, DestroyRef, ChangeDetectorRef, HostListener, Injector, inject, signal, computed, effect, untracked, ChangeDetectionStrategy } from '@angular/core';
@@ -69,6 +72,9 @@ export interface TimelineDateCol {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ListSortHeaderComponent,
+    PaginationComponent,
+    ListControlsComponent,
     CommonModule,
     A11yModule,
     ReactiveFormsModule,
@@ -463,23 +469,24 @@ export interface TimelineDateCol {
           }
         </div>
       } @else if (viewMode() === 'table') {
+        <app-list-controls class="block md:hidden" [list]="tableList" />
         <!-- TABLE VIEW -->
         <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs">
           <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 border-b border-slate-200 text-slate-600 uppercase font-bold text-[10px] tracking-wider">
                 <tr>
-                  <th class="py-3 px-4">Số phòng</th>
-                  <th class="py-3 px-4">Tầng</th>
-                  <th class="py-3 px-4">Hạng phòng</th>
-                  <th class="py-3 px-4">Giá cơ bản</th>
-                  <th class="py-3 px-4">Trạng thái</th>
+                  <th [appListSort]="tableList" field="roomNumber" class="py-0 px-4">Số phòng</th>
+                  <th [appListSort]="tableList" field="floor" class="py-0 px-4">Tầng</th>
+                  <th [appListSort]="tableList" field="roomTypeName" class="py-0 px-4">Hạng phòng</th>
+                  <th [appListSort]="tableList" field="basePrice" class="py-0 px-4">Giá cơ bản</th>
+                  <th [appListSort]="tableList" field="status" class="py-0 px-4">Trạng thái</th>
                   <th class="py-3 px-4">Hình thức / Khách ở</th>
                   <th class="py-3 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                @for (room of filteredRooms(); track room.id) {
+                @for (room of tableList.rows(); track room.id) {
                   <tr class="hover:bg-slate-50/70 transition-colors">
                     <td class="py-3 px-4 font-mono font-bold text-slate-900 text-sm">
                       <div>{{ room.roomNumber }}</div>
@@ -591,6 +598,8 @@ export interface TimelineDateCol {
             </table>
           </div>
         </div>
+        <app-pagination [page]="tableList.current()" [pageSize]="tableList.pageSize()" [totalCount]="tableList.count()"
+          (pageChange)="tableList.page.set($event)" (pageSizeChange)="tableList.resize($event)" />
       } @else if (viewMode() === 'timeline') {
         <!-- TIMELINE TAPE CHART (GANTT VIEW) -->
         <div class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden space-y-4 p-5">
@@ -1562,15 +1571,25 @@ export class RoomsPage implements OnInit, OnDestroy {
   showContextSelector = signal<boolean>(false);
 
   constructor() {
-    let initialized = false;
     try {
+      let previousProperty = this.authService.activePropertyId();
       effect(() => {
-        const _propId = this.authService.activePropertyId();
-        if (!initialized) {
-          initialized = true;
-          return;
-        }
-        untracked(() => { this.closeFolioModal(); this.loadData(); });
+        const property = this.authService.activePropertyId();
+        if (property === previousProperty) return;
+        previousProperty = property;
+        untracked(() => {
+          this.rooms.set([]);
+          this.roomTypes.set([]);
+          this.resetRoomFilters();
+          this.tableList.page.set(1);
+          this.closeWalkinModal();
+          this.closeFolioModal();
+          this.closeRoomCrudModal();
+          this.closeSmartLockDrawer();
+          this.deletingRoom.set(null);
+          this.expandedRoomId.set(null);
+          this.loadData();
+        });
       });
     } catch {
       // Ignore in isolated DI tests without injection effect scheduler
@@ -1589,6 +1608,8 @@ export class RoomsPage implements OnInit, OnDestroy {
     }
   }
 
+  private smartLockRead?: Subscription;
+
   openSmartLockDrawer(room: ExtendedRoomDto): void {
     this.smartLockRoom.set(room);
     this.smartLockDevice.set(null);
@@ -1601,18 +1622,23 @@ export class RoomsPage implements OnInit, OnDestroy {
   }
 
   closeSmartLockDrawer(): void {
+    this.smartLockRead?.unsubscribe();
+    this.smartLockAccessLogs.set([]);
     this.showSmartLockDrawer.set(false);
     this.smartLockRoom.set(null);
   }
 
   loadSmartLockForRoom(roomId: string): void {
+    if (this.smartLockRoom()?.id !== roomId) return;
+    this.smartLockRead?.unsubscribe();
+    const request = this.smartLockRead = new Subscription();
     const svc = this.resolveSmartLockService();
     if (!svc) return;
 
     this.isLoadingSmartLock.set(true);
     this.smartLockError.set(null);
 
-    svc.getDevices(roomId)
+    request.add(svc.getDevices(roomId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
@@ -1625,9 +1651,9 @@ export class RoomsPage implements OnInit, OnDestroy {
           this.smartLockError.set('Không thể tải thông tin thiết bị SmartLock.');
           this.cdr?.markForCheck();
         }
-      });
+      }));
 
-    svc.getAccessLogs(roomId, 50)
+    request.add(svc.getAccessLogs(roomId, 50)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: logs => {
@@ -1637,7 +1663,7 @@ export class RoomsPage implements OnInit, OnDestroy {
         error: () => {
           this.smartLockAccessLogs.set([]);
         }
-      });
+      }));
   }
 
   onUpsertSmartLockDevice(payload: UpsertSmartLockDeviceRequest): void {
@@ -1651,14 +1677,16 @@ export class RoomsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: saved => {
-          this.smartLockDevice.set(saved);
           this.isSavingSmartLock.set(false);
+          if (this.smartLockRoom()?.id !== payload.roomId) return;
+          this.smartLockDevice.set(saved);
           this.alertService.toastSuccess('Đã lưu thiết bị SmartLock thành công.');
           this.loadSmartLockForRoom(payload.roomId);
           this.cdr?.markForCheck();
         },
         error: err => {
           this.isSavingSmartLock.set(false);
+          if (this.smartLockRoom()?.id !== payload.roomId) return;
           this.smartLockError.set(err?.error?.message || 'Không thể lưu thiết bị SmartLock.');
           this.cdr?.markForCheck();
         }
@@ -1676,13 +1704,15 @@ export class RoomsPage implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
-          this.smartLockTestResult.set(result);
           this.isTestingSmartLock.set(false);
+          if (this.smartLockRoom()?.id !== roomId) return;
+          this.smartLockTestResult.set(result);
           this.loadSmartLockForRoom(roomId);
           this.cdr?.markForCheck();
         },
         error: err => {
           this.isTestingSmartLock.set(false);
+          if (this.smartLockRoom()?.id !== roomId) return;
           this.smartLockTestError.set(err?.error?.message || 'Không thể kiểm tra kết nối SmartLock.');
           this.cdr?.markForCheck();
         }
@@ -1838,7 +1868,7 @@ export class RoomsPage implements OnInit, OnDestroy {
   });
 
   filteredRooms = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
+    const query = listText(this.searchQuery());
     const floor = this.selectedFloor();
     const rtId = this.selectedRoomTypeId();
     const status = this.selectedStatus();
@@ -1856,13 +1886,22 @@ export class RoomsPage implements OnInit, OnDestroy {
     }
     if (query) {
       list = list.filter(r =>
-        r.roomNumber.toLowerCase().includes(query) ||
-        r.roomTypeName.toLowerCase().includes(query)
+        listText(r.roomNumber).includes(query) ||
+        listText(r.roomTypeName).includes(query) ||
+        listText(r.roomTypeCode).includes(query)
       );
     }
 
     return list;
   });
+  readonly tableList = new LocalListService(this.filteredRooms, [
+    { key: 'roomNumber', label: 'Số phòng', value: row => row.roomNumber },
+    { key: 'floor', label: 'Tầng', value: row => row.floor },
+    { key: 'roomTypeName', label: 'Hạng phòng', value: row => row.roomTypeName },
+    { key: 'basePrice', label: 'Giá phòng', value: row => row.basePrice },
+    { key: 'status', label: 'Trạng thái', value: row => this.statusLabel(row.status) },
+  ],
+    undefined, () => [this.searchQuery(), this.selectedFloor(), this.selectedRoomTypeId(), this.selectedStatus()]);
 
   roomsByFloor = computed(() => {
     const rooms = this.filteredRooms();

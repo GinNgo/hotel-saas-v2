@@ -17,5 +17,7 @@ public sealed record GetPaymentsQuery(
     DateOnly? DateFrom = null,
     DateOnly? DateTo = null,
     int Page = 1,
-    int PageSize = 20
-) : IRequest<PagedResult<PaymentDto>>;
+    int PageSize = ListQuery.DefaultSize,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null) : IRequest<PagedResult<PaymentDto>>;

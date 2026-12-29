@@ -18,16 +18,17 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { AdminPlansService } from '../../core/services/admin-plans.service';
 import { AlertService } from '../../core/services/alert.service';
 import { AdminSubscriptionPlanDto, UpdateSubscriptionPlanRequest } from '../../core/models/admin-plan.model';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
-import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { SkeletonTableComponent } from '../../shared/components/skeleton-table/skeleton-table.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
+import { AdminList, AdminListControlsComponent } from '../admin-list-controls';
 
 @Component({
   selector: 'app-admin-plans-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, A11yModule, PaginationComponent, PageHeaderComponent, VndCurrencyPipe, TranslatePipe],
+  imports: [CommonModule, FormsModule, A11yModule, PageHeaderComponent, SkeletonTableComponent, VndCurrencyPipe, TranslatePipe, AdminListControlsComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-8 max-w-7xl mx-auto pb-12">
@@ -63,6 +64,16 @@ import { TranslatePipe } from '../../core/i18n';
         </app-page-header>
       </div>
 
+      @if (loadFailed()) {
+        <div role="alert" class="flex flex-wrap items-center justify-between gap-3">
+          <span>{{ 'dashboard.platform.plansError' | t }}</span>
+          <button type="button" class="min-h-11 px-4 font-semibold underline" (click)="loadPlans()">{{ 'common.retry' | t }}</button>
+        </div>
+      }
+      @if (isLoading() && !hasLoaded()) {
+        <app-skeleton-table [rows]="5" />
+      }
+      @if (hasLoaded()) {
       <!-- Stats Overview -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200/80 dark:border-slate-700/80 shadow-2xs flex items-center justify-between">
@@ -98,9 +109,13 @@ import { TranslatePipe } from '../../core/i18n';
         </div>
       </div>
 
+      @if (plans().length) {
+        <app-admin-list-controls [controls]="list"
+          [placeholder]="vi() ? 'Tìm tên, mã gói, mô tả, tính năng' : 'Search name, code, description, features'" />
+      }
       <!-- Pricing Plans Grid -->
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        @for (plan of pagination.items(); track plan.id) {
+        @for (plan of list.rows(); track plan.id) {
           <div
             class="relative rounded-2xl border transition-all duration-200 bg-white dark:bg-slate-900 p-6 flex flex-col justify-between"
             [class.border-indigo-500]="plan.isPopular"
@@ -150,8 +165,8 @@ import { TranslatePipe } from '../../core/i18n';
                   Gói năm: <span class="font-semibold text-slate-700 dark:text-slate-200 tabular-nums">{{ plan.yearlyPrice | vndCurrency }}</span>
                 </div>
                 <div class="mt-2 pt-2 border-t border-slate-200/70 dark:border-slate-700 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 tabular-nums">
-                  <span>Tenant đang dùng: <strong class="text-indigo-700 dark:text-indigo-300">{{ plan.activeTenantsCount ?? 0 }}</strong></span>
-                  <span>MRR ước tính: <strong class="text-emerald-700 dark:text-emerald-400 tabular-nums">{{ (plan.estimatedMonthlyRevenue ?? 0) | vndCurrency }}</strong></span>
+                  <span>Tenant đang dùng: <strong class="text-indigo-700 dark:text-indigo-300">{{ plan.activeTenantsCount ?? '—' }}</strong></span>
+                  <span>MRR ước tính: <strong class="text-emerald-700 dark:text-emerald-400 tabular-nums">{{ plan.estimatedMonthlyRevenue == null ? '—' : (plan.estimatedMonthlyRevenue | vndCurrency) }}</strong></span>
                 </div>
               </div>
 
@@ -217,13 +232,14 @@ import { TranslatePipe } from '../../core/i18n';
               </button>
             </div>
           </div>
+        } @empty {
+          <app-empty-state class="col-span-full"
+            [title]="(plans().length ? 'common.noResults' : 'adminPlans.emptyTitle') | t"
+            description=""
+            [actionLabel]="(plans().length ? 'common.clear' : 'adminPlans.createPlan') | t"
+            (actionClick)="plans().length ? list.reset() : openCreateModal()" />
         }
       </div>
-      @if (pagination.total() > 10) {
-        <app-pagination
-          [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-          (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
-          unitLabel="gói dịch vụ" />
       }
     </div>
 
@@ -464,8 +480,24 @@ export class AdminPlansPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly plans = signal<AdminSubscriptionPlanDto[]>([]);
-  readonly pagination = localPagination(this.plans);
+  readonly vi = inject(I18nService).isVietnamese;
+  readonly list = new AdminList<AdminSubscriptionPlanDto>(this.plans, [
+    { key: 'name', label: 'adminPlans.planName', value: p => p.name },
+    { key: 'code', label: 'adminPlans.planCode', value: p => p.code },
+    { key: 'monthlyPrice', label: 'adminPlans.monthlyPrice', value: p => p.monthlyPrice },
+    { key: 'yearlyPrice', label: 'adminPlans.yearlyPrice', value: p => p.yearlyPrice },
+    { key: 'maxStaff', label: 'adminPlans.maxUsers', value: p => p.maxStaff },
+    { key: 'activeTenantsCount', label: 'dashboard.platform.partners', value: p => p.activeTenantsCount },
+    { key: 'estimatedMonthlyRevenue', label: 'dashboard.platform.mrr', value: p => p.estimatedMonthlyRevenue },
+    { key: 'maxProperties', label: 'adminPlans.maxProperties', value: p => p.maxProperties },
+    { key: 'maxRooms', label: 'adminPlans.maxRooms', value: p => p.maxRooms },
+    { key: 'isPopular', label: 'adminPlans.isPopular', value: p => p.isPopular ? 0 : 1 },
+    { key: 'isActive', label: 'common.status', value: p => p.isActive ? 0 : 1 },
+  ], p => [p.name, p.code, this.visibleDescription(p), ...this.visibleFeatures(p), p.description, ...(p.features ?? [])].join(' '));
+
   readonly isLoading = signal(false);
+  readonly hasLoaded = signal(false);
+  readonly loadFailed = signal(false);
   readonly isSaving = signal(false);
   readonly confirming = signal(false);
   readonly busy = computed(() => this.isSaving() || this.confirming() || this.isLoading());
@@ -531,6 +563,7 @@ export class AdminPlansPage implements OnInit {
 
   loadPlans(): void {
     if (this.busy() || this.showModal()) return;
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     this.plansService
       .getAllPlans()
@@ -538,10 +571,11 @@ export class AdminPlansPage implements OnInit {
       .subscribe({
         next: data => {
           this.plans.set(data);
+          this.hasLoaded.set(true);
           this.isLoading.set(false);
         },
-        error: err => {
-          this.alertService.error(err.error?.message || 'Không thể tải danh sách gói dịch vụ');
+        error: () => {
+          this.loadFailed.set(true);
           this.isLoading.set(false);
         }
       });

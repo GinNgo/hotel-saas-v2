@@ -511,6 +511,74 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     expect(overviewSection?.textContent).toContain('CONFIRM_SUBSCRIPTION');
   });
 
+  it('filters payments by plan and normalized name, sorts both ways and keeps the original queue', () => {
+    const first = overviewDto.pendingSubscriptionPayments[0];
+    const other = { ...first, tenantName: 'Đông Hải', paymentId: 'new', amountVnd: 9000 };
+    component.overview.set({ ...overviewDto, pendingSubscriptionPayments: [first, other] });
+    fixture.detectChanges();
+    const section: HTMLElement = fixture.nativeElement.querySelector('[data-testid="mon-pending-subscriptions-section"]');
+    const th = section.querySelectorAll('th')[2];
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('ascending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain('Đông Hải');
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('descending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain(first.tenantName);
+    component.paymentsList.search.set('  dong  hai ');
+    component.paymentsList.status.set(first.targetTierName);
+    expect(component.paymentsList.rows()).toEqual([other]);
+    component.paymentsList.search.set('no matching payment');
+    fixture.detectChanges();
+    expect(section.querySelector('tbody tr')).toBeNull();
+    expect(section.textContent).toContain('Không có kết quả phù hợp');
+    expect(component.pendingPayments()).toEqual([first, other]);
+    component.paymentsList.reset();
+    expect(component.paymentsList.rows()).toEqual([first, other]);
+    expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
+  });
+
+  it('searches each recent snapshot independently and leaves 24-hour totals intact', () => {
+    const ai = overviewDto.aiSummary.recentLogs[0];
+    const fallback = { ...ai, id: 'ai-backup', isFallback: true, modelUsed: 'offline' };
+    component.overview.set({
+      ...overviewDto, aiSummary: { ...overviewDto.aiSummary, recentLogs: [ai, fallback] }
+    });
+    component.sepayList.search.set('***88aa');
+    component.aiList.search.set('du phong');
+    component.aiList.status.set('offline');
+    expect(component.aiList.rows()).toEqual([fallback]);
+    expect(component.sepayList.rows()).toEqual(overviewDto.sepaySummary.recentTransactions);
+    expect(component.paymentsList.rows()).toEqual(overviewDto.pendingSubscriptionPayments);
+    component.sepayList.search.set('unmatched');
+    expect(component.sepayList.rows()).toEqual([]);
+    expect(component.overview()?.sepaySummary.recent24hCount).toBe(2);
+    expect(component.overview()?.aiSummary.calls24h).toBe(34);
+    expect(mockService.getOverview).toHaveBeenCalledTimes(1);
+  });
+
+  it('finds payments outside the first page and keeps trace selection on the visible page', () => {
+    const payments = Array.from({ length: 12 }, (_, i) => ({
+      ...overviewDto.pendingSubscriptionPayments[0], paymentId: String(i), referenceCode: 'BILL-' + i
+    }));
+    component.overview.set({ ...overviewDto, pendingSubscriptionPayments: payments });
+    expect(component.paymentsList.rows()).toHaveLength(10);
+    component.paymentsList.paging.page.set(2);
+    component.paymentsList.search.set('bill-11');
+    expect(component.paymentsList.paging.current()).toBe(1);
+    expect(component.paymentsList.rows()).toEqual([payments[11]]);
+    const traces = payments.map(row => ({ ...tracesDto.traces[0], correlationId: row.referenceCode }));
+    component.traceResult.set({ ...tracesDto, traces, totalTraces: traces.length });
+    component.changeTracePage(2);
+    expect(component.recentTraces.rows()).toEqual(traces.slice(10));
+    expect(component.selectedTrace()?.correlationId).toBe('BILL-10');
+    mockService.getTraces.mockReturnValueOnce(of({ ...tracesDto, traces }));
+    component.searchTraces();
+    expect(component.recentTraces.current()).toBe(2);
+    expect(component.selectedTrace()?.correlationId).toBe('BILL-10');
+  });
+
   it('executes 1-click pending SaaS subscription approval and immediately refreshes dashboard data', () => {
     const el = fixture.nativeElement as HTMLElement;
     const initialHealthCalls = mockService.getHealth.mock.calls.length;
@@ -612,5 +680,58 @@ describe('PlatformMonitoringPage — 4-Tier Vietnamese Console & WCAG AA', () =>
     fixture.detectChanges();
     expect(el.querySelector('[data-testid="mon-tier-card-4"]')?.textContent).toContain('Chưa có dữ liệu');
     expect(el.querySelector('[data-testid="mon-traces-section"]')?.getAttribute('aria-busy')).toBe('false');
+  });
+
+  it('filters payments by plan and normalized name, sorts both ways and keeps the original queue', () => {
+    const first = overviewDto.pendingSubscriptionPayments[0];
+    const other = { ...first, tenantName: 'Đông Hải', paymentId: 'new', amountVnd: 9000 };
+    component.overview.set({ ...overviewDto, pendingSubscriptionPayments: [first, other] });
+    fixture.detectChanges();
+    const section: HTMLElement = fixture.nativeElement.querySelector('[data-testid="mon-pending-subscriptions-section"]');
+    const th = section.querySelectorAll('th')[2];
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('ascending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain('Đông Hải');
+    th.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(th.getAttribute('aria-sort')).toBe('descending');
+    expect(section.querySelector('tbody tr')?.textContent).toContain(first.tenantName);
+    component.paymentsList.search.set('  dong  hai ');
+    component.paymentsList.status.set(first.targetTierName);
+    expect(component.paymentsList.rows()).toEqual([other]);
+    component.paymentsList.search.set('no matching payment');
+    fixture.detectChanges();
+    expect(section.querySelector('tbody tr')).toBeNull();
+    expect(section.textContent).toContain('Không có kết quả phù hợp');
+    expect(component.pendingPayments()).toEqual([first, other]);
+    component.paymentsList.reset();
+    expect(component.paymentsList.rows()).toEqual([first, other]);
+    expect(mockService.confirmPendingSubscriptionPayment).not.toHaveBeenCalled();
+  });
+
+  it('runs the selected filters immediately and locks the controls during a pending trace query', async () => {
+    await fixture.whenStable();
+    const response = new Subject<PlatformMonitoringTraceResultDto>();
+    mockService.getTraces.mockReturnValueOnce(response);
+    const root = fixture.nativeElement as HTMLElement;
+    const level = root.querySelector<HTMLSelectElement>('#trace-level-select')!;
+    const minutes = root.querySelector<HTMLSelectElement>('#trace-window-select')!;
+    level.value = 'Warning';
+    level.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(mockService.getTraces).toHaveBeenLastCalledWith(expect.objectContaining({ level: 'Warning' }));
+    expect(component.busy()).toBe(true);
+    await fixture.whenStable();
+    expect(minutes.disabled).toBe(true);
+    response.next(tracesDto);
+    response.complete();
+    fixture.detectChanges();
+    expect(component.busy()).toBe(false);
+    await fixture.whenStable();
+    expect(minutes.disabled).toBe(false);
+    minutes.selectedIndex = 3;
+    minutes.dispatchEvent(new Event('change'));
+    expect(mockService.getTraces).toHaveBeenLastCalledWith(expect.objectContaining({ minutes: 1440, level: 'Warning' }));
   });
 });

@@ -7,7 +7,9 @@ import { TokenStorageService } from '../services/token-storage.service';
 import { authInterceptor } from './auth.interceptor';
 
 describe('authInterceptor public auth X-Property-Id exclusions', () => {
-  async function runRequest(url: string, stale = false, method: 'GET' | 'POST' = 'POST'): Promise<HttpRequest<unknown>> {
+  async function runRequest(
+    url: string, stale = false, method: 'GET' | 'POST' = 'POST', globalRole = 'Customer'
+  ): Promise<HttpRequest<unknown>> {
     let captured!: HttpRequest<unknown>;
     const injector = Injector.create({
       providers: [
@@ -16,6 +18,7 @@ describe('authInterceptor public auth X-Property-Id exclusions', () => {
           useValue: {
             sessionChangedInAnotherTab: () => stale,
             getAccessToken: () => 'jwt-token-123',
+            getDecodedToken: () => ({ globalRole }),
             getActivePropertyId: () => 'prop-abc-123'
           }
         }
@@ -33,6 +36,28 @@ describe('authInterceptor public auth X-Property-Id exclusions', () => {
   it('blocks reads and refreshes from the previous branch before forwarding', async () => {
     await expect(runRequest('/api/properties', true, 'GET')).rejects.toThrow('thẻ khác');
     await expect(runRequest('/api/auth/refresh-token', true)).rejects.toThrow('thẻ khác');
+  });
+
+  it('uses only the public catalog for a platform admin on the booking chat', async () => {
+    const req = await runRequest('/api/ai/chat', false, 'POST', 'SuperAdmin');
+    expect(req.headers.has('Authorization')).toBe(false);
+    expect(req.headers.has('X-Property-Id')).toBe(false);
+    await expect(runRequest('/api/ai/chat', true, 'POST', 'SuperAdmin')).rejects.toThrow('thẻ khác');
+  });
+
+  it.each([
+    ['TenantStaff', '/api/ai/chat'],
+    ['Customer', '/api/ai/chat'],
+    ['Customer', '/api/guest/conversations'],
+    ['Customer', '/api/guest/conversations/123/messages'],
+    ['SuperAdmin', '/api/guest/conversations'],
+    ['SuperAdmin', '/api/ai/concierge'],
+    ['SuperAdmin', '/api/ai/chat/usage'],
+    ['SuperAdmin', '/api/platform/tenants?next=/api/ai/chat']
+  ])('preserves the authenticated scope for %s on %s', async (role, path) => {
+    const req = await runRequest(path, false, 'POST', role);
+    expect(req.headers.get('Authorization')).toBe('Bearer jwt-token-123');
+    expect(req.headers.get('X-Property-Id')).toBe('prop-abc-123');
   });
 
   it('never borrows another account’s credentials on a fresh login', async () => {

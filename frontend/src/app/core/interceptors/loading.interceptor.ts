@@ -1,4 +1,4 @@
-import { HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpContextToken, HttpHandlerFn, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { defer, finalize } from 'rxjs';
 import { LoadingOverlayService } from '../services/loading-overlay.service';
@@ -8,6 +8,7 @@ import {
   shouldBypassGlobalOverlay
 } from '../services/loading-overlay.utils';
 
+export const LOCAL_LOADING = new HttpContextToken<boolean>(() => false);
 export const LOADING_OVERLAY_WATCHDOG_MS = 25_000;
 
 /**
@@ -27,7 +28,7 @@ export const loadingInterceptor: HttpInterceptorFn = (
     [SKIP_OVERLAY_HEADER]: req.headers.get(SKIP_OVERLAY_HEADER)
   };
 
-  if (shouldBypassGlobalOverlay(req.url, headerMap)) {
+  if (req.context.get(LOCAL_LOADING) || shouldBypassGlobalOverlay(req.url, headerMap)) {
     return next(req);
   }
 

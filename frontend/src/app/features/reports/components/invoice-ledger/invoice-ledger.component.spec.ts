@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { vi } from 'vitest';
 import { AlertService } from '../../../../core/services/alert.service';
 import { InvoiceService } from '../../../../core/services/invoice.service';
@@ -199,6 +199,44 @@ describe('InvoiceLedgerComponent', () => {
         search: 'LUX1'
       })
     );
+  });
+
+  it('sorts within the report dates and branch without dropping the pending monthly totals', () => {
+    const totals = new Subject<MonthlyArSummaryDto>();
+    mockInvoiceService.getMonthlyArSummary.mockReturnValueOnce(totals);
+    fixture.componentRef.setInput('propertyId', 'prop-1');
+    fixture.componentRef.setInput('fromDate', '2026-11-01');
+    fixture.componentRef.setInput('toDate', '2026-11-30');
+    fixture.detectChanges();
+    component.page.set(4);
+    component.list.setSort('grandTotal', 'desc');
+    component.loadInvoices();
+
+    expect(mockInvoiceService.getInvoices).toHaveBeenLastCalledWith(expect.objectContaining({
+      propertyId: 'prop-1', fromDate: '2026-11-01', toDate: '2026-11-30',
+      sortBy: 'grandTotal', sortDirection: 'desc', page: 1
+    }));
+    totals.next(sampleArSummary);
+    totals.complete();
+    expect(component.arSummary()).toEqual(sampleArSummary);
+    component.resetFilters();
+    expect(component.list.sortBy()).toBeNull();
+  });
+
+  it('rejects outstanding AR and detail responses after switching branches', () => {
+    const totals = new Subject<MonthlyArSummaryDto>();
+    const details = new Subject<InvoiceDetailDto>();
+    mockInvoiceService.getMonthlyArSummary.mockReturnValueOnce(totals);
+    mockInvoiceService.getInvoiceById.mockReturnValueOnce(details);
+    fixture.detectChanges();
+    component.openInvoiceDetail('inv-1');
+    fixture.componentRef.setInput('propertyId', 'prop-2');
+    fixture.detectChanges();
+    totals.next({ ...sampleArSummary, totalInvoicedAmount: 1 });
+    details.next(sampleDetail);
+    expect(component.arSummary()).toEqual(sampleArSummary);
+    expect(component.selectedInvoice()).toBeNull();
+    expect(component.drawerOpen()).toBe(false);
   });
 
   it('shows error banner when ledger loading fails and recovers on retry', () => {

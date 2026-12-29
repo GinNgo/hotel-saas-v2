@@ -18,7 +18,9 @@ public sealed record GetAuditLogsQuery(
     DateTime? FromUtc = null,
     DateTime? ToUtc = null,
     int Page = 1,
-    int PageSize = 20,
-    string? Search = null
+    int PageSize = ListQuery.DefaultSize,
+    string? Search = null,
+    string? SortBy = null,
+    string? SortDirection = null
 ) : IRequest<ApiResponse<PagedResult<AuditLogListItemDto>>>;
 

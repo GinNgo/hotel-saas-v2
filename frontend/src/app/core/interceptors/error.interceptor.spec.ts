@@ -13,7 +13,8 @@ interface RequestErrorOptions {
   stale?: boolean;
   body?: unknown;
   headers?: Record<string, string>;
-  method?: 'GET' | 'HEAD' | 'DELETE' | 'OPTIONS' | 'PATCH';
+  method?: 'GET' | 'HEAD' | 'DELETE' | 'OPTIONS' | 'PATCH' | 'POST';
+  authenticated?: boolean;
 }
 
 describe('Public portal & CorrelationId HTTP errors', () => {
@@ -37,8 +38,10 @@ describe('Public portal & CorrelationId HTTP errors', () => {
       { provide: NotificationService, useValue: notification }
     ] });
     const next: HttpHandlerFn = () => throwError(() => error);
-    const req = options.method === 'PATCH'
-      ? new HttpRequest('PATCH', url, {})
+    const req = options.method === 'PATCH' || options.method === 'POST'
+      ? new HttpRequest(options.method, url, {}, {
+          headers: options.authenticated ? new HttpHeaders({ Authorization: 'Bearer test' }) : undefined
+        })
       : options.method === 'DELETE' || options.method === 'OPTIONS'
         ? new HttpRequest(options.method, url)
         : new HttpRequest(options.method ?? 'GET', url);
@@ -46,6 +49,14 @@ describe('Public portal & CorrelationId HTTP errors', () => {
     await expect(firstValueFrom(result)).rejects.toBe(error);
     return { auth, router, notification };
   }
+
+  it('never adopts an admin session on a public chat 401 and retains authenticated recovery', async () => {
+    const chat = await request('/api/ai/chat', 401, { method: 'POST' });
+    expect(chat.auth.logout).not.toHaveBeenCalled();
+    expect(chat.auth.refreshToken).not.toHaveBeenCalled();
+    const signed = await request('/api/ai/chat', 401, { method: 'POST', authenticated: true });
+    expect(signed.auth.logout).toHaveBeenCalledOnce();
+  });
 
   it('handles room status conflicts locally without hiding other conflict notifications', async () => {
     const room = await request('/api/rooms/r1/status', 409, { method: 'PATCH', body: { message: 'stale' } });

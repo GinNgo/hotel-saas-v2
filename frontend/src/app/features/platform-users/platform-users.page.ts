@@ -1,3 +1,4 @@
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -9,6 +10,7 @@ import {
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { Subscription, timer } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import {
   FormBuilder,
@@ -30,6 +32,7 @@ import {
   PlatformGlobalRole,
   PlatformGovernanceService,
   PlatformUserDto,
+  PlatformUserSortField,
   PlatformUserSummaryDto
 } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
@@ -108,52 +111,54 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
       </app-page-header>
 
       <!-- KPI Overview -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <app-stat-card
-          [title]="'platformUsers.totalUsers' | t"
-          [value]="summary().totalUsers"
-          [subtitle]="summary().activeCount + ' hoạt động • ' + summary().lockedCount + ' đã khóa'"
-          variant="slate"
-        >
-          <i icon class="pi pi-users text-lg" aria-hidden="true"></i>
-        </app-stat-card>
+      @if (hasSummary() && !loadFailed()) {
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <app-stat-card
+            [title]="'platformUsers.totalUsers' | t"
+            [value]="summary().totalUsers"
+            [subtitle]="summary().activeCount + ' hoạt động • ' + summary().lockedCount + ' đã khóa'"
+            variant="slate"
+          >
+            <i icon class="pi pi-users text-lg" aria-hidden="true"></i>
+          </app-stat-card>
 
-        <app-stat-card
-          [title]="'platformUsers.superAdminCount' | t"
-          [value]="summary().superAdminCount"
-          variant="indigo"
-        >
-          <i icon class="pi pi-shield text-lg" aria-hidden="true"></i>
-        </app-stat-card>
+          <app-stat-card
+            [title]="'platformUsers.superAdminCount' | t"
+            [value]="summary().superAdminCount"
+            variant="indigo"
+          >
+            <i icon class="pi pi-shield text-lg" aria-hidden="true"></i>
+          </app-stat-card>
 
-        <app-stat-card
-          [title]="'platformUsers.tenantStaffCount' | t"
-          [value]="summary().tenantStaffCount"
-          variant="emerald"
-        >
-          <i icon class="pi pi-building text-lg" aria-hidden="true"></i>
-        </app-stat-card>
+          <app-stat-card
+            [title]="'platformUsers.tenantStaffCount' | t"
+            [value]="summary().tenantStaffCount"
+            variant="emerald"
+          >
+            <i icon class="pi pi-building text-lg" aria-hidden="true"></i>
+          </app-stat-card>
 
-        <app-stat-card
-          [title]="'platformUsers.customerCount' | t"
-          [value]="summary().customerCount"
-          variant="amber"
-        >
-          <i icon class="pi pi-user text-lg" aria-hidden="true"></i>
-        </app-stat-card>
-      </div>
+          <app-stat-card
+            [title]="'platformUsers.customerCount' | t"
+            [value]="summary().customerCount"
+            variant="amber"
+          >
+            <i icon class="pi pi-user text-lg" aria-hidden="true"></i>
+          </app-stat-card>
+        </div>
+      }
 
       <!-- Filter Bar -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 p-4 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-1 flex-wrap">
-          <div class="relative flex-1 min-w-[240px] max-w-md">
+          <div class="relative flex-1 min-w-0 sm:min-w-[240px] max-w-md">
             <label for="platform-user-search" class="sr-only">{{ 'common.search' | t }}</label>
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm" aria-hidden="true"></i>
             <input
               id="platform-user-search"
-              type="text"
+              type="search"
               [ngModel]="searchKeyword()"
-              (ngModelChange)="searchKeyword.set($event)"
+              (ngModelChange)="onSearchChange($event)"
               (keydown.enter)="applyFilters()"
               [attr.aria-label]="'common.search' | t"
               [placeholder]="'platformUsers.searchPlaceholder' | t"
@@ -189,7 +194,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
           </select>
         </div>
 
-        <div class="flex items-center gap-2 shrink-0">
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
           @if (hasActiveFilters()) {
             <button
               type="button"
@@ -213,11 +218,34 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         </div>
       </div>
 
+      <div class="flex items-center gap-2 xl:hidden">
+        <label for="platform-user-sort" class="shrink-0 text-sm font-medium">Sắp xếp</label>
+        <select id="platform-user-sort" [ngModel]="sortBy() ?? ''" (ngModelChange)="setSort($event)"
+          class="min-w-0 flex-1 min-h-11 px-3 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800">
+          <option value="">Mặc định</option>
+          @for (column of columns; track column.field) {
+            <option [value]="column.field">{{ column.label }}</option>
+          }
+        </select>
+        @if (sortBy(); as field) {
+          <button type="button" class="inline-flex min-h-11 items-center gap-2 px-3 rounded-xl border border-slate-300 dark:border-slate-700 text-sm"
+            (click)="toggleSort(field)" [attr.aria-label]="descending() ? 'Đổi sang tăng dần' : 'Đổi sang giảm dần'">
+            <i class="pi" [class.pi-sort-amount-down]="descending()" [class.pi-sort-amount-up]="!descending()" aria-hidden="true"></i>
+            {{ descending() ? 'Giảm' : 'Tăng' }}
+          </button>
+        }
+      </div>
+
       <!-- Users Data Table -->
       @if (isLoading()) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700 p-12 text-center text-slate-500 dark:text-slate-400">
           <i class="pi pi-spin pi-spinner text-2xl text-indigo-600 mb-2" aria-hidden="true"></i>
           <p class="text-sm">Đang tải danh sách tài khoản toàn hệ thống...</p>
+        </div>
+      } @else if (loadFailed()) {
+        <div role="alert" class="rounded-xl border border-rose-300 p-4 flex items-center justify-between gap-3">
+          <span>{{ 'platformUsers.loadFailed' | t }}</span>
+          <button type="button" class="min-h-11 shrink-0 px-3 font-semibold" (click)="loadUsers()">{{ 'common.retry' | t }}</button>
         </div>
       } @else if (users().length === 0) {
         <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700">
@@ -231,8 +259,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         </div>
       } @else {
         <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden">
-          <!-- Mobile Stacked Cards (<768px) -->
-          <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800" data-testid="platform-users-mobile-cards">
+          <!-- Use cards until the table has room for all seven columns. -->
+          <div class="grid md:grid-cols-2 xl:hidden divide-y divide-slate-100 dark:divide-slate-800" data-testid="platform-users-mobile-cards">
             @for (u of users(); track u.id) {
               <article class="p-4 space-y-3 text-xs">
                 <div class="flex items-start justify-between gap-3">
@@ -248,7 +276,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     <div class="min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                          {{ u.fullName }}
+                          {{ u.fullName || u.username }}
                         </span>
                         @if (isCurrentUser(u)) {
                           <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
@@ -354,27 +382,40 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             }
           </div>
 
-          <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+          <div class="hidden xl:block overflow-x-auto">
+            <table class="w-full table-fixed [overflow-wrap:anywhere] text-left text-xs text-slate-600 dark:text-slate-300">
+              <colgroup>
+                <col class="w-[15%]" />
+                <col class="w-[18%]" />
+                <col class="w-[14%]" />
+                <col class="w-[13%]" />
+                <col class="w-[10%]" />
+                <col class="w-[16%]" />
+                <col class="w-[14%]" />
+              </colgroup>
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3.5 px-4">Người dùng</th>
-                  <th scope="col" class="py-3.5 px-4">Liên hệ &amp; Xác thực</th>
-                  <th scope="col" class="py-3.5 px-4">Vai trò hệ thống</th>
-                  <th scope="col" class="py-3.5 px-4">Thuê bao / Cơ sở</th>
-                  <th scope="col" class="py-3.5 px-4">Ngày tạo</th>
-                  <th scope="col" class="py-3.5 px-4">Trạng thái</th>
-                  <th scope="col" class="py-3.5 px-4 text-right">Thao tác</th>
+                  @for (column of columns; track column.field) {
+                    <th scope="col" class="px-2" [attr.aria-sort]="sortBy() === column.field ? (descending() ? 'descending' : 'ascending') : null">
+                      <button type="button" class="inline-flex text-left items-center gap-1.5 min-h-11 cursor-pointer uppercase hover:text-indigo-600 dark:hover:text-indigo-300"
+                        [attr.data-sort]="column.field" (click)="toggleSort(column.field)">
+                        {{ column.label }}
+                        <i aria-hidden="true" class="pi shrink-0"
+                          [ngClass]="sortBy() !== column.field ? 'pi-sort-alt' : descending() ? 'pi-sort-amount-down' : 'pi-sort-amount-up'"></i>
+                      </button>
+                    </th>
+                  }
+                  <th scope="col" class="py-3.5 px-2 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
                 @for (u of users(); track u.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                     <!-- Người dùng -->
-                    <td class="py-3.5 px-4">
-                      <div class="flex items-center gap-3 min-w-[200px]">
+                    <td class="py-3.5 px-2">
+                      <div class="flex items-center gap-2 min-w-0">
                         <div
-                          class="w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm shrink-0 border"
+                          class="hidden 2xl:flex w-10 h-10 rounded-full items-center justify-center font-bold text-sm shrink-0 border"
                           [ngClass]="normalizeRole(u.globalRole) === 'SuperAdmin'
                             ? 'bg-indigo-100 text-indigo-800 border-indigo-200 dark:bg-indigo-500/20 dark:text-indigo-200 dark:border-indigo-500/35'
                             : 'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30'"
@@ -383,8 +424,8 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                         </div>
                         <div class="min-w-0">
                           <div class="flex items-center gap-2 flex-wrap">
-                            <span class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                              {{ u.fullName }}
+                            <span class="font-bold text-sm text-slate-900 dark:text-slate-100">
+                              {{ u.fullName || u.username }}
                             </span>
                             @if (isCurrentUser(u)) {
                               <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
@@ -392,7 +433,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                               </span>
                             }
                           </div>
-                          <div class="text-xs font-mono text-slate-500 dark:text-slate-400 truncate">
+                          <div class="text-xs font-mono text-slate-500 dark:text-slate-400">
                             &#64;{{ u.username }}
                           </div>
                         </div>
@@ -400,9 +441,9 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     </td>
 
                     <!-- Liên hệ & Xác thực -->
-                    <td class="py-3.5 px-4">
-                      <div class="space-y-1.5 min-w-[210px]">
-                        <div class="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
+                    <td class="py-3.5 px-2">
+                      <div class="space-y-1.5 min-w-0">
+                        <div class="text-xs font-medium text-slate-800 dark:text-slate-200">
                           <i class="pi pi-envelope mr-1.5 text-slate-400" aria-hidden="true"></i>{{ u.email }}
                         </div>
                         <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -432,7 +473,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     </td>
 
                     <!-- Vai trò hệ thống -->
-                    <td class="py-3.5 px-4 whitespace-nowrap">
+                    <td class="py-3.5 px-2">
                       <app-status-badge
                         [status]="normalizeRole(u.globalRole)"
                         [customLabel]="getRoleLabel(u)"
@@ -441,9 +482,9 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     </td>
 
                     <!-- Thuê bao / Cơ sở -->
-                    <td class="py-3.5 px-4">
-                      <div class="min-w-[160px] space-y-1">
-                        <div class="font-semibold text-slate-800 dark:text-slate-200 truncate">
+                    <td class="py-3.5 px-2">
+                      <div class="min-w-0 space-y-1">
+                        <div class="font-semibold text-slate-800 dark:text-slate-200">
                           {{ u.defaultTenantName || 'Nền tảng SaaS' }}
                         </div>
                         <div class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
@@ -453,12 +494,12 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     </td>
 
                     <!-- Ngày tạo -->
-                    <td class="py-3.5 px-4 whitespace-nowrap font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                    <td class="py-3.5 px-2 font-mono tabular-nums text-slate-600 dark:text-slate-300">
                       {{ u.createdAtUtc | businessDateTime }}
                     </td>
 
                     <!-- Trạng thái -->
-                    <td class="py-3.5 px-4 whitespace-nowrap">
+                    <td class="py-3.5 px-2">
                       <app-status-badge
                         [status]="u.isActive"
                         [customLabel]="u.isActive ? 'Đang hoạt động' : 'Đã khóa'"
@@ -467,14 +508,14 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     </td>
 
                     <!-- Thao tác -->
-                    <td class="py-3.5 px-4 text-right">
-                      <div class="inline-flex items-center justify-end gap-2 flex-wrap">
+                    <td class="py-3.5 px-2 text-right">
+                      <div class="inline-flex flex-col items-end gap-2">
                         <button
                           type="button"
                           [attr.data-testid]="'toggle-status-btn-' + u.id"
                           [disabled]="isCurrentUser(u) || busyUserId() === u.id"
                           (click)="toggleUserStatus(u)"
-                          class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                          class="inline-flex items-center justify-center gap-1.5 min-h-11 px-2 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                           [ngClass]="u.isActive
                             ? 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/15 dark:text-rose-300'
                             : 'border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-500/35 dark:bg-emerald-500/15 dark:text-emerald-300'"
@@ -488,7 +529,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                           [attr.data-testid]="'change-role-btn-' + u.id"
                           [disabled]="isCurrentUser(u) || busyUserId() === u.id"
                           (click)="changeUserRole(u)"
-                          class="inline-flex items-center justify-center gap-1.5 min-h-11 px-3 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+                          class="inline-flex items-center justify-center gap-1.5 min-h-11 px-2 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
                           [ngClass]="normalizeRole(u.globalRole) === 'SuperAdmin'
                             ? 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200'
                             : 'border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-500/35 dark:bg-indigo-500/15 dark:text-indigo-300'"
@@ -513,7 +554,6 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             [page]="page()"
             [pageSize]="pageSize()"
             [totalCount]="totalCount()"
-            [pageSizeOptions]="[20, 50, 100]"
             (pageChange)="onPageChange($event)"
             (pageSizeChange)="onPageSizeChange($event)"
           />
@@ -652,21 +692,37 @@ export class PlatformUsersPage implements OnInit {
   private readonly authService = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly destroyRef = inject(DestroyRef);
+  private usersRequest?: Subscription;
+  private pendingSearch?: Subscription;
+
+  readonly columns = [
+    { field: 'fullName', label: 'Người dùng' },
+    { field: 'email', label: 'Email & xác thực' },
+    { field: 'globalRole', label: 'Vai trò' },
+    { field: 'tenantName', label: 'Cơ sở' },
+    { field: 'createdAtUtc', label: 'Ngày tạo' },
+    { field: 'isActive', label: 'Trạng thái' }
+  ] as const;
+  readonly list = new ListQueryService<PlatformUserSortField>();
+  readonly sortBy = computed(() => this.list.sortBy() ?? undefined);
+  readonly descending = computed(() => this.list.direction() === 'desc');
 
   private readonly loggedInUserId = signal<string | null>(null);
 
   readonly summary = signal<PlatformUserSummaryDto>(EMPTY_SUMMARY);
   readonly users = signal<PlatformUserDto[]>([]);
   readonly totalCount = signal(0);
-  readonly page = signal(1);
-  readonly pageSize = signal(50);
+  readonly page = this.list.page;
+  readonly pageSize = this.list.pageSize;
 
   readonly isLoading = signal(false);
+  readonly loadFailed = signal(false);
+  readonly hasSummary = signal(false);
   readonly busyUserId = signal<string | null>(null);
   readonly showCreateModal = signal(false);
   readonly isSubmitting = signal(false);
 
-  readonly searchKeyword = signal('');
+  readonly searchKeyword = this.list.search;
   readonly roleFilter = signal<RoleFilterOption>('ALL');
   readonly statusFilter = signal<StatusFilterOption>('ALL');
 
@@ -678,7 +734,7 @@ export class PlatformUsersPage implements OnInit {
     () =>
       this.searchKeyword().trim().length > 0 ||
       this.roleFilter() !== 'ALL' ||
-      this.statusFilter() !== 'ALL'
+      this.statusFilter() !== 'ALL' || !!this.sortBy()
   );
 
   readonly createAdminForm = this.fb.nonNullable.group({
@@ -710,14 +766,37 @@ export class PlatformUsersPage implements OnInit {
     this.loadUsers();
   }
 
+  onSearchChange(keyword: string): void {
+    this.searchKeyword.set(keyword);
+    this.page.set(1);
+    this.pendingSearch?.unsubscribe();
+    this.usersRequest?.unsubscribe();
+    this.pendingSearch = timer(300).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.applyFilters());
+  }
+
+  setSort(field: PlatformUserSortField | '', descending = false): void {
+    this.list.setSort(field || null, descending ? 'desc' : 'asc');
+    this.loadUsers();
+  }
+
+  toggleSort(field: PlatformUserSortField): void {
+    this.list.sort(field);
+    this.loadUsers();
+  }
+
   loadUsers(): void {
+    this.pendingSearch?.unsubscribe();
+    this.usersRequest?.unsubscribe();
+    this.loadFailed.set(false);
     this.isLoading.set(true);
     const status = this.statusFilter();
     const isActive = status === 'ACTIVE' ? true : status === 'LOCKED' ? false : null;
 
-    this.governanceService
+    this.usersRequest = this.governanceService
       .getPlatformUsers({
-        search: this.searchKeyword(),
+        search: this.searchKeyword().trim(),
+        sortBy: this.sortBy(),
+        sortDirection: this.descending() ? 'desc' : 'asc',
         role: this.roleFilter(),
         isActive,
         page: this.page(),
@@ -726,12 +805,17 @@ export class PlatformUsersPage implements OnInit {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
+          this.hasSummary.set(!!res?.summary);
           this.summary.set(res?.summary ?? EMPTY_SUMMARY);
           this.users.set(res?.items ?? []);
           this.totalCount.set(res?.totalCount ?? 0);
+          this.page.set(res?.page ?? this.page());
           this.isLoading.set(false);
         },
         error: (err: unknown) => {
+          this.users.set([]);
+          this.totalCount.set(0);
+          this.loadFailed.set(true);
           this.isLoading.set(false);
           this.alertService.error(
             extractApiErrorMessage(err, 'Không thể tải danh sách người dùng nền tảng.')
@@ -758,6 +842,7 @@ export class PlatformUsersPage implements OnInit {
   }
 
   resetFilters(): void {
+    this.list.setSort(null);
     this.searchKeyword.set('');
     this.roleFilter.set('ALL');
     this.statusFilter.set('ALL');
@@ -766,13 +851,12 @@ export class PlatformUsersPage implements OnInit {
   }
 
   onPageChange(targetPage: number): void {
-    this.page.set(targetPage);
+    this.page.set(this.pendingSearch && !this.pendingSearch.closed ? 1 : targetPage);
     this.loadUsers();
   }
 
   onPageSizeChange(targetPageSize: number): void {
-    this.pageSize.set(targetPageSize);
-    this.page.set(1);
+    this.list.resize(targetPageSize);
     this.loadUsers();
   }
 

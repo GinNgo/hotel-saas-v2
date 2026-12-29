@@ -47,8 +47,10 @@ public sealed class ReviewsController : ControllerBase
         [FromQuery] bool? isPublished = null,
         [FromQuery] string? search = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         var query = new GetPmsPropertyReviewsQuery(
             PropertyId: propertyId,
@@ -57,7 +59,9 @@ public sealed class ReviewsController : ControllerBase
             IsPublished: isPublished,
             Search: search,
             Page: page,
-            PageSize: pageSize);
+            PageSize: pageSize,
+            SortBy: sortBy,
+            SortDirection: sortDirection);
 
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(ApiResponse.Ok(result));

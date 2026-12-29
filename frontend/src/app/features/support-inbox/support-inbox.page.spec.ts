@@ -165,6 +165,20 @@ describe('SupportInboxPage', () => {
     fixture.detectChanges();
   }
 
+  it('finds unaccented tickets beyond the first page and combines the unread filter', () => {
+    fixture.detectChanges();
+    http.expectOne(url).flush(ok(Array.from({ length: 13 }, (_, index) => ({
+      ...ticket, id: String(index), subject: index > 9 ? 'Đặt phòng' : 'Dịch vụ', unreadCount: index === 12 ? 2 : 0
+    }))));
+    expect(page.tickets.rows()).toHaveLength(10);
+    page.tickets.page.set(2);
+    page.query.set('dat phong');
+    expect(page.tickets.current()).toBe(1);
+    expect(page.results()).toHaveLength(3);
+    page.filter.set('unread');
+    expect(page.tickets.rows().map(t => t.id)).toEqual(['12']);
+  });
+
   it('does not request tickets with no active branch or the feature disabled', () => {
     auth.activePropertyId.set(null);
     fixture.detectChanges();

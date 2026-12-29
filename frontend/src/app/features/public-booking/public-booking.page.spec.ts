@@ -659,7 +659,6 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(component.loadError()).toBe(false);
       expect(el.querySelector('[data-testid="booking-load-error"]')).toBeNull();
       expect(el.querySelector('.stay-hero')?.textContent).not.toContain('Trở thành đối tác');
-      // Hero showcase property name should use <p> rather than <h3> so headings stay h1 -> h2 -> h3
       const heroSection = el.querySelector('section');
       expect(heroSection?.querySelectorAll('h3').length).toBe(0);
     });
@@ -706,10 +705,8 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(el.querySelector('[data-testid="hero-photo-source-badge"]')).toBeNull();
       expect(el.querySelectorAll('[data-testid="property-photo-source-badge"]').length).toBe(0);
 
-      // F16: Hero h1 renders roman Lora 700 without italic on "Di Sản Việt Nam"
-      const h1Span = el.querySelector('h1 span');
-      expect(h1Span?.textContent?.trim()).toBe('Di Sản Việt Nam');
-      expect(h1Span?.className).not.toContain('italic');
+      expect(el.querySelector('h1')?.textContent?.trim()).toBe('Bạn muốn đi đâu?');
+      expect(el.querySelector('[role="search"] #booking-destination')).not.toBeNull();
 
       // F6: Card #0 uses bundled /images/*.webp illustration so "Xem ảnh" is hidden; Card #1 uses real custom upload so "Xem ảnh" is shown
       const articles = Array.from(el.querySelectorAll('#featuredAccommodationsSection article'));
@@ -730,18 +727,15 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(heroSection?.className).toContain('z-20');
       expect(heroSection?.className).not.toContain('overflow-hidden');
 
-      // Keep the brand strip scrollbar hidden and the featured stay's name, link and stars together.
+      // F25: Brand chip strip hides native horizontal scrollbar
       const brandStrip = el.querySelector('[data-testid="home-brand-chip-strip"]');
       expect(brandStrip?.className).toContain('[scrollbar-width:none]');
       expect(brandStrip?.className).toContain('[&::-webkit-scrollbar]:hidden');
-      const heroCaption = heroSection?.querySelector('.stay-caption');
-      const link = heroCaption?.querySelector('.stay-link');
-      expect(link?.textContent).toContain(component.featuredProperty()!.name);
-      expect(link?.tagName).toBe('A');
-      expect(link?.getAttribute('aria-label')).toContain(component.featuredProperty()!.name);
-      expect(heroCaption?.querySelector('.stay-meta')).not.toBeNull();
-      expect(heroCaption?.innerHTML).not.toContain('shadow-xl');
-      expect(heroCaption?.textContent).toContain('Resort nghỉ dưỡng · 4★');
+      const hero = el.querySelector('.stay-hero')!;
+      expect(hero.querySelector('h1')?.textContent).toContain('Bạn muốn đi đâu?');
+      expect(hero.textContent).not.toMatch(/★|đánh giá|₫|báo giá/);
+      expect(hero.querySelector('a[href*="properties"]')).toBeNull();
+      for (const property of sampleProperties) expect(hero.textContent).not.toContain(property.name);
       expect(el.textContent).toContain('Resort nghỉ dưỡng · 4★');
       expect(component.destinationSuggestions().filter((s) => s.type === 'Province').length).toBe(34);
 
@@ -756,17 +750,15 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(component.selectedGalleryPhotos()[0].category).toBe('Biệt thự');
     });
 
-    it('keeps featuredProperty included in Home 6-card grid, preserves propertyTypeName, shows up to 4 brand pills, keeps <= 2 thumbnail overlays, and renders hero skeleton while loading (F8, F10)', () => {
+    it('keeps the destination banner independent of loading and includes the first stay among six cards', () => {
       const pendingProps = new Subject<PublicPropertyDto[]>();
       mockBookingService.getProperties.mockReturnValue(pendingProps);
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
-      const heroSkeleton = el.querySelector('[data-testid="hero-showcase-skeleton"]');
-      expect(heroSkeleton).not.toBeNull();
-      expect(heroSkeleton?.getAttribute('aria-live')).toBe('polite');
-      expect(heroSkeleton?.getAttribute('aria-hidden')).toBeNull();
-      expect(heroSkeleton?.textContent).toContain('Đang tải dữ liệu chỗ nghỉ...');
+      const cover = el.querySelector('.stay-hero img.stay-active');
+      expect(cover?.getAttribute('src')).toBe('/images/destination-ha-long.webp');
+      expect(el.querySelector('#featuredAccommodationsSection [role="status"]')?.textContent).toContain('Đang tải');
       expect(el.textContent).not.toContain('Hệ Thống Đặt Phòng Trực Tuyến');
 
       const eightProps = Array.from({ length: 8 }, (_, idx) => ({
@@ -788,25 +780,17 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
 
       const featuredSection = el.querySelector('#featuredAccommodationsSection')!;
       expect(featuredSection.className).toContain('scroll-mt-20');
-      expect(el.querySelector('[data-testid="hero-showcase-skeleton"]')).toBeNull();
-      expect(component.featuredProperty()?.propertyId).toBe('prop-1');
-      expect(component.displayedProperties().length).toBe(6);
-      // When catalog has > 6 properties (8 > 6), Hero Showcase property (prop-1) is excluded from the 6-card grid
-      expect(component.displayedProperties().some(p => p.propertyId === 'prop-1')).toBe(false);
-      expect(component.displayedProperties()[0].propertyId).toBe('prop-2');
-      expect(component.displayedProperties()[1].propertyTypeName).toBe('Resort nghỉ dưỡng');
+      expect(el.querySelector('.stay-hero img.stay-active')).toBe(cover);
+      expect(component.displayedProperties().map(p => p.propertyId)).toEqual(eightProps.slice(0, 6).map(p => p.propertyId));
+      expect(component.displayedProperties()[0].propertyTypeName).toBe('Resort nghỉ dưỡng');
       expect(featuredSection.querySelectorAll('article').length).toBe(6);
       expect(el.textContent).not.toContain('Điểm nhấn nổi bật');
       expect(el.textContent).not.toContain('Đề xuất #1');
-      expect(el.textContent).toContain('(120 đánh giá)');
+      expect(featuredSection.querySelector('article')?.textContent).toMatch(/4\.8\s*\(120\)/);
       expect(el.textContent).not.toContain('đánh giá thực tế');
-      const heroFooter = el.querySelector('[data-testid="hero-showcase-province"]')?.parentElement;
-      expect(heroFooter?.className).toContain('gap-2.5');
-      expect(heroFooter?.className).toContain('flex-wrap');
-
       const heroImg = el.querySelector('section img[fetchpriority="high"]') as HTMLImageElement | null;
       expect(heroImg).not.toBeNull();
-      expect(heroImg?.getAttribute('decoding')).toBe('sync');
+      expect(el.querySelectorAll('.stay-hero img[fetchpriority="high"]')).toHaveLength(1);
       const firstCardImg = featuredSection.querySelector('article img') as HTMLImageElement | null;
       expect(firstCardImg).not.toBeNull();
       expect(heroImg?.getAttribute('src')).not.toBe(firstCardImg?.getAttribute('src'));
@@ -822,9 +806,9 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       const firstCardThumb = featuredSection.querySelector('article .h-48')!;
       expect(firstCardThumb.textContent).not.toContain('5 sao');
       expect(firstCardThumb.textContent).not.toContain('Ảnh minh họa không gian');
-      expect(firstCardThumb.textContent).toContain('Khách sạn · 5★');
+      expect(firstCardThumb.textContent).toContain('Resort nghỉ dưỡng · 5★');
       const secondCardThumb = featuredSection.querySelectorAll('article .h-48')[1]!;
-      expect(secondCardThumb.textContent).toContain('Resort nghỉ dưỡng · 5★');
+      expect(secondCardThumb.textContent).toContain('Khách sạn · 5★');
       const firstCardBody = featuredSection.querySelector('article .sm\\:p-5')!;
       expect(firstCardBody.textContent).not.toContain('5 sao');
       expect(firstCardBody.textContent).not.toContain('Được yêu thích');
@@ -842,15 +826,15 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(component.getPropertyTypeBadgeClass('Hotel')).toBe(unifiedBadgeClass);
       expect(component.getPropertyTypeBadgeClass('Motel')).not.toContain('bg-amber-500');
 
-      // When 0 properties match and !isLoading(), render fallback box
+      // Empty results leave the current scenery unchanged.
       mockBookingService.getProperties.mockReturnValue(of([]));
       component.ngOnInit();
       fixture.detectChanges();
-      expect(el.querySelector('[data-testid="hero-showcase-skeleton"]')).toBeNull();
-      expect(el.textContent).toContain('Hệ Thống Đặt Phòng Trực Tuyến');
+      expect(el.querySelector('.stay-hero img.stay-active')).toBe(cover);
+      expect(el.querySelector('.stay-location')?.textContent).toContain('Vịnh Hạ Long');
     });
 
-    it('avoids repeating Featured Card #1 image in Hero showcase when galleryUrls has <= 1 entry', () => {
+    it('never promotes a hotel room or gallery photo to the destination banner', () => {
       mockBookingService.getProperties.mockReturnValue(of([
         {
           ...sampleProperties[0],
@@ -870,12 +854,13 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       const el = fixture.nativeElement as HTMLElement;
       const heroImg = el.querySelector('section img[fetchpriority="high"]') as HTMLImageElement | null;
       const card1Img = el.querySelector('#featuredAccommodationsSection article img') as HTMLImageElement | null;
-      expect(heroImg?.getAttribute('src')).toBe('/images/deluxe-double-pine.webp');
+      expect(heroImg?.getAttribute('src')).toBe('/images/destination-ha-long.webp');
+      expect(el.querySelector('.stay-hero img[src*="deluxe-double-pine"]')).toBeNull();
       expect(card1Img?.getAttribute('src')).toBe('/images/dalat-pine-resort.webp');
       expect(heroImg?.getAttribute('src')).not.toBe(card1Img?.getAttribute('src'));
     });
 
-    it('never borrows another property thumbnail for Hero showcase and renders honest monogram placeholder instead of repeating fallback card thumbnails (F2)', () => {
+    it('preserves verified photos and monograms on the corresponding cards', () => {
       const anLam: PublicPropertyDto = {
         ...sampleProperties[0],
         propertyId: 'prop-an-lam',
@@ -918,14 +903,6 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       fixture.detectChanges();
 
       const thumbs = component.displayedCardThumbnails();
-      expect(component.featuredProperty()?.propertyId).toBe('prop-an-lam');
-      const heroUrl = component.heroShowcaseImageUrl(anLam);
-      expect(heroUrl).toBe('');
-      expect(heroUrl).not.toBe(thumbs[0]);
-      expect(heroUrl).not.toBe('/images/danang-ocean-suites.webp');
-
-      // F6: With <= 6 items in recommended sort, photographed properties take priority ahead of monogram-only items;
-      // Card #0 keeps an-lam's canonical .webp while Hero renders monogram ('') instead of repeating!
       expect(thumbs[0]).toBe('/images/riverside-garden-retreat.webp');
       expect(thumbs[1]).toBe('/images/danang-ocean-suites.webp');
       expect(thumbs[2]).toBe('');
@@ -936,14 +913,10 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(monograms[0].textContent).toContain('AC');
       expect(monograms[0].textContent).toContain('Chưa có ảnh thực tế từ cơ sở');
 
-      // F8 (Option 2A): Hero showcase & featured card location badge pair <Locality> · <34-Province> while address normalizes pre-merger province suffix
-      expect(el.querySelector('[data-testid="hero-showcase-province"]')?.textContent?.trim()).toBe('Thuận An · TP. Hồ Chí Minh');
       expect(el.querySelector('[data-testid="featured-card-province-badge"]')?.textContent?.trim()).toBe('Thuận An · TP. Hồ Chí Minh');
       expect(component.getPropertyAddress(anLam)).toContain('TP. Hồ Chí Minh');
       expect(component.getPropertyAddress(anLam)).not.toContain('Bình Dương');
 
-      // When catalog has > 6 properties, An Lâm Hero Showcase uses its true canonical /images/riverside-garden-retreat.webp
-      // and is excluded from the 6-card Featured grid so zero two <img> tags collide!
       const sevenCatalogProps: PublicPropertyDto[] = [
         anLam,
         danangResort,
@@ -958,10 +931,9 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       mockBookingService.getProperties.mockReturnValue(of(sevenCatalogProps));
       component.ngOnInit();
       fixture.detectChanges();
-      expect(component.heroShowcaseImageUrl(anLam)).toBe('/images/riverside-garden-retreat.webp');
-      expect(component.displayedProperties().length).toBe(6);
-      expect(component.displayedProperties().some((p) => p.slug === 'an-lam-retreats-saigon-river')).toBe(false);
-      expect(component.displayedCardThumbnails()[0]).toBe('/images/danang-ocean-suites.webp');
+      expect(component.displayedProperties()).toHaveLength(6);
+      expect(component.displayedProperties()[0].slug).toBe(anLam.slug);
+      expect(component.displayedCardThumbnails()[0]).toBe('/images/riverside-garden-retreat.webp');
     });
 
     it('uses eager loading on featured cards, smooth dark hero gradient, inline more-brands pill inside horizontal strip with fade, and 0 duplicate .webp photos (F2, F10)', () => {
@@ -1051,15 +1023,12 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       fixture.detectChanges();
 
       const el = fixture.nativeElement as HTMLElement;
-      const heroProp = component.featuredProperty()!;
-      expect(heroProp.slug).toBe('an-lam-retreats-saigon-river');
-      const heroImg = component.heroShowcaseImageUrl(heroProp);
-      expect(heroImg).toBe('/images/riverside-garden-retreat.webp');
-
+      expect(component.displayedProperties()[0].slug).toBe('an-lam-retreats-saigon-river');
+      const scenes = component.heroSlides().map(slide => slide.image);
       const cardThumbs = component.displayedCardThumbnails();
       expect(cardThumbs.length).toBe(6);
       expect(cardThumbs.every((url) => url.endsWith('.webp'))).toBe(true);
-      expect(new Set([heroImg, ...cardThumbs]).size).toBe(7); // 7/7 distinct photographs on Home
+      expect(new Set([...scenes, ...cardThumbs]).size).toBe(9);
       expect(el.querySelectorAll('[data-testid="property-monogram-placeholder"]').length).toBe(0);
 
       // F14: 4 brands (> 3) -> Tất cả + 2 top brands + "+2 thương hiệu ->" = strictly 4 interactive pills
@@ -1085,97 +1054,79 @@ describe('Public Booking Pages Suite — Angular 22 Signals Architecture', () =>
       expect(threeBrandStrip.querySelector('[data-testid="home-more-brands-pill"]')).toBeNull();
     });
 
-    it('keeps the featured stay visible when its demo cover is repeated on a later card', () => {
-      const tower = '/images/saigon-riverside-tower.png';
-      const garden = '/images/riverside-garden-retreat.webp';
-      const other = '/images/standard-twin-heritage.webp';
-      const first = {
-        ...sampleProperties[0],
-        slug: 'an-lam-retreats-saigon-river',
-        name: 'An Lâm Retreats Saigon River',
-        thumbnailUrl: tower,
-        hasRoomGallery: true,
-        galleryUrls: [tower, other],
-        availableRoomTypes: [],
-      };
-      const cards = Array.from({length: 6}, (_, i) => ({
-        ...first,
-        slug: 'stay-' + i,
-        propertyId: 'card-' + i,
-        thumbnailUrl: i === 2 ? tower : '/uploads/stay-' + i + '.jpg',
-        galleryUrls: [],
-      }));
-      mockBookingService.getProperties.mockReturnValue(of([first, ...cards]));
-      component.ngOnInit();
-      fixture.detectChanges();
-      const el = fixture.nativeElement as HTMLElement;
-      const hero = () => el.querySelector<HTMLImageElement>('.stay-hero img');
-      const thumbnails = component.displayedCardThumbnails();
-      expect(thumbnails[2]).toBe('/images/saigon-riverside-tower.webp');
-      expect(hero()?.getAttribute('src')).toBe(garden);
-      expect(hero()?.getAttribute('srcset')).toContain('riverside-garden-retreat.png 1376w');
-      expect(thumbnails).not.toContain(garden);
-      expect(component.heroSlides()[0].property.slug).toBe(first.slug);
-      hero()!.dispatchEvent(new window.Event('error'));
-      fixture.detectChanges();
-      expect(hero()?.getAttribute('src')).toBe(other);
-      expect(component.displayedCardThumbnails()).toEqual(thumbnails);
-      expect(component.activeHero().property.slug).toBe(first.slug);
-      expect(hero()?.getAttribute('srcset')).toBeNull();
-      hero()!.dispatchEvent(new window.Event('error'));
-      fixture.detectChanges();
-      expect(hero()?.getAttribute('src')).toBe('/images/saigon-riverside-tower.webp');
-      hero()!.dispatchEvent(new window.Event('error'));
-      fixture.detectChanges();
-      expect(hero()).toBeNull();
-      expect(el.querySelector('.stay-link')?.textContent).toContain(first.name);
-    });
-
-    it('prioritizes real uploads and keeps the only property visible with one gallery photo', () => {
+    it('keeps the partner upload on its own card for a single-property catalog', () => {
       const upload = '/uploads/property/one.jpg';
-      const second = '/uploads/property/two.jpg';
-      const first = {
+      const property = {
         ...sampleProperties[0],
-        slug: 'an-lam-retreats-saigon-river',
         hasRoomGallery: true,
         thumbnailUrl: upload,
-        galleryUrls: [upload, second, '/images/standard-twin-heritage.png'],
+        galleryUrls: [upload],
         availableRoomTypes: [],
       };
-      mockBookingService.getProperties.mockReturnValue(of([first]));
+      mockBookingService.getProperties.mockReturnValue(of([property]));
       component.ngOnInit();
       fixture.detectChanges();
-      expect(component.activeHero().image).toBe(second);
-      const el = fixture.nativeElement as HTMLElement;
-      expect(el.querySelector('.stay-hero')?.textContent).not.toContain('Ảnh minh họa');
-      mockBookingService.getProperties.mockReturnValue(of([{...first, galleryUrls: [upload]}]));
-      component.ngOnInit();
-      fixture.detectChanges();
-      expect(component.heroSlides()).toHaveLength(1);
-      expect(component.activeHero().image).toBe(upload);
-      expect(el.querySelector('.stay-controls button')).toBeNull();
-      expect(el.querySelector('.stay-hero img')?.getAttribute('src')).toBe(upload);
+      expect(component.displayedCardThumbnails()).toEqual([upload]);
+      expect(component.heroSlides().map(slide => slide.image)).not.toContain(upload);
     });
 
-    it('keeps hero controls manual and shows the selected property without replacing the results', () => {
+    it('pauses rotation on selection and preserves results and the other photos on error', () => {
       fixture.detectChanges();
       const el = fixture.nativeElement as HTMLElement;
       const first = component.activeHero();
       const cards = component.displayedCardThumbnails();
-      expect(first.property.slug).toBe(sampleProperties[0].slug);
-      el.querySelector<HTMLButtonElement>('button[aria-label="Chỗ nghỉ tiếp theo"]')!.click();
+      el.querySelectorAll<HTMLButtonElement>('.stay-step')[1].click();
+      expect(component.heroPaused()).toBe(true);
       fixture.detectChanges();
       const second = component.activeHero();
-      expect(second.property.slug).toBe(sampleProperties[1].slug);
-      expect(el.querySelector('.stay-link')?.textContent).toContain(second.property.name);
+      expect(second).not.toBe(first);
+      expect(el.querySelector('.stay-location')?.textContent).toContain(second.name);
       expect(component.displayedCardThumbnails()).toEqual(cards);
       expect(cards).not.toContain(second.image);
-      el.querySelector('.stay-hero img')!.dispatchEvent(new window.Event('error'));
+      el.querySelector('.stay-hero img.stay-active')!.dispatchEvent(new window.Event('error'));
       fixture.detectChanges();
-      expect(el.querySelector('.stay-hero img')).toBeNull();
-      component.moveHero(-1);
+      expect(component.heroSlides()).not.toContain(second);
+      expect(el.querySelector('.stay-hero img.stay-active')?.getAttribute('src')).toBe(component.activeHero().image);
+      component.selectHero(0);
       fixture.detectChanges();
-      expect(el.querySelector('.stay-hero img')?.getAttribute('src')).toBe(first.image);
+      expect(el.querySelector('.stay-hero img.stay-active')?.getAttribute('src')).toBe(first.image);
+    });
+
+    it('keeps search usable and hides controls and stale labels when destination images fail', () => {
+      fixture.detectChanges();
+      const el = fixture.nativeElement as HTMLElement;
+      const images = component.heroSlides();
+      component.onHeroImageError(images[2].image);
+      component.onHeroImageError(images[1].image);
+      fixture.detectChanges();
+      expect(el.querySelector('.stay-pager')).toBeNull();
+      expect(component.activeHero()).toBe(images[0]);
+      component.onHeroImageError(images[0].image);
+      fixture.detectChanges();
+      expect(el.querySelector('.stay-location')).toBeNull();
+      expect(el.querySelector('#booking-destination')).not.toBeNull();
+    });
+
+    it('rotates visible destinations only and stops at the selected photo', () => {
+      fixture.detectChanges();
+      component.heroInView.set(true);
+      component.heroHidden.set(false);
+      component.advanceHero();
+      expect(component.heroPosition()).toBe(1);
+      component.heroHidden.set(true);
+      component.advanceHero();
+      expect(component.heroPosition()).toBe(1);
+      component.heroHidden.set(false);
+      component.heroInView.set(false);
+      component.advanceHero();
+      expect(component.heroPosition()).toBe(1);
+      component.heroInView.set(true);
+      component.selectHero(0);
+      component.advanceHero();
+      expect(component.heroPosition()).toBe(0);
+      component.toggleHero();
+      component.advanceHero();
+      expect(component.heroPosition()).toBe(1);
     });
 
     it('clears incompatible GPS and landmark filters when picking a quick destination', () => {

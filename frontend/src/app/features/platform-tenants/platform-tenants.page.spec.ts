@@ -36,8 +36,17 @@ describe('PlatformTenantsPage', () => {
     vi.clearAllMocks();
   });
 
+  it('can find a partner by a branch slug across the whole catalog', () => {
+    const tenant = page.tenants().find(t => t.branches.length)!;
+    page.tenants.set([...page.tenants().filter(t => t !== tenant), {
+      ...tenant, branches: [{ ...tenant.branches[0], slug: 'ho-tram-west' }]
+    }]);
+    page.searchKeyword.set('HO-TRAM-west');
+    expect(page.tenantList.rows().map(t => t.id)).toEqual([tenant.id]);
+  });
+
   it('matches Vietnamese branch names without accents and sorts without reordering source data', () => {
-    page.tenantOrder.set('pending');
+    page.setTenantOrder('pending');
     expect(page.filteredTenants().map(t => t.id)).toEqual(['2', '1']);
     expect(page.tenants()[0].id).toBe('1');
     page.searchKeyword.set('da nang');
@@ -46,6 +55,55 @@ describe('PlatformTenantsPage', () => {
     expect(page.filteredTenants()).toHaveLength(0);
     page.searchKeyword.set('da lat');
     expect(page.filteredTenants().map(t => t.id)).toEqual(['2']);
+  });
+
+  it('combines tenant status and unaccented plan search while switching revenue order', () => {
+    page.tenants.set([
+      { ...tenants[0], statusName: 'Active', subscriptionTierName: 'Cơ bản', totalSaasPaid: 900 },
+      { ...tenants[1], statusName: 'Suspended', subscriptionTierName: 'Cơ bản', totalSaasPaid: 1000 }
+    ]);
+    page.searchKeyword.set('co ban');
+    page.statusFilter.set('Active');
+    page.setTenantOrder('revenueDesc');
+    expect(page.filteredTenants().map(t => t.id)).toEqual(['1']);
+    page.statusFilter.set('ALL');
+    expect(page.filteredTenants().map(t => t.id)).toEqual(['2', '1']);
+    page.setTenantOrder('revenueAsc');
+    expect(page.filteredTenants().map(t => t.id)).toEqual(['1', '2']);
+  });
+
+  it('filters support grants independently and sorts by the displayed support contact and expiry', () => {
+    const base: SupportAccessGrantDto = {
+      id: 'grant-1', tenantId: '1', tenantName: 'Biển', status: 'ACTIVE', scope: 'READ_ONLY',
+      targetSupportUserId: 'user-1', targetSupportEmail: 'z@example.test', targetSupportName: 'An',
+      reason: 'Điều tra lỗi', grantedByUserId: 'owner-1', grantedByEmail: 'owner@example.test',
+      createdAtUtc: '2026-01-01T00:00:00Z', expiresAtUtc: '2026-02-02T15:00:00Z', isCurrentlyActive: true
+    };
+    page.platformGrants.set([
+      base,
+      { ...base, id: 'grant-2', targetSupportEmail: '', targetSupportName: 'Bình',
+        scope: 'DIAGNOSTIC', expiresAtUtc: '2026-02-02T16:00:00Z' },
+      { ...base, id: 'grant-3', status: 'REVOKED', isCurrentlyActive: false }
+    ]);
+    page.searchKeyword.set('tenant-only');
+    expect(page.sortedPlatformGrants()[0].id).toBe('grant-2');
+    page.grantSearch.set('dieu tra');
+    page.grantStatus.set('ACTIVE');
+    page.grantScope.set('READ_ONLY');
+    expect(page.sortedPlatformGrants()).toEqual([base]);
+    page.grantSearch.set('binh');
+    expect(page.sortedPlatformGrants()).toHaveLength(0);
+    page.resetGrantFilters();
+    page.toggleGrantSort('support');
+    expect(page.sortedPlatformGrants().map(g => g.id)).toEqual(['grant-2', 'grant-1', 'grant-3']);
+    page.toggleGrantSort('support');
+    expect(page.getGrantAriaSort('support')).toBe('descending');
+    expect(page.sortedPlatformGrants()[0].id).toBe('grant-1');
+    expect(page.platformGrants()[0]).toEqual(base);
+    expect(page.searchKeyword()).toBe('tenant-only');
+    page.toggleGrantSort('expiresAtUtc');
+    expect(page.getGrantAriaSort('expiresAtUtc')).toBe('descending');
+    expect(page.grantList.rows()[0].id).toBe('grant-2');
   });
 
   it('retries failed tenant and grant loads independently and retains filters', () => {
@@ -147,14 +205,34 @@ describe('PlatformTenantsPage', () => {
     page.platformGrants.set(Array.from({ length: 22 }, (_, i) => ({
       id: String(i), tenantName: 'Hotel ' + i, expiresAtUtc: '2026-10-01'
     } as SupportAccessGrantDto)));
-    page.pagination.page.set(2);
-    page.grantsPagination.page.set(2);
-    expect(page.pagination.items()).toHaveLength(1);
-    expect(page.grantsPagination.items()).toHaveLength(2);
+    page.tenantList.resize(20);
+    page.grantList.resize(20);
+    page.tenantList.page.set(2);
+    page.grantList.page.set(2);
+    expect(page.tenantList.rows()).toHaveLength(1);
+    expect(page.grantList.rows()).toHaveLength(2);
     page.searchKeyword.set('Hotel 20');
-    expect(page.pagination.page()).toBe(1);
-    expect(page.grantsPagination.page()).toBe(2);
+    expect(page.tenantList.page()).toBe(1);
+    expect(page.grantList.page()).toBe(2);
     page.toggleGrantSort('tenantName');
-    expect(page.grantsPagination.page()).toBe(1);
+    expect(page.grantList.page()).toBe(1);
+  });
+
+  it('combines support status, scope and accent-insensitive search independently of the partner filter', () => {
+    page.platformGrants.set([
+      { id: '1', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '2', tenantName: 'Đà Lạt', status: 'EXPIRED', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '3', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'DIAGNOSTIC', reason: 'Kiểm tra' }
+    ] as SupportAccessGrantDto[]);
+    page.searchKeyword.set('Bien');
+    page.grantStatus.set('ACTIVE');
+    page.grantScope.set('READ_ONLY');
+    page.grantSearch.set(' kiem   tra ');
+    expect(page.grantList.rows().map(g => g.id)).toEqual(['1']);
+    page.grantSearch.set('khác');
+    expect(page.grantList.count()).toBe(0);
+    page.resetGrantFilters();
+    expect(page.grantList.count()).toBe(3);
+    expect(page.tenantList.rows().map(t => t.id)).toEqual(['1']);
   });
 });

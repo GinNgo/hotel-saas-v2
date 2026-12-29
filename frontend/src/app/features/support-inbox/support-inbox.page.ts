@@ -25,6 +25,9 @@ import { SupportVoiceService } from '../../core/services/support-voice.service';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
+import { LocalListService } from '../../core/services/list-query.service';
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { SupportInboxStore } from './support-inbox.store';
 import { SupportCallStore } from './support-call.store';
 import {
@@ -41,7 +44,7 @@ type Panel = 'create' | 'handover' | 'schedule' | 'cancel';
 @Component({
   selector: 'app-support-inbox',
   standalone: true,
-  imports: [FormsModule, BusinessDateTimePipe, PageHeaderComponent, EmptyStateComponent],
+  imports: [FormsModule, ListControlsComponent, PaginationComponent, BusinessDateTimePipe, PageHeaderComponent, EmptyStateComponent],
   providers: [SupportInboxStore, SupportCallStore, SupportVoiceService],
   templateUrl: './support-inbox.page.html',
   styleUrl: './support-inbox.page.css',
@@ -65,22 +68,23 @@ export class SupportInboxPage {
   readonly loadingPeers = signal(false);
   readonly recipient = signal('');
   readonly target = computed(() => this.peers().find((p) => p.id === this.recipient()));
-  readonly query = signal('');
   readonly filter = signal<'all' | 'unread' | 'waiting'>('all');
-  readonly results = computed(() => {
-    const q = this.query().trim().toLowerCase();
-    return this.s
-      .tickets()
-      .filter(
-        (t) =>
-          (this.filter() === 'all' ||
-            (this.filter() === 'unread' ? t.unreadCount > 0 : !t.adminId)) &&
-          [t.subject, t.propertyName, t.ownerName, t.adminName, ticketNumber(t)]
-            .join(' ')
-            .toLowerCase()
-            .includes(q),
-      );
-  });
+  readonly tickets = new LocalListService(
+    computed(() => {
+      const filter = this.filter();
+      return this.s.tickets().filter(t => filter === 'all' ||
+        (filter === 'unread' ? t.unreadCount > 0 : !t.adminId));
+    }),
+    [
+      { key: 'updatedAt', label: 'Cập nhật', labelEn: 'Updated', value: t => Date.parse(t.updatedAt) },
+      { key: 'unread', label: 'Chưa đọc', labelEn: 'Unread', value: t => t.unreadCount },
+      { key: 'subject', label: 'Tiêu đề', labelEn: 'Subject', value: t => t.subject }
+    ],
+    t => [t.subject, t.propertyName, t.ownerName, t.adminName, ticketNumber(t)].join(' '),
+    () => this.filter()
+  );
+  readonly query = this.tickets.search;
+  readonly results = this.tickets.results;
   readonly disabled = computed(() => this.s.saving() || this.s.sending() || this.calls.busy());
   readonly stale = computed(
     () => this.panel() !== 'create' && this.snapshot()?.version !== this.s.active()?.version,
@@ -129,7 +133,7 @@ export class SupportInboxPage {
       ? this.s.scope() : null;
     this.s.changedContext.pipe(takeUntilDestroyed()).subscribe(() => {
       this.close();
-      this.query.set('');
+      this.tickets.reset();
       this.filter.set('all');
       const initialScope = consultationScope;
       consultationScope = null;
@@ -219,7 +223,7 @@ export class SupportInboxPage {
       this.s.mutate(this.api.create(subject, content, this.createKey.id), (created) => {
         this.close();
         this.filter.set('all');
-        this.query.set('');
+        this.tickets.reset();
         this.select(created);
       });
     } else if (ticket) {

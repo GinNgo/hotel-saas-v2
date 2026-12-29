@@ -7,8 +7,10 @@ for (const width of [320, 390, 768, 1024, 1440]) {
     await page.setViewportSize({ width, height: 812 });
     await page.goto('/booking');
     const partner = page.getByRole('link', { name: 'Trở thành đối tác', exact: true });
-    const hero = page.getByRole('group', { name: 'Chỗ nghỉ gợi ý' });
+    const hero = page.getByRole('group', { name: 'Phong cảnh Việt Nam' });
     await expect(hero).toBeVisible();
+    await expect(hero.getByRole('heading', { level: 1 })).toHaveText('Bạn muốn đi đâu?');
+    await expect(hero.locator('a[href*="/booking/properties/"]')).toHaveCount(0);
     await expect(hero.locator('a[href="/auth/partner-register"]')).toHaveCount(0);
     if (width < 1024) {
       await expect(page.getByRole('banner').locator(partner)).toBeHidden();

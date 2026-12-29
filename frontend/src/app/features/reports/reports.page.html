@@ -236,6 +236,12 @@
           <h2>{{ 'reports.summary.byProperty' | t }}</h2>
           <span class="hint">{{ group.totalProperties }} {{ 'reports.summary.properties' | t }}</span>
         </div>
+        <label class="mt-3 flex items-center gap-2 text-sm">
+          <span>{{ 'common.search' | t }}</span>
+          <input #branchQuery type="search" class="min-h-11 min-w-0 flex-1 rounded-lg border px-3"
+            [value]="propertyList.search()" (input)="propertyList.search.set(branchQuery.value)"
+            placeholder="Tên cơ sở, mã hoặc tỉnh thành" />
+        </label>
         <p id="property-scroll-hint" class="hint property-scroll-hint">
           <i class="pi pi-arrows-h" aria-hidden="true"></i>
           {{ 'reports.summary.moreColumns' | t }}
@@ -257,7 +263,7 @@
               </tr>
             </thead>
             <tbody>
-              @for (p of sortedProperties(); track p.propertyId) {
+              @for (p of propertyList.rows(); track p.propertyId) {
                 <tr>
                   <th scope="row">{{ p.propertyName }}
                     <p class="hint">{{ p.propertyCode }}{{ p.city ? ' · ' + p.city : '' }}</p>
@@ -276,7 +282,11 @@
             </tbody>
           </table>
         </div>
-        @if (!group.properties.length) { <p class="hint">{{ 'common.noData' | t }}</p> }
+        @if (!propertyList.count()) {
+          <p class="hint" role="status">{{ (group.properties.length ? 'common.noResults' : 'common.noData') | t }}</p>
+        }
+        <app-pagination [page]="propertyList.current()" [pageSize]="propertyList.pageSize()" [totalCount]="propertyList.count()"
+          (pageChange)="propertyList.page.set($event)" (pageSizeChange)="propertyList.resize($event)" />
       </section>
       @defer (on viewport) {
         <app-revenue-charts [performanceLabels]="groupPerformanceLabels()"

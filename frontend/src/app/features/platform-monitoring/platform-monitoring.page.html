@@ -164,20 +164,20 @@
           <label class="col-span-2 lg:col-span-1" for="trace-correlation-input">
             {{ i18n.pick('Mã truy vết', 'Trace ID') }} <span class="font-normal text-[var(--text-muted)]">(Correlation ID)</span>
             <input id="trace-correlation-input" name="correlationId" type="text" autocomplete="off" spellcheck="false"
-              class="min-h-11" [ngModel]="traceCorrelationFilter()" (ngModelChange)="traceCorrelationFilter.set($event)"
+              class="min-h-11" [disabled]="busy()" [ngModel]="traceCorrelationFilter()" (ngModelChange)="traceCorrelationFilter.set($event)"
               [placeholder]="i18n.pick('Nhập mã req-… hoặc cli-…', 'Enter a req-… or cli-… ID')" data-testid="mon-trace-search-input" />
           </label>
           <label for="trace-level-select">{{ i18n.pick('Mức độ', 'Severity') }}
-            <select id="trace-level-select" name="level" class="min-h-11" [ngModel]="traceLevelFilter()"
-              (ngModelChange)="traceLevelFilter.set($event)" data-testid="mon-trace-level-select">
+            <select id="trace-level-select" name="level" class="min-h-11" [disabled]="busy()" [ngModel]="traceLevelFilter()"
+              (ngModelChange)="traceLevelFilter.set($event); searchTraces()" data-testid="mon-trace-level-select">
               <option value="ALL">{{ i18n.pick('Tất cả', 'All') }}</option>
               <option value="Error">{{ i18n.pick('Lỗi', 'Error') }}</option>
               <option value="Warning">{{ i18n.pick('Cảnh báo', 'Warning') }}</option>
             </select>
           </label>
           <label for="trace-window-select">{{ i18n.pick('Thời gian', 'Time range') }}
-            <select id="trace-window-select" name="minutes" class="min-h-11" [ngModel]="traceWindowMinutes()"
-              (ngModelChange)="traceWindowMinutes.set(+$event)" data-testid="mon-trace-window-select">
+            <select id="trace-window-select" name="minutes" class="min-h-11" [disabled]="busy()" [ngModel]="traceWindowMinutes()"
+              (ngModelChange)="traceWindowMinutes.set(+$event); searchTraces()" data-testid="mon-trace-window-select">
               <option [ngValue]="15">{{ i18n.pick('15 phút', '15 minutes') }}</option>
               <option [ngValue]="60">{{ i18n.pick('1 giờ', '1 hour') }}</option>
               <option [ngValue]="120">{{ i18n.pick('2 giờ', '2 hours') }}</option>
@@ -240,7 +240,12 @@
                 </button>
               </div>
               <div id="trace-results" [class.hidden]="!showResults()" class="lg:block max-h-[50vh] lg:max-h-[36rem] overflow-y-auto p-2 space-y-1">
-                @for (trace of tr.traces; track trace.correlationId) {
+                @if (recentTraces.count() > 10) {
+                  <app-pagination [page]="recentTraces.current()" [pageSize]="recentTraces.pageSize()"
+                    [totalCount]="recentTraces.count()" (pageChange)="changeTracePage($event)"
+                    (pageSizeChange)="recentTraces.resize($event); changeTracePage(1)" />
+                }
+                @for (trace of recentTraces.rows(); track trace.correlationId) {
                   <button type="button" class="trace min-h-11" (click)="selectTrace(trace.correlationId, listToggle)"
                     aria-controls="mon-trace-detail" [attr.aria-pressed]="active.correlationId === trace.correlationId"
                     [attr.data-testid]="'mon-trace-item-' + trace.correlationId">
@@ -428,18 +433,18 @@
                 [description]="i18n.pick('Các giao dịch chuyển khoản VietQR khớp webhook tự động sẽ hiển thị tại đây.', 'VietQR transfers automatically matched by webhook appear here.')"
               />
             } @else {
+                <p class="meta">{{ i18n.pick('Lọc tối đa 10 giao dịch gần nhất trong 24 giờ.', 'Filter up to 10 recent transactions from the last 24 hours.') }}</p>
+                <app-admin-list-controls [controls]="sepayList" [placeholder]="'platformList.sepaySearch' | t" />
+                @if (!sepayList.rows().length) {
+                  <p role="status" class="meta">{{ i18n.pick('Không có giao dịch phù hợp.', 'No matching transactions.') }}</p>
+                }
               <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Giao dịch SePay gần đây', 'Recent SePay transactions')">
                 <table class="min-w-[31rem] w-full text-left border-collapse text-sm">
                   <thead>
-                    <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
-                      <th class="py-2.5 pr-3">{{ i18n.pick('Mã đặt phòng', 'Booking code') }}</th>
-                      <th class="py-2.5 pr-3">{{ i18n.pick('Số tiền', 'Amount') }}</th>
-                      <th class="py-2.5 pr-3">{{ i18n.pick('Tham chiếu', 'Reference') }}</th>
-                      <th class="py-2.5">{{ i18n.pick('Thời điểm', 'Time') }}</th>
-                    </tr>
+                    <tr [appListHeaders]="sepayList" class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]"></tr>
                   </thead>
                   <tbody class="divide-y divide-[var(--border-subtle)]">
-                    @for (tx of ov.sepaySummary.recentTransactions; track tx.paymentId) {
+                    @for (tx of sepayList.rows(); track tx.paymentId) {
                       <tr>
                         <td class="py-2.5 pr-3 font-mono font-bold text-[var(--text-primary)] whitespace-nowrap">
                           {{ tx.confirmationCode }}
@@ -504,18 +509,23 @@
                 {{ i18n.pick('Chưa có lượt gọi Gemini AI nào được ghi nhận trong 24 giờ qua.', 'No Gemini AI calls recorded in the last 24 hours.') }}
               </p>
             } @else {
+                <p class="meta">{{ i18n.pick('Lọc tối đa 10 lượt gọi gần nhất trong 24 giờ.', 'Filter up to 10 recent calls from the last 24 hours.') }}</p>
+                <app-admin-list-controls [controls]="aiList" [placeholder]="'platformList.aiSearch' | t" />
+                @if (!aiList.rows().length) {
+                  <p role="status" class="meta">{{ i18n.pick('Không có lượt gọi phù hợp.', 'No matching calls.') }}</p>
+                }
               <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Lượt gọi Gemini gần đây', 'Recent Gemini calls')">
                 <table class="min-w-[27rem] w-full text-left border-collapse text-xs">
                   <thead>
                     <tr class="border-b border-[var(--border-subtle)] font-bold text-[var(--text-secondary)]">
-                      <th class="py-2 pr-2">{{ i18n.pick('Tính năng', 'Feature') }}</th>
-                      <th class="py-2 pr-2">Tokens</th>
-                      <th class="py-2 pr-2">{{ i18n.pick('Độ trễ', 'Latency') }}</th>
-                      <th class="py-2">{{ i18n.pick('Nguồn phản hồi', 'Response source') }}</th>
+                      <th [appListSort]="aiList.paging" field="feature" class="py-2 pr-2">{{ i18n.pick('Tính năng', 'Feature') }}</th>
+                      <th [appListSort]="aiList.paging" field="tokens" class="py-2 pr-2">Tokens</th>
+                      <th [appListSort]="aiList.paging" field="durationMs" class="py-2 pr-2">{{ i18n.pick('Độ trễ', 'Latency') }}</th>
+                      <th [appListSort]="aiList.paging" field="isFallback" class="py-2">{{ i18n.pick('Nguồn phản hồi', 'Response source') }}</th>
                     </tr>
                   </thead>
                   <tbody class="divide-y divide-[var(--border-subtle)]">
-                    @for (aiLog of ov.aiSummary.recentLogs; track aiLog.id) {
+                    @for (aiLog of aiList.rows(); track aiLog.id) {
                       <tr>
                         <td class="py-2 pr-2 font-semibold text-[var(--text-primary)]">{{ aiLog.feature }}</td>
                         <td class="py-2 pr-2 font-mono tabular-nums text-[var(--text-secondary)]">{{ aiLog.tokens | number }}</td>
@@ -610,21 +620,20 @@
           />
         </div>
       } @else {
+        <p class="meta">{{ i18n.pick('Bộ lọc chỉ áp dụng cho tối đa 20 giao dịch chờ duyệt mới nhất.', 'Filters apply to the 20 most recent pending payments at most.') }}</p>
+        <app-admin-list-controls [controls]="paymentsList" [placeholder]="'platformList.paymentSearch' | t" />
+        @if (!paymentsList.rows().length) {
+          <p role="status" class="meta">{{ i18n.pick('Không có kết quả phù hợp với bộ lọc.', 'No matching payments.') }}</p>
+        }
         <div class="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2" role="region" tabindex="0" [attr.aria-label]="i18n.pick('Thanh toán nâng cấp gói đang chờ', 'Pending plan upgrade payments')">
           <table class="min-w-[52rem] w-full text-left border-collapse text-sm" data-testid="mon-pending-payments-table" [attr.aria-label]="i18n.pick('Gói SaaS chờ duyệt', 'Pending SaaS plans')">
             <thead>
-              <tr class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
-                <th class="py-3 pr-3">{{ i18n.pick('Đối tác', 'Partner') }}</th>
-                <th class="py-3 pr-3">{{ i18n.pick('Gói nâng cấp', 'Upgrade plan') }}</th>
-                <th class="py-3 pr-3">{{ i18n.pick('Số tiền', 'Amount') }}</th>
-                <th class="py-3 pr-3">{{ i18n.pick('Mã tham chiếu', 'Reference code') }}</th>
-                <th class="py-3 pr-3">{{ i18n.pick('Trạng thái', 'Status') }}</th>
-                <th class="py-3 pr-3">{{ i18n.pick('Tạo lúc', 'Created') }}</th>
-                <th class="py-3 text-right">{{ i18n.pick('Thao tác', 'Actions') }}</th>
+              <tr [appListHeaders]="paymentsList" class="border-b border-[var(--border-subtle)] text-xs font-bold text-[var(--text-secondary)]">
+                <th scope="col" class="py-3 text-right">{{ i18n.pick('Thao tác', 'Actions') }}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-[var(--border-subtle)]">
-              @for (item of pendingPayments(); track item.paymentId) {
+              @for (item of paymentsList.rows(); track item.paymentId) {
                 <tr [attr.data-testid]="'mon-pending-payment-row-' + item.paymentId">
                   <td class="py-3 pr-3 font-bold text-[var(--text-primary)]">
                     {{ item.tenantName }}

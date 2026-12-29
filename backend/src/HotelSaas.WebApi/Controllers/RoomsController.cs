@@ -63,7 +63,7 @@ public sealed class RoomsController : ControllerBase
     /// <summary>
     /// Retrieves a paginated list of rooms with optional filters.
     /// </summary>
-    /// <param name="search">Optional keyword search matching room number.</param>
+    /// <param name="search">Optional keyword search matching room number, room type name or room type code.</param>
     /// <param name="roomTypeId">Optional filter by room type identifier.</param>
     /// <param name="status">Optional filter by room status.</param>
     /// <param name="floor">Optional filter by floor number.</param>
@@ -73,7 +73,9 @@ public sealed class RoomsController : ControllerBase
     /// <param name="createdFrom">Backwards compatibility alias for createdFromUtc.</param>
     /// <param name="createdTo">Backwards compatibility alias for createdToUtc.</param>
     /// <param name="page">1-based page number (default: 1).</param>
-    /// <param name="pageSize">Number of items per page (default: 20).</param>
+    /// <param name="pageSize">Number of items per page (default: 10).</param>
+    /// <param name="sortBy">Optional sorting field.</param>
+    /// <param name="sortDirection">Ascending (asc) or descending (desc).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Paginated result of rooms.</returns>
     /// <response code="200">List of rooms returned successfully.</response>
@@ -91,8 +93,10 @@ public sealed class RoomsController : ControllerBase
         [FromQuery] DateTime? createdFrom,
         [FromQuery] DateTime? createdTo,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
         var fromUtc = createdFromUtc ?? createdFrom;
         var toUtc = createdToUtc ?? createdTo;
@@ -105,7 +109,9 @@ public sealed class RoomsController : ControllerBase
             Page: page,
             PageSize: pageSize,
             CreatedFromUtc: fromUtc,
-            CreatedToUtc: toUtc);
+            CreatedToUtc: toUtc,
+            SortBy: sortBy,
+            SortDirection: sortDirection);
         var result = await _mediator.Send(query, cancellationToken);
         return Ok(result);
     }

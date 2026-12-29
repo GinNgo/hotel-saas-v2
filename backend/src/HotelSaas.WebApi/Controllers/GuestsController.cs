@@ -37,7 +37,7 @@ public sealed class GuestsController : ControllerBase
         [FromQuery] string? loyaltyTier,
         [FromQuery] bool? isVip,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
         CancellationToken cancellationToken = default)

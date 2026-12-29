@@ -1,3 +1,5 @@
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -8,7 +10,6 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { Subscription } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -35,6 +36,7 @@ import {
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     A11yModule,
@@ -93,18 +95,18 @@ import {
       </div>
 
       <!-- Filter Bar -->
-      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-        <div class="flex-1 flex flex-col sm:flex-row gap-2.5">
+      <div class="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/80 dark:border-slate-700 p-4 shadow-2xs flex flex-col lg:flex-row gap-3 items-stretch">
+        <div class="flex-1 grid grid-cols-1 sm:grid-cols-2 gap-2.5 lg:grid-cols-[minmax(15rem,1fr)_auto_auto]">
           <!-- Search -->
-          <div class="relative flex-1">
+          <div class="relative min-w-0 flex-1 sm:col-span-2 lg:col-span-1">
             <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
-            <label for="guest-search-input" class="sr-only">Tìm kiếm khách hàng theo tên, số điện thoại hoặc CCCD</label>
+            <label for="guest-search-input" class="sr-only">Tìm kiếm khách hàng theo tên, email, số điện thoại hoặc CCCD</label>
             <input
               id="guest-search-input"
               type="text"
               [(ngModel)]="searchKeyword"
               (keyup.enter)="onSearch()"
-              placeholder="Tìm theo tên khách, số điện thoại, CCCD..."
+              placeholder="Tìm theo tên, email, SĐT, CCCD..."
               class="w-full min-h-11 pl-9 pr-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
             />
           </div>
@@ -117,9 +119,21 @@ import {
             class="min-h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
           >
             <option value="">Tất cả hạng thẻ</option>
+            <option value="Standard">Chưa có hạng (Standard)</option>
             <option value="Silver">Hạng Bạc (Silver)</option>
             <option value="Gold">Hạng Vàng (Gold)</option>
             <option value="Diamond">Hạng Kim cương (Diamond)</option>
+          </select>
+
+          <select
+            [(ngModel)]="selectedVipFilter"
+            (change)="onFilterChange()"
+            aria-label="Lọc theo trạng thái VIP"
+            class="min-h-11 min-w-0 px-3 rounded-lg border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 focus:ring-2 focus:ring-emerald-500/20"
+          >
+            <option [ngValue]="null">Tất cả khách</option>
+            <option [ngValue]="true">Khách VIP</option>
+            <option [ngValue]="false">Khách không VIP</option>
           </select>
         </div>
 
@@ -134,6 +148,7 @@ import {
 
       <!-- Guests Directory -->
       <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-700 shadow-xs overflow-hidden">
+        <app-list-controls class="block md:hidden" [list]="list" (changed)="loadGuests()" />
         @if (loading()) {
           <div class="p-8 text-center text-slate-600 space-y-2">
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600" aria-hidden="true"></i>
@@ -351,8 +366,8 @@ import {
           </div>
 
           <!-- Pagination -->
-          <div class="p-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
-            <app-pagination
+          <div>
+              <app-pagination
               [totalCount]="totalCount()"
               [pageSize]="pageSize()"
               [page]="currentPage()"
@@ -551,14 +566,20 @@ export class GuestsPage implements OnInit {
   guestList = signal<GuestDirectoryItemDto[]>([]);
   loading = signal<boolean>(false);
   totalCount = signal<number>(0);
-  currentPage = signal<number>(1);
-  pageSize = signal<number>(20);
-
-  sortField = signal<GuestSortField>('totalSpent');
-  sortDirection = signal<'asc' | 'desc'>('desc');
+  readonly list = new ListQueryService<GuestSortField>([
+    { key: 'fullName', label: 'Tên khách' },
+    { key: 'loyaltyTier', label: 'Hạng' },
+    { key: 'completedStays', label: 'Lượt lưu trú' },
+    { key: 'totalSpent', label: 'Chi tiêu' },
+  ], 'totalSpent', 'desc');
+  readonly currentPage = this.list.page;
+  readonly pageSize = this.list.pageSize;
+  readonly sortField = this.list.sortBy;
+  readonly sortDirection = this.list.direction;
 
   searchKeyword = '';
   selectedTierFilter = '';
+  selectedVipFilter: boolean | null = null;
 
   showDetailModal = signal<boolean>(false);
   selectedGuest = signal<GuestDirectoryItemDto | null>(null);
@@ -616,18 +637,12 @@ export class GuestsPage implements OnInit {
   }
 
   toggleSort(field: GuestSortField): void {
-    if (this.sortField() === field) {
-      this.sortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.sortField.set(field);
-      this.sortDirection.set(field === 'fullName' ? 'asc' : 'desc');
-    }
-    this.onPageChange(1);
+    this.list.sort(field, field === 'fullName' ? 'asc' : 'desc');
+    this.loadGuests();
   }
 
   getAriaSort(field: GuestSortField): 'ascending' | 'descending' | 'none' {
-    if (this.sortField() !== field) return 'none';
-    return this.sortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.list.ariaSort(field);
   }
 
   getSortIcon(field: GuestSortField): string {
@@ -635,20 +650,16 @@ export class GuestsPage implements OnInit {
     return this.sortDirection() === 'asc' ? 'pi-sort-amount-up text-emerald-600' : 'pi-sort-amount-down text-emerald-600';
   }
 
-  private listRequest?: Subscription;
-
   loadGuests(): void {
-    this.listRequest?.unsubscribe();
     this.loading.set(true);
-    this.listRequest = this.guestService
+    this.list.latest(this.guestService
       .getGuestDirectory({
-        search: this.searchKeyword,
-        sortBy: this.sortField(),
-        sortDirection: this.sortDirection(),
+        ...this.list.params(),
+        sortBy: this.sortField() ?? undefined,
+        search: this.searchKeyword.trim(),
         loyaltyTier: this.selectedTierFilter || undefined,
-        page: this.currentPage(),
-        pageSize: this.pageSize()
-      })
+        isVip: this.selectedVipFilter ?? undefined
+      }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
@@ -671,18 +682,16 @@ export class GuestsPage implements OnInit {
   }
 
   onSearch(): void {
-    this.currentPage.set(1);
-    this.loadGuests();
+    this.onPageChange(1);
   }
 
   onFilterChange(): void {
-    this.currentPage.set(1);
-    this.loadGuests();
+    this.onPageChange(1);
   }
 
   onPageSizeChange(size: number): void {
-    this.pageSize.set(size);
-    this.onPageChange(1);
+    this.list.resize(size);
+    this.loadGuests();
   }
 
   onPageChange(page: number): void {

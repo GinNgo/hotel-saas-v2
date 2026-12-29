@@ -24,23 +24,32 @@
         @if (sales.isLoading()) { <p role="status">Đang tổng hợp…</p> }
         @else if (sales.error()) { <p role="alert">Chưa tải được báo cáo. Vui lòng thử lại.</p> }
         @else if (salesQuery() && sales.hasValue()) {
+          <app-list-controls [list]="salesList" [live]="true" placeholder="Tìm tên hoặc mã dịch vụ đã bán" />
           <div class="overflow-x-auto">
             <table class="w-full text-right text-sm tabular-nums">
               <thead><tr>
-                <th class="py-2 text-left">Dịch vụ</th><th>Số lượng</th><th>Doanh thu</th><th>Giá vốn</th><th>Lãi gộp</th>
+                <th [appListSort]="salesList" field="name" class="text-left">Dịch vụ</th>
+                <th [appListSort]="salesList" field="quantity">Số lượng</th>
+                <th [appListSort]="salesList" field="revenue">Doanh thu</th>
+                <th [appListSort]="salesList" field="cost">Giá vốn</th>
+                <th [appListSort]="salesList" field="grossProfit">Lãi gộp</th>
               </tr></thead>
               <tbody>
-                @for (sale of sales.value(); track sale.code) {
+                @for (sale of salesList.rows(); track sale.code) {
                   <tr class="border-t border-[var(--border-subtle)]">
                     <th scope="row" class="py-2 text-left">{{ sale.name }} <span class="hint">{{ sale.code }}</span></th>
                     <td>{{ sale.quantity }}</td><td>{{ sale.revenue | vndCurrency }}</td>
                     <td>{{ sale.cost === null ? '—' : (sale.cost | vndCurrency) }}</td>
                     <td>{{ sale.grossProfit === null ? '—' : (sale.grossProfit | vndCurrency) }}</td>
                   </tr>
-                } @empty { <tr><td colspan="5" class="py-3 text-left">Chưa có dịch vụ trong kỳ này.</td></tr> }
+                } @empty { <tr><td colspan="5" class="py-3 text-left">{{ salesList.search().trim() ? 'Không có dịch vụ khớp từ khóa.' : 'Chưa có dịch vụ trong kỳ này.' }}</td></tr> }
               </tbody>
             </table>
           </div>
+          @if (salesList.count() > 10) {
+            <app-pagination [page]="salesList.current()" [totalCount]="salesList.count()" [pageSize]="salesList.pageSize()"
+              (pageChange)="salesList.page.set($event)" (pageSizeChange)="salesList.resize($event)" unitLabel="dịch vụ" />
+          }
         }
       </details>
     }
@@ -95,25 +104,49 @@
             <p role="alert">Không tải được lịch sử. <button class="link" (click)="history.reload()">Thử lại</button></p>
           } @else if (history.isLoading()) { <p role="status">Đang tải…</p> }
           @else if (history.hasValue()) {
-            @for (row of history.value(); track $index) {
+            <app-list-controls [list]="stockList" [live]="true" placeholder="Tìm thao tác hoặc lý do" />
+            @for (row of stockList.rows(); track $index) {
               <div class="line">
                 <span>{{ row.createdAtUtc | businessDateTime }} · {{ row.reason }}</span>
                 <strong>{{ row.quantityDelta > 0 ? '+' : '' }}{{ row.quantityDelta }} · Tồn {{ row.balanceAfter }} {{ item.unit }}</strong>
               </div>
-            } @empty { <p class="hint">Chưa phát sinh giao dịch.</p> }
+            } @empty { <p class="hint">{{ stockList.search().trim() ? 'Không có giao dịch khớp từ khóa.' : 'Chưa phát sinh giao dịch.' }}</p> }
+            @if (stockList.count() > 10) {
+              <app-pagination [page]="stockList.current()" [totalCount]="stockList.count()" [pageSize]="stockList.pageSize()"
+                (pageChange)="stockList.page.set($event)" (pageSizeChange)="stockList.resize($event)" unitLabel="giao dịch" />
+            }
           }
         </section>
       }
     } @else {
       <section class="panel">
         <div class="bar">
-          <label>Tìm dịch vụ<input #search type="search" placeholder="Tên hoặc mã" [value]="query()" (input)="query.set(search.value)"></label>
+          <div class="actions">
+            <label>Nhóm dịch vụ
+              <select #group [value]="categoryFilter()" (change)="categoryFilter.set(group.value)">
+                <option value="">Tất cả nhóm</option>
+                @for (category of categories; track category[0]) {
+                  <option [value]="category[0]" [selected]="categoryFilter() === category[0]">{{ category[1] }}</option>
+                }
+              </select>
+            </label>
+            <label>Trạng thái
+              <select #status [value]="availability()" (change)="availability.set(status.value)">
+                <option value="">Tất cả trạng thái</option>
+                <option value="active">Đang bán</option>
+                <option value="inactive">Ngừng bán</option>
+                @if (pro()) { <option value="empty">Không đủ tồn để bán</option> }
+              </select>
+            </label>
+            <button type="button" class="action" (click)="clearFilters()">Xóa bộ lọc</button>
+          </div>
           <div class="actions">
             <button class="action" (click)="catalog.reload()">Tải lại</button>
             <button class="action primary" (click)="edit()">Thêm dịch vụ</button>
           </div>
         </div>
-        @for (item of pagination.items(); track item.id) {
+        <app-list-controls [list]="services" [live]="true" placeholder="Tìm tên, mã hoặc nhóm dịch vụ" />
+        @for (item of services.rows(); track item.id) {
           <div class="line">
             <div class="actions">
               @if (item.imageUrl) {
@@ -135,12 +168,10 @@
               <button class="action" [attr.aria-label]="'Sửa ' + item.name" (click)="edit(item)">Sửa</button>
             </div>
           </div>
-        } @empty { <app-empty-state title="Không có dịch vụ" description="Thử đổi từ khóa hoặc thêm dịch vụ." /> }
-        @if (pagination.total() > 10) {
-          <app-pagination
-            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
-            unitLabel="dịch vụ" />
+        } @empty { <app-empty-state title="Không có dịch vụ" description="Thử đổi bộ lọc hoặc thêm dịch vụ." /> }
+        @if (services.count() > 10) {
+          <app-pagination [page]="services.current()" [totalCount]="services.count()" [pageSize]="services.pageSize()"
+            (pageChange)="services.page.set($event)" (pageSizeChange)="services.resize($event)" unitLabel="dịch vụ" />
         }
       </section>
     }

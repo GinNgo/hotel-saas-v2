@@ -1,5 +1,8 @@
 import { Subscription } from 'rxjs';
 import { loadAllPages } from '../../core/utils/load-all-pages';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { LocalListService, listText } from '../../core/services/list-query.service';
 import {
   Component,
   OnInit,
@@ -64,6 +67,9 @@ interface PresetRoomImage {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     RoomPhotoDirective,
+    ListSortHeaderComponent,
+    PaginationComponent,
+    ListControlsComponent,
     CommonModule,
     A11yModule,
     ReactiveFormsModule,
@@ -194,14 +200,14 @@ interface PresetRoomImage {
       <div class="bg-white rounded-2xl border border-slate-200/90 p-4 shadow-2xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div class="relative flex-1 max-w-md">
           <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
-          <label for="room-type-search" class="sr-only">Tìm theo tên hoặc mã hạng phòng</label>
+          <label for="room-type-search" class="sr-only">Tìm theo tên, mã hoặc mô tả hạng phòng</label>
           <input
             id="room-type-search"
-            type="text"
+            type="search"
             [ngModel]="searchQuery()"
             (ngModelChange)="searchQuery.set($event)"
-            (keyup.enter)="loadRoomTypes()"
-            placeholder="Tìm theo tên hoặc mã hạng phòng (VD: DLX, Deluxe, Suite...)"
+            (keyup.enter)="typeList.page.set(1)"
+            placeholder="Tìm theo tên, mã hoặc mô tả hạng phòng"
             class="w-full pl-9 pr-3 py-2 rounded-xl border border-slate-200 text-xs bg-slate-50 focus:bg-white focus:outline-hidden focus:border-emerald-500 focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-1 transition-all"
           />
         </div>
@@ -240,10 +246,15 @@ interface PresetRoomImage {
       }
 
       <!-- 5. MAIN CONTENT -->
+      <app-list-controls [list]="typeList" />
       @if (loading()) {
         <div class="py-16 flex flex-col items-center justify-center">
           <app-loading-spinner size="lg" message="Đang tải danh mục loại phòng của chi nhánh..." />
         </div>
+      } @else if (!filteredRoomTypes().length && searchQuery().trim()) {
+        <app-empty-state iconClass="pi pi-search" title="Không có hạng phòng phù hợp"
+          description="Thử từ khóa khác hoặc xóa bộ lọc để xem tất cả hạng phòng."
+          actionLabel="Xóa bộ lọc" (actionClick)="searchQuery.set('')" />
       } @else if (filteredRoomTypes().length === 0) {
         <div class="bg-white rounded-2xl border border-slate-200/80 p-8 shadow-2xs">
           <app-empty-state
@@ -267,7 +278,7 @@ interface PresetRoomImage {
       } @else if (viewMode() === 'grid') {
         <!-- CARD GRID VIEW -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          @for (rt of filteredRoomTypes(); track rt.id) {
+          @for (rt of typeList.rows(); track rt.id) {
             <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs hover:shadow-md transition-all flex flex-col justify-between group">
               <div>
                 <!-- Room Type Preview Banner -->
@@ -388,7 +399,7 @@ interface PresetRoomImage {
         <div class="bg-white rounded-2xl border border-slate-200/90 overflow-hidden shadow-2xs">
           <!-- Mobile Stacked Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100" data-testid="room-types-mobile-cards">
-            @for (rt of filteredRoomTypes(); track rt.id) {
+            @for (rt of typeList.rows(); track rt.id) {
               <article class="p-4 space-y-3 text-xs">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0 space-y-1">
@@ -466,17 +477,17 @@ interface PresetRoomImage {
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 border-b border-slate-200 text-slate-500 uppercase font-bold text-[11px] tracking-wider">
                 <tr>
-                  <th class="py-3.5 px-4">Mã</th>
-                  <th class="py-3.5 px-4">Tên hạng phòng</th>
+                  <th [appListSort]="typeList" field="code" class="py-0 px-4">Mã</th>
+                  <th [appListSort]="typeList" field="name" class="py-0 px-4">Tên hạng phòng</th>
                   <th class="py-3.5 px-4">Loại giường & Diện tích</th>
-                  <th class="py-3.5 px-4 text-center">Sức chứa</th>
-                  <th class="py-3.5 px-4 text-right">Giá cơ bản / Đêm</th>
-                  <th class="py-3.5 px-4 text-center">Số phòng</th>
+                  <th [appListSort]="typeList" field="maxOccupancy" class="py-0 px-4 text-center">Sức chứa</th>
+                  <th [appListSort]="typeList" field="basePrice" class="py-0 px-4 text-right">Giá cơ bản / Đêm</th>
+                  <th [appListSort]="typeList" field="roomCount" class="py-0 px-4 text-center">Số phòng</th>
                   <th class="py-3.5 px-4 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100">
-                @for (rt of filteredRoomTypes(); track rt.id) {
+                @for (rt of typeList.rows(); track rt.id) {
                   <tr class="hover:bg-slate-50/80 transition-colors">
                     <td class="py-3.5 px-4">
                       <span class="px-2 py-1 rounded-md bg-slate-100 text-slate-800 font-mono font-bold text-xs border border-slate-200">
@@ -541,6 +552,8 @@ interface PresetRoomImage {
           </div>
         </div>
       }
+      <app-pagination [page]="typeList.current()" [pageSize]="typeList.pageSize()" [totalCount]="typeList.count()"
+          (pageChange)="typeList.page.set($event)" (pageSizeChange)="typeList.resize($event)" />
     </div>
 
     <!-- 6. MODAL THÊM / SỬA LOẠI PHÒNG -->
@@ -986,16 +999,24 @@ export class RoomTypesPage implements OnInit, OnDestroy {
   ];
 
   readonly filteredRoomTypes = computed(() => {
-    const q = this.searchQuery().trim().toLowerCase();
+    const q = listText(this.searchQuery());
     const list = this.roomTypes();
     if (!q) return list;
     return list.filter(
       rt =>
-        rt.name.toLowerCase().includes(q) ||
-        rt.code.toLowerCase().includes(q) ||
-        (rt.description && rt.description.toLowerCase().includes(q))
+        listText(rt.name).includes(q) ||
+        listText(rt.code).includes(q) ||
+        (rt.description && listText(rt.description).includes(q))
     );
   });
+  readonly typeList = new LocalListService(this.filteredRoomTypes, [
+    { key: 'name', label: 'Tên loại phòng', value: row => row.name },
+    { key: 'code', label: 'Mã loại phòng', value: row => row.code },
+    { key: 'basePrice', label: 'Giá cơ bản', value: row => row.basePrice },
+    { key: 'maxOccupancy', label: 'Sức chứa', value: row => row.maxOccupancy },
+    { key: 'roomCount', label: 'Số phòng', value: row => row.roomCount },
+  ],
+    undefined, () => [this.searchQuery()]);
 
   readonly totalPhysicalRooms = computed(() =>
     this.roomTypes().reduce((sum, rt) => sum + (rt.roomCount || 0), 0)
@@ -1026,9 +1047,16 @@ export class RoomTypesPage implements OnInit, OnDestroy {
   });
 
   constructor() {
+    let previousProperty = this.authService.activePropertyId();
     effect(() => {
-      const _propId = this.authService.activePropertyId();
+      const property = this.authService.activePropertyId();
+      if (property === previousProperty) return;
+      previousProperty = property;
       untracked(() => {
+        this.closeModal();
+        this.deletingRoomType.set(null);
+        this.roomTypes.set([]);
+        this.typeList.page.set(1);
         this.loadRoomTypes();
       });
     });

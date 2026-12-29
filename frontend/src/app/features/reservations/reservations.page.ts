@@ -1,6 +1,9 @@
 import { loadAllPages } from '../../core/utils/load-all-pages';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { businessReference, methodCode, methodLabel, statusCode, statusLabel } from '../../core/utils/payment-display';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   ChangeDetectorRef,
@@ -26,7 +29,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { DatePicker } from 'primeng/datepicker';
 import { parseCalendarDate, formatCalendarDate } from '../../core/utils/date-time.util';
 import { forkJoin, of, Subject, Subscription } from 'rxjs';
-import { debounceTime, distinctUntilChanged } from 'rxjs/operators';
+import { debounceTime } from 'rxjs/operators';
 import { BusinessDatePipe, VndCurrencyPipe } from '../../shared';
 import { ReservationService } from '../../core/services/reservation.service';
 import { InvoicePrintModalService } from '../../core/services/invoice-print-modal.service';
@@ -106,6 +109,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    PaginationComponent,
+    ListControlsComponent,
     CommonModule,
     A11yModule,
     ScrollingModule,
@@ -275,6 +280,7 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
       </div>
 
       <!-- Main Content / Table -->
+      <app-list-controls class="block md:hidden" [list]="list" (changed)="loadReservations()" />
       @if (isLoading()) {
         <div class="bg-white p-12 rounded-xl border border-slate-200/80 shadow-xs flex flex-col items-center justify-center space-y-3">
           <div class="w-8 h-8 border-3 border-emerald-600 border-t-transparent rounded-full animate-spin"></div>
@@ -641,37 +647,8 @@ export function formatVnDateDisplay(dateStr: string | null | undefined): string 
             </div>
           }
 
-          <!-- Pagination Footer -->
-          @if (totalPages() > 1 || currentPage() > 1) {
-            <div class="flex flex-wrap gap-2 items-center justify-between px-4 py-3 bg-slate-50 border-t border-slate-200 text-xs text-slate-600">
-              <div class="tabular-nums">
-                Hiển thị <span class="font-semibold">{{ reservations().length }}</span> / <span class="font-semibold">{{ totalCount() }}</span> đơn đặt phòng
-              </div>
-              <div class="flex items-center gap-2">
-                <button
-                  type="button"
-                  [disabled]="currentPage() <= 1"
-                  (click)="goToPage(currentPage() - 1)"
-                  class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  Trước
-                </button>
-                <span class="font-medium text-slate-700 tabular-nums">Trang {{ currentPage() }} / {{ totalPages() }}</span>
-                <button
-                  type="button"
-                  [disabled]="currentPage() >= totalPages()"
-                  (click)="goToPage(currentPage() + 1)"
-                  class="min-h-11 px-3 py-1 rounded border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
-                >
-                  Sau
-                </button>
-              </div>
-            </div>
-          } @else {
-            <div class="border-t border-slate-200 dark:border-slate-700 px-4 py-3 text-sm text-slate-600 dark:text-slate-300" role="status">
-              {{ totalCount() }} đơn đặt phòng
-            </div>
-          }
+              <app-pagination [page]="list.page()" [pageSize]="list.pageSize()" [totalCount]="totalCount()"
+          (pageChange)="goToPage($event)" (pageSizeChange)="onPageSizeChange($event)" />
         </div>
       }
       }
@@ -2687,8 +2664,15 @@ export class ReservationsPage implements OnInit, OnDestroy {
   // Page State
   readonly reservations = signal<ReservationDto[]>([]);
   readonly totalCount = signal<number>(0);
-  readonly currentPage = signal<number>(1);
-  readonly pageSize = signal<number>(20);
+  readonly list = new ListQueryService<'confirmationCode' | 'guestName' | 'checkInDate' | 'totalAmount' | 'status'>([
+    { key: 'confirmationCode', label: 'Mã đặt phòng' },
+    { key: 'guestName', label: 'Tên khách' },
+    { key: 'checkInDate', label: 'Ngày nhận phòng' },
+    { key: 'totalAmount', label: 'Tổng tiền' },
+    { key: 'status', label: 'Trạng thái' },
+  ]);
+  readonly currentPage = this.list.page;
+  readonly pageSize = this.list.pageSize;
   readonly totalPages = computed(() => Math.ceil(this.totalCount() / this.pageSize()) || 1);
 
   readonly isLoading = signal<boolean>(false);
@@ -2700,22 +2684,9 @@ export class ReservationsPage implements OnInit, OnDestroy {
   readonly showStayDates = signal(false);
   readonly dateFrom = signal<string>('');
   readonly dateTo = signal<string>('');
-  readonly sortColumn = signal<'confirmationCode' | 'guestName' | 'checkInDate' | 'totalAmount' | 'status' | null>(null);
-  readonly sortDirection = signal<'asc' | 'desc'>('asc');
-  readonly sortedReservations = computed(() => {
-    const items = [...this.reservations()];
-    const col = this.sortColumn();
-    if (!col) return items;
-    const dir = this.sortDirection() === 'asc' ? 1 : -1;
-    return items.sort((a, b) => {
-      if (col === 'totalAmount' || col === 'status') {
-        return ((Number(a[col]) || 0) - (Number(b[col]) || 0)) * dir;
-      }
-      const valA = String(a[col] || '');
-      const valB = String(b[col] || '');
-      return valA.localeCompare(valB, 'vi') * dir;
-    });
-  });
+  readonly sortColumn = this.list.sortBy;
+  readonly sortDirection = this.list.direction;
+  readonly sortedReservations = this.reservations;
 
   // Modals & Details
   readonly selectedReservationDetail = signal<ReservationDetailDto | null>(null);
@@ -2889,7 +2860,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
   private pmsCopyPinSessionId = 0;
 
   // Subscriptions & Request Generation Trackers
-  private readonly searchDebounceSubject$ = new Subject<string>();
+  private readonly searchDebounceSubject$ = new Subject<number>();
+  private searchVersion = 0;
   private searchDebounceSub?: Subscription;
   private listSub?: Subscription;
   private roomTypesSub?: Subscription;
@@ -2966,11 +2938,10 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.searchDebounceSub = this.searchDebounceSubject$
       .pipe(
         debounceTime(300),
-        distinctUntilChanged(),
         takeUntilDestroyed(this.destroyRef)
       )
-      .subscribe((term) => {
-        this.searchQuery.set(term);
+      .subscribe(version => {
+        if (version !== this.searchVersion) return;
         this.currentPage.set(1);
         this.loadReservations();
         this.cdr?.markForCheck();
@@ -3248,6 +3219,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   loadReservations(): void {
+    // Enter, reset and other filters already submit the current search.
+    ++this.searchVersion;
     const propId = this.activeProperty()?.id;
     if (!propId) {
       this.reservations.set([]);
@@ -3266,9 +3239,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
         status: this.selectedStatus() ?? undefined,
         from: this.dateFrom() || undefined,
         to: this.dateTo() || undefined,
-        search: this.searchQuery() || undefined,
-        page: this.currentPage(),
-        pageSize: this.pageSize()
+        search: this.searchQuery().trim() || undefined,
+        ...this.list.params()
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -3329,12 +3301,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
   }
 
   toggleSort(col: 'confirmationCode' | 'guestName' | 'checkInDate' | 'totalAmount' | 'status'): void {
-    if (this.sortColumn() === col) {
-      this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
-    } else {
-      this.sortColumn.set(col);
-      this.sortDirection.set('asc');
-    }
+    this.list.sort(col);
+    this.loadReservations();
   }
 
   getAriaSort(col: 'confirmationCode' | 'guestName' | 'checkInDate' | 'totalAmount' | 'status'): 'ascending' | 'descending' | 'none' {
@@ -3349,7 +3317,7 @@ export class ReservationsPage implements OnInit, OnDestroy {
   onDebouncedSearchInput(event: Event): void {
     const val = (event.target as HTMLInputElement).value;
     this.searchQuery.set(val);
-    this.searchDebounceSubject$.next(val);
+    this.searchDebounceSubject$.next(++this.searchVersion);
   }
 
   // Filter Event Handlers
@@ -3417,10 +3385,8 @@ export class ReservationsPage implements OnInit, OnDestroy {
     this.loadReservations();
   }
 
-  onPageSizeChange(event: Event): void {
-    const val = (event.target as HTMLSelectElement).value;
-    this.pageSize.set(parseInt(val, 10) || 20);
-    this.currentPage.set(1);
+  onPageSizeChange(size: number): void {
+    this.list.resize(size);
     this.loadReservations();
   }
 

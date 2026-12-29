@@ -1,3 +1,6 @@
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { publicationLabel } from '../../core/models/property-publication.model';
+import { DEFAULT_PAGE_SIZE, LocalListService, PAGE_SIZES } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -12,8 +15,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
-import { localPagination } from '../../shared/components/pagination/local-pagination';
-import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 import { EmptyStateComponent } from '../../shared/components/empty-state/empty-state.component';
@@ -27,19 +28,36 @@ import {
   SupportDiagnosticSnapshotDto
 } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
-import { publicationLabel } from '../../core/models/property-publication.model';
 import { TranslatePipe } from '../../core/i18n';
 
-type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
+const TENANT_ORDER = {
+  default: [null, 'asc'],
+  name: ['name', 'asc'],
+  nameDesc: ['name', 'desc'],
+  revenueAsc: ['revenue', 'asc'],
+  revenueDesc: ['revenue', 'desc'],
+  pending: ['pending', 'desc']
+} as const;
+type TenantOrder = keyof typeof TENANT_ORDER;
+
+const GRANT_COLUMNS = [
+  { field: 'tenantName', label: 'Đối tác' },
+  { field: 'support', label: 'Nhân sự hỗ trợ' },
+  { field: 'scope', label: 'Phạm vi' },
+  { field: 'reason', label: 'Lý do' },
+  { field: 'expiresAtUtc', label: 'Hết hạn (UTC+7)' },
+  { field: 'status', label: 'Trạng thái' }
+] as const;
+type GrantSortField = (typeof GRANT_COLUMNS)[number]['field'];
 
 @Component({
   selector: 'app-platform-tenants-page',
   standalone: true,
   imports: [
+    PaginationComponent,
     CommonModule,
     FormsModule,
     A11yModule,
-    PaginationComponent,
     PageHeaderComponent,
     StatusBadgeComponent,
     EmptyStateComponent,
@@ -109,11 +127,14 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             <option value="Suspended">{{ 'platformTenants.suspendedTenants' | t }}</option>
             <option value="PendingApproval">{{ 'common.pending' | t }}</option>
           </select>
-          <select aria-label="Sắp xếp đối tác" [ngModel]="tenantOrder()" (ngModelChange)="tenantOrder.set($event)"
+          <select aria-label="Sắp xếp đối tác" [ngModel]="tenantOrder()" (ngModelChange)="setTenantOrder($event)"
             class="min-w-0 min-h-11 px-3 py-2 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-[var(--text-primary)]">
             <option value="default">Thứ tự mặc định</option>
             <option value="pending">Nhiều chi nhánh chờ duyệt</option>
             <option value="name">Tên đối tác A–Z</option>
+            <option value="nameDesc">Tên đối tác Z–A</option>
+            <option value="revenueDesc">Doanh thu cao nhất</option>
+            <option value="revenueAsc">Doanh thu thấp nhất</option>
           </select>
         </div>
 
@@ -163,8 +184,8 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
         </div>
       } @else {
         <div class="space-y-4">
-          @for (t of pagination.items(); track t.id) {
-            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden">
+          @for (t of tenantList.rows(); track t.id) {
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/90 dark:border-slate-700/80 shadow-2xs overflow-hidden [overflow-wrap:anywhere]">
               <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100 dark:border-slate-800">
                 <div class="space-y-1.5 min-w-0">
                   <div class="flex items-center gap-2.5 flex-wrap">
@@ -269,11 +290,9 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             </article>
           }
         </div>
-        @if (pagination.total() > 10) {
-          <app-pagination
-            [totalCount]="pagination.total()" [page]="pagination.page()" [pageSize]="pagination.size()"
-            (pageChange)="pagination.page.set($event)" (pageSizeChange)="pagination.size.set($event)"
-            unitLabel="đối tác" />
+        @if (tenantList.count() > minimumPageSize) {
+          <app-pagination [pageSizeOptions]="pageSizes" [page]="tenantList.current()" [pageSize]="tenantList.pageSize()" [totalCount]="tenantList.count()"
+            (pageChange)="tenantList.page.set($event)" (pageSizeChange)="tenantList.resize($event)" unitLabel="đối tác" />
         }
       }
 
@@ -293,6 +312,47 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
           }
         </div>
 
+        @if (!loadingGrants() && !grantsLoadFailed() && platformGrants().length) {
+          <div class="grid gap-3 md:grid-cols-[minmax(0,1fr)_auto_auto] mb-3">
+            <input type="search" aria-label="Tìm quyền hỗ trợ" placeholder="Đối tác, nhân sự, lý do…"
+              [ngModel]="grantSearch()" (ngModelChange)="grantSearch.set($event)"
+              class="w-full min-w-0 min-h-11 px-3 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)]" />
+            <select aria-label="Trạng thái quyền hỗ trợ" [ngModel]="grantStatus()" (ngModelChange)="grantStatus.set($event)"
+              class="min-w-0 min-h-11 px-3 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)]">
+              <option value="ALL">Tất cả trạng thái</option>
+              <option value="ACTIVE">Đang hiệu lực</option>
+              <option value="EXPIRED">Hết hạn</option>
+              <option value="REVOKED">Đã thu hồi</option>
+            </select>
+            <select aria-label="Phạm vi quyền hỗ trợ" [ngModel]="grantScope()" (ngModelChange)="grantScope.set($event)"
+              class="min-w-0 min-h-11 px-3 text-sm rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)]">
+              <option value="ALL">Tất cả phạm vi</option>
+              @for (scope of grantScopes(); track scope) {
+                <option [value]="scope">{{ scope }}</option>
+              }
+            </select>
+            <div class="flex items-center gap-2 md:hidden">
+              <select aria-label="Sắp xếp quyền hỗ trợ" [ngModel]="grantSortField()" (ngModelChange)="toggleGrantSort($event)"
+                class="flex-1 min-w-0 min-h-11 px-3 rounded-xl border border-[var(--border-strong)] bg-[var(--surface-card)] text-sm">
+                @for (column of grantColumns; track column.field) {
+                  <option [value]="column.field">{{ column.label }}</option>
+                }
+              </select>
+              <button type="button" (click)="toggleGrantSort(grantSortField())"
+                class="inline-flex items-center justify-center gap-1.5 px-2 min-h-11 rounded-xl border border-[var(--border-strong)] text-sm">
+                <i class="pi" [class]="grantSortDir() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down'" aria-hidden="true"></i>
+                {{ grantSortDir() === 'asc' ? 'Tăng dần' : 'Giảm dần' }}
+              </button>
+            </div>
+          </div>
+          @if (grantStatus() !== 'ALL' || grantScope() !== 'ALL' || grantSearch().trim()) {
+            <div class="flex items-center justify-between gap-2 text-sm mb-2">
+              <span role="status">{{ sortedPlatformGrants().length }} / {{ platformGrants().length }} quyền hỗ trợ</span>
+              <button type="button" class="min-h-11 px-3 font-semibold text-[var(--brand-primary)]" (click)="resetGrantFilters()">{{ 'common.clear' | t }}</button>
+            </div>
+          }
+        }
+
         @if (loadingGrants()) {
           <p role="status" class="text-sm">Đang tải quyền hỗ trợ…</p>
         } @else if (grantsLoadFailed()) {
@@ -300,13 +360,15 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
             Không thể tải quyền hỗ trợ.
             <button type="button" class="min-h-11 px-3 font-semibold text-[var(--brand-primary)]" (click)="loadGrants()">Thử lại</button>
           </div>
-        } @else if (sortedPlatformGrants().length === 0) {
-          <p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Hiện chưa có đối tác nào cấp quyền hỗ trợ.</p>
+        } @else if (!platformGrants().length) {
+          <p class="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">Chưa có quyền hỗ trợ nào được cấp.</p>
+        } @else if (!sortedPlatformGrants().length) {
+          <p class="py-4 text-center text-sm">Không tìm thấy quyền hỗ trợ phù hợp.</p>
         } @else {
           <!-- Mobile Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (g of grantsPagination.items(); track g.id) {
-              <article class="py-3 space-y-2 text-xs">
+            @for (g of grantList.rows(); track g.id) {
+              <article class="py-3 space-y-2 text-xs [overflow-wrap:anywhere]">
                 <div class="flex items-center justify-between gap-2">
                   <span class="font-bold text-slate-900 dark:text-slate-100">{{ g.tenantName }}</span>
                   <app-status-badge
@@ -335,46 +397,31 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
 
           <!-- Desktop Table (>=768px) -->
           <div class="hidden md:block overflow-x-auto">
-            <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
+            <table class="w-full [overflow-wrap:anywhere] text-left text-xs text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3 px-3" [attr.aria-sort]="getGrantAriaSort('tenantName')">
-                    <button type="button" (click)="toggleGrantSort('tenantName')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
-                      <span>Đối tác</span>
-                      <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                    </button>
-                  </th>
-                  <th scope="col" class="py-3 px-3">Nhân sự hỗ trợ</th>
-                  <th scope="col" class="py-3 px-3" [attr.aria-sort]="getGrantAriaSort('scope')">
-                    <button type="button" (click)="toggleGrantSort('scope')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
-                      <span>Phạm vi</span>
-                      <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                    </button>
-                  </th>
-                  <th scope="col" class="py-3 px-3">Lý do</th>
-                  <th scope="col" class="py-3 px-3" [attr.aria-sort]="getGrantAriaSort('expiresAtUtc')">
-                    <button type="button" (click)="toggleGrantSort('expiresAtUtc')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
-                      <span>Hết hạn (UTC+7)</span>
-                      <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                    </button>
-                  </th>
-                  <th scope="col" class="py-3 px-3" [attr.aria-sort]="getGrantAriaSort('status')">
-                    <button type="button" (click)="toggleGrantSort('status')" class="inline-flex items-center gap-1 font-bold uppercase cursor-pointer">
-                      <span>Trạng thái</span>
-                      <i class="pi pi-sort-alt text-xs" aria-hidden="true"></i>
-                    </button>
-                  </th>
+                  @for (column of grantColumns; track column.field) {
+                    <th scope="col" class="px-3 py-1" [attr.aria-sort]="getGrantAriaSort(column.field)">
+                      <button type="button" (click)="toggleGrantSort(column.field)"
+                        [ngClass]="grantSortField() === column.field ? 'text-indigo-600 dark:text-indigo-300' : ''"
+                        class="inline-flex min-h-11 items-center gap-1 font-semibold uppercase text-left cursor-pointer">
+                        <span>{{ column.label }}</span>
+                        <i class="pi text-xs" aria-hidden="true"
+                          [class]="grantSortField() !== column.field ? 'pi-sort-alt' : grantSortDir() === 'asc' ? 'pi-sort-amount-up' : 'pi-sort-amount-down'"></i>
+                      </button>
+                    </th>
+                  }
                   <th scope="col" class="py-3 px-3 text-right">Thao tác</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (g of grantsPagination.items(); track g.id) {
+                @for (g of grantList.rows(); track g.id) {
                   <tr>
                     <td class="py-3 px-3 font-semibold text-slate-900 dark:text-slate-100">{{ g.tenantName }}</td>
                     <td class="py-3 px-3">{{ g.targetSupportEmail || g.targetSupportName }}</td>
                     <td class="py-3 px-3 font-mono font-bold text-indigo-700 dark:text-indigo-300">{{ g.scope }}</td>
-                    <td class="py-3 px-3 max-w-xs truncate">{{ g.reason }}</td>
-                    <td class="py-3 px-3 whitespace-nowrap font-mono tabular-nums">{{ g.expiresAtUtc | businessDateTime }}</td>
+                    <td class="py-3 px-3 max-w-xs">{{ g.reason }}</td>
+                    <td class="py-3 px-3 font-mono tabular-nums">{{ g.expiresAtUtc | businessDateTime }}</td>
                     <td class="py-3 px-3">
                       <app-status-badge
                         [status]="g.status"
@@ -398,12 +445,10 @@ type GrantSortField = 'tenantName' | 'scope' | 'expiresAtUtc' | 'status';
               </tbody>
             </table>
           </div>
-          @if (grantsPagination.total() > 10) {
-            <app-pagination
-              [totalCount]="grantsPagination.total()" [page]="grantsPagination.page()" [pageSize]="grantsPagination.size()"
-              (pageChange)="grantsPagination.page.set($event)" (pageSizeChange)="grantsPagination.size.set($event)"
-            />
-          }
+        }
+        @if (!loadingGrants() && !grantsLoadFailed() && grantList.count() > minimumPageSize) {
+          <app-pagination [pageSizeOptions]="pageSizes" [page]="grantList.current()" [pageSize]="grantList.pageSize()" [totalCount]="grantList.count()"
+            (pageChange)="grantList.page.set($event)" (pageSizeChange)="grantList.resize($event)" />
         }
       </section>
     </div>
@@ -532,17 +577,25 @@ export class PlatformTenantsPage implements OnInit {
   readonly tenantLoadFailed = signal(false);
   readonly loadingGrants = signal(false);
   readonly grantsLoadFailed = signal(false);
-  readonly tenantOrder = signal<'default' | 'pending' | 'name'>('default');
+  readonly tenantOrder = signal<TenantOrder>('default');
   readonly filtersActive = computed(() =>
     !!this.searchKeyword().trim() || this.statusFilter() !== 'ALL' || this.onlyPendingPublish()
   );
 
-  readonly searchKeyword = signal('');
   readonly statusFilter = signal('ALL');
   readonly onlyPendingPublish = signal(false);
 
-  readonly grantSortField = signal<GrantSortField>('expiresAtUtc');
-  readonly grantSortDir = signal<'asc' | 'desc'>('desc');
+  readonly grantScope = signal('ALL');
+  readonly grantStatus = signal('ALL');
+  readonly grantScopes = computed(() => {
+    const scopes = new Set(this.platformGrants().map(g => g.scope));
+    const selected = this.grantScope();
+    if (selected !== 'ALL') scopes.add(selected);
+    return [...scopes].sort();
+  });
+  readonly grantColumns = GRANT_COLUMNS;
+  readonly minimumPageSize = DEFAULT_PAGE_SIZE;
+  readonly pageSizes = PAGE_SIZES;
 
   readonly activeCount = computed(() =>
     this.tenants().filter(t => t.statusName === 'Active').length
@@ -563,50 +616,54 @@ export class PlatformTenantsPage implements OnInit {
     this.platformGrants().filter(g => g.isCurrentlyActive).length
   );
 
-  readonly filteredTenants = computed(() => {
-    const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd');
-    const kw = normalize(this.searchKeyword().trim());
+  private readonly tenantCandidates = computed(() => {
     const status = this.statusFilter();
-    const pendingOnly = this.onlyPendingPublish();
-
-    const candidates = pendingOnly
-      ? this.tenants().map(t => ({ ...t, branches: t.branches.filter(b => b.reviewStatus === 'Pending') }))
-      : this.tenants();
-    const matches = candidates.filter(t => {
-      if (status !== 'ALL' && t.statusName !== status) return false;
-      if (pendingOnly && !t.branches.length) return false;
-      if (kw) {
-        const fields = [t.name, t.code, t.city, t.email, t.slug];
-        if (!fields.some(field => field && normalize(field).includes(kw)) &&
-            !t.branches.some(b =>
-              [b.name, b.code, b.city].some(field => field && normalize(field).includes(kw)))) return false;
-      }
-      return true;
-    });
-    if (this.tenantOrder() === 'name') return matches.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-    if (this.tenantOrder() === 'pending') {
-      const counts = new Map(matches.map(t => [t.id, t.branches.filter(b => b.reviewStatus === 'Pending').length]));
-      return matches.sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
-    }
-    return matches;
-  });
-  readonly pagination = localPagination(this.filteredTenants, () =>
-    JSON.stringify([this.searchKeyword(), this.statusFilter(), this.onlyPendingPublish(), this.tenantOrder()]));
-
-  readonly sortedPlatformGrants = computed(() => {
-    const list = [...this.platformGrants()];
-    const field = this.grantSortField();
-    const dir = this.grantSortDir() === 'asc' ? 1 : -1;
-    return list.sort((a, b) => {
-      if (field === 'expiresAtUtc') {
-        return ((new Date(a.expiresAtUtc).getTime() || 0) - (new Date(b.expiresAtUtc).getTime() || 0)) * dir;
-      }
-      return String(a[field] ?? '').localeCompare(String(b[field] ?? ''), 'vi') * dir;
-    });
+    const matches = this.tenants().filter(t => status === 'ALL' || t.statusName === status);
+    if (!this.onlyPendingPublish()) return matches;
+    return matches.map(t => ({ ...t, branches: t.branches.filter(b => b.reviewStatus === 'Pending') }))
+      .filter(t => t.branches.length);
   });
 
-  readonly grantsPagination = localPagination(this.sortedPlatformGrants, () =>
-    JSON.stringify([this.grantSortField(), this.grantSortDir()]));
+  readonly tenantList = new LocalListService<PlatformTenantDto>(
+    this.tenantCandidates,
+    [
+      { key: 'name', label: 'Tên đối tác', value: t => t.name },
+      { key: 'revenue', label: 'Doanh thu', value: t => t.totalSaasPaid ?? 0 },
+      { key: 'pending', label: 'Chi nhánh chờ duyệt', value: t => t.branches.filter(b => b.reviewStatus === 'Pending').length }
+    ],
+    t => [t.name, t.code, t.city, t.email, t.slug, t.phoneNumber, t.subscriptionTierName,
+      ...t.branches.flatMap(b => [b.name, b.code, b.city, b.slug])],
+    () => [this.statusFilter(), this.onlyPendingPublish()]
+  );
+  readonly searchKeyword = this.tenantList.search;
+  readonly filteredTenants = this.tenantList.results;
+
+  setTenantOrder(order: TenantOrder): void {
+    this.tenantOrder.set(order);
+    const [field, direction] = TENANT_ORDER[order];
+    this.tenantList.setSort(field, direction);
+  }
+
+  readonly grantList = new LocalListService<SupportAccessGrantDto, GrantSortField>(
+    computed(() => this.platformGrants().filter(g =>
+      (this.grantStatus() === 'ALL' || g.status === this.grantStatus()) &&
+      (this.grantScope() === 'ALL' || g.scope === this.grantScope()))),
+    GRANT_COLUMNS.map(({ field, label }) => ({
+      key: field, label,
+      value: grant => {
+        if (field === 'expiresAtUtc') return Date.parse(grant.expiresAtUtc) || 0;
+        if (field === 'support') return grant.targetSupportEmail || grant.targetSupportName;
+        return grant[field] ?? '';
+      }
+    })),
+    g => [g.tenantName, g.targetSupportEmail, g.targetSupportName, g.reason, g.scope],
+    () => [this.grantStatus(), this.grantScope()],
+    { key: 'expiresAtUtc', direction: 'desc' }
+  );
+  readonly grantSearch = this.grantList.search;
+  readonly sortedPlatformGrants = this.grantList.results;
+  readonly grantSortField = computed(() => this.grantList.sortBy() ?? 'expiresAtUtc');
+  readonly grantSortDir = this.grantList.direction;
 
   @HostListener('document:keydown.escape')
   onEscapeKey(): void {
@@ -616,18 +673,18 @@ export class PlatformTenantsPage implements OnInit {
     }
   }
 
+  resetGrantFilters(): void {
+    this.grantSearch.set('');
+    this.grantStatus.set('ALL');
+    this.grantScope.set('ALL');
+  }
+
   toggleGrantSort(field: GrantSortField): void {
-    if (this.grantSortField() === field) {
-      this.grantSortDir.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.grantSortField.set(field);
-      this.grantSortDir.set(field === 'expiresAtUtc' ? 'desc' : 'asc');
-    }
+    this.grantList.sort(field, field === 'expiresAtUtc' ? 'desc' : 'asc');
   }
 
   getGrantAriaSort(field: GrantSortField): 'ascending' | 'descending' | 'none' {
-    if (this.grantSortField() !== field) return 'none';
-    return this.grantSortDir() === 'asc' ? 'ascending' : 'descending';
+    return this.grantList.ariaSort(field);
   }
 
   ngOnInit(): void {

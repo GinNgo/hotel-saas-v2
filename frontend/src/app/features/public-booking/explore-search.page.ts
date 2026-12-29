@@ -2881,6 +2881,8 @@ export class ExploreSearchPageComponent implements OnInit {
       this.viewMode() === 'list' &&
       // The public properties API has no star filter. Filter the unpaged results before paginating.
       this.minStarRating() === null &&
+      // The API accepts a brand slug only. A URL with just an ID needs the full catalog.
+      (!this.selectedTenantId() || !!filter.tenantSlug) &&
       // The API ignores the radius unless GPS coordinates are sent; the strict radius is applied
       // client-side, so it must run on the full result set (not on one server page).
       this.maxDistanceMeters() === null &&
@@ -3000,6 +3002,14 @@ export class ExploreSearchPageComponent implements OnInit {
           this.serverTotalCount.set(serverPaged ? Math.max(mapped.length, totalCount - syntheticFilteredOut) : null);
           this.serverFacets.set(serverPaged ? (facets ?? null) : null);
           this.properties.set(mapped);
+          // A shared link may point beyond the last page after filters or inventory change.
+          if (this.viewMode() === 'list' && this.currentPage() > Math.max(1, this.totalPages())) {
+            this.currentPage.set(1);
+            this.searchFilter.update(f => ({ ...f, page: 1 }));
+            this.router.navigate([], {
+              relativeTo: this.route, queryParams: { page: 1 }, queryParamsHandling: 'merge', replaceUrl: true,
+            });
+          }
           this.generateDynamicChips(mapped);
           this.refreshDestinationSuggestions(mapped);
           if (this.viewMode() === 'map') {

@@ -1,15 +1,22 @@
+using HotelSaas.Application.Common.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Linq.Expressions;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Platform.DTOs;
+using HotelSaas.Domain.Entities;
 using HotelSaas.Domain.Enums;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 
 namespace HotelSaas.Application.Platform.Queries.GetPlatformUsers;
+
+public enum PlatformUserSortBy { FullName, Email, GlobalRole, TenantName, CreatedAtUtc, IsActive }
+public enum PlatformUserSortDirection { Asc, Desc }
 
 /// <summary>
 /// SuperAdmin query returning global user KPIs and a filtered, paginated directory of platform accounts.
@@ -19,7 +26,9 @@ public sealed record GetPlatformUsersQuery(
     GlobalUserRole? Role = null,
     bool? IsActive = null,
     int Page = 1,
-    int PageSize = 50
+    int PageSize = ListQuery.DefaultSize,
+    PlatformUserSortBy? SortBy = null,
+    PlatformUserSortDirection SortDirection = PlatformUserSortDirection.Asc
 ) : IRequest<PlatformUsersResponseDto>;
 
 /// <summary>
@@ -46,7 +55,7 @@ public sealed class GetPlatformUsersQueryHandler
         PlatformUserMapper.EnsureSuperAdmin(_currentUserContext);
 
         var page = request.Page < 1 ? 1 : request.Page;
-        var pageSize = request.PageSize < 1 ? 50 : Math.Min(request.PageSize, 200);
+        var pageSize = ListQuery.Size(request.PageSize, 200);
 
         var usersSet = _context.Users;
         if (usersSet == null)
@@ -64,14 +73,15 @@ public sealed class GetPlatformUsersQueryHandler
             .AsNoTracking();
 
         var allUserStats = await allUsersQuery
-            .Select(u => new { u.GlobalRole, u.IsActive })
+            .GroupBy(u => new { u.GlobalRole, u.IsActive })
+            .Select(g => new { g.Key.GlobalRole, g.Key.IsActive, Count = g.Count() })
             .ToListAsync(cancellationToken);
 
-        var totalUsers = allUserStats.Count;
-        var superAdminCount = allUserStats.Count(u => u.GlobalRole == GlobalUserRole.SuperAdmin);
-        var tenantStaffCount = allUserStats.Count(u => u.GlobalRole == GlobalUserRole.TenantStaff);
-        var customerCount = allUserStats.Count(u => u.GlobalRole == GlobalUserRole.Customer);
-        var activeCount = allUserStats.Count(u => u.IsActive);
+        var totalUsers = allUserStats.Sum(u => u.Count);
+        var superAdminCount = allUserStats.Where(u => u.GlobalRole == GlobalUserRole.SuperAdmin).Sum(u => u.Count);
+        var tenantStaffCount = allUserStats.Where(u => u.GlobalRole == GlobalUserRole.TenantStaff).Sum(u => u.Count);
+        var customerCount = allUserStats.Where(u => u.GlobalRole == GlobalUserRole.Customer).Sum(u => u.Count);
+        var activeCount = allUserStats.Where(u => u.IsActive).Sum(u => u.Count);
         var lockedCount = totalUsers - activeCount;
 
         var summary = new PlatformUserSummaryDto(
@@ -87,11 +97,16 @@ public sealed class GetPlatformUsersQueryHandler
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(term);
+            var phone = term.Replace(" ", "").Replace("-", "").Replace(".", "");
+            var isPhone = phone.Length > 0 && phone.All(char.IsAsciiDigit);
             filteredQuery = filteredQuery.Where(u =>
                 (u.Email != null && u.Email.ToLower().Contains(term)) ||
-                (u.FullName != null && u.FullName.ToLower().Contains(term)) ||
+                (u.FullName != null && (u.FullName.ToLower().Contains(term) ||
+                    (namePattern != null && Regex.IsMatch(u.FullName.ToLower(), namePattern)))) ||
                 (u.Username != null && u.Username.ToLower().Contains(term)) ||
-                (u.PhoneNumber != null && u.PhoneNumber.ToLower().Contains(term)));
+                (u.PhoneNumber != null && (u.PhoneNumber.Contains(term) ||
+                    (isPhone && u.PhoneNumber.Replace(" ", "").Replace("-", "").Replace(".", "").Contains(phone)))));
         }
 
         if (request.Role.HasValue)
@@ -108,10 +123,10 @@ public sealed class GetPlatformUsersQueryHandler
 
         var totalCount = await filteredQuery.CountAsync(cancellationToken);
 
-        var pageRows = await filteredQuery
-            .OrderBy(u => u.GlobalRole == GlobalUserRole.SuperAdmin ? 0 : 1)
-            .ThenByDescending(u => u.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+        page = Math.Min(page, Math.Max(1, (totalCount - 1) / pageSize + 1));
+        var pageRows = await OrderUsers(filteredQuery, request)
+            .ThenBy(u => u.Id)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .Select(u => new
             {
@@ -145,6 +160,8 @@ public sealed class GetPlatformUsersQueryHandler
                         .IgnoreQueryFilters()
                         .AsNoTracking()
                         .Where(m => m.IsActive && userIds.Contains(m.UserId))
+                        .OrderBy(m => m.CreatedAtUtc)
+                        .ThenBy(m => m.Id)
                         .Select(m => new { m.UserId, m.TenantId })
                         .ToListAsync(cancellationToken);
 
@@ -229,4 +246,29 @@ public sealed class GetPlatformUsersQueryHandler
             Page: page,
             PageSize: pageSize);
     }
+
+    private static IOrderedQueryable<User> OrderUsers(IQueryable<User> users, GetPlatformUsersQuery request)
+    {
+        IOrderedQueryable<User> Sort<T>(Expression<Func<User, T>> key) =>
+            request.SortDirection == PlatformUserSortDirection.Desc ? users.OrderByDescending(key) : users.OrderBy(key);
+
+        return request.SortBy switch
+        {
+            PlatformUserSortBy.FullName => Sort(u => (u.FullName == "" ? u.Username : u.FullName).ToLower()),
+            PlatformUserSortBy.Email => Sort(u => u.Email.ToLower()),
+            PlatformUserSortBy.GlobalRole => Sort(u => u.GlobalRole == GlobalUserRole.TenantStaff ? 0
+                : u.GlobalRole == GlobalUserRole.Customer ? 1 : 2),
+            PlatformUserSortBy.TenantName => Sort(u =>
+                (u.Tenant != null ? u.Tenant.Name :
+                    u.TenantStaffProfiles.Where(m => m.IsActive)
+                        .OrderBy(m => m.CreatedAtUtc).ThenBy(m => m.Id)
+                        .Select(m => m.Tenant!.Name).FirstOrDefault() ?? "Nền tảng SaaS").ToLower()),
+            PlatformUserSortBy.CreatedAtUtc => Sort(u => u.CreatedAtUtc),
+            PlatformUserSortBy.IsActive => Sort(u => u.IsActive),
+            _ => users.OrderBy(u => u.GlobalRole == GlobalUserRole.SuperAdmin ? 0 : 1)
+                .ThenByDescending(u => u.CreatedAtUtc)
+        };
+    }
+
+
 }

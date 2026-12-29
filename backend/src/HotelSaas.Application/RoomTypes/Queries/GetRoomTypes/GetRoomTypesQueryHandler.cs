@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.RoomTypes.DTOs;
@@ -31,10 +32,12 @@ public sealed class GetRoomTypesQueryHandler : IRequestHandler<GetRoomTypesQuery
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.Trim().ToLower();
+            var search = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(search);
             query = query.Where(rt =>
-                rt.Name.ToLower().Contains(search) ||
-                rt.Code.ToLower().Contains(search));
+                (rt.Name.ToLower().Contains(search) || (namePattern != null && Regex.IsMatch(rt.Name.ToLower(), namePattern))) ||
+                rt.Code.ToLower().Contains(search) ||
+                (rt.Description != null && (rt.Description.ToLower().Contains(search) || (namePattern != null && Regex.IsMatch(rt.Description.ToLower(), namePattern)))));
         }
 
         if (request.PropertyId.HasValue)
@@ -43,14 +46,23 @@ public sealed class GetRoomTypesQueryHandler : IRequestHandler<GetRoomTypesQuery
         }
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
 
         var totalCount = await query.CountAsync(cancellationToken);
 
-        var items = await query
-            .OrderBy(rt => rt.Name)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "name" => query.OrderField(rt => rt.Name, request.SortDirection),
+            "code" => query.OrderField(rt => rt.Code, request.SortDirection),
+            "maxoccupancy" => query.OrderField(rt => rt.MaxOccupancy, request.SortDirection),
+            "roomcount" => query.OrderField(rt => rt.Rooms.Count, request.SortDirection),
+            "baseprice" => query.OrderField(rt => rt.BasePrice, request.SortDirection),
+            _ => query.OrderBy(rt => rt.Name)
+        };
+
+        var items = await ordered
             .ThenBy(rt => rt.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .Select(rt => new RoomTypeDto(
                 rt.Id,

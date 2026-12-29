@@ -1,3 +1,4 @@
+import type { ListOptions } from '../services/list-query.service';
 export enum PaymentMethod {
   VNPay = 1,
   Cash = 2,
@@ -236,7 +237,7 @@ export interface RefundRequestDetailDto {
   auditTrail: RefundAuditStepDto[];
 }
 
-export interface GetRefundRequestsFilter {
+export interface GetRefundRequestsFilter extends ListOptions {
   propertyId: string;
   status?: string;
   dateFrom?: string;

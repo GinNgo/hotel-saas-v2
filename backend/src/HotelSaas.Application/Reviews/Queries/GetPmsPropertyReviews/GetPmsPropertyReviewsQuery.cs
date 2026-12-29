@@ -1,3 +1,4 @@
+using HotelSaas.Application.Common.Models;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -24,8 +25,9 @@ public sealed record GetPmsPropertyReviewsQuery(
     bool? IsPublished = null,
     string? Search = null,
     int Page = 1,
-    int PageSize = 20
-) : IRequest<PmsReviewsPagedResultDto>;
+    int PageSize = ListQuery.DefaultSize,
+    string? SortBy = null,
+    string? SortDirection = null) : IRequest<PmsReviewsPagedResultDto>;
 
 public sealed class GetPmsPropertyReviewsQueryHandler
     : IRequestHandler<GetPmsPropertyReviewsQuery, PmsReviewsPagedResultDto>
@@ -183,25 +185,34 @@ public sealed class GetPmsPropertyReviewsQueryHandler
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var keyword = request.Search.Trim();
+            var keyword = request.Search.Trim().ToLowerInvariant();
+            var pattern = ListQuery.NamePattern(keyword);
             mappedFiltered = mappedFiltered
                 .Where(item =>
-                    ContainsIgnoreCase(item.GuestName, keyword) ||
-                    ContainsIgnoreCase(item.ConfirmationCode, keyword) ||
-                    ContainsIgnoreCase(item.Comment, keyword) ||
-                    ContainsIgnoreCase(item.OwnerReply, keyword) ||
-                    ContainsIgnoreCase(item.RoomNumber, keyword) ||
-                    ContainsIgnoreCase(item.RoomTypeName, keyword) ||
-                    ContainsIgnoreCase(item.PropertyName, keyword))
+                    Matches(item.GuestName, keyword, pattern) ||
+                    Matches(item.ConfirmationCode, keyword, pattern) ||
+                    Matches(item.Comment, keyword, pattern) ||
+                    Matches(item.OwnerReply, keyword, pattern) ||
+                    Matches(item.RoomNumber, keyword, pattern) ||
+                    Matches(item.RoomTypeName, keyword, pattern) ||
+                    Matches(item.PropertyName, keyword, pattern))
                 .ToList();
         }
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
         var totalCount = mappedFiltered.Count;
 
-        var pagedItems = mappedFiltered
-            .Skip((page - 1) * pageSize)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "guestname" => mappedFiltered.OrderItems(i => i.GuestName, request.SortDirection),
+            "rating" => mappedFiltered.OrderItems(i => i.Rating, request.SortDirection),
+            "confirmationcode" => mappedFiltered.OrderItems(i => i.ConfirmationCode, request.SortDirection),
+            "createdatutc" => mappedFiltered.OrderItems(i => i.CreatedAtUtc, request.SortDirection),
+            _ => mappedFiltered.OrderByDescending(i => i.CreatedAtUtc)
+        };
+        var pagedItems = ordered.ThenByDescending(i => i.Id)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .ToList();
 
@@ -215,7 +226,8 @@ public sealed class GetPmsPropertyReviewsQueryHandler
         };
     }
 
-    private static bool ContainsIgnoreCase(string? source, string keyword)
-        => !string.IsNullOrWhiteSpace(source) &&
-           source.Contains(keyword, StringComparison.OrdinalIgnoreCase);
+    private static bool Matches(string? source, string keyword, string? pattern) =>
+        !string.IsNullOrWhiteSpace(source) &&
+        (source.Contains(keyword, StringComparison.OrdinalIgnoreCase) ||
+         (pattern != null && System.Text.RegularExpressions.Regex.IsMatch(source.ToLowerInvariant(), pattern)));
 }

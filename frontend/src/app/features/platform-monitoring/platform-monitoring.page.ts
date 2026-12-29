@@ -14,6 +14,11 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n';
+import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
+import { ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import {
@@ -26,6 +31,9 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { AlertService } from '../../core/services/alert.service';
 import {
+  AiUsageLogSnapshotDto,
+  PendingSubscriptionPaymentItemDto,
+  SepayTransactionSnapshotDto,
   CleanArchTierTraceDto,
   PlatformMonitoringHealthDto,
   PlatformMonitoringOverviewDto,
@@ -88,6 +96,11 @@ const SERVICE_FALLBACKS: Record<string, { name: string; icon: string }> = {
   imports: [
     CommonModule,
     FormsModule,
+    TranslatePipe,
+    AdminListControlsComponent,
+    ListHeadersComponent,
+    ListSortHeaderComponent,
+    PaginationComponent,
     RouterLink,
     PageHeaderComponent,
     StatCardComponent,
@@ -219,6 +232,39 @@ export class PlatformMonitoringPage implements OnInit {
 
   readonly pendingPayments = computed(() => this.overview()?.pendingSubscriptionPayments ?? []);
 
+  readonly paymentsList = new TableList<PendingSubscriptionPaymentItemDto>(
+    this.pendingPayments, [
+      { key: 'tenantName', label: 'platformList.partner', value: row => row.tenantName },
+      { key: 'targetTierName', label: 'platformList.plan', value: row => row.targetTierName },
+      { key: 'amountVnd', label: 'platformList.amount', value: row => row.amountVnd },
+      { key: 'referenceCode', label: 'platformList.ref', value: row => row.referenceCode },
+      { key: 'status', label: 'common.status', value: row => row.status },
+      { key: 'createdAtUtc', label: 'platformList.created', value: row => Date.parse(row.createdAtUtc) }
+    ], row => [row.tenantName, row.targetTierName, row.referenceCode, row.amountVnd].join(' '),
+    { label: 'platformList.plan', value: row => row.targetTierName }
+  );
+  readonly sepayList = new TableList<SepayTransactionSnapshotDto>(
+    computed(() => this.overview()?.sepaySummary.recentTransactions ?? []), [
+      { key: 'confirmationCode', label: 'platformList.code', value: row => row.confirmationCode },
+      { key: 'amountVnd', label: 'platformList.amount', value: row => row.amountVnd },
+      { key: 'maskedReference', label: 'platformList.ref', value: row => row.maskedReference },
+      { key: 'paidAtUtc', label: 'platformList.time', value: row => Date.parse(row.paidAtUtc) }
+    ], row => [row.confirmationCode, row.maskedReference, row.amountVnd].join(' ')
+  );
+  readonly aiList = new TableList<AiUsageLogSnapshotDto>(
+    computed(() => this.overview()?.aiSummary.recentLogs ?? []), [
+      { key: 'feature', label: 'platformList.feature', value: row => row.feature },
+      { key: 'tokens', label: 'platformList.tokens', value: row => row.tokens },
+      { key: 'durationMs', label: 'platformList.latency', value: row => row.durationMs },
+      { key: 'isFallback', label: 'platformList.responseSource', value: row => Number(row.isFallback) }
+    ], row => [row.feature, row.modelUsed, row.isFallback ? 'Fallback Dự phòng' : 'Gemini'].join(' '),
+    { label: 'platformList.model', value: row => row.modelUsed }
+  );
+
+  readonly recentTraces = new LocalListService<PlatformTraceSummaryDto>(
+    computed(() => this.traceResult()?.traces ?? [])
+  );
+
   constructor() {
     const title = inject(Title);
     effect(() => title.setTitle(this.i18n.t('nav.platformMonitoring') + ' — LuxeStay'));
@@ -316,6 +362,15 @@ export class PlatformMonitoringPage implements OnInit {
     if (this.busy()) return;
     this.traceWindowMinutes.set(1440);
     this.searchTraces();
+  }
+
+  changeTracePage(page: number): void {
+    this.recentTraces.page.set(page);
+    const rows = this.recentTraces.rows();
+    if (!rows.some(row => row.correlationId === this.selectedCorrelationId())) {
+      this.selectedCorrelationId.set(rows[0]?.correlationId ?? null);
+      this.copyNoticeText.set(null);
+    }
   }
 
   selectTrace(correlationId: string, toggle?: HTMLButtonElement): void {
@@ -521,9 +576,12 @@ export class PlatformMonitoringPage implements OnInit {
 
   private syncSelectedTrace(traces: PlatformTraceSummaryDto[]): void {
     const current = this.selectedCorrelationId();
-    if (current && traces.some(t => t.correlationId === current)) {
+    const index = traces.findIndex(t => t.correlationId === current);
+    if (index >= 0) {
+      this.recentTraces.page.set(Math.floor(index / this.recentTraces.pageSize()) + 1);
       return;
     }
+    this.recentTraces.page.set(1);
     this.selectedCorrelationId.set(traces[0]?.correlationId ?? null);
   }
 }

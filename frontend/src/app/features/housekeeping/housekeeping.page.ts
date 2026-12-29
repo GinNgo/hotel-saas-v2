@@ -1,3 +1,6 @@
+import { loadAllPages } from '../../core/utils/load-all-pages';
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { ListQueryService, LocalListService } from '../../core/services/list-query.service';
 import { Component, OnInit, OnDestroy, ChangeDetectionStrategy, ChangeDetectorRef, DestroyRef, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -42,6 +45,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    ListControlsComponent,
     CommonModule,
     A11yModule,
     FormsModule,
@@ -159,16 +163,16 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
       <!-- TAB 1: HANG DOI BUONG PHONG (TASK QUEUE) -->
       @if (activeViewTab() === 'queue') {
         @if (authService.activePropertyId()) {
-          @if (!tasksError() && tasks().length) {
+          @if (!tasksError() && taskList.count()) {
             <section aria-label="Tiến độ dọn phòng" class="rounded-2xl border border-[var(--border-subtle)] bg-[var(--surface-card)] p-2 sm:p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <strong class="text-sm sm:text-base text-[var(--text-primary)] tabular-nums">
-                  {{ completedTasksCount() }} / {{ tasks().length }} việc đã xong
+                  {{ completedTasksCount() }} / {{ taskList.count() }} việc đã xong
                 </strong>
                 <span class="text-xs text-[var(--text-muted)]">{{ hasTaskFilters() ? 'Theo bộ lọc' : 'Tất cả nhiệm vụ' }}</span>
               </div>
               <progress class="block w-full h-1.5 my-1 sm:h-2 sm:my-2 accent-[var(--brand-primary)]" aria-label="Nhiệm vụ đã hoàn tất"
-                [value]="completedTasksCount()" [max]="tasks().length"></progress>
+                [value]="completedTasksCount()" [max]="taskList.count()"></progress>
               <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--text-secondary)]">
                 <span>{{ activeTasksCount() }} còn lại</span>
                 <span>{{ unassignedTasksCount() }} chờ phân công</span>
@@ -230,6 +234,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
           </div>
 
         </div>
+          <app-list-controls [list]="taskList" [live]="true" placeholder="Tìm phòng, người dọn, ghi chú" />
         }
 
         <!-- Task Queue List -->
@@ -252,7 +257,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               description="Kiểm tra kết nối rồi tải lại danh sách nhiệm vụ." actionLabel="Thử lại"
               actionIcon="pi pi-refresh" (actionClick)="loadTasks()" />
           </div>
-        } @else if (!tasks().length) {
+        } @else if (!taskList.count()) {
           @if (hasTaskFilters()) {
             <app-empty-state iconClass="pi pi-filter" title="Không có nhiệm vụ phù hợp"
               description="Xóa bộ lọc để xem mọi nhiệm vụ trong chi nhánh." actionLabel="Xóa bộ lọc"
@@ -272,7 +277,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               }
               <p>Nếu chưa thể bàn giao, hãy giữ nhiệm vụ mở và báo ngay cho lễ tân số phòng, lý do và thời gian dự kiến xử lý.</p>
             </details>
-            @for (task of tasks(); track task.id) {
+            @for (task of taskList.rows(); track task.id) {
               <div
                 class="bg-[var(--surface-card)] rounded-2xl border p-3 sm:p-4 [overflow-wrap:anywhere] shadow-2xs transition-colors flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 [ngClass]="task.hasUpcomingCheckIn || task.effectivePriority === HousekeepingPriority.Urgent ? 'border-rose-300 bg-rose-50/20' : 'border-slate-200/90'"
@@ -402,6 +407,8 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
             }
           </div>
         }
+        <app-pagination [page]="taskList.current()" [pageSize]="taskList.pageSize()" [totalCount]="taskList.count()"
+          (pageChange)="taskList.page.set($event)" (pageSizeChange)="taskList.resize($event)" />
       }
 
       <!-- TAB 2: ROOM BOARD -->
@@ -519,25 +526,23 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               [ngModel]="searchRoomNumber()"
               (ngModelChange)="onSearchInput($event)"
               (keyup.enter)="onSearchSubmit()"
-              placeholder="Tìm theo số phòng..."
-              aria-label="Tìm kiếm số phòng trong buồng phòng"
+              placeholder="Số phòng hoặc hạng phòng"
+              aria-label="Tìm số phòng hoặc hạng phòng"
               class="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200/90 bg-white text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-2xs"
             />
           </div>
 
           <!-- Floor Filter -->
           <div class="shrink-0">
-            <select
-              [ngModel]="selectedFloor()"
-              (ngModelChange)="onFloorChange($event)"
-              aria-label="Lọc theo tầng lầu"
-              class="text-xs rounded-xl border border-slate-200/90 bg-white px-3 py-2 text-slate-700 outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 shadow-2xs"
-            >
-              <option [ngValue]="null">Tất cả tầng</option>
-              @for (fl of knownFloors(); track fl) {
-                <option [ngValue]="fl">Tầng {{ fl }}</option>
-              }
-            </select>
+              <input type="number" step="1" list="housekeeping-floors" placeholder="Tất cả tầng"
+                [ngModel]="selectedFloor()" (ngModelChange)="onFloorChange($event)"
+                aria-label="Lọc theo tầng lầu"
+                class="w-32 min-h-11 text-xs rounded-xl border border-slate-200 bg-white px-3 py-2 text-slate-700" />
+              <datalist id="housekeeping-floors">
+                @for (fl of knownFloors(); track fl) {
+                  <option [value]="fl">Tầng {{ fl }}</option>
+                }
+              </datalist>
           </div>
 
           @if (hasActiveFilters()) {
@@ -559,6 +564,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
       </div>
 
       <!-- Main Room Grid by Floor -->
+      <app-list-controls [list]="roomList" (changed)="reloadRoomsInOrder()" />
       @if (loading()) {
         <app-skeleton-table [rows]="6" />
       } @else if (loadError()) {
@@ -605,6 +611,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
           @for (floorGroup of groupedRoomsByFloor(); track floorGroup.floor) {
             <div class="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs space-y-3.5">
               <!-- Floor Title Bar -->
+                  @if (floorGroup.floor !== null) {
               <div class="flex items-center justify-between pb-2 border-b border-slate-100">
                 <div class="flex items-center gap-2.5">
                   <span class="flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-50 text-emerald-800 font-bold text-xs border border-emerald-200/70">
@@ -614,6 +621,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                   <span class="text-xs text-slate-400 font-normal">({{ floorGroup.rooms.length }} phòng trên trang)</span>
                 </div>
               </div>
+                  }
 
               <!-- Room Cards Grid -->
               <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3.5">
@@ -627,7 +635,7 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
                       <div class="flex items-start justify-between gap-2">
                         <div>
                           <div class="text-base font-mono font-bold text-slate-900 tracking-tight flex items-center gap-1.5">
-                            <span>Phòng {{ room.roomNumber }}</span>
+                            <span>Phòng {{ room.roomNumber }}@if (floorGroup.floor === null) { · Tầng {{ room.floor }} }</span>
                           </div>
                           <div class="text-[11px] font-medium text-slate-600 truncate mt-0.5">
                             {{ room.roomTypeName }}
@@ -800,16 +808,24 @@ import { ContextSelectorDialogComponent } from '../auth/context-selector/context
               <div class="space-y-1">
                 <label class="block font-semibold text-slate-700">Chọn phòng *</label>
                 <select
-                  [ngModel]="newTaskRoomId()"
+                  [disabled]="taskRoomsLoading() || isCreatingTask()"
+                [ngModel]="newTaskRoomId()"
                   (ngModelChange)="newTaskRoomId.set($event)"
                   aria-label="Chọn phòng cần dọn"
                   class="w-full min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white text-slate-800"
                 >
-                  <option value="">-- Chọn phòng --</option>
-                  @for (rm of rooms(); track rm.id) {
+                  <option value="">{{ taskRoomsLoading() ? 'Đang tải phòng…' : '-- Chọn phòng --' }}</option>
+                  @for (rm of taskRooms(); track rm.id) {
                     <option [value]="rm.id">Phòng {{ rm.roomNumber }} (Tầng {{ rm.floor }} - {{ getStatusLabel(rm.status) }})</option>
                   }
                 </select>
+              @if (taskRoomsFailed()) {
+                <p role="alert">Không tải được danh sách phòng.
+                  <button type="button" class="min-h-11 font-semibold underline" (click)="loadTaskRooms()">Thử lại</button>
+                </p>
+              } @else if (!taskRoomsLoading() && !taskRooms().length) {
+                <p role="status">Chi nhánh chưa có phòng.</p>
+              }
               </div>
               <div class="space-y-1">
                 <label class="block font-semibold text-slate-700">Mức độ ưu tiên</label>
@@ -903,16 +919,25 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   tasksLoading = signal<boolean>(false);
   readonly tasksError = signal(false);
   readonly hasTaskFilters = computed(() =>
-    this.taskStatusFilter() !== 'ALL' || this.taskPriorityFilter() !== 'ALL' || this.taskAssignedToMe()
+    this.taskStatusFilter() !== 'ALL' || this.taskPriorityFilter() !== 'ALL' || this.taskAssignedToMe() ||
+    !!this.taskList.search().trim()
   );
   readonly unassignedTasksCount = computed(() =>
-    this.tasks().filter(task => task.status === HousekeepingTaskStatus.Pending && !task.assignedToUserId).length
+    this.taskList.results().filter(task => task.status === HousekeepingTaskStatus.Pending && !task.assignedToUserId).length
   );
   updatingTaskId = signal<string | null>(null);
   housekeepingStaff = signal<HousekeepingStaffOptionDto[]>([]);
   taskStatusFilter = signal<string>('ALL');
   taskPriorityFilter = signal<string>('ALL');
   taskAssignedToMe = signal<boolean>(false);
+  private readonly priorityOrder = [HousekeepingPriority.Low, HousekeepingPriority.Normal, HousekeepingPriority.High, HousekeepingPriority.Urgent];
+  readonly taskList = new LocalListService(this.tasks, [
+    { key: 'roomNumber', label: 'Số phòng', value: row => row.roomNumber },
+    { key: 'effectivePriority', label: 'Ưu tiên', value: row => this.priorityOrder.indexOf(row.effectivePriority) },
+    { key: 'assignedToName', label: 'Người dọn', value: row => row.assignedToName },
+    { key: 'createdAtUtc', label: 'Ngày tạo', value: row => Date.parse(row.createdAtUtc) },
+  ],
+    row => [row.roomNumber, row.roomTypeName, row.assignedToName, row.notes].join(" "), () => [this.taskStatusFilter(), this.taskPriorityFilter(), this.taskAssignedToMe()]);
   readonly extraFiltersOpen = signal(false);
   readonly extraFilterCount = computed(() =>
     Number(this.taskPriorityFilter() !== 'ALL') + Number(this.taskAssignedToMe())
@@ -951,13 +976,13 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   }
 
   urgentTasksCount = computed(() =>
-    this.tasks().filter(t => t.effectivePriority === HousekeepingPriority.Urgent && t.status !== HousekeepingTaskStatus.Completed).length
+    this.taskList.results().filter(t => t.effectivePriority === HousekeepingPriority.Urgent && t.status !== HousekeepingTaskStatus.Completed).length
   );
   activeTasksCount = computed(() =>
-    this.tasks().filter(t => t.status !== HousekeepingTaskStatus.Completed).length
+    this.taskList.results().filter(t => t.status !== HousekeepingTaskStatus.Completed).length
   );
   completedTasksCount = computed(() =>
-    this.tasks().filter(t => t.status === HousekeepingTaskStatus.Completed).length
+    this.taskList.results().filter(t => t.status === HousekeepingTaskStatus.Completed).length
   );
 
   rooms = signal<RoomDto[]>([]);
@@ -966,15 +991,25 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   updatingRoomId = signal<string | null>(null);
 
   // Pagination
-  currentPage = signal<number>(1);
-  currentPageSize = signal<number>(20);
+  readonly roomList = new ListQueryService([
+    { key: 'roomNumber', label: 'Số phòng' },
+    { key: 'floor', label: 'Tầng' },
+    { key: 'roomTypeName', label: 'Hạng phòng' },
+    { key: 'status', label: 'Trạng thái' },
+  ]);
+  readonly currentPage = this.roomList.page;
+  readonly currentPageSize = this.roomList.pageSize;
   totalCount = signal<number>(0);
 
   // Filters
   activeStatusFilter = signal<string>('ALL');
   selectedFloor = signal<number | null>(null);
   searchRoomNumber = signal<string>('');
-  knownFloors = signal<number[]>([1, 2, 3, 4, 5]);
+  knownFloors = signal<number[]>([]);
+  readonly taskRooms = signal<RoomDto[]>([]);
+  readonly taskRoomsLoading = signal(false);
+  readonly taskRoomsFailed = signal(false);
+  private taskRoomsSub?: Subscription;
 
   private readonly searchSubject$ = new Subject<string>();
   private searchSub?: Subscription;
@@ -1011,6 +1046,10 @@ export class HousekeepingPage implements OnInit, OnDestroy {
 
   // Group rooms on current page by floor
   groupedRoomsByFloor = computed(() => {
+    // Grouping across floors would undo the selected order within each page.
+    if (this.roomList.sortBy() && this.roomList.sortBy() !== 'floor') {
+      return [{ floor: null, rooms: this.rooms() }];
+    }
     const map = new Map<number, RoomDto[]>();
     for (const room of this.rooms()) {
       if (!map.has(room.floor)) {
@@ -1019,11 +1058,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
       map.get(room.floor)!.push(room);
     }
 
-    const sortedFloors = Array.from(map.keys()).sort((a, b) => a - b);
-    return sortedFloors.map(floor => ({
-      floor,
-      rooms: map.get(floor)!.sort((a, b) => a.roomNumber.localeCompare(b.roomNumber))
-    }));
+    return Array.from(map, ([floor, rooms]) => ({ floor, rooms }));
   });
 
   // Multi-device Auto-Sync & Network Resilience
@@ -1113,6 +1148,17 @@ export class HousekeepingPage implements OnInit, OnDestroy {
             this.stopAutoSync();
           }
           this.currentPage.set(1);
+          this.taskList.page.set(1);
+          this.selectedFloor.set(null);
+          this.knownFloors.set([]);
+          this.tasksSub?.unsubscribe();
+          this.staffSub?.unsubscribe();
+          this.taskActionSub?.unsubscribe();
+          this.taskQuickNotes.set({});
+          this.isCreatingTask.set(false);
+          this.updatingTaskId.set(null);
+          this.tasksLoading.set(false);
+          this.closeCreateTaskModal();
           this.rooms.set([]);
           this.tasks.set([]);
           this.housekeepingStaff.set([]);
@@ -1259,10 +1305,17 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     });
   }
 
+  private refreshFilteredTasks(): void {
+    if (this.taskStatusFilter() !== 'ALL' || this.taskPriorityFilter() !== 'ALL' || this.taskAssignedToMe()) {
+      this.loadTasks();
+    }
+  }
+
   resetTaskFilters(): void {
     this.taskStatusFilter.set('ALL');
     this.taskPriorityFilter.set('ALL');
     this.taskAssignedToMe.set(false);
+    this.taskList.setSearch('');
     this.loadTasks();
   }
 
@@ -1282,14 +1335,41 @@ export class HousekeepingPage implements OnInit, OnDestroy {
   }
 
   openCreateTaskModal(): void {
-    this.newTaskRoomId.set(this.rooms()[0]?.id || '');
+    this.loadTaskRooms();
     this.newTaskPriority.set(HousekeepingPriority.Normal);
     this.newTaskAssigneeId.set('');
     this.newTaskNotes.set('');
     this.isCreateTaskModalOpen.set(true);
   }
 
+  loadTaskRooms(): void {
+    const propertyId = this.authService.activePropertyId();
+    this.taskRoomsSub?.unsubscribe();
+    this.newTaskRoomId.set('');
+    this.taskRooms.set([]);
+    this.taskRoomsFailed.set(false);
+    this.taskRoomsLoading.set(true);
+    this.taskRoomsSub = loadAllPages((page, pageSize) => this.roomService.getRooms({ page, pageSize }))
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: rooms => {
+          if (this.authService.activePropertyId() !== propertyId) return;
+          const options = Array.from(new Map(rooms.map(room => [room.id, room])).values());
+          this.taskRooms.set(options);
+          this.knownFloors.set([...new Set(options.map(room => room.floor))].sort((a, b) => a - b));
+          this.taskRoomsLoading.set(false);
+        },
+        error: () => {
+          this.taskRoomsFailed.set(true);
+          this.taskRoomsLoading.set(false);
+        }
+      });
+  }
+
   closeCreateTaskModal(): void {
+    this.taskRoomsSub?.unsubscribe();
+    this.taskRooms.set([]);
+    this.newTaskRoomId.set('');
     this.isCreateTaskModalOpen.set(false);
   }
 
@@ -1310,8 +1390,10 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     }).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: (created) => {
         this.isCreatingTask.set(false);
-        this.isCreateTaskModalOpen.set(false);
-        this.tasks.update(list => [created, ...list]);
+        this.closeCreateTaskModal();
+        this.taskList.page.set(1);
+        this.tasks.update(list => [created, ...list.filter(item => item.id !== created.id)]);
+        this.refreshFilteredTasks();
         this.alertService.toastSuccess(`Đã tạo nhiệm vụ dọn phòng ${created.roomNumber}.`);
         this.cdr?.markForCheck();
       },
@@ -1348,6 +1430,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
       next: (updated) => {
         this.updatingTaskId.set(null);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
+        this.refreshFilteredTasks();
         this.alertService.toastSuccess(`Đã phân công phòng ${updated.roomNumber} cho ${updated.assignedToName || 'nhân viên'}.`);
         this.cdr?.markForCheck();
       },
@@ -1370,6 +1453,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
       next: (updated) => {
         this.updatingTaskId.set(null);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
+        this.refreshFilteredTasks();
         this.alertService.toastSuccess(`Bạn đã tự nhận việc dọn phòng ${updated.roomNumber}.`);
         this.cdr?.markForCheck();
       },
@@ -1401,6 +1485,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.updatingTaskId.set(null);
         this.clearTaskQuickNote(task.id);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
+        this.refreshFilteredTasks();
         this.applyTaskRoomStatus(updated);
         this.alertService.toastSuccess(`Bắt đầu dọn phòng ${updated.roomNumber}.`);
         this.cdr?.markForCheck();
@@ -1448,6 +1533,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.updatingTaskId.set(null);
         this.clearTaskQuickNote(task.id);
         this.tasks.update(list => list.map(t => t.id === task.id ? updated : t));
+        this.refreshFilteredTasks();
         this.applyTaskRoomStatus(updated);
         this.alertService.toastSuccess(`Đã dọn xong phòng ${updated.roomNumber}.`);
         this.cdr?.markForCheck();
@@ -1564,6 +1650,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     const requestMutationTime = this.lastMutationTimestamp;
 
     const filter: GetRoomsFilter = {
+      ...this.roomList.options(),
       page: targetPage,
       pageSize: targetPageSize
     };
@@ -1588,6 +1675,8 @@ export class HousekeepingPage implements OnInit, OnDestroy {
         this.authService.activePropertyId() === targetPropId &&
         this.currentPage() === targetPage &&
         this.currentPageSize() === targetPageSize &&
+        this.roomList.sortBy() === (filter.sortBy ?? null) &&
+        (!filter.sortBy || this.roomList.direction() === filter.sortDirection) &&
         this.activeStatusFilter() === targetStatus &&
         this.selectedFloor() === targetFloor &&
         this.searchRoomNumber().trim() === targetSearch &&
@@ -1661,8 +1750,7 @@ export class HousekeepingPage implements OnInit, OnDestroy {
       }),
       switchMap(() => {
         const filter: GetRoomsFilter = {
-          page: this.currentPage(),
-          pageSize: this.currentPageSize()
+          ...this.roomList.params()
         };
 
         if (this.activeStatusFilter() !== 'ALL') {
@@ -1709,14 +1797,19 @@ export class HousekeepingPage implements OnInit, OnDestroy {
     this.reloadTrigger$.next();
   }
 
+  reloadRoomsInOrder(): void {
+    this.invalidatePolling();
+    this.currentPage.set(1);
+    this.reloadTrigger$.next();
+  }
+
   onPageChange(page: number): void {
     this.currentPage.set(page);
     this.loadRooms();
   }
 
   onPageSizeChange(size: number): void {
-    this.currentPageSize.set(size);
-    this.currentPage.set(1);
+    this.roomList.resize(size);
     this.loadRooms();
   }
 

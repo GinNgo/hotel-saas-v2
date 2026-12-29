@@ -1,8 +1,10 @@
+import { ListControlsComponent, ListSortHeaderComponent } from '../../../../shared/components/list-controls/list-controls.component';
+import { ListQueryService } from '../../../../core/services/list-query.service';
 import { Component, ChangeDetectionStrategy, DestroyRef, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { finalize, forkJoin, tap } from 'rxjs';
+import { finalize, Subscription, tap } from 'rxjs';
 import { downloadBlob } from '../../../../core/utils/download-blob';
 import { getTodayVnDateString, parseDateParts } from '../../../../core/utils/date-time.util';
 import { AlertService } from '../../../../core/services/alert.service';
@@ -32,6 +34,8 @@ import { TranslatePipe } from '../../../../core/i18n';
   selector: 'app-invoice-ledger',
   standalone: true,
   imports: [
+    ListSortHeaderComponent,
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     VndCurrencyPipe,
@@ -174,7 +178,7 @@ import { TranslatePipe } from '../../../../core/i18n';
               Lọc
             </button>
 
-            @if (searchTerm() || statusFilter()) {
+            @if (searchTerm() || statusFilter() || list.sortBy()) {
               <button
                 type="button"
                 (click)="resetFilters()"
@@ -192,6 +196,7 @@ import { TranslatePipe } from '../../../../core/i18n';
           </div>
         </div>
 
+      <app-list-controls [list]="list" (changed)="loadInvoices()" />
         @if (listError()) {
           <div class="p-6" role="alert">
             <div class="rounded-xl border border-rose-200 dark:border-rose-900/60 bg-rose-50/70 dark:bg-rose-950/30 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -218,7 +223,7 @@ import { TranslatePipe } from '../../../../core/i18n';
             icon="pi-file-edit"
             title="Chưa có hóa đơn phù hợp"
             description="Không tìm thấy chứng từ hóa đơn nào khớp với bộ lọc hoặc khoảng thời gian đang chọn."
-            [actionLabel]="searchTerm() || statusFilter() ? 'Xóa bộ lọc' : undefined"
+            [actionLabel]="searchTerm() || statusFilter() || list.sortBy() ? 'Xóa bộ lọc' : undefined"
             (actionClick)="resetFilters()"
           />
         } @else {
@@ -226,10 +231,10 @@ import { TranslatePipe } from '../../../../core/i18n';
             <table class="w-full text-left border-collapse">
               <thead>
                 <tr class="bg-slate-50/90 dark:bg-slate-800/70 border-b border-slate-200/80 dark:border-slate-700/80 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-                  <th class="py-3.5 px-5">Số hóa đơn</th>
-                  <th class="py-3.5 px-4">Khách hàng / Booking</th>
-                  <th class="py-3.5 px-4">Ngày phát hành</th>
-                  <th class="py-3.5 px-4 text-right">Tổng cộng</th>
+                  <th [appListSort]="list" field="invoiceNumber" (changed)="loadInvoices()" class="py-0 px-5">Số hóa đơn</th>
+                  <th [appListSort]="list" field="guestName" (changed)="loadInvoices()" class="py-0 px-4">Khách hàng / Booking</th>
+                  <th [appListSort]="list" field="issuedAtUtc" (changed)="loadInvoices()" class="py-0 px-4">Ngày phát hành</th>
+                  <th [appListSort]="list" field="grandTotal" (changed)="loadInvoices()" class="py-0 px-4 text-right">Tổng cộng</th>
                   <th class="py-3.5 px-4 text-right">Đã thu</th>
                   <th class="py-3.5 px-4 text-right">Còn nợ</th>
                   <th class="py-3.5 px-4 text-center">Trạng thái</th>
@@ -555,8 +560,15 @@ export class InvoiceLedgerComponent {
   /** Optional active branch filter for multi-branch HQ inspection. */
   readonly propertyId = input<string | null>(null);
 
-  readonly page = signal(1);
-  readonly pageSize = signal(10);
+  readonly list = new ListQueryService([
+    { key: 'issuedAtUtc', label: 'Ngày phát hành' },
+    { key: 'invoiceNumber', label: 'Số hóa đơn' },
+    { key: 'guestName', label: 'Tên khách' },
+    { key: 'confirmationCode', label: 'Mã đặt phòng' },
+    { key: 'grandTotal', label: 'Tổng tiền' },
+  ]);
+  readonly page = this.list.page;
+  readonly pageSize = this.list.pageSize;
   readonly totalCount = signal(0);
   readonly searchTerm = signal('');
   readonly statusFilter = signal<InvoiceStatus | ''>('');
@@ -570,6 +582,8 @@ export class InvoiceLedgerComponent {
   readonly isLoadingList = signal(false);
   readonly listError = signal<string | null>(null);
   readonly arError = signal<string | null>(null);
+  private arRequest?: Subscription;
+  private detailRequest?: Subscription;
 
   readonly drawerOpen = signal(false);
   readonly selectedInvoiceId = signal<string | null>(null);
@@ -602,6 +616,7 @@ export class InvoiceLedgerComponent {
       this.propertyId();
       untracked(() => {
         this.page.set(1);
+        this.closeDetailDrawer();
         this.loadAll();
       });
     });
@@ -609,48 +624,17 @@ export class InvoiceLedgerComponent {
 
   /** Reloads both monthly AR totals and paginated ledger entries. */
   loadAll(): void {
-    this.isLoadingList.set(true);
-    this.listError.set(null);
-    this.arError.set(null);
-
-    const status = this.statusFilter();
-    forkJoin({
-      list: this.invoiceService.getInvoices({
-        page: this.page(),
-        pageSize: this.pageSize(),
-        propertyId: this.propertyId(),
-        status: status || undefined,
-        search: this.searchTerm().trim() || undefined,
-        fromDate: this.fromDate() || undefined,
-        toDate: this.toDate() || undefined
-      }),
-      ar: this.invoiceService.getMonthlyArSummary(
-        this.selectedYear(),
-        this.selectedMonth(),
-        this.propertyId()
-      )
-    })
-      .pipe(takeUntilDestroyed(this.destroyRef))
-      .subscribe({
-        next: ({ list, ar }) => {
-          this.invoices.set(list.items);
-          this.totalCount.set(list.totalCount);
-          this.arSummary.set(ar);
-          this.isLoadingList.set(false);
-        },
-        error: () => {
-          this.invoices.set([]);
-          this.totalCount.set(0);
-          this.listError.set('Không thể tải sổ cái hóa đơn và tổng hợp công nợ. Vui lòng thử lại.');
-          this.isLoadingList.set(false);
-        }
-      });
+    // Filtering the ledger must not cancel a pending monthly balance request.
+    this.loadArSummary();
+    this.loadInvoices();
   }
 
   /** Reloads only the monthly accounts receivable KPI summary. */
   loadArSummary(): void {
+    this.arRequest?.unsubscribe();
+    this.arSummary.set(null);
     this.arError.set(null);
-    this.invoiceService
+    this.arRequest = this.invoiceService
       .getMonthlyArSummary(this.selectedYear(), this.selectedMonth(), this.propertyId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -668,16 +652,15 @@ export class InvoiceLedgerComponent {
     this.listError.set(null);
     const status = this.statusFilter();
 
-    this.invoiceService
+    this.list.latest(this.invoiceService
       .getInvoices({
-        page: this.page(),
-        pageSize: this.pageSize(),
+        ...this.list.params(),
         propertyId: this.propertyId(),
         status: status || undefined,
         search: this.searchTerm().trim() || undefined,
         fromDate: this.fromDate() || undefined,
         toDate: this.toDate() || undefined
-      })
+      }))
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: result => {
@@ -722,7 +705,7 @@ export class InvoiceLedgerComponent {
   resetFilters(): void {
     this.searchTerm.set('');
     this.statusFilter.set('');
-    this.page.set(1);
+    this.list.setSort(null);
     this.loadInvoices();
   }
 
@@ -734,20 +717,20 @@ export class InvoiceLedgerComponent {
 
   /** Updates rows per page and resets to page 1. */
   onPageSizeChange(nextSize: number): void {
-    this.pageSize.set(nextSize);
-    this.page.set(1);
+    this.list.resize(nextSize);
     this.loadInvoices();
   }
 
   /** Opens the slide-over detail drawer and fetches items, VAT metadata, and payment transactions. */
   openInvoiceDetail(invoiceId: string): void {
+    this.detailRequest?.unsubscribe();
     this.drawerOpen.set(true);
     this.selectedInvoiceId.set(invoiceId);
     this.selectedInvoice.set(null);
     this.detailError.set(null);
     this.isLoadingDetail.set(true);
 
-    this.invoiceService
+    this.detailRequest = this.invoiceService
       .getInvoiceById(invoiceId, this.propertyId())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -764,6 +747,8 @@ export class InvoiceLedgerComponent {
 
   /** Closes the invoice detail drawer. */
   closeDetailDrawer(): void {
+    this.detailRequest?.unsubscribe();
+    this.isLoadingDetail.set(false);
     this.drawerOpen.set(false);
     this.selectedInvoiceId.set(null);
     this.selectedInvoice.set(null);

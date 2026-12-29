@@ -14,8 +14,6 @@ import { PaymentService } from '../../core/services/payment.service';
 import { PropertyManagementService } from '../../core/services/property-management.service';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { AuditLogService } from '../../core/services/audit-log.service';
-import { AdminPlansService } from '../../core/services/admin-plans.service';
-import { AdminContractsService } from '../../core/services/admin-contracts.service';
 import { PlatformGovernanceService } from '../../core/services/platform-governance.service';
 import { ReservationDto } from '../../core/models/reservation.model';
 import { PaymentSummaryDto } from '../../core/models/payment.model';
@@ -107,8 +105,6 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
         { provide: PropertyManagementService, useValue: propertyService },
         { provide: SubscriptionService, useValue: subscriptionService },
         { provide: AuditLogService, useValue: auditLogService },
-        { provide: AdminPlansService, useValue: { getPlans: vi.fn(() => of([])) } },
-        { provide: AdminContractsService, useValue: { getContracts: vi.fn(() => of([])) } },
         { provide: PlatformGovernanceService, useValue: platformGovernanceService }
       ]
     });
@@ -116,6 +112,7 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     const page = TestBed.runInInjectionContext(() => new DashboardPage());
     return {
       page,
+      currentUser$,
       propertyService,
       subscriptionService,
       granted,
@@ -132,6 +129,33 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
   afterEach(() => {
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
+  });
+
+  it('cancels property work and skips branch and HQ requests in SuperAdmin mode', () => {
+    const {
+      page, currentUser$, activePropertyId, reservationSubject, reservationService,
+      platformGovernanceService, propertyService, paymentService
+    } = createDashboard(new Set(['DASHBOARD', 'PROPERTIES', 'RESERVATIONS', 'PAYMENTS']));
+    reservationService.getReservations.mockReturnValueOnce(reservationSubject.asObservable());
+    TestBed.tick();
+    expect(reservationSubject.observed).toBe(true);
+    expect(page.propertySummary()).not.toBeNull();
+    expect(page.paymentSummary()).not.toBeNull();
+
+    currentUser$.next({ ...currentUser$.value, globalRole: 'SuperAdmin' });
+    TestBed.tick();
+    expect(page.isSuperAdmin()).toBe(true);
+    expect(reservationSubject.observed).toBe(false);
+    expect(page.propertySummary()).toBeNull();
+    expect(page.paymentSummary()).toBeNull();
+
+    activePropertyId.set(PROP_B);
+    page.viewMode.set('HQ');
+    TestBed.tick();
+    expect(platformGovernanceService.getDashboardSummary).toHaveBeenCalledTimes(1);
+    expect(reservationService.getReservations).toHaveBeenCalledTimes(1);
+    expect(paymentService.getPaymentSummary).toHaveBeenCalledTimes(1);
+    expect(propertyService.getTenantProperties).not.toHaveBeenCalled();
   });
 
   it('HOUSEKEEPER never calls /api/reservations or /api/payments/summary and still loads DASHBOARD & ROOMS', () => {
