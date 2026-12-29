@@ -16,5 +16,6 @@ public sealed record GetReservationsQuery(
     DateOnly? DateTo = null,
     string? Search = null,
     int Page = 1,
-    int PageSize = 20
-) : IRequest<PagedResult<ReservationDto>>;
+    int PageSize = ListQuery.DefaultSize,
+    string? SortBy = null,
+    string? SortDirection = null) : IRequest<PagedResult<ReservationDto>>;

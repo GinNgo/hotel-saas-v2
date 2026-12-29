@@ -1,3 +1,4 @@
+import { ListQueryService, ListOptions, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -11,10 +12,8 @@ import { ApiResponse, PagedResult } from '../models/api-response.model';
 
 export type GuestSortField = 'fullName' | 'loyaltyTier' | 'completedStays' | 'totalSpent';
 
-export interface GetGuestDirectoryFilter {
-  search?: string;
+export interface GetGuestDirectoryFilter extends ListOptions {
   sortBy?: GuestSortField;
-  sortDirection?: 'asc' | 'desc';
   loyaltyTier?: string;
   isVip?: boolean;
   page?: number;
@@ -29,18 +28,13 @@ export class GuestService {
   private readonly baseUrl = '/api/guests';
 
   getGuestDirectory(filter?: GetGuestDirectoryFilter): Observable<PagedResult<GuestDirectoryItemDto>> {
-    let params = new HttpParams();
-    if (filter?.search) params = params.set('search', filter.search.trim());
+    let params = ListQueryService.params(filter);
     if (filter?.loyaltyTier) params = params.set('loyaltyTier', filter.loyaltyTier);
     if (filter?.isVip !== undefined) params = params.set('isVip', filter.isVip.toString());
-    if (filter?.sortBy) params = params.set('sortBy', filter.sortBy);
-    if (filter?.sortDirection) params = params.set('sortDirection', filter.sortDirection);
-    if (filter?.page) params = params.set('page', filter.page.toString());
-    if (filter?.pageSize) params = params.set('pageSize', filter.pageSize.toString());
 
     return this.http
       .get<ApiResponse<PagedResult<GuestDirectoryItemDto>>>(this.baseUrl, { params })
-      .pipe(map(res => res.data || { items: [], totalCount: 0, page: 1, pageSize: 20, totalPages: 0, hasPreviousPage: false, hasNextPage: false }));
+      .pipe(map(res => res.data || { items: [], totalCount: 0, page: filter?.page ?? 1, pageSize: filter?.pageSize ?? DEFAULT_PAGE_SIZE, totalPages: 0, hasPreviousPage: false, hasNextPage: false }));
   }
 
   getGuestHistory(phoneNumber: string, guestKey?: string): Observable<GuestDetailDto> {

@@ -177,6 +177,18 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     expect(mockAuditLogService.getAuditLogs).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps a branch-bound session scoped to its active property despite property read permission', () => {
+    mockAuthService.isTenantWide = false;
+    mockAuthService.hasPermission.mockReturnValue(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#filter-property')).toBeNull();
+    component.selectedPropertyId = 'other';
+    component.toggleSort('action');
+    expect(mockAuditLogService.getAuditLogs).toHaveBeenLastCalledWith(expect.objectContaining({
+      propertyId: mockAuthService.activePropertyId(), sortBy: 'action'
+    }));
+  });
+
   it('1. should initialize and automatically load audit logs for authorized Owner', () => {
     fixture.detectChanges();
 
@@ -656,6 +668,7 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     };
     const ownerAuth = {
       ...mockAuthService,
+      isTenantWide: true,
       hasPermission: vi.fn((code: string, action: number) => (code === 'PROPERTIES' || code === 'AUDIT_LOGS') && action === 1)
     };
 

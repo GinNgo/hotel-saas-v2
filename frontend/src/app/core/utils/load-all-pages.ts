@@ -1,9 +1,12 @@
 import { defer, EMPTY, expand, Observable, reduce } from 'rxjs';
 import { PagedResult } from '../models/api-response.model';
 
+type CatalogPage<T> = Pick<PagedResult<T>, 'items' | 'totalCount' | 'pageSize'> &
+  Partial<Pick<PagedResult<T>, 'page' | 'totalPages'>>;
+
 /** Load a complete inventory or a bounded calendar window. Keep ordinary tables server-paged. */
 export function loadAllPages<T>(
-  request: (page: number, pageSize: number) => Observable<PagedResult<T>>
+  request: (page: number, pageSize: number) => Observable<CatalogPage<T>>
 ): Observable<T[]> {
   const size = 100;
   return defer(() => {

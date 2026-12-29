@@ -276,7 +276,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                     <div class="min-w-0">
                       <div class="flex items-center gap-2 flex-wrap">
                         <span class="font-bold text-sm text-slate-900 dark:text-slate-100 truncate">
-                          {{ u.fullName }}
+                          {{ u.fullName || u.username }}
                         </span>
                         @if (isCurrentUser(u)) {
                           <span class="px-2 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
@@ -425,7 +425,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
                         <div class="min-w-0">
                           <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-bold text-sm text-slate-900 dark:text-slate-100">
-                              {{ u.fullName }}
+                              {{ u.fullName || u.username }}
                             </span>
                             @if (isCurrentUser(u)) {
                               <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
@@ -704,7 +704,7 @@ export class PlatformUsersPage implements OnInit {
     { field: 'isActive', label: 'Trạng thái' }
   ] as const;
   readonly list = new ListQueryService<PlatformUserSortField>();
-  readonly sortBy = this.list.sortBy;
+  readonly sortBy = computed(() => this.list.sortBy() ?? undefined);
   readonly descending = computed(() => this.list.direction() === 'desc');
 
   private readonly loggedInUserId = signal<string | null>(null);
@@ -734,7 +734,7 @@ export class PlatformUsersPage implements OnInit {
     () =>
       this.searchKeyword().trim().length > 0 ||
       this.roleFilter() !== 'ALL' ||
-      this.statusFilter() !== 'ALL'
+      this.statusFilter() !== 'ALL' || !!this.sortBy()
   );
 
   readonly createAdminForm = this.fb.nonNullable.group({
@@ -768,6 +768,7 @@ export class PlatformUsersPage implements OnInit {
 
   onSearchChange(keyword: string): void {
     this.searchKeyword.set(keyword);
+    this.page.set(1);
     this.pendingSearch?.unsubscribe();
     this.usersRequest?.unsubscribe();
     this.pendingSearch = timer(300).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.applyFilters());
@@ -794,8 +795,8 @@ export class PlatformUsersPage implements OnInit {
     this.usersRequest = this.governanceService
       .getPlatformUsers({
         search: this.searchKeyword().trim(),
-        sortBy: this.sortBy() ?? undefined,
-        sortDirection: this.list.direction(),
+        sortBy: this.sortBy(),
+        sortDirection: this.descending() ? 'desc' : 'asc',
         role: this.roleFilter(),
         isActive,
         page: this.page(),
@@ -812,6 +813,8 @@ export class PlatformUsersPage implements OnInit {
           this.isLoading.set(false);
         },
         error: (err: unknown) => {
+          this.users.set([]);
+          this.totalCount.set(0);
           this.loadFailed.set(true);
           this.isLoading.set(false);
           this.alertService.error(
@@ -839,6 +842,7 @@ export class PlatformUsersPage implements OnInit {
   }
 
   resetFilters(): void {
+    this.list.setSort(null);
     this.searchKeyword.set('');
     this.roleFilter.set('ALL');
     this.statusFilter.set('ALL');

@@ -441,4 +441,19 @@ describe('AdminContractsPage — Platform Contracts Management Tests', () => {
     expect(component.contractList.current()).toBe(1);
     expect(component.contractList.rows()).toHaveLength(0);
   });
+
+  it('matches accented plan names across all pages and orders numeric contract references naturally', () => {
+    component.contracts.set(['HD-10', 'HD-2'].map(contractNumber => ({
+      ...sampleContracts[0], contractNumber, planName: 'Nghỉ dưỡng', status: 'Draft'
+    })));
+    component.statusFilter.set('Draft');
+    component.searchKeyword.set('  NGHI   duong ');
+    component.toggleSort('contractNumber');
+    expect(component.contractList.rows().map(c => c.contractNumber)).toEqual(['HD-2', 'HD-10']);
+    component.statusFilter.set('Expired');
+    expect(component.contractList.count()).toBe(0);
+    component.resetFilters();
+    expect(component.contractList.count()).toBe(2);
+    expect(component.contractStatuses).toContain('PendingRenewal');
+  });
 });

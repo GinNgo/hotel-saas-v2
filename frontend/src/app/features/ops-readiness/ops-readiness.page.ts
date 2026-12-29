@@ -1,10 +1,11 @@
-import { removeVietnameseAccents } from '../../core/models/location.model';
-import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, inject, signal } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
+import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
+import { LocalListService, listText } from '../../core/services/list-query.service';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { BusinessDateTimePipe } from '../../shared/pipes/business-date.pipe';
 import { I18nService, TranslatePipe } from '../../core/i18n';
@@ -27,7 +28,10 @@ import {
 @Component({
   selector: 'app-ops-readiness-page',
   standalone: true,
-  imports: [AdminListControlsComponent, ListHeadersComponent, CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe, TranslatePipe],
+  imports: [
+    CommonModule, FormsModule, PageHeaderComponent, BusinessDateTimePipe, TranslatePipe,
+    AdminListControlsComponent, ListHeadersComponent, PaginationComponent
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="space-y-6">
@@ -423,8 +427,9 @@ import {
                 <code class="text-emerald-700 dark:text-emerald-400 font-mono">backend/tests/HotelSaas.Application.Tests/Isolation/MultiTenantBranchIsolationTests.cs</code>
               </p>
             </div>
-            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
-              <i class="pi pi-check-circle" aria-hidden="true"></i> 0 Cross-Tenant / Cross-Branch Leakage
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold"
+              [ngClass]="passedIsolationCount() === isolationResults().length ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300' : 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300'">
+              {{ passedIsolationCount() }}/{{ isolationResults().length }} {{ i18n.pick('kiểm thử đạt', 'checks passed') }}
             </span>
           </div>
 
@@ -432,8 +437,9 @@ import {
           @if (!checks.rows().length) {
             <p class="p-3 text-sm" role="status">{{ 'platformList.noMatch' | t }}</p>
           }
+
           <!-- Mobile Cards (< md) -->
-          <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
+          <div data-testid="isolation-cards" class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
             @for (item of checks.rows(); track item.id) {
               <div class="p-4 space-y-2 text-xs">
                 <div class="flex items-center justify-between gap-2">
@@ -443,8 +449,10 @@ import {
                       {{ item.category }}
                     </span>
                   </div>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 tabular-nums">
-                    <i class="pi pi-check text-[10px]" aria-hidden="true"></i> {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
+                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+                    [ngClass]="item.passed ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'">
+                    <i class="pi text-[10px]" [class.pi-check]="item.passed" [class.pi-times]="!item.passed" aria-hidden="true"></i>
+                    {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
                   </span>
                 </div>
                 <div class="font-semibold text-slate-800 dark:text-slate-100">{{ item.title }}</div>
@@ -480,8 +488,10 @@ import {
                     <td class="py-3.5 px-4 text-slate-600 dark:text-slate-300">{{ item.expectedOutcome }}</td>
                     <td class="py-3.5 px-4 font-mono text-[11px] text-slate-800 dark:text-slate-200">{{ item.actualOutcome }}</td>
                     <td class="py-3.5 px-4 text-right">
-                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 tabular-nums">
-                        <i class="pi pi-check text-[10px]" aria-hidden="true"></i> {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
+                      <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
+                        [ngClass]="item.passed ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300' : 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'">
+                        <i class="pi text-[10px]" [class.pi-check]="item.passed" [class.pi-times]="!item.passed" aria-hidden="true"></i>
+                        {{ item.passed ? 'PASS' : 'FAIL' }} ({{ item.durationMs }}ms)
                       </span>
                     </td>
                   </tr>
@@ -894,14 +904,20 @@ import {
                   <i class="pi pi-refresh" [class.pi-spin]="loadingLokiLogs()" aria-hidden="true"></i>
                   <span>Tải log Loki</span>
                 </button>
+                <button type="button" class="min-h-11 px-3 text-sm font-semibold text-indigo-700 dark:text-indigo-300"
+                  (click)="resetLogFilters()" data-testid="loki-reset">
+                  {{ 'common.reset' | t }}
+                </button>
               </div>
             </div>
 
-            @if (lokiResult(); as loki) {
+            @if (loadingLokiLogs()) {
+              <p class="text-sm" role="status">{{ i18n.pick('Đang tải nhật ký…', 'Loading logs…') }}</p>
+            } @else if (lokiResult(); as loki) {
               @if (loki.available) {
                 <div class="text-[11px] font-mono text-slate-500 dark:text-slate-400 flex flex-wrap items-center justify-between gap-2">
                   <span>LogQL: <code class="text-slate-700 dark:text-slate-200">{{ loki.query }}</code></span>
-                  <span class="tabular-nums">{{ loki.totalReturned }} dòng log ({{ loki.windowMinutes }} phút)</span>
+                  <span class="tabular-nums">{{ loki.totalReturned }} dòng trong {{ loki.windowMinutes }} phút (tối đa 50 dòng gần nhất)</span>
                 </div>
 
                 @if (loki.entries.length === 0) {
@@ -910,7 +926,11 @@ import {
                   </div>
                 } @else {
                   <div class="space-y-2.5">
-                    @for (log of loki.entries; track $index) {
+                  @if (liveLogs.count() > 10) {
+                    <app-pagination [page]="liveLogs.current()" [pageSize]="liveLogs.pageSize()" [totalCount]="liveLogs.count()"
+                      (pageChange)="liveLogs.page.set($event)" (pageSizeChange)="liveLogs.resize($event)" />
+                  }
+                  @for (log of liveLogs.rows(); track log) {
                       <div class="p-3.5 rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-slate-100 font-mono text-[11px] space-y-1.5" data-testid="loki-log-row">
                         <div class="flex flex-wrap items-center justify-between gap-2">
                           <div class="flex items-center gap-2">
@@ -988,8 +1008,10 @@ import {
               }
             }
 
-            @if (lokiResult()?.available === false && showSandboxLogsFallback()) {
-              <p class="text-xs font-semibold" role="status">Dữ liệu mô phỏng · {{ filteredLogs().length }} dòng</p>
+            @if (!loadingLokiLogs() && lokiResult()?.available === false && showSandboxLogsFallback()) {
+              <p class="text-xs font-semibold" role="status">
+                Dữ liệu mô phỏng · {{ filteredLogs().length }} dòng · Chỉ lọc theo mức độ và từ khóa.
+              </p>
               <div class="space-y-2.5">
                 @for (log of filteredLogs(); track log.correlationId) {
                   <div class="p-3.5 rounded-xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-slate-100 font-mono text-[11px] space-y-1.5">
@@ -1020,6 +1042,8 @@ import {
                       }
                     </div>
                   </div>
+                } @empty {
+                  <p class="text-sm" role="status">{{ 'common.noResults' | t }}</p>
                 }
               </div>
             }
@@ -1078,6 +1102,9 @@ export class OpsReadinessPage implements OnInit {
   readonly lokiWindowMinutes = signal<number>(60);
   readonly lokiSearchTerm = signal<string>('');
   readonly showSandboxLogsFallback = signal<boolean>(false);
+  readonly liveLogs = new LocalListService(
+    computed(() => this.lokiResult()?.entries ?? [])
+  );
 
   readonly activeTab = signal<'ISOLATION' | 'LOAD_TEST' | 'CICD_IAC' | 'OBSERVABILITY'>('ISOLATION');
   readonly runningSuite = signal(false);
@@ -1090,8 +1117,7 @@ export class OpsReadinessPage implements OnInit {
     { key: 'actualOutcome', label: 'platformList.actual', value: row => row.actualOutcome },
     { key: 'passed', label: 'common.status', value: row => Number(row.passed) }
   ], row => [row.id, row.category, row.title, row.callerDesc, row.targetDesc, row.expectedOutcome,
-    row.actualOutcome, row.errorCode].join(' '), { label: 'platformList.category', value: row => row.category });
-
+    row.actualOutcome, row.errorCode, row.passed ? 'PASS' : 'FAIL'].join(' '), { label: 'platformList.category', value: row => row.category });
   readonly activeLoadProfile = signal<'SMOKE_50VU' | 'LOAD_150VU' | 'STRESS_500VU'>('LOAD_150VU');
   readonly selectedLogLevel = signal<'ALL' | 'Debug' | 'Information' | 'Warning' | 'Error'>('ALL');
   readonly structuredLogs = signal<StructuredLogEntry[]>(generateStructuredLogEntries());
@@ -1109,9 +1135,9 @@ export class OpsReadinessPage implements OnInit {
 
   readonly filteredLogs = computed(() => {
     const lvl = this.selectedLogLevel();
-    const term = removeVietnameseAccents(this.lokiSearchTerm());
+    const term = listText(this.lokiSearchTerm());
     return this.structuredLogs().filter(log =>
-      (lvl === 'ALL' || log.level === lvl) && (!term || removeVietnameseAccents([
+      (lvl === 'ALL' || log.level === lvl) && (!term || listText([
         log.correlationId, log.tenantId, log.propertyId, log.userId, log.renderedMessage,
         log.requestPath, log.errorCode, log.statusCode
       ].join(' ')).includes(term))
@@ -1204,22 +1230,26 @@ export class OpsReadinessPage implements OnInit {
       });
   }
 
-  private logRequest = 0;
+  resetLogFilters(): void {
+    this.selectedLogLevel.set('ALL');
+    this.lokiWindowMinutes.set(60);
+    this.lokiSearchTerm.set('');
+    this.loadLokiLogs();
+  }
 
   loadLokiLogs(): void {
     if (typeof this.systemHealth.queryLokiLogs !== 'function') {
       return;
     }
 
-    const request = ++this.logRequest;
     this.loadingLokiLogs.set(true);
-    this.systemHealth
-      .queryLokiLogs({
+    this.liveLogs.page.set(1);
+    this.liveLogs.latest(this.systemHealth.queryLokiLogs({
         level: this.selectedLogLevel(),
-        search: this.lokiSearchTerm(),
+        search: this.lokiSearchTerm().trim(),
         minutes: this.lokiWindowMinutes(),
         limit: 50
-      })
+      }))
       .pipe(
         catchError(() =>
           of<LokiLogQueryResultDto>({
@@ -1234,7 +1264,6 @@ export class OpsReadinessPage implements OnInit {
         takeUntilDestroyed(this.destroyRef)
       )
       .subscribe(result => {
-        if (request !== this.logRequest) return;
         this.lokiResult.set(result);
         this.loadingLokiLogs.set(false);
       });

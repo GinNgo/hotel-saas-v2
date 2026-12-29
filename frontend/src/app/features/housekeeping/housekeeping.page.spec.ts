@@ -171,6 +171,20 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
     expect(groups[2].rooms.length).toBe(1);
   });
 
+  it('retains the selected room order across floors and reloads even on page one', () => {
+    const comp = createComponent();
+    comp.ngOnInit();
+    const rooms = [3, 1, 3].map((floor, i) => ({ ...comp.rooms()[0], floor, roomNumber: String(101 + i) }));
+    mockRoomService.getRooms.mockReturnValue(of({ items: rooms, totalCount: rooms.length }));
+    comp.roomList.sort('roomNumber');
+    comp.reloadRoomsInOrder();
+    expect(mockRoomService.getRooms).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 1, pageSize: 10, sortBy: 'roomNumber', sortDirection: 'asc' })
+    );
+    expect(comp.groupedRoomsByFloor().flatMap(group => group.rooms.map(room => room.roomNumber)))
+      .toEqual(['101', '102', '103']);
+  });
+
   it('navigates to page 2 and passes page=2 to backend query', () => {
     const comp = createComponent();
     comp.ngOnInit();
@@ -180,7 +194,7 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
 
     expect(comp.currentPage()).toBe(2);
     expect(mockRoomService.getRooms).toHaveBeenLastCalledWith(
-      expect.objectContaining({ page: 2, pageSize: 20 })
+      expect.objectContaining({ page: 2, pageSize: 10 })
     );
     expect(comp.rooms().length).toBe(1);
     expect(comp.rooms()[0].roomNumber).toBe('501');
@@ -849,6 +863,41 @@ describe('HousekeepingPage Logic, Pagination & Server-Side Filtering', () => {
       });
       expect(find(more).textContent?.trim()).toBe('Lọc thêm');
       expect(root.textContent).toContain('Phòng 102');
+    });
+
+    it('offers rooms beyond page one independently of board filters', async () => {
+      const { click, fixture, find } = await renderQueue([]);
+      const page = fixture.componentInstance;
+      page.activeStatusFilter.set(RoomStatus.Clean);
+      const rooms = Array.from({ length: 100 }, (_, i) => ({
+        ...samplePage1Rooms[0], id: 'option-' + i, roomNumber: String(1000 + i)
+      }));
+      mockRoomService.getRooms.mockReturnValueOnce(of({ items: rooms, page: 1, pageSize: 100, totalCount: 101 }))
+        .mockReturnValueOnce(of({ items: samplePage2Rooms, page: 2, pageSize: 100, totalCount: 101 }));
+      click(create);
+      expect(mockRoomService.getRooms).toHaveBeenLastCalledWith({ page: 2, pageSize: 100 });
+      expect(find('[aria-label="Chọn phòng cần dọn"]').textContent).toContain('Phòng 501');
+      expect(page.rooms()).toEqual(samplePage1Rooms);
+      expect(page.activeStatusFilter()).toBe(RoomStatus.Clean);
+    });
+
+    it('filters all tasks before slicing and computes progress from the matches', async () => {
+      const tasks = Array.from({ length: 11 }, (_, i) => ({
+        ...sampleTask, id: 'task-' + i, roomNumber: String(201 + i),
+        notes: i === 10 ? 'Thay khăn' : null,
+        status: i === 10 ? HousekeepingTaskStatus.Completed : HousekeepingTaskStatus.Pending
+      }));
+      const { fixture } = await renderQueue(tasks);
+      const page = fixture.componentInstance;
+      expect(page.taskList.rows()).toHaveLength(10);
+      page.taskList.page.set(2);
+      page.taskList.setSearch('thay khan');
+      expect(page.taskList.current()).toBe(1);
+      expect(page.taskList.rows()).toEqual([tasks[10]]);
+      expect(page.completedTasksCount()).toBe(1);
+      expect(page.activeTasksCount()).toBe(0);
+      page.resetTaskFilters();
+      expect(page.taskList.count()).toBe(11);
     });
 
     it('keeps a failed task draft, prevents double submission and clears the draft on reopen', async () => {

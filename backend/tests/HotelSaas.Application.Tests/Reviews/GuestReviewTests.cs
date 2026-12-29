@@ -618,6 +618,27 @@ public sealed class GuestReviewTests
 
     #region B2B GetPmsPropertyReviewsQuery Tests
 
+    [Theory]
+    [InlineData("asc", 1, 1)]
+    [InlineData("asc", 3, 5)]
+    [InlineData("DESC", 1, 5)]
+    [InlineData("desc", 3, 1)]
+    public async Task GetPmsPropertyReviews_SortsAcrossPagesWithinTenant(string direction, int page, int rating)
+    {
+        var (db, tenant, _, _, _, _, _, _, _, _, _, _) = SeedMultiTenantReviews();
+        var handler = new GetPmsPropertyReviewsQueryHandler(db,
+            new StubTenantService { TenantId = tenant },
+            new StubPropertyService { IsTenantWide = true });
+
+        var result = await handler.Handle(new GetPmsPropertyReviewsQuery(
+            Page: page, PageSize: 1, SortBy: "rating", SortDirection: direction), CancellationToken.None);
+
+        Assert.Equal(rating, Assert.Single(result.Items).Rating);
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(3, result.Summary.TotalCount);
+        Assert.Equal(3.0, result.Summary.AverageRating);
+    }
+
     [Fact]
     public async Task GetPmsPropertyReviews_TenantWideOwner_ReturnsActiveBranchReviews_WithSummaryAndFilters()
     {

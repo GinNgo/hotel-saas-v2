@@ -14,6 +14,8 @@ import { CommonModule } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { BillingCycleId, billingCycles, billingCycleLabel } from '../../core/utils/billing-cycle';
 import { customPlanTemplate } from '../../core/models/subscription.model';
+import { LocalListService } from '../../core/services/list-query.service';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { ExperienceFlagsService } from '../../core/services/experience-flags.service';
 import { AuthService } from '../../core/services/auth.service';
@@ -37,6 +39,8 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
   standalone: true,
   imports: [
     CommonModule,
+    ListControlsComponent,
+    ListSortHeaderComponent,
     RouterLink,
     PageHeaderComponent,
     StatusBadgeComponent,
@@ -480,9 +484,14 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Lịch sử thanh toán gói dịch vụ</h2>
           </div>
 
+          <p class="px-5 pt-3 text-xs text-slate-500">Tìm trong 10 giao dịch gần nhất.</p>
+          <app-list-controls [list]="paymentList" [live]="true" placeholder="Tìm số hóa đơn, mã giao dịch, cổng hoặc kỳ hạn" />
+          @if (!paymentList.count()) {
+            <p class="p-5 text-sm" role="status">Không có giao dịch khớp từ khóa.</p>
+          }
           <!-- Mobile Stacked Cards (<768px) -->
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800" data-testid="subscriptions-payments-mobile-cards">
-            @for (p of currentSub()?.recentPayments ?? []; track p.id) {
+            @for (p of paymentList.results(); track p.id) {
               <article class="p-4 space-y-2.5 text-xs">
                 <div class="flex items-start justify-between gap-2">
                   <div class="min-w-0">
@@ -518,17 +527,17 @@ import { VndCurrencyPipe } from '../../shared/pipes/vnd-currency.pipe';
             <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-600 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3 px-4">Số hóa đơn</th>
-                  <th scope="col" class="py-3 px-4">Mã giao dịch</th>
-                  <th scope="col" class="py-3 px-4 text-right">Số tiền</th>
+                  <th [appListSort]="paymentList" field="invoice" class="px-4">Số hóa đơn</th>
+                  <th [appListSort]="paymentList" field="transaction" class="px-4">Mã giao dịch</th>
+                  <th [appListSort]="paymentList" field="amount" class="px-4 text-right">Số tiền</th>
                   <th scope="col" class="py-3 px-4">Kỳ hạn</th>
-                  <th scope="col" class="py-3 px-4">Cổng</th>
-                  <th scope="col" class="py-3 px-4">Trạng thái</th>
-                  <th scope="col" class="py-3 px-4">Thời gian (UTC+7)</th>
+                  <th [appListSort]="paymentList" field="method" class="px-4">Cổng</th>
+                  <th [appListSort]="paymentList" field="status" class="px-4">Trạng thái</th>
+                  <th [appListSort]="paymentList" field="time" class="px-4">Thời gian (UTC+7)</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (p of currentSub()?.recentPayments ?? []; track p.id) {
+                @for (p of paymentList.results(); track p.id) {
                   <tr class="hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors">
                     <td class="py-3 px-4 font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{{ p.invoiceNumber || '—' }}</td>
                     <td class="py-3 px-4 font-mono tabular-nums">{{ p.transactionRef || '—' }}</td>
@@ -576,6 +585,18 @@ export class SubscriptionsPage implements OnInit {
     billingCycles.filter(term => this.plans().some(plan => this.quote(plan, term.id)))
   );
   readonly currentSub = signal<TenantSubscriptionDto | null>(null);
+  readonly paymentList = new LocalListService(
+    computed(() => this.currentSub()?.recentPayments ?? []),
+    [
+      { key: 'invoice', label: 'Số hóa đơn', value: p => p.invoiceNumber },
+      { key: 'transaction', label: 'Mã giao dịch', value: p => p.transactionRef },
+      { key: 'amount', label: 'Số tiền', value: p => p.amount },
+      { key: 'method', label: 'Cổng', value: p => p.method },
+      { key: 'status', label: 'Trạng thái', value: p => p.status },
+      { key: 'time', label: 'Thời gian', value: p => Date.parse(p.paidAtUtc || p.createdAtUtc) }
+    ],
+    p => [p.invoiceNumber, p.transactionRef, p.method, this.cycleLabel(p.billingCycle)].join(' ')
+  );
   readonly plans = signal<SubscriptionPackageDto[]>([]);
 
   readonly subscriptionState = computed(() => {

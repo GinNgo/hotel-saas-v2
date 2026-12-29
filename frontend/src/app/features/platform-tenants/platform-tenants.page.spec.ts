@@ -36,6 +36,15 @@ describe('PlatformTenantsPage', () => {
     vi.clearAllMocks();
   });
 
+  it('can find a partner by a branch slug across the whole catalog', () => {
+    const tenant = page.tenants().find(t => t.branches.length)!;
+    page.tenants.set([...page.tenants().filter(t => t !== tenant), {
+      ...tenant, branches: [{ ...tenant.branches[0], slug: 'ho-tram-west' }]
+    }]);
+    page.searchKeyword.set('HO-TRAM-west');
+    expect(page.tenantList.rows().map(t => t.id)).toEqual([tenant.id]);
+  });
+
   it('matches Vietnamese branch names without accents and sorts without reordering source data', () => {
     page.setTenantOrder('pending');
     expect(page.filteredTenants().map(t => t.id)).toEqual(['2', '1']);
@@ -207,5 +216,23 @@ describe('PlatformTenantsPage', () => {
     expect(page.grantList.page()).toBe(2);
     page.toggleGrantSort('tenantName');
     expect(page.grantList.page()).toBe(1);
+  });
+
+  it('combines support status, scope and accent-insensitive search independently of the partner filter', () => {
+    page.platformGrants.set([
+      { id: '1', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '2', tenantName: 'Đà Lạt', status: 'EXPIRED', scope: 'READ_ONLY', reason: 'Kiểm tra' },
+      { id: '3', tenantName: 'Đà Lạt', status: 'ACTIVE', scope: 'DIAGNOSTIC', reason: 'Kiểm tra' }
+    ] as SupportAccessGrantDto[]);
+    page.searchKeyword.set('Bien');
+    page.grantStatus.set('ACTIVE');
+    page.grantScope.set('READ_ONLY');
+    page.grantSearch.set(' kiem   tra ');
+    expect(page.grantList.rows().map(g => g.id)).toEqual(['1']);
+    page.grantSearch.set('khác');
+    expect(page.grantList.count()).toBe(0);
+    page.resetGrantFilters();
+    expect(page.grantList.count()).toBe(3);
+    expect(page.tenantList.rows().map(t => t.id)).toEqual(['1']);
   });
 });

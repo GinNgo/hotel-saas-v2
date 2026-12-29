@@ -1,6 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { ListQueryService } from './list-query.service';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { SKIP_ACTIVE_PROPERTY_HEADER } from '../interceptors/auth.interceptor';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { ApiResponse, PagedResult } from '../models/api-response.model';
@@ -13,6 +14,12 @@ export class AuditLogService {
   private readonly tokenStorage = inject(TokenStorageService);
   private readonly apiUrl = `${environment.apiUrl}/audit-logs`;
   private readonly platformApiUrl = `${environment.apiUrl}/platform/audit-logs`;
+
+  // A tenant-wide audit filter can target another branch or all branches.
+  // Keep the active header on branch-bound sessions. The API authorizes each requested property.
+  private readContext(): HttpContext {
+    return new HttpContext().set(SKIP_ACTIVE_PROPERTY_HEADER, this.tokenStorage.getDecodedToken()?.scope === 'TenantWide');
+  }
 
   private getEndpointUrl(): string {
     return this.tokenStorage.getDecodedToken()?.globalRole === 'SuperAdmin' ? this.platformApiUrl : this.apiUrl;
@@ -52,7 +59,7 @@ export class AuditLogService {
       httpParams = httpParams.set('sortDirection', params.sortDirection);
     }
 
-    return this.http.get<ApiResponse<PagedResult<AuditLogListItem>>>(this.getEndpointUrl(), { params: httpParams });
+    return this.http.get<ApiResponse<PagedResult<AuditLogListItem>>>(this.getEndpointUrl(), { params: httpParams, context: this.readContext() });
   }
 
   /**
@@ -63,7 +70,7 @@ export class AuditLogService {
     if (propertyId) {
       httpParams = httpParams.set('propertyId', propertyId);
     }
-    return this.http.get<ApiResponse<AuditLogDetail>>(`${this.getEndpointUrl()}/${id}`, { params: httpParams });
+    return this.http.get<ApiResponse<AuditLogDetail>>(`${this.getEndpointUrl()}/${id}`, { params: httpParams, context: this.readContext() });
   }
 
   /**

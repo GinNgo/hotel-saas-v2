@@ -1,3 +1,5 @@
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -42,6 +44,7 @@ type ReportsTab = 'group' | 'branch' | 'invoices';
   selector: 'app-reports-page',
   standalone: true,
   imports: [
+    PaginationComponent,
     CommonModule,
     DateRangeFilterComponent,
     VndCurrencyPipe,
@@ -87,9 +90,6 @@ export class ReportsPage implements OnInit {
   roomTypes = signal<Array<{ id: string; name: string }>>([]);
   selectedRoomTypeId = signal('');
 
-  readonly propertySortField = signal<PropertySortField>('revenue');
-  readonly propertySortDirection = signal<'asc' | 'desc'>('desc');
-
   fromDate = '';
   toDate = '';
 
@@ -97,18 +97,23 @@ export class ReportsPage implements OnInit {
   revenueSummary = signal<RevenueSummaryDto | null>(null);
   groupAnalytics = signal<GroupAnalyticsDto | null>(null);
 
-  readonly sortedProperties = computed<PropertyPerformanceDto[]>(() => {
-    const props = [...(this.groupAnalytics()?.properties ?? [])];
-    const field = this.propertySortField();
-    const dir = this.propertySortDirection() === 'asc' ? 1 : -1;
-
-    return props.sort((a, b) => {
-      if (field === 'propertyName') {
-        return a.propertyName.localeCompare(b.propertyName, 'vi') * dir;
-      }
-      return ((a[field] ?? 0) - (b[field] ?? 0)) * dir;
-    });
-  });
+  private readonly allProperties = computed(() => this.groupAnalytics()?.properties ?? []);
+  readonly propertyList = new LocalListService<PropertyPerformanceDto, PropertySortField>(
+    this.allProperties,
+    [
+      { key: 'propertyName', label: 'Tên cơ sở', value: row => row.propertyName },
+      { key: 'totalRooms', label: 'Số phòng', value: row => row.totalRooms ?? 0 },
+      { key: 'revenue', label: 'Doanh thu', value: row => row.revenue ?? 0 },
+      { key: 'occupancyRate', label: 'Công suất', value: row => row.occupancyRate ?? 0 },
+      { key: 'adr', label: 'ADR', value: row => row.adr ?? 0 },
+      { key: 'revPar', label: 'RevPAR', value: row => row.revPar ?? 0 },
+    ],
+    row => [row.propertyName, row.propertyCode, row.city].join(' '),
+    this.groupAnalytics, { key: 'revenue', direction: 'desc' },
+  );
+  readonly propertySortField = this.propertyList.sortBy;
+  readonly propertySortDirection = this.propertyList.direction;
+  readonly sortedProperties = computed(() => this.propertyList.ordered(this.allProperties()));
 
   readonly overview = computed(() => {
     const group = this.groupAnalytics();
@@ -206,17 +211,12 @@ export class ReportsPage implements OnInit {
   }
 
   togglePropertySort(field: PropertySortField): void {
-    if (this.propertySortField() === field) {
-      this.propertySortDirection.update(d => (d === 'asc' ? 'desc' : 'asc'));
-    } else {
-      this.propertySortField.set(field);
-      this.propertySortDirection.set(field === 'propertyName' ? 'asc' : 'desc');
-    }
+    if (!this.columns().includes(field)) return;
+    this.propertyList.sort(field, field === 'propertyName' ? 'asc' : 'desc');
   }
 
   getPropertyAriaSort(field: PropertySortField): 'ascending' | 'descending' | 'none' {
-    if (this.propertySortField() !== field) return 'none';
-    return this.propertySortDirection() === 'asc' ? 'ascending' : 'descending';
+    return this.propertyList.ariaSort(field);
   }
 
   getSortIcon(isActive: boolean, dir: 'asc' | 'desc'): string {
@@ -353,6 +353,11 @@ export class ReportsPage implements OnInit {
     if (!this.authService.isTenantWide) this.activeTab.set('branch');
     this.isLoading.set(true);
     this.advancedReports.set(false);
+    const resetUnavailableSort = () => {
+      if (!this.columns().includes(this.propertySortField() ?? 'revenue')) {
+        this.propertyList.setSort(null);
+      }
+    };
     this.subscriptions.getFeatures()
       .pipe(takeUntil(this.cancelData), takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -360,9 +365,11 @@ export class ReportsPage implements OnInit {
           if (features?.hasAdvancedReports === true) {
             this.advancedReports.set(true);
             this.loadAiSummary();
+          } else {
+            resetUnavailableSort();
           }
         },
-        error: () => this.advancedReports.set(false)
+        error: resetUnavailableSort
       });
     const failed = () => {
       this.isLoading.set(false);

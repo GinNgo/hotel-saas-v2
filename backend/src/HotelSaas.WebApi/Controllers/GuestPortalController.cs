@@ -73,10 +73,13 @@ public class GuestPortalController : BaseApiController
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
     public async Task<ActionResult<ApiResponse<GuestPagedBookingsDto>>> GetBookings(
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 10,
-        CancellationToken cancellationToken = default)
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
+        CancellationToken cancellationToken = default,
+        [FromQuery] string? search = null,
+        [FromQuery] string? sortBy = null,
+        [FromQuery] string? sortDirection = null)
     {
-        var result = await Mediator.Send(new GetGuestBookingsQuery(page, pageSize), cancellationToken);
+        var result = await Mediator.Send(new GetGuestBookingsQuery(page, pageSize, search, sortBy, sortDirection), cancellationToken);
         return OkResponse(result);
     }
 

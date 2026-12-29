@@ -18,6 +18,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
+import { SKIP_ACTIVE_PROPERTY_HEADER } from '../interceptors/auth.interceptor';
 import { AuditLogService } from './audit-log.service';
 import { TokenStorageService } from './token-storage.service';
 import { environment } from '../../../environments/environment';
@@ -31,9 +32,11 @@ try {
 describe('AuditLogService Unit Tests', () => {
   let service: AuditLogService;
   let httpMock: HttpTestingController;
+  let scope: string;
   let mockGlobalRole: string | null = 'Owner';
 
   beforeEach(() => {
+    scope = 'Property';
     mockGlobalRole = 'Owner';
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
@@ -43,7 +46,7 @@ describe('AuditLogService Unit Tests', () => {
         {
           provide: TokenStorageService,
           useValue: {
-            getDecodedToken: () => (mockGlobalRole ? { globalRole: mockGlobalRole } : null)
+            getDecodedToken: () => (mockGlobalRole ? { globalRole: mockGlobalRole, scope } : null)
           }
         }
       ]
@@ -54,6 +57,25 @@ describe('AuditLogService Unit Tests', () => {
 
   afterEach(() => {
     httpMock.verify();
+  });
+
+  it('preserves branch-bound headers and allows tenant-wide audit filters to override the active branch', () => {
+    const endpoint = environment.apiUrl + '/audit-logs';
+    service.getAuditLogs({}).subscribe();
+    const branch = httpMock.expectOne(endpoint);
+    expect(branch.request.context.get(SKIP_ACTIVE_PROPERTY_HEADER)).toBe(false);
+    branch.flush({ success: true });
+
+    scope = 'TenantWide';
+    service.getAuditLogs({}).subscribe();
+    const all = httpMock.expectOne(endpoint);
+    expect(all.request.context.get(SKIP_ACTIVE_PROPERTY_HEADER)).toBe(true);
+    all.flush({ success: true });
+
+    service.getAuditLogById('log', 'other').subscribe();
+    const detail = httpMock.expectOne(endpoint + '/log?propertyId=other');
+    expect(detail.request.context.get(SKIP_ACTIVE_PROPERTY_HEADER)).toBe(true);
+    detail.flush({ success: true });
   });
 
   it('1. should query audit logs with query params', () => {

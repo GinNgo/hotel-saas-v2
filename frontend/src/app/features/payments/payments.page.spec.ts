@@ -290,6 +290,47 @@ describe('PaymentsPage — Mounted Component & Behavioral Acceptance Tests (FE-C
       fixture.detectChanges();
     });
 
+    it('sorts and searches scoped history without invalidating the live drawer on failure', () => {
+      component.historyList.resize(20);
+      component.historyList.setSearch('  CS-01 ');
+      component.historyList.setSort('varianceVnd', 'desc');
+      component.historyList.page.set(2);
+      history.mockReturnValueOnce(of({ items: [shift], totalCount: 21 }));
+      component.loadShiftHistory();
+      expect(history).toHaveBeenLastCalledWith(2, 20, {
+        search: 'CS-01', sortBy: 'varianceVnd', sortDirection: 'desc'
+      });
+      expect(component.historyCount()).toBe(21);
+      history.mockReturnValueOnce(throwError(() => new Error('offline')));
+      component.loadShiftHistory();
+      expect(component.historyCount()).toBe(0);
+      expect(component.historyError()).toBeTruthy();
+      expect(component.cashierShiftError()).toBeNull();
+      expect(component.activeCashierShift()).toEqual(shift);
+    });
+
+    it('combines transaction filters, rejects reversed dates and resets to page one', () => {
+      component.list.setSearch('  HD-01 ');
+      component.list.setSort('amount', 'asc');
+      component.filterMethod = PaymentMethod.Cash;
+      component.filterDateFrom = '2026-11-10';
+      component.filterDateTo = '2026-11-08';
+      mockPaymentService.getPayments.mockClear();
+      component.loadPayments();
+      expect(mockPaymentService.getPayments).not.toHaveBeenCalled();
+      expect(component.paymentsError()).toContain('Ngày bắt đầu');
+      component.filterDateTo = '2026-11-11';
+      component.loadPayments();
+      expect(mockPaymentService.getPayments).toHaveBeenLastCalledWith(expect.objectContaining({
+        method: PaymentMethod.Cash, dateFrom: '2026-11-10', dateTo: '2026-11-11',
+        search: 'HD-01', sortBy: 'amount', sortDirection: 'asc'
+      }));
+      component.resetFilters();
+      expect(mockPaymentService.getPayments).toHaveBeenLastCalledWith({
+        propertyId: 'prop-1111', page: 1, pageSize: 10
+      });
+    });
+
     it.each([PaymentMethod.Cash, PaymentMethod.BankTransfer])('refreshes the server balance after method %s', method => {
       component.loadFolio(sampleFolio.reservationId);
       component.paymentAmount = 500000;

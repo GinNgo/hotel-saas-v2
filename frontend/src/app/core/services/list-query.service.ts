@@ -22,6 +22,7 @@ type ListHttpFilter = Omit<ListOptions, 'search'> & {
 export interface ListColumn<K extends string = string> {
   key: K;
   label: string;
+  labelEn?: string;
 }
 
 /** Instantiate once per list. There is deliberately no global mutable state. */
@@ -168,8 +169,10 @@ export class LocalListService<T, K extends string = string> extends ListQuerySer
     });
   });
 
-  readonly results = computed(() => {
-    const matches = this.filtered();
+  readonly results = computed(() => this.ordered(this.filtered()));
+
+  /** Keep the chart in table order without removing values hidden by the text filter. */
+  ordered(matches: readonly T[]): readonly T[] {
     const field = this.fields.find(f => f.key === this.sortBy());
     if (!field) return matches;
     const sign = this.direction() === 'asc' ? 1 : -1;
@@ -180,7 +183,7 @@ export class LocalListService<T, K extends string = string> extends ListQuerySer
       return sign * (typeof x === 'number' && typeof y === 'number'
         ? x - y : collator.compare(String(x), String(y)));
     });
-  });
+  }
 
   readonly count = computed(() => this.results().length);
   readonly current = computed(() => Math.min(this.page(), Math.max(1, Math.ceil(this.count() / this.pageSize()))));

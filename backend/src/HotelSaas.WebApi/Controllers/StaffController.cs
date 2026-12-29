@@ -46,9 +46,10 @@ public sealed class StaffController : ControllerBase
         [FromQuery] StaffRole? staffRole,
         [FromQuery] bool? isActive,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20,
+        [FromQuery] int pageSize = ListQuery.DefaultSize,
         [FromQuery] string? sortBy = null,
         [FromQuery] string? sortDirection = null,
+        [FromQuery] bool? tenantWide = null,
         CancellationToken cancellationToken = default)
     {
         var result = await _mediator.Send(new GetStaffMembersQuery
@@ -57,6 +58,7 @@ public sealed class StaffController : ControllerBase
             SortBy = sortBy,
             SortDirection = sortDirection,
             PropertyId = propertyId,
+            TenantWide = tenantWide,
             StaffRole = staffRole,
             IsActive = isActive,
             Page = page,

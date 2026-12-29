@@ -134,6 +134,17 @@ describe('AdminBannersPage', () => {
     await request;
     expect(api.deleteBanner).not.toHaveBeenCalled();
   });
+
+  it('filters the complete catalog by publication flag and URL and clears the filters', () => {
+    page.banners.set([banner, { ...banner, id: '2', isActive: false, targetUrl: '/khuyen-mai' }]);
+    page.list.search.set('khuyen-mai');
+    page.list.status.set('active');
+    expect(page.list.rows()).toHaveLength(0);
+    page.list.status.set('inactive');
+    expect(page.list.rows().map(b => b.id)).toEqual(['2']);
+    page.list.reset();
+    expect(page.list.rows()).toHaveLength(2);
+  });
 });
 
 describe('Admin banner list', () => {

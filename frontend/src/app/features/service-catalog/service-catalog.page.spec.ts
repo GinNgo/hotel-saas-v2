@@ -14,10 +14,10 @@ const water: ServiceCatalogItem = {
   version: 'version1', updatedAtUtc: '2026-12-01T00:00:00Z'
 };
 
-async function setup(tier: number, property: string | null) {
+async function setup(tier: number, property: string | null, items = [water]) {
   const activePropertyId = signal(property);
   const api = {
-    sales: vi.fn(() => of([])), list: vi.fn(() => of([water])), history: vi.fn(() => of([])),
+    sales: vi.fn(() => of([])), list: vi.fn(() => of(items)), history: vi.fn(() => of([])),
     adjust: vi.fn(() => of(water)), save: vi.fn(() => of(water))
   };
   TestBed.configureTestingModule({ providers: [
@@ -93,4 +93,34 @@ it('runs sales only on request for Pro and clears results on a branch switch', a
   fixture.detectChanges();
   expect(page.salesQuery()).toBeUndefined();
   expect(api.sales).toHaveBeenCalledTimes(1);
+});
+
+it('filters the full catalog before sorting and paging, with separate filters per branch', async () => {
+  const items = Array.from({ length: 13 }, (_, i) => ({
+    ...water, id: String(i), code: 'W' + i, name: 'Nước ' + i, unitPrice: 13000 - i * 1000,
+    stockQuantity: i === 11 ? 0 : 5, isActive: i !== 12, category: i >= 10 ? 'FoodBeverage' : 'Minibar'
+  }));
+  const { page, fixture, activePropertyId } = await setup(2, 'A', items);
+  expect(page.services.rows()).toHaveLength(10);
+  page.services.page.set(2);
+  expect(page.services.rows()).toHaveLength(3);
+  page.services.sort('price');
+  expect(page.services.rows()[0].code).toBe('W12');
+  page.services.page.set(2);
+  page.categoryFilter.set('FoodBeverage');
+  expect(page.services.current()).toBe(1);
+  expect(page.services.count()).toBe(3);
+  page.services.search.set('nuoc');
+  page.availability.set('empty');
+  expect(page.services.rows().map(row => row.code)).toEqual(['W11']);
+  page.availability.set('inactive');
+  expect(page.services.rows().map(row => row.code)).toEqual(['W12']);
+  page.clearFilters();
+  page.services.search.set('an uong');
+  expect(page.services.count()).toBe(3);
+  activePropertyId.set('B');
+  fixture.detectChanges();
+  expect(page.services.search()).toBe('');
+  expect(page.availability()).toBe('');
+  expect(page.categoryFilter()).toBe('');
 });

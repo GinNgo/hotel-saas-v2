@@ -1,4 +1,4 @@
-export type TenantContractStatus = 'Draft' | 'PendingSignature' | 'Active' | 'Expired' | 'Terminated';
+export type TenantContractStatus = 'Draft' | 'PendingSignature' | 'PendingRenewal' | 'Active' | 'Expired' | 'Terminated';
 
 export const contractCycles = ['Monthly', 'Quarterly', 'SemiAnnual', 'Annual', 'Biennial', 'Triennial'] as const;
 export type ContractBillingCycle = typeof contractCycles[number];

@@ -110,4 +110,24 @@ describe('ListQueryService', () => {
     catalog.subscribe(rows => results.push(rows));
     expect(results).toEqual([[1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]);
   });
+
+  it('restores the configured sort and keeps complete chart data separate from visible results', () => {
+    const rows = signal([{ name: 'Huế', total: 3 }, { name: 'Đà Nẵng', total: 42 }]);
+    const list = new LocalListService(rows, [
+      { key: 'name', label: 'Cơ sở', value: row => row.name },
+      { key: 'total', label: 'Tổng', value: row => row.total },
+    ], row => row.name, undefined, { key: 'total', direction: 'desc' });
+    expect(list.ariaSort('total')).toBe('descending');
+    list.setSearch('hue');
+    expect(list.rows().map(r => r.total)).toEqual([3]);
+    expect(list.ordered(rows()).map(r => r.total)).toEqual([42, 3]);
+    list.sort('name');
+    list.page.set(2);
+    list.setSort(null);
+    expect(list.params()).toMatchObject({ page: 1, sortBy: 'total', sortDirection: 'desc', search: 'hue' });
+    list.sort('total');
+    expect(list.ariaSort('total')).toBe('ascending');
+    list.reset();
+    expect(list.params()).toEqual({ page: 1, pageSize: 10, sortBy: 'total', sortDirection: 'desc' });
+  });
 });

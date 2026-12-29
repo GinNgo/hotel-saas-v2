@@ -51,9 +51,8 @@ export class TableList<T> {
   }
 
   reset(): void {
-    this.search.set('');
     this.status.set('all');
-    this.paging.setSort(null);
+    this.paging.reset();
   }
 }
 

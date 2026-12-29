@@ -632,7 +632,7 @@ export class PlatformTenantsPage implements OnInit {
       { key: 'pending', label: 'Chi nhánh chờ duyệt', value: t => t.branches.filter(b => b.reviewStatus === 'Pending').length }
     ],
     t => [t.name, t.code, t.city, t.email, t.slug, t.phoneNumber, t.subscriptionTierName,
-      ...t.branches.flatMap(b => [b.name, b.code, b.city])],
+      ...t.branches.flatMap(b => [b.name, b.code, b.city, b.slug])],
     () => [this.statusFilter(), this.onlyPendingPublish()]
   );
   readonly searchKeyword = this.tenantList.search;

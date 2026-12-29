@@ -111,7 +111,7 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
     items: sampleUsers,
     totalCount: 3,
     page: 1,
-    pageSize: 50
+    pageSize: 10
   };
 
   let getPlatformUsersSpy: ReturnType<typeof vi.fn>;
@@ -293,6 +293,17 @@ describe('PlatformUsersPage — SuperAdmin Platform Users & Admin Management', (
     expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({
       sortBy: 'email', sortDirection: 'asc', page: 1
     }));
+  });
+
+  it('clears sorting, filters and pending search when resetting the directory', () => {
+    component.toggleSort('email');
+    component.onStatusFilterChange('LOCKED');
+    component.onSearchChange('old query');
+    component.resetFilters();
+    expect(getPlatformUsersSpy).toHaveBeenLastCalledWith(expect.objectContaining({
+      search: '', role: 'ALL', isActive: null, sortBy: undefined, page: 1
+    }));
+    expect(component.hasActiveFilters()).toBe(false);
   });
 
   it('debounces changes and avoids a duplicate request after manually applying a search', () => {

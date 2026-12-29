@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System;
 using System.Linq;
 using System.Threading;
@@ -131,9 +132,10 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
 
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
-            var search = request.Search.Trim().ToLower();
+            var search = request.Search.Trim().ToLowerInvariant();
+            var namePattern = ListQuery.NamePattern(search);
             query = query.Where(r =>
-                r.GuestName.ToLower().Contains(search) ||
+                (r.GuestName.ToLower().Contains(search) || (namePattern != null && Regex.IsMatch(r.GuestName.ToLower(), namePattern))) ||
                 (r.GuestPhone != null && r.GuestPhone.ToLower().Contains(search)) ||
                 r.ConfirmationCode.ToLower().Contains(search) ||
                 (r.Room != null && r.Room.RoomNumber.ToLower().Contains(search)));
@@ -141,11 +143,23 @@ public sealed class GetReservationsQueryHandler : IRequestHandler<GetReservation
 
         var totalCount = await query.CountAsync(cancellationToken);
         var page = request.Page < 1 ? 1 : request.Page;
-        var pageSize = request.PageSize < 1 ? 20 : (request.PageSize > 100 ? 100 : request.PageSize);
+        var pageSize = ListQuery.Size(request.PageSize);
 
-        var items = await query
-            .OrderByDescending(r => r.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "confirmationcode" => query.OrderField(r => r.ConfirmationCode, request.SortDirection),
+            "guestname" => query.OrderField(r => r.GuestName, request.SortDirection),
+            "checkindate" => query.OrderField(r => r.CheckInDate, request.SortDirection),
+            "totalamount" => query.OrderField(r => r.TotalAmount, request.SortDirection),
+            "status" => query.OrderField(r => r.Status, request.SortDirection),
+            "roomnumber" => query.OrderField(r => r.Room != null ? r.Room.RoomNumber : "", request.SortDirection),
+            "guestphone" => query.OrderField(r => r.GuestPhone, request.SortDirection),
+            _ => query.OrderByDescending(r => r.CreatedAtUtc)
+        };
+
+        var items = await ordered
+            .ThenBy(r => r.Id)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

@@ -486,13 +486,14 @@ export class AdminPlansPage implements OnInit {
     { key: 'code', label: 'adminPlans.planCode', value: p => p.code },
     { key: 'monthlyPrice', label: 'adminPlans.monthlyPrice', value: p => p.monthlyPrice },
     { key: 'yearlyPrice', label: 'adminPlans.yearlyPrice', value: p => p.yearlyPrice },
+    { key: 'maxStaff', label: 'adminPlans.maxUsers', value: p => p.maxStaff },
     { key: 'activeTenantsCount', label: 'dashboard.platform.partners', value: p => p.activeTenantsCount },
     { key: 'estimatedMonthlyRevenue', label: 'dashboard.platform.mrr', value: p => p.estimatedMonthlyRevenue },
     { key: 'maxProperties', label: 'adminPlans.maxProperties', value: p => p.maxProperties },
     { key: 'maxRooms', label: 'adminPlans.maxRooms', value: p => p.maxRooms },
     { key: 'isPopular', label: 'adminPlans.isPopular', value: p => p.isPopular ? 0 : 1 },
     { key: 'isActive', label: 'common.status', value: p => p.isActive ? 0 : 1 },
-  ], p => [p.name, p.code, p.description, ...(p.features ?? [])].join(' '));
+  ], p => [p.name, p.code, this.visibleDescription(p), ...this.visibleFeatures(p), p.description, ...(p.features ?? [])].join(' '));
 
   readonly isLoading = signal(false);
   readonly hasLoaded = signal(false);

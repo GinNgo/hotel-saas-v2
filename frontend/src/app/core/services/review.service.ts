@@ -1,5 +1,6 @@
+import { ListQueryService, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
@@ -32,7 +33,7 @@ const EMPTY_RESULT: PmsReviewsPagedResultDto = {
   items: [],
   totalCount: 0,
   page: 1,
-  pageSize: 20,
+  pageSize: DEFAULT_PAGE_SIZE,
   totalPages: 0,
   hasPreviousPage: false,
   hasNextPage: false,
@@ -45,7 +46,7 @@ export class ReviewService {
   private readonly apiUrl = `${environment.apiUrl}/reviews`;
 
   getReviews(filter?: GetPmsReviewsFilter): Observable<PmsReviewsPagedResultDto> {
-    let params = new HttpParams();
+    let params = ListQueryService.params(filter);
 
     if (filter?.propertyId) {
       params = params.set('propertyId', filter.propertyId);
@@ -58,15 +59,6 @@ export class ReviewService {
     }
     if (filter?.isPublished !== undefined && filter?.isPublished !== null) {
       params = params.set('isPublished', String(filter.isPublished));
-    }
-    if (filter?.search?.trim()) {
-      params = params.set('search', filter.search.trim());
-    }
-    if (filter?.page !== undefined && filter?.page !== null) {
-      params = params.set('page', filter.page.toString());
-    }
-    if (filter?.pageSize !== undefined && filter?.pageSize !== null) {
-      params = params.set('pageSize', filter.pageSize.toString());
     }
 
     return this.http

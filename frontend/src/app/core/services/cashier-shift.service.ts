@@ -1,5 +1,6 @@
+import { ListQueryService, ListOptions, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import {
@@ -24,10 +25,8 @@ export class CashierShiftService {
       .pipe(map(res => res.data ?? { hasActiveShift: false, shift: null }));
   }
 
-  getHistory(pageNumber = 1, pageSize = 20): Observable<CashierShiftHistoryResponse> {
-    const params = new HttpParams()
-      .set('pageNumber', pageNumber.toString())
-      .set('pageSize', pageSize.toString());
+  getHistory(pageNumber = 1, pageSize = DEFAULT_PAGE_SIZE, options: ListOptions = {}): Observable<CashierShiftHistoryResponse> {
+    const params = ListQueryService.params({ ...options, page: pageNumber, pageSize }, 'pageNumber');
 
     return this.http
       .get<ApiResponse<CashierShiftHistoryResponse>>(`${this.baseUrl}/history`, { params })

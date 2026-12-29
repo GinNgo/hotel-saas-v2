@@ -1,3 +1,6 @@
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,6 +36,9 @@ import { AlertService } from '../../core/services/alert.service';
   selector: 'app-support-grants-page',
   standalone: true,
   imports: [
+    ListSortHeaderComponent,
+    PaginationComponent,
+    ListControlsComponent,
     CommonModule,
     FormsModule,
     A11yModule,
@@ -75,7 +81,7 @@ import { AlertService } from '../../core/services/alert.service';
         <app-stat-card title="Đã thu hồi / Hết hạn" [value]="inactiveCount()" variant="slate">
           <i icon class="pi pi-history text-lg" aria-hidden="true"></i>
         </app-stat-card>
-        <app-stat-card title="Số hoạt động đã ghi nhận" [value]="auditLogs().length" variant="indigo">
+        <app-stat-card title="Hoạt động gần đây" [value]="auditLogs().length" variant="indigo">
           <i icon class="pi pi-list-check text-lg" aria-hidden="true"></i>
         </app-stat-card>
       </div>
@@ -92,7 +98,27 @@ import { AlertService } from '../../core/services/alert.service';
             <i class="pi pi-spin pi-spinner text-2xl text-emerald-600 mb-2" aria-hidden="true"></i>
             <p class="text-sm">Đang tải danh sách quyền hỗ trợ...</p>
           </div>
-        } @else if (grants().length === 0) {
+
+        } @else {
+          <div class="flex flex-wrap gap-2 px-4 pt-3">
+            <select aria-label="Trạng thái quyền hỗ trợ" [ngModel]="grantStatus()" (ngModelChange)="grantStatus.set($event)"
+              class="min-h-11 rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-slate-700">
+              <option value="">Mọi trạng thái</option>
+              <option value="ACTIVE">Đang hiệu lực</option>
+              <option value="REVOKED">Đã thu hồi</option>
+              <option value="EXPIRED">Đã hết hạn</option>
+            </select>
+            <select aria-label="Phạm vi quyền hỗ trợ" [ngModel]="grantScope()" (ngModelChange)="grantScope.set($event)"
+              class="min-h-11 rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-slate-700">
+              <option value="">Mọi phạm vi</option>
+              <option value="READ_ONLY">Chỉ đọc tổng quan</option>
+              <option value="DIAGNOSTIC">Chẩn đoán kỹ thuật</option>
+            </select>
+          </div>
+          <app-list-controls [list]="grantList" [live]="true" placeholder="Tìm nhân viên hỗ trợ hoặc lý do" />
+          @if (grants().length && !grantList.count()) {
+            <p class="px-4 py-3 text-sm" role="status">Không có quyền hỗ trợ phù hợp.</p>
+          } @else if (grants().length === 0) {
           <app-empty-state
             iconClass="pi pi-shield"
             title="Chưa cấp quyền hỗ trợ kỹ thuật nào"
@@ -103,7 +129,7 @@ import { AlertService } from '../../core/services/alert.service';
           />
         } @else {
           <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-            @for (g of grants(); track g.id) {
+            @for (g of grantList.rows(); track g.id) {
               <article class="p-4 space-y-2 text-xs">
                 <div class="flex items-start justify-between gap-2">
                   <div>
@@ -112,7 +138,7 @@ import { AlertService } from '../../core/services/alert.service';
                   </div>
                   <app-status-badge
                     [status]="g.status"
-                    [customLabel]="g.status === 'ACTIVE' ? 'Đang hiệu lực' : g.status === 'REVOKED' ? 'Đã thu hồi' : 'Đã hết hạn'"
+                    [customLabel]="grantLabel(g)"
                     [color]="g.isCurrentlyActive ? 'emerald' : g.status === 'REVOKED' ? 'rose' : 'slate'"
                   />
                 </div>
@@ -140,16 +166,16 @@ import { AlertService } from '../../core/services/alert.service';
             <table class="w-full text-left text-sm text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3.5 px-4">Nhân sự hỗ trợ</th>
-                  <th scope="col" class="py-3.5 px-4">Phạm vi</th>
+                  <th [appListSort]="grantList" field="targetSupportEmail" class="py-0 px-4">Nhân sự hỗ trợ</th>
+                  <th [appListSort]="grantList" field="scope" class="py-0 px-4">Phạm vi</th>
                   <th scope="col" class="py-3.5 px-4">Lý do cấp phép</th>
-                  <th scope="col" class="py-3.5 px-4">Hết hạn (UTC+7)</th>
-                  <th scope="col" class="py-3.5 px-4">Trạng thái</th>
+                  <th [appListSort]="grantList" field="expiresAtUtc" class="py-0 px-4">Hết hạn (UTC+7)</th>
+                  <th [appListSort]="grantList" field="status" class="py-0 px-4">Trạng thái</th>
                   <th scope="col" class="py-3.5 px-4 text-right">Hành động</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (g of grants(); track g.id) {
+                @for (g of grantList.rows(); track g.id) {
                   <tr>
                     <td class="py-3.5 px-4">
                       <div class="font-semibold text-slate-900 dark:text-slate-100">{{ g.targetSupportName }}</div>
@@ -161,7 +187,7 @@ import { AlertService } from '../../core/services/alert.service';
                     <td class="py-3.5 px-4">
                       <app-status-badge
                         [status]="g.status"
-                        [customLabel]="g.status === 'ACTIVE' ? 'Đang hiệu lực' : g.status === 'REVOKED' ? 'Đã thu hồi' : 'Đã hết hạn'"
+                        [customLabel]="grantLabel(g)"
                         [color]="g.isCurrentlyActive ? 'emerald' : g.status === 'REVOKED' ? 'rose' : 'slate'"
                       />
                     </td>
@@ -187,6 +213,9 @@ import { AlertService } from '../../core/services/alert.service';
               </tbody>
             </table>
           </div>
+          <app-pagination [page]="grantList.current()" [pageSize]="grantList.pageSize()" [totalCount]="grantList.count()"
+          (pageChange)="grantList.page.set($event)" (pageSizeChange)="grantList.resize($event)" />
+        }
         }
       </section>
 
@@ -194,25 +223,26 @@ import { AlertService } from '../../core/services/alert.service';
       <section class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-2xs">
         <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800">
           <h2 class="text-base font-bold text-slate-900 dark:text-slate-100">Nhật ký hoạt động hỗ trợ</h2>
-          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Bản ghi bất biến mọi hành động cấp phép, truy cập chẩn đoán và thu hồi.</p>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Tìm kiếm trong tối đa 100 hoạt động hỗ trợ gần nhất.</p>
         </div>
 
-        @if (auditLogs().length === 0) {
-          <p class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">Chưa có sự kiện nào được ghi nhận.</p>
+        <app-list-controls [list]="auditList" [live]="true" placeholder="Tìm người dùng, thao tác, đường dẫn, IP" />
+        @if (auditList.count() === 0) {
+          <p class="p-8 text-center text-xs text-slate-500 dark:text-slate-400">{{ auditList.search() ? 'Không có kết quả phù hợp.' : 'Chưa có sự kiện nào được ghi nhận.' }}</p>
         } @else {
           <div class="overflow-x-auto" role="region" aria-label="Lịch sử ủy quyền hỗ trợ" tabindex="0">
             <table class="w-full text-left text-xs text-slate-600 dark:text-slate-300">
               <thead class="bg-slate-50 dark:bg-slate-800 text-xs font-bold uppercase text-slate-500 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700">
                 <tr>
-                  <th scope="col" class="py-3 px-4">Thời gian (UTC+7)</th>
-                  <th scope="col" class="py-3 px-4">Hành động</th>
-                  <th scope="col" class="py-3 px-4">Người thực hiện</th>
+                  <th [appListSort]="auditList" field="createdAtUtc" class="py-0 px-4">Thời gian (UTC+7)</th>
+                  <th [appListSort]="auditList" field="action" class="py-0 px-4">Hành động</th>
+                  <th [appListSort]="auditList" field="actorEmail" class="py-0 px-4">Người thực hiện</th>
                   <th scope="col" class="py-3 px-4">Resource Path</th>
                   <th scope="col" class="py-3 px-4">IP Address</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                @for (log of auditLogs(); track log.id) {
+                @for (log of auditList.rows(); track log.id) {
                   <tr>
                     <td class="py-3 px-4 whitespace-nowrap font-mono tabular-nums">{{ log.createdAtUtc | businessDateTime }}</td>
                     <td class="py-3 px-4 font-mono font-bold text-slate-900 dark:text-slate-100">{{ log.action }}</td>
@@ -225,6 +255,8 @@ import { AlertService } from '../../core/services/alert.service';
             </table>
           </div>
         }
+        <app-pagination [page]="auditList.current()" [pageSize]="auditList.pageSize()" [totalCount]="auditList.count()"
+          (pageChange)="auditList.page.set($event)" (pageSizeChange)="auditList.resize($event)" />
       </section>
     </div>
 
@@ -342,7 +374,40 @@ export class SupportGrantsPage implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
 
   readonly grants = signal<SupportAccessGrantDto[]>([]);
+  readonly grantStatus = signal('');
+  readonly grantScope = signal('');
+  private readonly matchingGrants = computed(() => {
+    const status = this.grantStatus();
+    const scope = this.grantScope();
+    return this.grants().filter(grant =>
+      (!scope || grant.scope === scope) && (!status || this.effectiveStatus(grant) === status)
+    );
+  });
+
+  private effectiveStatus(grant: SupportAccessGrantDto): 'ACTIVE' | 'REVOKED' | 'EXPIRED' {
+    return grant.isCurrentlyActive ? 'ACTIVE' : grant.status === 'REVOKED' ? 'REVOKED' : 'EXPIRED';
+  }
+
+  grantLabel(grant: SupportAccessGrantDto): string {
+    const status = this.effectiveStatus(grant);
+    return status === 'ACTIVE' ? 'Đang hiệu lực' : status === 'REVOKED' ? 'Đã thu hồi' : 'Đã hết hạn';
+  }
+
+  readonly grantList = new LocalListService(this.matchingGrants, [
+    { key: 'targetSupportEmail', label: 'Email hỗ trợ', value: row => row.targetSupportEmail },
+    { key: 'scope', label: 'Phạm vi', value: row => row.scope },
+    { key: 'status', label: 'Trạng thái', value: row => this.grantLabel(row) },
+    { key: 'expiresAtUtc', label: 'Hết hạn', value: row => row.expiresAtUtc },
+  ],
+    row => [row.targetSupportEmail, row.targetSupportName, row.reason, row.scope, this.grantLabel(row)].join(' '),
+    () => [this.grantStatus(), this.grantScope()]);
   readonly auditLogs = signal<SupportAuditLogDto[]>([]);
+  readonly auditList = new LocalListService(this.auditLogs, [
+    { key: 'actorEmail', label: 'Người thực hiện', value: row => row.actorEmail || row.actorUserId },
+    { key: 'action', label: 'Thao tác', value: row => row.action },
+    { key: 'createdAtUtc', label: 'Thời gian', value: row => row.createdAtUtc },
+  ],
+    row => [row.actorEmail || row.actorUserId, row.action, row.resourcePath, row.ipAddress].join(' '));
   readonly supportUsers = signal<SupportUserOptionDto[]>([]);
 
   readonly isLoading = signal(false);
@@ -379,8 +444,7 @@ export class SupportGrantsPage implements OnInit {
 
   loadAll(): void {
     this.isLoading.set(true);
-    this.governanceService
-      .getTenantSupportGrants()
+    this.grantList.latest(this.governanceService.getTenantSupportGrants())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: list => {
@@ -393,8 +457,7 @@ export class SupportGrantsPage implements OnInit {
         }
       });
 
-    this.governanceService
-      .getTenantSupportAuditLogs()
+    this.auditList.latest(this.governanceService.getTenantSupportAuditLogs())
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: logs => this.auditLogs.set(logs || []),

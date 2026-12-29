@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
@@ -31,7 +32,7 @@ public sealed class GetInvoicesQueryHandler(
         }
 
         var page = Math.Max(1, request.Page);
-        var pageSize = Math.Clamp(request.PageSize, 1, 100);
+        var pageSize = ListQuery.Size(request.PageSize);
         var ledger = scope.Ledger(context);
 
         if (request.Status is { } status)
@@ -54,25 +55,44 @@ public sealed class GetInvoicesQueryHandler(
         if (!string.IsNullOrWhiteSpace(request.Search))
         {
             var term = request.Search.Trim().ToUpperInvariant();
+            var namePattern = ListQuery.NamePattern(term.ToLowerInvariant());
             ledger = ledger.Where(row =>
                 row.Invoice.InvoiceNumber.ToUpper().Contains(term) ||
-                row.Invoice.GuestName.ToUpper().Contains(term) ||
+                (row.Invoice.GuestName.ToUpper().Contains(term) || (namePattern != null && Regex.IsMatch(row.Invoice.GuestName.ToLower(), namePattern))) ||
                 row.Reservation.ConfirmationCode.ToUpper().Contains(term));
         }
 
         var totalCount = await ledger.CountAsync(cancellationToken);
-        var pagedRows = ledger
-            .OrderByDescending(row => row.Invoice.IssuedAtUtc)
+        var ordered = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "invoicenumber" => ledger.OrderField(row => row.Invoice.InvoiceNumber, request.SortDirection),
+            "guestname" => ledger.OrderField(row => row.Invoice.GuestName, request.SortDirection),
+            "grandtotal" => ledger.OrderField(row => row.Invoice.GrandTotal, request.SortDirection),
+            "issuedatutc" => ledger.OrderField(row => row.Invoice.IssuedAtUtc, request.SortDirection),
+            "confirmationcode" => ledger.OrderField(row => row.Reservation.ConfirmationCode, request.SortDirection),
+            _ => ledger.OrderByDescending(row => row.Invoice.IssuedAtUtc)
+        };
+
+        var pagedRows = ordered
             .ThenBy(row => row.Invoice.Id)
-            .Skip((page - 1) * pageSize)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize);
+
+        // Enrich only this page. A join does not preserve the order of its subquery.
+        var collected = InvoiceLedgerScope.WithCollectionRows(pagedRows, scope.Payments(context));
+        var display = request.SortBy?.Trim().ToLowerInvariant() switch
+        {
+            "invoicenumber" => collected.OrderField(i => i.InvoiceNumber, request.SortDirection),
+            "guestname" => collected.OrderField(i => i.GuestName, request.SortDirection),
+            "grandtotal" => collected.OrderField(i => i.GrandTotal, request.SortDirection),
+            "issuedatutc" => collected.OrderField(i => i.IssuedAtUtc, request.SortDirection),
+            "confirmationcode" => collected.OrderField(i => i.ConfirmationCode, request.SortDirection),
+            _ => collected.OrderByDescending(i => i.IssuedAtUtc)
+        };
 
         var items = totalCount == 0
             ? []
-            : await InvoiceLedgerScope
-                .WithCollectionRows(pagedRows, scope.Payments(context))
-                .OrderByDescending(item => item.IssuedAtUtc)
-                .ThenBy(item => item.Id)
+            : await display.ThenBy(item => item.Id)
                 .Select(item => new InvoiceListItemDto(
                     item.Id,
                     item.ReservationId,

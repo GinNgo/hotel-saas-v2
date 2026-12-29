@@ -1,10 +1,10 @@
 import { ListQueryService } from '../../core/services/list-query.service';
+import { CompactSortComponent } from '../../shared/components/list-controls/list-controls.component';
 import {
   ChangeDetectionStrategy,
   Component,
   DestroyRef,
   HostListener,
-  OnInit,
   ViewChild,
   computed,
   effect,
@@ -18,7 +18,7 @@ import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { ScrollingModule } from '@angular/cdk/scrolling';
-import { EMPTY, Subject, expand, finalize, map, reduce, takeUntil } from 'rxjs';
+import { EMPTY, Subscription, expand, map, reduce, timer } from 'rxjs';
 import { downloadBlob } from '../../core/utils/download-blob';
 import {
   BUSINESS_TIMEZONE, getStartOfDayUtc, getStartOfNextDayUtc, getTodayVnDateString
@@ -56,6 +56,7 @@ import { TranslatePipe } from '../../core/i18n';
     ScrollingModule,
     PageHeaderComponent,
     PaginationComponent,
+    CompactSortComponent,
     EmptyStateComponent,
     DateRangeFilterComponent,
     BusinessDatePipe,
@@ -207,8 +208,9 @@ import { TranslatePipe } from '../../core/i18n';
               <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
               <input
                 id="audit-search-input"
-                type="text"
-                [(ngModel)]="searchKeyword"
+                type="search"
+                [ngModel]="searchKeyword"
+                (ngModelChange)="onSearchChange($event)"
                 (keyup.enter)="onFilterChange()"
                 placeholder="Tìm theo tên nhân viên, email, chi nhánh, nội dung..."
                 class="w-full min-h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-all"
@@ -261,8 +263,6 @@ import { TranslatePipe } from '../../core/i18n';
               <div class="animate-spin motion-reduce:animate-none w-8 h-8 border-4 border-indigo-600 border-t-transparent rounded-full mx-auto"></div>
               <p class="text-xs font-semibold text-slate-500 dark:text-slate-400">Đang tải nhật ký hoạt động...</p>
             </div>
-          } @else if (errorMessage()) {
-            <button type="button" class="min-h-11 px-4" (click)="loadAuditLogs()">{{ 'common.retry' | t }}</button>
           } @else if (auditLogs().length === 0) {
             <div class="p-8">
               <app-empty-state
@@ -272,23 +272,9 @@ import { TranslatePipe } from '../../core/i18n';
               ></app-empty-state>
             </div>
           } @else {
-            <div class="flex gap-2 p-4 md:hidden">
-              <select aria-label="Sắp xếp nhật ký theo" class="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs"
-                      [ngModel]="sortField()" (ngModelChange)="toggleSort($event)">
-                <option value="createdAtUtc">Thời gian</option>
-                <option value="propertyName">Chi nhánh / Doanh nghiệp</option>
-                <option value="userFullName">Người thực hiện</option>
-                <option value="action">Hành động</option>
-                <option value="entityName">Đối tượng</option>
-              </select>
-              <button type="button" class="min-h-11 min-w-11 rounded-xl border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold"
-                      (click)="toggleSort(sortField())">
-                <i class="pi" [ngClass]="getSortIcon(sortField())" aria-hidden="true"></i>
-                {{ sortDirection() === 'asc' ? 'Tăng dần' : 'Giảm dần' }}
-              </button>
-            </div>
-
             <!-- Mobile Stacked Cards (<768px) -->
+            <app-compact-sort [columns]="list.columns" [field]="sortField()"
+                [direction]="sortDirection()" (changed)="toggleSort($event)" />
             <div class="md:hidden divide-y divide-slate-100 dark:divide-slate-800" data-testid="audit-mobile-cards">
               @for (log of auditLogs(); track log.id) {
                 <article class="p-4 space-y-2.5 text-xs">
@@ -575,7 +561,6 @@ import { TranslatePipe } from '../../core/i18n';
               [page]="currentPage()"
               [pageSize]="pageSize()"
               [totalCount]="totalRecords()"
-              [pageSizeOptions]="[10, 20, 50, 100]"
               (pageChange)="onPageChange($event)"
               (pageSizeChange)="onPageSizeChange($event)"
             ></app-pagination>
@@ -908,7 +893,7 @@ import { TranslatePipe } from '../../core/i18n';
     }
   `
 })
-export class AuditLogsPage implements OnInit {
+export class AuditLogsPage {
   private readonly auditLogService = inject(AuditLogService);
   private readonly authService = inject(AuthService);
   private readonly alertService = inject(AlertService);
@@ -922,20 +907,30 @@ export class AuditLogsPage implements OnInit {
   readonly tenantEntityOptions = TENANT_AUDIT_ENTITY_OPTIONS;
   readonly platformEntityOptions = PLATFORM_AUDIT_ENTITY_OPTIONS;
 
-  private readonly reload = new Subject<void>();
-  private appliedSearch?: string;
   readonly loading = signal(false);
   readonly exporting = signal(false);
   readonly errorMessage = signal('');
   readonly auditLogs = signal<AuditLogListItem[]>([]);
   readonly propertyOptions = signal<Array<{ id: string; name: string; code?: string | null }>>([]);
   readonly totalRecords = signal(0);
-  readonly list = new ListQueryService<AuditSortField>([], 'createdAtUtc', 'desc');
+  readonly list = new ListQueryService<AuditSortField>([
+    { key: 'createdAtUtc', label: 'Thời gian' },
+    { key: 'propertyName', label: 'Chi nhánh / Doanh nghiệp' },
+    { key: 'userFullName', label: 'Người thực hiện' },
+    { key: 'action', label: 'Hành động' },
+    { key: 'entityName', label: 'Đối tượng' }
+  ], 'createdAtUtc', 'desc');
   readonly currentPage = this.list.page;
   readonly pageSize = this.list.pageSize;
 
   readonly sortField = computed(() => this.list.sortBy() ?? 'createdAtUtc');
   readonly sortDirection = this.list.direction;
+
+  private listRequest?: Subscription;
+  private exportRequest?: Subscription;
+  private detailRequest?: Subscription;
+  private propertyRequest?: Subscription;
+  private pendingSearch?: Subscription;
 
   readonly isDetailModalOpen = signal(false);
   readonly isDetailLoading = signal(false);
@@ -948,6 +943,7 @@ export class AuditLogsPage implements OnInit {
   readonly canFilterByProperty = computed(
     () =>
       !this.isSuperAdmin() &&
+      this.authService.isTenantWide &&
       typeof this.authService.hasPermission === 'function' &&
       this.authService.hasPermission('PROPERTIES', 1)
   );
@@ -990,42 +986,28 @@ export class AuditLogsPage implements OnInit {
     return this.authService.hasPermission('AUDIT_LOGS', 1);
   });
 
-  private hasInitialLoaded = false;
-
   constructor() {
-    this.selectedPropertyId = this.authService.activePropertyId() || '';
-    try {
-      effect(() => {
-        const propId = this.authService.activePropertyId();
-        untracked(() => {
-          if (this.hasInitialLoaded && this.selectedPropertyId === (propId || '')) return;
-          this.selectedPropertyId = propId || '';
-          if (this.isAuthorized()) {
-            this.hasInitialLoaded = true;
-            this.currentPage.set(1);
-            this.loadAuditLogs();
-          }
-        });
+    effect(() => {
+      const property = this.authService.activePropertyId();
+      this.authService.activeRoleName();
+      const authorized = this.isAuthorized();
+      const canSelect = this.canFilterByProperty();
+      untracked(() => {
+        this.closeDetailModal();
+        this.propertyRequest?.unsubscribe();
+        this.propertyOptions.set([]);
+        this.selectedPropertyId = property || '';
+        if (authorized && canSelect) this.loadPropertyOptions();
+        this.currentPage.set(1);
+        this.loadAuditLogs();
       });
-    } catch {
-      // Bỏ qua trong môi trường kiểm thử không kích hoạt effect
-    }
-  }
-
-  ngOnInit(): void {
-    if (this.isAuthorized() && this.canFilterByProperty()) {
-      this.loadPropertyOptions();
-    }
-    if (!this.hasInitialLoaded && this.isAuthorized()) {
-      this.hasInitialLoaded = true;
-      this.loadAuditLogs();
-    }
+    });
   }
 
   private loadPropertyOptions(): void {
     const seeded = new Map<string, { id: string; name: string; code?: string | null }>();
     for (const m of this.authService.memberships || []) {
-      if (m.propertyId && !seeded.has(m.propertyId)) {
+      if (m.tenantId === this.authService.currentUser?.tenantId && m.propertyId && !seeded.has(m.propertyId)) {
         seeded.set(m.propertyId, {
           id: m.propertyId,
           name: m.propertyName || m.propertyCode || m.propertyId,
@@ -1041,7 +1023,7 @@ export class AuditLogsPage implements OnInit {
       return;
     }
 
-    this.propertyManagementService
+    this.propertyRequest = this.propertyManagementService
       .getTenantProperties()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1105,37 +1087,49 @@ export class AuditLogsPage implements OnInit {
       ? new Date(Date.parse(endExclusive) - 1).toISOString().replace('Z', '999Z')
       : undefined;
     return {
-      sortBy: this.sortField(),
-      sortDirection: this.sortDirection(),
       action: this.selectedAction.trim() || undefined,
       entityName: this.selectedEntityName.trim() || undefined,
       propertyId: this.getEffectivePropertyId(),
       fromUtc: fromUtc || undefined,
       toUtc,
+      sortBy: this.sortField(),
+      sortDirection: this.sortDirection(),
       search: this.searchKeyword.trim() || undefined
     };
   }
 
+  onSearchChange(keyword: string): void {
+    this.searchKeyword = keyword;
+    this.currentPage.set(1);
+    this.cancelRequests();
+    this.loading.set(true);
+    this.pendingSearch = timer(300).pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.loadAuditLogs());
+  }
+
+  private cancelRequests(): void {
+    this.pendingSearch?.unsubscribe();
+    this.listRequest?.unsubscribe();
+    this.exportRequest?.unsubscribe();
+    this.exporting.set(false);
+  }
+
   loadAuditLogs(): void {
-    this.reload.next();
+    this.cancelRequests();
     this.auditLogs.set([]);
     this.totalRecords.set(0);
-    this.loading.set(true);
+    this.loading.set(this.isAuthorized());
+    if (!this.isAuthorized()) return;
     this.errorMessage.set('');
 
-    const filters = this.auditFilters();
-    const nextSearch = filters.search ?? undefined;
-    if (this.appliedSearch !== nextSearch) this.currentPage.set(1);
-    this.appliedSearch = nextSearch;
     const params: AuditLogFilterParams = {
-      ...filters,
+      ...this.auditFilters(),
       page: this.currentPage(),
       pageSize: this.pageSize()
     };
 
-    this.auditLogService
+    this.listRequest = this.auditLogService
       .getAuditLogs(params)
-      .pipe(takeUntil(this.reload), takeUntilDestroyed(this.destroyRef))
+      .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: res => {
           this.loading.set(false);
@@ -1185,6 +1179,7 @@ export class AuditLogsPage implements OnInit {
     this.searchKeyword = '';
     this.list.setSort(null);
     this.dateRangeFilter?.clearWithoutEmit();
+    this.currentPage.set(1);
     this.loadAuditLogs();
   }
 
@@ -1192,7 +1187,7 @@ export class AuditLogsPage implements OnInit {
    * Xuất danh sách nhật ký hoạt động hiện tại ra file CSV theo chuẩn báo cáo kiểm toán doanh nghiệp.
    */
   exportToCsv(): void {
-    if (this.loading() || this.exporting() || this.errorMessage()) return;
+    if (!this.isAuthorized() || this.loading() || this.exporting() || this.errorMessage()) return;
     if (this.auditLogs().length === 0) {
       this.alertService.toastWarning('Không có dữ liệu nhật ký hoạt động để xuất file CSV.');
       return;
@@ -1214,7 +1209,7 @@ export class AuditLogsPage implements OnInit {
     const MAX_EXPORT_ROWS = 1000;
     let latestServerTotal = totalCount;
 
-    const baseParams = { ...this.auditFilters(), search: this.appliedSearch };
+    const baseParams = this.auditFilters();
     const fetchPage = (page: number) =>
       this.auditLogService
         .getAuditLogs({ ...baseParams, page, pageSize: EXPORT_PAGE_SIZE })
@@ -1223,7 +1218,7 @@ export class AuditLogsPage implements OnInit {
           return res.data;
         }));
 
-    fetchPage(1)
+    this.exportRequest = fetchPage(1)
       .pipe(
         expand((data, index) => {
           const currentPageNum = index + 1;
@@ -1244,16 +1239,16 @@ export class AuditLogsPage implements OnInit {
           acc.push(...data.items.slice(0, MAX_EXPORT_ROWS - acc.length));
           return acc;
         }, []),
-        takeUntil(this.reload),
-        takeUntilDestroyed(this.destroyRef),
-        finalize(() => this.exporting.set(false))
+        takeUntilDestroyed(this.destroyRef)
       )
       .subscribe({
         next: collected => {
+          this.exporting.set(false);
           const hitCap = collected.length >= MAX_EXPORT_ROWS && latestServerTotal > MAX_EXPORT_ROWS;
           this.generateAndDownloadCsv(collected, hitCap ? latestServerTotal : undefined);
         },
         error: () => {
+          this.exporting.set(false);
           this.alertService.toastError('Không thể tải đủ các trang nhật ký để xuất CSV. Vui lòng thử lại.');
         }
       });
@@ -1313,7 +1308,9 @@ export class AuditLogsPage implements OnInit {
     const now = new Date();
     const dateStr = getTodayVnDateString(now);
     const timeStr = this.formatVietnamTime(now.toISOString()).slice(0, 5).replace(':', '');
-    const propCode = this.authService.activePropertyCode() || 'HQ';
+    const propCode = this.isSuperAdmin() ? 'PLATFORM' : this.canFilterByProperty()
+      ? this.propertyOptions().find(p => p.id === this.selectedPropertyId)?.code || 'HQ'
+      : this.authService.activePropertyCode() || 'HQ';
     try {
       downloadBlob(blob, `audit_logs_${propCode}_${dateStr}_${timeStr}.csv`);
     } catch {
@@ -1349,12 +1346,14 @@ export class AuditLogsPage implements OnInit {
   }
 
   openDetail(id: string, itemPropertyId?: string | null): void {
+    if (!this.isAuthorized()) return;
+    this.detailRequest?.unsubscribe();
     this.isDetailModalOpen.set(true);
     this.isDetailLoading.set(true);
     this.selectedDetail.set(null);
 
-    const propId = itemPropertyId ?? this.getEffectivePropertyId() ?? this.authService.activePropertyId();
-    this.auditLogService
+    const propId = itemPropertyId ?? this.getEffectivePropertyId();
+    this.detailRequest = this.auditLogService
       .getAuditLogById(id, propId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1376,6 +1375,8 @@ export class AuditLogsPage implements OnInit {
   }
 
   closeDetailModal(): void {
+    this.detailRequest?.unsubscribe();
+    this.isDetailLoading.set(false);
     this.isDetailModalOpen.set(false);
     this.selectedDetail.set(null);
   }

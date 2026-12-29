@@ -1,5 +1,6 @@
+import { ListQueryService, ListOptions, DEFAULT_PAGE_SIZE } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
-import { HttpClient, HttpParams } from '@angular/common/http';
+import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { PagedResult } from '../models/api-response.model';
@@ -10,14 +11,8 @@ export class RoomTypeService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = `${environment.apiUrl}/room-types`;
 
-  getRoomTypes(search?: string, page = 1, pageSize = 50): Observable<PagedResult<RoomTypeDto>> {
-    let params = new HttpParams()
-      .set('page', page.toString())
-      .set('pageSize', pageSize.toString());
-
-    if (search && search.trim()) {
-      params = params.set('search', search.trim());
-    }
+  getRoomTypes(search?: string, page = 1, pageSize = DEFAULT_PAGE_SIZE, options: ListOptions = {}): Observable<PagedResult<RoomTypeDto>> {
+    const params = ListQueryService.params({ ...options, search: search ?? options.search, page, pageSize });
 
     return this.http.get<PagedResult<RoomTypeDto>>(this.apiUrl, { params });
   }

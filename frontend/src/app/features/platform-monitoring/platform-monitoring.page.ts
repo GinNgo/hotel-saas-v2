@@ -1,5 +1,3 @@
-import { TranslatePipe } from '../../core/i18n';
-import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -16,6 +14,11 @@ import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { catchError, forkJoin, of } from 'rxjs';
+import { TranslatePipe } from '../../core/i18n';
+import { AdminListControlsComponent, ListHeadersComponent, TableList } from '../admin-list-controls';
+import { ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header';
 import { StatCardComponent } from '../../shared/components/stat-card/stat-card.component';
 import {
@@ -91,11 +94,13 @@ const SERVICE_FALLBACKS: Record<string, { name: string; icon: string }> = {
   selector: 'app-platform-monitoring-page',
   standalone: true,
   imports: [
-    AdminListControlsComponent,
-    ListHeadersComponent,
-    TranslatePipe,
     CommonModule,
     FormsModule,
+    TranslatePipe,
+    AdminListControlsComponent,
+    ListHeadersComponent,
+    ListSortHeaderComponent,
+    PaginationComponent,
     RouterLink,
     PageHeaderComponent,
     StatCardComponent,
@@ -252,8 +257,12 @@ export class PlatformMonitoringPage implements OnInit {
       { key: 'tokens', label: 'platformList.tokens', value: row => row.tokens },
       { key: 'durationMs', label: 'platformList.latency', value: row => row.durationMs },
       { key: 'isFallback', label: 'platformList.responseSource', value: row => Number(row.isFallback) }
-    ], row => [row.feature, row.modelUsed, row.isFallback ? this.i18n.pick('Dự phòng Fallback', 'Fallback') : 'Gemini'].join(' '),
+    ], row => [row.feature, row.modelUsed, row.isFallback ? 'Fallback Dự phòng' : 'Gemini'].join(' '),
     { label: 'platformList.model', value: row => row.modelUsed }
+  );
+
+  readonly recentTraces = new LocalListService<PlatformTraceSummaryDto>(
+    computed(() => this.traceResult()?.traces ?? [])
   );
 
   constructor() {
@@ -353,6 +362,15 @@ export class PlatformMonitoringPage implements OnInit {
     if (this.busy()) return;
     this.traceWindowMinutes.set(1440);
     this.searchTraces();
+  }
+
+  changeTracePage(page: number): void {
+    this.recentTraces.page.set(page);
+    const rows = this.recentTraces.rows();
+    if (!rows.some(row => row.correlationId === this.selectedCorrelationId())) {
+      this.selectedCorrelationId.set(rows[0]?.correlationId ?? null);
+      this.copyNoticeText.set(null);
+    }
   }
 
   selectTrace(correlationId: string, toggle?: HTMLButtonElement): void {
@@ -558,9 +576,12 @@ export class PlatformMonitoringPage implements OnInit {
 
   private syncSelectedTrace(traces: PlatformTraceSummaryDto[]): void {
     const current = this.selectedCorrelationId();
-    if (current && traces.some(t => t.correlationId === current)) {
+    const index = traces.findIndex(t => t.correlationId === current);
+    if (index >= 0) {
+      this.recentTraces.page.set(Math.floor(index / this.recentTraces.pageSize()) + 1);
       return;
     }
+    this.recentTraces.page.set(1);
     this.selectedCorrelationId.set(traces[0]?.correlationId ?? null);
   }
 }

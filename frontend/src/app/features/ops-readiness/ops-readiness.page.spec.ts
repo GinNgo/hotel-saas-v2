@@ -264,6 +264,76 @@ describe('OpsReadinessPage — Live Health & Grafana Shortcuts', () => {
     expect(el.querySelector('[data-testid="obs-save-notice"]')?.textContent).toContain('Payload=Bật');
   });
 
+  it('keeps isolation totals independent of the category, search and column order', () => {
+    fixture.detectChanges();
+    const original = component.isolationResults();
+    const first = original[0];
+    component.checks.status.set(first.category);
+    component.checks.search.set(first.title.toUpperCase());
+    expect(component.checks.rows()).toEqual([first]);
+    const header: HTMLElement = fixture.nativeElement.querySelector('tr[appListHeaders] th') ??
+      fixture.nativeElement.querySelector('thead th');
+    header.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(header.getAttribute('aria-sort')).toBe('ascending');
+    expect(component.isolationResults()).toBe(original);
+    component.checks.reset();
+    expect(component.checks.rows()).toEqual(original);
+  });
+
+  it('applies only the newest Loki response and searches the explicitly selected sample logs', () => {
+    fixture.detectChanges();
+    const previous = new Subject<LokiLogQueryResultDto>();
+    mockHealthService.queryLokiLogs.mockReturnValueOnce(previous);
+    component.openObservabilityTab();
+    component.lokiSearchTerm.set('corr-live-1');
+    component.loadLokiLogs();
+    previous.next({ ...lokiLogs, entries: [] });
+    expect(component.lokiResult()?.entries).toEqual(lokiLogs.entries);
+    const first = component.structuredLogs()[0];
+    component.lokiSearchTerm.set(first.correlationId);
+    expect(component.filteredLogs()).toEqual([first]);
+    component.selectedLogLevel.set('Debug');
+    expect(component.filteredLogs()).toEqual([]);
+  });
+
+  it('paginates the matching live rows and restores the default scope on reset', () => {
+    fixture.detectChanges();
+    const entries = Array.from({ length: 13 }, (_, i) => ({
+      ...lokiLogs.entries[0], correlationId: 'log-' + i
+    }));
+    mockHealthService.queryLokiLogs.mockReturnValueOnce(of({ ...lokiLogs, entries, totalReturned: entries.length }));
+    component.selectedLogLevel.set('Warning');
+    component.lokiSearchTerm.set('  denied  ');
+    component.lokiWindowMinutes.set(15);
+    component.openObservabilityTab();
+    fixture.detectChanges();
+    expect(mockHealthService.queryLokiLogs).toHaveBeenLastCalledWith({
+      search: 'denied', level: 'Warning', minutes: 15, limit: 50
+    });
+    expect(component.liveLogs.rows()).toHaveLength(10);
+    component.liveLogs.page.set(2);
+    expect(component.liveLogs.rows()).toEqual(entries.slice(10));
+    component.resetLogFilters();
+    expect(component.liveLogs.page()).toBe(1);
+    expect(mockHealthService.queryLokiLogs).toHaveBeenLastCalledWith({
+      search: '', level: 'ALL', minutes: 60, limit: 50
+    });
+    expect(component.liveLogs.rows()).toEqual(lokiLogs.entries);
+  });
+
+  it('shows a failed check consistently in each layout and keeps the full pass count', () => {
+    const [first, second] = component.isolationResults();
+    component.isolationResults.set([{ ...first, passed: false }, { ...second, passed: true }]);
+    component.checks.search.set('fail');
+    component.checks.status.set(first.category);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(component.passedIsolationCount()).toBe(1);
+    expect(el.querySelector('tbody tr')?.textContent).toContain('FAIL');
+    expect(el.querySelector('[data-testid="isolation-cards"]')?.textContent).toContain('FAIL');
+  });
+
   it('shows offline banner gracefully when Loki is unavailable', () => {
     fixture.detectChanges();
     mockHealthService.queryLokiLogs.mockReturnValueOnce(

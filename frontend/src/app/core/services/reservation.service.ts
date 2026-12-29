@@ -1,4 +1,5 @@
 import { loadAllPages } from '../utils/load-all-pages';
+import { ListQueryService, ListOptions } from './list-query.service';
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
@@ -31,7 +32,7 @@ function normalizeReservation<T extends ReservationDto>(reservation: T): T {
   return normalized;
 }
 
-export interface GetReservationsFilter {
+export interface GetReservationsFilter extends ListOptions {
   propertyId: string;
   status?: number;
   from?: string;
@@ -82,10 +83,7 @@ export class ReservationService {
    * Retrieves a paginated list of reservations for the given property.
    */
   getReservations(filter: GetReservationsFilter): Observable<PagedResult<ReservationDto>> {
-    let params = new HttpParams()
-      .set('propertyId', filter.propertyId)
-      .set('page', (filter.page ?? 1).toString())
-      .set('pageSize', (filter.pageSize ?? 20).toString());
+    let params = ListQueryService.params(filter).set('propertyId', filter.propertyId);
 
     if (filter.status !== undefined && filter.status !== null) {
       params = params.set('status', filter.status.toString());
@@ -95,9 +93,6 @@ export class ReservationService {
     }
     if (filter.to) {
       params = params.set('to', filter.to);
-    }
-    if (filter.search && filter.search.trim()) {
-      params = params.set('search', filter.search.trim());
     }
 
     return this.http

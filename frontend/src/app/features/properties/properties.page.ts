@@ -1,3 +1,6 @@
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent } from '../../shared/components/list-controls/list-controls.component';
+import { LocalListService, listText } from '../../core/services/list-query.service';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -108,6 +111,8 @@ interface HttpErrorPayload {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     ArchivePropertyComponent,
+    PaginationComponent,
+    ListControlsComponent,
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
@@ -185,7 +190,7 @@ interface HttpErrorPayload {
           <div class="relative flex-1">
             <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true"></i>
             <input
-              type="text"
+              type="search"
               [ngModel]="searchQuery()"
               (ngModelChange)="searchQuery.set($event)"
               aria-label="Tìm theo tên chi nhánh, mã, địa chỉ, thành phố"
@@ -193,6 +198,13 @@ interface HttpErrorPayload {
               class="min-h-11 w-full pl-9 pr-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus:bg-white dark:focus:bg-slate-900 focus:outline-hidden focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition-all"
             />
           </div>
+          <select aria-label="Trạng thái hoạt động của chi nhánh"
+            class="min-h-11 rounded-xl border border-slate-200 bg-transparent px-3 text-sm dark:border-slate-700"
+            [ngModel]="operationFilter()" (ngModelChange)="operationFilter.set($event)">
+            <option value="all">Mọi trạng thái hoạt động</option>
+            <option value="active">Đang hoạt động</option>
+            <option value="inactive">Ngừng hoạt động hoặc bị tạm khóa</option>
+          </select>
         </div>
 
         <!-- Property Type Filter Chips -->
@@ -222,6 +234,7 @@ interface HttpErrorPayload {
         </div>
       </div>
 
+      <app-list-controls [list]="branchList" />
       <!-- Loading State -->
       @if (isLoading()) {
         <div class="py-16 flex flex-col items-center justify-center gap-3">
@@ -236,7 +249,7 @@ interface HttpErrorPayload {
       } @else {
         <!-- Properties Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          @for (prop of filteredProperties(); track prop.id) {
+          @for (prop of branchList.rows(); track prop.id) {
             <div
               class="bg-white rounded-2xl border border-slate-200/90 shadow-2xs hover:shadow-md transition-all duration-200 flex flex-col overflow-hidden group"
               [class.ring-2]="authService.activePropertyId() === prop.id"
@@ -448,6 +461,8 @@ interface HttpErrorPayload {
           }
         </div>
       }
+      <app-pagination [page]="branchList.current()" [pageSize]="branchList.pageSize()" [totalCount]="branchList.count()"
+          (pageChange)="branchList.page.set($event)" (pageSizeChange)="branchList.resize($event)" />
     </div>
 
     <!-- Create / Edit Property Modal Dialog -->
@@ -828,6 +843,7 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   togglingPublishId = signal<string | null>(null);
   searchQuery = signal<string>('');
   selectedType = signal<number | 'ALL'>('ALL');
+  readonly operationFilter = signal<'all' | 'active' | 'inactive'>('all');
 
   /** Đồng bộ 1-based C# enum PropertyType (1..8). */
   readonly propertyTypeOptions: readonly PropertyTypeSelectOption[] = [
@@ -910,9 +926,13 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
   });
 
   filteredProperties = computed(() => {
-    const query = this.searchQuery().trim().toLowerCase();
+    const query = listText(this.searchQuery());
     const type = this.selectedType();
     let list = this.properties();
+    const status = this.operationFilter();
+    if (status !== 'all') {
+      list = list.filter(p => this.isOperational(p) === (status === 'active'));
+    }
 
     if (type !== 'ALL') {
       list = list.filter(p => this.normalizePropertyType(p.propertyType) === type);
@@ -920,16 +940,24 @@ export class PropertiesPage implements OnInit, HasUnsavedChanges {
 
     if (query) {
       list = list.filter(p =>
-        p.name.toLowerCase().includes(query) ||
-        p.code.toLowerCase().includes(query) ||
-        p.address.toLowerCase().includes(query) ||
-        (p.city && p.city.toLowerCase().includes(query)) ||
-        (p.touristZoneName && p.touristZoneName.toLowerCase().includes(query))
+        listText(p.name).includes(query) ||
+        listText(p.code).includes(query) ||
+        listText(p.address).includes(query) ||
+        (p.city && listText(p.city).includes(query)) ||
+        (p.touristZoneName && listText(p.touristZoneName).includes(query))
       );
     }
 
     return list;
   });
+  readonly branchList = new LocalListService(this.filteredProperties, [
+    { key: 'name', label: 'Tên cơ sở', value: row => row.name },
+    { key: 'code', label: 'Mã cơ sở', value: row => row.code },
+    { key: 'city', label: 'Tỉnh thành', value: row => row.city },
+    { key: 'totalRooms', label: 'Số phòng', value: row => row.totalRooms },
+    { key: 'todayRevenue', label: 'Doanh thu', value: row => row.todayRevenue },
+  ],
+    undefined, () => [this.searchQuery(), this.selectedType(), this.operationFilter()]);
 
   ngOnInit(): void {
     this.loadProperties();

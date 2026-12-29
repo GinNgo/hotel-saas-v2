@@ -2,6 +2,9 @@ import { loadAllPages } from '../../core/utils/load-all-pages';
 import { SubscriptionService } from '../../core/services/subscription.service';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, of } from 'rxjs';
+import { PaginationComponent } from '../../shared/components/pagination/pagination.component';
+import { ListControlsComponent, ListSortHeaderComponent } from '../../shared/components/list-controls/list-controls.component';
+import { LocalListService } from '../../core/services/list-query.service';
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, DestroyRef, HostListener, OnInit, OnDestroy, inject, signal, computed, effect, untracked } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -38,7 +41,9 @@ export { getTodayVnDateString, addDaysToDateString };
   selector: 'app-rates',
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CommonModule, A11yModule, FormsModule, ReactiveFormsModule, EmptyStateComponent, SkeletonTableComponent, DatePicker, VndCurrencyPipe, TranslatePipe, ContextSelectorDialogComponent],
+  imports: [
+    ListSortHeaderComponent, PaginationComponent, ListControlsComponent,
+    CommonModule, A11yModule, FormsModule, ReactiveFormsModule, EmptyStateComponent, SkeletonTableComponent, DatePicker, VndCurrencyPipe, TranslatePipe, ContextSelectorDialogComponent],
   template: `
     <div class="max-w-6xl mx-auto space-y-6">
       <!-- Page Header -->
@@ -422,6 +427,14 @@ export { getTodayVnDateString, addDaysToDateString };
 
           <!-- Tab 1: Active & Upcoming Rates Table -->
           @if (activeTab() === 'rates') {
+            <select aria-label="Hiệu lực bảng giá" [ngModel]="rateStatus()" (ngModelChange)="rateStatus.set($event)"
+              class="mx-4 mt-3 min-h-11 rounded-lg border border-slate-200 bg-transparent px-3 text-sm dark:border-slate-700">
+              <option value="all">Mọi thời hạn</option>
+              <option value="active">Đang áp dụng</option>
+              <option value="upcoming">Sắp áp dụng</option>
+              <option value="expired">Hết hiệu lực</option>
+            </select>
+            <app-list-controls [list]="rateList" [live]="true" placeholder="Tìm ngày, giá hoặc lý do" />
             @if (isLoadingRates()) {
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <app-skeleton-table [rows]="4" />
@@ -442,7 +455,9 @@ export { getTodayVnDateString, addDaysToDateString };
                   <span>Thử lại</span>
                 </button>
               </div>
-            } @else if (rates().length === 0) {
+            } @else if (rates().length && !rateList.count()) {
+                <p class="px-4 py-3 text-sm" role="status">Không có mức giá phù hợp.</p>
+              } @else if (rates().length === 0) {
               <div class="py-12 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-3">
                 <div class="w-12 h-12 mx-auto rounded-full bg-amber-50 text-amber-600 flex items-center justify-center text-xl">
                   <i class="pi pi-calendar-times"></i>
@@ -468,7 +483,7 @@ export { getTodayVnDateString, addDaysToDateString };
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <!-- Mobile Stacked Cards (<768px) -->
                 <div class="md:hidden divide-y divide-slate-100" data-testid="rates-mobile-cards">
-                  @for (rate of rates(); track rate.id) {
+                  @for (rate of rateList.rows(); track rate.id) {
                     <article class="p-4 space-y-3 text-xs">
                       <div class="flex items-start justify-between gap-2">
                         <div class="font-mono font-semibold text-slate-800 flex items-center gap-1.5 flex-wrap">
@@ -524,17 +539,17 @@ export { getTodayVnDateString, addDaysToDateString };
                   <table class="w-full text-left border-collapse" aria-label="Bảng giá phòng theo khoảng ngày hiệu lực">
                     <thead>
                       <tr class="border-b border-slate-200/80 bg-slate-50/70 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                        <th scope="col" class="py-3 px-4">{{ 'rates.table.effectiveRange' | t }}</th>
+                        <th [appListSort]="rateList" field="effectiveFrom" class="py-0 px-4">{{ 'rates.table.effectiveRange' | t }}</th>
                         <th scope="col" class="py-3 px-4">{{ 'rates.table.status' | t }}</th>
-                        <th scope="col" class="py-3 px-4">{{ 'rates.table.firstHours' | t }}</th>
-                        <th scope="col" class="py-3 px-4">{{ 'rates.table.additionalHour' | t }}</th>
-                        <th scope="col" class="py-3 px-4">{{ 'rates.table.nightlyPrice' | t }}</th>
+                        <th [appListSort]="rateList" field="firstHoursPrice" class="py-0 px-4">{{ 'rates.table.firstHours' | t }}</th>
+                        <th [appListSort]="rateList" field="additionalHourPrice" class="py-0 px-4">{{ 'rates.table.additionalHour' | t }}</th>
+                        <th [appListSort]="rateList" field="nightlyPrice" class="py-0 px-4">{{ 'rates.table.nightlyPrice' | t }}</th>
                         <th scope="col" class="py-3 px-4">{{ 'rates.table.changeReason' | t }}</th>
                         <th scope="col" class="py-3 px-4 text-right">{{ 'rates.table.configuredAt' | t }}</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
-                      @for (rate of rates(); track rate.id) {
+                      @for (rate of rateList.rows(); track rate.id) {
                         <tr class="hover:bg-slate-50/80 transition-colors">
                           <!-- Khoảng ngày -->
                           <td class="py-3.5 px-4 font-mono font-semibold text-slate-800">
@@ -599,10 +614,13 @@ export { getTodayVnDateString, addDaysToDateString };
                 </div>
               </div>
             }
+            <app-pagination [page]="rateList.current()" [pageSize]="rateList.pageSize()" [totalCount]="rateList.count()"
+          (pageChange)="rateList.page.set($event)" (pageSizeChange)="rateList.resize($event)" />
           }
 
           <!-- Tab 2: Rate History & Interval Splitting Audit Table -->
           @if (activeTab() === 'history') {
+            <app-list-controls [list]="historyList" [live]="true" placeholder="Tìm thao tác, ngày, lý do hoặc giá" />
             @if (isLoadingHistory()) {
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <app-skeleton-table [rows]="4" />
@@ -623,7 +641,9 @@ export { getTodayVnDateString, addDaysToDateString };
                   <span>Thử lại tải lịch sử</span>
                 </button>
               </div>
-            } @else if (rateHistory().length === 0) {
+            } @else if (rateHistory().length && !historyList.count()) {
+                <p class="px-4 py-3 text-sm" role="status">Không có mức giá phù hợp.</p>
+              } @else if (rateHistory().length === 0) {
               <div class="py-12 px-4 text-center bg-white rounded-2xl border border-slate-200/80 shadow-2xs space-y-2">
                 <i class="pi pi-history text-2xl text-slate-400"></i>
                 <h3 class="text-sm font-bold text-slate-800">Chưa có lịch sử thay đổi bảng giá</h3>
@@ -633,7 +653,7 @@ export { getTodayVnDateString, addDaysToDateString };
               <div class="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden">
                 <!-- Mobile Stacked Cards (<768px) -->
                 <div class="md:hidden divide-y divide-slate-100" data-testid="rate-history-mobile-cards">
-                  @for (item of rateHistory(); track item.id) {
+                  @for (item of historyList.rows(); track item.id) {
                     <article class="p-4 space-y-2.5 text-xs">
                       <div class="flex items-start justify-between gap-2">
                         <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold border" [ngClass]="getActionBadgeClass(item.actionType)">
@@ -680,16 +700,16 @@ export { getTodayVnDateString, addDaysToDateString };
                   <table class="w-full text-left border-collapse" aria-label="Lịch sử thay đổi bảng giá và chia khoảng">
                     <thead>
                       <tr class="border-b border-slate-200/80 bg-slate-50/70 dark:bg-slate-800/70 text-[11px] font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider">
-                        <th scope="col" class="py-3 px-4">Thao tác</th>
+                        <th [appListSort]="historyList" field="actionType" class="py-0 px-4">Thao tác</th>
                         <th scope="col" class="py-3 px-4">Khoảng ngày áp dụng</th>
-                        <th scope="col" class="py-3 px-4">Giá qua đêm</th>
+                        <th [appListSort]="historyList" field="newNightlyPrice" class="py-0 px-4">Giá qua đêm</th>
                         <th scope="col" class="py-3 px-4">Lý do thay đổi</th>
-                        <th scope="col" class="py-3 px-4">Thời gian ghi nhận</th>
+                        <th [appListSort]="historyList" field="changedAtUtc" class="py-0 px-4">Thời gian ghi nhận</th>
                         <th scope="col" class="py-3 px-4 text-right">Người thực hiện</th>
                       </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100 text-xs">
-                      @for (item of rateHistory(); track item.id) {
+                      @for (item of historyList.rows(); track item.id) {
                         <tr class="hover:bg-slate-50/80 transition-colors">
                           <!-- Thao tác badge -->
                           <td class="py-3.5 px-4">
@@ -747,6 +767,8 @@ export { getTodayVnDateString, addDaysToDateString };
                 </div>
               </div>
             }
+            <app-pagination [page]="historyList.current()" [pageSize]="historyList.pageSize()" [totalCount]="historyList.count()"
+          (pageChange)="historyList.page.set($event)" (pageSizeChange)="historyList.resize($event)" />
           }
         }
       }
@@ -1163,7 +1185,40 @@ export class RatesPage implements OnInit, OnDestroy, HasUnsavedChanges {
   readonly roomTypes = signal<RoomTypeDto[]>([]);
   readonly selectedRoomTypeId = signal<string | null>(null);
   readonly rates = signal<RoomTypeRateDto[]>([]);
+  readonly rateStatus = signal<'all' | 'active' | 'upcoming' | 'expired'>('all');
+  private readonly matchingRates = computed(() => {
+    const status = this.rateStatus();
+    return status === 'all' ? this.rates() : this.rates().filter(rate => this.getRateStatus(rate) === status);
+  });
+  readonly rateList = new LocalListService(this.matchingRates, [
+    { key: 'effectiveFrom', label: 'Ngày bắt đầu', value: row => row.effectiveFrom },
+    { key: 'effectiveTo', label: 'Ngày kết thúc', value: row => row.effectiveTo },
+    { key: 'firstHoursPrice', label: 'Gói giờ đầu', value: row => row.firstHoursPrice },
+    { key: 'additionalHourPrice', label: 'Mỗi giờ thêm', value: row => row.additionalHourPrice },
+    { key: 'nightlyPrice', label: 'Giá đêm', value: row => row.nightlyPrice },
+  ],
+    row => [
+      row.effectiveFrom, row.effectiveTo, this.formatDate(row.effectiveFrom), this.formatDate(row.effectiveTo),
+      row.nightlyPrice, row.firstHoursPrice, row.additionalHourPrice, row.changeReason,
+      this.formatCurrency(row.nightlyPrice), this.formatCurrency(row.firstHoursPrice), this.formatCurrency(row.additionalHourPrice),
+    ].join(' '),
+    () => [this.propertyId(), this.selectedRoomTypeId(), this.rateStatus()]);
   readonly rateHistory = signal<RoomTypeRateAuditDto[]>([]);
+  readonly historyList = new LocalListService(this.rateHistory, [
+    { key: 'changedAtUtc', label: 'Ngày thay đổi', value: row => row.changedAtUtc },
+    { key: 'actionType', label: 'Thao tác', value: row => this.getActionLabel(row.actionType) },
+    { key: 'newNightlyPrice', label: 'Giá mới', value: row => row.newNightlyPrice },
+  ],
+    row => [
+      row.actionType, this.getActionLabel(row.actionType), row.changeReason,
+      row.oldNightlyPrice, row.newNightlyPrice, this.formatCurrency(row.newNightlyPrice),
+      row.oldNightlyPrice != null ? this.formatCurrency(row.oldNightlyPrice) : '',
+      row.oldEffectiveFrom, row.oldEffectiveTo, row.newEffectiveFrom, row.newEffectiveTo,
+      this.formatDate(row.oldEffectiveFrom), this.formatDate(row.oldEffectiveTo),
+      this.formatDate(row.newEffectiveFrom), this.formatDate(row.newEffectiveTo),
+      this.formatDateTime(row.changedAtUtc),
+    ].join(' '),
+    () => [this.propertyId(), this.selectedRoomTypeId()]);
 
   readonly modalTargetRoomTypeId = signal<string | null>(null);
   readonly modalTargetPropertyId = signal<string | null>(null);

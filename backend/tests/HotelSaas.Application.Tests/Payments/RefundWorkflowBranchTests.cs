@@ -267,9 +267,30 @@ public sealed class RefundWorkflowBranchTests
         foreach (int size in new[] { 0, 101 })
         {
             var byCode = await _list.Handle(query with { SearchTerm = "  res-other ", PageSize = size }, default);
-            Assert.Equal(20, byCode.PageSize);
+            Assert.Equal(size == 0 ? 10 : 100, byCode.PageSize);
             Assert.Equal(unrelated.Id, Assert.Single(byCode.Items).PaymentId);
         }
+    }
+
+    [Fact]
+    public async Task List_SortsRefundableAmountAndLimitsCollectedMoneyToTheSelectedBranch()
+    {
+        _refund.Reservation!.GuestName = "Nguyễn Văn An";
+        AddCollection(1_000_000m, PaymentStatus.Completed, null);
+        AddCollection(500_000m, PaymentStatus.Completed, null);
+        Data.Payments.Last().PropertyId = Guid.NewGuid();
+        var other = AddRefund("RES-ALT", Midnight);
+        other.Amount = 900_000m;
+        var result = await _list.Handle(new(Branch, SearchTerm: "nguyen", PageSize: 1,
+            SortBy: "amount", SortDirection: "asc"), default);
+
+        Assert.Equal(2, result.TotalCount);
+        var row = Assert.Single(result.Items);
+        Assert.Equal(_refund.Id, row.PaymentId);
+        Assert.Equal(1_000_000m, row.PaidAmount);
+        Assert.Equal(300_000m, row.CancellationFee);
+        var byId = await _list.Handle(new(Branch, SearchTerm: other.ReservationId.ToString()), default);
+        Assert.Equal(other.Id, Assert.Single(byId.Items).PaymentId);
     }
 
     [Fact]
