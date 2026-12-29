@@ -14,6 +14,8 @@ import {
   viewChild,
 } from '@angular/core';
 import { I18nService } from '../../core/i18n/i18n.service';
+import { copyPromoCode } from './public-clipboard.util';
+import { AlertService } from '../../core/services/alert.service';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -273,12 +275,13 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
           </div>
 
           <div class="flex items-center justify-between gap-3 mt-1 sm:mt-3" [attr.data-testid]="mobileSearchExpanded() ? 'mobile-quick-destination-tags' : null">
-            <div class="flex items-center gap-x-5 sm:gap-x-6 text-xs sm:text-sm overflow-x-auto min-w-0 whitespace-nowrap [scrollbar-width:none]">
+            <div role="group" [attr.aria-label]="i18n.pick('Tìm nhanh theo điểm đến', 'Quick search by destination')"
+                 class="grid grid-cols-3 w-full sm:w-auto sm:flex sm:flex-wrap items-center gap-x-1 sm:gap-x-6 text-sm min-w-0">
               <span class="hidden sm:inline font-semibold">{{ i18n.pick('Tìm nhanh', 'Quick search') }}</span>
               @for (place of quickDestinations; track place) {
                 <button
                   type="button"
-                  class="min-h-11 text-[var(--brand-primary)] hover:underline underline-offset-4 font-medium px-0.5"
+                  class="min-h-11 text-[var(--brand-primary)] hover:underline underline-offset-4 font-medium px-0.5 cursor-pointer rounded-md focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] focus-visible:-outline-offset-2 text-[13px] sm:text-sm leading-tight"
                   (click)="onPopularDestinationClick(place)"
                 >
                   {{ place }}
@@ -642,6 +645,7 @@ interface RawBookingPropertyInput extends Omit<Partial<PublicPropertyDto>, 'prop
 })
 export class BookingPageComponent implements OnInit {
   readonly i18n = inject(I18nService);
+  private readonly alertService = inject(AlertService);
   protected readonly isIllustration = isSystemFallbackImageUrl;
   readonly stayTypes: readonly PropertyType[] = ALL_PROPERTY_TYPES;
   private readonly publicBookingService = inject(PublicBookingService);
@@ -1897,9 +1901,7 @@ export class BookingPageComponent implements OnInit {
   onApplyPromoCode(code: string): void {
     const trimmed = code.trim();
     if (!trimmed) return;
-    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-      navigator.clipboard.writeText(trimmed).catch(() => {});
-    }
+    void copyPromoCode(trimmed, this.alertService, this.i18n);
     this.router.navigate(['/booking/explore'], {
       queryParams: {
         ...this.detailQueryParams(),

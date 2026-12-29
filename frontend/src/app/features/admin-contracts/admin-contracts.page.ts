@@ -70,10 +70,10 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-8 max-w-7xl mx-auto pb-12">
+    <div class="space-y-4 sm:space-y-8 max-w-7xl mx-auto pb-12">
       <!-- Header -->
       <div class="space-y-2">
-        <div class="flex items-center gap-2">
+        <div class="hidden sm:flex items-center gap-2">
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300">
             <i class="pi pi-file-edit text-xs" aria-hidden="true"></i> Platform Contracts
           </span>
@@ -120,22 +120,22 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
       }
       @if (hasLoaded()) {
       <!-- Stats Grid -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.totalContracts' | t }}</div>
+      <div class="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+        <div class="flex flex-col justify-between bg-white dark:bg-slate-900 px-2 py-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">{{ 'adminContracts.totalContracts' | t }}</div>
           <div class="text-2xl font-bold text-slate-900 dark:text-slate-100 mt-1 tabular-nums">{{ contracts().length }}</div>
         </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.statusActive' | t }}</div>
+        <div class="flex flex-col justify-between bg-white dark:bg-slate-900 px-2 py-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">{{ 'adminContracts.statusActive' | t }}</div>
           <div class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1 tabular-nums">{{ activeCount() }}</div>
         </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.pendingContracts' | t }}</div>
+        <div class="flex flex-col justify-between bg-white dark:bg-slate-900 px-2 py-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">{{ 'adminContracts.pendingContracts' | t }}</div>
           <div class="text-2xl font-bold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">{{ pendingCount() }}</div>
         </div>
-        <div class="bg-white dark:bg-slate-900 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
-          <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">{{ 'adminContracts.committedRevenue' | t }}</div>
-          <div class="text-xl font-bold text-indigo-700 dark:text-indigo-300 mt-1 tabular-nums">{{ totalValue() | vndCurrency }}</div>
+        <div class="col-span-full sm:col-span-1 flex flex-wrap items-center justify-between gap-1 sm:block bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 shadow-2xs">
+          <div class="text-xs font-medium text-slate-600 dark:text-slate-400 sm:uppercase">{{ 'adminContracts.committedRevenue' | t }}</div>
+          <div class="text-lg sm:text-xl font-bold text-indigo-700 dark:text-indigo-300 sm:mt-1 tabular-nums [overflow-wrap:anywhere]">{{ totalValue() | vndCurrency }}</div>
         </div>
       </div>
 
@@ -149,7 +149,7 @@ type ContractSortField = (typeof CONTRACT_COLUMNS)[number]['field'];
             type="search"
             [ngModel]="searchKeyword()"
             (ngModelChange)="searchKeyword.set($event)"
-            placeholder="Số hợp đồng, đối tác, đại diện, gói…"
+            placeholder="Số HĐ, đối tác"
             class="w-full min-h-11 pl-10 pr-3 py-2 text-sm rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
           />
         </div>

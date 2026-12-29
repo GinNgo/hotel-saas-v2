@@ -419,7 +419,8 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     component.fetchBooking('tok-token-expired');
     fixture.detectChanges();
     let compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.textContent).toContain('Thời gian giữ phòng đã hết hạn');
+    expect(compiled.querySelector('article')?.textContent).toContain('Đã hết hạn giữ phòng');
+    expect(compiled.querySelector('[data-testid="expired-hold-notice"] [role="status"]')?.textContent).toContain('Mã này không còn dùng để nhận phòng');
     expect(compiled.textContent).not.toContain('Xuất trình Mã đặt phòng tại quầy Lễ tân');
     expect(compiled.querySelector('.pi-qrcode')).toBeNull();
 
@@ -488,6 +489,23 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
     const expiredLinks = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
     const expiredRebookBtn = expiredLinks.find(el => el.textContent?.includes('Đặt phòng khác'));
     expect(expiredRebookBtn?.className).toContain('bg-[var(--brand-primary)]');
+    expect(expiredRebookBtn?.closest('[data-testid="expired-hold-notice"]')).not.toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="booking-status-footer"] a')).toBeNull();
+  });
+
+  it('shows a single rebooking action while local expiry awaits the updated booking status', () => {
+    fixture.detectChanges();
+    component.isHoldExpired.set(true);
+    fixture.detectChanges();
+    const article = (fixture.nativeElement as HTMLElement).querySelector('article')!;
+    expect(article.textContent).toContain('Đã hết hạn giữ phòng');
+    expect(article.textContent).not.toContain('Chờ thanh toán');
+    expect(article.querySelector('[data-testid="pending-payment-hub"]')).toBeNull();
+    expect(article.querySelector('[data-testid="expired-hold-notice"] a')?.textContent).toContain('Đặt phòng khác');
+    expect(article.querySelector('[data-testid="booking-status-footer"] a')).toBeNull();
+    const sheet = (fixture.nativeElement as HTMLElement).querySelector('.print-sheet');
+    expect(sheet?.textContent).toContain('THÔNG TIN ĐẶT PHÒNG — ĐÃ HẾT HẠN');
+    expect(sheet?.textContent).not.toContain('Hạn thanh toán giữ phòng:');
   });
 
   // 19. FIX 07: In ấn an toàn, tiêu đề đúng và không bao giờ hiển thị Smart Lock PIN trên màn hình hoặc bản in
@@ -1506,7 +1524,7 @@ describe('BookingStatusPage (T02 — Theo dõi trạng thái đặt phòng khôn
       expect(component.isHoldExpired()).toBe(true);
       expect(mockBookingService.getBookingByToken).toHaveBeenCalledWith('tok-token-aaa');
       const compiled = fixture.nativeElement as HTMLElement;
-      expect(compiled.textContent).toContain('Thời gian giữ phòng đã hết. Vui lòng tìm và chọn phòng lại.');
+      expect(compiled.querySelector('[data-testid="expired-hold-notice"]')?.textContent).toContain('Chọn ngày lưu trú để xem phòng trống và giá hiện tại.');
       vi.useRealTimers();
     });
 
@@ -2752,8 +2770,8 @@ describe('T04-B — Guest Booking Cancellation Workflow & Preview UI', () => {
       expect(tokenInput?.className).toContain('placeholder:font-sans');
       expect(tokenInput?.className).toContain('min-h-11');
       expect(tokenInput?.getAttribute('aria-describedby')).toContain('lookup-token-hint');
-      expect(tokenInput?.getAttribute('placeholder')).toBe('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ');
-      expect(compiled.querySelector('#lookup-token-hint')?.textContent).toContain('Tra cứu ngay');
+      expect(tokenInput?.getAttribute('placeholder')).toBe('Ví dụ RES-AB3K7M');
+      expect(compiled.querySelector('#lookup-token-hint')?.textContent).toContain('mã tra cứu bảo mật');
       const label = compiled.querySelector('label[for="status-token-input"]');
       expect(label?.textContent).toContain('Mã đặt phòng hoặc mã tra cứu bảo mật');
       const emptySection = compiled.querySelector('section');

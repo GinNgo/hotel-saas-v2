@@ -1305,29 +1305,44 @@ export interface TimelineDateCol {
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <!-- Số phòng -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-crud-number" class="block text-xs font-bold text-slate-700">
                   Số phòng / Mã phòng <span class="text-rose-500">*</span>
                 </label>
+                @let numberInvalid = showRoomError('roomNumber');
                 <input
+                  id="room-crud-number"
+                  [attr.aria-invalid]="numberInvalid"
+                  [attr.aria-describedby]="numberInvalid ? 'room-crud-number-error' : null"
                   type="text"
                   formControlName="roomNumber"
                   placeholder="VD: 101, 205, V01..."
                   class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono font-bold focus:border-emerald-600 focus:outline-hidden bg-white"
                 />
+                @if (numberInvalid) {
+                  <p id="room-crud-number-error" role="alert" class="text-xs text-rose-700">Nhập số phòng từ 1 đến 20 ký tự, không để trống.</p>
+                }
               </div>
 
               <!-- Tầng -->
               <div class="space-y-1.5">
-                <label class="block text-xs font-bold text-slate-700">
+                <label for="room-crud-floor" class="block text-xs font-bold text-slate-700">
                   Tầng <span class="text-rose-500">*</span>
                 </label>
+                @let floorInvalid = showRoomError('floor');
                 <input
+                  id="room-crud-floor"
+                  [attr.aria-invalid]="floorInvalid"
+                  [attr.aria-describedby]="floorInvalid ? 'room-crud-floor-error' : null"
                   type="number"
-                  min="1"
-                  max="100"
+                  min="0"
+                  max="2147483647"
+                  step="1"
                   formControlName="floor"
                   class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm font-mono focus:border-emerald-600 focus:outline-hidden bg-white"
                 />
+                @if (floorInvalid) {
+                  <p id="room-crud-floor-error" role="alert" class="text-xs text-rose-700">Nhập số tầng là số nguyên không âm, tối đa 2.147.483.647.</p>
+                }
               </div>
             </div>
 
@@ -1349,13 +1364,20 @@ export interface TimelineDateCol {
 
             <!-- Ghi chú kỹ thuật -->
             <div class="space-y-1.5">
-              <label class="block text-xs font-bold text-slate-700">Ghi chú phòng (Hướng nhìn, đặc điểm)</label>
+              <label for="room-crud-notes" class="block text-xs font-bold text-slate-700">Ghi chú phòng (Hướng nhìn, đặc điểm)</label>
+              @let notesInvalid = showRoomError('notes');
               <input
+                id="room-crud-notes"
+                [attr.aria-invalid]="notesInvalid"
+                [attr.aria-describedby]="notesInvalid ? 'room-crud-notes-error' : null"
                 type="text"
                 formControlName="notes"
                 placeholder="VD: Phòng góc có ban công hướng sông, gần thang máy..."
                 class="w-full h-10 px-3.5 rounded-xl border border-slate-300 text-xs sm:text-sm focus:border-emerald-600 focus:outline-hidden bg-white"
               />
+              @if (notesInvalid) {
+                <p id="room-crud-notes-error" role="alert" class="text-xs text-rose-700">Ghi chú phòng tối đa 500 ký tự.</p>
+              }
             </div>
 
             @if (editingRoom()) {
@@ -1787,10 +1809,10 @@ export class RoomsPage implements OnInit, OnDestroy {
   isSubmittingRoomCrud = signal<boolean>(false);
 
   roomCrudForm: FormGroup = this.fb.group({
-    roomNumber: ['', [Validators.required, Validators.maxLength(20)]],
-    floor: [1, [Validators.required, Validators.min(1), Validators.max(100)]],
+    roomNumber: ['', [Validators.required, Validators.maxLength(20), Validators.pattern(/\S/)]],
+    floor: [1, [Validators.required, Validators.min(0), Validators.max(2147483647), Validators.pattern(/^\d+$/)]],
     roomTypeId: ['', [Validators.required]],
-    notes: [''],
+    notes: ['', Validators.maxLength(500)],
     isActive: [true]
   });
 
@@ -2724,6 +2746,11 @@ export class RoomsPage implements OnInit, OnDestroy {
   closeRoomCrudModal(): void {
     this.isRoomCrudModalOpen.set(false);
     this.editingRoom.set(null);
+  }
+
+  protected showRoomError(field: 'roomNumber' | 'floor' | 'notes'): boolean {
+    const control = this.roomCrudForm.controls[field];
+    return control.invalid && (control.dirty || control.touched);
   }
 
   submitRoomCrud(): void {

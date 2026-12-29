@@ -910,8 +910,8 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       const input = compiled.querySelector('#status-token-input') as HTMLInputElement | null;
       const hint = compiled.querySelector('#lookup-token-hint');
       expect(input?.getAttribute('aria-describedby')).toContain('lookup-token-hint');
-      expect(hint?.textContent).toContain('LS-2026...');
-      expect(hint?.textContent).toContain('trang xác nhận / email giữ phòng');
+      expect(hint?.textContent).toContain('RES-AB3K7M');
+      expect(hint?.textContent).toContain('trang xác nhận hoặc trong email giữ phòng');
 
       const submitBtn = compiled.querySelector('button[type="submit"]') as HTMLButtonElement | null;
       expect(submitBtn).not.toBeNull();
@@ -926,7 +926,9 @@ describe('BookingLookupPageComponent (T02 — Tra cứu và trạng thái không
       expect(submitBtn?.className).toContain('disabled:cursor-not-allowed');
       expect(submitBtn?.className).not.toContain('disabled:opacity-50');
       expect(input?.className).toContain('placeholder:font-sans');
-      expect(input?.getAttribute('placeholder')).toBe('Nhập mã LS-2026... hoặc mã tra cứu giữ chỗ');
+      expect(input?.getAttribute('placeholder')).toBe('Ví dụ RES-AB3K7M');
+      expect(input?.getAttribute('autocapitalize')).toBe('off');
+      expect(input?.getAttribute('spellcheck')).toBe('false');
       const label = compiled.querySelector('label[for="status-token-input"]');
       expect(label?.textContent).toContain('Mã đặt phòng hoặc mã tra cứu bảo mật');
 

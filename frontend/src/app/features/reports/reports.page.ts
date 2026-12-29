@@ -451,9 +451,9 @@ export class ReportsPage implements OnInit {
   }
 
   /** Formats relative percentage change against the prior period. */
-  formatDeltaPercent(value: number | null | undefined): string {
+  formatDeltaPercent(value: number | null | undefined, previous?: number | null): string {
     if (value == null || !Number.isFinite(value)) {
-      return this.i18n.t('reports.summary.noBase');
+      return this.i18n.t(previous === 0 ? 'reports.summary.noBase' : 'reports.summary.unavailable');
     }
     const sign = value > 0 ? '+' : '';
     return `${sign}${value.toLocaleString(this.i18n.isVietnamese() ? 'vi-VN' : 'en-US')}%`;

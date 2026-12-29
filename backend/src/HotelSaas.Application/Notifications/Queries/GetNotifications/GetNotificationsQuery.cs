@@ -94,7 +94,7 @@ public sealed class GetNotificationsQueryHandler
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
             .OrderByDescending(n => n.CreatedAtUtc)
-            .Skip((page - 1) * pageSize)
+            .Skip(ListQuery.Offset(page, pageSize))
             .Take(pageSize)
             .ToListAsync(cancellationToken);
 

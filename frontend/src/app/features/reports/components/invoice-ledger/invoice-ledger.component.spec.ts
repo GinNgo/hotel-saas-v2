@@ -184,6 +184,41 @@ describe('InvoiceLedgerComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('VNP-9988');
   });
 
+  it('handles Escape only inside the detail drawer and stops it reaching other dialogs', () => {
+    fixture.detectChanges();
+    component.openInvoiceDetail('inv-1');
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const escape = () => new KeyboardEvent('keydown', { key: 'Escape', bubbles: true });
+    document.dispatchEvent(escape());
+    expect(component.drawerOpen()).toBe(true);
+
+    const onParentKey = vi.fn();
+    host.addEventListener('keydown', onParentKey);
+    host.querySelector<HTMLElement>('[role="dialog"] button')!.dispatchEvent(escape());
+    fixture.detectChanges();
+    expect(onParentKey).not.toHaveBeenCalled();
+    expect(host.querySelector('[role="dialog"]')).toBeNull();
+    expect(component.selectedInvoiceId()).toBeNull();
+    expect(component.selectedInvoice()).toBeNull();
+  });
+
+  it('discards a pending invoice response after Escape', () => {
+    const pending = new Subject<InvoiceDetailDto>();
+    mockInvoiceService.getInvoiceById.mockReturnValueOnce(pending);
+    fixture.detectChanges();
+    component.openInvoiceDetail('inv-1');
+    fixture.detectChanges();
+
+    fixture.nativeElement.querySelector('[role="dialog"] button')
+      .dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    pending.next(sampleDetail);
+    expect(component.isLoadingDetail()).toBe(false);
+    expect(component.drawerOpen()).toBe(false);
+    expect(component.selectedInvoice()).toBeNull();
+  });
+
   it('applies status and search filters starting from page 1', () => {
     fixture.detectChanges();
     component.page.set(3);

@@ -1,7 +1,8 @@
 import '@angular/compiler';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { I18nService } from '../../core/i18n';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { BehaviorSubject, Subject, of } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -29,7 +30,7 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
   const PROP_A = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
   const PROP_B = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
-  function createDashboard(initialPermissions: Set<string>, initialPropId: string | null = PROP_A) {
+  function setupDashboard(initialPermissions: Set<string>, initialPropId: string | null = PROP_A) {
     const granted = new Set(initialPermissions);
     const activePropertyId = signal<string | null>(initialPropId);
     const currentUser$ = new BehaviorSubject({ id: 'user-1', fullName: 'Staff', globalRole: 'TenantStaff' });
@@ -73,6 +74,7 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
     const platformGovernanceService = {
       getDashboardSummary: vi.fn(() => of({
         totalRooms: 10,
+        readyRatePercent: 60,
         cleanRooms: 6,
         occupiedRooms: 2,
         dirtyRooms: 2,
@@ -96,8 +98,7 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
       imports: [DashboardPage],
       providers: [
         { provide: AuthService, useValue: authMock },
-        { provide: ActivatedRoute, useValue: { queryParams: of({}), snapshot: { queryParams: {} } } },
-        { provide: Router, useValue: { navigate: vi.fn() } },
+        provideRouter([]),
         { provide: NotificationService, useValue: { toastSuccess: vi.fn(), toastError: vi.fn(), toastInfo: vi.fn() } },
         { provide: RoomService, useValue: roomService },
         { provide: ReservationService, useValue: reservationService },
@@ -109,9 +110,7 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
       ]
     });
 
-    const page = TestBed.runInInjectionContext(() => new DashboardPage());
     return {
-      page,
       currentUser$,
       propertyService,
       subscriptionService,
@@ -125,6 +124,38 @@ describe('DashboardPage — Permission-Gating & Context Isolation Regression (We
       auditLogService
     };
   }
+
+  function createDashboard(initialPermissions: Set<string>, initialPropId: string | null = PROP_A) {
+    const services = setupDashboard(initialPermissions, initialPropId);
+    const page = TestBed.runInInjectionContext(() => new DashboardPage());
+    return { ...services, page };
+  }
+
+  it('updates room and payment labels without refetching when the locale changes', () => {
+    const { paymentService, platformGovernanceService } = setupDashboard(new Set(['DASHBOARD', 'PAYMENTS']));
+    const fixture = TestBed.createComponent(DashboardPage);
+    const i18n = TestBed.inject(I18nService);
+    const initial = i18n.locale();
+    const root: HTMLElement = fixture.nativeElement;
+    try {
+      for (const [locale, chain, room, cashier, cash] of [
+        ['vi', 'Chuỗi khách sạn', 'Sạch', 'Thu ngân hôm nay', 'Tiền mặt'],
+        ['en', 'Hotel chain', 'Clean', 'Cashier today', 'Cash'],
+        ['vi', 'Chuỗi khách sạn', 'Sạch', 'Thu ngân hôm nay', 'Tiền mặt']
+      ] as const) {
+        i18n.setLocale(locale);
+        fixture.detectChanges();
+        expect(fixture.componentInstance.tenantBrandName()).toBe(chain);
+        expect(root.querySelector('.legend')?.textContent).toContain(room);
+        expect(root.textContent).toContain(cashier);
+        expect(Array.from(root.querySelectorAll('dt'), el => el.textContent?.trim())).toContain(cash);
+      }
+      expect(platformGovernanceService.getDashboardSummary).toHaveBeenCalledTimes(1);
+      expect(paymentService.getPaymentSummary).toHaveBeenCalledTimes(1);
+    } finally {
+      i18n.setLocale(initial);
+    }
+  });
 
   afterEach(() => {
     vi.restoreAllMocks();

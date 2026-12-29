@@ -15,6 +15,7 @@ import { of, timer } from 'rxjs';
 import { I18nService } from '../../core/i18n/i18n.service';
 import { PublicBookingService } from '../../core/services/public-booking.service';
 import { AlertService } from '../../core/services/alert.service';
+import { copyPromoCode } from './public-clipboard.util';
 import { PromotionDealDto } from '../../core/models/public-booking.model';
 import { readPublicStay } from '../../core/models/public-stay-context';
 import { BreadcrumbItem } from '../../core/services/breadcrumb.utils';
@@ -555,12 +556,7 @@ export class PromotionsPageComponent implements OnInit {
       });
       return;
     }
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(deal.code).catch(() => {});
-    }
-    this.alertService.toastSuccess(
-      this.i18n.pick(`Đã sao chép mã ưu đãi ${deal.code}! Chuyển đến trang tìm phòng...`, 'Promo code ' + deal.code + ' copied! Opening room search...')
-    );
+    void copyPromoCode(deal.code, this.alertService, this.i18n);
 
     const queryParams: Record<string, string | number> = {
       ...this.stayQueryParams(),

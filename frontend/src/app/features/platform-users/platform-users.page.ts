@@ -37,7 +37,7 @@ import {
 } from '../../core/services/platform-governance.service';
 import { AlertService } from '../../core/services/alert.service';
 import { AuthService } from '../../core/services/auth.service';
-import { TranslatePipe } from '../../core/i18n';
+import { I18nService, TranslatePipe } from '../../core/i18n';
 
 type RoleFilterOption = 'ALL' | PlatformGlobalRole;
 type StatusFilterOption = 'ALL' | 'ACTIVE' | 'LOCKED';
@@ -85,7 +85,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="space-y-6 max-w-7xl mx-auto pb-12">
+    <div class="space-y-4 sm:space-y-6 max-w-7xl mx-auto pb-12">
       <app-page-header
         [title]="'platformUsers.title' | t"
         [subtitle]="'platformUsers.subtitle' | t"
@@ -93,7 +93,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
         <button
           type="button"
           (click)="loadUsers()"
-          class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+          class="inline-flex items-center justify-center gap-2 min-h-11 px-2 sm:px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
         >
           <i class="pi pi-refresh" [class.animate-spin]="isLoading()" aria-hidden="true"></i>
           <span>{{ 'common.refresh' | t }}</span>
@@ -103,7 +103,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
           type="button"
           data-testid="open-create-admin-btn"
           (click)="openCreateModal()"
-          class="inline-flex items-center justify-center gap-2 min-h-11 px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+          class="inline-flex items-center justify-center gap-2 min-h-11 px-2 sm:px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-2xs transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
         >
           <i class="pi pi-user-plus text-sm" aria-hidden="true"></i>
           <span>{{ 'platformUsers.createAdmin' | t }}</span>
@@ -112,17 +112,17 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
 
       <!-- KPI Overview -->
       @if (hasSummary() && !loadFailed()) {
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <app-stat-card
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4">
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]"
             [title]="'platformUsers.totalUsers' | t"
             [value]="summary().totalUsers"
-            [subtitle]="summary().activeCount + ' hoạt động • ' + summary().lockedCount + ' đã khóa'"
+            [subtitle]="summary().activeCount + (vi() ? ' hoạt động • ' : ' active • ') + summary().lockedCount + (vi() ? ' đã khóa' : ' locked')"
             variant="slate"
           >
             <i icon class="pi pi-users text-lg" aria-hidden="true"></i>
           </app-stat-card>
 
-          <app-stat-card
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]"
             [title]="'platformUsers.superAdminCount' | t"
             [value]="summary().superAdminCount"
             variant="indigo"
@@ -130,7 +130,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             <i icon class="pi pi-shield text-lg" aria-hidden="true"></i>
           </app-stat-card>
 
-          <app-stat-card
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]"
             [title]="'platformUsers.tenantStaffCount' | t"
             [value]="summary().tenantStaffCount"
             variant="emerald"
@@ -138,7 +138,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
             <i icon class="pi pi-building text-lg" aria-hidden="true"></i>
           </app-stat-card>
 
-          <app-stat-card
+          <app-stat-card class="adaptive [overflow-wrap:anywhere]"
             [title]="'platformUsers.customerCount' | t"
             [value]="summary().customerCount"
             variant="amber"
@@ -687,6 +687,7 @@ function extractApiErrorMessage(err: unknown, fallback: string): string {
   `
 })
 export class PlatformUsersPage implements OnInit {
+  readonly vi = inject(I18nService).isVietnamese;
   private readonly governanceService = inject(PlatformGovernanceService);
   private readonly alertService = inject(AlertService);
   private readonly authService = inject(AuthService);

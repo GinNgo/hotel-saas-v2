@@ -93,6 +93,8 @@ export class NotificationService {
   private readonly seenNotificationIds = new Set<string>();
   private readonly restNotificationIds = new Set<string>();
   private transport: RealtimeNotificationTransport | null = null;
+  private contextVersion = 0;
+  private connectingVersion: number | null = null;
   private unsubscribeTransportEvent: (() => void) | null = null;
   private unsubscribeTransportState: (() => void) | null = null;
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null;
@@ -242,6 +244,7 @@ export class NotificationService {
    * Đăng ký adapter kết nối thời gian thực (SignalR hoặc Monitor transport).
    */
   registerTransport(transport: RealtimeNotificationTransport | null): void {
+    this.contextVersion++;
     const previousTransport = this.transport;
     this.teardownTransportListeners();
     if (previousTransport && previousTransport !== transport) {
@@ -266,7 +269,7 @@ export class NotificationService {
     if (transport.onStateChange) {
       this.unsubscribeTransportState = transport.onStateChange(state => {
         this.connectionState.set(state);
-        if (state === 'disconnected' && this.hasValidActiveContext()) {
+        if (state === 'disconnected' && this.hasValidActiveContext() && this.connectingVersion !== this.contextVersion) {
           this.scheduleAutoReconnect();
         } else if (state === 'connected') {
           this.reconnectAttempts = 0;
@@ -308,6 +311,7 @@ export class NotificationService {
     this.activePropertyId.set(normProperty);
 
     if (contextChanged) {
+      const version = ++this.contextVersion;
       this.clearReconnectTimer();
       this.reconnectAttempts = 0;
       this.seenNotificationIds.clear();
@@ -321,6 +325,10 @@ export class NotificationService {
         } catch {
           // Bỏ qua lỗi ngắt kết nối cũ khi chuyển chi nhánh
         }
+        if (version !== this.contextVersion) return;
+        // Intentional disconnects also emit "disconnected". The new branch connects below.
+        this.clearReconnectTimer();
+        this.reconnectAttempts = 0;
       }
     }
 
@@ -349,6 +357,7 @@ export class NotificationService {
    * Dọn dẹp toàn bộ listener, bộ đếm reconnect, cache lưu trữ và danh sách thông báo khi đăng xuất.
    */
   async cleanupOnLogout(): Promise<void> {
+    const version = ++this.contextVersion;
     const prevTenant = this.activeTenantId();
     const prevProperty = this.activePropertyId();
     this.clearPersistedNotifications(prevTenant, prevProperty);
@@ -372,6 +381,7 @@ export class NotificationService {
       } catch {
         // Đảm bảo logout luôn sạch sẽ kể cả khi transport đóng lỗi
       }
+      if (version !== this.contextVersion) return;
       this.connectionState.set('disconnected');
     } else {
       this.connectionState.set('unconfigured');
@@ -1081,10 +1091,12 @@ export class NotificationService {
   private async connectTransportForActiveContext(): Promise<void> {
     const tenantId = this.activeTenantId();
     const propertyId = this.activePropertyId();
-    if (!this.transport || !tenantId || !propertyId) {
+    const version = this.contextVersion;
+    if (!this.transport || !tenantId || !propertyId || this.connectingVersion === version) {
       return;
     }
 
+    this.connectingVersion = version;
     this.connectionState.set(this.reconnectAttempts > 0 ? 'reconnecting' : 'connecting');
     try {
       await this.transport.connect({
@@ -1092,13 +1104,17 @@ export class NotificationService {
         propertyId,
         accessToken: this.currentAccessToken
       });
+      if (version !== this.contextVersion) return;
       this.reconnectAttempts = 0;
       this.clearReconnectTimer();
       this.errorMessage.set(null);
       this.connectionState.set('connected');
     } catch {
+      if (version !== this.contextVersion) return;
       this.connectionState.set('reconnecting');
       this.scheduleAutoReconnect();
+    } finally {
+      if (this.connectingVersion === version) this.connectingVersion = null;
     }
   }
 

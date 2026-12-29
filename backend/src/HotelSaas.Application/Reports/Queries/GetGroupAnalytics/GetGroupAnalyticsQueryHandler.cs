@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
+using HotelSaas.Application.Common.Validation;
 using HotelSaas.Application.Common.Models;
 using HotelSaas.Application.Invoices;
 using HotelSaas.Application.Reports.Common;
@@ -59,6 +60,7 @@ public sealed class GetGroupAnalyticsQueryHandler : IRequestHandler<GetGroupAnal
             effectiveTo = today;
         }
 
+        BusinessDateRange.EnsureSupportedBounds(effectiveFrom, effectiveTo);
         var excludedPropertyIds = _currentPropertyService.ExcludedPropertyIds;
 
         // 1. Tải toàn bộ chi nhánh thuộc Tenant (loại trừ chi nhánh đã bị thu hồi quyền - PO Decision 3)

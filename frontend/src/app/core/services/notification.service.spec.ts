@@ -76,8 +76,48 @@ describe('NotificationService — Permission-Gating Regression (Week 08 P1)', ()
   }
 
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     TestBed.resetTestingModule();
+  });
+
+  it('does not restart a slow negotiation when the transport disconnects intentionally', async () => {
+    vi.useFakeTimers();
+    const { service } = setupService(new Set());
+    const fake = createFakeTransport();
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    vi.mocked(fake.transport.disconnect).mockImplementation(async () => fake.emitState('disconnected'));
+    vi.mocked(fake.transport.connect).mockImplementation(async () => {
+      fake.emitState('disconnected');
+      fake.emitState('connecting');
+      await pending;
+    });
+    service.registerTransport(fake.transport);
+    const sync = service.syncContext(TENANT_ID, PROP_A, 'token');
+    await vi.advanceTimersByTimeAsync(2500);
+    expect(fake.transport.connect).toHaveBeenCalledTimes(1);
+    finish();
+    await sync;
+    expect(service.connectionState()).toBe('connected');
+    fake.emitState('disconnected');
+    await vi.advanceTimersByTimeAsync(1100);
+    expect(fake.transport.connect).toHaveBeenCalledTimes(2);
+    await service.cleanupOnLogout();
+  });
+
+  it('ignores a late connection result after logout', async () => {
+    const { service } = setupService(new Set());
+    const fake = createFakeTransport();
+    let finish!: () => void;
+    vi.mocked(fake.transport.connect).mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    service.registerTransport(fake.transport);
+    const sync = service.syncContext(TENANT_ID, PROP_A, 'token');
+    await Promise.resolve();
+    await service.cleanupOnLogout();
+    finish();
+    await sync;
+    expect(service.connectionState()).toBe('disconnected');
   });
 
   it('HOUSEKEEPER (ROOMS:Read only, no RESERVATIONS:Read) never calls /api/reservations during snapshot hydrate or reconnect', async () => {

@@ -1,3 +1,4 @@
+import { tryCopyText } from '../../public-clipboard.util';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -208,15 +209,13 @@ export class FlashDealsBannerComponent implements OnInit {
   }
 
   applyDeal(deal: PromotionDealDto): void {
-    if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(deal.code).catch(() => {});
-    }
     this.copiedCode.set(deal.code);
     if (this.applyCode.observed) {
       this.applyCode.emit(deal.code);
       return;
     }
 
+    void tryCopyText(deal.code);
     void this.router?.navigate(['/booking/explore'], {
       queryParams: { promoCode: deal.code }
     });

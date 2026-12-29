@@ -782,7 +782,7 @@ export class SubscriptionsPage implements OnInit {
     if (this.isUnlimitedQuota(max) || !max || max <= 0) {
       return null;
     }
-    return Math.min(100, Math.round((used / max) * 100));
+    return Math.round((used / max) * 100);
   }
 
   ngOnInit(): void {

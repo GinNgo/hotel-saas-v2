@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using HotelSaas.Application.Common.Exceptions;
 using HotelSaas.Application.Common.Interfaces;
 using HotelSaas.Application.Common.Models;
+using HotelSaas.Application.Common.Validation;
 using HotelSaas.Application.Invoices.DTOs;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +32,7 @@ public sealed class GetInvoicesQueryHandler(
             throw new BadRequestException("ERR_INVALID_DATE_RANGE", "Ngày bắt đầu không được lớn hơn ngày kết thúc.");
         }
 
+        BusinessDateRange.EnsureSupportedBounds(request.FromDate, request.ToDate);
         var page = Math.Max(1, request.Page);
         var pageSize = ListQuery.Size(request.PageSize);
         var ledger = scope.Ledger(context);

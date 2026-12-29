@@ -391,7 +391,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
       }
 
       <!-- 3. NỘI DUNG TRANG CON -->
-      <div id="booking-content" tabindex="-1" class="flex-1 pb-10 has-[[data-testid='mobile-sticky-quote-bar']]:pb-28 print:pb-0">
+      <div id="booking-content" tabindex="-1" class="flex-1 pb-10 print:pb-0">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 has-[section]:pt-4">
           <app-system-banner-bar audience="guest" />
         </div>

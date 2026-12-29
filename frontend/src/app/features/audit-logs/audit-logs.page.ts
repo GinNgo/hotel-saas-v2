@@ -192,7 +192,7 @@ import { TranslatePipe } from '../../core/i18n';
               <span class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Thời gian thực hiện</span>
               <app-date-range-filter
                 #dateRangeFilter
-                label="Khoảng ngày"
+                label="Ngày thực hiện"
                 [showPresets]="true"
                 [initialFromDate]="fromDate"
                 [initialToDate]="toDate"
@@ -212,7 +212,7 @@ import { TranslatePipe } from '../../core/i18n';
                 [ngModel]="searchKeyword"
                 (ngModelChange)="onSearchChange($event)"
                 (keyup.enter)="onFilterChange()"
-                placeholder="Tìm theo tên nhân viên, email, chi nhánh, nội dung..."
+                placeholder="Tìm trong nhật ký"
                 class="w-full min-h-11 pl-9 pr-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800 text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:bg-white dark:focus:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 transition-all"
               />
             </div>

@@ -177,6 +177,20 @@ describe('AuditLogsPage — T03-C UI Tests', () => {
     expect(mockAuditLogService.getAuditLogs).toHaveBeenCalledTimes(1);
   });
 
+  it('labels the event date separately from the start and end dates of a range', () => {
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const filter = root.querySelector('app-date-range-filter')!;
+    const labels = () => Array.from(filter.querySelectorAll('label'), label => label.textContent?.trim());
+    filter.querySelector<HTMLButtonElement>('button[aria-label="Chế độ lọc một ngày"]')!.click();
+    fixture.detectChanges();
+    expect(labels()).toContain('Ngày thực hiện:');
+    filter.querySelector<HTMLButtonElement>('button[aria-label="Chế độ lọc khoảng ngày"]')!.click();
+    fixture.detectChanges();
+    expect(labels()).toEqual(expect.arrayContaining(['Từ ngày:', 'Đến ngày:']));
+    expect(labels()).not.toContain('Ngày thực hiện:');
+  });
+
   it('keeps a branch-bound session scoped to its active property despite property read permission', () => {
     mockAuthService.isTenantWide = false;
     mockAuthService.hasPermission.mockReturnValue(true);

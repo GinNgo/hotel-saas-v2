@@ -298,7 +298,7 @@ export const CORE_VI = {
   // Platform users (IAM)
   'platformUsers.title': 'Quản lý người dùng',
   'platformUsers.subtitle': 'Theo dõi tài khoản, phân quyền toàn hệ thống và trạng thái khóa bảo mật',
-  'platformUsers.searchPlaceholder': 'Tìm theo họ tên, email hoặc số điện thoại...',
+  'platformUsers.searchPlaceholder': 'Họ tên, email, SĐT',
   'platformUsers.filterRole': 'Vai trò',
   'platformUsers.filterStatus': 'Trạng thái tài khoản',
   'platformUsers.createUser': 'Thêm người dùng',
@@ -412,9 +412,9 @@ export const CORE_VI = {
   'adminBanners.unpublish': 'Gỡ hiển thị',
   'adminBanners.preview': 'Xem trước',
   'adminBanners.emptyTitle': 'Chưa có banner nền tảng nào',
-  'adminBanners.totalBanners': 'Tổng số Banner',
-  'adminBanners.activeBanners': 'Đang kích hoạt',
-  'adminBanners.targetedBanners': 'Nhắm mục tiêu gói',
+  'adminBanners.totalBanners': 'Tổng số',
+  'adminBanners.activeBanners': 'Đang bật',
+  'adminBanners.targetedBanners': 'Theo gói',
 
   // Admin contracts
   'adminContracts.title': 'Hợp đồng đối tác',
@@ -434,7 +434,7 @@ export const CORE_VI = {
   'adminContracts.terminate': 'Chấm dứt hợp đồng',
   'adminContracts.emptyTitle': 'Chưa có hợp đồng đối tác nào',
   'adminContracts.totalContracts': 'Tổng số hợp đồng',
-  'adminContracts.pendingContracts': 'Chờ ký kết (Pending)',
+  'adminContracts.pendingContracts': 'Chờ ký',
   'adminContracts.committedRevenue': 'Doanh số cam kết',
 
   // Admin plans
@@ -483,7 +483,7 @@ export const CORE_VI = {
   'platformList.paymentSearch': 'Tìm đối tác, gói hoặc mã tham chiếu',
   'platformList.aiSearch': 'Tìm tính năng hoặc mô hình',
   'platformList.sepaySearch': 'Tìm mã đặt phòng hoặc tham chiếu',
-  'platformList.testSearch': 'Tìm mã hoặc kịch bản kiểm định',
+  'platformList.testSearch': 'Mã, kịch bản',
   'platformList.noMatch': 'Không có kết quả phù hợp với bộ lọc.',
 } as const satisfies TranslationDictionary;
 
